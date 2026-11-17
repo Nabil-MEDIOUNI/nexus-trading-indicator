@@ -25,7 +25,7 @@ test("firstAt gives the first silence that has not ended by the minute", () => {
   assert.strictEqual(S.firstAt(s, at(71)), null);
 });
 
-// rules.md 2026-10-31 22:00 point 3: what a feed knows by a minute. BTC silent from minute 1 to 19, ETH silent with it from 4 to
+// what a feed knows by a minute: BTC silent from minute 1 to 19, ETH silent with it from 4 to
 // 8, then both silent from 22 to 24
 test("cutAt keeps what was a silence by the cut: 15 minutes of BTC, or 3 of both coins", () => {
   const s = S.silencesOfBoth([0, 20, 21, 25].map(at), [0, 1, 2, 3, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25].map(at), at(0), at(26));

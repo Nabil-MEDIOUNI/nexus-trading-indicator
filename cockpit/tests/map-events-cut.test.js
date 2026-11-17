@@ -1,13 +1,13 @@
-// The concepts of the market map (engine/concepts.js), on the candles of the TradingView captures:
+// The events of the market map (engine/map-events.js), on the candles of the TradingView captures:
 //   parity   the events reproduce what the proven overlay draws (tests/nexus-overlay.test.js proves the overlay equals TradingView)
 //   cut      everything known before a cut is identical when the candles after the cut do not exist (no look-ahead)
 //   warm-up  a run started from a window gives the same events as the full history once its warm-up has passed
-// Run: node --test cockpit/tests/concepts-map.test.js
+// Run: node --test cockpit/tests/map-events-cut.test.js
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const C = require("../engine/concepts.js");
+const C = require("../engine/map-events.js");
 const O = require("../engine/nexus-overlay.js");
 
 const DIR = path.join(__dirname, "fixtures", "tv");
@@ -68,10 +68,10 @@ for (const cap of caps) {
   test(`warm-up ${cap.name}: a run started from a window matches the full history after the warm-up`, { skip: cap.bars.length < 1600 && "too few candles for the warm-up" }, () => {
     for (const k of [300, Math.floor(cap.bars.length / 4)]) {
       const win = cap.bars.slice(k), part = C.events(win, cap.tf);
-      for (const concept of C.CONCEPTS) {
-        const from = win[Math.min(win.length - 1, C.warmupBars(concept, cap.tf))].time;
-        const pick = (list) => strip(list.filter((e) => e.concept === concept && e.drawnAt >= from));
-        assert.deepStrictEqual(pick(part), pick(evts), `${concept} from candle ${k}`);
+      for (const layer of C.LAYERS) {
+        const from = win[Math.min(win.length - 1, C.warmupBars(layer, cap.tf))].time;
+        const pick = (list) => strip(list.filter((e) => e.layer === layer && e.drawnAt >= from));
+        assert.deepStrictEqual(pick(part), pick(evts), `${layer} from candle ${k}`);
       }
       const full = C.series(cap.bars, cap.tf), ps = C.series(win, cap.tf), from = win[C.WARMUP.ema].time;
       const byT = new Map(full.ema.map((x) => [x.t, x]));

@@ -83,10 +83,10 @@
     return { entered, exit: null, blind: blind != null && blind + bms <= limit ? blind : null, path };
   }
 
-  // The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10, tests/fixtures/position-play-strict-cases.json), the rules
-  // the research, the forward test and the accounts play by. Only minutes from the entry moment on are read. A market entry
-  // fills at the open of the first of them. A limit fills on the first that trades through it (strictly beyond its price, the
-  // research builder's rule), at its price, or at the minute's open when that open is already beyond it. A fill already beyond
+  // The strict mode (tests/fixtures/position-play-strict-cases.json), the rules
+  // the backtest, the forward test and the accounts play by. Only minutes from the entry moment on are read. A market entry
+  // fills at the open of the first of them. A limit fills on the first that trades through it (strictly beyond its price, so a
+  // limit off the tick grid fills on one real trade through), at its price, or at the minute's open when that open is already beyond it. A fill already beyond
   // the stop or the target is "no trade" with its why. The stop counts on a touch from the fill minute on and fills at the
   // worse of the stop and the minute's open. The target counts on a trade through by one tick, from the fill minute when the
   // fill was at its open, else from the next one (the order inside the fill minute is not known). A minute touching both counts
@@ -98,7 +98,7 @@
   // is at or below it), at its price, or at the minute's open when that open is already past it (the worse of the two). The
   // target counts from the fill minute when the fill was at its open, else from the next one, as for a limit. Off unless
   // asked for, nothing else changes (tests/fixtures/position-play-stop-entry-cases.json holds both players to it).
-  const EPS = 0.02; // in ticks: float noise, far under any real price step (the research builder's own, touches.js)
+  const EPS = 0.02; // in ticks: float noise, far under any real price step (the same in server/lab_result.py)
   function playStrict(bars, trade, holes, tick) {
     if (!(tick > 0)) throw new Error("the strict mode needs the coin's tick");
     if (trade.targetR == null && !Number.isFinite(trade.target)) throw new Error("the strict mode needs a target or a targetR");

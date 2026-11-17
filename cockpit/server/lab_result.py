@@ -38,7 +38,7 @@ def unknown(frm):
     return {"exit": "unknown", "R": None, "at": None, "mins": None, "from": frm}
 
 
-EPS = 0.02  # in ticks: float noise, far under any real price step (the research builder's own, touches.js)
+EPS = 0.02  # in ticks: float noise, far under any real price step (the same in engine/position-play.js)
 
 
 def tick_of_rows(rows):
@@ -68,10 +68,10 @@ def play_strict(
     expires_at=None,
     stop_entry=False,
 ):
-    """The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10, tests/fixtures/position-play-strict-cases.json), the rules
-    the research, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
+    """The strict mode (tests/fixtures/position-play-strict-cases.json), the rules
+    the backtest, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
     the entry moment on are read. A market entry fills at the open of the first of them. A limit fills on the first that trades
-    through it (strictly beyond its price, the research builder's rule), at its price, or at the minute's open when that open
+    through it (strictly beyond its price, so a limit off the tick grid fills on one real trade through), at its price, or at the minute's open when that open
     is already beyond it. A fill already beyond the stop or the target is "no trade" with its why. The stop counts on a
     touch from the fill minute on and fills at the worse of the stop and the minute's open. The target counts on a trade
     through by one tick, from the fill minute when the fill was at its open, else from the next one. A minute touching both
@@ -79,8 +79,8 @@ def play_strict(
     order's own rules, each asked for: cancel_on_target (the best price from the order to the minute before the fill already a
     tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit). stop_entry: the order is a stop
     entry, not a limit: it fills on the first minute that touches its price from the other side (a buy stop at or above it, a
-    sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (the wickless
-    playground, 2026-11-12: an entry when price trades back through a level). Off by default, nothing else changes."""
+    sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (an entry
+    when price trades back through a level). Off by default, nothing else changes."""
     if not tick or tick <= 0:
         raise ValueError("the strict mode needs the coin's tick")
     if target_r is None and target is None:
@@ -171,7 +171,7 @@ def play(
     holes). Returns {exit, R, at, mins} with exit "target", "stop", "open" (it opened and has not ended in the candles given),
     "not triggered" (price never reached the entry, every minute known) or "unknown" (with "from": the first missing minute,
     reached before the trade was decided: nothing can be said from there until those minutes are in). strict with the coin's
-    tick plays by play_strict, the research's rules, else by the touch rules below."""
+    tick plays by play_strict, the strict rules, else by the touch rules below."""
     if strict:
         return play_strict(
             rows,

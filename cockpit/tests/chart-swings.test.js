@@ -1,4 +1,4 @@
-// The swing labels the chart draws (engine/concepts.js drawnSwings) against the labels the real Nexus indicator drew on
+// The swing labels the chart draws (engine/map-events.js drawnSwings) against the labels the real Nexus indicator drew on
 // TradingView (the captures of tools/tv-capture.js): the same swing, on the same candle, at the same price. From 1H up the chart's
 // own swings, below 1H the 1H swings placed on the candle inside the hour that made the extreme.
 // The latest pivot may still be forming on TradingView (not confirmed yet): at most one label is only on its side.
@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
-const C = require("../engine/concepts.js");
+const C = require("../engine/map-events.js");
 
 const DIR = path.join(__dirname, "fixtures", "tv");
 const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h", 240: "4h", D: "1d", "1D": "1d", W: "1w", "1W": "1w" };

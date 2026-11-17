@@ -3,8 +3,8 @@
 //   A candle is STRONG when its body is at least 1.3 times the average body of the 20 candles before it.
 //   Bullish FVG: three candles, the middle one strong and bullish, the third candle's low above the first candle's high, the
 //   gap at least 0.1 percent of the middle candle's close. Zone: first high to third low. Bearish is the mirror image.
-//   Known when the third candle closes. While the third candle is still open the gap is FORMING: shown faded, never an event
-//   (decision). Valid until a candle CLOSES through its far edge; a wick back into it is a retest, not the end.
+//   Known when the third candle closes. While the third candle is still open the gap is FORMING: shown faded, never an event.
+//   Valid until a candle CLOSES through its far edge; a wick back into it is a retest, not the end.
 //
 //   fvgs(bars, tfMs, { strongMult, lookback, minGapPct, now }) -> [{ dir, lo, hi, t1, tImpulse, t3, knownAt, forming,
 //                                                                    firstTouchAt, closedThroughAt, atr }]

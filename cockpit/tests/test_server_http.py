@@ -189,7 +189,6 @@ class StaticSafetyTests(base.ServerCase):
             "/http_utils.py",
             "/tests/test_server.py",
             "/tools/review.js",
-            "/research/pattern-study.js",
             "/data/cache/x.json",
             "/../server/server.py",
             "/%2e%2e/server/server.py",

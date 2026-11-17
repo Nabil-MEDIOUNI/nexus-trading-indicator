@@ -1,6 +1,6 @@
 """The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups active,
 one file `data/settings.json`, every field checked. The setups' records (`/api/lab/setups`) and a trade's similar trades
-(`/api/lab/similar`), the same numbers for the Playbook, the Review and Analytics. The journal's new fields (setup, emotions,
+(`/api/lab/similar`), the same numbers for Backtest, Reviews and Statistics. The journal's new fields (setup, emotions,
 mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
 
 import os

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the market map from the Kraken history: every concept event of engine/concepts.js with
+// Builds the market map from the Kraken history: every event of engine/map-events.js with
 // its drawn time and its known time, and the EMA series, per coin and timeframe.
 //   node cockpit/tools/build-map.js                 every coin, every timeframe, continuing from where each one stopped
 //   node cockpit/tools/build-map.js --coins BTC,ETH --tfs 1h,4h --full   rebuild from the start
@@ -10,10 +10,12 @@
 const path = require("path");
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
-const C = require("../engine/concepts.js");
+const C = require("../engine/map-events.js");
 const { flag, run } = require("./cli-flags.js");
 
-const VERSION = "concepts-2026-10-03-b"; // + fair value gaps // change it when a concept changes: the map is then rebuilt from the start
+const VERSION = "map-2026-10-03-b"; // + fair value gaps // change it when a layer changes: the map is then rebuilt from the start
+// The same events under the name of before: a map built then is renamed in place by openMap, never rebuilt
+const SAME_AS = "%-2026-10-03-b";
 const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
 const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size)
@@ -25,7 +27,7 @@ function openMap(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=120000;
-    CREATE TABLE IF NOT EXISTS events (coin TEXT NOT NULL, tf TEXT NOT NULL, id TEXT NOT NULL, concept TEXT NOT NULL, kind TEXT NOT NULL,
+    CREATE TABLE IF NOT EXISTS events (coin TEXT NOT NULL, tf TEXT NOT NULL, id TEXT NOT NULL, layer TEXT NOT NULL, kind TEXT NOT NULL,
       drawn_at INTEGER NOT NULL, known_at INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (coin, tf, id)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS events_known ON events (coin, tf, known_at);
     CREATE INDEX IF NOT EXISTS events_drawn ON events (coin, tf, drawn_at);
@@ -33,6 +35,12 @@ function openMap(file) {
       fast REAL, slow REAL, state INTEGER, rsi REAL, PRIMARY KEY (coin, tf, t)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS built (coin TEXT NOT NULL, tf TEXT NOT NULL, version TEXT NOT NULL, to_t INTEGER NOT NULL,
       PRIMARY KEY (coin, tf));`);
+  // a map built before the layer column had its name: rename the fourth column, the events in it stay as they are
+  const col = db.prepare("PRAGMA table_info(events)").all()[3].name;
+  if (col !== "layer") {
+    db.exec(`ALTER TABLE events RENAME COLUMN "${col}" TO layer`);
+    db.prepare("UPDATE built SET version=? WHERE version LIKE ?").run(VERSION, SAME_AS);
+  }
   return db;
 }
 
@@ -55,7 +63,7 @@ function buildOne(hist, map, coin, tf, full, log) {
   const prev = map.prepare("SELECT version, to_t FROM built WHERE coin=? AND tf=?").get(coin, tf);
   const fresh = full || !prev || prev.version !== VERSION;
   const floor = tf === "1m" ? Date.now() - ONE_M_DAYS * 86400000 : 0;
-  const warm = Math.max(...C.CONCEPTS.map((c) => C.warmupBars(c, tf)), C.WARMUP.ema);
+  const warm = Math.max(...C.LAYERS.map((c) => C.warmupBars(c, tf)), C.WARMUP.ema);
   // continue: start the run a warm-up before where the last one ended; only what follows the warm-up is written
   const from = fresh ? floor : Math.max(floor, prev.to_t - (warm + 5) * ms);
   const bars = candles(hist, coin, tf, from);
@@ -70,8 +78,8 @@ function buildOne(hist, map, coin, tf, full, log) {
     if (fresh) { map.prepare("DELETE FROM events WHERE coin=? AND tf=?").run(coin, tf); map.prepare("DELETE FROM series WHERE coin=? AND tf=?").run(coin, tf); }
     const ins = map.prepare("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?)");
     for (const e of evts) {
-      const { id, concept, kind, drawnAt, knownAt, tf: _t, ...data } = e;
-      ins.run(coin, tf, id, concept, kind, drawnAt, knownAt, JSON.stringify(data));
+      const { id, layer, kind, drawnAt, knownAt, tf: _t, ...data } = e;
+      ins.run(coin, tf, id, layer, kind, drawnAt, knownAt, JSON.stringify(data));
     }
     const open = fresh ? [] : map.prepare("SELECT e.id, e.known_at, e.data FROM events e WHERE e.coin=? AND e.tf=? AND e.kind='fvg' AND NOT EXISTS (SELECT 1 FROM events x WHERE x.coin=e.coin AND x.tf=e.tf AND x.id=e.id || '|end')").all(coin, tf).map((r) => Object.assign({ id: r.id, knownAt: r.known_at }, JSON.parse(r.data)));
     const fresh_fvgs = evts.filter((e) => e.kind === "fvg");

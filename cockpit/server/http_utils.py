@@ -117,7 +117,6 @@ DENY_DIRS = {
     "server",
     "tests",
     "tools",
-    "research",
     "node_modules",
     "__pycache__",
 }

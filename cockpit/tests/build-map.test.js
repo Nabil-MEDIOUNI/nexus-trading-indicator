@@ -55,3 +55,22 @@ test("a candle whose minutes are not all covered is never read", () => {
     assert.strictEqual(got[got.length - 1].time, bars[99][0]);
   } finally { while (opened.length) opened.pop().close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("a map built when the layer column had another name is renamed in place, its events kept and not rebuilt", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-map-"));
+  try {
+    const file = path.join(dir, "old.sqlite");
+    const old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE events (coin TEXT NOT NULL, tf TEXT NOT NULL, id TEXT NOT NULL, old_name TEXT NOT NULL, kind TEXT NOT NULL,
+      drawn_at INTEGER NOT NULL, known_at INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (coin, tf, id)) WITHOUT ROWID;
+      CREATE TABLE built (coin TEXT NOT NULL, tf TEXT NOT NULL, version TEXT NOT NULL, to_t INTEGER NOT NULL, PRIMARY KEY (coin, tf));`);
+    old.prepare("INSERT INTO events VALUES ('BTC','15m','swing|15m|1|h','swing','swing',1,2,'{}')").run();
+    old.prepare("INSERT INTO built VALUES ('BTC','15m','before-2026-10-03-b',5), ('ETH','15m','older',5)").run();
+    old.close();
+    const map = B.openMap(file);
+    assert.deepStrictEqual(map.prepare("SELECT layer, kind FROM events").all().map((r) => ({ ...r })), [{ layer: "swing", kind: "swing" }]);
+    const versions = map.prepare("SELECT coin, version FROM built ORDER BY coin").all().map((r) => ({ ...r }));
+    assert.deepStrictEqual(versions, [{ coin: "BTC", version: B.VERSION }, { coin: "ETH", version: "older" }]); // an older build is still rebuilt
+    map.close();
+  } finally { while (opened.length) opened.pop().close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

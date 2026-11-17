@@ -1,6 +1,6 @@
-"""The market map, read by the page: the concept events and series that tools/build-map.js wrote.
+"""The market map, read by the page: the events and series that tools/build-map.js wrote.
 
-GET /api/map?coin=BTC&tf=1h&from=<ms>&to=<ms>[&at=<ms>][&concepts=swing,internal]
+GET /api/map?coin=BTC&tf=1h&from=<ms>&to=<ms>[&at=<ms>][&events=swing,internal]
   events  drawn in [from, to] and known at or before `at` (default: now), oldest first by known time
   series  the EMA channel of the candles in [from, to], known at or before `at`
 The map at a moment is everything known by then (known_at <= at), so the page and every later study read the same honest past.
@@ -22,7 +22,7 @@ from http_utils import HttpError
 
 TFS = ("1m", "5m", "15m", "1h", "4h", "1d", "1w")
 COINS = markets.COINS  # every market of engine/markets.js
-CONCEPTS = ("swing", "internal", "equal", "session", "period")
+LAYERS = ("swing", "internal", "equal", "session", "period")
 ASKED_ONLY = (
     "fvg",
 )  # answered only when asked for: the Review reads them, the default answer stays as it was
@@ -54,7 +54,13 @@ class MarketMap:
             )
         return self.db
 
-    def query(self, coin, tf, frm, to, at=None, concepts=None):
+    def _layer_column(self, db):
+        """The name of the events table's fourth column, the layer. A map built before the builder named it so keeps its
+        old name until the builder next opens it, so the column is read by its place."""
+        name = db.execute("PRAGMA table_info(events)").fetchall()[3][1]
+        return '"' + name.replace('"', '""') + '"'
+
+    def query(self, coin, tf, frm, to, at=None, layers=None):
         if coin not in COINS:
             raise HttpError(400, "bad_request", "Unknown coin.")
         if tf not in TFS:
@@ -63,7 +69,7 @@ class MarketMap:
             raise HttpError(
                 400, "bad_request", "from and to must be milliseconds, from before to."
             )
-        concepts = [c for c in (concepts or CONCEPTS) if c in CONCEPTS + ASKED_ONLY]
+        layers = [c for c in (layers or LAYERS) if c in LAYERS + ASKED_ONLY]
         at = int(time.time() * 1000) if at is None else at
         if not self.available():
             return {
@@ -73,13 +79,14 @@ class MarketMap:
                 "events": [],
                 "series": [],
             }
-        marks = ",".join("?" * len(concepts))
+        marks = ",".join("?" * len(layers))
         with self.lock:
             db = self._conn()
+            col = self._layer_column(db)
             rows = db.execute(
-                f"SELECT id, concept, kind, drawn_at, known_at, data FROM events WHERE coin=? AND tf=? AND drawn_at>=? AND drawn_at<=?"
-                f" AND known_at<=? AND concept IN ({marks}) ORDER BY known_at, id LIMIT ?",
-                (coin, tf, frm, to, at, *concepts, MAX_EVENTS + 1),
+                f"SELECT id, {col}, kind, drawn_at, known_at, data FROM events WHERE coin=? AND tf=? AND drawn_at>=? AND drawn_at<=?"
+                f" AND known_at<=? AND {col} IN ({marks}) ORDER BY known_at, id LIMIT ?",
+                (coin, tf, frm, to, at, *layers, MAX_EVENTS + 1),
             ).fetchall()
             ser = db.execute(
                 "SELECT t, known_at, fast, slow, state FROM series WHERE coin=? AND tf=? AND t>=? AND t<=? AND known_at<=? ORDER BY t",
@@ -91,7 +98,7 @@ class MarketMap:
         events = [
             {
                 "id": r[0],
-                "concept": r[1],
+                "layer": r[1],
                 "kind": r[2],
                 "drawnAt": r[3],
                 "knownAt": r[4],

@@ -1,5 +1,5 @@
 {
-  "note": "The cases both silence readers are held to (engine/silences.js, server/silences.py). times are BTC's candle minutes after the base, eth (when given) ETH's, from and to the range read in minutes, expect the silences as [first, last] minutes without a candle. A case without eth is the one coin reader (silencesOf, silences_of with minRun), a case with eth the reader of both coins (silencesOfBoth, silences_of_both: 15 minutes of BTC, or 3 of BTC and ETH both, rules.md 2026-10-31 22:00 point 3).",
+  "note": "The cases both silence readers are held to (engine/silences.js, server/silences.py). times are BTC's candle minutes after the base, eth (when given) ETH's, from and to the range read in minutes, expect the silences as [first, last] minutes without a candle. A case without eth is the one coin reader (silencesOf, silences_of with minRun), a case with eth the reader of both coins (silencesOfBoth, silences_of_both: 15 minutes of BTC, or 3 of BTC and ETH both).",
   "base": 1789999980000,
   "cases": [
     { "name": "a gap of 14 minutes is no silence, one of 15 is", "times": [0, 15, 31, 40], "from": 0, "to": 41, "minRun": 15, "expect": [[16, 30]] },

@@ -160,7 +160,7 @@ def _from_rules(setup, label):
             "updatedAt": t,
             "deletedAt": None,
         }
-    )  # the research's outcomes are after fees; the Playbook speaks R only
+    )  # an outcome stored after fees is read without them: Reviews speaks R only
 
 
 def load(lab_dir):
@@ -222,7 +222,7 @@ def _story_talk(lab_dir, trades):
     return out
 
 
-FEE = 0.0005  # what the research took off each side; only to give it back
+FEE = 0.0005  # what an older record took off each side, only to give it back
 
 
 def _gross(R, exit, side, entry, stop, target):
@@ -237,7 +237,7 @@ def _gross(R, exit, side, entry, stop, target):
 
 
 def _without_fees(t):
-    """The Playbook speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
+    """Reviews speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
     stored figure stays as afterFees, for the record."""
     if not _num(t.get("entry")) or not _num(t.get("stop")) or t["entry"] == t["stop"]:
         return t
@@ -1451,8 +1451,8 @@ def _whole(x):
 
 def ground(lab_dir):
     """What the trader and Claude agreed, and each setup's script. A sentence with no setup holds for every trade.
-    One with a setup's name is a line of that setup's script: kind "step" (in the file's order, must or nice to have, on: the
-    concept it rests on), "valid" (a case where the setup still counts) or "invalid" (what makes it not count)."""
+    One with a setup's name is a line of that setup's script: kind "step" (in the file's order, must or nice to have, on: what
+    it rests on), "valid" (a case where the setup still counts) or "invalid" (what makes it not count)."""
     with _lock:
         got = _read_json(_ground_path(lab_dir), [])
         return (
@@ -1603,7 +1603,7 @@ def _reviewed(t):
 
 
 def import_rules(lab_dir, setups):
-    """A new review sample of rules setups (research/findings/...): the rules setups not reviewed yet give way to it, the reviewed
+    """A new review sample of rules setups: the rules setups not reviewed yet give way to it, the reviewed
     ones and the trader's own trades stay. Every trade removed is in the log, whole."""
     with _lock:
         trades = _read(lab_dir) or []
@@ -2001,7 +2001,7 @@ INDICATOR_KEYS = (
 )
 
 FINDING_SOURCES = (
-    "backtest",  # the books an idea study posts (cockpit/research/ideas/lib/post_books.py)
+    "backtest",  # the backtest's trades, imported in one go
     "live",  # the detector's, forming, entry, active or closed
 )
 

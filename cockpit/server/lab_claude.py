@@ -1146,7 +1146,7 @@ Five to eight lines, in the order of time. Tell it as cause and effect, not as a
 timeframes stood and which level price was working (one line), the move into that level and what price did there (a sweep,
 a touch, a close through), the trigger on the trade's timeframe, the entry and what it sat in, the worst moment, the exit,
 and what price did after when that teaches something. Say a timeframe when it matters ("the 15m candle of 09:00"). Leave out
-what does not belong to this trade's idea, even when the system saw it.
+what does not belong to this trade's setup, even when the system saw it.
 Read the chart top down, as the trader does: the structure of the higher timeframes first (Daily, 4H, 1H swing and
 internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
 liquidity there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
@@ -1279,7 +1279,7 @@ BETTER: <a short label: one thing that was wrong, or to do better next time>    
 GRADE: <A+ or A or Skip> | <one line, at most 20 words, in the trader's words: why that grade>
 NAME: <the setup's name, two to six words, in the trader's words>     one to three lines; the trade's own name first when it
 has one; a name of the trader's other trades word for word when it is the same setup
-STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {CONCEPTS}>
+STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {RESTS_ON}>
 STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
 VALID: <a case where the setup still counts>      INVALID: <what makes it not this setup>      up to four of each
 SYSTEM: <Berlin HH:MM> | <what the system's own reading (the entry checklist, the line of moments, the facts) missed or read
@@ -1349,7 +1349,7 @@ previous day's high or low", "demand or supply", "the other way", "toward the sw
 date, never a time of a trade (the steps leave the time empty).
 
 Answer with these lines only, nothing before or after:
-STEP: must | <the step, one plain sentence> | | <what it rests on, one of: {CONCEPTS}>
+STEP: must | <the step, one plain sentence> | | <what it rests on, one of: {RESTS_ON}>
 STEP: nice | <a step that makes the setup better but that it can do without> | | <what it rests on>
 VALID: <a case where the setup still counts>
 INVALID: <what makes it not this setup, or cancels the order>
@@ -1706,7 +1706,7 @@ order before it fills; and which higher timeframe states still count. The system
 trader: never ask about the trader before the entry (which trade of the day, the R before it, the risk planned, a loss
 before it, FOMO, revenge, anything chased or forced), and never make it a step of the script.
 - Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
-  used of the 1R and by where the idea died (the sweep, the level, the leg); the target by what price did after the exit (the
+  used of the 1R and by where the trade's reason died (the sweep, the level, the leg); the target by what price did after the exit (the
   next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
 - EVERY TIMEFRAME AT THE ENTRY (below) is the whole chart, Weekly down to 1m, whatever the trader had open: structure, FVG,
   Liquidity Swings, EMA, volume. Before you say done you have read the trade against all of it:
@@ -1826,7 +1826,7 @@ DOES NOT COUNT WHEN
 {lines(sc["invalid"])}"""
 
 
-CONCEPTS = "session level, previous period level, liquidity, structure, FVG, EMA, the trader's fib, time of day, risk"
+RESTS_ON = "session level, previous period level, liquidity, structure, FVG, EMA, the trader's fib, time of day, risk"
 
 
 def script_prompt(
@@ -1849,7 +1849,7 @@ the chart or one decision (the level taken, the turn, the way back, the entry, t
 that matters. Never a price, never this day's date: the script must hold for the next trade of this kind.
 
 Answer with these lines only, nothing before or after:
-STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {CONCEPTS}>
+STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {RESTS_ON}>
 STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
 VALID: <a case where the setup still counts, for example another bias on a higher timeframe, and why>
 INVALID: <what makes it not this setup, or not worth taking>

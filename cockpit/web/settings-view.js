@@ -97,7 +97,7 @@
           <tr><td>Trades logged by hand and their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
           <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/lab</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
-          <tr><td>Kraken's candles, the market map and the research</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
+          <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
           <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>
         </tbody>
       </table></details>`,
@@ -118,7 +118,7 @@
       <h2>Terms</h2>
       <ul class="set-list">
         <li>A personal tool for its owner. It is not financial advice, and nothing in it is a recommendation to buy or sell.</li>
-        <li>No promise of results. Every number is history, not a forecast. The research so far found no concept that carries information on its own.</li>
+        <li>No promise of results. Every number is history, not a forecast.</li>
         <li>Trading crypto, with or without leverage, can lose more than you plan. A prop firm's own rules decide your account.</li>
         <li>Provided as it is, without any warranty. You decide every trade.</li>
       </ul>`,

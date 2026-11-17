@@ -207,7 +207,7 @@ def map_periods(market, at):
         got = [
             x
             for x in ((market or {}).get(tf) or {}).get("events") or []
-            if x.get("concept") == "period"
+            if x.get("layer") == "period"
             and x.get("knownAt") is not None
             and x["knownAt"] <= at
         ]
@@ -256,12 +256,12 @@ def map_gaps(market, at, entry, chart_gaps=(), drawn=False):
         ends = {
             x["id"][: -len("|end")]: x["knownAt"]
             for x in evs
-            if x.get("concept") == "fvg" and x.get("kind") == "fvg-end"
+            if x.get("layer") == "fvg" and x.get("kind") == "fvg-end"
         }
         open_ = [
             x
             for x in evs
-            if x.get("concept") == "fvg"
+            if x.get("layer") == "fvg"
             and x.get("kind") == "fvg"
             and x["knownAt"] <= at
             and not (x["id"] in ends and ends[x["id"]] <= at)
@@ -349,7 +349,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     eqs = [
         x
         for x in ((market or {}).get(tfk) or {}).get("events") or []
-        if x.get("concept") == "equal"
+        if x.get("layer") == "equal"
         and x.get("knownAt") is not None
         and (at is None or x["knownAt"] <= at)
     ]
@@ -1285,11 +1285,11 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             }
         )
 
-    def events(tfk, concept, kinds):
+    def events(tfk, layer, kinds):
         return [
             x
             for x in ((market or {}).get(tfk) or {}).get("events") or []
-            if x.get("concept") == concept and x.get("kind") in kinds
+            if x.get("layer") == layer and x.get("kind") in kinds
         ]
 
     # ---- where things stood at the entry

@@ -32,7 +32,7 @@ test("an empty setups file: an idle answer at once, and the history is never ope
 test("a setup whose module cannot be read is said in the errors, the others still run", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-setups-"));
   const file = path.join(dir, "setups.json");
-  fs.writeFileSync(file, JSON.stringify({ setups: [{ key: "x1", name: "Missing", module: "cockpit/research/ideas/no-such/live.js" }] }));
+  fs.writeFileSync(file, JSON.stringify({ setups: [{ key: "x1", name: "Missing", module: "cockpit/setups/no-such/live.js" }] }));
   const got = D.setupsOf(file);
   assert.strictEqual(got.length, 1);
   assert.ok(!got[0].mod && /x1: its module cannot be read/.test(got[0].error));

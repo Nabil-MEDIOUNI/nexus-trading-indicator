@@ -77,7 +77,7 @@ test("richText: an answer laid out line by line, its question apart, lists, bold
   // a trader's message keeps its own order: no labels in bold, no question apart
   assert.strictEqual(richText("Against it: nothing. Why?"), "<p>Against it: nothing. Why?</p>");
   // a single question stays one line; an empty text is nothing
-  assert.strictEqual(richText("Where does the idea die?", { question: true }), "<p>Where does the idea die?</p>");
+  assert.strictEqual(richText("Where does the setup fail?", { question: true }), "<p>Where does the setup fail?</p>");
   assert.strictEqual(richText("   "), "");
   // a long word breaks in the page (overflow-wrap), and a dash in the answer is gone
   assert.ok(!/[\u2014;]/.test(richText("The sweep \u2014 then the turn; done.", { question: true })));

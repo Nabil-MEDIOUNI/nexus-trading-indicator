@@ -24,7 +24,7 @@
     return bars;
   };
 
-  // a trade with gross: true (the research candidates, tested and recorded in gross R) pays no fee, like the backtest that chose it
+  // a trade with gross: true (recorded in gross R) pays no fee, like the backtest that chose it
   const feeROf = (t) => (t.gross ? 0 : (2 * FEE * t.entry) / Math.abs(t.entry - t.stop));
   const valid = (t) => [t.entry, t.stop, t.target].every(Number.isFinite) && Math.abs(t.entry - t.stop) > 0 && (t.dir === 1 || t.dir === -1);
   const exitAt = (t, kind, time) => {

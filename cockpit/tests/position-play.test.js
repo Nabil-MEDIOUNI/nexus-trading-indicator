@@ -64,8 +64,8 @@ test("the walk stops at the chart's moment and keeps one point per chart candle"
   assert.strictEqual(w.exit, null);
 });
 
-// The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10): the limit and the target need a trade through by one tick,
-// the stop a touch, a market entry fills at the next 1m open. The research, the forward test and the accounts play with it,
+// The strict mode: the limit and the target need a trade through by one tick,
+// the stop a touch, a market entry fills at the next 1m open. The backtest, the forward test and the accounts play with it,
 // held to fixtures/position-play-strict-cases.json, the same cases tests/test_position_play.py holds the server's player to.
 const strict = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "position-play-strict-cases.json"), "utf8"));
 for (const c of strict.cases) {

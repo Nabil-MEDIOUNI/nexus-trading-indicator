@@ -523,7 +523,7 @@ class CandleStore:
         if pre:
             have = {r[0] for r in pre}
             rows = pre + [r for r in rows if r[0] not in have]
-        # rules.md 2026-10-31 13:30 and 22:00 point 3: the exchange's silences (15 minutes or more without a BTC candle in the
+        # the exchange's silences (15 minutes or more without a BTC candle in the
         # local history, or 3 or more without a BTC and an ETH candle) are holes of every coin, so a player never decides a
         # trade across a stop of the exchange. The rule of both coins is read where the history covers ETH too
         if tf == "1m" and self.local is not None and end >= asked_from:

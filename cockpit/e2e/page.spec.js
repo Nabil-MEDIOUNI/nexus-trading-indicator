@@ -1,4 +1,4 @@
-// The page itself: the main tabs (Journal, Playbook, Chart:), the first frame, the keyboard, accessibility and every screen width.
+// The page itself: the rail and its pages, the first frame, the keyboard, accessibility and every screen width.
 const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
 
@@ -13,7 +13,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#dayTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);
-    for (const name of ["Forward Testing", "Backtesting", "Evidence", "Playbook", "Plan"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Forward Testing", "Backtesting", "Evidence", "Plan"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   });
 
   test("the rail's links look alike", async ({ page }) => {
@@ -33,7 +33,7 @@ test.describe("the desk", () => {
       for (const el of document.querySelectorAll("[data-tip],[placeholder],[title],[aria-label]")) for (const a of ["data-tip", "placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && re.test(v)) hits.add(`${a}: ${v.slice(0, 120)}`); }
       return [...hits];
     });
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/backtest/research", "/settings"]) {
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/settings"]) {
       await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
       expect(await sweep(), p).toEqual([]);
     }
@@ -53,13 +53,13 @@ test.describe("the desk", () => {
   });
 
   test("every place has its address, the old ones forward, and the gear opens Settings", async ({ page }) => {
-    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/research", "railBacktest", "#researchTab"], ["/backtest/setups", "railBacktest", "#labTab"]]) {
+    for (const [path, area, panel] of [["/", "railToday", "#dayTab"], ["/forward", "railForward", "#labTab"], ["/backtest", "railBacktest", "#labTab"], ["/reviews", "railReviews", "#labTab"], ["/stats", "railStats", "#reportsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#labTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
     }
     // the addresses of before forward
-    for (const [old, now] of [["/plan", /\/(\?|$)/], ["/today", /\/(\?|$)/], ["/trade", /\/chart/], ["/playbook", /\/backtest/], ["/setups/found", /\/backtest/], ["/research", /\/backtest\/research/], ["/analytics", /\/stats/], ["/journal/stats", /\/stats/]]) { await page.goto(old); await expect(page, old).toHaveURL(now); }
+    for (const [old, now] of [["/plan", /\/(\?|$)/], ["/today", /\/(\?|$)/], ["/trade", /\/chart/], ["/playbook", /\/backtest/], ["/setups/found", /\/backtest/], ["/analytics", /\/stats/], ["/journal/stats", /\/stats/]]) { await page.goto(old); await expect(page, old).toHaveURL(now); }
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
     await page.goto("/");
@@ -292,7 +292,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
     test(`every page at ${width}px: each tooltip lies whole inside the window, no visible text is clipped`, async ({ page }) => {
       // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/backtest/research", "/settings/data"]) {
+      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 400);
@@ -325,7 +325,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
       // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js) on every page.
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/backtest/research", "/settings/data"]) {
+      for (const path of ["/", "/journal/stats", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 500);
@@ -365,23 +365,8 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   });
 });
 
-// the Research and Plan pages, read from the docs, the rules and the live data
-test.describe("the research pages", () => {
-  test("Research shows the rules first and any file of the shelves on a click, with no question form", async ({ page }) => {
-    await page.goto("/research?asof=1789806660000");
-    const doc = page.locator("#rsDoc");
-    await expect(doc.locator("h2.md-top").first()).toContainText(/trading rules/i);
-    expect(await page.locator("h1").count()).toBe(1); // a file's "# title" is an h2 with the h1's look: one h1, the app's name
-    await expect(page.locator(".rs-nav a[aria-current=page]")).toHaveText("The trading rules");
-    await page.locator('.rs-nav a[data-file="docs/ideas/README.md"]').click();
-    await expect(page).toHaveURL(/f=docs%2Fideas%2FREADME.md/);
-    await expect(doc.locator("h2.md-top").first()).toContainText(/ideas/i);
-    await page.locator('.rs-nav a[data-file="docs/concepts/README.md"]').click();
-    await expect(doc.locator("h2.md-top").first()).toBeVisible();
-    await expect(page.locator(".rs-nav a", { hasText: "Research questions" })).toHaveCount(0);
-    await expect(page.locator("#rsAsk")).toHaveCount(0);
-  });
-
+// the old families address and the Plan, read from the rules and the live data
+test.describe("the old address and the Plan", () => {
   test("the old families address opens the Backtest's trade list, and the rail stays on Backtest", async ({ page }) => {
     await page.goto("/backtest/setups?asof=1789806660000");
     await expect(page.locator("#labTab")).toBeVisible();

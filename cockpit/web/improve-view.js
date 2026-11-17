@@ -25,7 +25,7 @@
     const head = '<div class="rp-head"><h2>Improve</h2></div><p class="rp-says">A setup is read again only when its last 30 forward trades fade clearly below its backtest. Nothing here changes a setup: you decide.</p>';
     if (error) { body.innerHTML = head + `<p class="k" role="alert">${esc(error)}</p>`; return; }
     if (!fams) { body.innerHTML = head + '<div aria-busy="true"><span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span></div>'; return; }
-    if (!fams.length) { body.innerHTML = head + '<div class="rp-empty"><p>No setup runs yet. A setup comes from an idea you confirmed, and its record shows here once it trades.</p></div>'; return; }
+    if (!fams.length) { body.innerHTML = head + '<div class="rp-empty"><p>No setup runs yet. A setup runs once you add it, and its record shows here once it trades.</p></div>'; return; }
     const list = fams.slice().sort((a, z) => Number(!!(z.fade && z.fade.fading)) - Number(!!(a.fade && a.fade.fading)) || (a.rank || 1e9) - (z.rank || 1e9));
     body.innerHTML = head + `<section class="rp-card"><div class="tbl-wrap"><table class="rp-table"><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Backtest</th><th scope="col" class="num">Won</th><th scope="col" class="num">Forward</th><th scope="col" class="num">Won</th><th scope="col">State</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div></section>`;
   }

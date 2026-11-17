@@ -1,6 +1,6 @@
 // The chart, on TradingView's Lightweight Charts (web/vendor, v5.2.1, Apache-2.0), with the trader's TradingView theme and the
 // Nexus drawings computed from the candles on the chart by engine/nexus-overlay.js, the port that equals what the indicator draws
-// on TradingView (tests/nexus-overlay.test.js). The market map (/api/map) is the honest history for research.
+// on TradingView (tests/nexus-overlay.test.js). The market map (/api/map) is the history as it was known at each moment.
 //
 //   const c = NexusChart.create(element, { onStatus })
 //   c.load(coin, tf)          candles from /api/candles (older ones load as you scroll back), live from the Kraken socket
@@ -497,7 +497,7 @@
     const CTX_WARM_H = 450;
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
-    // open then is built from the chart's own candles), so the chart shows exactly what each concept knew at that moment.
+    // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
     const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false };
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")

@@ -446,7 +446,7 @@ const ChartView = (function () {
     try {
       const { bars } = moment != null ? await CandleClient.at(coin, tf, moment) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
       if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
-      const m = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
+      const m = NexusMapEvents.mapAt(NexusMapEvents.events(bars, tf, ["swing", "internal"]), NexusMapEvents.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
     } catch (e) { return { tf, internal: null, swing: null, ema: null }; }
   }

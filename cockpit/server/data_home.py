@@ -1,7 +1,7 @@
 """Where this Cockpit keeps what it builds, outside OneDrive and outside git.
 
-One home for every derived or research output: %LOCALAPPDATA%/nexus-trading-indicator/ (the home folder when LOCALAPPDATA is not
-set). The market map, the detector's zone cache, the refresh records and every research table go under it.
+One home for every derived output: %LOCALAPPDATA%/nexus-trading-indicator/ (the home folder when LOCALAPPDATA is not set).
+The market map, the detector's zone cache, the refresh records and the logs go under it.
 
 The one thing shared with the trader's first Cockpit is the raw Kraken 1m history: %LOCALAPPDATA%/nexus-cockpit/
 kraken-history.sqlite (NEXUS_KRAKEN_DB moves it). It is read there, and only the history keeper writes it (its lock stops two
@@ -19,11 +19,7 @@ def _base():
 
 
 def data_home(*parts):
-    """%LOCALAPPDATA%/nexus-trading-indicator, or a path under it. With NEXUS_BUILD set, a research output (a path that starts with
-    "research") goes to builds/<version>/research/..., so a rebuild never overwrites one."""
-    build = os.environ.get("NEXUS_BUILD")
-    if build and parts and parts[0] == "research":
-        parts = ("builds", build) + parts
+    """%LOCALAPPDATA%/nexus-trading-indicator, or a path under it."""
     return os.path.join(_base(), HOME_NAME, *parts)
 
 

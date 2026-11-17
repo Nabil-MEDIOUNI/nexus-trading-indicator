@@ -1,4 +1,4 @@
-"""The clean start: no setup, no found trade, no research yet. The repo's setups file holds an empty list, and every page's API
+"""The clean start: no setup and no found trade yet. The repo's setups file holds an empty list, and every page's API
 answers with an empty list and a plain sentence, never an error. Run with: npm run test:server"""
 
 import json
@@ -60,18 +60,19 @@ class TheSetupsHome(base.ServerCase):
             "/api/lab/findings",
             "/api/live/status",
             "/api/edge/families",
-            "/api/research/list",
         ):
             code, _ = self.api.call("GET", path)
             self.assertEqual(code, 200, path)
 
-    def test_the_old_research_routes_are_gone(self):
+    def test_the_old_routes_are_gone(self):
         for method, path in (
             ("GET", "/api/improve"),
             ("GET", "/api/backtest/refresh"),
             ("POST", "/api/improve/run"),
             ("POST", "/api/setups/test"),
             ("POST", "/api/research/question"),
+            ("GET", "/api/research/list"),
+            ("GET", "/api/research/file"),
         ):
             code, _ = self.api.call(method, path, {} if method == "POST" else None)
             self.assertEqual(code, 404, path)

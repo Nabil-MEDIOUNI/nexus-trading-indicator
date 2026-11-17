@@ -1,4 +1,4 @@
-"""The one home of every derived or research output: %LOCALAPPDATA%/nexus-trading-indicator (server/data_home.py, tools/data-home.js).
+"""The one home of every derived output: %LOCALAPPDATA%/nexus-trading-indicator (server/data_home.py, tools/data-home.js).
 Only the raw Kraken 1m history stays shared with the first Cockpit, at %LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite.
 No code names the first Cockpit's folder for anything else. Run with: npm run test:server"""
 
@@ -17,13 +17,9 @@ import data_home  # noqa: E402
 
 class DataHome(unittest.TestCase):
     def setUp(self):
-        self.was = {
-            k: os.environ.get(k)
-            for k in ("LOCALAPPDATA", "NEXUS_KRAKEN_DB", "NEXUS_BUILD")
-        }
+        self.was = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "NEXUS_KRAKEN_DB")}
         os.environ["LOCALAPPDATA"] = os.path.join(os.sep, "x", "Local")
         os.environ.pop("NEXUS_KRAKEN_DB", None)
-        os.environ.pop("NEXUS_BUILD", None)
 
     def tearDown(self):
         for k, v in self.was.items():
@@ -81,41 +77,6 @@ class DataHome(unittest.TestCase):
         self.assertEqual(got["home"], data_home.data_home())
         self.assertEqual(got["zones"], data_home.data_home("live-zones"))
         self.assertEqual(got["history"], data_home.history_db())
-
-    def test_a_build_version_holds_every_research_output(self):
-        """FULL_RUN_PROMPT.md section 10: every build of the common data is a numbered version in builds/<version>/. With
-        NEXUS_BUILD set, every research output goes there, in the scripts and in Python alike. Nothing else moves."""
-        local = os.environ["LOCALAPPDATA"]
-        os.environ["NEXUS_BUILD"] = "1"
-        want = os.path.join(
-            local,
-            "nexus-trading-indicator",
-            "builds",
-            "1",
-            "research",
-            "concepts",
-            "learning",
-        )
-        self.assertEqual(data_home.data_home("research", "concepts", "learning"), want)
-        self.assertEqual(
-            data_home.data_home("live-zones"),
-            os.path.join(local, "nexus-trading-indicator", "live-zones"),
-        )
-        js = (
-            "const H = require(process.argv[1]);"
-            "console.log(JSON.stringify([H.dataHome('research', 'concepts', 'learning'), H.dataHome('live-zones')]))"
-        )
-        out = subprocess.run(
-            ["node", "-e", js, os.path.join(COCKPIT, "tools", "data-home.js")],
-            capture_output=True,
-            text=True,
-            env=dict(os.environ),
-            timeout=60,
-        )
-        self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertEqual(
-            json.loads(out.stdout), [want, data_home.data_home("live-zones")]
-        )
 
     def test_no_code_names_the_first_cockpits_folder_but_for_the_history(self):
         bad = []

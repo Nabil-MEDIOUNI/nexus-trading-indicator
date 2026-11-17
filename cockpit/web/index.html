@@ -28,12 +28,12 @@
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings; the addresses of before forward */
-    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/research": "research", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings",
-      "/plan": "day", "/today": "day", "/trade": "chart", "/trade/plan": "day", "/setups": "lab", "/setups/found": "lab", "/setups/live": "day", "/journal/reviews": "lab", "/review": "lab", "/research": "research", "/playbook": "lab", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
+    var pages = { "/": "day", "/live": "day", "/forward": "lab", "/journal": "journal", "/backtest": "lab", "/backtest/found": "lab", "/backtest/setups": "lab", "/reviews": "lab", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings",
+      "/plan": "day", "/today": "day", "/trade": "chart", "/trade/plan": "day", "/setups": "lab", "/setups/found": "lab", "/setups/live": "day", "/journal/reviews": "lab", "/review": "lab", "/playbook": "lab", "/analytics": "reports", "/reports": "reports", "/journal/stats": "reports" };
     var tradePage = path !== "/trade/plan" && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
-    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|reports|research|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
-    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", research: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
-    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path) && path !== "/backtest/research";
+    d.dataset.tab = tradePage ? "lab" : (path === "/" && tb && tb !== "lab" && /^(today|chart|journal|reports|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "lab");
+    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
+    var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/(backtest|setups|playbook)/.test(path);
     d.dataset.area = d.dataset.tab === "lab" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "lab") d.classList.add("lab-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
@@ -309,8 +309,6 @@
               <div class="lab-filters">
                 <label class="sr" for="labGrade">Grade</label>
                 <select id="labGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
-                <label class="sr" for="labIdea">Idea</label>
-                <select id="labIdea" hidden data-found-only><option value="">Every idea</option></select>
                 <label class="sr" for="labSetup">Setup</label>
                 <select id="labSetup" hidden data-found-only><option value="">Any setup</option></select>
                 <label class="sr" for="labResult">Result</label>
@@ -440,10 +438,6 @@
       <div class="rp-tip" id="rpTip" role="status" aria-live="polite" hidden></div>
     </section>
 
-    <section id="researchTab" class="soon-page" role="tabpanel" aria-labelledby="tabResearchBtn" hidden>
-      <div id="researchBody"><p class="k">Loading the research…</p></div>
-    </section>
-
     <!--, the trader: "help is becoming a page instead of just a dialog, every family with its diagram and its own explanation":
          the contents on the left (How it works, then every setup family by rank), one part at a time on the right (web/help-view.js) -->
     <section id="helpTab" class="soon-page" role="tabpanel" aria-label="Help" hidden>
@@ -481,7 +475,7 @@
         </svg>
         </div>
         <ol class="hc-steps">
-          <li><b>Backtest.</b> Every setup comes from an idea you confirmed, its trades over the history posted to the Backtest page in one import. The backtest only screens: a setup that holds earns a place in the detector in shadow, never a live trade.</li>
+          <li><b>Backtest.</b> Every setup you add has its trades over the history on the Backtest page, posted in one import. The backtest only screens: a setup that holds earns a place in the detector in shadow, never a live trade.</li>
           <li><b>Live.</b> The detector watches every setup on every coin, every five minutes: near the level, setting up, then in trade. A setup that sets up shows the entry, stop and target it expects, in grey, until it enters. A setup trades live once its forward record passes the bar: the lower bound of its win rate above 40% at 1.5R (about 25 trades at 60%, 45 at 55%, 95 at 50%), its R above zero.</li>
           <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
           <li><b>Review.</b> You review the trades you choose. Claude can help, but nothing depends on it.</li>
@@ -883,7 +877,7 @@
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
         /* the panels by the tab, the rail by the area */
-        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", reports: "reportsTab", improve: "improveTab", research: "researchTab" };
+        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", lab: "labTab", reports: "reportsTab", improve: "improveTab" };
         Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
         var area = d.dataset.area || "forward";
         [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
@@ -907,7 +901,7 @@
   <script src="/engine/fvg.js"></script>
   <script src="/engine/drawn.js"></script>
   <script src="/engine/rsi-divergence.js"></script>
-  <script src="/engine/concepts.js"></script>
+  <script src="/engine/map-events.js"></script>
   <script src="/ui-kit.js"></script>
   <script src="/engine/styles.js"></script>
   <script src="/style-switch.js"></script>
@@ -931,8 +925,6 @@
   <script src="/improve-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
-  <script src="/markdown.js"></script>
-  <script src="/research-view.js"></script>
   <script src="/help-view.js"></script>
   <script src="/plan-view.js"></script>
   <script src="/pwa.js"></script>

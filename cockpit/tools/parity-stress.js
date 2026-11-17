@@ -9,7 +9,7 @@
 //   liquidity   Liquidity Swings: labels, zones and levels at the same candles, prices and text; and the live levels (the ones
 //               a lower chart may project) exactly TradingView's lines that still run past the last candle, not dashed
 //   sr          Support Resistance Channels: the same channels, the same colors
-//   cut         engine/concepts.js: everything known before a cut is the same when the later candles do not exist (ten cuts)
+//   cut         engine/map-events.js: everything known before a cut is the same when the later candles do not exist (ten cuts)
 // Run (TradingView Desktop open with the three indicators on the chart; the Cockpit server running):
 //   node cockpit/tools/parity-stress.js --capture --coins BTC,ETH --tfs 1,5,15,60,240,D,W,M --out cockpit/data/parity/<date>
 //   node cockpit/tools/parity-stress.js --coins BTC,ETH --tfs 15 --out cockpit/data/parity/<date>      (compare only)
@@ -21,7 +21,7 @@ const { flag, run } = require("./cli-flags.js");
 const P = require("./tv-parity.js");
 const LS = require("../engine/liquidity-swings.js");
 const SR = require("../engine/sr-channels.js");
-const C = require("../engine/concepts.js");
+const C = require("../engine/map-events.js");
 
 const OUR_TF = { "1": "1m", "5": "5m", "15": "15m", "60": "1h", "240": "4h", D: "1d", W: "1w", M: "1M" };
 const MIN_MS = 60000;

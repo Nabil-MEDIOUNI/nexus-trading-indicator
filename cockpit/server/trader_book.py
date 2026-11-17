@@ -10,7 +10,7 @@ the day starts at midnight Berlin time; the day's loss is the balance under the 
 of that balance; when the account passes (+10) or touches its floor (-6) a new account starts at that minute, and the book
 keeps every account with its trades (the Accounts page).
 
-One function for the page (Live), the alerts, and the research that plays it over the four years.
+One function for the page (Live), the alerts, and the backtest that plays it over the four years.
 All amounts are in percent of the account's start: a trade risks `risk` percent and ends at R times it.
 """
 

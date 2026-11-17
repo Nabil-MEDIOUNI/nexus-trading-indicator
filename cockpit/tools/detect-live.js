@@ -3,7 +3,7 @@
 // source "live", so the page can raise Forming and Entry alerts and Live shows the open trades.
 //
 // A setup in setups.json names the module that reads it:
-//   { "key": "s1", "name": "The setup's name", "module": "cockpit/research/ideas/<idea>/live.js", "n": 120, "win": 0.58 }
+//   { "key": "s1", "name": "The setup's name", "module": "cockpit/setups/<setup>/live.js", "n": 120, "win": 0.58 }
 //   module   a path from the repo's root. It exports scan({ coin, candles, now, since, setup }) -> [finding] where a finding is
 //            { key, side, orderAt, entry, stop, target, facts, live: { state, since }, result, tf, kz, touchAt, plan, endsAt }
 //            and live.state is "near", "forming", "entry", "active", "closed" or "expired". The same module runs the setup's

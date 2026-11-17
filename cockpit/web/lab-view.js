@@ -1,6 +1,6 @@
-// The Playbook (; LabView in the code): the center of observations. Every trade the trader reviews, the
+// Reviews (LabView in the code): the center of observations. Every trade the trader reviews, the
 // rules' setups and the trader's own, in one list (/api/lab/trades, server/lab_store.py); one trade at a time beside the chart,
-// which the Playbook borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the grade (A+, A,
+// which Reviews borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the grade (A+, A,
 // Skip), quick answers, the trader's lessons (their own positions on the trade) and the conversation with Claude: the trader's
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
 // and the chart as the trader sees it (server/lab_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
@@ -162,29 +162,12 @@ const LabView = (function () {
     paintList(); paintDetail();
     if (active) ChartView.openTrade(foundChart(g), foundHandlers);
   }
-  // the idea a trade belongs to, the first part of its id: "idea-01", "play-london-asia-sweep" (null for the trader's own and the older
-  // lists); its name on the page: "Idea 1", "London asia sweep playground"
   // the trading style of a trade: its own, else Day (everything before the styles). The choice is the top bar's switch
   // (web/style-switch.js): Backtest and Forward show the chosen style only. Live and the trader's own reviews show every style
   const styleOf = (f) => NexusStyle.styleOf(f);
   const styleName = (k) => NexusStyle.name(k);
   let everyStyle = false; // set while the list is counted without the switch (an empty list says whether another style has trades)
   const styleNow = () => (!everyStyle && isFound() && filter.kind !== "live" ? NexusStyle.get() : "");
-  const ideaOf = (f) => { const k = String((f && f.id) || "").split("|")[0]; return /^(idea-\d+|play-[a-z0-9-]+)$/.test(k) ? k : null; };
-  const ideaName = (k) => (k.startsWith("idea-") ? `Idea ${Number(k.slice(5))}` : `${k.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())} playground`);
-  // the ideas menu: each idea named with its style (docs/styles/design.md), counted in the style the top bar shows
-  function paintIdeas() {
-    const sty = NexusStyle.get(), ideaKeys = {}, ideaStyles = {};
-    for (const f of found || []) {
-      const k = ideaOf(f); if (!k) continue;
-      (ideaStyles[k] = ideaStyles[k] || new Set()).add(styleOf(f));
-      if (styleOf(f) === sty) (ideaKeys[k] = ideaKeys[k] || new Set()).add(`${shortSetup(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`);
-    }
-    const styles = (k) => NexusStyle.keys().filter((x) => ideaStyles[k].has(x)).map(styleName).join(" and ");
-    const keepIdea = $("labIdea").value;
-    $("labIdea").innerHTML = '<option value="">Every idea</option>' + Object.keys(ideaKeys).sort().map((k) => `<option value="${esc(k)}">${esc(`${ideaName(k)}, ${styles(k)}`)} (${ideaKeys[k].size})</option>`).join("");
-    if (keepIdea && ideaKeys[keepIdea]) $("labIdea").value = keepIdea;
-  }
   async function loadFoundNow() {
     // the archived forward trades too, for the reviews (the lists leave them out)
     try { found = (await api("GET", "/api/lab/findings?archived=1&lean=1")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
@@ -194,11 +177,6 @@ const LabView = (function () {
       const id = pendingFoundRoute; pendingFoundRoute = null;
       if (foundById(id)) { if (curFound === id && typeof ChartView !== "undefined" && ChartView.lab && ChartView.lab.t.id === id) { pageFor = id; paintList(); followCur = true; showCur(); } else selectFound(id); }
     }
-    // the ideas of the list, by the first part of each trade's id (2026-11-11, the trader: "a new filter with ideas ... so i can
-    // filter idea 1, idea 2, this idea"): idea-01 is "Idea 1", play-london-asia-sweep "London asia sweep playground"
-    // counted as trades, the way the list and Statistics count them: two setups of one family that took the same entry are one
-    // trade (the trader: "why in the filter idea 1 shows 1629 and in sidebar shows only 1567 trades?")
-    paintIdeas();
     // the setups of the list, the most found first (thousands of trades in a few setups)
     const by = {}; for (const f of found) by[f.setup] = (by[f.setup] || 0) + 1;
     const keep = $("labSetup").value;
@@ -211,7 +189,7 @@ const LabView = (function () {
     if (pendingSetup) { applySetup(); return; }
     if (isFound()) { paintList(); paintDetail(); }
   }
-  // the Playbook's "Every trade of this setup in Found" opens /review?setup=<name>: Found, every state, any result, the
+  // Reviews' "Every trade of this setup in Found" opens /review?setup=<name>: Found, every state, any result, the
   // setup picked (its exact name, else the name before ", target", else the search box holds the words)
   let pendingSetup = null, appliedSetup = null;
   function applySetup() {
@@ -310,11 +288,11 @@ const LabView = (function () {
   // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
   // its frame on a phone and a tablet, in the trade's place from 1280 (the list keeps the title only)
   let listEmpty = false, lastEmptyKey = "";
-  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
+  const filtersOn = () => !!($("labSearch").value.trim() || $("labWhen").value || ["labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].some((id) => $(id).value));
   const EMPTY = {
     forward: ["pulse", "No forward trade yet", "Each trade the detector closes live shows here. The detector starts with the play button at the top."],
     live: ["live", "No live trade now", "The trades the detector is forming or holding show here while it runs."],
-    backtest: ["backtest", "No backtest trade yet", "An idea's trades come here in one import from its book."],
+    backtest: ["backtest", "No backtest trade yet", "The backtest's trades come here in one import."],
   };
   function emptyState() {
     const sty = styleNow(); let styled = false;
@@ -323,7 +301,7 @@ const LabView = (function () {
     return `<div class="lab-empty-state"><span class="lab-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-lab-clear-all>Clear the filters</button>' : ""}</div>`;
   }
   function filteredFound(anyResult, anyDate) {
-    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, idea = $("labIdea").value, sty = styleNow();
+    const q = $("labSearch").value.trim().toLowerCase(), kz = $("labKz").value, tf = $("labTf").value, st = filter.found, su = $("labSetup").value, sty = styleNow();
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("labResult").value, yr = $("labYear").value, coin = $("labCoin").value, side = $("labSide").value, days = $("labDays").value;
     // the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
     const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
@@ -345,7 +323,6 @@ const LabView = (function () {
       if (st === "live") { if (!(f.source === "live" && f.live && f.live.state !== "closed")) return false; }
       else if (st && f.status !== st) return false;
       if (su && f.setup !== su) return false;
-      if (idea && ideaOf(f) !== idea) return false;
       if (sty && styleOf(f) !== sty) return false;
       if (res && st !== "live" && resultOf(f) !== res) return false; // a live row has no result yet: the Live view shows them all
       if (yr && yearOf(f.orderAt) !== yr) return false;
@@ -707,7 +684,7 @@ const LabView = (function () {
     $("labFoundRow").hidden = !isFound() || !!filter.kind; // Forward and Backtest need no New, Taken or Not mine
     $("labStateRow").hidden = isFound(); $("labNewBtn").hidden = isFound(); $("labLockRow").hidden = isFound() || filter.state !== "todo"; // the Lock row belongs to To review
     $("labGrade").hidden = isFound(); for (const el of document.querySelectorAll("#labTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("labCountSum").hidden = true; for (const o of $("labSort").options) o.hidden = isFound() && o.value === "grade";
-    const n = ["labGrade", "labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
+    const n = ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"].filter((id) => $(id).value && !$(id).hidden).length + ($("labSort").value !== "new" ? 1 : 0);
     $("labFiltersOn").textContent = n ? String(n) : "";
   }
   // every list reads by day, the newest first: a day row between the days with the day's won, lost and R (its trades
@@ -1388,7 +1365,7 @@ const LabView = (function () {
     const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
     const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
     const inFound = f ? ` In Found: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Found under this name.";
-    $("labSimilar").innerHTML = `<section class="lab-sec lab-similar" aria-label="Similar trades"><h4 class="lab-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="lab-sim">${mine.slice(0, 8).map((x) => `<li><a class="lab-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="lab-link" href="/backtest/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="lab-link" href="/backtest">the Playbook</a></p></section>`;
+    $("labSimilar").innerHTML = `<section class="lab-sec lab-similar" aria-label="Similar trades"><h4 class="lab-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="lab-sim">${mine.slice(0, 8).map((x) => `<li><a class="lab-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="lab-link" href="/backtest/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="lab-link" href="/backtest">the Backtest page</a></p></section>`;
   }
   // the trader: "review it, make sure it's accurate, see how to improve it if it's losing ... and remove the losing from
   // detection": a review of a system trade ends with the setup's fate. Keep (a normal loss, the record holds), Improve (what to
@@ -1914,7 +1891,7 @@ const LabView = (function () {
   });
   const source = () => ({ source: filter.source, found: filter.found, kind: filter.kind });
   // each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
-  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labWhen", "labFrom", "labTo"];
+  const FILTER_IDS = ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays", "labWhen", "labFrom", "labTo"];
   const listFilters = {};
   function swapFilters(from, to) {
     listFilters[from || "reviews"] = Object.fromEntries(FILTER_IDS.map((id) => [id, $(id).value]));
@@ -1952,18 +1929,18 @@ const LabView = (function () {
     el.textContent = typeof plainText === "function" ? plainText(s) : s;
   }
   window.addEventListener(NexusStyle.EVENT + "-profiles", paintStyleBar);
-  window.addEventListener(NexusStyle.EVENT, () => { paintIdeas(); if (active && isFound()) refilter(); paintStyleBar(); });
+  window.addEventListener(NexusStyle.EVENT, () => { if (active && isFound()) refilter(); paintStyleBar(); });
   document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
     if (!(e.target.closest && e.target.closest("[data-lab-clear-all]"))) return;
     $("labSearch").value = ""; $("labWhen").value = ""; $("labRange").hidden = true; $("labClear").click();
   });
-  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
+  $("labClear").addEventListener("click", () => { for (const id of ["labGrade", "labKz", "labTf", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).value = ""; $("labSort").value = "new"; refilter(); });
   document.addEventListener("click", (e) => { const d = document.querySelector("#labTab .lab-more"); if (d && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener("keydown", (e) => { const d = document.querySelector("#labTab .lab-more"); if (e.key === "Escape" && d && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   // the date menu and its range
   $("labWhen").addEventListener("change", () => { $("labRange").hidden = $("labWhen").value !== "range"; if ($("labWhen").value === "range" && !$("labFrom").value) { const d = bDay.format(new Date()); $("labFrom").value = d; $("labTo").value = d; } refilter(); });
   for (const id of ["labFrom", "labTo"]) $(id).addEventListener("change", refilter);
-  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labIdea", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
+  for (const id of ["labGrade", "labKz", "labTf", "labSort", "labSetup", "labResult", "labYear", "labCoin", "labSide", "labDays"]) $(id).addEventListener("change", refilter);
   $("labSearch").addEventListener("input", refilter);
   $("labNewBtn").addEventListener("click", openNew);
   $("labBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });
@@ -2072,7 +2049,7 @@ const LabView = (function () {
       return;
     }
     if (b.id === "labPurge") {
-      if (!(await confirmDelete("Delete this trade forever?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}. It leaves the Playbook for good. Only the change log keeps a record.`, "Delete forever"))) return;
+      if (!(await confirmDelete("Delete this trade forever?", `${t.coin} ${t.side === 1 ? "buy" : "sell"}, ${berlin.format(new Date(t.entryTime))}. It leaves Reviews for good. Only the change log keeps a record.`, "Delete forever"))) return;
       try { await api("POST", "/api/lab/trades/purge", { id: t.id }); trades = trades.filter((x) => x.id !== t.id); cur = null; paintList(); const first = filtered(false)[0]; if (first) select(first.id); else { paintDetail(); ChartView.closeTrade(); writeHash("push"); } hint("Deleted for good."); }
       catch (err) { hint(err.message); }
       return;

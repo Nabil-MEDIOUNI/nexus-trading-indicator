@@ -333,7 +333,7 @@ def _range(market, at):
     sw = [
         x
         for x in evs
-        if x.get("concept") == "swing"
+        if x.get("layer") == "swing"
         and x.get("kind") == "swing"
         and x.get("knownAt") is not None
         and x["knownAt"] <= at
@@ -542,7 +542,7 @@ def checklist(trade, chart, m1, by_tf=None, market=None, others=None):
         got = [
             (x["knownAt"], x["kind"])
             for x in evs
-            if x.get("concept") == "internal"
+            if x.get("layer") == "internal"
             and x.get("kind") in E.BREAKS
             and x.get("dir") == side
             and after < x["knownAt"] <= at

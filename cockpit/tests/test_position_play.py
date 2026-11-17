@@ -97,7 +97,7 @@ class StoreHoles(unittest.TestCase):
 
 
 class StrictCases(unittest.TestCase):
-    """The strict mode (FULL_RUN_PROMPT.md section 2, points 7 and 10): the research, the forward test and the accounts play
+    """The strict mode: the backtest, the forward test and the accounts play
     by it, held to fixtures/position-play-strict-cases.json like the chart's player in tests/position-play.test.js."""
 
     def test_every_strict_case(self):
@@ -292,7 +292,7 @@ class StopEntryCases(unittest.TestCase):
 
 
 class StoreSilences(unittest.TestCase):
-    """rules.md 2026-10-31 13:30: an exchange silence (15 minutes or more without a BTC candle) is a hole for every coin, so
+    """An exchange silence (15 minutes or more without a BTC candle) is a hole for every coin, so
     the store gives it with the 1m holes and the player answers unknown across it."""
 
     def test_a_btc_silence_is_a_hole_of_every_coin(self):
@@ -331,7 +331,7 @@ class StoreSilences(unittest.TestCase):
         self.assertEqual(five["holes"], [], "the players read the 1m holes")
 
     def test_three_minutes_with_btc_and_eth_both_silent_are_a_hole_of_every_coin(self):
-        """rules.md 2026-10-31 22:00 point 3: 3 minutes or more with neither BTC nor ETH trading is a silence of every coin,
+        """3 minutes or more with neither BTC nor ETH trading is a silence of every coin,
         a BTC gap of 10 minutes with ETH trading is not."""
         import candle_store
         import tempfile

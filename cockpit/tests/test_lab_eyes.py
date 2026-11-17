@@ -341,7 +341,7 @@ class AcrossTimeframes(unittest.TestCase):
             "5m": {
                 "events": [
                     {
-                        "concept": "equal",
+                        "layer": "equal",
                         "kind": "eqh",
                         "level1": 121.19,
                         "level2": 121.2,
@@ -709,7 +709,7 @@ class Moments(unittest.TestCase):
                 "events": [
                     {
                         "id": "i",
-                        "concept": "internal",
+                        "layer": "internal",
                         "kind": "bos",
                         "drawnAt": at,
                         "knownAt": at + 5 * MIN,
@@ -864,9 +864,9 @@ class Accuracy(unittest.TestCase):
     ):
         at = self.at
 
-        def ev(concept, kind, drawn, known, **kw):
+        def ev(layer, kind, drawn, known, **kw):
             return dict(
-                {"concept": concept, "kind": kind, "drawnAt": drawn, "knownAt": known},
+                {"layer": layer, "kind": kind, "drawnAt": drawn, "knownAt": known},
                 **kw,
             )
 
@@ -1028,7 +1028,7 @@ class Fifteen(Accuracy):
     def test_the_trades_own_timeframe_is_read_once(self):
         at = self.at
         ev = {
-            "concept": "internal",
+            "layer": "internal",
             "kind": "bos",
             "drawnAt": at - 30 * MIN,
             "knownAt": at - 15 * MIN,
@@ -1036,7 +1036,7 @@ class Fifteen(Accuracy):
             "level": 121.0,
         }
         bias = {
-            "concept": "swing",
+            "layer": "swing",
             "kind": "bias",
             "drawnAt": at - 30 * MIN,
             "knownAt": at - 15 * MIN,
@@ -1097,7 +1097,7 @@ class Fifteen(Accuracy):
             self.rows, at - 27 * MIN, 121.0, 121.30, 121.0, 121.1
         )  # 09:08, over the Asia high
         taken = {
-            "concept": "session",
+            "layer": "session",
             "kind": "taken",
             "drawnAt": at - 30 * MIN,  # the 5m candle of 09:05
             "knownAt": at - 25 * MIN,
@@ -1203,7 +1203,7 @@ class Fifteen(Accuracy):
             ],
         }
         far = {
-            "concept": "session",
+            "layer": "session",
             "kind": "taken",
             "drawnAt": at - 30 * MIN,
             "knownAt": at - 25 * MIN,
@@ -1236,7 +1236,7 @@ class Fifteen(Accuracy):
             "5m": {
                 "events": [
                     {
-                        "concept": "internal",
+                        "layer": "internal",
                         "kind": "choch",
                         "drawnAt": at - 10 * MIN,
                         "knownAt": at - 5 * MIN,
@@ -1282,7 +1282,7 @@ class EveryTimeframe(Accuracy):
         at = self.at
         ev = [
             {
-                "concept": "internal",
+                "layer": "internal",
                 "kind": "bos",
                 "drawnAt": at - 2 * 3600000,
                 "knownAt": at - 3600000,
@@ -1290,14 +1290,14 @@ class EveryTimeframe(Accuracy):
                 "level": 121.0,
             },
             {
-                "concept": "swing",
+                "layer": "swing",
                 "kind": "bias",
                 "drawnAt": at - 2 * 3600000,
                 "knownAt": at - 3600000,
                 "dir": 1,
             },
             {
-                "concept": "internal",
+                "layer": "internal",
                 "kind": "choch",
                 "drawnAt": at + 20 * MIN,
                 "knownAt": at + 25 * MIN,
@@ -1661,7 +1661,7 @@ class FromTheMap(unittest.TestCase):
         def period(tf, start, span, high, low):
             return {
                 "id": f"period|{tf}|{start}",
-                "concept": "period",
+                "layer": "period",
                 "kind": "period",
                 "drawnAt": start,
                 "knownAt": start + span,
@@ -1744,7 +1744,7 @@ class FromTheMap(unittest.TestCase):
         def gap(tf, drawn, known, lo, hi, d=-1, end=None):
             z = {
                 "id": f"fvg|{tf}|{drawn}|{d}",
-                "concept": "fvg",
+                "layer": "fvg",
                 "kind": "fvg",
                 "drawnAt": drawn,
                 "knownAt": known,
@@ -1839,7 +1839,7 @@ class FromTheMap(unittest.TestCase):
             return [
                 {
                     "id": f"fvg|{tf}|{drawn}|{d}",
-                    "concept": "fvg",
+                    "layer": "fvg",
                     "kind": "fvg",
                     "drawnAt": drawn,
                     "knownAt": known,

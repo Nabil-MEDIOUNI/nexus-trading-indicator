@@ -1029,7 +1029,7 @@ class Result(unittest.TestCase):
     ):
         # 2026-10-05: BTC 5m, 2023-11-18 07:30 UTC, entry 36326 at the trigger's close; the next minutes traded 36326.1 and up
         # and never 36326 again that day. The replay waited for the entry price, so it "entered" days later: another trade.
-        # The research enters at market at the close (37 of 41 setups then agree to the minute).
+        # The backtest enters at market at the close (37 of 41 setups then agree to the minute).
         import lab_result
 
         m = 60000
@@ -1350,8 +1350,8 @@ class MarketAround(unittest.TestCase):
             def available(self):
                 return True
 
-            def query(self, coin, tf, frm, to, at=None, concepts=None):
-                calls.append((tf, frm, to, at, tuple(concepts or ())))
+            def query(self, coin, tf, frm, to, at=None, layers=None):
+                calls.append((tf, frm, to, at, tuple(layers or ())))
                 return {"events": [], "series": []}
 
             def state(self, coin, at=None):
@@ -2901,7 +2901,7 @@ class DrawnGapsOnly(unittest.TestCase):
             "events": [
                 {
                     "id": "g1",
-                    "concept": "fvg",
+                    "layer": "fvg",
                     "kind": "fvg",
                     "knownAt": 1,
                     "drawnAt": 1,

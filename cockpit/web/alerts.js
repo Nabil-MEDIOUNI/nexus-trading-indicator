@@ -1,4 +1,4 @@
-// Price alerts (Part 2 of the edge program), on every page: the list from the server, a Kraken ticker watch on the coins
+// Price alerts, on every page: the list from the server, a Kraken ticker watch on the coins
 // that have an armed alert, the crossing read from the live price (the alert fires when the price reaches its level from the
 // side it was set on, or touches it), a toast, a desktop notification and the Journal's beep, the fired time saved. The top
 // bar's bell shows how many are armed and opens the list, where an alert is added, edited or deleted. The chart draws the open

@@ -172,7 +172,7 @@ if __name__ == "__main__":
 
 class AStopEntry(unittest.TestCase):
     """lab_result.play_strict(stop_entry=True): a sell stop fills when a minute touches its price from above, at the worse of
-    its price and the minute's open, and plays as any fill after (the wickless playground, 2026-11-12)."""
+    its price and the minute's open, and plays as any fill after."""
 
     def test_a_sell_stop_fills_on_the_touch_at_its_price_or_the_open_below_it(self):
         M = 60000

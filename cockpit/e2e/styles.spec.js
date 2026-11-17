@@ -8,10 +8,10 @@ const H = 3600000, AT = ASOF - 8 * H;
 const post = (page, body) => page.evaluate((b) => fetch("/api/lab/findings/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
 const seg = (page, key) => page.locator(`#styleSeg button[data-style="${key}"]`);
 const pressed = (page) => page.locator('#styleSeg button[aria-pressed="true"]');
-// the backtest trades of two ideas: idea 1 has three Day trades (one names no style, one a made up style), idea 2 three
-// Quick trades, idea 3 one Multi-day trade. Each wins 1R but the Quick ones, which lose 1R
-const bt = (k, idea, style) => ({ id: `idea-0${idea}|K|learning|ALGO|${AT - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: AT - k * 60000, touchAt: AT - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: style === "scalp" ? "stop" : "target", R: style === "scalp" ? -1 : 1, at: AT - k * 60000 + H }, ...(style ? { style } : {}) });
-const BACKTEST = [bt(1, 1), bt(2, 1, "day"), bt(3, 2, "scalp"), bt(4, 2, "scalp"), bt(5, 2, "scalp"), bt(6, 3, "position"), bt(7, 1, "made up")];
+// the backtest trades of three books: book A has three Day trades (one names no style, one a made up style), book B three
+// Quick trades, book C one Multi-day trade. Each wins 1R but the Quick ones, which lose 1R
+const bt = (k, book, style) => ({ id: `book|${book}|ALGO|${AT - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: AT - k * 60000, touchAt: AT - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: style === "scalp" ? "stop" : "target", R: style === "scalp" ? -1 : 1, at: AT - k * 60000 + H }, ...(style ? { style } : {}) });
+const BACKTEST = [bt(1, "A"), bt(2, "A", "day"), bt(3, "B", "scalp"), bt(4, "B", "scalp"), bt(5, "B", "scalp"), bt(6, "C", "position"), bt(7, "A", "made up")];
 // the forward trades: one Quick, two with no style (Day), each on its own day
 const fw = (k, R, style) => ({ id: `live|ALGO|f${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "London", setup: `Forward family ${k}, 5m entry`, orderAt: AT - k * 24 * H, touchAt: AT - k * 24 * H - 600000, entry: 0.097, stop: 0.098, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: AT - k * 24 * H + H }, live: { state: "closed", since: AT - k * 24 * H }, ...(style ? { style } : {}) });
 const FORWARD = [fw(1, 1.5, "scalp"), fw(2, -1), fw(3, 1.5)];
@@ -143,18 +143,14 @@ test.describe("the trading style switch of the top bar", () => {
 });
 
 test.describe("the pages follow the switch", () => {
-  test("Backtest: the switch is the page's style filter, each idea is named with its style", async ({ page }) => {
+  test("Backtest: the switch is the page's style filter", async ({ page }) => {
     await seed(page);
     await open(page, "/backtest");
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // Day at first: the one with no style and the one with an unknown style too
     await expect(page.locator("#labStyle")).toHaveCount(0); // one state: the top bar's switch, no second filter on the page
-    await page.locator(".lab-more summary").click();
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 1, Intraday (3)"]);
-    await page.keyboard.press("Escape");
     await seg(page, "scalp").click();
     await expect(page.locator("#labCount")).toHaveText("3 trades");
     await expect(page.locator("#labItems button[data-found-id]")).toHaveCount(3);
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 2, Quick (3)"]);
     await seg(page, "day").click();
     await expect(page.locator("#labCount")).toHaveText("3 trades"); // the one with no style and the one with an unknown style too
     await seg(page, "position").click();
@@ -165,7 +161,6 @@ test.describe("the pages follow the switch", () => {
     await page.locator(".lab-more summary").click();
     await page.locator("#labClear").click();
     await expect(page.locator("#labCount")).toHaveText("1 trade");
-    await expect.poll(() => page.locator("#labIdea option").allTextContents()).toEqual(["Every idea", "Idea 3, Multi-day (1)"]);
   });
 
   test("Forward: the list is the chosen style's, an empty one says which style it shows", async ({ page }) => {

@@ -16,7 +16,7 @@ const SEED = {
   forming: live({ id: "live|ALGO|b|2|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 900000, entry: null, stop: null, target: null, live: { state: "forming", since: OPEN_AT + 900000 } }),
   won: live({ id: "live|ALGO|c|3|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 86400000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 80000000 }, live: { state: "closed", since: AT - 86400000 } }),
   // a forming row of a family without any record: Live shows only the setups it knows
-  unknown: live({ id: "live|ALGO|u|5|1", side: 1, kz: "NYAM", setup: "Some new idea (forming)", orderAt: AT + 600000, entry: null, stop: null, target: null, live: { state: "forming", since: AT + 600000 } }),
+  unknown: live({ id: "live|ALGO|u|5|1", side: 1, kz: "NYAM", setup: "Some new setup (forming)", orderAt: AT + 600000, entry: null, stop: null, target: null, live: { state: "forming", since: AT + 600000 } }),
   // the same trade seen by another variant of the family: one row
   twin: live({ id: "live|ALGO|d|3|-1", setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, orderAt: AT - 86400000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 80000000 }, live: { state: "closed", since: AT - 86400000 } }),
 };
@@ -346,7 +346,7 @@ test.describe("the desk", () => {
       page.on("pageerror", (e) => errors.push(String(e.message || e)));
       await page.setViewportSize({ width, height: 860 });
       await home(page); await seed(page);
-      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/stats", "/improve", "/settings", "/backtest/research"]) {
+      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/stats", "/improve", "/settings"]) {
         await page.goto(p + `?asof=${ASOF}`);
         await page.waitForTimeout(1200);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), p).toBeLessThanOrEqual(0);
@@ -795,7 +795,7 @@ test.describe("the desk", () => {
   test("no sticky row leaves a gap a scrolled row shows through, on any page", async ({ page }) => {
     // a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
     await home(page); await seed(page);
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/settings", "/backtest/research", "/journal"]) {
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/settings", "/journal"]) {
       await page.goto(p + `?asof=${ASOF}`);
       await page.waitForTimeout(1200);
       const bad = await page.evaluate(() => {
@@ -1947,12 +1947,12 @@ test.describe("the desk", () => {
     expect(Math.abs((await mid(".brand svg")) - (await mid("#railToday svg")))).toBeLessThanOrEqual(1);
   });
 
-  test("Help: no idea has its own page after the fresh start, a family's page is the generic one and fits at any width", async ({ page }) => {
-    // 2026-11-16, the trader: a fresh start, idea 1 removed. A family the Backtest page lists gets the generic setup page
-    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Idea 1", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
+  test("Help: a family's page is the generic setup page and fits at any width", async ({ page }) => {
+    // a family the Backtest page lists gets the generic setup page, with no code of its own
+    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Setup A", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto("/help/setup/idea-1");
+      await page.goto("/help/setup/setup-a");
       await expect(page.locator("#helpSetup")).toBeVisible();
       await expect(page.locator("#helpSetup .ix-code")).toHaveCount(0);
       expect(await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth), `${w}px`).toBe(false);
@@ -2111,7 +2111,7 @@ test.describe("the desk", () => {
       state: { targetPct: 10, floorPct: -6, today: { dayStart: ASOF - 5 * H, stopped: false, lostPct: 0, budgetPct: 1 } },
       accounts: [
         { n: 3, start: ASOF - 6 * 24 * H, end: null, result: null, equityPct: 2.35, peakPct: 3.1, lowPct: -1.2, trades: [tr(14, "BTC", 1, 1.5, "London Asia sweep, wick fill"), tr(15, "ETH", -1, -1, "London Asia sweep"), tr(16, "SOL", 1, null, "London Asia sweep")] },
-        { n: 2, start: t0, end: ASOF - 6 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -2.4, trades: [tr(1, "XRP", 1, 1.5, "Idea 1")] },
+        { n: 2, start: t0, end: ASOF - 6 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -2.4, trades: [tr(1, "XRP", 1, 1.5, "Setup A")] },
         { n: 1, start: t0 - 30 * 24 * H, end: t0, result: "failed", equityPct: -6.1, peakPct: 1.5, lowPct: -6.1, trades: [] },
       ],
     };

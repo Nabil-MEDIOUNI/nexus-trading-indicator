@@ -19,7 +19,7 @@ class MapEndpoint(base.ServerCase):
         path = os.path.join(self.dir, "m.sqlite")
         db = sqlite3.connect(path)
         db.executescript(
-            "CREATE TABLE events (coin TEXT, tf TEXT, id TEXT, concept TEXT, kind TEXT, drawn_at INTEGER, known_at INTEGER, data TEXT);"
+            "CREATE TABLE events (coin TEXT, tf TEXT, id TEXT, layer TEXT, kind TEXT, drawn_at INTEGER, known_at INTEGER, data TEXT);"
             "CREATE TABLE series (coin TEXT, tf TEXT, t INTEGER, known_at INTEGER, fast REAL, slow REAL, state INTEGER, rsi REAL);"
             "CREATE TABLE built (coin TEXT, tf TEXT, version TEXT, to_t INTEGER);"
         )
@@ -63,9 +63,9 @@ class MapEndpoint(base.ServerCase):
         self.assertNotIn("rsi", body["series"][0])  # the map gives no RSI to any reader
         self.assertEqual(body["builtTo"], 3000)
 
-    def test_concepts_filter_and_range(self):
-        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&concepts=swing")
-        self.assertEqual([e["concept"] for e in body["events"]], ["swing"])
+    def test_layer_filter_and_range(self):
+        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&events=swing")
+        self.assertEqual([e["layer"] for e in body["events"]], ["swing"])
         _, body = self.get("coin=BTC&tf=1h&from=2000&to=10000&at=6000")
         self.assertEqual([e["id"] for e in body["events"]], ["internal|1h|3000|1"])
 
@@ -79,10 +79,22 @@ class MapEndpoint(base.ServerCase):
         db.commit()
         db.close()
         _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000")
-        self.assertNotIn("fvg", [e["concept"] for e in body["events"]])
-        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&concepts=fvg")
+        self.assertNotIn("fvg", [e["layer"] for e in body["events"]])
+        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&events=fvg")
         self.assertEqual([e["id"] for e in body["events"]], ["fvg|1h|2000|-1"])
         self.assertEqual(body["events"][0]["hi"], 10)
+
+    def test_a_map_whose_layer_column_has_another_name_still_answers(self):
+        # a map built before the builder named the column "layer" keeps its old name until the builder next opens it
+        db = sqlite3.connect(server.MAP.path)
+        db.execute("ALTER TABLE events RENAME COLUMN layer TO old_name")
+        db.commit()
+        db.close()
+        _, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=6000&events=swing")
+        self.assertEqual(
+            [(e["id"], e["layer"]) for e in body["events"]],
+            [("swing|1h|1000|h", "swing")],
+        )
 
     def test_bad_requests_are_refused(self):
         for q in (

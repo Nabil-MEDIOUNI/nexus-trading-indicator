@@ -81,7 +81,7 @@ COCKPIT_DIR = os.path.dirname(SERVER_DIR)
 WEB_DIR = os.path.join(COCKPIT_DIR, "web")
 ENGINE_DIR = os.path.join(COCKPIT_DIR, "engine")
 DIST_DIR = os.path.join(COCKPIT_DIR, "dist")
-# The setups the detector runs and the research's files beside them (their trades, their records, the scripts that change a
+# The setups the detector runs and the files beside them (their trades, their records, the scripts that change a
 # setup). The clean start holds {"setups": []} only: every page and API says so in a sentence, never an error.
 SETUPS_DIR = os.path.join(COCKPIT_DIR, "setups")
 JOURNAL_DIR = os.path.abspath(
@@ -128,7 +128,7 @@ def candles():
     with _candles_lock:
         if _candles["store"] is None:
             # Older ranges Kraken's API no longer has come from the local Kraken history (tools/kraken_history.py builds it),
-            # when it exists. NEXUS_HISTORY=0 turns it off (the tests do). Kraken only: no Binance candles (decision D6).
+            # when it exists. NEXUS_HISTORY=0 turns it off (the tests do). Kraken only: no Binance candles.
             local = None
             if os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
                 kraken_history.default_db()
@@ -193,74 +193,6 @@ def save_drawings(coin, drawings):
 
 
 _drawings_lock = threading.Lock()
-
-
-# ---- the docs and the research folder for the Research page: the markdown and small csv files under cockpit/research and
-# docs, read only, by a path inside them
-RESEARCH_ROOTS = {
-    "research": os.path.join(COCKPIT_DIR, "research"),
-    "docs": os.path.normpath(os.path.join(COCKPIT_DIR, "..", "docs")),
-}
-
-
-def _research_path(rel):
-    """The file of a path like docs/trading-rules.md, inside its root, markdown or csv only."""
-    if not isinstance(rel, str) or ".." in rel.replace("\\", "/").split("/"):
-        raise HttpError(400, "bad_request", "A path inside the research folder.")
-    parts = rel.replace("\\", "/").split("/", 1)
-    root = RESEARCH_ROOTS.get(parts[0]) if len(parts) == 2 else None
-    if not root or not re.search(r"\.(md|csv)$", parts[1]):
-        raise HttpError(
-            400, "bad_request", "A markdown or csv file under research or docs."
-        )
-    full = os.path.normpath(os.path.join(root, parts[1]))
-    if not full.startswith(os.path.normpath(root) + os.sep) or not os.path.isfile(
-        full
-    ):  # inside the folder, never a sibling with the same start
-        raise HttpError(404, "not_found", "No such file.")
-    return full
-
-
-def research_list():
-    out = []
-    for name, root in RESEARCH_ROOTS.items():
-        if not os.path.isdir(root):
-            continue
-        for dirpath, dirs, files in os.walk(root):
-            dirs[:] = sorted(
-                d for d in dirs if not d.startswith(".") and d != "node_modules"
-            )
-            for f in sorted(files):
-                if not re.search(r"\.(md|csv)$", f):
-                    continue
-                full = os.path.join(dirpath, f)
-                size = os.path.getsize(full)
-                if size > 2_000_000:
-                    continue
-                rel = name + "/" + os.path.relpath(full, root).replace("\\", "/")
-                out.append(
-                    {
-                        "path": rel,
-                        "size": size,
-                        "mtime": int(os.path.getmtime(full) * 1000),
-                    }
-                )
-    return out
-
-
-def research_file(rel, section=None):
-    full = _research_path(rel)
-    with open(full, "r", encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    if section:
-        # one section of a long file: from its heading to the next heading of the same depth
-        m = re.search(r"(?m)^(#{1,4})\s+" + re.escape(section) + r"(?![\w.]).*$", text)
-        if m:
-            depth = len(m.group(1))
-            rest = text[m.end() :]
-            n = re.search(r"(?m)^#{1," + str(depth) + r"}\s", rest)
-            text = text[m.start() : m.end()] + (rest[: n.start()] if n else rest)
-    return {"path": rel, "text": text}
 
 
 # ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups active) and
@@ -958,7 +890,7 @@ def running_setups():
     return got if isinstance(got, list) else []
 
 
-NO_SETUPS = "No setup runs yet. A setup comes from an idea the trader confirmed."  # one sentence for every page and API
+NO_SETUPS = "No setup runs yet. A setup runs once the trader adds it."  # one sentence for every page and API
 
 
 def active_setup_keys():
@@ -1141,7 +1073,7 @@ def visible_findings():
 
 def _pick_order():
     """The order a take's readings are picked in, the backtest's own (system_gate.system_of): the family's four year
-    record (its lower bound, family-backtest.json), then the setup with more backtest trades. Fixed by the research, never by
+    record (its lower bound, family-backtest.json), then the setup with more backtest trades. Fixed by the backtest, never by
     the forward results, so the forward test cannot pick its own winners."""
     fb = (
         read_json_file(
@@ -1362,7 +1294,7 @@ def drop_retired(items):
     ]
 
 
-# ---- the setups' numbers: every setup name in Found and in the Review, with its record. The Playbook, the
+# ---- the setups' numbers: every setup name in Found and in the Review, with its record. The Backtest page, the
 # Review's Similar trades and Analytics (the backtest beside the live trades) read the same numbers.
 def _record(rs):
     done = [r for r in rs if isinstance(r, (int, float))]
@@ -2451,9 +2383,9 @@ def market_around(trade, at, end):
     tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h", "4h", "1d", "1w"} & set(
         market_map.TFS
     )
-    asked = list(market_map.CONCEPTS + market_map.ASKED_ONLY)
+    asked = list(market_map.LAYERS + market_map.ASKED_ONLY)
     out = {
-        k: MAP.query(trade["coin"], k, at - MAP_BACK[k], end, at=end, concepts=asked)
+        k: MAP.query(trade["coin"], k, at - MAP_BACK[k], end, at=end, layers=asked)
         for k in tfs
     }
     out["state"] = MAP.state(trade["coin"], at)
@@ -3941,16 +3873,6 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200, lab_call(lambda _d: similar_trades((q.get("id") or [""])[0]))
             )
-        elif parsed.path == "/api/research/list":
-            self._json(200, {"files": research_list()})
-        elif parsed.path == "/api/research/file":
-            q = urllib.parse.parse_qs(parsed.query)
-            self._json(
-                200,
-                research_file(
-                    (q.get("path") or [""])[0], (q.get("section") or [None])[0]
-                ),
-            )
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
@@ -4168,7 +4090,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/chart",
                 "/backtest",
                 "/backtest/found",
-                "/backtest/research",
                 "/settings",
                 # the addresses of before, which the app forwards
                 "/trade",
@@ -4177,7 +4098,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/setups/found",
                 "/setups/live",
                 "/journal/reviews",
-                "/research",
                 "/plan",
                 "/playbook",
                 "/analytics",
@@ -4200,14 +4120,11 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/review" or parsed.path.startswith("/review/"):
             # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path
             self.serve_static("/index.html")
-        elif (
-            parsed.path == "/review.html"
-            or any(
-                parsed.path == old or parsed.path.startswith(old + "/")
-                for old in ("/lab", "/playbook")
-            )
-        ):  # bare /playbook is the Playbook page since (caught above); /playbook/<trade> still forwards
-            # the addresses it had before forward here, each with its trade: the first review page, the Lab, the Playbook
+        elif parsed.path == "/review.html" or any(
+            parsed.path == old or parsed.path.startswith(old + "/")
+            for old in ("/lab", "/playbook")
+        ):  # bare /playbook opens the app (caught above), /playbook/<trade> forwards
+            # the review page's addresses of before forward here, each with its trade
             old = next(
                 (
                     o
@@ -4279,8 +4196,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, propose_verdict(self.read_json_body()))
         elif (
             parsed.path == "/api/lab/findings/import"
-        ):  # a book of an idea study (research/ideas/lib/post_books.py), or the detector's run
-            # the system's four years of trades (about 16 MB), sent from this computer by the research's import
+        ):  # the backtest's trades in one go, or the detector's run
+            # four years of trades (about 16 MB), sent from this computer
             body = self.read_json_body(64 * 1024 * 1024) or {}
             items = body.get("findings")
             if (body.get("source") or "backtest") == "live" and isinstance(items, list):
@@ -4444,7 +4361,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self._send_file(full)
 
     def serve_map(self, parsed):
-        """The market map of one coin and timeframe: the concept events drawn in [from, to] and known by `at` (default now)."""
+        """The market map of one coin and timeframe: the events drawn in [from, to] and known by `at` (default now)."""
         q = urllib.parse.parse_qs(parsed.query)
         one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
         try:
@@ -4454,8 +4371,8 @@ class AppHandler(BaseHTTPRequestHandler):
             raise HttpError(
                 400, "bad_request", "from, to and at must be milliseconds."
             ) from None
-        concepts = [c for c in one("concepts").split(",") if c] or None
-        self._json(200, MAP.query(one("coin"), one("tf"), frm, to, at, concepts))
+        layers = [c for c in one("events").split(",") if c] or None
+        self._json(200, MAP.query(one("coin"), one("tf"), frm, to, at, layers))
 
     def serve_candles(self, parsed):
         """Candles of one coin and timeframe with open time in [from, to] (ms), plus the forming one when the range reaches now.

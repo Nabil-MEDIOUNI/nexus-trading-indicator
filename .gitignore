@@ -39,5 +39,3 @@ __pycache__/
 .cache/
 cockpit/data/
 
-# Reports the research builders write beside their code
-cockpit/research/autopsy/09_concepts/02_common/random.md

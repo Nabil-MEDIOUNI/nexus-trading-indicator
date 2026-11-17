@@ -46,30 +46,28 @@ class Found(base.ServerCase):
         return self.api.call("GET", "/api/lab/findings")[1]["findings"]
 
     def test_a_trade_keeps_the_indicators_it_used_and_only_known_ones(self):
-        used = dict(
-            ONE, id="idea-01|K2|unseen|SOL|1", uses=["sessions", "breaks", "made up"]
-        )
-        plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
+        used = dict(ONE, id="book|A|SOL|1", uses=["sessions", "breaks", "made up"])
+        plain = dict(ONE, id="book|A|SOL|2")
         self.post(
             "/api/lab/findings/import",
             {"findings": [used, plain], "source": "backtest"},
         )
         by = {f["id"]: f for f in self.listed()}
-        self.assertEqual(by["idea-01|K2|unseen|SOL|1"]["uses"], ["sessions", "breaks"])
-        self.assertIsNone(by["idea-01|K2|unseen|SOL|2"]["uses"])
+        self.assertEqual(by["book|A|SOL|1"]["uses"], ["sessions", "breaks"])
+        self.assertIsNone(by["book|A|SOL|2"]["uses"])
 
     def test_a_trade_keeps_its_style_and_one_without_is_a_session_trade(self):
-        fast = dict(ONE, id="idea-02|S|unseen|SOL|1", style="scalp")
-        plain = dict(ONE, id="idea-01|K2|unseen|SOL|2")
-        odd = dict(ONE, id="idea-01|K2|unseen|SOL|3", style="made up")
+        fast = dict(ONE, id="book|B|SOL|1", style="scalp")
+        plain = dict(ONE, id="book|A|SOL|2")
+        odd = dict(ONE, id="book|A|SOL|3", style="made up")
         self.post(
             "/api/lab/findings/import",
             {"findings": [fast, plain, odd], "source": "backtest"},
         )
         by = {f["id"]: f["style"] for f in self.listed()}
-        self.assertEqual(by["idea-02|S|unseen|SOL|1"], "scalp")
-        self.assertEqual(by["idea-01|K2|unseen|SOL|2"], "day")
-        self.assertEqual(by["idea-01|K2|unseen|SOL|3"], "day")
+        self.assertEqual(by["book|B|SOL|1"], "scalp")
+        self.assertEqual(by["book|A|SOL|2"], "day")
+        self.assertEqual(by["book|A|SOL|3"], "day")
         code, got = self.api.call("GET", "/api/styles")
         self.assertEqual(code, 200)
         self.assertEqual(list(got["styles"]), ["scalp", "day", "position"])

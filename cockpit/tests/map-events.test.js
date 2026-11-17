@@ -1,4 +1,4 @@
-// Executable definitions of the trading concepts the Cockpit relies on.
+// Executable definitions of the market reads the Cockpit relies on (engine/market.js).
 // Each test uses a few hand-drawn candles, so a person can check it on paper.
 // Run:  node --test cockpit/tests/   (from the repo root)
 //

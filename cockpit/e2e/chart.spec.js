@@ -1335,7 +1335,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
           if (l.length) bars.push({ time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close });
         }
         if (bars.length < 3) { out.push([null, null, null]); continue; }
-        const r = NexusConcepts.mapAt(NexusConcepts.events(bars, tf, ["swing", "internal"]), NexusConcepts.series(bars, tf), Infinity);
+        const r = NexusMapEvents.mapAt(NexusMapEvents.events(bars, tf, ["swing", "internal"]), NexusMapEvents.series(bars, tf), Infinity);
         out.push([r.internal ?? null, r.swingBias ?? null, r.ema ?? null]);
       }
       out.push(NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(m, x)).map((x) => x.name).join(" / ") || "-");

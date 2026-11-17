@@ -1,5 +1,5 @@
 // The markets of the Cockpit: the trader's Kraken prop list (2026-11-15), 73 markets. One list for the page, the engine,
-// the server, the history keeper and the research.
+// the server and the history keeper.
 //   coin      the name the Cockpit and the trader use
 //   kraken    Kraken's name for it: a spot pair (its 1m history from Kraken's archives and trades) or a futures contract
 //             (PF_..., its 1m history from Kraken's futures candles, from the day Kraken listed it)

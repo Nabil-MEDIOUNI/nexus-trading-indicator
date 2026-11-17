@@ -14,8 +14,8 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   return e.name.endsWith(".js") ? [p] : [];
 });
 
-test("every script of the engine, the page, the tools and the research parses", () => {
-  const files = ["engine", "web", "tools", "research"].flatMap((d) => walk(path.join(ROOT, d)));
+test("every script of the engine, the page and the tools parses", () => {
+  const files = ["engine", "web", "tools"].flatMap((d) => walk(path.join(ROOT, d)));
   assert.ok(files.length > 50, `${files.length} scripts`);
   const broken = files.filter((f) => spawnSync(process.execPath, ["--check", f], { encoding: "utf8" }).status !== 0).map((f) => path.relative(ROOT, f));
   assert.deepStrictEqual(broken, []);

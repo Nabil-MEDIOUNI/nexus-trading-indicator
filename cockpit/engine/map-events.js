@@ -1,30 +1,30 @@
-// The trading concepts of the market map, per timeframe, as events that carry two times:
+// The events of the market map, per timeframe and per layer (swing, internal, equal, session, period, fvg), each with two times:
 //   drawnAt  where it sits on the chart (a swing high sits on the candle that made the high)
 //   knownAt  the moment it became known: the close of the candle that confirmed it. The map at time t is every event with
-//            knownAt <= t, so nothing ever uses what was not known yet (the cut test in tests/concepts-map.test.js proves it).
+//            knownAt <= t, so nothing ever uses what was not known yet (the cut test in tests/map-events-cut.test.js proves it).
 // The EMA channel is a series: one value per closed candle, known at its close.
 //
-// Every concept runs the Nexus maths already proven against TradingView (engine/market.js, engine/nexus-overlay.js), on closed
+// Every layer runs the Nexus maths already proven against TradingView (engine/market.js, engine/nexus-overlay.js), on closed
 // candles of one timeframe, oldest first: { time, open, high, low, close }. Pure, no DOM, no network, no clock.
 //
-//   events(bars, tf)  -> [{ id, concept, kind, tf, drawnAt, knownAt, ... }], sorted by knownAt then id
+//   events(bars, tf)  -> [{ id, layer, kind, tf, drawnAt, knownAt, ... }], sorted by knownAt then id
 //   series(bars, tf)  -> { ema: [{ t, knownAt, fast, slow, state }] }
-//   warmupBars(concept, tf)  candles before which a run started from a window may still differ from the full history
+//   warmupBars(layer, tf)  candles before which a run started from a window may still differ from the full history
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./market.js"), require("./nexus-overlay.js"), require("./fvg.js"));
-  else root.NexusConcepts = factory(root.NexusMarket, root.NexusOverlay, root.NexusFvg);
+  else root.NexusMapEvents = factory(root.NexusMarket, root.NexusOverlay, root.NexusFvg);
 })(typeof self !== "undefined" ? self : this, function (E, O, F) {
   const MIN = 60000;
   const TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN };
   const ST = O.SETTINGS;
-  // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe (decision).
+  // The pivot length of the swing structure: the trader's chart uses 10 on every timeframe.
   const swingLen = (tf) => (TF_MS[tf] < 60 * MIN ? ST.lowerLen : ST.swingLen);
   // Candles after which a run started from a window gives the same events as the full history (measured by the warm-up test).
   const WARMUP = { swing: 400, internal: 50, equal: 1200, session: 0, period: 2, fvg: 25, ema: 300 };
   // Sessions need days, not candles: a session's high or low stays open until it is taken, for its 3 most recent sessions of
   // each kind (the indicator's Session Pivot Line Limit), so 4 days of candles hold everything a session event depends on.
   const WARMUP_MS = { session: 4 * 86400000 };
-  const warmupBars = (concept, tf) => Math.max(WARMUP[concept] || 0, Math.ceil((WARMUP_MS[concept] || 0) / TF_MS[tf]));
+  const warmupBars = (layer, tf) => Math.max(WARMUP[layer] || 0, Math.ceil((WARMUP_MS[layer] || 0) / TF_MS[tf]));
 
   const closeOf = (bars, i, tf) => bars[i].time + TF_MS[tf];
 
@@ -33,11 +33,11 @@
     const s = E.swingStructureSeries(bars, swingLen(tf)), out = [];
     for (const l of s.labels) {
       const isHigh = ["HH", "LH", "High"].includes(l.text);
-      out.push({ id: `swing|${tf}|${bars[l.idx].time}|${isHigh ? "h" : "l"}`, concept: "swing", kind: "swing", tf, drawnAt: bars[l.idx].time, knownAt: closeOf(bars, l.confirmedAt, tf), side: isHigh ? "high" : "low", label: l.text, price: l.price });
+      out.push({ id: `swing|${tf}|${bars[l.idx].time}|${isHigh ? "h" : "l"}`, layer: "swing", kind: "swing", tf, drawnAt: bars[l.idx].time, knownAt: closeOf(bars, l.confirmedAt, tf), side: isHigh ? "high" : "low", label: l.text, price: l.price });
     }
     for (let i = 1; i < bars.length; i++) {
       if (!s[i] || !s[i - 1] || s[i].bias === s[i - 1].bias) continue;
-      out.push({ id: `swing|${tf}|${bars[i].time}|bias`, concept: "swing", kind: "bias", tf, drawnAt: bars[i].time, knownAt: closeOf(bars, i, tf), dir: s[i].bias });
+      out.push({ id: `swing|${tf}|${bars[i].time}|bias`, layer: "swing", kind: "bias", tf, drawnAt: bars[i].time, knownAt: closeOf(bars, i, tf), dir: s[i].bias });
     }
     return out;
   }
@@ -48,7 +48,7 @@
     for (let i = 0; i < bars.length; i++) {
       const e = s[i];
       if (!e || !e.event || e.pivotIdx == null) continue;
-      out.push({ id: `internal|${tf}|${bars[i].time}|${e.dir}`, concept: "internal", kind: e.isChoch ? "choch" : "bos", tf, drawnAt: bars[i].time, knownAt: closeOf(bars, i, tf), dir: e.dir, level: e.level, pivotAt: bars[e.pivotIdx].time });
+      out.push({ id: `internal|${tf}|${bars[i].time}|${e.dir}`, layer: "internal", kind: e.isChoch ? "choch" : "bos", tf, drawnAt: bars[i].time, knownAt: closeOf(bars, i, tf), dir: e.dir, level: e.level, pivotAt: bars[e.pivotIdx].time });
     }
     return out;
   }
@@ -74,7 +74,7 @@
       if (leg !== prevLeg) {
         const p = c[i - size], isLow = leg === 1 && prevLeg === 0, piv = isLow ? lo : hi, level = isLow ? p.low : p.high;
         if (piv.level !== null && atr[i] !== null && Math.abs(piv.level - level) < ST.eqThreshold * atr[i]) {
-          out.push({ id: `equal|${tf}|${p.time}|${isLow ? "l" : "h"}`, concept: "equal", kind: isLow ? "eql" : "eqh", tf, drawnAt: p.time, knownAt: closeOf(c, i, tf), t1: piv.t, level1: piv.level, t2: p.time, level2: level });
+          out.push({ id: `equal|${tf}|${p.time}|${isLow ? "l" : "h"}`, layer: "equal", kind: isLow ? "eql" : "eqh", tf, drawnAt: p.time, knownAt: closeOf(c, i, tf), t1: piv.t, level1: piv.level, t2: p.time, level2: level });
         }
         Object.assign(piv, { level, t: p.time });
       }
@@ -102,7 +102,7 @@
         // the session is known to be over when the first candle after it closes (in a thin market that can be much later than
         // its last candle: JTO 15m, 2026-09-14), the box itself ends with its last candle
         if (!active && prevActive && cur) {
-          const ev = { id: `session|${tf}|${s.key}|${cur.start}`, concept: "session", kind: "session", tf, key: s.key, drawnAt: cur.start, knownAt: closeOf(bars, i, tf), end: closeOf(bars, cur.last, tf), high: cur.high, low: cur.low, highAt: cur.highAt, lowAt: cur.lowAt };
+          const ev = { id: `session|${tf}|${s.key}|${cur.start}`, layer: "session", kind: "session", tf, key: s.key, drawnAt: cur.start, knownAt: closeOf(bars, i, tf), end: closeOf(bars, cur.last, tf), high: cur.high, low: cur.low, highAt: cur.highAt, lowAt: cur.lowAt };
           out.push(ev);
           open.push({ ev, highOk: true, lowOk: true });
           // the indicator keeps the lines of the 3 most recent sessions of each kind, taken or not
@@ -111,8 +111,8 @@
         }
         if (!active) {
           for (const o of open) {
-            if (o.highOk && b.high > o.ev.high) { o.highOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|high-taken`, concept: "session", kind: "taken", tf, key: s.key, side: "high", sessionStart: o.ev.drawnAt, price: o.ev.high, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
-            if (o.lowOk && b.low < o.ev.low) { o.lowOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|low-taken`, concept: "session", kind: "taken", tf, key: s.key, side: "low", sessionStart: o.ev.drawnAt, price: o.ev.low, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
+            if (o.highOk && b.high > o.ev.high) { o.highOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|high-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "high", sessionStart: o.ev.drawnAt, price: o.ev.high, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
+            if (o.lowOk && b.low < o.ev.low) { o.lowOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|low-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "low", sessionStart: o.ev.drawnAt, price: o.ev.low, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
           }
         }
         prevActive = active;
@@ -124,7 +124,7 @@
   // ---- previous-period levels: every closed 4H, Daily and Weekly candle is the previous period of the next one
   function periodEvents(bars, tf) {
     if (!["4h", "1d", "1w"].includes(tf)) return [];
-    return bars.map((b) => ({ id: `period|${tf}|${b.time}`, concept: "period", kind: "period", tf, drawnAt: b.time, knownAt: b.time + TF_MS[tf], high: b.high, low: b.low }));
+    return bars.map((b) => ({ id: `period|${tf}|${b.time}`, layer: "period", kind: "period", tf, drawnAt: b.time, knownAt: b.time + TF_MS[tf], high: b.high, low: b.low }));
   }
 
   // ---- fair value gaps (engine/fvg.js, the trader's definition): known at the third candle's close, ended at the close through
@@ -133,17 +133,17 @@
     if (!F) return out;
     for (const z of F.fvgs(bars, TF_MS[tf])) {
       const id = `fvg|${tf}|${z.t1}|${z.dir}`;
-      out.push({ id, concept: "fvg", kind: "fvg", tf, drawnAt: z.t1, knownAt: z.knownAt, dir: z.dir, lo: z.lo, hi: z.hi });
-      if (z.closedThroughAt) out.push({ id: id + "|end", concept: "fvg", kind: "fvg-end", tf, drawnAt: z.t1, knownAt: z.closedThroughAt, dir: z.dir, lo: z.lo, hi: z.hi });
+      out.push({ id, layer: "fvg", kind: "fvg", tf, drawnAt: z.t1, knownAt: z.knownAt, dir: z.dir, lo: z.lo, hi: z.hi });
+      if (z.closedThroughAt) out.push({ id: id + "|end", layer: "fvg", kind: "fvg-end", tf, drawnAt: z.t1, knownAt: z.closedThroughAt, dir: z.dir, lo: z.lo, hi: z.hi });
     }
     return out;
   }
-  const CONCEPTS = { swing: swingEvents, internal: internalEvents, equal: equalEvents, session: sessionEvents, period: periodEvents, fvg: fvgEvents };
+  const LAYERS = { swing: swingEvents, internal: internalEvents, equal: equalEvents, session: sessionEvents, period: periodEvents, fvg: fvgEvents };
 
   function events(bars, tf, only) {
     if (!TF_MS[tf]) throw new Error("unknown timeframe " + tf);
     const out = [];
-    for (const [name, fn] of Object.entries(CONCEPTS)) if (!only || only.includes(name)) for (const e of fn(bars, tf)) out.push(e); // no spread: a 1m history holds more events than a call may take as arguments
+    for (const [name, fn] of Object.entries(LAYERS)) if (!only || only.includes(name)) for (const e of fn(bars, tf)) out.push(e); // no spread: a 1m history holds more events than a call may take as arguments
     return out.sort((a, b) => a.knownAt - b.knownAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
@@ -183,5 +183,5 @@
     return sw(h1).filter((e) => O.hourSeen(bars, tfMin, e.knownAt)).map((e) => ({ t: projectTime(bars, e.drawnAt, e.side === "high"), y: e.price, text: e.label, isHigh: e.side === "high" }));
   }
 
-  return { events, series, mapAt, projectTime, drawnSwings, TF_MS, WARMUP, warmupBars, swingLen, CONCEPTS: Object.keys(CONCEPTS) };
+  return { events, series, mapAt, projectTime, drawnSwings, TF_MS, WARMUP, warmupBars, swingLen, LAYERS: Object.keys(LAYERS) };
 });

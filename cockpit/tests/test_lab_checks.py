@@ -61,7 +61,7 @@ class Checklist(unittest.TestCase):
                 "events": [
                     {
                         "id": "period|1d|x",
-                        "concept": "period",
+                        "layer": "period",
                         "kind": "period",
                         "drawnAt": utc(2026, 10, 4),
                         "knownAt": utc(2026, 10, 5),
@@ -75,7 +75,7 @@ class Checklist(unittest.TestCase):
                 "events": [
                     {
                         "id": "s1",
-                        "concept": "swing",
+                        "layer": "swing",
                         "kind": "swing",
                         "side": "high",
                         "price": 121.6,
@@ -84,7 +84,7 @@ class Checklist(unittest.TestCase):
                     },
                     {
                         "id": "s2",
-                        "concept": "swing",
+                        "layer": "swing",
                         "kind": "swing",
                         "side": "low",
                         "price": 120.2,
@@ -93,7 +93,7 @@ class Checklist(unittest.TestCase):
                     },
                     {
                         "id": "s3",
-                        "concept": "swing",
+                        "layer": "swing",
                         "kind": "swing",
                         "side": "high",
                         "price": 125.0,
@@ -106,7 +106,7 @@ class Checklist(unittest.TestCase):
                 "events": [
                     {
                         "id": "internal|5m|a|-1",
-                        "concept": "internal",
+                        "layer": "internal",
                         "kind": "choch",
                         "drawnAt": at - 20 * MIN,
                         "knownAt": at - 15 * MIN,
@@ -115,7 +115,7 @@ class Checklist(unittest.TestCase):
                     },
                     {
                         "id": "fvg|5m|b|-1",
-                        "concept": "fvg",
+                        "layer": "fvg",
                         "kind": "fvg",
                         "drawnAt": at - 25 * MIN,
                         "knownAt": at - 10 * MIN,
@@ -338,7 +338,7 @@ class Checklist(unittest.TestCase):
             "events": [
                 {
                     "id": "period|1w|x",
-                    "concept": "period",
+                    "layer": "period",
                     "kind": "period",
                     "drawnAt": self.at - 200 * H,
                     "knownAt": self.at - 100 * H,
@@ -796,7 +796,7 @@ class Checklist(unittest.TestCase):
                 "events": [
                     {
                         "id": "i",
-                        "concept": "internal",
+                        "layer": "internal",
                         "kind": "bos",
                         "drawnAt": at - 20 * MIN,
                         "knownAt": at - 15 * MIN,

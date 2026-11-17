@@ -1,4 +1,4 @@
-// Canonical JSON and SHA-256, pure and synchronous, identical in the browser, the recorder and the research tools, so a
+// Canonical JSON and SHA-256, pure and synchronous, identical in the browser, the recorder and the tools, so a
 // candidate ID or a spec hash computed anywhere is byte-equivalent. No DOM, no network, no Node modules.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();

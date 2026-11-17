@@ -1,4 +1,4 @@
-"""The exchange's silences (docs/research/rules.md, 2026-10-31 13:30 and 22:00 point 3, finding F1 of docs/findings.md): a
+"""The exchange's silences: a
 stretch of 15 minutes or more inside the covered history in which BTC, the most liquid coin, has no 1m candle, or of 3 minutes
 or more in which BTC and ETH both have none (the exchange stopped, not the coins). It is a hole for every coin: what price did
 meanwhile is not known, so a trade not decided before it is unknown. The twin of engine/silences.js, both held to
