@@ -457,7 +457,7 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     const d = await page.evaluate(() => ChartView.tools.list[0]);
     expect(d.tool).toBe("rect");
-    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: false, bold: true }); // the trader: boxes are not extended by default
+    expect(d.style).toMatchObject({ fill: "rgba(247, 82, 95, 0.2)", extendRight: true, bold: true }); // the trader, 2026-11-17: a rectangle extends right by default
     await expect(page.locator('#dtBar [data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true"); // back to the cursor after a drawing
     await expect.poll(async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(1);
     await page.reload();
@@ -724,7 +724,7 @@ test.describe("the drawing tools", () => {
     const D = await page.evaluate(() => DrawTools.DEFAULTS);
     expect(D.horzray).toMatchObject({ color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, showPrice: true, fontSize: 10 });
     expect(D.path).toMatchObject({ color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 });
-    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, fontSize: 10, bold: true }); // not extended unless a template says so
+    expect(D.rect).toMatchObject({ border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, fontSize: 10, bold: true }); // extended right by default (the trader, 2026-11-17)
     expect(D.fib.levels.map((l) => l.coeff)).toEqual([0, 0.5, 1, -0.236, -0.618]);
     expect(D.fib).toMatchObject({ width: 2, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10, trend: { color: "#808080", width: 2, dash: 2 } });
     expect(D.long).toMatchObject({ profit: "rgba(34, 171, 148, 0.22)", stop: "rgba(247, 82, 95, 0.22)", textColor: "#ffffff" });
@@ -776,18 +776,40 @@ test.describe("the drawing tools", () => {
     await expect(page.locator('#dtBar [data-tool="horzray"]')).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("Save as default makes the next drawing of that tool use the style, Reset default goes back", async ({ page }) => {
+  test("Reset default puts every drawing of that tool and the next one back on the TradingView default", async ({ page }) => {
     await openChart(page);
     const box = await page.locator("#cvChart").boundingBox();
     const ray = async (y) => { await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(box.x + 400, box.y + y); };
     await ray(150);
     await page.locator("#dtWidth").selectOption("3");
-    await page.locator("#dtTpl").selectOption("__save");
     await ray(250);
     expect(await page.evaluate(() => ChartView.tools.list[1].style.width)).toBe(3);
     await page.locator("#dtTpl").selectOption("__reset");
     await ray(350);
-    expect(await page.evaluate(() => ChartView.tools.list[2].style.width)).toBe(1);
+    expect(await page.evaluate(() => ChartView.tools.list.map((d) => d.style.width))).toEqual([1, 1, 1]);
+  });
+
+  test("a setting changed on one drawing applies to every drawing of that tool and the next one, its own text stays its own", async ({ app, page }) => {
+    await openChart(page);
+    const box = await page.locator("#cvChart").boundingBox();
+    const ray = async (y) => { await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(box.x + 400, box.y + y); };
+    await ray(150);
+    await page.locator("#dtText").fill("PDH");
+    await page.locator("#dtText").dispatchEvent("change");
+    await ray(250);
+    await page.locator("#dtWidth").selectOption("3");
+    const look = () => page.evaluate(() => ChartView.tools.list.map((d) => ({ tool: d.tool, width: d.style.width, text: d.style.text })));
+    expect(await look()).toEqual([{ tool: "horzray", width: 3, text: "PDH" }, { tool: "horzray", width: 3, text: "" }]);
+    await ray(350);
+    expect((await look())[2]).toEqual({ tool: "horzray", width: 3, text: "" });
+    await expect.poll(async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(3);
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 3);
+    expect((await look()).map((d) => d.width)).toEqual([3, 3, 3]);
+    await page.locator('#dtBar [data-tool="rect"]').click();
+    await page.mouse.click(box.x + 300, box.y + 200); await page.mouse.click(box.x + 500, box.y + 300);
+    await page.waitForFunction(() => ChartView.tools.list.length === 4);
+    expect(await page.evaluate(() => ChartView.tools.list[3].style.width)).toBe(1); // another tool keeps its own style
   });
 
   test("a drawing made on 5m sits on the candle that contains its points on every timeframe, like TradingView", async ({ page }) => {

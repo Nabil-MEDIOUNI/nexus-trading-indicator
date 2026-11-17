@@ -16,7 +16,7 @@ const DrawTools = (function () {
   const DEFAULTS = {
     horzray: { color: "rgba(247, 82, 95, 1)", width: 1, dash: 0, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, showPrice: true }, // showPrice on, like the trader's TradingView (read 2026-10-03)
     path: { color: "rgba(0, 0, 0, 1)", width: 2, dash: 0 },
-    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: false, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
+    rect: { border: "rgba(0, 0, 0, 0)", width: 1, dash: 2, fill: "rgba(247, 82, 95, 0.2)", extendRight: true, middle: { show: false, color: "rgba(0, 0, 0, 1)", dash: 2 }, text: "", textColor: "rgba(0, 0, 0, 1)", fontSize: 10, bold: true },
     fib: {
       levels: [[0, "rgba(0, 0, 0, 1)"], [0.5, "#4caf50"], [1, "rgba(0, 0, 0, 1)"], [-0.236, "rgba(247, 82, 95, 1)"], [-0.618, "rgba(247, 82, 95, 1)"]].map(([coeff, color]) => ({ coeff, color })),
       width: 2, trend: { color: "#808080", width: 2, dash: 2 }, extendRight: true, showCoeffs: true, showPrices: false, fontSize: 10,
@@ -56,12 +56,17 @@ const DrawTools = (function () {
   const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position", measure: "Measure" };
   const MAGNET_PX = 30, HIT_PX = 6; // the magnet pulls from 30 px (the trader found 10 px too close to use)
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  // the trader's own default per tool ("Save as default" in the template menu, like TradingView), kept on this computer; the
+  // the trader's own style per tool, kept on this computer: the last setting changed on any drawing of the tool; the
   // TradingView defaults above stay underneath ("Reset default")
   const MINE_KEY = "nexusToolDefaults";
   const mine = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "{}"); } catch (e) { return {}; } };
   const defaultOf = (t) => clone(mine()[t] || DEFAULTS[t]);
   const saveMine = (t, style) => { const m = mine(); if (style) m[t] = clone(style); else delete m[t]; try { localStorage.setItem(MINE_KEY, JSON.stringify(m)); } catch (e) { /* storage blocked */ } };
+  // every drawing of a tool wears the tool's one style (the trader, 2026-11-17: a setting changed on one drawing applies to
+  // every drawing of that tool, and to the next one). Only a drawing's own text stays its own.
+  const OWN = ["text"];
+  const styleFor = (t, own) => { const s = defaultOf(t); for (const k of OWN) if (own && own[k] !== undefined && k in s) s[k] = own[k]; return s; };
+  const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) if (k in s) s[k] = DEFAULTS[d.tool][k]; return s; };
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
   function attach(nc, ui) {
@@ -70,6 +75,12 @@ const DrawTools = (function () {
     const undo = [], redo = [];
     const snapshot = () => JSON.stringify(list);
     const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
+    // a loaded list wears its tools' styles; a changed drawing gives its style to its tool and to every drawing of it
+    const dress = (l) => { for (const d of l) if (d && DEFAULTS[d.tool]) d.style = styleFor(d.tool, d.style); return l; };
+    function spread(d) {
+      saveMine(d.tool, toolStyle(d));
+      for (const x of list) if (x !== d && x.tool === d.tool) { x.style = styleFor(x.tool, x.style); x.template = d.template; }
+    }
 
     // ---- persistence
     // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
@@ -93,13 +104,13 @@ const DrawTools = (function () {
     async function setCoin(c) {
       flush(); // the previous coin's last change first
       coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0; loaded = false; list = [];
-      if (ui.memory) { list = (ui.memory.load && ui.memory.load(c)) || []; loaded = true; redraw(); paintMenu(); return; }
+      if (ui.memory) { list = dress((ui.memory.load && ui.memory.load(c)) || []); loaded = true; redraw(); paintMenu(); return; }
       try {
         const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
         const got = (await res.json()).drawings || [];
         if (coin !== c) return;
-        list = got; loaded = true;
+        list = dress(got); loaded = true;
       } catch (e) { if (coin === c) setTimeout(() => { if (coin === c && !loaded) setCoin(c); }, 3000); } // try again; never save over them
       redraw(); paintMenu();
     }
@@ -665,7 +676,7 @@ const DrawTools = (function () {
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
     // the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
     function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { if (yes && list.includes(d)) remove(d); }); }
-    function restore(json) { const id = selected && selected.id; list = JSON.parse(json); selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
+    function restore(json) { const id = selected && selected.id; list = JSON.parse(json); const seen = new Set(); for (const d of list) if (DEFAULTS[d.tool] && !seen.has(d.tool)) { seen.add(d.tool); saveMine(d.tool, toolStyle(d)); } selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
     function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
     function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
 
@@ -694,7 +705,7 @@ const DrawTools = (function () {
       m.hidden = false;
       m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
         `<span class="dt-div" aria-hidden="true"></span>` +
-        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__save">Save as default</option><option value="__reset">Reset default</option></select>` : `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">Template</option><option value="__default">Default</option><option value="__save">Save as default</option><option value="__reset">Reset default</option></select>`) +
+        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__reset">Reset default</option></select>` : `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">Template</option><option value="__default">Default</option><option value="__reset">Reset default</option></select>`) +
         (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
         (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
         (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
@@ -736,15 +747,18 @@ const DrawTools = (function () {
       const d = selected; if (!d) return;
       const before = snapshot(), lk = lineKey(d);
       if (e.target.id === "dtTpl" && e.target.value) {
-        if (e.target.value === "__save" || e.target.value === "__reset") { saveMine(d.tool, e.target.value === "__save" ? d.style : null); paintMenu(); return; }
-        d.style = clone(e.target.value === "__default" ? defaultOf(d.tool) : TEMPLATES[d.tool][e.target.value]);
-        d.template = e.target.value === "__default" ? null : e.target.value;
+        if (e.target.value === "__reset") { saveMine(d.tool, null); d.style = styleFor(d.tool, d.style); d.template = null; }
+        else {
+          d.style = Object.assign(clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]), d.style.text !== undefined ? { text: d.style.text } : {});
+          d.template = e.target.value === "__default" ? null : e.target.value;
+        }
       }
       if (e.target.id === "dtColor" && lk) d.style[lk] = withAlpha(e.target.value, Math.max(alphaOf(d.style[lk]), lk === "border" && alphaOf(d.style[lk]) === 0 ? 1 : 0));
       if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
       if (e.target.id === "dtWidth") d.style.width = +e.target.value;
       if (e.target.id === "dtDash") d.style.dash = +e.target.value;
       if (e.target.id === "dtText") d.style.text = e.target.value;
+      else spread(d);
       commit(before); paintMenu();
     });
     ui.menu.addEventListener("click", (e) => {
@@ -811,20 +825,20 @@ const DrawTools = (function () {
     });
     const ddClose = (keep) => {
       if (!dd) return;
-      if (keep) commit(JSON.stringify(list.map((x) => (x === dd ? ddBefore : x)))); // undo goes back to the drawing as it was before the dialog
+      if (keep) { const before = JSON.stringify(list.map((x) => (x === dd ? ddBefore : x))); spread(dd); commit(before); } // undo goes back to the drawings as they were before the dialog
       else { Object.keys(dd).forEach((k) => delete dd[k]); Object.assign(dd, ddBefore); redraw(); }
       dd = null; paintMenu(); if (dlg.open) dlg.close();
     };
     $("dtDlgOk").addEventListener("click", () => ddClose(true));
     $("dtDlgCancel").addEventListener("click", () => ddClose(false));
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); ddClose(false); });
-    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = defaultOf(dd.tool); dd.template = null; ddPaint(); redraw(); paintMenu(); });
+    $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = Object.assign(clone(DEFAULTS[dd.tool]), dd.style.text !== undefined ? { text: dd.style.text } : {}); dd.template = null; ddPaint(); redraw(); paintMenu(); });
     const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
     const alphaOf = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c || ""); return m ? +m[1] : 1; };
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    function setList(l) { list = l; selected = null; draft = null; redraw(); paintMenu(); }
+    function setList(l) { list = dress(l); selected = null; draft = null; redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
     return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
