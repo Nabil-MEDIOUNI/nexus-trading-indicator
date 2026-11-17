@@ -307,7 +307,7 @@ if "REDO THIS REVIEW" in prompt:
     print("STEP: must | London touches the Asia high to the tick | 09:25 | session level")
     print("STEP: nice | The 5m changes character down within six candles | 09:30 | structure")
     print("INVALID: The 5m closes above the Asia high")
-    print("SYSTEM: 09:25 | The checklist missed the touch: it reads only wicks beyond the level")
+    print("SYSTEM: 09:25 | The line missed the touch: it reads only wicks beyond the level")
     print("SYSTEM: 25:99 | no such time")
     sys.exit(0)
 if "WRITE WHAT HAPPENED" in prompt:
@@ -1582,22 +1582,6 @@ class Memory(unittest.TestCase):
                     "text": "Price touched the Asia high to the tick and turned down",
                 }
             ],
-            "checks": [  # the entry checklist, fixed facts for every button
-                {
-                    "key": "trigger",
-                    "title": "Trigger",
-                    "ok": True,
-                    "fact": "5m change of character down, closed at 09:35, at the entry",
-                    "t": 1,
-                },
-                {
-                    "key": "direction",
-                    "title": "Direction",
-                    "ok": False,
-                    "fact": "Daily up, 4H up, 1H up: 0 of 3 with the sell",
-                    "t": 1,
-                },
-            ],
             "ground": [
                 {"text": "A touch counts as a sweep", "setup": ""},
                 {"text": "Entry at the 0.5 of the leg", "setup": "London Asia sweep"},
@@ -1668,14 +1652,8 @@ class Memory(unittest.TestCase):
             "- [must] The fib 0 is the low of the change of character candle", p
         )  # what is settled
         self.assertIn("ETH buy", p)  # the other trades
-        self.assertIn("THE ENTRY CHECKLIST", p)  # the checklist, as fixed facts
-        self.assertIn(
-            "- Trigger (with): 5m change of character down, closed at 09:35, at the entry",
-            p,
-        )
-        self.assertIn(
-            "- Direction (against): Daily up, 4H up, 1H up: 0 of 3 with the sell", p
-        )
+        # no list of checks against rules, and no rule of Claude's own: the facts and the trader's words only
+        self.assertNotIn("CHECKLIST", p.upper())
 
     def test_the_conversation_is_read_whole_with_what_is_settled_and_what_was_asked(
         self,
@@ -1733,9 +1711,11 @@ class Memory(unittest.TestCase):
         self,
     ):
         # (the trader, 2026-10-08: "the system already has all the fact and claude so that talking feel like smooth
-        # sailing"): the first answer reads the checklist and asks only what the facts cannot say; the story follows the talk
+        # sailing"): the first answer reads the facts against the trader's why and asks only what the facts cannot say; the story
+        # follows the talk
         p = self.C.prompt(self.trade, None, True, None, **self.ctx)
-        self.assertIn("the entry checklist", p.lower())
+        self.assertIn("The trader's first message is their why", p)
+        self.assertIn("You bring no rule\nof your own", p)
         self.assertIn("only the trader can answer", p)
         s = self.C.story_prompt(
             self.trade, "09:25 121.0 121.27 121.0 121.1 500", story_=None, **self.ctx
@@ -2090,7 +2070,7 @@ class Redo(base.ServerCase):
         self.assertEqual(r["script"]["invalid"], ["The 5m closes above the Asia high"])
         self.assertEqual(
             [x["text"] for x in r["system"]],
-            ["The checklist missed the touch: it reads only wicks beyond the level"],
+            ["The line missed the touch: it reads only wicks beyond the level"],
         )  # a line with no real time is dropped
         t = body["trade"]
         self.assertEqual(
@@ -2105,7 +2085,7 @@ class Redo(base.ServerCase):
             [
                 (
                     self.t["id"],
-                    "The checklist missed the touch: it reads only wicks beyond the level",
+                    "The line missed the touch: it reads only wicks beyond the level",
                     "open",
                 )
             ],
@@ -2358,9 +2338,7 @@ class LockPurgeNames(base.ServerCase):
         self.assertNotIn(
             "facts", read
         )  # the panel shows no lines of the read: none are worked out for it
-        self.assertEqual(
-            read["checks"], []
-        )  # no candles here, so no checklist, and the read still answers
+        self.assertNotIn("checks", read)  # a read scores nothing against rules
         self.assertEqual(len(read["lessons"]), 1)
 
     def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):
@@ -2456,9 +2434,9 @@ prompt = sys.stdin.read()
 print("candles seen" if "THE CANDLES (Berlin time" in prompt else "no candles section")
 print("notes seen" if "KNOWN SYSTEM NOTES" in prompt and "reads only wicks" in prompt else "no known notes")
 print("record seen" if "THE SETUP'S RECORD" in prompt else "no record")
-print("nine seen" if "eight things" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
+print("nine seen" if "THE SCRIPT IS THE GOAL" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
 if "flag it" in prompt:
-    print("SYSTEM: 05:00 | The checklist read the 5m swing where this setup trades the 5m internal")
+    print("SYSTEM: 05:00 | The line read the 5m swing where this setup trades the 5m internal")
     print("SYSTEM: no time | dropped")
 print("SETTLED: must | The level is taken in London")
 """
@@ -2490,7 +2468,7 @@ class Leads(base.ServerCase):
                         "trade": "old",
                         "t": 1791143700000,
                         "clock": "05:00",
-                        "text": "The checklist reads only wicks beyond the level",
+                        "text": "The line reads only wicks beyond the level",
                         "status": "open",
                     },
                     {
@@ -2542,7 +2520,7 @@ class Leads(base.ServerCase):
 
         self.assertEqual(
             [n["text"] for n in lab_store.system_notes(server.LAB_DIR)],
-            ["The checklist reads only wicks beyond the level"],
+            ["The line reads only wicks beyond the level"],
         )
 
     def test_the_talk_flags_what_the_system_missed_and_keeps_it_for_the_fixes(self):
@@ -2554,7 +2532,7 @@ class Leads(base.ServerCase):
             [
                 (
                     "05:00",
-                    "The checklist read the 5m swing where this setup trades the 5m internal",
+                    "The line read the 5m swing where this setup trades the 5m internal",
                 )
             ],
         )  # a line with no real time is dropped
@@ -2563,7 +2541,7 @@ class Leads(base.ServerCase):
             [(n["trade"], n["text"], n["status"]) for n in self.notes()][-1],
             (
                 self.t["id"],
-                "The checklist read the 5m swing where this setup trades the 5m internal",
+                "The line read the 5m swing where this setup trades the 5m internal",
                 "open",
             ),
         )
@@ -2768,9 +2746,7 @@ class EveryTimeframe(unittest.TestCase):
             state=self.STATE,
         )
         self.assertIn("EVERY TIMEFRAME AT THE ENTRY (each indicator", p)
-        self.assertIn(
-            "Before you say done you have read the trade against all of it", p
-        )
+        self.assertIn("is the whole chart, Weekly down to 1m", p)
         self.assertIn(daily, p)
         # and in the story's and the verdict's
         self.assertIn(daily, lab_claude.story_prompt(trade, "x", state=self.STATE))
@@ -2886,13 +2862,12 @@ class TalkConverges(unittest.TestCase):
         self.assertIn("THE TALK CONVERGES", L.VOICE)
         self.assertIn("never a new topic", L.VOICE)
         # the system finds setups, it never judges the trader: no question about the trader's day, no such step
-        self.assertIn("eight things", L.VOICE)
-        self.assertNotIn("nine things", L.VOICE)
+        self.assertIn("The script describes the chart, never the trader", L.VOICE)
         self.assertIn("never ask about the trader before the entry", L.VOICE)
 
 
 class DrawnGapsOnly(unittest.TestCase):
-    """(the SOL review of 5 Oct): the checklist and the line of moments took the market map's gaps, any gap not closed
+    """(the SOL review of 5 Oct): the line of moments took the market map's gaps, any gap not closed
     through, touched or not; the chart draws only the ones price has not come back into. With the entry read the readers take
     its gaps (the chart's rule, engine/drawn.js); the map's raw gaps are the fallback without the history."""
 
@@ -2967,7 +2942,7 @@ class DrawnGapsOnly(unittest.TestCase):
 
 
 class FreshForEveryReader(unittest.TestCase):
-    """The checklist, the line of moments, the facts and the entry read take the chart at the entry with the trade's own
+    """The line of moments, the facts and the entry read take the chart at the entry with the trade's own
     position and the fresh FVG, liquidity and S/R lists (server.trade_chart), never the snapshot kept at Go as it is."""
 
     def test_every_reader_gets_the_fresh_chart(self):

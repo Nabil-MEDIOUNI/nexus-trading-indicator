@@ -91,7 +91,7 @@ def berlin(ms, day=True):
 
 
 def order_at(trade):
-    """When the order was set: the moment of what the trader could know, the one the checklist, the line of moments, the
+    """When the order was set: the moment of what the trader could know, the one the line of moments, the
     facts and the chart at the entry read to. The trader sets it on the chart, or Claude offers it; unset, the position's start."""
     o = trade.get("orderAt")
     if isinstance(o, (int, float)) and not isinstance(o, bool):
@@ -661,7 +661,7 @@ def at_levels(rows, names, n=40, keep=6, raw=False):
 def course(trade, rows, names, ms=None):
     """How the trade went on the 1m candles from its entry: when it was in (a rules setup at its entry moment, the trader's own
     position at the first minute through its price), the worst moment (how close to the stop), the best one, the levels it
-    touched on the way, the exit, and what the next hour did. Hindsight: for teaching, never for the grade."""
+    touched on the way, the exit, and what the next hour did. All of it is hindsight: none of it was known at the entry."""
     e, s, g, side, at = (
         trade["entry"],
         trade["stop"],
@@ -1345,7 +1345,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             at_edge = None
         # the three nearest, and the level the stop or the target sits on even when it is further
         near_ = [lv for lv in near_ if lv is at_edge or lv in near_[:3]]
-        # the zone the target aims at, as the checklist says it ("the small demand zone of the red candle")
+        # the zone the target aims at ("the small demand zone of the red candle")
         zones = zones_at(trade, chart, m1, market) if word_ == "target" else []
         own = f"your {word_}" + (
             f", by {' and '.join(z['said'] for z in zones)}" if zones else ""

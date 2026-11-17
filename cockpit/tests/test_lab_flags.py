@@ -110,7 +110,7 @@ class Flags(base.ServerCase):
             "/api/lab/flags/fixed",
             {
                 "ids": ids,
-                "fix": "the sweep and trigger read the 5m, tests in test_lab_checks",
+                "fix": "the sweep and trigger read the 5m, tests in test_lab_eyes",
             },
         )
         self.assertEqual(status, 200, got)
@@ -135,10 +135,10 @@ class Flags(base.ServerCase):
             "The sweep check misses",
             "the sweep",
             "ALGO buy on the 5m",
-            "THE ENTRY CHECKLIST",
             "THE LINE OF MOMENTS",
         ):
             self.assertIn(want, p)
+        self.assertNotIn("CHECKLIST", p)
 
     def test_no_answer_from_claude_changes_nothing(self):
         f = self.flags()[2]
@@ -172,7 +172,7 @@ class Flags(base.ServerCase):
                 "stop",
             ),
             (
-                "The checklist says there is no trigger because it takes the 09:42 touch as the sweep",
+                "The line says there is no trigger because it takes the 09:42 touch as the sweep",
                 "trigger",
             ),
             (
@@ -184,7 +184,7 @@ class Flags(base.ServerCase):
                 "entry zone",
             ),
             (
-                "The checklist scored the structure as against the sell because of the 5m swing",
+                "The line read the structure as against the sell because of the 5m swing",
                 "structure",
             ),
             (

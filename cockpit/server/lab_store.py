@@ -1933,18 +1933,7 @@ def _finding(x):
         if live and live["state"] in ("forming", "near")  # a near row carries its level
         else None,
         "study": _text(x.get("study") or "", 400),
-        # the second look: the system's checklist at the order, and Claude's view of it as the trader
-        "checks": [
-            {
-                "key": _text(c.get("key") or "", 20),
-                "title": _text(c.get("title") or "", 40),
-                "ok": c.get("ok") if c.get("ok") in (True, False, None) else None,
-                "fact": _text(c.get("fact") or "", 400),
-                "t": c.get("t") if _num(c.get("t")) else None,
-            }
-            for c in (x.get("checks") or [])[:14]
-            if isinstance(c, dict)
-        ],
+        # the second look: Claude's view of the order, as the import gave it
         "claude": (
             {
                 "verdict": x["claude"].get("verdict")

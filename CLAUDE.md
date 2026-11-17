@@ -7,7 +7,8 @@ The Nexus Cockpit is a local trading desk with ten pages: Live, Chart, Reviews, 
 Improve, Help and Settings. Its market engine (`cockpit/engine/`) is shared by the page, the backtest and Live. Its server is
 `cockpit/server/`. The Pine indicator in `indicator/` is left alone unless the trader asks: the Cockpit is the platform.
 
-The repo holds no trades and no setups. Live starts paused.
+The repo holds no trades, no setups and no trading rules: the platform measures the chart and plays positions, and knows
+nothing about how to trade. Live starts paused.
 
 ## Commands
 
@@ -34,9 +35,8 @@ The repo holds no trades and no setups. Live starts paused.
 
 ## Rules that must hold
 
-- **Levels.** A level is used the moment a 1m wick reaches it, on every timeframe, and is dead for good. A zone is used on
-  its first touch. A level touched before a window opened is dead for that window. Only `cockpit/engine/level-ledger.js`
-  decides whether a level was used.
+- **One ledger for levels.** `cockpit/engine/level-ledger.js` measures when a level was born and when a 1m wick first
+  reached it, on every timeframe, and when a zone was first touched. Nothing else works that out.
 - **No lookahead.** A value known at a candle's close never changes when later candles arrive.
   `cockpit/tests/engine-edge-cases.test.js` holds every series to it.
 - **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
@@ -58,7 +58,7 @@ The repo holds no trades and no setups. Live starts paused.
 |---|---|
 | `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the New York offset), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `silences.js`, `position-play.js`, `trade-state.js`, `journal.js`, `reports.js`, `prop-math.js`, `styles.js`, `canonical.js` |
 | Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no backtest, no Claude reading. Volume and the FVGs stay on |
-| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py`, `lab_eyes.py` and `lab_checks.py` (what Claude reads about a trade), `trader_book.py` (the account's day), `edge_stats.py` (each setup's record), `market_map.py`, `notify.py`, `trade_watch.py`, `styles.py`, `data_home.py`, `console_log.py` |
+| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `lab_result.py` (the strict player), `live_detect.py`, `lab_store.py` (Reviews, the Backtest and Forward lists), `lab_claude.py` and `lab_eyes.py` (what Claude reads about a trade), `trader_book.py` (the account's day), `edge_stats.py` (each setup's record), `market_map.py`, `notify.py`, `trade_watch.py`, `styles.py`, `data_home.py`, `console_log.py` |
 | `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`) and the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`) |
 | `cockpit/styles/styles.json` | The trading styles (Quick, Intraday, Multi-day) and their numbers. See `docs/styles/design.md` |
@@ -66,7 +66,6 @@ The repo holds no trades and no setups. Live starts paused.
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures |
 | `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
-| `docs/trading-rules.md` | The trader's rules: the account, the windows, the tools, the trade |
 | `docs/styles/design.md` | The trading styles: what is shared, what is per style |
 
 ## Data
@@ -97,5 +96,3 @@ The repo holds no trades and no setups. Live starts paused.
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
 - Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
 - Long jobs (history downloads, stress runs) run detached and write their log to a file.
-
-Read `docs/trading-rules.md` before any trading work.

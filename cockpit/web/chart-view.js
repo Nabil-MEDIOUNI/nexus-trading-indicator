@@ -305,7 +305,7 @@ const ChartView = (function () {
     m.innerHTML = list.map(item).join("")
       + (own ? `<div class="menu-sep" role="separator"></div><button type="button" class="menu-item" role="menuitem" data-order-here${at == null ? " disabled" : ""}><span>Set the order here</span><span class="clock">${at == null ? "" : hm.format(new Date(at))}</span></button>`
         + (Number.isFinite(lab.t.orderAt) ? `<button type="button" class="menu-item" role="menuitem" data-order-reset><span>Order at the position's start</span></button>` : "")
-        + `<p class="menu-note">The checklist, the line and Claude read the trade to when the order was set.</p>` : "");
+        + `<p class="menu-note">The line and Claude read the trade to when the order was set.</p>` : "");
     lab.momentList = list;
     const r = $("rpMoments").getBoundingClientRect();
     try { m.showPopover(); } catch (e) { m.setAttribute("data-open", ""); }

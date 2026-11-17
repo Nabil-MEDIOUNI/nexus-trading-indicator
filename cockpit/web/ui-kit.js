@@ -44,7 +44,7 @@ function richText(s, opts) {
     flush();
   }
   // an answer laid out (2026-10-11: "the text has to return to line when needed like 'Against it:'"): inside a paragraph of
-  // plain sentences, a sentence led by a short label ("Against it:", "The checklist backs it:") or a comparison ("Unlike Sun
+  // plain sentences, a sentence led by a short label ("Against it:", "The chart shows:") or a comparison ("Unlike Sun
   // 4 Oct, ...") starts a line of its own, the label in bold; a clock time (09:20) is never a label
   if (o.question) {
     const out = [];

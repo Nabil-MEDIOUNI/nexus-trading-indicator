@@ -13,11 +13,10 @@ const BAD = /[A-Za-z][^;]*?; [a-zA-Z]|[\u2012-\u2015]|[a-z] - [a-zA-Z]/;
 const CODE = /(rgba|var\(|px|font|\$\{|=>|function|return |const |\.js|http|SELECT|stroke|margin|padding|border|display)/;
 
 // The texts the application shows: in the page's code its strings and HTML text; on the server the messages it refuses with
-// (StoreError, HttpError: the page shows them as "Not saved: ...") and the facts of the checklist and the line (lab_checks,
-// lab_eyes). Claude's prompts are not shown (Claude's answers are cleaned, server.ask_claude); docstrings and comments are not
+// (StoreError, HttpError: the page shows them as "Not saved: ...") and the facts of the line (lab_eyes). Claude's prompts are not shown (Claude's answers are cleaned, server.ask_claude); docstrings and comments are not
 // text; a template's expressions are code.
 const SHOWN_PY = /(StoreError|HttpError)\(/;
-const FACTS_PY = /lab_checks\.py$|lab_eyes\.py$/;
+const FACTS_PY = /lab_eyes\.py$/;
 const NOT_TEXT = /\)\)|\(\)|\btypeof\b|history\.|\bif \(|\belse\b|=== |\/\*/;
 function fixedTexts(file) {
   const out = [], py = file.endsWith(".py");
@@ -60,9 +59,9 @@ test("plainText: dashes and semicolons go, a minus sign, a hyphen in a word and 
 });
 
 test("richText: an answer laid out line by line, its question apart, lists, bold, nothing unescaped", () => {
-  const html = richText("The checklist backs it: London took the Asia high at 09:25. Against it: Daily, 4H and 15m up. Unlike Sun 4 Oct, the stop sits above the PDH. I assume you wanted it beyond that liquidity, right?", { question: true });
+  const html = richText("The chart shows: London took the Asia high at 09:25. Against it: Daily, 4H and 15m up. Unlike Sun 4 Oct, the stop sits above the PDH. I assume you wanted it beyond that liquidity, right?", { question: true });
   assert.deepStrictEqual(html.match(/<p[^>]*>.*?<\/p>/g), [
-    "<p><b>The checklist backs it:</b> London took the Asia high at 09:25.</p>",
+    "<p><b>The chart shows:</b> London took the Asia high at 09:25.</p>",
     "<p><b>Against it:</b> Daily, 4H and 15m up.</p>",
     "<p>Unlike Sun 4 Oct, the stop sits above the PDH.</p>",
     '<p class="q">I assume you wanted it beyond that liquidity, right?</p>',

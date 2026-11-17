@@ -1,11 +1,11 @@
 // The level ledger: one place that knows, for every level the system reads, when it was born and when price first
-// touched it, by the trader's rules (docs/trading-rules.md):
-//   1. a level is used the moment price touches it: a wick that reaches it counts (a high at or above it, a low at or below it);
-//      touched and swept are one state, dead, for good
+// touched it. What it measures:
+//   1. a level's first touch is the first wick that reaches it (a high at or above it, a low at or below it). A touch and a
+//      sweep are the same event here, and a level has one first touch only
 //   2. touches are seen on 1m candles whatever timeframe owns the level (the 5m candles are built from them, so a 5m high is the
 //      highest 1m high of its five minutes: a test on 5m candles gives the same answer, the minute is read on the 1m when given)
-//   3. an untouched level stays alive until it is touched
-//   4. a zone (FVG, order block) is used on its first touch: a zone below price when a low reaches its top, a zone
+//   3. a level with no touch yet counts as alive, however old it is
+//   4. a zone (FVG, order block) has its first touch like this: a zone below price when a low reaches its top, a zone
 //      above when a high reaches its bottom
 // Touches count from the first candle that opens at or after the birth. The level itself (its price, its birth) is made where it
 // always was (sessions, the previous day, 4H and week, fvg.js, order-blocks.js, liquidity-swings.js, map-events.js);

@@ -1,6 +1,6 @@
 // Nothing is read that the chart does not draw (the trader, 2026-10-11: "we need sustainable solution that check all
 // indicators in all timeframes making sure all being drawn correctly and no bugs"). The entry read (engine/entry-state.js) is
-// what Claude and the checklist are told; engine/drawn.js is what a timeframe's chart draws. On every captured timeframe, 1m to
+// what Claude is told; engine/drawn.js is what a timeframe's chart draws. On every captured timeframe, 1m to
 // Weekly, at many moments: every FVG, Liquidity Swings level and S/R channel the read states is one the chart draws then.
 // Found on the SOL review of 5 Oct: the read put price inside a Daily FVG the Daily chart no longer drew (price had come back
 // into it). Run: node --test cockpit/tests/drawn.test.js

@@ -49,7 +49,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
-import lab_checks
 import lab_claude
 import lab_eyes
 import lab_result
@@ -2103,13 +2102,12 @@ def read_trade(body):
             trade["coin"], p, market=not out and trade["source"] == "rules"
         )
         out.append(read)
-    try:  # the line of moments and the entry checklist, from one fetch of the candles and the map
+    try:  # the line of moments and where the order filled, from one fetch of the candles and the map
         both = (
             trade_surroundings(
                 trade,
                 lambda *a: {
                     "moments": lab_eyes.moments(*a),
-                    "checks": lab_checks.checklist(*a, others=lab_store.load(LAB_DIR)),
                     "fill": lab_eyes.fill_at(a[0], a[2]),  # where the order filled
                 },
             )
@@ -2122,7 +2120,6 @@ def read_trade(body):
         "trade": out[0],
         "lessons": out[1:],
         "moments": both.get("moments") or [],
-        "checks": both.get("checks") or [],
         "fill": both.get("fill"),
         "orderAt": lab_eyes.order_at(trade),
     }
@@ -2452,7 +2449,7 @@ def trade_surroundings(trade, see=None):
     except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
         log.warning("no market map for %s: %s", trade.get("id"), e)
     # see: another view of the same candles (lab_eyes.moments, the line of moments the page shows)
-    # the checklist, the line of moments and the facts read the fresh chart, never the frozen snapshot
+    # the line of moments and the facts read the fresh chart, never the frozen snapshot
     return (see or lab_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
 
 
@@ -2571,9 +2568,6 @@ def claude_picture(trade):
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, lab_eyes.moments),
-        "checks": trade_surroundings(
-            trade, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
-        ),
         "ground": lab_store.ground(LAB_DIR),
         "others": [
             t
@@ -2717,9 +2711,6 @@ def redo_setup(body):
     parts = []
     for t in trades:
         line = trade_surroundings(t, lab_eyes.moments)
-        checks = trade_surroundings(
-            t, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
-        )
         talk = "\n".join(
             f"{'trader' if m['from'] == 'trader' else 'Claude'}: {m['text'][:1500]}"
             for m in t.get("dialog") or []
@@ -2740,7 +2731,6 @@ def redo_setup(body):
                 "story": "\n".join(
                     f"{x.get('clock')}  {x.get('text')}" for x in t.get("story") or []
                 ),
-                "checks": lab_checks.checklist_text(checks) if checks else "",
                 "outcome": lab_claude.outcome_text(t, line),
             }
         )
@@ -2831,18 +2821,10 @@ def check_flag(body):
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
     trade = lab_call(lab_store.get, flag["trade"])
-    checks = trade_surroundings(
-        trade, lambda *a: lab_checks.checklist(*a, others=lab_store.load(LAB_DIR))
-    )
     line = trade_surroundings(trade, lab_eyes.moments)
     got = lab_claude.parse_flag_check(
         ask_claude(
-            lab_claude.flag_check_prompt(
-                flag,
-                trade,
-                lab_checks.checklist_text(checks) if checks else "",
-                lab_claude.moments_text(line),
-            )
+            lab_claude.flag_check_prompt(flag, trade, lab_claude.moments_text(line))
         )
     )
     if not got:

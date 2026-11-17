@@ -734,7 +734,7 @@ class Moments(unittest.TestCase):
 
     def test_a_level_of_yesterday_reached_is_said_without_the(self):
         # the stress test: "Price reached the yesterday's New York lunch high"
-        t = TopDown("test_claude_is_told_to_read_top_down")
+        t = TopDown("test_the_facts_name_todays_levels_before_yesterdays")
         t.setUp()
         at = t.at
         trade = dict(t.trade, side=1, entry=121.0, stop=120.8, target=121.6)
@@ -1532,9 +1532,7 @@ class TopDown(unittest.TestCase):
             said,
         )
 
-    def test_claude_is_told_to_read_top_down(self):
-        import lab_claude
-
+    def test_the_facts_name_todays_levels_before_yesterdays(self):
         s = E.surroundings(self.trade, self.chart, self.rows, {})
         names = [
             x["level"]
@@ -1542,9 +1540,6 @@ class TopDown(unittest.TestCase):
             for x in f.get("atTheLevels") or []
         ]
         self.assertTrue(names and all("lunch" not in n for n in names[:2]), names)
-        p = lab_claude.story_prompt(self.trade, "x")
-        self.assertIn("top down", p.lower())
-        self.assertIn("yesterday", p.lower())
 
 
 class Gaps(Accuracy):

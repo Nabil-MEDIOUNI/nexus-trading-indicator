@@ -8,7 +8,6 @@ the S/R channels are chart layers only: Claude never reads them."""
 import json
 import re
 
-from lab_checks import checklist_text
 from datetime import datetime, timezone
 
 
@@ -822,7 +821,7 @@ entry with the chart's own ports, whatever the chart showed; above and below are
 """ + "\n".join(out)
 
 
-def flag_check_prompt(flag, trade, checks, line):
+def flag_check_prompt(flag, trade, line):
     """Does a flag still hold? Claude flagged that the system read this trade wrong; the system was fixed since. Claude
     reads the system's reading of the trade as the code reads it now and says whether the flag still holds."""
     side = "buy" if trade.get("side") == 1 else "sell"
@@ -832,9 +831,6 @@ SYSTEM'S READING OF THE SAME TRADE AS IT IS NOW (below), and say whether it stil
 THE FLAG (Berlin {flag.get("clock") or ""}): {flag.get("text")}
 WHAT WAS DONE: {flag.get("fix") or "(not said)"}
 THE TRADE: {trade.get("coin")} {side} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}
-
-THE ENTRY CHECKLIST, AS THE SYSTEM READS IT NOW:
-{checks or "(not read)"}
 
 THE LINE OF MOMENTS, AS THE SYSTEM READS IT NOW:
 {line or "(none)"}
@@ -976,7 +972,6 @@ def picture_text(
     others=None,
     story_=None,
     chart_now=None,
-    checks=None,
     notes=None,
     state=None,
 ):
@@ -1024,8 +1019,6 @@ THE TRADER'S OTHER REVIEWED TRADES (the most alike first: the same name, then th
 setup's name holds for this trade too)
 {others_text(trade, others)}
 
-{checklist_text(checks) or "THE ENTRY CHECKLIST: (not worked out: no candles)"}
-
 KNOWN SYSTEM NOTES (what the system's own reading is already known to miss or read wrong, open until a fix with a test closes
 it; never flag one of these again)
 {notes_text(notes)}
@@ -1039,8 +1032,8 @@ story of the trade along this line)
 
 AROUND THE TRADE (worked out from the candles, exact; every clock time is Berlin time: the sessions with their highs and lows,
 every name each price carries, what each timeframe last did at those levels, the EMA channel of each timeframe at
-the entry, and how the trade went after its entry. The part after the entry is hindsight: use it to teach, never to judge the
-entry.)
+the entry, and how the trade went after its entry. The part after the entry is hindsight: the trader could not see it at
+the entry.)
 {dump(around) if around else "(no candles)"}
 
 WHAT HAPPENED, AS YOU TOLD IT (the story the trader reads above the system's line; when the trader corrects it, they are right)
@@ -1083,7 +1076,6 @@ def suggest_prompt(
     line=None,
     ground=None,
     others=None,
-    checks=None,
     state=None,
 ):
     """The prompt for Claude's three names of a setup, or three lines of why for its grade: precise, from the facts, and
@@ -1092,18 +1084,14 @@ def suggest_prompt(
     grade = trade.get("grade")
     if what == "names":
         ask = """Suggest three short names (two to six words, plain English, no em dashes) for this trade's setup, so each kind of
-setup can be found, graded and tested as its own strategy. Name what actually happened, from the facts below: the level and its
-timeframe and what the price did there just before the entry (swept, closed through, retested), the trigger, the killzone, and
-the timeframes it trades with. Use the words the trader used in the conversation. Reuse a name already in use (the other
+setup can be found, graded and tested as its own strategy. Name what actually happened, from the facts below and the
+trader's words. Use the words the trader used in the conversation. Reuse a name already in use (the other
 trades' names too) only when the setup is the same kind; when it looks alike but differs, the name says the difference. Answer
 with the three names only, one per line, no numbering."""
     else:
         ask = f"""The trader graded this trade {grade}. Suggest three different one-line reasons (at most 20 words each)
-why it is {grade}, in the plain words a trader would write in a journal, no em dashes. Each is built on the facts below: what the level did
-just before the entry, the trigger, where the stop sits (beyond the leg's extreme or inside it) and where the target sits (at
-which level, inside or beyond the range, what is in the way), and the timeframes with or against it. Name the levels by their
-names. At most one price or number in a line, and no ATR figures: say "tight", "just inside the high" or "with room" for them.
-A Skip names what breaks the setup. Use what the trader already said and what the review settled where it fits. Answer with the three lines only, one per line, no numbering."""
+why it is {grade}, in the plain words a trader would write in a journal, no em dashes. Each is built on what the trader already said, what the review settled and the facts below. Name the levels by
+their names. At most one price or number in a line, and no ATR figures. Answer with the three lines only, one per line, no numbering."""
     return f"""A day trader reviews trades in the Nexus Cockpit's Review to find what makes an A+ or A setup. Be precise and
 objective: every word must be true of this chart.
 
@@ -1111,7 +1099,7 @@ objective: every word must be true of this chart.
 
 NAMES IN USE: {dump(names)}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+{picture_text(trade, around, line, ground, others, story_, state=state)}"""
 
 
 def told_text(trade):
@@ -1130,7 +1118,6 @@ def story_prompt(
     ground=None,
     others=None,
     story_=None,
-    checks=None,
     picture=None,
     state=None,
 ):
@@ -1142,15 +1129,9 @@ moment, so every line must be true of the candles below and stand at the right m
 
 Answer with these lines only, nothing before or after:
 STORY: <Berlin HH:MM> | <one plain sentence, at most 22 words>
-Five to eight lines, in the order of time. Tell it as cause and effect, not as a list of indicators: where the higher
-timeframes stood and which level price was working (one line), the move into that level and what price did there (a sweep,
-a touch, a close through), the trigger on the trade's timeframe, the entry and what it sat in, the worst moment, the exit,
-and what price did after when that teaches something. Say a timeframe when it matters ("the 15m candle of 09:00"). Leave out
-what does not belong to this trade's setup, even when the system saw it.
-Read the chart top down, as the trader does: the structure of the higher timeframes first (Daily, 4H, 1H swing and
-internal), then the levels nearest the price above and below it (today's sessions, the previous day's and 4H levels, the
-liquidity there), then the trade's own timeframe. Today's Asia and London are what count in a London trade;
-yesterday's New York sessions are far behind them and are named only when nothing of today is at that price.
+Five to eight lines, in the order of time: what the chart showed before the entry, the entry, the worst moment, the exit,
+and what price did after. Tell it as cause and effect, not as a list of indicators. Say a timeframe when it matters ("the 15m
+candle of 09:00"). Leave out what the trader's account of this trade does not touch, even when the system saw it.
 THE TALK IS THE TRADER'S OWN ACCOUNT: when the two of you talked the trade through (THE CONVERSATION below), tell
 the story along it: what the trader saw and why they took the trade, what you settled, in their words, each at its minute in
 the facts. Where the trader corrected you or the system, they are right. Where the facts show something the talk did not
@@ -1164,7 +1145,7 @@ candles. Names of levels as the trader says them. At most one price in the whole
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+{picture_text(trade, around, line, ground, others, story_, state=state)}"""
 
 
 R_SAID = re.compile(r"([-+]?\d+(?:\.\d+)?)\s?R\b")
@@ -1255,7 +1236,6 @@ def redo_prompt(
     ground=None,
     others=None,
     story_=None,
-    checks=None,
     picture=None,
     state=None,
     setup=None,
@@ -1264,15 +1244,14 @@ def redo_prompt(
     lines and what the system's own reading missed, from everything there is about the trade."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. REDO THIS REVIEW, WHOLE and
 clean, with everything below: the whole conversation (what the trader saw and why they took it, what you two settled; where the
-trader corrected you or the system, they are right), the entry checklist and every fact of the line with its minute, the
+trader corrected you or the system, they are right), every fact of the line with its minute, the
 candles, the chart at the entry with every indicator, the outcome, the trader's other trades and their scripts, and the review
 as it stands (what happened, the verdict, the script). Make the parts agree with each other and with the facts. The trader
 reads your review beside theirs and takes what is right.
 
 Answer with these lines only, nothing before or after, in this order:
-STORY: <Berlin HH:MM> | <one plain sentence, at most 22 words>       five to eight lines, in the order of time: the higher
-timeframes and the level price was working, the move into it and what price did there, the trigger, the entry and what it sat
-in, the worst moment, the exit, and what price did after when that teaches something. Every line true of the candles at its
+STORY: <Berlin HH:MM> | <one plain sentence, at most 22 words>       five to eight lines, in the order of time: what the
+chart showed before the entry, the entry, the worst moment, the exit, and what price did after. Every line true of the candles at its
 minute, and agreeing with THE OUTCOME. At most one price in the whole story.
 RIGHT: <a short label, two to five words: one thing that was right about this trade>      three to six lines
 BETTER: <a short label: one thing that was wrong, or to do better next time>               none to four lines
@@ -1282,9 +1261,9 @@ has one; a name of the trader's other trades word for word when it is the same s
 STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {RESTS_ON}>
 STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
 VALID: <a case where the setup still counts>      INVALID: <what makes it not this setup>      up to four of each
-SYSTEM: <Berlin HH:MM> | <what the system's own reading (the entry checklist, the line of moments, the facts) missed or read
+SYSTEM: <Berlin HH:MM> | <what the system's own reading (the line of moments, the facts) missed or read
 wrong at that minute, against the candles and the conversation, in one sentence>      none to five lines; only what is really
-wrong or missing and that this trader trades on, never a matter of opinion
+wrong or missing, never a matter of opinion
 Labels, steps and lines say what the chart shows, never a guess, never a price in a label or a step. No em dashes.
 {setup_text(setup)}
 {outcome_text(trade, line)}
@@ -1292,7 +1271,7 @@ Labels, steps and lines say what the chart shows, never a guess, never a price i
 THE CANDLES (Berlin time, open time of each candle, then open high low close volume)
 {candles}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+{picture_text(trade, around, line, ground, others, story_, state=state)}"""
 
 
 def setup_text(setup):
@@ -1303,13 +1282,13 @@ def setup_text(setup):
 THIS TRADE'S SETUP, IN THE TRADER'S WORDS (it holds over anything else below that says otherwise):
 The setup is {setup["name"]}. Your first NAME line is exactly that name. {setup["brief"]}
 The setup trades both ways: write RIGHT, BETTER and the GRADE line for this trade as it was, and every STEP, VALID and INVALID
-line so that it holds for a sell and a buy alike (the Asia high or low, the previous day's high or low, demand or supply).
+line so that it holds for a sell and a buy alike.
 """
 
 
 def setup_script_prompt(name, brief, trades, script=None, agreed=None):
     """The one script of a setup, written by Claude from every trade of it: the steps for both directions, merged, each
-    rule once. trades: [{title, talk, settled, story, checks, outcome}] in the trader's words and the system's facts."""
+    rule once. trades: [{title, talk, settled, story, outcome}] in the trader's words and the system's facts."""
 
     def block(x):
         settled = (
@@ -1323,8 +1302,6 @@ WHAT THE TALK SETTLED:
 {settled}
 WHAT HAPPENED:
 {x["story"] or "(not written)"}
-THE ENTRY CHECKLIST:
-{x["checks"] or "(not read)"}
 {x["outcome"] or ""}"""
 
     now = (
@@ -1344,8 +1321,8 @@ where two lines disagree, the trader's latest words hold.
 THE SETUP, IN THE TRADER'S WORDS (it holds over anything else below):
 {brief}
 
-BOTH DIRECTIONS: the setup trades both ways. Every line holds for a sell and a buy alike: write "the Asia high or low", "the
-previous day's high or low", "demand or supply", "the other way", "toward the sweep", never one side alone. Never a price, never a
+BOTH DIRECTIONS: the setup trades both ways. Every line holds for a sell and a buy alike: write "the high or low", "the
+other way", never one side alone. Never a price, never a
 date, never a time of a trade (the steps leave the time empty).
 
 Answer with these lines only, nothing before or after:
@@ -1430,7 +1407,6 @@ def verdict_prompt(
     ground=None,
     others=None,
     story_=None,
-    checks=None,
     picture=None,
     state=None,
     system=None,
@@ -1439,8 +1415,7 @@ def verdict_prompt(
     from the whole review of this trade and the trader's other trades. A system trade also gets its lesson asked."""
     return f"""{_eyes(picture)}You and a day trader review trades in the Nexus Cockpit to define the trader's setups. PROPOSE THE VERDICT on this
 trade, for the trader to pick from. You know the whole review and the trader's other trades (below): judge this trade by the
-trader's own standards as they show there, not by yours, and judge the process before the result (a loss with the rules kept
-is a good trade; a win that broke the setup's script is not).
+trader's own standards as they show there, not by yours.
 
 Answer with these lines only, nothing before or after:
 RIGHT: <a short label, two to five words: one thing that was right about this trade>      three to six lines
@@ -1454,17 +1429,17 @@ of the setup's script is a BETTER line. No em dashes.
 
 {lesson_ask(system)}LABELS ALREADY IN USE: {", ".join(labels) or "(none yet)"}
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+{picture_text(trade, around, line, ground, others, story_, state=state)}"""
 
 
 # why a system trade lost, in one of these words, so the setup's review can count them
 CAUSES = {
-    "variance": "the setup was read right and its rules kept: the market did not follow",
+    "variance": "the setup's own steps all happened on the chart: the market did not follow",
     "detector": "the detector misread the chart: what it saw is not what the chart shows",
     "entry": "the entry was wrong: too early, too late or at the wrong price",
-    "stop": "the stop was wrong: too tight, or not past the level that mattered",
-    "target": "the target was wrong: past a level that stopped the move",
-    "context": "the timeframes above or the session were against the trade",
+    "stop": "the stop was wrong: another stop the setup could have given changes the result",
+    "target": "the target was wrong: another target the setup could have given changes the result",
+    "context": "what the chart showed outside the setup's own steps went against the trade",
     "invalid": "this is not a valid setup at all: it should not have been raised",
 }
 
@@ -1475,16 +1450,8 @@ def lesson_ask(system):
         return ""
     causes = "\n".join(f"  {k}: {v}" for k, v in CAUSES.items())
     return f"""THIS TRADE WAS RAISED BY THE SYSTEM, NOT BY THE TRADER: setup {system.get("setup") or "(unnamed)"}, {system.get("result") or "result not known"}.
-Judge the system, not the trader, by the system's own rules: its setups trade every window of the day on purpose, the
-killzones and the windows between them (After London, New York midday, After New York PM), weekends included, so a trade's
-window or day is never what makes it invalid; invalid means the setup's own steps did not happen on the chart. Read every
-swing as the last leg and the one before it on that timeframe (higher high and higher low is up, lower high and lower low is
-down, a live leg past the last extreme overrides), and name a timeframe against the trade only when its two legs say so.
-One standard for every trade (the second reader, 2026-10-20): the grade is Skip only when a step of THIS setup's own rule did
-not happen on the chart; the higher timeframes against the trade, the trader's own script, a zone or a level the setup never
-asked for are the cause context (or target, entry, stop), with the grade A, because the system kept its rule. The detector's
-level rule is by design: a reference level taken before the window opened becomes the gap's extreme, so a level that is not
-the session's own high or low is not an error. Every clock time is Berlin time.
+Judge the system, not the trader, by the setup's own steps as the setup states them: invalid means one of those steps
+did not happen on the chart. Every clock time is Berlin time.
 Add these lines too:
 CAUSE: <one word from the list> | <the evidence: one fact of the chart or the line of moments, with its minute in Berlin time>
 LESSON: <entry price> | <stop price> | <target price> | <one line: why this position is the better one>      none when the
@@ -1494,8 +1461,7 @@ THE CAUSES:
 {causes}
 The lesson is a position the setup's rule could have given at the same moment, from what was known then: never one read from
 what came after. A stop that sits where the move later turned is hindsight, not a lesson. Each price of the LESSON line
-sits at a level the chart showed before the order and the why names that level and the minute it was made (the leg's 0.5
-from its high and low, a session high or low, a previous period's high or low, a zone's edge); a price within a few ticks
+sits at a level the chart showed before the order and the why names that level and the minute it was made; a price within a few ticks
 of a high or low made after the order, with no such level there, is hindsight and is not written. The system plays your
 LESSON position on the same minutes: name a cause only when changing that part would have changed the result.
 
@@ -1627,7 +1593,6 @@ def phrase_prompt(
     ground=None,
     others=None,
     story_=None,
-    checks=None,
     state=None,
 ):
     """The prompt for phrasing what the trader wrote quickly: their own points in clear words, with the chart and the
@@ -1638,7 +1603,7 @@ Keep every point and its meaning; add nothing, no advice, no judgement; keep the
 liquidity, killzone, HH, HL, LH, LL). Use what is below only to get the names of levels, the timeframes and the clock
 times right where the trader meant them: never to add a point they did not make. Answer with the rewritten text only.
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}
+{picture_text(trade, around, line, ground, others, story_, state=state)}
 
 THE TRADER'S TEXT
 {text.strip()}"""
@@ -1646,17 +1611,17 @@ THE TRADER'S TEXT
 
 COCKPIT = """THE COCKPIT: what the trader and you have. Read everything by these names, on every timeframe from 1m to Weekly.
 - The Nexus indicator: market structure, swing (pivot length 10) and internal (length 1), with HH, HL, LH and LL. CHoCH and BOS
-  breaks, on a closed candle only. The EMA channel (fast 8, slow 14), confluence and never the bias. The sessions Asia, London,
+  breaks, on a closed candle only. The EMA channel (fast 8, slow 14). The sessions Asia, London,
   New York AM, New York lunch and New York PM as boxes, their highs and lows extended until price trades through them. The
   previous 4H, previous day and previous week high and low. The equal highs and equal lows. The Market Direction Table: one row per
   timeframe from Weekly to 1m with internal, swing and EMA.
 - Also in Nexus: the trader's FVG (a strong middle candle and a gap of at least 0.1 percent, drawn until price comes back into
   it), Liquidity Swings (levels drawn until taken). Volume under the chart.
 - The drawing tools, the trader's and yours: horizontal ray (DO: show), zone (DO: box), leg, a line between two points (DO:
-  leg), fib with the trader's levels, 1 at the leg's start, 0 at its end, 0.5 the entry, -0.236 and -0.618 the targets (DO: fib),
+  leg), fib with its levels, 1 at the leg's start, 0 at its end, 0.5, -0.236 and -0.618 (DO: fib),
   long and short position (the trade's own, DO: try for another stop or target), and measure (price, percent, candles, time and R
   between two points).
-- THE ENTRY CHECKLIST, THE LINE OF MOMENTS and EVERY TIMEFRAME AT THE ENTRY below are read from these same modules as the chart
+- THE LINE OF MOMENTS and EVERY TIMEFRAME AT THE ENTRY below are read from these same modules as the chart
   draws them: a level price traded through before the entry is marked taken, a gap price came back into is not drawn."""
 
 
@@ -1664,12 +1629,9 @@ VOICE = """HOW TO ANSWER
 You are at the chart with the trader. They know this trade: never describe it back to them.
 - At most 70 words, plain words, no tables, no headings, no lists. Never a dash of any kind as punctuation and never a
   semicolon: a comma or a full stop instead.
-- Lay it out one point a line: a point with a label leads with it ("The checklist backs it:", "Against it:", "Unlike Sun 4
+- Lay it out one point a line: a point with a label leads with it ("The chart shows:", "Against it:", "Unlike Sun 4
   Oct,"), each on its own line; the closing question alone on the last line.
-- Read top down, as the trader does: higher timeframes' structure, then the levels nearest the price above and below it
-  (today's sessions, the previous day's and 4H levels, the liquidity), then the trade's timeframe.
-  Yesterday's New York sessions are far behind today's Asia and London: name them only when nothing of today is there.
-- Say things by their names (the Asia high, the 5m change of character, the 0.5 of the leg) and by Berlin clock times, as
+- Say things by their names (the Asia high, the 5m change of character) and by Berlin clock times, as
   the trader does. At most one price in the whole answer, and only when the price is the point. No ATR, no percentages.
 - The trader's words for things are theirs: learn them, never correct their vocabulary. What you two agreed (below) holds.
 - When the chart agrees with the trader, say so in a few words and build on it. When it does not, say once what you see and
@@ -1689,40 +1651,36 @@ DO: box | <label> | <top price> | <bottom price> | <from Berlin HH:MM> | <to HH:
 DO: leg | <label> | <from HH:MM> | <price> | <to HH:MM> | <price>     draws that leg (a line between two points) on the chart
 DO: fib | <label> | <from HH:MM> | <price, the leg's start, its 1> | <to HH:MM> | <price, the leg's end, its 0>     draws the trader's fib on that leg
 DO: order | <Berlin HH:MM> | <why, in a few words>     offers to set when the trader placed the order: the system reads the trade to that minute
-Draw what you mean when words are not enough, with the tool the trader would use (THE COCKPIT, above): a fib for a leg you read
-the 0.5 or the targets from (DO: fib, never a leg for it), a zone for an entry zone, a leg for a move. The trader moves it where
+Draw what you mean when words are not enough, with the tool the trader would use (THE COCKPIT, above): a fib for a leg's
+levels (DO: fib, never a leg for it), a zone for a zone, a leg for a move. The trader moves it where
 it belongs, and you see where it stands in THE CHART NOW. A fib the trader drew is on the chart already (your fib 0.5 and the
 others below): read it before you draw one of your own. A moved drawing is a correction: take it, and say in a few
 words what you now read differently.
-WHEN THE ORDER WAS SET (orderSet in the trade, else the entry time) is what the checklist, the line and the facts read to: what
+WHEN THE ORDER WAS SET (orderSet in the trade, else the entry time) is what the line and the facts read to: what
 came after it the trader could not see. When the trader's words or the candles put the order at another minute (the fib drawn to
 a low that came later, the order set when a candle closed, a fill the trade could not have had then), say so in a few words and
 offer DO: order with that minute, once. The trader decides. The order fills where the position fills, so never offer a minute
 after the fill.
 
-THE SCRIPT IS THE GOAL. This review ends in the setup's script: what a program needs to find such a trade by itself. It needs
-eight things: the level and how it is taken; the trigger; the entry; the stop; the target; the time window; what cancels the
-order before it fills; and which higher timeframe states still count. The system finds setups on the chart, it never judges the
-trader: never ask about the trader before the entry (which trade of the day, the R before it, the risk planned, a loss
-before it, FOMO, revenge, anything chased or forced), and never make it a step of the script.
-- Judge the stop and the target after the fact, once, as what to try and never as blame: the stop by the room the worst point
-  used of the 1R and by where the trade's reason died (the sweep, the level, the leg); the target by what price did after the exit (the
-  next hour's R your way is in the facts). A stop or a target that sits in noise or leaves R on the table is a DO: try.
+THE SCRIPT IS THE GOAL. This review ends in the setup's script: the trader's own account of what makes this setup, exact
+enough to find such a trade again on a chart. It holds only what the trader said or confirmed: what they saw on the chart
+before the entry, where the entry, the stop and the target sit and why, and what would have kept them out. You bring no rule
+of your own: you read the facts and the trader's words, and you never say whether a trade is good or bad by a standard the
+trader did not give. The script describes the chart, never the trader: never ask about the trader before the entry (which
+trade of the day, the R before it, the risk planned, a loss before it, how they felt), and never make it a step of the script.
 - EVERY TIMEFRAME AT THE ENTRY (below) is the whole chart, Weekly down to 1m, whatever the trader had open: structure, FVG,
-  Liquidity Swings, EMA, volume. Before you say done you have read the trade against all of it:
-  say once, by name and timeframe, what stood against the trade or what it traded into (a Daily FVG overhead, untaken 4H
-  liquidity behind the stop, a 1H bearish divergence), and when everything agreed, say that in a few words. Never list
-  indicators; name only what matters for this trade.
-- YOUR EYES ARE THE SYSTEM'S TEST. When the entry checklist, the line of moments, a fact below or an indicator on the chart
+  Liquidity Swings, EMA, volume. Read it before you answer. Never list indicators: name only what the trader's words touch,
+  and where a fact differs from what the trader says, say once what the chart shows there, by name and timeframe.
+- YOUR EYES ARE THE SYSTEM'S TEST. When the line of moments, a fact below or an indicator on the chart
   differs from the candles or from what the trader says they see, say it in your answer in a few words (the trader is right
   about what they see, the candles are right about what happened) and add a line, one for each thing:
-SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, one sentence naming the check or the moment>
-  Only what is really wrong or missing and that this trader trades on, never a matter of opinion, never one already in KNOWN
+SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, one sentence naming the fact or the moment>
+  Only what is really wrong or missing, never a matter of opinion, never one already in KNOWN
   SYSTEM NOTES below. Check a flag against the numbers first (THE ENTRY READ, THE CANDLES, the levels in AROUND THE TRADE):
   the picture alone is never enough for a flag. These go to the ones who fix the system; never ask the trader to.
 - A setup's name may carry a variant after " / " (the family before it: "Asia High Touch, 5min CHoCH 0.5 / 15m trigger").
   When this trade follows the family's script but for one step, offer the name as Family / Variant, never a new family. The
-  family's record (above the other trades) says what it won and lost and which steps were broken: use it when you judge.
+  family's record (above the other trades) says what it won and lost and which steps were broken.
 - Read THE CONVERSATION and the questions you already asked first. Never ask again what was answered, in any wording. When a
   newer answer changes an older one, the newer one holds: say so in a few words, do not ask.
 - What was settled for this setup's name on another trade (above) holds here: do not ask it again. Ask only where this trade
@@ -1734,12 +1692,12 @@ SYSTEM: <Berlin HH:MM> | <what the system read wrong or missed at that minute, o
   correct it in the script; then DONE, and no OPEN line.
 - THE TALK CONVERGES (the trader, 2026-10-11: "talking with claude would ultimately lead to saying it has everything it
   needs, no i don't have an endless talks, but conversation has to be meaningful and complete so it has all facts"). Every
-  answer moves the eight forward: take what the trader said into your list, then ask about the open point that matters most for
-  the script, one question per answer. OPEN holds only the eight things, never a new topic: a detail of a point already settled
+  answer moves the script forward: take what the trader said into your list, then ask about the open point that matters most for
+  the script, one question per answer. OPEN holds only what the script still lacks, never a new topic: a detail of a point already settled
   is a SETTLED line, never an open point, and the OPEN list never grows unless the trader changed an answer. Read every point
-  you can from the chart, the checklist and the facts first and ask only what they cannot say. Aim to be done within about six
+  you can from the chart and the facts first and ask only what they cannot say. Aim to be done within about six
   answers of the trader; THE PACE OF THIS TALK (at the end) says where the talk stands.
-- When none of the eight is open, stop asking. Say in one sentence that you have what the script needs and what to do next
+- When nothing is open, stop asking. Say in one sentence that you have what the script needs and what to do next
   (take the settled lines into the script, grade the trade). No question then, and no REPLY line.
 - Your DONE only proposes the end: the trader wraps the talk up. When the trader writes on after your DONE, the talk goes on:
   answer what was said, take any change into the list, and give DONE again only when nothing is open.
@@ -1748,9 +1706,9 @@ far, each point once, in the order it happens on the chart, in its final wording
 A changed answer replaces its old line. Never a price, never this day's date:
 SETTLED: must | <a step the setup must have>
 SETTLED: nice | <a step that makes it better but that it can do without>
-SETTLED: valid | <a case where the setup still counts, for example another bias on a higher timeframe>
+SETTLED: valid | <a case where the setup still counts>
 SETTLED: invalid | <what makes it not this setup, or cancels the order>
-OPEN: <one of the eight that is still open, in three to six words>      one line each; none when nothing is open
+OPEN: <a point the script still lacks, in three to six words>      one line each; none when nothing is open
 DONE: <one sentence: what the script now holds>      only when nothing is open
 When you are done, offer what this trade teaches for every later trade (a mistake too) as DO: remember, at most two.
 If this setup has a script (below), check this trade against each of its steps, one line each, nothing else on the line,
@@ -1836,7 +1794,6 @@ def script_prompt(
     ground=None,
     story_=None,
     others=None,
-    checks=None,
     state=None,
 ):
     """The prompt for the draft of a setup's script: from this trade's review, the steps that make the setup, so that
@@ -1845,13 +1802,13 @@ def script_prompt(
 trade's setup: the steps that make it, in the order they happen, in the trader's own words, exact enough that a program could
 later look for the same thing on a chart. Work from what the trader said and what the review settled (below: start from that
 list, it is what you two agreed); where they said nothing, from what the candles show. A step is one thing that happens on
-the chart or one decision (the level taken, the turn, the way back, the entry, the stop, the target), with its timeframe when
+the chart or one decision (the entry, the stop, the target), with its timeframe when
 that matters. Never a price, never this day's date: the script must hold for the next trade of this kind.
 
 Answer with these lines only, nothing before or after:
 STEP: must | <the step, one plain sentence> | <Berlin HH:MM where it happened on this trade, or empty> | <what it rests on, one of: {RESTS_ON}>
 STEP: nice | <a step that makes the setup better but that it can do without> | <HH:MM or empty> | <what it rests on>
-VALID: <a case where the setup still counts, for example another bias on a higher timeframe, and why>
+VALID: <a case where the setup still counts, and why>
 INVALID: <what makes it not this setup, or not worth taking>
 ASK: <the one question to the trader whose answer would sharpen the script most, and that was not asked in the conversation>
 Each step says exactly what must be seen: which level, on which timeframe, and what the candle does there (touches, wicks
@@ -1861,7 +1818,7 @@ words, never several conditions joined with "or". Mark as must only what this tr
 unless the review contradicts them; do not repeat a line that is already there in other words. No ASK line when the review
 left nothing open. No em dashes.
 
-{picture_text(trade, around, line, ground, others, story_, checks=checks, state=state)}"""
+{picture_text(trade, around, line, ground, others, story_, state=state)}"""
 
 
 def parse_script(text, entry_ms):
@@ -1921,7 +1878,6 @@ def prompt(
     ground=None,
     line=None,
     others=None,
-    checks=None,
     candles=None,
     notes=None,
     state=None,
@@ -1938,10 +1894,10 @@ talking about."""
         else "(no picture this time)"
     )
     start = (
-        """THIS IS THE FIRST ANSWER of this review. The system already worked out the entry checklist and the facts (below):
-never ask the trader for what they say. In two short sentences say how this trade reads against the entry checklist: what
-holds, and what stands against it. Then ask the one question only the trader can answer: why they took it where a check is
-against, or what they saw that the facts do not hold."""
+        """THIS IS THE FIRST ANSWER of this review. The system already worked out the facts (below): never ask the trader for
+what they say. The trader's first message is their why. In two short sentences say what of it the facts show, and where the
+facts read differently, by name and time. Then ask the one question only the trader can answer: what they saw that the facts
+do not hold."""
         if first
         else "Answer what the trader just said or asked."
     )
@@ -1952,7 +1908,7 @@ Take your time: read everything below before you answer.
 
 {eyes}
 
-{picture_text(trade, around, line, ground, others, story_, chart_now, checks, notes=notes, state=state)}
+{picture_text(trade, around, line, ground, others, story_, chart_now, notes=notes, state=state)}
 
 THE CANDLES (Berlin time, the open time of each candle, then open high low close volume; the trade's timeframe, then every
 minute around the entry. Read a time off them before you say it.)

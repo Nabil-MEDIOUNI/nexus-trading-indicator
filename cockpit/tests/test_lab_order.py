@@ -1,6 +1,6 @@
 """When the order was set (the trader, 2026-10-13: "back to entry ... goes back to where i opened the chart initialy but
-that's not accurate ... make the system/claude smart and aware and i can adjust it"): the order moment is what the checklist,
-the line of moments and Claude's facts read to; the trade itself starts at its position and fills where the position fills.
+that's not accurate ... make the system/claude smart and aware and i can adjust it"): the order moment is what the line of
+moments and Claude's facts read to. The trade itself starts at its position and fills where the position fills.
 Run with: npm run test:server"""
 
 import os
@@ -8,35 +8,95 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-import lab_checks as C
 import lab_claude
 import lab_eyes as E
-import test_lab_checks as TC
-from test_lab_eyes import MIN, with_bar
+from test_lab_eyes import MIN, flat, utc, with_bar
 
 server = base.server
 
 
 class Reading(unittest.TestCase):
-    """The London sell of test_lab_checks (09:35, the 5m change of character down closed at 09:20, filled at 09:36)."""
+    """A London sell on Monday 5 Oct 2026, 09:35 Berlin: Asia made its high at 121.27 (05:40), London traded 0.08 above it
+    at 09:05, the 5m change of character down closed at 09:20, the sell at 121.2 filled at 09:36."""
 
     def setUp(self):
-        c = TC.Checklist("test_ten_checks_in_the_order_of_the_rules")
-        c.setUp()
-        self.at, self.rows, self.trade, self.market = c.at, c.rows, c.trade, c.market
+        self.at = at = utc(2026, 10, 5, 7, 35)
+        rows = flat(utc(2026, 10, 4, 15), at + 200 * MIN, 121.0)
+        rows = with_bar(rows, utc(2026, 10, 5, 3, 40), 121.0, 121.27, 121.0, 121.1)
+        rows = with_bar(rows, at - 35 * MIN, 121.0, 121.1, 121.0, 121.1)  # 09:00
+        rows = with_bar(rows, at - 31 * MIN, 121.1, 121.22, 121.1, 121.2)  # 09:04
+        rows = with_bar(rows, at - 30 * MIN, 121.2, 121.35, 121.2, 121.3)  # 09:05
+        rows = with_bar(rows, at + MIN, 121.2, 121.21, 121.19, 121.2)  # 09:36: the fill
+        self.rows = rows
+        self.trade = {
+            "id": "x",
+            "coin": "SOL",
+            "tf": "5m",
+            "side": -1,
+            "entryTime": at,
+            "entry": 121.2,
+            "stop": 121.4,
+            "target": 120.85,
+            "source": "mine",
+        }
+        self.market = {
+            "state": {
+                "at": at,
+                "rows": [
+                    {"tf": "1d", "swing": 1, "internal": 1, "ema": 1},
+                    {"tf": "4h", "swing": -1, "internal": -1, "ema": -1},
+                    {"tf": "1h", "swing": -1, "internal": -1, "ema": -1},
+                    {"tf": "15m", "swing": -1, "internal": -1, "ema": 0},
+                    {"tf": "5m", "swing": -1, "internal": -1, "ema": -1},
+                ],
+            },
+            "1d": {
+                "events": [
+                    {
+                        "id": "period|1d|x",
+                        "layer": "period",
+                        "kind": "period",
+                        "drawnAt": utc(2026, 10, 4),
+                        "knownAt": utc(2026, 10, 5),
+                        "high": 121.27,
+                        "low": 120.5,
+                    }
+                ]
+            },
+            "5m": {
+                "events": [
+                    {
+                        "id": "internal|5m|a|-1",
+                        "layer": "internal",
+                        "kind": "choch",
+                        "drawnAt": at - 20 * MIN,
+                        "knownAt": at - 15 * MIN,
+                        "dir": -1,
+                        "level": 121.05,
+                    },
+                    {
+                        "id": "fvg|5m|b|-1",
+                        "layer": "fvg",
+                        "kind": "fvg",
+                        "drawnAt": at - 25 * MIN,
+                        "knownAt": at - 10 * MIN,
+                        "dir": -1,
+                        "lo": 121.15,
+                        "hi": 121.25,
+                    },
+                ]
+            },
+        }
 
-    def checks(self, **trade):
-        return TC.by_key(
-            C.checklist(dict(self.trade, **trade), {}, self.rows, {}, self.market)
-        )
-
-    def test_unset_it_is_the_positions_start_and_nothing_changes(self):
+    def test_unset_it_is_the_positions_start(self):
         self.assertEqual(E.order_at(self.trade), self.at)
-        self.assertEqual(self.checks(), self.checks(orderAt=self.at))
         self.assertEqual(E.order_at(dict(self.trade, orderAt=None)), self.at)
         self.assertEqual(
             E.order_at(dict(self.trade, orderAt=True)), self.at
         )  # never a flag taken for a minute
+        self.assertEqual(
+            E.order_at(dict(self.trade, orderAt=self.at - 10 * MIN)), self.at - 10 * MIN
+        )
 
     def test_the_fill_is_the_first_touch_from_the_order(self):
         self.assertEqual(
@@ -47,24 +107,6 @@ class Reading(unittest.TestCase):
         )  # flat at 121 after it: never again
         far = dict(self.trade, entry=130.0)
         self.assertIsNone(E.fill_at(far, self.rows))
-
-    def test_an_order_set_before_the_change_of_character_sees_no_trigger(self):
-        # the knowledge stops at the order: the change of character closed at 09:20, an order at 09:15 never saw it
-        c = self.checks(orderAt=self.at - 20 * MIN)
-        self.assertFalse(c["trigger"]["ok"])
-        self.assertEqual(
-            c["trigger"]["fact"],
-            "No 5m change of character or break of structure down after the sweep",
-        )
-        self.assertEqual(
-            c["timing"]["fact"], "London, 75 minutes in"
-        )  # its minute in the killzone
-        # an order in the entry candle, two minutes after its open (JTO 10 Oct: "the fib runs to the 08:31 low")
-        c = self.checks(orderAt=self.at + 2 * MIN)
-        self.assertEqual(
-            c["trigger"]["fact"],
-            "5m change of character down, closed at 09:20, 17 minutes before the entry",
-        )
 
     def test_the_line_says_when_the_order_was_set_and_keeps_the_trade_at_its_position(
         self,

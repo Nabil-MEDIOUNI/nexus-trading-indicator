@@ -5,7 +5,7 @@
 //   node cockpit/tools/prop-math.js --target 6 --drawdown 4 --dump cockpit/data/backtest-dump.json        (a real backtest's trades)
 // --target and --drawdown (percent of the account) are required: this project has not confirmed Kraken's published evaluation
 // numbers (CLAUDE.md, "Open items"), so nothing here guesses them. --risk defaults to 0.33 (the killzone system's per-trade
-// risk), --daily to 1 and --drawdown-type to static, all confirmed in CLAUDE.md and docs/trading-rules.md.
+// risk), --daily to 1 and --drawdown-type to static, the account numbers of cockpit/data/settings.json.
 const fs = require("fs");
 const path = require("path");
 const { flag, run } = require("./cli-flags.js");

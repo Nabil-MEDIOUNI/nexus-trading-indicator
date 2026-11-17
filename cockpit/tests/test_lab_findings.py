@@ -293,22 +293,13 @@ class Found(base.ServerCase):
             "new",
         )
 
-    def test_its_result_checklist_and_claudes_view_are_kept_as_the_finder_gave_them(
+    def test_its_result_and_claudes_view_are_kept_as_the_finder_gave_them(
         self,
     ):
         # the trader, 2026-10-16: "the found trades should give the same indication if it's won or loss like the my trades list"
         one = dict(
             ONE,
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
-            checks=[
-                {
-                    "key": "sweep",
-                    "title": "Sweep",
-                    "ok": True,
-                    "fact": "Price took the Asia high",
-                    "t": AT,
-                }
-            ],
             claude={
                 "verdict": "TAKE",
                 "why": "Clean as the trader's",
@@ -318,9 +309,8 @@ class Found(base.ServerCase):
         self.post("/api/lab/findings/import", {"findings": [one]})
         (f,) = self.listed()
         self.assertEqual(f["result"], {"exit": "target", "R": 1.5, "at": AT + 3600000})
-        self.assertEqual(
-            (f["checks"][0]["key"], f["claude"]["verdict"]), ("sweep", "TAKE")
-        )
+        self.assertEqual(f["claude"]["verdict"], "TAKE")
+        self.assertNotIn("checks", f)
         self.assertFalse(f["adjusted"])
         # a loser shown with the stop that would have held is marked so, in hindsight
         self.post(

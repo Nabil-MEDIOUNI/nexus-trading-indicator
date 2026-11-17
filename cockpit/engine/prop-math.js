@@ -12,7 +12,7 @@
 //   consecutiveLossChance(winRate, n)                      the chance of n losses in a row: (1 - win_rate) ^ n
 //   simulate({ sample, riskPct, rules, runs, seed })       Monte Carlo: pass rate, fail rate, and how many trades a decision took
 //
-// KRAKEN_DEFAULTS below has only the numbers this project has actually confirmed (CLAUDE.md, docs/trading-rules.md): 1R is 1
+// KRAKEN_DEFAULTS below has only the numbers this project has actually confirmed (the account numbers in cockpit/data/settings.json): 1R is 1
 // percent, the daily loss cap is 1R. The profit target and the max drawdown (and whether it is static or trailing) are an open
 // item (CLAUDE.md "Open items"): nobody has looked up Kraken's published evaluation terms yet, so this module never invents
 // them. Pass rules must always be given explicitly; simulate() throws rather than default them.

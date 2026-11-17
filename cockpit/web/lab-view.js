@@ -119,7 +119,7 @@ const LabView = (function () {
     if (!found) return;
     const live = e.detail.list || [], ids = new Set(live.map((f) => f.id));
     // the detector's list replaces the live rows: what it no longer holds has left (a closed one keeps its row in the server's list).
-    // the poll is the short list (no facts, no checks): each row keeps what the full record of it said (the trader: "what
+    // the poll is the short list (no facts): each row keeps what the full record of it said (the trader: "what
     // the system saw is empty"), and a row new to the page gets its full record at once
     const had = new Map(found.filter((f) => f.source === "live").map((f) => [f.id, f]));
     // the archived forward trades are not in the poll (it reads what Live shows): they stay as they were loaded
@@ -147,7 +147,7 @@ const LabView = (function () {
     if (liveFill) return;
     liveFill = api("GET", "/api/lab/findings?live=1").then((j) => {
       const full = new Map((j.findings || []).map((f) => [f.id, f]));
-      found = (found || []).map((f) => (f.source === "live" && full.has(f.id) ? Object.assign({}, full.get(f.id), f, { facts: full.get(f.id).facts, checks: full.get(f.id).checks, study: full.get(f.id).study }) : f));
+      found = (found || []).map((f) => (f.source === "live" && full.has(f.id) ? Object.assign({}, full.get(f.id), f, { facts: full.get(f.id).facts, study: full.get(f.id).study }) : f));
       if (isFound() && curFound && full.has(curFound)) paintDetail();
     }).catch(() => {}).finally(() => { liveFill = null; });
   }
@@ -647,7 +647,6 @@ const LabView = (function () {
       ${f.result ? `<p class="lab-outcome"><span class="lab-res ${resultClass(f.result)}">${resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}</p><p class="lab-check" id="labCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
       ${facts || f.study ? `<section class="lab-sec"><h4 class="lab-sec-h">What happened</h4>${facts ? `<ol class="lab-redo-lines">${facts}</ol>` : ""}${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>` : ""}
       ${f.claude && f.claude.why ? `<section class="lab-sec"><h4 class="lab-sec-h">${f.adjusted ? "Claude's view of the order as found, before the stop was adjusted" : "Claude's view"}</h4><p class="lab-story">${f.claude.verdict === "TAKE" ? "Worth your look" : "Claude would skip it"}: ${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}
-      ${(f.checks || []).length ? `<section class="lab-sec"><h4 class="lab-sec-h">The checklist at the order</h4><p class="k lab-story-note">${f.checks.filter((c) => c.ok === true).length} of ${f.checks.length} with the trading rules, read to the order and no further: click a line and the chart goes there.</p><ol class="lab-entry-list">${f.checks.map((c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok === true || c.ok === false ? c.ok : null)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-found-at="${Number(c.t) || f.orderAt}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title || c.key)}</span><span class="what">${esc(c.fact)}</span></button></li>`; }).join("")}</ol></section>` : ""}
 `;
   }
   // the trader: "review it, make sure it's accurate": a closed system trade is read again on the 1m candles by the server
@@ -892,8 +891,6 @@ const LabView = (function () {
   };
   IC.chev = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   IC.list = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3v10" stroke="currentColor" stroke-width="1.3"/></svg>';
-  IC.cross = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  IC.dash = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   IC.check = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // ---- the page folds (the trader, 2026-10-06: "make sure collapsible and sidebar closable ... fun and easy to use"): each
   // part of a trade's page closes and opens from its heading and stays so on every trade; the list of trades hides to give
@@ -915,11 +912,9 @@ const LabView = (function () {
   // The path: the four parts of a review in their order, each saying where it stands, each one click away.
   function pathHtml(t) {
     const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = scriptOf(t).steps.length, ms = momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
-    const cs = entryChecksOf(t);
     const parts = [
       ["talk", "Talk", talkDone(t), talkDone(t) ? "done" : d.length ? "started" : "not yet"], // the count is in the talk's card
       ["story", "Story", (t.story || []).length > 0 && !storyOld(t), (t.story || []).length ? (storyOld(t) ? "old" : `${t.story.length} lines`) : ms ? "not yet" : "no candles"],
-      ["checklist", "Checklist", cs.length > 0, cs.length ? `${entryWith(cs)} of ${cs.length}` : "none"],
       ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "no grade"],
       ["script", "Script", steps > 0, steps ? `${steps} step${steps === 1 ? "" : "s"}` : "empty"],
     ];
@@ -956,7 +951,7 @@ const LabView = (function () {
     const last = lastC && !talkDone(t) ? `<div class="lab-last"><span class="who">Claude, last</span>${NexusText.richText(lastC.text, { question: true })}</div>` : "";
     const count = `${d.length} message${d.length === 1 ? "" : "s"}`, note = thinking ? "Claude is answering." : waits ? `${count}. Your last one has no answer yet.` : d.length ? count : "Tell the story in your words, or let Claude start.";
     const say = thinking ? "Claude is answering." : waits ? "Your last message has no answer yet." : d.length ? "" : "Tell the story in your words, or let Claude start.";
-    const after = talkDone(t) ? "" : '<p class="k lab-after">After the talk: what happened, the checklist with what the talk found, your verdict and the script.</p>';
+    const after = talkDone(t) ? "" : '<p class="k lab-after">After the talk: what happened, what the talk found the system missed, your verdict and the script.</p>';
     // where the talk stands, in one line with a dot: not started, waiting for Claude or for you, done
     const stand = !d.length ? ["new", "Not started"] : thinking ? ["busy", "Claude is answering"] : talkDone(t) ? ["done", `Done, ${count}`] : talkReady(t) ? ["open", `${count}, Claude has what it needs`] : waits ? ["busy", `${count}, your last one has no answer yet`] : ["open", `${count}, Claude is waiting for your answer`];
     const asks = !talkOpen && lastC && !lastC.done && !waits && !thinking ? (lastC.text.match(/[^.!?\n]*\?(?=\s*$)/) || [""])[0].trim() : "";
@@ -1097,7 +1092,7 @@ const LabView = (function () {
   // (the trader, 2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): a new
   // trade of the trader's own is read only after Go; a trade from before has no ready and counts as gone
   const isReady = (t) => !t || t.source !== "mine" || t.ready !== false;
-  const goHtml = () => '<div class="lab-go"><p>Place the position as you like: nothing is read yet. When it stands where you want it, press Go. The system reads the trade (the checklist and everything it saw), the review starts, and you can lock it.</p><button type="button" class="btn primary" id="labGo">Go</button></div>';
+  const goHtml = () => '<div class="lab-go"><p>Place the position as you like: nothing is read yet. When it stands where you want it, press Go. The system reads the trade (everything the chart showed), the review starts, and you can lock it.</p><button type="button" class="btn primary" id="labGo">Go</button></div>';
   const goAgainHtml = () => '<div class="lab-go again"><p>The position moved since Go. The system reads the new one when you press Go again. Until then it cannot be locked, and Claude knows the talk before the move was about the old one.</p><button type="button" class="btn primary" id="labGo">Go again</button></div>';
   // ---- Claude redoes the whole review, and a review has versions (the trader, 2026-10-08: "with one click it shall use
   // all its capabilities to make the review so perfect and well aligned and it shall propose the new review fully before i
@@ -1165,22 +1160,13 @@ const LabView = (function () {
     delete redoing[t.id]; repaint(); paintList();
   }
   const momentsOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.moments) && rd.moments) || []; };
-  // ---- the entry checklist (the trader, 2026-10-07: "make the system think like a human professional trader where we
-  // clearly mark a checklist of what happened to be convinced to enter a trade"): the ten checks of the trading rules, worked
-  // out by the system from the market map and the candles, each a fact at its minute. A click puts the replay there. Which
-  // checks a setup must pass is its script, not this list.
-  const entryChecksOf = (t) => { const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id]; return (rd && Array.isArray(rd.checks) && rd.checks) || []; };
-  const ENTRY_SAY = { true: ["with", "With the rule", "check"], false: ["against", "Against the rule", "cross"], null: ["unread", "Not read", "dash"] };
-  const entryWith = (cs) => cs.filter((c) => c.ok === true).length;
   // what the talk found the system missed: Claude's SYSTEM lines, each at its minute; the list the detection fixes are
   // worked from, kept with the message and in the lab's system notes
   const foundOf = (t) => (t.dialog || []).flatMap((m) => (m.from === "claude" && Array.isArray(m.system) ? m.system : []));
-  function entryChecksHtml(t) {
-    const cs = entryChecksOf(t), found = foundOf(t); if (!cs.length && !found.length) return "";
-    const row = (c) => { const [cls, said, icon] = ENTRY_SAY[String(c.ok)]; return `<li><button type="button" class="lab-entry-check ${cls}" data-moment="${Number(c.t)}"${nowAt[t.id] === Number(c.t) ? ' aria-current="true"' : ""} title="${esc(c.rule || "")}"><span class="mk">${IC[icon]}</span><span class="sr">${said}: </span><span class="nm">${esc(c.title)}</span><span class="what">${esc(c.fact)}</span></button></li>`; };
-    const list = cs.length ? `<p class="k lab-story-note">${entryWith(cs)} of ${cs.length} with the trading rules. Worked out by the system from the market map and the candles: click a line and the chart goes there.</p><ol class="lab-entry-list">${cs.map(row).join("")}</ol>` : "";
-    const notes = found.length ? `<div class="lab-found"><h5 class="lab-part">What the talk found the system missed (${found.length})</h5><ol class="lab-moments">${found.map((x) => `<li><button type="button" class="lab-moment" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock || "").slice(-5))}</span><span class="what">${esc(x.text)}</span></button></li>`).join("")}</ol><p class="k">Kept for the fixes of the system's reading.</p></div>` : "";
-    return sec("checklist", "Checklist", list + notes);
+  function missedHtml(t) {
+    const found = foundOf(t); if (!found.length) return "";
+    const notes = `<div class="lab-found"><ol class="lab-moments">${found.map((x) => `<li><button type="button" class="lab-moment" data-moment="${Number(x.t)}"${nowAt[t.id] === Number(x.t) ? ' aria-current="true"' : ""}><span class="clock">${esc(String(x.clock || "").slice(-5))}</span><span class="what">${esc(x.text)}</span></button></li>`).join("")}</ol><p class="k">Kept for the fixes of the system's reading.</p></div>`;
+    return sec("missed", `What the talk found the system missed (${found.length})`, notes);
   }
   function momentsHtml(t) {
     const ms = momentsOf(t); if (!ms.length && !(t.story || []).length) return ""; // the trade is read, or has a story
@@ -1207,7 +1193,7 @@ const LabView = (function () {
   const talkDone = (t) => wrappedUp(t, lastClaude(t));
   const talkReady = (t) => { const c = lastClaude(t); return !!(c && c.done) && !talkDone(t); }; // Claude proposes to wrap up
   // (the trader, 2026-10-10: "i need to do the talk first, and within the talk it will lead to having everything filled
-  // out ... we cannot have the system right now to fill things by itself"): the checklist, what happened, the verdict and the
+  // out ... we cannot have the system right now to fill things by itself"): what happened, the verdict and the
   // script show once the talk is done. A trade reviewed before (a story, a grade or a submitted review) keeps them in sight.
   const everDone = (t) => (t.dialog || []).some((m) => m.from === "claude" && m.done && m.wrapped); // wrapped up once; it may go on
   const afterTalkShown = (t) => everDone(t) || !!t.submitted || !!t.grade || (t.story || []).length > 0;
@@ -1283,7 +1269,7 @@ const LabView = (function () {
     return "";
   }
   const nowAt = {}; // trade id -> the moment last clicked
-  function paintMoments(t) { const ce = $("labEntry"); if (ce && current() === t) { const hc = entryChecksHtml(t); ce.innerHTML = hc; ce.hidden = !hc || !afterTalkShown(t); } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h || !afterTalkShown(t); paintPath(t); } }
+  function paintMoments(t) { const ce = $("labMissed"); if (ce && current() === t) { const hc = missedHtml(t); ce.innerHTML = hc; ce.hidden = !hc || !afterTalkShown(t); } const el = $("labStory"); if (el && current() === t) { const h = momentsHtml(t); el.innerHTML = h; el.hidden = !h || !afterTalkShown(t); paintPath(t); } }
   // The quick answers follow the result ("how can i say what went wrong in a winning trade?"): a win asks what made it work,
   // and what to do better waits folded; a loss asks what went wrong, then what was still right (a loss with the rules
   // followed is a good trade); with no result yet, both as they are.
@@ -1476,7 +1462,7 @@ const LabView = (function () {
       <div class="lab-parts${filling[t.id] ? " lab-held" : ""}" id="labParts"${filling[t.id] ? ' inert aria-busy="true"' : ""}>
       ${t.rules || lessonsOfTrade(t).length ? `<section class="lab-sec" id="labLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="lab-sec lab-story-sec" id="labStory" data-part="story"${afterTalkShown(t) && (momentsOf(t).length || (t.story || []).length) ? "" : " hidden"}>${momentsHtml(t)}</section>
-      <section class="lab-sec lab-entry-sec" id="labEntry" data-part="checklist"${afterTalkShown(t) && entryChecksHtml(t) ? "" : " hidden"}>${entryChecksHtml(t)}</section>
+      <section class="lab-sec" id="labMissed" data-part="missed"${afterTalkShown(t) && missedHtml(t) ? "" : " hidden"}>${missedHtml(t)}</section>
       <section class="lab-sec lab-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
       <section class="lab-sec lab-script-sec" id="labScript" data-part="script"${afterTalkShown(t) ? "" : " hidden"}>${scriptHtml(t)}</section>
       ${historyHtml(t)}
@@ -1566,7 +1552,7 @@ const LabView = (function () {
     if (!now) return null;
     delete reads[now.id]; delete cachedReads[now.id]; freshRead.delete(now.id);
     await readTrade(now);
-    if (!quiet) hint("The system read the trade for Claude. Start the talk. The checklist shows when the talk is done.");
+    if (!quiet) hint("The system read the trade for Claude. Start the talk.");
     return now;
   }
   // a system trade's review starts by itself: read at its order and locked (its result is the system's), once its chart is in
@@ -1605,12 +1591,10 @@ const LabView = (function () {
   }
   function tradeMoments() {
     const t = current(); if (!t) return [];
-    const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id], checks = (rd && rd.checks) || [], c = (k) => checks.find((x) => x.key === k);
+    const rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : cachedReads[t.id];
     const out = [{ label: Number.isFinite(t.orderAt) ? "Order set, by you" : t.source === "mine" ? "Order set, at the start" : "The entry", time: orderOf(t), current: true }];
     if (Number.isFinite(t.orderAt) && t.orderAt !== t.entryTime) out.push({ label: "The position's start", time: t.entryTime });
     if (rd && Number.isFinite(rd.fill)) out.push({ label: "Filled", time: rd.fill });
-    const tr = c("trigger"); if (tr && tr.ok !== null && !/^No /.test(tr.fact) && Number.isFinite(tr.t)) out.push({ label: "Trigger closed", time: tr.t });
-    const sw = c("sweep"); if (sw && sw.ok !== null && !/^No /.test(sw.fact) && Number.isFinite(sw.t)) out.push({ label: "Sweep", time: sw.t });
     return out.sort((a, b) => a.time - b.time);
   }
   const handlers = {

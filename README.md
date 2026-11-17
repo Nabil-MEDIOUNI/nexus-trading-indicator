@@ -15,7 +15,7 @@ Everything is measured in R.
 - `cockpit/web/`: the page.
 - `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView bridge and parity tools.
 - `cockpit/setups/setups.json`: the setups the detector runs, each read by the module it names. It starts as `{"setups": []}`.
-- `docs/`: the trading rules and `styles/` (the design of the trading styles).
+- `docs/`: `styles/` (the design of the trading styles).
 
 ## Install
 

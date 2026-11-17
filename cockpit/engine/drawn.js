@@ -1,6 +1,6 @@
 // What a timeframe's chart draws: the one copy of the rules that pick which FVGs and Liquidity Swings levels the chart
 // shows. The chart (web/nexus-chart.js) draws from it and the entry read (engine/entry-state.js) reads from it, so nothing
-// is told to Claude or the checklist that the chart does not draw. tests/drawn.test.js holds it on every timeframe. Pure.
+// is told to Claude that the chart does not draw. tests/drawn.test.js holds it on every timeframe. Pure.
 //
 //   FVG                      the chart's FVG settings' defaults (web/indicators.js has the same numbers, the test checks it)
 //   fvgShown(bars, tfMs, { now, price, perSide, settings }) -> the gaps the chart draws: valid (not closed through), not come
