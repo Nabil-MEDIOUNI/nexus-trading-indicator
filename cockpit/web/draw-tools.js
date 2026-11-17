@@ -65,8 +65,8 @@ const DrawTools = (function () {
   // every drawing of a tool wears the tool's one style (the trader, 2026-11-17: a setting changed on one drawing applies to
   // every drawing of that tool, and to the next one). Only a drawing's own text stays its own.
   const OWN = ["text"];
-  const styleFor = (t, own) => { const s = defaultOf(t); for (const k of OWN) if (own && own[k] !== undefined && k in s) s[k] = own[k]; return s; };
-  const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) if (k in s) s[k] = DEFAULTS[d.tool][k]; return s; };
+  const styleFor = (t, own) => { const s = defaultOf(t); for (const k of OWN) if (own && own[k] !== undefined) s[k] = own[k]; return s; };
+  const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) { if (k in DEFAULTS[d.tool]) s[k] = DEFAULTS[d.tool][k]; else delete s[k]; } return s; };
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
   function attach(nc, ui) {
@@ -749,7 +749,8 @@ const DrawTools = (function () {
       if (e.target.id === "dtTpl" && e.target.value) {
         if (e.target.value === "__reset") { saveMine(d.tool, null); d.style = styleFor(d.tool, d.style); d.template = null; }
         else {
-          d.style = Object.assign(clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]), d.style.text !== undefined ? { text: d.style.text } : {});
+          const tpl = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
+          d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}); // a template's own text wins, else the drawing keeps its text
           d.template = e.target.value === "__default" ? null : e.target.value;
         }
       }
