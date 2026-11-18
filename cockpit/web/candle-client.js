@@ -14,7 +14,7 @@ const CandleClient = (function () {
   // one server at a time. Seven full answers of the table held all six, so the next coin's stored candles waited behind them
   // for up to 11 s and the chart kept showing the coin before. At most FULL_AT_ONCE full answers are on the way: the stored
   // ones (fetch=0, answered at once) always find a free line. The newest asked goes first (the coin on screen now)
-  const FULL_AT_ONCE = 3, waiting = [];
+  const FULL_AT_ONCE = 3, NEAR_MS = 6 * 3600000, waiting = [];
   let running = 0;
   function nextFull() { while (running < FULL_AT_ONCE && waiting.length) waiting.pop()(); }
   function inTurn(go) {
@@ -32,7 +32,9 @@ const CandleClient = (function () {
     if (hit && now - hit.at < KEEP_MS) return hit.promise;
     const promise = (async () => {
       const ask = async () => { const r = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
-      const [res, d] = await (stored ? ask() : inTurn(ask));
+      // only an answer that reaches the last hours can wait on Kraken (the history keeper is minutes behind): an older window
+      // (a replay, a review) is answered from the history at once and never waits its turn behind the slow ones
+      const [res, d] = await (stored || to < now - NEAR_MS ? ask() : inTurn(ask));
       if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
       const bars = (d.candles || []).map(toBar);
       if (d.forming) bars.push(toBar(d.forming));

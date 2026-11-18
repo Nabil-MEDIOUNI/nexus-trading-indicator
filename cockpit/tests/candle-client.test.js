@@ -137,8 +137,14 @@ test("full answers that wait on Kraken never hold every line: a stored answer is
   assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 3, waiting: 4 }, "three full answers on the way, four wait their turn");
   await ctx.recent("SOL", "4h", true); // answered while the full ones still wait
   assert.strictEqual(sent.filter((s) => s === "stored").length, 1);
+  // a window of the past (a replay's, a review's) is answered from the history: it never waits its turn either
+  const old = Date.UTC(2026, 9, 1);
+  const done = await Promise.race([ctx.get("ETH", "1h", old, old + 3600000 * 100, false).then(() => "answered"), new Promise((r) => setTimeout(() => r("waiting"), 50))]);
+  assert.strictEqual(done, "waiting", "the fake holds every full answer: this one was sent beside the three");
+  assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 3, waiting: 4 }, "and it took no turn");
+  held.pop()(); // the past window's answer
   while (held.length) { held.shift()(); await new Promise((r) => setTimeout(r, 0)); }
   await Promise.all(full);
   assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 0, waiting: 0 });
-  assert.strictEqual(sent.filter((s) => s === "full").length, 7);
+  assert.strictEqual(sent.filter((s) => s === "full").length, 8); // the seven near now and the past window
 });
