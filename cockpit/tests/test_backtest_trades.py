@@ -155,7 +155,7 @@ class BacktestTrades(base.ServerCase):
                 [f["family"] for f in fams if f["forward"]["n"]], ["London Asia Sweep"]
             )
             self.assertEqual(
-                len(server.pending_reviews()), 1
+                len(server.reviews_auto.pending_reviews()), 1
             )  # the archived loss gets no review
         finally:
             os.remove(os.environ["NEXUS_SETUPS_FILE"])

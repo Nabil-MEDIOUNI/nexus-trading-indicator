@@ -30,7 +30,6 @@ import gzip
 import json
 import logging
 import os
-import re
 import shutil
 import signal
 import socket
@@ -46,15 +45,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import candle_store
 import kraken_history
 import history_keeper
-import reviews_claude
-import reviews_replies
-import reviews_moments
 import setup_stats
 import trader_book
 import reviews_store
 import backtest_store
 import reviews_files
-import reviews_ground
 import live_detect
 import notify
 import console_log
@@ -71,9 +66,10 @@ import price_alerts
 import tv_bridge
 import static_files
 import claude_runner
-import trade_picture
 import reviews_api
 import reviews_ask
+import setup_trades
+import reviews_auto
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -202,7 +198,7 @@ def heartbeat_line(now_ms=None):
     elif settings_store.load_settings().get("paused"):
         det = "detector paused"
     else:
-        n = setups_count()
+        n = setup_trades.setups_count()
         det = (
             f"detector running, {n} setup{'s' if n != 1 else ''}"
             if n
@@ -280,7 +276,7 @@ def day_log(day=None):
         }
     except Exception:  # noqa: BLE001 (the log never fails on the book)
         mine = set()
-    for f in visible_backtest_trades():
+    for f in setup_trades.visible_backtest_trades():
         if f.get("source") != "live" or not f.get("entry"):
             continue
         base = {
@@ -289,7 +285,7 @@ def day_log(day=None):
             "side": f.get("side"),
             "tf": f.get("tf"),
             "kz": f.get("kz"),
-            "family": setup_family(f.get("setup")),
+            "family": setup_trades.setup_family(f.get("setup")),
             "mine": f["id"] in mine,
         }
         if inside(f.get("orderAt")):
@@ -377,133 +373,6 @@ def live_status():
     return out
 
 
-def check_backtest_trade(fid):
-    """The trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
-    market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
-    reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
-    f = next(
-        (
-            x
-            for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)
-            if x.get("id") == fid
-        ),
-        None,
-    )
-    if f is None:
-        raise HttpError(404, "not_found", "No such trade.")
-    side, entry, stop, target = (
-        f.get("side"),
-        f.get("entry"),
-        f.get("stop"),
-        f.get("target"),
-    )
-    if not (entry and stop and target) or side not in (1, -1):
-        return {"checked": False, "why": "no position"}
-    # no time exit: every stored minute from the order to now, read in pieces (the check stopped at 36 hours and
-    # called a trade that reached its target at 45 hours "not ended")
-    start, now = int(f["orderAt"]), int(time.time() * 1000)
-    stored = market_candles.minutes_of(f["coin"], start, now)
-    rows = market_candles.Minutes(c for c in stored if c[0] >= start)
-    rows.holes = getattr(stored, "holes", [])
-    if not rows:
-        return {"checked": False, "why": "no 1m candles"}
-    got = (
-        backtest_store.outcome_from_minutes(
-            f,
-            rows,
-            now,
-            backtest_store.coin_tick(f["coin"], market_candles.minutes_of, start),
-        )
-        or {}
-    )
-    exit_, at, r = got.get("exit"), got.get("at"), got.get("R")
-    if exit_ == "target":
-        r = round(r, 2)
-    rec = f.get("result") or {}
-    same_exit = exit_ == rec.get("exit") if rec.get("exit") else exit_ is None
-    # the record stamps an exit with the 5m candle it fell in, the check with its minute
-    same_time = (
-        exit_ is None
-        or not rec.get("at")
-        or exit_ == "time"
-        or int(rec["at"]) - 60000 <= at < int(rec["at"]) + 5 * 60000
-    )
-    return {
-        "checked": True,
-        "exit": exit_,
-        "at": at,
-        "R": r,
-        "minutes": len(rows),
-        "agrees": bool(same_exit and same_time),
-        "recorded": {"exit": rec.get("exit"), "at": rec.get("at"), "R": rec.get("R")},
-    }
-
-
-def setup_family(setup):
-    """The family of a setup's name: the words before the first comma, without "(forming)" (as the pages group them)."""
-    s = str(setup or "")
-    for tail in (" (forming)", " (near)"):
-        s = s[: -len(tail)] if s.endswith(tail) else s
-    return s.split(", ")[0]
-
-
-_active = {"key": None, "keys": frozenset()}
-
-
-def running_setups():
-    """The setups the detector runs (setups.json), an empty list when there are none yet or no file."""
-    data = shared.read_json_file(shared.SETUPS_FILE, {}) or {}
-    got = data.get("setups") if isinstance(data, dict) else data
-    return got if isinstance(got, list) else []
-
-
-NO_SETUPS = "No setup runs yet. A setup runs once the trader adds it."  # one sentence for every page and API
-
-
-def active_setup_keys():
-    """The keys of the setups the detector runs now (setups.json), read again when the file changes."""
-    try:
-        st = os.stat(shared.SETUPS_FILE)
-        key = (st.st_mtime_ns, st.st_size)
-    except OSError:
-        _active["key"] = None  # no file: no setup is known to have left
-        return frozenset()
-    if _active["key"] != key:
-        data = shared.read_json_file(shared.SETUPS_FILE, {}) or {}
-        _active["keys"] = frozenset(
-            str(s.get("key") or "").lower() for s in data.get("setups") or []
-        )
-        _active["key"] = key
-    return _active["keys"]
-
-
-def backtest_trade_key(f):
-    """The setup key a detector row was raised by (live|COIN|KEY|...), or None for a row that is not the detector's."""
-    parts = str(f.get("id") or "").split("|")
-    return parts[2].lower() if len(parts) > 3 and parts[0] == "live" else None
-
-
-def archived(f):
-    """The trader: "once we correct a setup, the forward and backtesting have to be fresh": a forward trade of a setup
-    the detector no longer runs (it left, or a new version replaced it) is archived: out of Forward, Live and Statistics, kept
-    in the file, its review kept in Reviews."""
-    if f.get("source") != "live":
-        return False
-    k = backtest_trade_key(f)
-    keys = active_setup_keys()
-    # a setups file that holds no setup (the archive of the setups built on broken levels) means every setup left; a
-    # missing file means nothing is known, and nothing is archived
-    if bool(k) and (bool(keys) or _active["key"] is not None) and k not in keys:
-        return True
-    # a trade ordered before its setup ran live was never a live trade (a setup used during the day filled in the day's
-    # earlier trades: ATOM L201 on 2026-10-21): history, out of the forward test
-    return (
-        bool(k)
-        and bool(f.get("entry"))
-        and (f.get("orderAt") or 0) < _since_cached().get(k, 0)
-    )
-
-
 def book_config():
     """The account's numbers from the settings: the risk a trade, the firm's target, floor and daily loss limit."""
     st = settings_store.load_settings()
@@ -543,7 +412,9 @@ def book_of(items, now_ms=None):
 
 def book_now():
     """The live trades as the page reads them, each with the book's verdict, and the book's state."""
-    items = [f for f in visible_backtest_trades() if f.get("source") == "live"]
+    items = [
+        f for f in setup_trades.visible_backtest_trades() if f.get("source") == "live"
+    ]
     bk = book_of(items)
     return [
         dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
@@ -565,7 +436,7 @@ def accounts_api():
                     t,
                     tf=f.get("tf"),
                     kz=f.get("kz"),
-                    family=setup_family(f.get("setup")),
+                    family=setup_trades.setup_family(f.get("setup")),
                     entry=f.get("entry"),
                     stop=f.get("stop"),
                     target=f.get("target"),
@@ -613,200 +484,6 @@ def start_fresh(body):
         "reviews": reviews,
         "backup": backup,
         "startAt": now_ms,
-    }
-
-
-def visible_backtest_trades():
-    """The backtest trades the pages read: the archived forward trades left out."""
-    return [
-        f
-        for f in reviews_api.reviews_call(backtest_store.backtest_trades)
-        if not archived(f)
-    ]
-
-
-def trades_for_records():
-    """The backtest trades the records read (Statistics, the families, the setups' ranks): the visible ones. Every trade
-    counts."""
-    return visible_backtest_trades()
-
-
-# the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
-# joined the detector during the day (ATOM L201, used at 15:01 on 2026-10-21) brought that day's trades from before it ran, its
-# 11:40 order shown at 15:06 as a forward trade already near its stop. The forward test holds what the system took live: each
-# setup's first moment live is kept (data/reviews/setup-since.json, stamped the first time the server sees its key) and a trade
-# ordered before it never enters.
-def _since_path():
-    return os.path.join(
-        shared.REVIEWS_DIR, "setup-since.json"
-    )  # REVIEWS_DIR is set further down (and by the tests)
-
-
-def setup_since(now=None):
-    """Each running setup's first moment live, in ms: the keys of setups.json, a new one stamped now. The first time the file is
-    made, the setups running then count from the start (0)."""
-    keys = active_setup_keys()
-    path = _since_path()
-    have = shared.read_json_file(path, None)
-    first = not isinstance(have, dict)
-    have = {} if first else dict(have)
-    t = int(time.time() * 1000) if now is None else int(now)
-    new = [k for k in keys if k not in have]
-    for k in new:
-        have[k] = 0 if first else t
-    if new:
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(have, fh, indent=1, sort_keys=True)
-        reviews_files.replace_file(tmp, path)
-    return have
-
-
-_since = {"key": None, "map": {}}
-
-
-def _since_cached():
-    """setup-since.json read again only when the file changes (archived() asks for every backtest trade)."""
-    try:
-        st = os.stat(_since_path())
-        key = (st.st_mtime_ns, st.st_size)
-    except OSError:
-        return {}
-    if _since["key"] != key:
-        _since["map"] = shared.read_json_file(_since_path(), {}) or {}
-        _since["key"] = key
-    return _since["map"]
-
-
-def drop_before_live(items):
-    """A detector trade of a setup ordered before that setup ran live stays out (forming and ended rows carry no setup key
-    and pass), unless it is already in the list."""
-    since = setup_since()
-    have = None
-    out = []
-    for x in items:
-        k = backtest_trade_key(x) if isinstance(x, dict) else None
-        if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
-            if have is None:
-                have = {
-                    f.get("id")
-                    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR)
-                }
-            if x.get("id") not in have:
-                continue
-        out.append(x)
-    return out
-
-
-def live_keep(items):
-    """What the server lets in of the detector's rows: a retired family's new rows out (it was only applied to the
-    HTTP import, never to the detector's own run), a setup's trades from before it ran live out."""
-    return drop_before_live(drop_retired(items))
-
-
-def drop_retired(items):
-    """A retired family raises no new trade: the detector's rows of it stay out, unless the trade is already in the
-    list (an open one runs to its end and keeps its record)."""
-    retired = set(settings_store.load_settings().get("retired") or [])
-    if not retired:
-        return items
-    have = {x.get("id") for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)}
-    return [
-        x
-        for x in items
-        if not isinstance(x, dict)
-        or setup_family(x.get("setup")) not in retired
-        or (x.get("id") in have and x.get("entry"))
-    ]
-
-
-# ---- the setups' numbers: every setup name in Backtest and in Reviews, with its record. The Backtest page, the
-# Review's Similar trades and Analytics (the backtest beside the live trades) read the same numbers.
-def _record(rs):
-    done = [r for r in rs if isinstance(r, (int, float))]
-    n = len(done)
-    return {
-        "n": n,
-        "won": sum(1 for r in done if r > 0),
-        "avgR": round(sum(done) / n, 2) if n else None,
-        "totalR": round(sum(done), 2) if n else 0,
-    }
-
-
-def _stem(name):
-    return re.sub(r",\s*target.*$", "", (name or "").strip().lower())
-
-
-def setup_records():
-    backtest, mine = {}, {}
-    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
-        name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
-        if not name:
-            continue
-        r = (f.get("result") or {}).get("R")
-        backtest.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
-    for t in reviews_store.load(shared.REVIEWS_DIR):
-        if t.get("deletedAt") or t.get("source") != "mine" or not t.get("name"):
-            continue
-        r = (t.get("result") or {}).get("R")
-        mine.setdefault(t["name"], []).append(
-            r if isinstance(r, (int, float)) else None
-        )
-    names = sorted(set(backtest) | set(mine), key=lambda k: -len(backtest.get(k, [])))
-    return [
-        {
-            "name": k,
-            "backtest": dict(
-                _record(backtest.get(k, [])),
-                open=sum(1 for r in backtest.get(k, []) if r is None),
-            ),
-            "mine": _record(mine.get(k, [])),
-        }
-        for k in names
-    ]
-
-
-def similar_trades(trade_id):
-    """The trades that carry the same name as this one: the trader's own (each listed) and Backtest's record under the name,
-    exact or by its stem (the name before ", target")."""
-    trades = reviews_store.load(shared.REVIEWS_DIR)
-    t = next((x for x in trades if x.get("id") == trade_id), None)
-    if t is None:
-        raise HttpError(404, "not_found", "No such trade.")
-    name = (t.get("name") or "").strip()
-    if not name:
-        return {"name": "", "mine": [], "backtest": None}
-    mine = [
-        {
-            "id": x["id"],
-            "coin": x.get("coin"),
-            "side": x.get("side"),
-            "entryTime": x.get("entryTime"),
-            "R": (x.get("result") or {}).get("R"),
-            "grade": x.get("grade"),
-            "submitted": bool(x.get("submitted")),
-        }
-        for x in trades
-        if x.get("source") == "mine"
-        and not x.get("deletedAt")
-        and x.get("id") != trade_id
-        and (x.get("name") or "").strip().lower() == name.lower()
-    ]
-    mine.sort(key=lambda x: -(x.get("entryTime") or 0))
-    recs = setup_records()
-    hit = next(
-        (r for r in recs if r["name"].lower() == name.lower() and r["backtest"]["n"]),
-        None,
-    ) or next(
-        (r for r in recs if _stem(r["name"]) == _stem(name) and r["backtest"]["n"]),
-        None,
-    )
-    return {
-        "name": name,
-        "mine": mine,
-        "backtest": dict(hit["backtest"], name=hit["name"])
-        if hit and hit["backtest"]["n"]
-        else None,
     }
 
 
@@ -885,7 +562,7 @@ def _statistics_backtest_trades():
     # longer runs is archived), never every row ever recorded
     out = []
     seen = set()
-    for f in trades_for_records():
+    for f in setup_trades.trades_for_records():
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         if not part:
             continue
@@ -955,14 +632,6 @@ DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the firs
 _tally = {"runs": 0, "since": None, "states": {}, "first": True}
 
 
-def setups_count():
-    try:
-        with open(shared.SETUPS_FILE, encoding="utf-8") as f:
-            return len(json.load(f).get("setups") or [])
-    except (OSError, ValueError):
-        return 0
-
-
 def after_detection(rows):
     """After each detector run: the alerts, then the log. Each run is a debug line in the file. The terminal hears from
     the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
@@ -982,7 +651,7 @@ def after_detection(rows):
         t["states"][k] = max(t["states"].get(k, 0), v)
     if not t["first"] and now - t["since"] < DETECT_SUMMARY_S:
         return
-    n = setups_count()
+    n = setup_trades.setups_count()
     if not n:
         what = (
             "no setup to run (cockpit/setups/setups.json is empty), nothing to detect"
@@ -1093,7 +762,7 @@ def background_work(retry=60.0, started=None):
             settle=settle_live,
             fresh=market_candles.history_fresh,
             progress=market_candles.history_progress,
-            keep=live_keep,
+            keep=setup_trades.live_keep,
             after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
             paused=lambda: bool(settings_store.load_settings().get("paused")),
             ready=market_candles.history_ready,
@@ -1106,313 +775,13 @@ def background_work(retry=60.0, started=None):
     # the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
     if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
         shared.REVIEWER = reviews_reviewer.Reviewer(
-            pending_reviews,
-            claude_review,
+            reviews_auto.pending_reviews,
+            reviews_auto.claude_review,
             workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
             log=console_log.job("review"),
         ).start()
     if started:
         started()
-
-
-def pending_reviews():
-    """The forward losses in review Claude has not reviewed yet, the oldest first: not submitted, not deleted."""
-    trades = {
-        t["id"]: t
-        for t in reviews_store.load(shared.REVIEWS_DIR)
-        if not t.get("deletedAt")
-    }
-    out, seen = [], set()
-    for f in sorted(
-        backtest_store.backtest_trades(shared.REVIEWS_DIR),
-        key=lambda x: x.get("orderAt") or 0,
-    ):
-        t = trades.get(f.get("tradeId"))
-        r = (f.get("result") or {}).get("R")
-        if (
-            f.get("source") != "live"
-            or not t
-            or not isinstance(r, (int, float))
-            or r >= 0
-        ):
-            continue
-        if t.get("submitted") or t.get("reviewedBy"):
-            continue
-        if archived(f):  # a setup that left the detector gets no new reviews
-            continue
-        # the second reader: variants of one family raise the same position (one coin, order, entry and stop); it is
-        # one trade and gets one review, copied to its twins (two reviews of it had said two causes)
-        k = position_key(f)
-        if k in seen:
-            continue
-        seen.add(k)
-        out.append((f.get("orderAt") or 0, t["id"]))
-    return [tid for _, tid in sorted(out)]
-
-
-def position_key(f):
-    return (
-        f.get("coin"),
-        f.get("orderAt"),
-        round(float(f.get("entry") or 0), 10),
-        round(float(f.get("stop") or 0), 10),
-    )
-
-
-TALK_TURNS = 5  # the trader's messages at most; the last is the page's Finish line
-FINISH_LINE = "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done."
-
-
-def claude_talk(trade_id, backtest_trade):
-    """The talk as the trader has it, both sides by Claude: the trader's side from the facts (reviews_claude.trader_turn_prompt),
-    the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
-    line = (
-        trade_picture.trade_surroundings(
-            reviews_api.reviews_call(reviews_store.get, trade_id),
-            reviews_moments.moments,
-        )
-        or []
-    )
-    for turn in range(TALK_TURNS):
-        trade = reviews_api.reviews_call(reviews_store.get, trade_id)
-        dialog = trade.get("dialog") or []
-        last = next((m for m in reversed(dialog) if m.get("from") == "claude"), None)
-        if last and last.get("done"):
-            break
-        said = claude_runner.ask_claude(
-            reviews_claude.trader_turn_prompt(trade, backtest_trade, dialog, line),
-            effort="low",
-        ).strip()
-        words = reviews_replies.plain_text(said.strip().strip('"').strip())
-        finish = (
-            turn == TALK_TURNS - 1 or words.upper().startswith("FINISH") or not words
-        )
-        msg = FINISH_LINE if finish else words[:2000]
-        trade = reviews_ask.ask_about_trade(
-            {"id": trade_id, "message": msg, "finish": finish}
-        )
-        if finish:
-            break
-    # wrapped up (the page's Wrap up: the fill starts from a wrapped talk)
-    trade = reviews_api.reviews_call(reviews_store.get, trade_id)
-    dialog = list(trade.get("dialog") or [])
-    for i in range(len(dialog) - 1, -1, -1):
-        if dialog[i].get("from") == "claude":
-            if not dialog[i].get("wrapped"):
-                dialog[i] = dict(
-                    dialog[i],
-                    wrapped=True,
-                    done=dialog[i].get("done") or "Finished by the reviewer.",
-                )
-                trade = reviews_api.reviews_call(
-                    reviews_store.update, trade_id, {"dialog": dialog}
-                )
-            break
-    return trade
-
-
-def claude_fill(trade_id):
-    """The fill as the page fills after the talk (reviews-view.js afterTalk): the story, the verdict with the lesson, the grade,
-    its why and the quick answers where none stand, the settled lines and the drafted script into the family's script, filledAt."""
-    reviews_ask.tell_story({"id": trade_id})
-    got = reviews_ask.propose_verdict({"id": trade_id})["trade"]
-    pr = got.get("proposal") or {}
-    if not pr.get("grade"):
-        raise HttpError(502, "no_verdict", "Claude gave no grade.")
-    ch = {}
-    if not got.get("grade"):
-        ch["grade"] = pr["grade"]
-    if not (got.get("gradeWhy") or "").strip() and pr.get("why"):
-        ch["gradeWhy"] = pr["why"]
-    if not got.get("tags"):
-        tags = []
-        for q in (pr.get("better") or []) + (pr.get("right") or []):
-            if q not in tags:
-                tags.append(q)
-        ch["tags"] = tags[:8]
-    if ch:
-        got = reviews_api.reviews_call(reviews_store.update, trade_id, ch)
-    name = (got.get("name") or "").strip()
-    if name:
-        ground = reviews_ground.ground(shared.REVIEWS_DIR)
-        same = lambda a, b: (a or "").strip().lower() == (b or "").strip().lower()  # noqa: E731
-        have = {
-            g.get("text", "").strip().lower()
-            for g in ground
-            if same(g.get("setup"), name)
-        }
-        had_script = bool(have)  # the family had a script before this review
-        settled = (
-            next(
-                (
-                    m.get("settled")
-                    for m in reversed(got.get("dialog") or [])
-                    if m.get("from") == "claude" and m.get("settled")
-                ),
-                None,
-            )
-            or []
-        )
-
-        def add_line(text, kind, must, on):
-            try:  # a full script never fails the review (the store's cap)
-                reviews_api.reviews_call(
-                    reviews_ground.ground_add, text, name, trade_id, kind, must, on
-                )
-            except HttpError as e:
-                log.warning("a script line of %s was not kept: %s", name, e)
-
-        for x in settled:
-            text = (x.get("text") or "").strip()
-            if text and text.lower() not in have:
-                kind = (
-                    x.get("kind") if x.get("kind") in ("valid", "invalid") else "step"
-                )
-                add_line(
-                    text,
-                    kind,
-                    x.get("kind") != "nice",
-                    "",
-                )
-                have.add(text.lower())
-        # the drafted script only when the family has none yet (every review drafted its own wording and the family's
-        # script grew by a dozen lines a review); the talk's settled lines above join it whenever they are new
-        draft = None
-        if not had_script:
-            try:
-                draft = reviews_ask.draft_script({"id": trade_id})["draft"]
-            except HttpError:
-                draft = None
-        for x in (draft or {}).get("steps") or []:
-            if x["text"].strip().lower() not in have:
-                add_line(
-                    x["text"],
-                    "step",
-                    bool(x.get("must")),
-                    x.get("on") or "",
-                )
-                have.add(x["text"].strip().lower())
-        for kind in ("valid", "invalid"):
-            for text in (draft or {}).get(kind) or []:
-                if text.strip().lower() not in have:
-                    add_line(text, kind, True, "")
-                    have.add(text.strip().lower())
-    return reviews_api.reviews_call(
-        reviews_store.update, trade_id, {"filledAt": int(time.time() * 1000)}
-    )
-
-
-def claude_review(trade_id):
-    """One forward loss reviewed by Claude as the trader reviews: Go (ready, locked), the talk, the fill, the lesson checked
-    on the minutes, submitted and marked as Claude's; the same review copied to the variants that raised the same position."""
-    trade = reviews_api.reviews_call(reviews_store.get, trade_id)
-    f = reviews_api.backtest_trade_of_review(trade_id)
-    if trade.get("ready") is False:
-        trade = reviews_api.reviews_call(
-            reviews_store.update, trade_id, {"ready": True}
-        )
-    if not trade.get("locked"):
-        reviews_api.lock_trade({"id": trade_id, "locked": True})
-    if not any(m.get("from") == "trader" for m in trade.get("dialog") or []) or not any(
-        m.get("done") for m in trade.get("dialog") or [] if m.get("from") == "claude"
-    ):
-        claude_talk(trade_id, f)
-    got = claude_fill(trade_id)
-    pr = got.get("proposal") or {}
-    if f and pr.get("lesson"):
-        got = reviews_api.check_trade_lesson(got, f) or got
-    out = reviews_api.reviews_call(
-        reviews_store.update, trade_id, {"reviewedBy": "claude", "submitted": True}
-    )
-    # the same position raised by the family's other variants: the same review, said as such
-    if f:
-        k = position_key(f)
-        for g in backtest_store.backtest_trades(shared.REVIEWS_DIR):
-            tid = g.get("tradeId")
-            if (
-                not tid
-                or tid == trade_id
-                or g.get("source") != "live"
-                or position_key(g) != k
-            ):
-                continue
-            twin = next(
-                (t for t in reviews_store.load(shared.REVIEWS_DIR) if t["id"] == tid),
-                None,
-            )
-            if not twin or twin.get("deletedAt") or twin.get("submitted"):
-                continue
-            if twin.get("ready") is False:
-                reviews_api.reviews_call(reviews_store.update, tid, {"ready": True})
-            if not twin.get("locked"):
-                reviews_api.lock_trade({"id": tid, "locked": True})
-            reviews_api.reviews_call(
-                reviews_store.set_story, tid, out.get("story") or []
-            )
-            reviews_api.reviews_call(
-                reviews_store.set_proposal, tid, dict(pr, samePositionAs=trade_id)
-            )
-            reviews_api.reviews_call(
-                reviews_store.update,
-                tid,
-                {
-                    "dialog": out.get("dialog") or [],
-                    "grade": out.get("grade"),
-                    "gradeWhy": out.get("gradeWhy") or "",
-                    "tags": out.get("tags") or [],
-                    "filledAt": int(time.time() * 1000),
-                    "reviewedBy": "claude",
-                    "submitted": True,
-                },
-            )
-    return out
-
-
-def reset_claude_reviews():
-    """The trader: "manually delete all the review trades and review again": every review copy Claude made or that went
-    to Reviews by itself is purged, its backtest trade is new again (not kept out), so the next detector run takes the losses back to
-    Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
-    trades = {t["id"]: t for t in reviews_store.load(shared.REVIEWS_DIR)}
-    gone, reset = 0, 0
-    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
-        tid = f.get("tradeId")
-        t = trades.get(tid) if tid else None
-        if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
-            continue
-        if (
-            t.get("reviewedBy") != "claude"
-            and (t.get("dialog") or t.get("grade"))
-            and not f.get("autoTaken")
-        ):
-            continue  # the trader worked on it
-        if not t.get("deletedAt"):
-            reviews_api.reviews_call(reviews_store.delete, tid)
-        reviews_api.reviews_call(reviews_store.purge, tid)
-        gone += 1
-        backtest_store._set_backtest_trade(  # noqa: SLF001 - the store's own setter
-            shared.REVIEWS_DIR,
-            f["id"],
-            lambda x: dict(
-                {
-                    k: v
-                    for k, v in x.items()
-                    if k not in ("tradeId", "takenAt", "autoTaken", "keptOut")
-                },
-                status="new",
-            ),
-        )
-        reset += 1
-    if shared.REVIEWER is not None:
-        shared.REVIEWER.failed.clear()
-    return {"purged": gone, "reset": reset}
-
-
-def reviewer_status():
-    """What Claude's reviewer is doing: the trades waiting, the ones it reviews now, the ones that failed."""
-    waiting = pending_reviews()
-    if shared.REVIEWER is None:
-        return {"on": False, "waiting": len(waiting)}
-    return dict(shared.REVIEWER.status(), on=True, waiting=len(waiting))
 
 
 # the page addresses of before: each forwards to the address that carries the page's name
@@ -1575,19 +944,21 @@ class AppHandler(
         elif (
             parsed.path == "/api/reviews/reviewer"
         ):  # Claude's reviews of the forward losses
-            self._json(200, reviewer_status())
+            self._json(200, reviews_auto.reviewer_status())
         elif (
             parsed.path == "/api/backtest/setups"
         ):  # the setups the detector runs, for the Backtest's diagrams
-            setups = running_setups()
+            setups = setup_trades.running_setups()
             self._json(
                 200,
-                {"setups": setups} if setups else {"setups": [], "say": NO_SETUPS},
+                {"setups": setups}
+                if setups
+                else {"setups": [], "say": setup_trades.NO_SETUPS},
             )
         elif (
             parsed.path == "/api/setups/records"
         ):  # each family's backtest and forward record, ranked by trust
-            setups = running_setups()
+            setups = setup_trades.running_setups()
             # the families' four year records, written with the system (each with its rank); the file's time in
             # the cache key, so a system just applied ranks by its own records at once
             fb_path = os.path.join(
@@ -1597,7 +968,9 @@ class AppHandler(
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
                 f"families:{fbt}",
-                lambda: setup_stats.families(trades_for_records(), setups, fb),
+                lambda: setup_stats.families(
+                    setup_trades.trades_for_records(), setups, fb
+                ),
             )
             self._json(
                 200,
@@ -1607,7 +980,10 @@ class AppHandler(
                     "setups": memo(
                         f"setups-ranked:{fbt}",
                         lambda: setup_stats.setups_ranked(
-                            trades_for_records(), setups, fams, own=bool(fb)
+                            setup_trades.trades_for_records(),
+                            setups,
+                            fams,
+                            own=bool(fb),
                         ),
                     ),
                 },
@@ -1616,14 +992,19 @@ class AppHandler(
             parsed.path == "/api/reviews/setups"
         ):  # every setup's record, Backtest and the trader's
             self._json(
-                200, {"setups": reviews_api.reviews_call(lambda _d: setup_records())}
+                200,
+                {
+                    "setups": reviews_api.reviews_call(
+                        lambda _d: setup_trades.setup_records()
+                    )
+                },
             )
         elif parsed.path == "/api/reviews/similar":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
                 200,
                 reviews_api.reviews_call(
-                    lambda _d: similar_trades((q.get("id") or [""])[0])
+                    lambda _d: setup_trades.similar_trades((q.get("id") or [""])[0])
                 ),
             )
         elif parsed.path == "/api/drawings":
@@ -1668,7 +1049,7 @@ class AppHandler(
             parsed.path == "/api/backtest/trades/check"
         ):  # a system trade read again on the 1m candles
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
-            self._json(200, check_backtest_trade(fid))
+            self._json(200, setup_trades.check_backtest_trade(fid))
         elif (
             parsed.path == "/api/backtest/trades/one"
         ):  # one trade's whole record (a lean list's row, when it is opened)
@@ -1699,11 +1080,11 @@ class AppHandler(
                 0
             ] == "1":  # the archived forward trades too, each marked (the Reviews page)
                 items = [
-                    dict(f, archived=True) if archived(f) else f
+                    dict(f, archived=True) if setup_trades.archived(f) else f
                     for f in reviews_api.reviews_call(backtest_store.backtest_trades)
                 ]
             else:
-                items = visible_backtest_trades()
+                items = setup_trades.visible_backtest_trades()
             if live:
                 # the detector's trades only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
@@ -1917,7 +1298,7 @@ class AppHandler(
             body = self.read_json_body(64 * 1024 * 1024) or {}
             items = body.get("trades")
             if (body.get("source") or "backtest") == "live" and isinstance(items, list):
-                items = live_keep(items)
+                items = setup_trades.live_keep(items)
             self._json(
                 200,
                 reviews_api.reviews_call(
@@ -1935,7 +1316,7 @@ class AppHandler(
         elif (
             parsed.path == "/api/reviews/reviewer/reset"
         ):  # the reviews deleted and done again
-            self._json(200, reset_claude_reviews())
+            self._json(200, reviews_auto.reset_claude_reviews())
         elif (
             parsed.path == "/api/backtest/trades/untake"
         ):  # out of review, the system's trade stays
@@ -2310,7 +1691,7 @@ def start_rows(port, mode, warm, color, awake=False):
         if os.environ.get("NEXUS_CHILD")
         else "no restart on change"
     )
-    n = setups_count()
+    n = setup_trades.setups_count()
     paused = bool(settings_store.load_settings().get("paused"))
     if not warm:
         detector = "off (NEXUS_WARM=0: no history keeper, no detector)"

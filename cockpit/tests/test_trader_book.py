@@ -291,7 +291,9 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             server._brief["at"] = 0
             server.account_brief()
             server.day_log()
-            server.watch_items(server.visible_backtest_trades())  # Live's Closes today
+            server.watch_items(
+                server.setup_trades.visible_backtest_trades()
+            )  # Live's Closes today
             self.assertEqual(digest(), before)
         finally:
             os.remove(path)

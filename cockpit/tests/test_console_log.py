@@ -182,7 +182,7 @@ class Detector(unittest.TestCase):
 
     def test_the_first_run_is_said_then_once_every_15_minutes(self):
         with (
-            mock.patch.object(server, "setups_count", return_value=0),
+            mock.patch.object(server.setup_trades, "setups_count", return_value=0),
             mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="DEBUG") as got:
@@ -204,7 +204,7 @@ class Detector(unittest.TestCase):
             {"live": {"state": "active"}},
         ]
         with (
-            mock.patch.object(server, "setups_count", return_value=3),
+            mock.patch.object(server.setup_trades, "setups_count", return_value=3),
             mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="INFO") as got:

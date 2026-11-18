@@ -224,7 +224,7 @@ class SetupSinceLive(base.ServerCase):
         server.settings_store.load_settings = self.saved_settings
         if os.path.exists(self.setups):
             os.remove(self.setups)
-        server._active.update(key=None, keys=frozenset())
+        server.setup_trades._active.update(key=None, keys=frozenset())
         for f in os.listdir(
             self.dir
         ):  # the shared folder left as it was found: empty of the reviews' files
@@ -236,7 +236,7 @@ class SetupSinceLive(base.ServerCase):
             {"setups": [{"key": k, "name": f"Fam {k}: x, 5m entry"} for k in keys]},
             self.setups,
         )
-        server._active.update(key=None, keys=frozenset())
+        server.setup_trades._active.update(key=None, keys=frozenset())
 
     def trade(self, key, order, coin="BTC"):
         return {
@@ -256,21 +256,23 @@ class SetupSinceLive(base.ServerCase):
     def test_the_setups_running_first_count_from_the_start_a_later_one_from_its_first_moment_live(
         self,
     ):
-        s = server.setup_since(now=END)
+        s = server.setup_trades.setup_since(now=END)
         self.assertEqual(s, {"l1": 0})
         self.write_setups(["L1", "L2"])
-        s = server.setup_since(now=END + 5 * M)
+        s = server.setup_trades.setup_since(now=END + 5 * M)
         self.assertEqual(s, {"l1": 0, "l2": END + 5 * M})
         self.assertEqual(
-            server.setup_since(now=END + 99 * M)["l2"], END + 5 * M, "stamped once"
+            server.setup_trades.setup_since(now=END + 99 * M)["l2"],
+            END + 5 * M,
+            "stamped once",
         )
 
     def test_a_trade_ordered_before_its_setup_ran_live_never_enters_and_is_history_if_it_did(
         self,
     ):
-        server.setup_since(now=END)
+        server.setup_trades.setup_since(now=END)
         self.write_setups(["L1", "L2"])
-        server.setup_since(now=END + 60 * M)
+        server.setup_trades.setup_since(now=END + 60 * M)
         rows = [
             self.trade("L2", END + 30 * M),
             self.trade("L2", END + 65 * M, "ETH"),
@@ -281,17 +283,17 @@ class SetupSinceLive(base.ServerCase):
                 "orderAt": END,
             },
         ]
-        kept = server.live_keep(rows)
+        kept = server.setup_trades.live_keep(rows)
         self.assertEqual(
             [x["id"] for x in kept], [rows[1]["id"], rows[2]["id"], rows[3]["id"]]
         )
         # one that got in before the rule existed is archived: out of Forward, kept in the file
         backtest_store.import_backtest_trades(self.dir, [rows[0]], "live")
-        self.assertTrue(server.archived(dict(rows[0], source="live")))
-        self.assertFalse(server.archived(dict(rows[1], source="live")))
+        self.assertTrue(server.setup_trades.archived(dict(rows[0], source="live")))
+        self.assertFalse(server.setup_trades.archived(dict(rows[1], source="live")))
 
     def test_the_detectors_own_run_leaves_a_retired_familys_new_rows_out(self):
-        server.setup_since(now=END)
+        server.setup_trades.setup_since(now=END)
         server.settings_store.load_settings = lambda: {"retired": ["Fam L1: x"]}
         import live_detect
 
@@ -299,7 +301,7 @@ class SetupSinceLive(base.ServerCase):
             os.path.join(HERE, ".."),
             self.dir,
             run=lambda: {"trades": [self.trade("L1", END + M)], "errors": []},
-            keep=server.live_keep,
+            keep=server.setup_trades.live_keep,
         )
         d.once()
         self.assertEqual(

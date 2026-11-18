@@ -15,7 +15,9 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-server.trade_picture.trade_story = lambda trade: None
+import trade_picture  # noqa: E402
+
+trade_picture.trade_story = lambda trade: None
 
 FAKE = r"""import sys, os, re
 prompt = sys.stdin.read()

@@ -45,7 +45,7 @@ class TheSetupsHome(base.ServerCase):
             json.dump({"setups": []}, f)
         code, got = self.api.call("GET", "/api/backtest/setups")
         self.assertEqual((code, got["setups"]), (200, []))
-        self.assertEqual(got["say"], server.NO_SETUPS)
+        self.assertEqual(got["say"], server.setup_trades.NO_SETUPS)
         self.assertNotIn(";", got["say"])
         code, got = self.api.call("GET", "/api/setups/records")
         self.assertEqual(code, 200)

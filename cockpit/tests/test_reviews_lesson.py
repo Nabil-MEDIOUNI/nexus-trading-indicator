@@ -9,11 +9,13 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-reviews_claude = base.server.reviews_claude
-reviews_replies = base.server.reviews_replies
+import reviews_claude  # noqa: E402
+import reviews_replies  # noqa: E402
+
 reviews_store = base.server.reviews_store
 backtest_store = base.server.backtest_store
-reviews_ground = base.server.reviews_ground
+import reviews_ground  # noqa: E402
+
 reviews_reviewer = base.server.reviews_reviewer
 
 AT = 1791099300000
@@ -245,15 +247,15 @@ class Reviewer(base.ServerCase):
             {"trades": [lost, won], "source": "live"},
         )
         self.api.call("POST", "/api/backtest/trades/take", {"id": won["id"]})
-        (tid,) = base.server.pending_reviews()
+        (tid,) = base.server.reviews_auto.pending_reviews()
         prompts = []
         base.server.claude_runner.ask_claude = lambda text, look_in=None, **kw: (
             prompts.append(text),
             VERDICT,
         )[1]
         r = reviews_reviewer.Reviewer(
-            base.server.pending_reviews,
-            base.server.claude_review,
+            base.server.reviews_auto.pending_reviews,
+            base.server.reviews_auto.claude_review,
             workers=3,
             log=lambda *a: None,
         )
@@ -270,7 +272,7 @@ class Reviewer(base.ServerCase):
             (t["proposal"]["lesson"]["cause"], t["proposal"]["lesson"]["stop"]),
             ("stop", 101.5),
         )
-        self.assertEqual(base.server.pending_reviews(), [])
+        self.assertEqual(base.server.reviews_auto.pending_reviews(), [])
         self.assertEqual(r.run_once(), 0)  # once, never twice
         self.assertEqual(self.api.call("GET", "/api/reviews/reviewer")[1]["waiting"], 0)
 
@@ -297,10 +299,10 @@ class Reviewer(base.ServerCase):
                 "/api/backtest/trades/import",
                 {"trades": [lost], "source": "live"},
             )
-            (tid,) = base.server.pending_reviews()
+            (tid,) = base.server.reviews_auto.pending_reviews()
             r = reviews_reviewer.Reviewer(
-                base.server.pending_reviews,
-                base.server.claude_review,
+                base.server.reviews_auto.pending_reviews,
+                base.server.reviews_auto.claude_review,
                 workers=1,
                 log=print,
             )
@@ -362,10 +364,10 @@ class Reviewer(base.ServerCase):
             "/api/backtest/trades/import",
             {"trades": [one, two], "source": "live"},
         )
-        self.assertEqual(len(base.server.pending_reviews()), 1)
+        self.assertEqual(len(base.server.reviews_auto.pending_reviews()), 1)
         r = reviews_reviewer.Reviewer(
-            base.server.pending_reviews,
-            base.server.claude_review,
+            base.server.reviews_auto.pending_reviews,
+            base.server.reviews_auto.claude_review,
             workers=2,
             log=lambda *a: None,
         )
@@ -381,7 +383,7 @@ class Reviewer(base.ServerCase):
             {(True, "claude", "A")},
         )
         self.assertEqual(sum(1 for t in ts if t["proposal"].get("samePositionAs")), 1)
-        self.assertEqual(base.server.pending_reviews(), [])
+        self.assertEqual(base.server.reviews_auto.pending_reviews(), [])
 
     def test_workers_share_the_work_and_one_failure_never_stops_the_others(self):
         seen, lock = [], __import__("threading").Lock()

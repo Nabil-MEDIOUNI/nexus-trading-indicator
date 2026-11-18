@@ -9,10 +9,11 @@ import urllib.parse
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
+import trade_picture  # noqa: E402
 import reviews_entry  # noqa: E402
+import reviews_replies  # noqa: E402
 
-reviews_replies = server.reviews_replies
-server.trade_picture.trade_story = lambda trade: (
+trade_picture.trade_story = lambda trade: (
     None
 )  # the candles are Kraken's (a store here would hold its file); see Story
 
@@ -878,14 +879,14 @@ class Conversation(base.ServerCase):
             True,
             {"exit": "target", "R": 1.5, "at": line[2]["t"], "mins": 70},
         )
-        real = server.trade_picture.claude_picture
-        server.trade_picture.claude_picture = lambda trade: dict(real(trade), line=line)
+        real = trade_picture.claude_picture
+        trade_picture.claude_picture = lambda trade: dict(real(trade), line=line)
         try:
             status, body = self.api.call(
                 "POST", "/api/reviews/trades/story", {"id": self.trade["id"]}
             )
         finally:
-            server.trade_picture.claude_picture = real
+            trade_picture.claude_picture = real
         self.assertEqual(status, 200, body)
         self.assertEqual(
             [x["text"] for x in body["trade"]["story"]],
@@ -1385,7 +1386,7 @@ class MarketAround(unittest.TestCase):
         real = server.shared.MAP
         server.shared.MAP = Map()
         try:
-            got = server.trade_picture.market_around(
+            got = trade_picture.market_around(
                 {"coin": "SOL", "tf": "5m"}, 10**12, 10**12 + 3600000
             )
         finally:
@@ -2994,11 +2995,11 @@ class DrawnGapsOnly(unittest.TestCase):
 
 class FreshForEveryReader(unittest.TestCase):
     """The line of moments, the facts and the entry read take the chart at the entry with the trade's own
-    position and the fresh FVG, liquidity and S/R lists (server.trade_picture.trade_chart), never the snapshot kept at Go as it is."""
+    position and the fresh FVG, liquidity and S/R lists (trade_picture.trade_chart), never the snapshot kept at Go as it is."""
 
     def test_every_reader_gets_the_fresh_chart(self):
-        was = server.trade_picture.entry_state
-        server.trade_picture.entry_state = lambda t: EveryTimeframe.STATE
+        was = trade_picture.entry_state
+        trade_picture.entry_state = lambda t: EveryTimeframe.STATE
         try:
             trade = {
                 "id": "mine|1",
@@ -3020,26 +3021,24 @@ class FreshForEveryReader(unittest.TestCase):
                     ],
                 },
             }
-            got = server.trade_picture.trade_chart(trade)
+            got = trade_picture.trade_chart(trade)
             self.assertEqual([x["price"] for x in got["liquidityLevels"]], [123.5])
             # below 15m nothing goes into the lists, as the chart draws none of it
             five = dict(
                 EveryTimeframe.STATE["5m"],
                 liquidity={"above": {"price": 121.27, "since": 1}, "below": None},
             )
-            server.trade_picture.entry_state = lambda t: {"5m": five}
-            self.assertEqual(
-                server.trade_picture.trade_chart(trade)["liquidityLevels"], []
-            )
+            trade_picture.entry_state = lambda t: {"5m": five}
+            self.assertEqual(trade_picture.trade_chart(trade)["liquidityLevels"], [])
             self.assertEqual(got["drawings"][0]["points"][1]["price"], 121.2761)
             self.assertEqual(
                 trade["entryChart"]["liquidityLevels"][0]["price"], 121.67
             )  # the kept snapshot is not changed
         finally:
-            server.trade_picture.entry_state = was
+            trade_picture.entry_state = was
         # without a history the snapshot stays as it is (its position still the trade's own)
         self.assertEqual(
-            server.trade_picture.trade_chart(
+            trade_picture.trade_chart(
                 {
                     "id": "x",
                     "entry": 1,
