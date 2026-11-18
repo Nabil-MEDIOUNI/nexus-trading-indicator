@@ -432,7 +432,12 @@ const ChartView = (function () {
     const res = review && review.resume; if (review) review.resume = null;
     const o = review ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(review.end, review.until || 0), replayAt: res ? res.moment : review.placed && !fresh ? undefined : Number.isFinite(review.t.openAt) ? Math.min(review.t.openAt, review.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) review.placed = true; // found again where it was left: its chart at the entry is stored already
+    const liveTable = !review && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
     chartObj.load(view.coin, view.tf, o);
+    // 2026-11-18: the Chart tab's live table asks for its candles right after the chart's own (those go first: the browser holds
+    // six requests at a time), instead of after the chart is in. CandleClient shares the answers, so the table painted at
+    // onReady finds them there or on the way
+    if (liveTable) for (const tf of TABLE_TFS) CandleClient.recent(view.coin, tf).catch(() => {});
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 

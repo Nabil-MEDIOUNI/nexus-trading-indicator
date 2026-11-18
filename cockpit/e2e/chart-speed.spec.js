@@ -48,3 +48,29 @@ test("a replay step by hand shows the table of the new moment at once, not half 
   // half a second was the wait of before: the median is far below it on any laptop
   expect(took[Math.floor(took.length / 2)]).toBeLessThan(300);
 });
+
+test("the table asks for its candles with the chart's, so it is filled when the candles are in, not a round trip later", async ({ page }) => {
+  await open(page);
+  // every candle answer takes 300 ms, the chart's own timeframe 600 ms: the table's rows come first only when they are asked first
+  // (the saved ALGO candles have no weekly ones: an empty weekly answer, as a coin with no weekly history gets)
+  await page.route(/\/api\/candles\?/, async (route) => {
+    const tf = new URL(route.request().url()).searchParams.get("tf");
+    await new Promise((r) => setTimeout(r, tf === "1h" ? 600 : 300));
+    if (tf === "1w") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf, candles: [], forming: null, holes: [], complete: true, gone: false, missing: false }) });
+    return route.fallback();
+  });
+  await page.waitForTimeout(5200); // the answers of the first load are older than CandleClient keeps them
+  const t = await page.evaluate(async () => {
+    const el = document.querySelector("#cvTable"), t0 = performance.now(), out = {};
+    document.querySelector('#cvTfs [data-tf="1h"]').click();
+    while (performance.now() - t0 < 10000 && (out.a == null || out.c == null)) {
+      if (out.a == null && ChartView.chart.state.ready === "ALGO|1h") out.a = performance.now() - t0;
+      if (out.c == null && out.a != null && el.getAttribute("aria-busy") === "false" && (el.dataset.for || "").startsWith("ALGO|1h|")) out.c = performance.now() - t0;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return out;
+  });
+  console.log("candles in, table filled (ms):", Math.round(t.a), Math.round(t.c));
+  expect(t.a).toBeGreaterThan(550);
+  expect(t.c - t.a, "the table after the candles").toBeLessThan(200);
+});
