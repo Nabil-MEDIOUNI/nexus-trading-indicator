@@ -90,7 +90,8 @@ def move_old_data(data_dir, say=lambda text, level="info": None):
                 _move(old, new)
                 say(f"the reviews folder moved once: {old} is now {new}")
             except OSError as e:
-                use = old
+                # another start may have moved it a moment before: then the new folder is the one
+                use = new if os.path.isdir(new) and not os.path.isdir(old) else old
                 say(
                     f"{old} could not be moved to {new} ({e}): it is read where it is, the next start moves it",
                     "warning",

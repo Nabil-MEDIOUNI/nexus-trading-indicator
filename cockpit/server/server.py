@@ -1105,7 +1105,6 @@ def main(argv=None):
         ).run()
     color = console_log.setup()
     os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
-    move_old_data()
     try:
         httpd = NexusServer(("127.0.0.1", args.port), AppHandler)
     except OSError as err:
@@ -1114,6 +1113,8 @@ def main(argv=None):
         )
         console_log.flush()
         return 1
+    # after the port is ours: a start that cannot run (another server holds the port) never moves the data under it
+    move_old_data()
     awake = keep_awake()
     serve_ipv6_loopback(args.port, AppHandler)
     mode = (

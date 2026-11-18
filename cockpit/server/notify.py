@@ -151,7 +151,7 @@ class Notifier:
 
     def after_book(self, items, bk=None):
         """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
-        detector run, only the trades of Take these, each once a stage (it becomes one to take, it enters), in one
+        detector run, only the trades with a position, each once a stage (it is setting up, it enters), in one
         notification, unless a page is open (it rings itself). The first run marks what is there as told."""
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None

@@ -1098,7 +1098,11 @@ def start_fresh(reviews_dir, backup_dir):
     with _lock:
         os.makedirs(backup_dir, exist_ok=True)
         for name in FRESH_FILES:
-            src = os.path.join(reviews_dir, name)
+            src = (
+                _backtest_trades_path(reviews_dir)
+                if name == BACKTEST_FILE
+                else os.path.join(reviews_dir, name)
+            )
             if os.path.exists(src):
                 shutil.copy2(src, os.path.join(backup_dir, name))
         old = backtest_trades(reviews_dir)

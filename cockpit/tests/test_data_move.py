@@ -183,8 +183,59 @@ class TheDataMove(unittest.TestCase):
         self.assertEqual(backtest_store.backtest_trades(self.new), [BACKTEST_TRADE])
         self.assertIn("backtest-trades.json", os.listdir(self.new))
 
+    def test_a_move_another_start_made_a_moment_before_reads_the_moved_folder(self):
+        self.seed(self.old)
+        real = os.rename
+
+        def moved_by_the_other_start(a, b):
+            real(a, b)  # the other start wins the race, this one sees the folder gone
+            raise FileNotFoundError(a)
+
+        with (
+            mock.patch.object(reviews_files.os, "rename", moved_by_the_other_start),
+            mock.patch.object(reviews_files.time, "sleep"),
+        ):
+            use = reviews_files.move_old_data(self.dir, self.say)
+        self.assertEqual(use, self.new)
+        self.assertFalse(os.path.exists(self.old))
+        self.assertEqual(reviews_store.load(use)[0]["id"], TRADE["id"])
+
+    def test_a_fresh_start_backs_up_the_backtest_file_under_the_name_it_has(self):
+        self.seed(self.new, {"findings.json": [BACKTEST_TRADE], "trades.json": []})
+        reviews_files._file_now["backtest-trades.json"] = "findings.json"
+        backup = os.path.join(self.dir, "backup")
+        backtest_store.start_fresh(self.new, backup)
+        with open(os.path.join(backup, "backtest-trades.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), [BACKTEST_TRADE])
+
 
 class TheServerMovesItAtItsStart(unittest.TestCase):
+    def test_a_start_that_cannot_take_its_port_moves_nothing(self):
+        import socket
+
+        tmp = tempfile.mkdtemp(prefix="nexus-move-test-")
+        was = server.shared.JOURNAL_DIR
+        held = socket.socket()
+        try:
+            os.makedirs(os.path.join(tmp, "lab"))
+            server.shared.JOURNAL_DIR = tmp
+            held.bind(("127.0.0.1", 0))
+            held.listen(1)
+            port = held.getsockname()[1]
+            with (
+                mock.patch.object(server.console_log, "setup", return_value=None),
+                mock.patch.object(server.console_log, "flush"),
+                mock.patch.object(server, "supervise_enabled", return_value=False),
+                self.assertLogs("nexus", level="ERROR"),
+            ):
+                self.assertEqual(server.main([str(port)]), 1)
+            self.assertTrue(os.path.isdir(os.path.join(tmp, "lab")))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "reviews")))
+        finally:
+            held.close()
+            server.shared.JOURNAL_DIR = was
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_the_server_reads_the_folder_the_move_gives_and_says_it_in_its_log(self):
         tmp = tempfile.mkdtemp(prefix="nexus-move-test-")
         was = (
