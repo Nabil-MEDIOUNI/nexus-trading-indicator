@@ -21,7 +21,10 @@ function history(dir, upTo) {
     CREATE TABLE IF NOT EXISTS agg (pair TEXT, tf TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL, n INTEGER, PRIMARY KEY (pair, tf, t)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS span (pair TEXT, source TEXT, t0 INTEGER, t1 INTEGER); DELETE FROM agg; DELETE FROM span;`);
   const ins = db.prepare("INSERT INTO agg VALUES ('BTC','15m',?,?,?,?,?,1,1)");
+  // one transaction for the candles: each insert saved alone took 7 ms, 105 s for the three histories of the first test
+  db.exec("BEGIN");
   for (const b of bars) if (b[0] + MS <= upTo) ins.run(b[0], b[1], b[2], b[3], b[4]);
+  db.exec("COMMIT");
   db.prepare("INSERT INTO span VALUES ('BTC','archive',?,?)").run(bars[0][0], upTo);
   return db;
 }
