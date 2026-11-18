@@ -1,11 +1,12 @@
 // Shared helpers for the end-to-end tests.
-//  - app: a fresh Python server per test with its own temporary journal folder (the real journal is never touched)
+//  - app: a fresh Python server per test with its own temporary journal folder (the real journal is never touched). The
+//    server of a worker's next test is started while the test before it runs (serverPool)
 //  - the page answers /api/kraken from saved candles (cockpit/tests/fixtures) and never reaches the real Kraken
 //  - a quiet fake Kraken WebSocket is installed on every page, tests can drive it with the socket fixture
 //  - openApp() replays 2026-09-19 08:31 UTC on the saved ALGO candles
 const { test: base, expect } = require("@playwright/test");
 const { AxeBuilder } = require("@axe-core/playwright");
-const { spawn, spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 const fs = require("fs");
 const net = require("net");
 const os = require("os");
@@ -28,33 +29,71 @@ function freePort() {
   });
 }
 
-async function startServer(env) {
-  const port = await freePort();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
-  // Live's Closes today reads the backtest's holds (server/trade_watch.py): 60 trades of 10 minutes to 10 hours, so the column
-  // has a value without found-system.json, which is not in git
-  const holds = Array.from({ length: 60 }, (_, i) => ({ setup: "Holds fixture, 5m entry", entry: 1, stop: 0.99, orderAt: ASOF, result: { at: ASOF + (i + 1) * 10 * 60000 } }));
-  fs.writeFileSync(path.join(dir, "holds.json"), JSON.stringify(holds));
-  const proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
-    // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-    cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_HOLDS: path.join(dir, "holds.json"), ...env }, stdio: "ignore", windowsHide: true,
-  });
-  // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
-  try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}
-`); } catch (e) { /* the list is a help, never a failure */ }
-  const url = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 150; i++) {
-    try { if ((await fetch(url + "/api/journal")).ok) break; } catch (e) { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  const stop = async () => {
-    if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore" });
-    else proc.kill();
+// One test server: a Python server on a free port with its own temporary journal folder. It is returned at once, `ready`
+// resolves when it answers. `stop` ends the process and resolves when it is gone, the folder is removed after that in the
+// background (`gone` resolves when it is).
+function launchServer(env) {
+  const s = { env, key: JSON.stringify(Object.entries(env).sort()), url: null, dir: null, gone: Promise.resolve() };
+  let proc = null, stopping = null;
+  s.ready = (async () => {
+    const port = await freePort();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
+    // Live's Closes today reads the backtest's holds (server/trade_watch.py): 60 trades of 10 minutes to 10 hours, so the column
+    // has a value without found-system.json, which is not in git
+    const holds = Array.from({ length: 60 }, (_, i) => ({ setup: "Holds fixture, 5m entry", entry: 1, stop: 0.99, orderAt: ASOF, result: { at: ASOF + (i + 1) * 10 * 60000 } }));
+    fs.writeFileSync(path.join(dir, "holds.json"), JSON.stringify(holds));
+    proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
+      // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
+      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_HOLDS: path.join(dir, "holds.json"), ...env }, stdio: "ignore", windowsHide: true,
+    });
+    // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
+    try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}\n`); } catch (e) { /* the list is a help, never a failure */ }
+    s.url = `http://127.0.0.1:${port}`; s.dir = dir;
+    for (let i = 0; i < 600 && !stopping; i++) {
+      try { if ((await fetch(s.url + "/api/journal")).ok) break; } catch (e) { /* not up yet */ }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return s;
+  })();
+  s.stop = () => {
+    if (stopping) return stopping;
+    let started; const launched = new Promise((r) => { started = r; });
+    stopping = launched.then(async () => {
+      if (!proc) return;
+      // the whole tree, without holding the worker: the next test goes on while Windows ends the process
+      if (process.platform === "win32") await new Promise((r) => { const k = spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); k.on("exit", r); k.on("error", r); });
+      else proc.kill();
+    });
     // Windows releases the files a moment after the process ends; a folder it still holds is left in the temp folder (a test
     // never fails on its own clean-up: 2026-10-05, EPERM once in a full run)
-    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { if (e.code !== "EPERM" && e.code !== "EBUSY") throw e; }
+    s.gone = stopping.then(() => (s.dir ? fs.promises.rm(s.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) : null)).catch((e) => { if (e.code !== "EPERM" && e.code !== "EBUSY" && e.code !== "ENOTEMPTY") throw e; });
+    s.ready.then(started, started); // a server stopped while it starts is ended once its process is there
+    return stopping;
   };
-  return { url, dir, stop };
+  return s;
+}
+
+// A worker's servers. Every test still gets its own fresh process on its own fresh folder, so the tests share nothing. The
+// server of the next test is started while this test runs (Python needs about 0.6 s to start, 327 times in a full run): a test
+// takes the spare one when it was started with the settings the test asks for, else the spare is stopped and its own is
+// started. A stopped server's folder is removed in the background, the worker waits for all of them when it ends.
+function serverPool() {
+  let spare = null;
+  const stops = new Set();
+  const stop = (s) => { const p = s.stop().then(() => s.gone).catch(() => {}); stops.add(p); p.then(() => stops.delete(p)); return p; };
+  return {
+    async take(env) {
+      let s = spare; spare = null;
+      const key = JSON.stringify(Object.entries(env).sort());
+      if (s && s.key !== key) { stop(s); s = null; }
+      if (!s) s = launchServer(env);
+      spare = launchServer(env); // the next test of this worker most often asks for the same settings
+      await s.ready;
+      return s;
+    },
+    release: stop,
+    async close() { if (spare) stop(spare); spare = null; await Promise.all([...stops]); },
+  };
 }
 
 // Kraken REST from the saved candles. Only ALGO has data, every other pair answers with an error.
@@ -145,7 +184,8 @@ const journalEntries = async (app) => (await (await fetch(app.url + "/api/journa
 const test = base.extend({
   tvMock: ["1", { option: true }],
   serverEnv: [{}, { option: true }], // extra server settings for one test
-  app: async ({ tvMock, serverEnv }, use) => { const s = await startServer({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); await s.stop(); },
+  servers: [async ({}, use) => { const pool = serverPool(); await use(pool); await pool.close(); }, { scope: "worker" }], // eslint-disable-line no-empty-pattern
+  app: async ({ tvMock, serverEnv, servers }, use) => { const s = await servers.take({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); servers.release(s); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
   // Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)
