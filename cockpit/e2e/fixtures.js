@@ -1,7 +1,7 @@
 // Shared helpers for the end-to-end tests.
 //  - app: a fresh Python server per test with its own temporary data folder (the trader's data is never touched). The
 //    server of a worker's next test is started while the test before it runs (serverPool)
-//  - the page answers /api/kraken from saved candles (cockpit/tests/fixtures) and never reaches the real Kraken
+//  - the page answers /api/candles from saved candles (cockpit/tests/fixtures) and never reaches the real Kraken
 //  - a quiet fake Kraken WebSocket is installed on every page, tests can drive it with the socket fixture
 //  - openApp() replays 2026-09-19 08:31 UTC on the saved ALGO candles
 const { test: base, expect } = require("@playwright/test");
@@ -15,7 +15,6 @@ const path = require("path");
 const COCKPIT = path.resolve(__dirname, "..");
 const ROOT = path.dirname(COCKPIT);
 const ALGO = JSON.parse(fs.readFileSync(path.join(COCKPIT, "tests", "fixtures", "kraken-algo-2026-09-19.json"), "utf8"));
-const INTERVAL_KEY = { 5: "m5", 15: "m15", 60: "h1", 240: "h4", 1440: "d" };
 
 // The moment the tests replay, and the trade the ALGO fixture produces at that moment.
 const ASOF = Date.UTC(2026, 8, 19, 8, 31);
@@ -96,16 +95,8 @@ function serverPool() {
   };
 }
 
-// Kraken REST from the saved candles. Only ALGO has data, every other pair answers with an error.
+// The server's candles from the saved ones. Only ALGO has data.
 async function installKraken(page) {
-  await page.route(/\/api\/kraken/, async (route) => {
-    const u = new URL(route.request().url());
-    const pair = u.searchParams.get("pair"), key = INTERVAL_KEY[Number(u.searchParams.get("interval"))], since = Number(u.searchParams.get("since") || 0) * 1000;
-    if (pair !== "ALGOUSD" || !key) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ error: ["EQuery:Unknown asset pair"], result: {} }) });
-    const rows = ALGO[key].filter((b) => b.time >= since).map((b) => [b.time / 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.close), String(b.volume), 10]);
-    const last = rows.length ? rows[rows.length - 1][0] : 0;
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ error: [], result: { ALGOUSD: rows, last } }) });
-  });
   // The server's candle store (/api/candles) answers from the same saved candles, for ALGO only.
   const TF_KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" };
   await page.route(/\/api\/candles\?/, async (route) => {
@@ -168,10 +159,9 @@ async function installSocket(page) {
 }
 
 const test = base.extend({
-  tvMock: ["1", { option: true }],
   serverEnv: [{}, { option: true }], // extra server settings for one test
   servers: [async ({}, use) => { const pool = serverPool(); await use(pool); await pool.close(); }, { scope: "worker" }], // eslint-disable-line no-empty-pattern
-  app: async ({ tvMock, serverEnv, servers }, use) => { const s = await servers.take({ NEXUS_TV_BRIDGE_MOCK: tvMock, ...serverEnv }); await use(s); servers.release(s); },
+  app: async ({ serverEnv, servers }, use) => { const s = await servers.take({ ...serverEnv }); await use(s); servers.release(s); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
   // Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)

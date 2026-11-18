@@ -1,6 +1,5 @@
-"""The market map, read by the page: the events and series that tools/build-map.js wrote.
-
-GET /api/map?coin=BTC&tf=1h&from=<ms>&to=<ms>[&at=<ms>][&events=swing,internal]
+"""The market map, read in process by trade_picture.py (what Claude is shown of a trade): the events and series that
+tools/build-map.js wrote. MarketMap.query(coin, tf, from, to, at=None, layers=None) answers
   events  drawn in [from, to] and known at or before `at` (default: now), oldest first by known time
   series  the EMA channel of the candles in [from, to], known at or before `at`
 The map at a moment is everything known by then (known_at <= at), so the page and every later study read the same honest past.

@@ -2,11 +2,8 @@
 """
 Local server for the Nexus Cockpit.
 
-Three jobs:
-  1. Serve the page (cockpit/web) and the engine scripts it loads (cockpit/engine, under /engine/).
-  2. Proxy Kraken's public REST API (Kraken sends no CORS headers, so the
-     page can't call it directly, a same-origin call to this server can).
-  3. Draw a trade as a position on the TradingView chart, through cockpit/tools/tradingview.js.
+It serves the page (cockpit/web) and the engine scripts it loads (cockpit/engine, under /engine/), and answers the
+page's API: the candles, the trades, the reviews, the accounts, the settings and the alerts.
 
 Run with:  python cockpit/server/server.py [port] [--prod]
 Then open: http://localhost:1111
@@ -19,7 +16,7 @@ and none of them imports this one:
   shared.py          the paths, the detector, the notifier, the map, the port
   market_candles.py  the candle store and its reads
   settings_store.py  the settings, the trader's data         chart_drawings.py  the Chart page's drawings
-  price_alerts.py    the price alerts                        tv_bridge.py       the TradingView bridge and its routes
+  price_alerts.py    the price alerts
   static_files.py    the page's files, hot reload            claude_runner.py   one call of Claude
   trade_picture.py   what Claude is shown of a trade         reviews_api.py     the Reviews page's trades
   reviews_ask.py     the trader's questions to Claude
@@ -29,8 +26,6 @@ and none of them imports this one:
 
 Environment:
   NEXUS_JOURNAL_DIR      where the trader's data lives (default cockpit/data, tests use a temp folder)
-  NEXUS_TV_MCP_DIR       the TradingView MCP folder (read by tradingview.js)
-  NEXUS_TV_BRIDGE_MOCK   1 = pretend to draw, "notrunning" or "chart" = pretend an error (tests only)
   NEXUS_PROD             1 = same as --prod
   NEXUS_DEV_RELOAD       0 = hot reload off
 """
@@ -63,7 +58,6 @@ import market_candles
 import settings_store
 import chart_drawings
 import price_alerts
-import tv_bridge
 import static_files
 import claude_runner
 import reviews_api
@@ -94,7 +88,6 @@ OLD_PAGES = {
 class AppHandler(
     static_files.StaticRoutes,
     market_candles.MarketRoutes,
-    tv_bridge.TvRoutes,
     BaseHTTPRequestHandler,
 ):
     # HTTP/1.1 keeps the connection open, so the page's 15 or so files do not each pay for a new one.
@@ -225,12 +218,8 @@ class AppHandler(
 
     def _get(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path == "/api/kraken":
-            self.proxy_kraken(parsed)
-        elif parsed.path == "/api/candles":
+        if parsed.path == "/api/candles":
             self.serve_candles(parsed)
-        elif parsed.path == "/api/map":
-            self.serve_map(parsed)
         elif parsed.path == "/api/alerts":
             self._json(200, {"alerts": price_alerts.load_alerts()})
         elif parsed.path == "/api/settings":
@@ -302,15 +291,6 @@ class AppHandler(
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(
                 200, {"coin": coin, "drawings": chart_drawings.load_drawings(coin)}
-            )
-        elif parsed.path == "/api/health":
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "uptime": round(time.time() - shared.STARTED, 1),
-                    "prod": shared.prod_enabled(),
-                },
             )
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
@@ -439,8 +419,6 @@ class AppHandler(
                     ),
                 },
             )
-        elif parsed.path == "/api/tradingview/drawings":
-            self._json(200, {"drawings": tv_bridge.load_tv_drawings()})
         elif parsed.path == "/api/statistics/trades":
             self._json(200, statistics_api.statistics_trades())
         elif parsed.path == "/api/data/export":
@@ -456,8 +434,6 @@ class AppHandler(
             )
         elif parsed.path == "/api/dev/reload":
             self.serve_dev_reload()
-        elif parsed.path == "/api/tradingview/health":
-            self._json(200, tv_bridge.run_tv_bridge("health", {}))
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
         elif parsed.path in OLD_PAGES:
@@ -705,12 +681,6 @@ class AppHandler(
             self._json(
                 200, {"trade": reviews_ask.ask_about_trade(self.read_json_body())}
             )
-        elif parsed.path == "/api/tradingview/position":
-            self.handle_tv_position()
-        elif parsed.path == "/api/tradingview/remove":
-            self.handle_tv_remove()
-        elif parsed.path == "/api/tradingview/open":
-            self.handle_tv_open()
         else:
             self._json(404, {"error": "not found", "code": "not_found"})
 

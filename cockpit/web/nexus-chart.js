@@ -1,6 +1,6 @@
 // The chart, on TradingView's Lightweight Charts (web/vendor, v5.2.1, Apache-2.0), with the trader's TradingView theme and the
 // Nexus drawings computed from the candles on the chart by engine/nexus-overlay.js, the port that equals what the indicator draws
-// on TradingView (tests/nexus-overlay.test.js). The market map (/api/map) is the history as it was known at each moment.
+// on TradingView (tests/nexus-overlay.test.js).
 //
 //   const c = NexusChart.create(element, { onStatus })
 //   c.load(coin, tf)          candles from /api/candles (older ones load as you scroll back), live from the Kraken socket

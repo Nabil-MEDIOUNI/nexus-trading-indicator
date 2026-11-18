@@ -1,5 +1,5 @@
 """The server's candles: the one candle store, the stored minutes of a coin, the chart's long ranges, how far the
-history has come, and the handler's market answers (the candles, the market map, Kraken's public API)."""
+history has come, and the handler's candle answer."""
 
 import os
 import threading
@@ -8,7 +8,6 @@ import urllib.parse
 
 import candle_store
 import kraken_history
-import http_utils
 import shared
 from http_utils import HttpError
 
@@ -222,26 +221,9 @@ def long_candles(coin, tf, frm, to, now=None, allow_fetch=True):
     }
 
 
-KRAKEN = http_utils.KrakenProxy()
-
-
 class MarketRoutes:
-    """The handler's market answers: the map, the candles, Kraken's public API.
+    """The handler's market answer: the candles.
     server.AppHandler inherits it."""
-
-    def serve_map(self, parsed):
-        """The market map of one coin and timeframe: the events drawn in [from, to] and known by `at` (default now)."""
-        q = urllib.parse.parse_qs(parsed.query)
-        one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
-        try:
-            frm, to = int(one("from")), int(one("to"))
-            at = int(one("at")) if one("at") else None
-        except ValueError:
-            raise HttpError(
-                400, "bad_request", "from, to and at must be milliseconds."
-            ) from None
-        layers = [c for c in one("events").split(",") if c] or None
-        self._json(200, shared.MAP.query(one("coin"), one("tf"), frm, to, at, layers))
 
     def serve_candles(self, parsed):
         """Candles of one coin and timeframe with open time in [from, to] (ms), plus the forming one when the range reaches now.
@@ -272,16 +254,4 @@ class MarketRoutes:
                 with_forming=with_forming,
                 allow_fetch=allow_fetch,
             ),
-        )
-
-    def proxy_kraken(self, parsed):
-        status, body, state = KRAKEN.request(parsed.query)
-        self._send(
-            status,
-            {
-                "Content-Type": "application/json",
-                "Cache-Control": "no-store",
-                "X-Cache": state,
-            },
-            body,
         )

@@ -1,5 +1,5 @@
 """HTTP helpers for the Cockpit server: safe static files, compression, cache headers,
-request limits, the same-machine check and a small cache for the Kraken proxy.
+request limits and the same-machine check.
 Standard library only, so the app still starts with nothing installed."""
 
 import email.utils
@@ -8,7 +8,6 @@ import json
 import os
 import re
 import threading
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -237,95 +236,3 @@ def file_response(full, headers, method="GET", cache=None):
             body = f.read()
     out["Content-Length"] = str(len(body))
     return 200, out, (b"" if method == "HEAD" else body)
-
-
-# ---------------------------------------------------------------- Kraken proxy
-
-KRAKEN_BASE = "https://api.kraken.com/0/public"
-KRAKEN_ENDPOINTS = {"OHLC", "Ticker", "Time", "Depth", "Trades", "AssetPairs"}
-KRAKEN_PARAMS = {"pair", "interval", "since", "count", "asset", "info"}
-SAFE_VALUE = re.compile(r"^[A-Za-z0-9,._:-]{1,64}$")
-
-
-def _fetch_kraken(url, timeout):
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
-        return resp.status, resp.read()
-
-
-class KrakenProxy:
-    """Public Kraken data for the page. Identical requests inside a few seconds share one answer,
-    so several tabs and the background watcher do not hammer Kraken (its limit is per address)."""
-
-    def __init__(self, fetch=_fetch_kraken, ttl=3.0, timeout=10.0, max_entries=256):
-        self.fetch = fetch
-        self.ttl = ttl
-        self.timeout = timeout
-        self.max_entries = max_entries
-        self._cache = {}
-        self._locks = {}
-        self._guard = threading.Lock()
-
-    def _key_lock(self, key):
-        with self._guard:
-            return self._locks.setdefault(key, threading.Lock())
-
-    def _prune(self, now):
-        for k in [k for k, v in self._cache.items() if v[0] <= now]:
-            del self._cache[k]
-        while len(self._cache) >= self.max_entries:
-            self._cache.pop(next(iter(self._cache)))
-
-    def request(self, query):
-        """(status, body bytes, 'HIT' or 'MISS' or 'BYPASS') for a query string. Raises HttpError for a bad query."""
-        qs = urllib.parse.parse_qs(query, keep_blank_values=False)
-        endpoint = qs.pop("endpoint", ["OHLC"])[0]
-        if endpoint not in KRAKEN_ENDPOINTS:
-            raise HttpError(400, "bad_request", "Unknown Kraken endpoint.")
-        params = {}
-        for k, v in qs.items():
-            if k not in KRAKEN_PARAMS or len(v) != 1 or not SAFE_VALUE.match(v[0]):
-                raise HttpError(
-                    400, "bad_request", f"Unsupported Kraken parameter: {k}."
-                )
-            params[k] = v[0]
-        key = (endpoint, tuple(sorted(params.items())))
-        with self._guard:
-            hit = self._cache.get(key)
-        if hit and hit[0] > time.monotonic():
-            return 200, hit[1], "HIT"
-        with self._key_lock(
-            key
-        ):  # one request to Kraken per query, the others wait for it
-            with self._guard:
-                hit = self._cache.get(key)
-            if hit and hit[0] > time.monotonic():
-                return 200, hit[1], "HIT"
-            url = f"{KRAKEN_BASE}/{endpoint}?{urllib.parse.urlencode(params)}"
-            try:
-                status, body = self.fetch(url, self.timeout)
-            except urllib.error.HTTPError as e:
-                code = 429 if e.code == 429 else 502
-                return (
-                    code,
-                    _error_body("Kraken answered with an error", e.code),
-                    "BYPASS",
-                )
-            except (TimeoutError, OSError, urllib.error.URLError) as e:
-                slow = isinstance(e, TimeoutError) or "timed out" in str(e)
-                return (
-                    (504 if slow else 502),
-                    _error_body("Kraken could not be reached", str(e)[:120]),
-                    "BYPASS",
-                )
-            if status == 200 and b'"error":[]' in body[:80]:
-                now = time.monotonic()
-                with self._guard:
-                    self._prune(now)
-                    self._cache[key] = (now + self.ttl, body)
-            return status, body, "MISS"
-
-
-def _error_body(message, detail):
-    return json.dumps(
-        {"error": [f"{message}: {detail}"], "code": "upstream_error"}
-    ).encode()

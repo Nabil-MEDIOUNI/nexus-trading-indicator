@@ -1,4 +1,4 @@
-"""Tests for server.py: bad requests, the TradingView endpoints and hot reload.
+"""Tests for server.py: bad requests and hot reload.
 Run with:  npm run test:server   (or python -m unittest discover -s cockpit/tests -p "test_*.py")
 The server runs on a free port with a temporary data folder, so the trader's data is never touched."""
 
@@ -90,7 +90,6 @@ class ServerCase(unittest.TestCase):
             path = os.path.join(TMP, name)
             if os.path.isfile(path):
                 os.remove(path)
-        os.environ.pop("NEXUS_TV_BRIDGE_MOCK", None)
 
 
 class BadRequestTests(ServerCase):
@@ -105,84 +104,6 @@ class BadRequestTests(ServerCase):
             urllib.request.urlopen(req, timeout=10)
         self.assertEqual(ctx.exception.code, 400)
         ctx.exception.close()  # its connection closed (no ResourceWarning)
-
-
-class TradingViewTests(ServerCase):
-    GOOD = {
-        "key": "ALGO|golden",
-        "coin": "ALGO",
-        "tf": "15m",
-        "dir": 1,
-        "entry": 0.09711,
-        "stop": 0.09557,
-        "target": 0.09942,
-        "time": 1789806600000,
-    }
-
-    def test_draw_records_the_drawing_id(self):
-        os.environ["NEXUS_TV_BRIDGE_MOCK"] = "1"
-        status, body = self.api.call("POST", "/api/tradingview/position", self.GOOD)
-        self.assertEqual(status, 200)
-        self.assertTrue(body["ok"])
-        self.assertAlmostEqual(body["risk_reward"], 1.5, places=1)
-        status, body = self.api.call("GET", "/api/tradingview/drawings")
-        self.assertIn("ALGO|golden", body["drawings"])
-
-    def test_bad_requests_are_rejected_before_the_bridge_runs(self):
-        os.environ["NEXUS_TV_BRIDGE_MOCK"] = "1"
-        wrong_side = dict(self.GOOD, stop=0.1, target=0.05)
-        for body in (
-            {},
-            dict(self.GOOD, coin="../x"),
-            dict(self.GOOD, tf="2h"),
-            wrong_side,
-            dict(self.GOOD, entry="abc"),
-        ):
-            status, res = self.api.call("POST", "/api/tradingview/position", body)
-            self.assertEqual(status, 400, body)
-            self.assertFalse(res["ok"])
-
-    def test_short_position_needs_the_stop_above(self):
-        os.environ["NEXUS_TV_BRIDGE_MOCK"] = "1"
-        short = dict(self.GOOD, dir=-1, entry=1.0, stop=1.1, target=0.85)
-        self.assertEqual(
-            self.api.call("POST", "/api/tradingview/position", short)[0], 200
-        )
-
-    def test_error_states_come_back_with_a_fix(self):
-        for mode, code in (("notrunning", "not_running"), ("chart", "chart_error")):
-            os.environ["NEXUS_TV_BRIDGE_MOCK"] = mode
-            status, body = self.api.call("POST", "/api/tradingview/position", self.GOOD)
-            self.assertEqual(status, 502)
-            self.assertEqual(body["code"], code)
-            self.assertTrue(body["fix"])
-        self.assertEqual(
-            self.api.call("GET", "/api/tradingview/drawings")[1], {"drawings": {}}
-        )
-
-    def test_remove_only_touches_drawings_this_app_made(self):
-        os.environ["NEXUS_TV_BRIDGE_MOCK"] = "1"
-        status, body = self.api.call(
-            "POST", "/api/tradingview/remove", {"key": "not-ours"}
-        )
-        self.assertEqual(status, 404)
-        self.assertEqual(body["code"], "not_ours")
-        self.api.call("POST", "/api/tradingview/position", self.GOOD)
-        status, body = self.api.call(
-            "POST", "/api/tradingview/remove", {"key": "ALGO|golden"}
-        )
-        self.assertEqual((status, body["ok"]), (200, True))
-        self.assertEqual(
-            self.api.call("GET", "/api/tradingview/drawings")[1], {"drawings": {}}
-        )
-
-    def test_drawing_the_same_trade_twice_replaces_our_record(self):
-        os.environ["NEXUS_TV_BRIDGE_MOCK"] = "1"
-        self.api.call("POST", "/api/tradingview/position", self.GOOD)
-        self.api.call("POST", "/api/tradingview/position", self.GOOD)
-        self.assertEqual(
-            len(self.api.call("GET", "/api/tradingview/drawings")[1]["drawings"]), 1
-        )
 
 
 class DevReloadTests(ServerCase):

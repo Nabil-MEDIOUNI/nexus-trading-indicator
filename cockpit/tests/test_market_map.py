@@ -1,4 +1,5 @@
-"""GET /api/map (cockpit/server/market_map.py): the events drawn in a range, only those known by `at`, and bad input refused.
+"""The market map (cockpit/server/market_map.py, read in process by trade_picture.py): the events drawn in a range,
+only those known by `at`, and bad input refused.
 Run with: npm run test:server"""
 
 import json
@@ -6,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+import urllib.parse
 
 import test_server as base  # the shared server setup; only its module is imported so its tests are not run twice
 
@@ -13,7 +15,7 @@ server = base.server
 import market_map  # noqa: E402
 
 
-class MapEndpoint(base.ServerCase):
+class MapQuery(base.ServerCase):
     def setUp(self):
         super().setUp()
         self.dir = tempfile.mkdtemp(prefix="nexus-map-")
@@ -48,7 +50,18 @@ class MapEndpoint(base.ServerCase):
         super().tearDown()
 
     def get(self, q):
-        return self.api.call("GET", "/api/map?" + q)
+        """The map's answer to a query, as (status, body): a bad one is a 400."""
+        p = urllib.parse.parse_qs(q)
+        one = lambda k: (p.get(k) or [""])[0]  # noqa: E731
+        try:
+            frm, to = int(one("from")), int(one("to"))
+            at = int(one("at")) if one("at") else None
+            layers = [c for c in one("events").split(",") if c] or None
+            return 200, server.shared.MAP.query(
+                one("coin"), one("tf"), frm, to, at, layers
+            )
+        except (ValueError, server.HttpError):
+            return 400, None
 
     def test_only_what_was_known_by_at_is_answered(self):
         status, body = self.get("coin=BTC&tf=1h&from=0&to=10000&at=4000")

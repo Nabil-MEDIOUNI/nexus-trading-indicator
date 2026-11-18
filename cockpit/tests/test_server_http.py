@@ -5,7 +5,6 @@ import gzip
 import http.client
 import json
 import os
-import threading
 import unittest
 
 import test_server as base  # the shared server setup; only its module is imported so its tests are not run twice
@@ -161,7 +160,7 @@ class PerformanceTests(base.ServerCase):
 
     def test_the_connection_stays_open_between_requests(self):
         api = self.raw()
-        for path in ("/api/health", "/style.css", "/api/alerts"):
+        for path in ("/api/version", "/style.css", "/api/alerts"):
             res, _ = api.get(path)
             self.assertEqual(res.version, 11)
             self.assertNotEqual((res.getheader("Connection") or "").lower(), "close")
@@ -172,17 +171,16 @@ class PerformanceTests(base.ServerCase):
         self.assertEqual(res.status, 200)
         self.assertEqual(body, b"")
 
-    def test_health(self):
-        status, data = self.api.call("GET", "/api/health")
-        self.assertEqual(status, 200)
-        self.assertTrue(data["ok"])
+    def test_removed_routes_are_a_json_404(self):
+        for path in ("/api/health", "/api/kraken?pair=ALGOUSD&interval=5", "/api/map"):
+            status, data = self.api.call("GET", path)
+            self.assertEqual((status, data["code"]), (404, "not_found"), path)
 
 
 class StaticSafetyTests(base.ServerCase):
     def test_private_and_code_files_are_not_served(self):
         for path in (
             "/data/settings.json",
-            "/data/tv-drawings.json",
             "/../data/settings.json",
             "/server/server.py",
             "/server.py",
@@ -210,90 +208,6 @@ class StaticSafetyTests(base.ServerCase):
         status, body = self.api.call("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"<title>", body)
-
-
-class KrakenProxyTests(base.ServerCase):
-    def setUp(self):
-        super().setUp()
-        self.calls = []
-        self.old = server.market_candles.KRAKEN
-        self.answer = (
-            b'{"error":[],"result":{"XALGOZUSD":[[1,"1","2","0.5","1","1","1",1]]}}'
-        )
-
-        def fake(url, timeout):
-            self.calls.append((url, timeout))
-            return 200, self.answer
-
-        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(
-            fetch=fake, ttl=30.0, timeout=3.0
-        )
-
-    def tearDown(self):
-        server.market_candles.KRAKEN = self.old
-
-    def test_identical_requests_share_one_answer(self):
-        api = RawApi(self.httpd.server_address[1])
-        res1, body1 = api.get("/api/kraken?pair=ALGOUSD&interval=5")
-        res2, body2 = api.get("/api/kraken?interval=5&pair=ALGOUSD")
-        self.assertEqual(
-            (res1.getheader("X-Cache"), res2.getheader("X-Cache")), ("MISS", "HIT")
-        )
-        self.assertEqual(body1, body2)
-        self.assertEqual(len(self.calls), 1)
-        self.assertEqual(self.calls[0][1], 3.0)
-
-    def test_different_requests_are_not_mixed_up(self):
-        self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=5")
-        self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=15")
-        self.assertEqual(len(self.calls), 2)
-
-    def test_concurrent_identical_requests_make_one_call_to_kraken(self):
-        threads = [
-            threading.Thread(
-                target=self.api.call, args=("GET", "/api/kraken?pair=BTCUSD&interval=1")
-            )
-            for _ in range(8)
-        ]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        self.assertEqual(len(self.calls), 1)
-
-    def test_an_answer_with_a_kraken_error_is_not_cached(self):
-        self.answer = b'{"error":["EQuery:Unknown asset pair"],"result":{}}'
-        self.api.call("GET", "/api/kraken?pair=NOPE&interval=5")
-        self.api.call("GET", "/api/kraken?pair=NOPE&interval=5")
-        self.assertEqual(len(self.calls), 2)
-
-    def test_bad_endpoints_and_parameters_are_refused_before_any_call(self):
-        for q in (
-            "endpoint=Withdraw&pair=X",
-            "pair=A%20B",
-            "pair=ALGOUSD&evil=1",
-            "pair=ALGOUSD&pair=BTCUSD",
-        ):
-            status, _ = self.api.call("GET", "/api/kraken?" + q)
-            self.assertEqual(status, 400, q)
-        self.assertEqual(self.calls, [])
-
-    def test_an_unreachable_kraken_is_a_502_with_the_usual_error_list(self):
-        def down(url, timeout):
-            raise OSError("no route")
-
-        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(fetch=down)
-        status, data = self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=5")
-        self.assertEqual(status, 502)
-        self.assertTrue(data["error"][0].startswith("Kraken could not be reached"))
-
-    def test_a_slow_kraken_is_a_504(self):
-        def slow(url, timeout):
-            raise TimeoutError("timed out")
-
-        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(fetch=slow)
-        status, _ = self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=5")
-        self.assertEqual(status, 504)
 
 
 class BoundaryTests(base.ServerCase):
