@@ -2397,8 +2397,8 @@ class LockPurgeNames(base.ServerCase):
             played.append((coin, market))
             or {"exit": "target", "R": 3.0, "at": 99, "mins": 975}
         )
-        real = server.has_history
-        server.has_history = lambda: True
+        real = server.market_candles.has_history
+        server.market_candles.has_history = lambda: True
         try:
             trades = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
             t = next(x for x in trades if x["source"] == "rules")
@@ -2416,7 +2416,7 @@ class LockPurgeNames(base.ServerCase):
                 reviews_store.load(server.shared.REVIEWS_DIR)[0].get("locked")
             )
         finally:
-            server.has_history = real
+            server.market_candles.has_history = real
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):
         tid = self.mine["id"]

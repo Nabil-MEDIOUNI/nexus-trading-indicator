@@ -101,8 +101,8 @@ class CandleEndpoint(base.ServerCase):
             ]
 
         self.db = tempfile.mkdtemp(prefix="nexus-candles-")
-        self.old = server._candles["store"]
-        server._candles["store"] = server.candle_store.CandleStore(
+        self.old = server.market_candles._candles["store"]
+        server.market_candles._candles["store"] = server.candle_store.CandleStore(
             os.path.join(self.db, "c.sqlite"),
             fetch=fake,
             clock=lambda: base_t + 3000,
@@ -111,8 +111,8 @@ class CandleEndpoint(base.ServerCase):
         self.t0 = base_t * 1000
 
     def tearDown(self):
-        server._candles["store"].close()
-        server._candles["store"] = self.old
+        server.market_candles._candles["store"].close()
+        server.market_candles._candles["store"] = self.old
         shutil.rmtree(self.db, ignore_errors=True)  # no folder left in the temp folder
 
     def test_a_range_is_answered_from_the_store_and_asked_from_kraken_once(self):

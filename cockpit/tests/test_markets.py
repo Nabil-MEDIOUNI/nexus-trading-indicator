@@ -407,14 +407,14 @@ class WeeksOfANewMarket(unittest.TestCase):
                 min_gap=0,
                 local=h,
             )
-            old = server._candles["store"]
-            server._candles["store"] = store
+            old = server.market_candles._candles["store"]
+            server.market_candles._candles["store"] = store
             try:
-                got = server.long_candles(
+                got = server.market_candles.long_candles(
                     "GOLD", "1w", now - 1000 * 7 * day, now, now=now
                 )
             finally:
-                server._candles["store"] = old
+                server.market_candles._candles["store"] = old
             self.assertGreaterEqual(
                 len(got["candles"]), 14
             )  # every week since the listing, not none

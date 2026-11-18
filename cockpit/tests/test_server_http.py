@@ -216,7 +216,7 @@ class KrakenProxyTests(base.ServerCase):
     def setUp(self):
         super().setUp()
         self.calls = []
-        self.old = server.KRAKEN
+        self.old = server.market_candles.KRAKEN
         self.answer = (
             b'{"error":[],"result":{"XALGOZUSD":[[1,"1","2","0.5","1","1","1",1]]}}'
         )
@@ -225,10 +225,12 @@ class KrakenProxyTests(base.ServerCase):
             self.calls.append((url, timeout))
             return 200, self.answer
 
-        server.KRAKEN = server.http_utils.KrakenProxy(fetch=fake, ttl=30.0, timeout=3.0)
+        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(
+            fetch=fake, ttl=30.0, timeout=3.0
+        )
 
     def tearDown(self):
-        server.KRAKEN = self.old
+        server.market_candles.KRAKEN = self.old
 
     def test_identical_requests_share_one_answer(self):
         api = RawApi(self.httpd.server_address[1])
@@ -280,7 +282,7 @@ class KrakenProxyTests(base.ServerCase):
         def down(url, timeout):
             raise OSError("no route")
 
-        server.KRAKEN = server.http_utils.KrakenProxy(fetch=down)
+        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(fetch=down)
         status, data = self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=5")
         self.assertEqual(status, 502)
         self.assertTrue(data["error"][0].startswith("Kraken could not be reached"))
@@ -289,7 +291,7 @@ class KrakenProxyTests(base.ServerCase):
         def slow(url, timeout):
             raise TimeoutError("timed out")
 
-        server.KRAKEN = server.http_utils.KrakenProxy(fetch=slow)
+        server.market_candles.KRAKEN = server.http_utils.KrakenProxy(fetch=slow)
         status, _ = self.api.call("GET", "/api/kraken?pair=ALGOUSD&interval=5")
         self.assertEqual(status, 504)
 

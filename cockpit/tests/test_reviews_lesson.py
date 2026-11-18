@@ -207,10 +207,10 @@ class Reviewer(base.ServerCase):
     def tearDown(self):
         base.server.ask_claude = self.was
         base.server.play_position = self.was_play
-        with base.server._candles_lock:  # the review read the candle store: closed, so the next setUp can clear the folder
-            if base.server._candles["store"] is not None:
-                base.server._candles["store"].close()
-                base.server._candles["store"] = None
+        with base.server.market_candles._candles_lock:  # the review read the candle store: closed, so the next setUp can clear the folder
+            if base.server.market_candles._candles["store"] is not None:
+                base.server.market_candles._candles["store"].close()
+                base.server.market_candles._candles["store"] = None
         super().tearDown()
 
     def test_a_forward_loss_is_reviewed_and_submitted_by_claude_once_and_a_win_or_a_backtest_loss_never(
@@ -425,9 +425,9 @@ class LockOnMissingMinutes(base.ServerCase):
                 os.remove(os.path.join(base.server.shared.REVIEWS_DIR, f))
         self.was_play, self.was_history = (
             base.server.play_position,
-            base.server.has_history,
+            base.server.market_candles.has_history,
         )
-        base.server.has_history = lambda: (
+        base.server.market_candles.has_history = lambda: (
             True
         )  # the trader's server: the history is there, these minutes not yet
         base.server.play_position = lambda coin, p, market=False: {
@@ -440,7 +440,7 @@ class LockOnMissingMinutes(base.ServerCase):
 
     def tearDown(self):
         base.server.play_position = self.was_play
-        base.server.has_history = self.was_history
+        base.server.market_candles.has_history = self.was_history
         super().tearDown()
 
     def take(self, n):
@@ -486,7 +486,7 @@ class LockOnMissingMinutes(base.ServerCase):
         self.assertEqual(e.exception.status, 409)
 
     def test_without_a_history_the_lock_is_kept_with_the_result_unknown(self):
-        base.server.has_history = lambda: (
+        base.server.market_candles.has_history = lambda: (
             False
         )  # a test or probe server: nothing can be known
         tid = self.take(2)

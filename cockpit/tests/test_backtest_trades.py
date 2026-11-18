@@ -866,14 +866,16 @@ class BacktestTrades(base.ServerCase):
             def __init__(self, ends):
                 self.local = Local(ends)
 
-        real = server.candles
+        real = server.market_candles.candles
         try:
-            server.candles = lambda: Store({"BTC": 1000, "ETH": 1000})
-            self.assertTrue(server.history_ready(1000))
-            server.candles = lambda: Store({"BTC": 1000, "ETH": 940})
-            self.assertFalse(server.history_ready(1000), "ETH's last minute is not in")
+            server.market_candles.candles = lambda: Store({"BTC": 1000, "ETH": 1000})
+            self.assertTrue(server.market_candles.history_ready(1000))
+            server.market_candles.candles = lambda: Store({"BTC": 1000, "ETH": 940})
+            self.assertFalse(
+                server.market_candles.history_ready(1000), "ETH's last minute is not in"
+            )
         finally:
-            server.candles = real
+            server.market_candles.candles = real
 
     def test_a_restart_that_missed_nothing_is_not_catching_up_and_a_real_gap_is(self):
         # the trader, 2026-10-19: "the catching up is stuck forever unless I refresh": every server restart counted as a gap

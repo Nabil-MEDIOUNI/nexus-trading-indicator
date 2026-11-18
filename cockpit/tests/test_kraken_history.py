@@ -526,12 +526,14 @@ class ServedByTheCandleStore(unittest.TestCase):
                 min_gap=0,
                 local=h,
             )
-            old = server._candles["store"]
-            server._candles["store"] = store
+            old = server.market_candles._candles["store"]
+            server.market_candles._candles["store"] = store
             try:
-                got = server.long_candles("ALGO", "1w", mon - 7 * day, now, now=now)
+                got = server.market_candles.long_candles(
+                    "ALGO", "1w", mon - 7 * day, now, now=now
+                )
             finally:
-                server._candles["store"] = old
+                server.market_candles._candles["store"] = old
             # the week of 7 Sept, complete: from the daily candles (the history held only 3 of its days)
             self.assertEqual([c[0] for c in got["candles"]], [mon])
             self.assertEqual(

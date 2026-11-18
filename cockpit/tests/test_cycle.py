@@ -30,7 +30,7 @@ M = 60000
 class Routes(base.ServerCase):
     def setUp(self):
         super().setUp()
-        self.saved = (server.shared.DETECTOR, server.minutes_of)
+        self.saved = (server.shared.DETECTOR, server.market_candles.minutes_of)
         self.dir = server.shared.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
@@ -38,7 +38,7 @@ class Routes(base.ServerCase):
                 os.remove(os.path.join(self.dir, f))
 
     def tearDown(self):
-        server.shared.DETECTOR, server.minutes_of = self.saved
+        server.shared.DETECTOR, server.market_candles.minutes_of = self.saved
 
     def test_the_detectors_status_is_what_the_top_bar_reads(self):
         server.shared.DETECTOR = None
@@ -79,7 +79,7 @@ class Routes(base.ServerCase):
             "result": {"exit": "target", "R": 1.5, "at": AT + 2 * M},
         }
         backtest_store.import_backtest_trades(self.dir, [f], source="live")
-        server.minutes_of = lambda coin, a, b: [
+        server.market_candles.minutes_of = lambda coin, a, b: [
             [AT, 100, 100.4, 99.6, 100, 1],
             [AT + M, 100, 100.2, 99.9, 100, 1],
             [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1],
@@ -89,7 +89,7 @@ class Routes(base.ServerCase):
             (code, got["exit"], got["at"], got["agrees"]),
             (200, "target", AT + 2 * M, True),
         )
-        server.minutes_of = lambda coin, a, b: [
+        server.market_candles.minutes_of = lambda coin, a, b: [
             [AT, 100, 101.2, 99.6, 100, 1]
         ]  # the stop came first: the record disagrees
         code, got = self.api.call("GET", "/api/backtest/trades/check?id=" + f["id"])

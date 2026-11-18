@@ -71,6 +71,7 @@ import market_map
 import trade_watch
 import http_utils
 import shared
+import market_candles
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -80,7 +81,6 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
-KRAKEN = http_utils.KrakenProxy()
 TV_DRAWINGS_FILE = os.path.join(shared.JOURNAL_DIR, "tv-drawings.json")
 TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
     shared.COCKPIT_DIR, "tools", "tradingview.js"
@@ -94,12 +94,6 @@ WATCH_EXT = (".html", ".css", ".js")
 WATCH_SKIP = {"fonts", "node_modules"}
 
 
-# Every closed Kraken candle is kept in cockpit/data/candles.sqlite (see candle_store.py), so a trade's chart never depends on
-# Kraken's short window, and a chart only ever asks for the range it needs. Created on first use; tests replace it.
-_candles = {"store": None}
-_candles_lock = threading.Lock()
-
-
 def _unchanged(old, new):
     """True when an edited value equals the saved one (numbers compared as numbers, empty and None alike)."""
     if old in (None, "") and new in (None, ""):
@@ -110,22 +104,6 @@ def _unchanged(old, new):
         except (TypeError, ValueError):
             return False
     return old == new
-
-
-def candles():
-    with _candles_lock:
-        if _candles["store"] is None:
-            # Older ranges Kraken's API no longer has come from the local Kraken history (tools/kraken_history.py builds it),
-            # when it exists. NEXUS_HISTORY=0 turns it off (the tests do). Kraken only: no Binance candles.
-            local = None
-            if os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
-                kraken_history.default_db()
-            ):
-                local = kraken_history.History()
-            _candles["store"] = candle_store.CandleStore(
-                os.path.join(shared.JOURNAL_DIR, "candles.sqlite"), local=local
-            )
-        return _candles["store"]
 
 
 DRAWINGS_DIR = os.path.join(shared.JOURNAL_DIR, "drawings")
@@ -303,29 +281,6 @@ _settled = {"at": 0}
 _settle_lock = threading.Lock()
 
 
-def minutes_of(coin, frm, to):
-    """The stored 1m candles of a coin in [frm, to], at once (never waits on Kraken). read in pieces of 4000 minutes (the
-    store answers 5000 at most), so a trade that runs for days is read to its end."""
-    out, step = Minutes(), 4000 * 60000
-    a = int(frm)
-    while a <= to:
-        b = min(int(to), a + step - 60000)
-        got = candles().get(coin, "1m", a, b, with_forming=False, allow_fetch=False)
-        out.extend(got.get("candles") or [])
-        out.holes += got.get("holes") or []
-        a = b + 60000
-    return out
-
-
-class Minutes(list):
-    """Task 2.10: 1m candles with the minutes the store has no candle for (holes, [a, b] open times), which the strict player
-    never reads as a quiet market."""
-
-    def __init__(self, *rows):
-        super().__init__(*rows)
-        self.holes = []
-
-
 # the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
 HOLDS = trade_watch.Holds(
     os.environ.get("NEXUS_HOLDS")
@@ -349,9 +304,9 @@ def settle_live():
     try:
         _settled["at"] = time.time()
         backtest_store.place_exits(
-            shared.REVIEWS_DIR, minutes_of
+            shared.REVIEWS_DIR, market_candles.minutes_of
         )  # every exit on its minute, no time exit
-        got = backtest_store.settle_live(shared.REVIEWS_DIR, minutes_of)
+        got = backtest_store.settle_live(shared.REVIEWS_DIR, market_candles.minutes_of)
         if got and shared.REVIEWER is not None:
             shared.REVIEWER.poke()  # a loss may have gone to review
         return got
@@ -365,38 +320,6 @@ def settle_live():
 # included (a wick that touched is a touch), are read from Kraken every 10 seconds and the trade ends at once; the stored minutes
 # stay the record and the check (backtest_store.place_exits puts every exit on its minute).
 FAST_SETTLE_S = 10
-
-
-def tail_minutes(coins, now=None):
-    """minutes(coin, frm, to) for backtest_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
-    the one still forming."""
-
-    def minutes(coin, frm, to):
-        rows = minutes_of(coin, frm, to)
-        if coin not in coins:
-            return rows
-        try:
-            tail = (
-                candles()
-                .get(coin, "1m", max(int(frm), int(to) - 10 * 60000), int(to), now=now)
-                .get("candles")
-                or []
-            )
-        except Exception:  # noqa: BLE001 - Kraken out of reach: the stored minutes decide, as before
-            return rows
-        by = {int(r[0]): r for r in rows}
-        by.update({int(r[0]): r for r in tail})
-        out = Minutes(by[t] for t in sorted(by))
-        # the stored minutes end where the tail begins: what the tail holds is no longer a hole
-        first = int(tail[0][0]) if tail else None
-        out.holes = [
-            [a, b if first is None else min(b, first - 60000)]
-            for a, b in getattr(rows, "holes", [])
-            if first is None or a < first
-        ]
-        return out
-
-    return minutes
 
 
 def mine_open(items):
@@ -418,7 +341,9 @@ def settle_mine():
     if not coins or not _settle_lock.acquire(blocking=False):
         return []
     try:
-        got = backtest_store.settle_live(shared.REVIEWS_DIR, tail_minutes(coins))
+        got = backtest_store.settle_live(
+            shared.REVIEWS_DIR, market_candles.tail_minutes(coins)
+        )
     finally:
         _settle_lock.release()
     if got:
@@ -442,7 +367,9 @@ def check_alerts(minutes=None, now=None, toast=None):
     ]
     if not armed:
         return []
-    minutes = minutes or tail_minutes({a["coin"] for a in armed}, now=now)
+    minutes = minutes or market_candles.tail_minutes(
+        {a["coin"] for a in armed}, now=now
+    )
     hits = {}
     for a in armed:
         start = int(a.get("createdAt") or now)
@@ -498,26 +425,10 @@ class FastSettle(threading.Thread):
                     self.log("price alerts: %s", e)
 
 
-def history_progress():
-    """The least of every coin's minutes (ms), how far the catch up's candles reach; None without the history."""
-    local = candles().local
-    if local is None:
-        return None
-    ends = []
-    for coin in candle_store.PAIRS:
-        try:
-            end = local.covered_until(coin)
-        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
-            continue
-        if end is not None:
-            ends.append(end)
-    return min(ends) if ends else None
-
-
 def heartbeat_line(now_ms=None):
     """The hourly sign of life (2026-11-06): how far the history reaches and what the detector does, in one line."""
     now_ms = now_ms or int(time.time() * 1000)
-    end = history_progress()
+    end = market_candles.history_progress()
     if end is None:
         hist = "no history"
     else:
@@ -555,37 +466,6 @@ class Heartbeat(threading.Thread):
                 self.say(heartbeat_line(), level=logging.INFO)
             except Exception as e:  # noqa: BLE001 - a sign of life never stops the server
                 self.say(f"the hourly status could not be read: {e}")
-
-
-def history_ready(at_ms):
-    """True when every coin's stored minutes reach `at_ms` (the 5m close a run reads)."""
-    local = candles().local
-    if local is None:
-        return True
-    for coin in candle_store.PAIRS:
-        try:
-            end = local.covered_until(coin)
-        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
-            continue
-        if end is not None and end < at_ms:
-            return False
-    return True
-
-
-def history_fresh():
-    """True when every coin's minutes reach the last few minutes (the keeper caught up after a wake)."""
-    local = candles().local
-    if local is None:
-        return True
-    now = int(time.time() * 1000)
-    for coin in candle_store.PAIRS:
-        try:
-            end = local.covered_until(coin)
-        except Exception:  # noqa: BLE001 - a coin that cannot be read does not hold the others
-            continue
-        if end is None or now - end > 6 * 60000:
-            return False
-    return True
 
 
 def _jsonl(path):
@@ -762,14 +642,17 @@ def check_backtest_trade(fid):
     # no time exit: every stored minute from the order to now, read in pieces (the check stopped at 36 hours and
     # called a trade that reached its target at 45 hours "not ended")
     start, now = int(f["orderAt"]), int(time.time() * 1000)
-    stored = minutes_of(f["coin"], start, now)
-    rows = Minutes(c for c in stored if c[0] >= start)
+    stored = market_candles.minutes_of(f["coin"], start, now)
+    rows = market_candles.Minutes(c for c in stored if c[0] >= start)
     rows.holes = getattr(stored, "holes", [])
     if not rows:
         return {"checked": False, "why": "no 1m candles"}
     got = (
         backtest_store.outcome_from_minutes(
-            f, rows, now, backtest_store.coin_tick(f["coin"], minutes_of, start)
+            f,
+            rows,
+            now,
+            backtest_store.coin_tick(f["coin"], market_candles.minutes_of, start),
         )
         or {}
     )
@@ -1247,76 +1130,6 @@ def delete_alert(body):
             raise HttpError(404, "not_found", "Unknown alert.")
         _write_alerts([a for a in items if a.get("id") != body["id"]])
     return {"ok": True}
-
-
-def long_candles(coin, tf, frm, to, now=None):
-    """Weekly and monthly candles (Kraken's API has no monthly ones). From the local Kraken history up to where it covers every
-    minute; after that, from daily candles of the candle store (Kraken's own, its last 720 days), which add up exactly to weeks
-    (Monday 00:00 UTC) and calendar months because days start at 00:00 UTC. The newest candle is the forming one."""
-    if coin not in candle_store.PAIRS:
-        raise HttpError(400, "bad_request", "Unknown coin.")
-    local = candles().local
-    if local is None or to < frm:
-        return {
-            "coin": coin,
-            "tf": tf,
-            "candles": [],
-            "forming": None,
-            "complete": False,
-            "gone": True,
-            "missing": False,
-        }
-    now = int(time.time() * 1000) if now is None else now
-    covered = local.covered_until(coin) or 0
-    # the candle that holds the end of coverage is not complete from the history: from its start, daily candles take over
-    cut = kraken_history.bucket_start(tf, covered) if covered else frm
-    rows = [r for r in local.rows(coin, tf, frm, to) if r[0] < cut]
-    days = []
-    if cut <= to and cut < now:
-        try:
-            # 2026-11-15: a market with no history yet (just listed or just added) asked for every day of a 1000 week window,
-            # over the most one answer may hold, and got no candle at all: the newest days it may hold are asked
-            day_end = min(to + 31 * 86400000, now)
-            got = candles().get(
-                coin,
-                "1d",
-                max(frm, cut, day_end - (candle_store.MAX_ROWS - 10) * 86400000),
-                day_end,
-                with_forming=True,
-            )
-            days = [list(r) for r in got["candles"]] + (
-                [list(got["forming"])] if got.get("forming") else []
-            )
-        except Exception:  # Kraken unreachable: the history alone
-            days = []
-    tail = {}
-    for d in days:
-        if d[0] < cut:
-            continue
-        b = kraken_history.bucket_start(tf, d[0])
-        if b not in tail:
-            tail[b] = [b, d[1], d[2], d[3], d[4], d[5] if len(d) > 5 else 0]
-        else:
-            t = tail[b]
-            t[2] = max(t[2], d[2])
-            t[3] = min(t[3], d[3])
-            t[4] = d[4]
-            t[5] += d[5] if len(d) > 5 else 0
-    rows += [tail[b] for b in sorted(tail) if frm <= b <= to]
-    forming = None
-    if rows and kraken_history.bucket_start(tf, now) == rows[-1][0]:
-        forming = rows.pop()  # the candle of now is still open
-    return {
-        "coin": coin,
-        "tf": tf,
-        "source": "kraken",
-        "approx": False,
-        "candles": rows,
-        "forming": forming,
-        "complete": True,
-        "gone": False,
-        "missing": False,
-    }
 
 
 def static_root():
@@ -1802,7 +1615,7 @@ def play_position(coin, p, market=False):
     holes = []  # 2026-10-31: the minutes the store has no candle for: never read as a quiet market
     while start < end:
         stop = min(end, start + 4900 * 60000)
-        got = candles().get(coin, "1m", start, stop, with_forming=False)
+        got = market_candles.candles().get(coin, "1m", start, stop, with_forming=False)
         rows += got.get("candles", []) if isinstance(got, dict) else got
         holes += got.get("holes", []) if isinstance(got, dict) else []
         res = position_result.play(rows, *args, market=market, holes=holes)
@@ -1810,13 +1623,6 @@ def play_position(coin, p, market=False):
             return res
         start = stop + 60000
     return position_result.play(rows, *args, market=market, holes=holes)
-
-
-def has_history():
-    """The Kraken history is there to read (asked without opening the candle store: a test server must hold no file)."""
-    return os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
-        kraken_history.default_db()
-    )
 
 
 def reviews_trades():
@@ -1837,7 +1643,7 @@ def _reviews_trades():
         for t in trades
         if t["source"] == "rules" and "result" not in t and not t.get("deletedAt")
     ]
-    if not todo or not has_history():
+    if not todo or not market_candles.has_history():
         return trades
     for t in todo:
         try:
@@ -1939,7 +1745,7 @@ def lock_trade(body):
                 "at": fr.get("at"),
                 "mins": fr.get("mins"),
             }
-    if result and result.get("exit") == "unknown" and has_history():
+    if result and result.get("exit") == "unknown" and market_candles.has_history():
         # 2026-10-31: a locked result is kept for good, so it is never worked out on minutes the history does not hold yet
         raise HttpError(
             409,
@@ -2072,10 +1878,12 @@ def background_work(retry=60.0, started=None):
             "the other server stopped: this one keeps the candles and the market map current now"
         )
     # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
-    candle_store.Warmer(candles()).start()
+    candle_store.Warmer(market_candles.candles()).start()
     # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
-    if candles().local is not None:
-        history_keeper.Keeper(candles().local, log=console_log.job("history")).start()
+    if market_candles.candles().local is not None:
+        history_keeper.Keeper(
+            market_candles.candles().local, log=console_log.job("history")
+        ).start()
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if shared.MAP.available():
         market_map.Refresher(shared.COCKPIT_DIR, log=console_log.job("map")).start()
@@ -2083,19 +1891,22 @@ def background_work(retry=60.0, started=None):
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
     # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.
-    if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
+    if (
+        market_candles.candles().local is not None
+        and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0"
+    ):
         shared.NOTIFIER = notify.Notifier(shared.REVIEWS_DIR)
         shared.DETECTOR = live_detect.Detector(
             shared.COCKPIT_DIR,
             shared.REVIEWS_DIR,
             log=console_log.job("detector"),
             settle=settle_live,
-            fresh=history_fresh,
-            progress=history_progress,
+            fresh=market_candles.history_fresh,
+            progress=market_candles.history_progress,
             keep=live_keep,
             after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
             paused=lambda: bool(load_settings().get("paused")),
-            ready=history_ready,
+            ready=market_candles.history_ready,
         )
         shared.DETECTOR.start()
         FastSettle(
@@ -2122,7 +1933,9 @@ def trade_story(trade):
         return None
     at = int(trade["entryTime"])
     try:
-        got = candles().get(trade["coin"], tf, at - 61 * ms, at, with_forming=False)
+        got = market_candles.candles().get(
+            trade["coin"], tf, at - 61 * ms, at, with_forming=False
+        )
     except Exception as e:  # noqa: BLE001 (no candles: Claude works from the chart alone)
         log.warning("no story before the entry of %s: %s", trade.get("id"), e)
         return None
@@ -2170,9 +1983,9 @@ def market_around(trade, at, end):
     # the 1H candles of the 30 days before the entry, for a level taken before the minutes read (reviews_eyes.level_names)
     try:
         if (
-            has_history()
+            market_candles.has_history()
         ):  # a test server has none: the minutes read alone say what was taken
-            got = candles().get(
+            got = market_candles.candles().get(
                 trade["coin"], "1h", at - 30 * 24 * 3600000, at, with_forming=False
             )
             out["older1h"] = got.get("candles", []) if isinstance(got, dict) else got
@@ -2190,26 +2003,20 @@ def trade_chart(trade):
     )
 
 
-def _store_candles(coin, tf, frm, to):
-    """The candle store's closed candles of a stretch, for reviews_eyes (a take put on its minute)."""
-    got = candles().get(coin, tf, frm, to, with_forming=False)
-    return got.get("candles", []) if isinstance(got, dict) else got
-
-
 def trade_surroundings(trade, see=None):
     """Everything around the trade for Claude (reviews_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
     after it, and the 5m, 15m and 1h candles before it."""
-    if not has_history():
+    if not market_candles.has_history():
         return (
             None  # a test server, or no history yet: Claude works from the chart alone
         )
     at = int(trade["entryTime"])
     reviews_eyes.CANDLES = (
-        _store_candles  # a take older than the minutes read, on its minute
+        market_candles._store_candles  # a take older than the minutes read, on its minute
     )
     get = lambda tf, frm, to: (  # noqa: E731
         lambda got: got.get("candles", []) if isinstance(got, dict) else got
-    )(candles().get(trade["coin"], tf, frm, to, with_forming=False))
+    )(market_candles.candles().get(trade["coin"], tf, frm, to, with_forming=False))
     try:
         end = min(at + 48 * 3600000, int(time.time() * 1000))
         m1 = get("1m", at - 30 * 3600000, end)
@@ -2285,7 +2092,7 @@ ENTRY_STATE = os.path.join(shared.COCKPIT_DIR, "tools", "entry-state.js")
 def entry_state(trade):
     """Every indicator on every timeframe at the trade's entry, from the history through cockpit/tools/entry-state.js;
     kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
-    if not has_history():
+    if not market_candles.has_history():
         return None
     # the version first: a state kept by an older engine is worked out again (v7: no RSI and no S/R channel), worked out to
     # when the order was set
@@ -2318,7 +2125,7 @@ def entry_state(trade):
     if state:
         # a sweep the entry read could time only by an older candle (the history it reads) is put on its minute from the
         # store (LINK: a weekly level swept on Fri 5 Jun at 18:11 was said at the week's open)
-        reviews_eyes.CANDLES = _store_candles
+        reviews_eyes.CANDLES = market_candles._store_candles
         for tf, f in state.items():
             span = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}.get(tf)
             for x in ((f or {}).get("liquidity") or {}).get("swept") or []:
@@ -2546,14 +2353,14 @@ def check_order(trade_id, changes):
     )
     order, start = int(changes["orderAt"]), int(t["entryTime"])
     got = (
-        candles().get(
+        market_candles.candles().get(
             t["coin"],
             "1m",
             min(order, start) - 60000,
             max(order, start) + 24 * 3600000,
             with_forming=False,
         )
-        if has_history()
+        if market_candles.has_history()
         else None
     )
     m1 = (got.get("candles", []) if isinstance(got, dict) else got) or []
@@ -3014,13 +2821,13 @@ def check_trade_lesson(trade, f):
     if not lesson or not backtest_store.lesson_position(lesson, f):
         return None
     frm = int(f.get("orderAt") or 0)
-    rows = minutes_of(f["coin"], frm, int(time.time() * 1000))
+    rows = market_candles.minutes_of(f["coin"], frm, int(time.time() * 1000))
     res = backtest_store.check_lesson(
         lesson,
         f,
         rows,
         int(time.time() * 1000),
-        backtest_store.coin_tick(f["coin"], minutes_of, frm),
+        backtest_store.coin_tick(f["coin"], market_candles.minutes_of, frm),
     )
     return (
         reviews_call(reviews_store.set_lesson_result, trade["id"], res) if res else None
@@ -3373,7 +3180,7 @@ OLD_PAGES = {
 }
 
 
-class AppHandler(BaseHTTPRequestHandler):
+class AppHandler(market_candles.MarketRoutes, BaseHTTPRequestHandler):
     # HTTP/1.1 keeps the connection open, so the page's 15 or so files do not each pay for a new one.
     # Every answer therefore carries a Content-Length (the event stream closes its connection on purpose).
     protocol_version = "HTTP/1.1"
@@ -4031,48 +3838,6 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         self._send_file(full)
 
-    def serve_map(self, parsed):
-        """The market map of one coin and timeframe: the events drawn in [from, to] and known by `at` (default now)."""
-        q = urllib.parse.parse_qs(parsed.query)
-        one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
-        try:
-            frm, to = int(one("from")), int(one("to"))
-            at = int(one("at")) if one("at") else None
-        except ValueError:
-            raise HttpError(
-                400, "bad_request", "from, to and at must be milliseconds."
-            ) from None
-        layers = [c for c in one("events").split(",") if c] or None
-        self._json(200, shared.MAP.query(one("coin"), one("tf"), frm, to, at, layers))
-
-    def serve_candles(self, parsed):
-        """Candles of one coin and timeframe with open time in [from, to] (ms), plus the forming one when the range reaches now.
-        Answer: {candles: [[t, o, h, l, c, v]], forming, complete, gone, missing}."""
-        q = urllib.parse.parse_qs(parsed.query)
-        one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
-        try:
-            frm, to = int(one("from")), int(one("to"))
-        except ValueError:
-            raise HttpError(
-                400, "bad_request", "from and to must be milliseconds."
-            ) from None
-        with_forming = one("forming") != "0"
-        allow_fetch = one("fetch") != "0"  # fetch=0: what is stored only, at once
-        if one("tf") in ("1w", "1M"):
-            self._json(200, long_candles(one("coin"), one("tf"), frm, to))
-            return
-        self._json(
-            200,
-            candles().get(
-                one("coin"),
-                one("tf"),
-                frm,
-                to,
-                with_forming=with_forming,
-                allow_fetch=allow_fetch,
-            ),
-        )
-
     def serve_screenshot(self, url_path):
         """Screenshots live in the journal folder, which can sit outside the app folder (tests use a temp one)."""
         name = os.path.basename(urllib.parse.unquote(url_path))
@@ -4267,18 +4032,6 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "removed": bool(result.get("removed", True))})
         else:
             self._json(502, result)
-
-    def proxy_kraken(self, parsed):
-        status, body, state = KRAKEN.request(parsed.query)
-        self._send(
-            status,
-            {
-                "Content-Type": "application/json",
-                "Cache-Control": "no-store",
-                "X-Cache": state,
-            },
-            body,
-        )
 
     def handle_journal_write(self):
         try:

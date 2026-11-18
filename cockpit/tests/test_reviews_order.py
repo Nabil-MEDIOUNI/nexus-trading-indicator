@@ -245,8 +245,11 @@ class Store(base.ServerCase):
             def get(self, *a, **k):
                 return {"candles": rows}
 
-        keep = server.has_history, server.candles
-        server.has_history, server.candles = (lambda: True), (lambda: Fake())
+        keep = server.market_candles.has_history, server.market_candles.candles
+        server.market_candles.has_history, server.market_candles.candles = (
+            (lambda: True),
+            (lambda: Fake()),
+        )
         try:
             self.assertEqual(
                 self.update(orderAt=at - 10 * MIN)[0], 200
@@ -263,7 +266,7 @@ class Store(base.ServerCase):
             self.assertEqual(status, 400)
             self.assertIn("before the position starts", got["error"])
         finally:
-            server.has_history, server.candles = keep
+            server.market_candles.has_history, server.market_candles.candles = keep
 
     def test_a_rules_setup_keeps_its_own_moment(self):
         rules = reviews_claude  # noqa: F841 (the store refuses before any reading)

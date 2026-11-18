@@ -219,7 +219,9 @@ class Heartbeat(unittest.TestCase):
     def test_the_hourly_line_says_the_history_and_the_detector(self):
         end = int(datetime(2026, 11, 6, 20, 35, tzinfo=timezone.utc).timestamp() * 1000)
         with (
-            mock.patch.object(server, "history_progress", return_value=end),
+            mock.patch.object(
+                server.market_candles, "history_progress", return_value=end
+            ),
             mock.patch.object(server.shared, "DETECTOR", object()),
             mock.patch.object(server, "load_settings", return_value={"paused": True}),
         ):
@@ -229,7 +231,9 @@ class Heartbeat(unittest.TestCase):
             )
             self.assertIn("(10 min behind)", server.heartbeat_line(end + 600000))
         with (
-            mock.patch.object(server, "history_progress", return_value=None),
+            mock.patch.object(
+                server.market_candles, "history_progress", return_value=None
+            ),
             mock.patch.object(server.shared, "DETECTOR", None),
         ):
             self.assertEqual(server.heartbeat_line(), "no history, detector off")

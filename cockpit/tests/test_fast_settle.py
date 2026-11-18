@@ -45,13 +45,13 @@ class FastClose(unittest.TestCase):
     def setUp(self):
         os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         self.path = os.path.join(server.shared.REVIEWS_DIR, "backtest-trades.json")
-        self.saved = (server.minutes_of, server.candles)
+        self.saved = (server.market_candles.minutes_of, server.market_candles.candles)
         backtest_store._TICKS["ETH"] = (
             0.01  # the coin's tick (task 2.10), never read from the few minutes here
         )
 
     def tearDown(self):
-        server.minutes_of, server.candles = self.saved
+        server.market_candles.minutes_of, server.market_candles.candles = self.saved
         backtest_store._TICKS.pop("ETH", None)
         if os.path.exists(self.path):
             os.remove(self.path)
@@ -67,19 +67,21 @@ class FastClose(unittest.TestCase):
                     raise RuntimeError("Kraken out of reach")
                 return {"candles": [r for r in rows if frm <= r[0] <= to]}
 
-        server.candles = lambda: Store()
+        server.market_candles.candles = lambda: Store()
 
     def test_a_wick_of_the_minute_still_forming_ends_the_trade_at_once(self):
         # the stored minutes reach 10 minutes after the order and never the target; Kraken's minute still forming touched it
         stored = [bar(T0 + i * M, 2380, 2350) for i in range(10)]
-        server.minutes_of = lambda coin, frm, to: [
+        server.market_candles.minutes_of = lambda coin, frm, to: [
             r for r in stored if frm <= r[0] <= to
         ]
         self.kraken([bar(T0 + 10 * M, 2360, 2307.5)])
         self.stores([trade()])
         now = T0 + 10 * M + 20000
         got = backtest_store.settle_live(
-            server.shared.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
+            server.shared.REVIEWS_DIR,
+            server.market_candles.tail_minutes({"ETH"}, now=now),
+            now=now,
         )
         self.assertEqual(got, ["live|ETH|N16|1|-1"])
         f = backtest_store.backtest_trades(server.shared.REVIEWS_DIR)[0]
@@ -91,7 +93,7 @@ class FastClose(unittest.TestCase):
 
     def test_without_kraken_the_stored_minutes_decide_as_before(self):
         stored = [bar(T0 + i * M, 2380, 2350) for i in range(10)]
-        server.minutes_of = lambda coin, frm, to: [
+        server.market_candles.minutes_of = lambda coin, frm, to: [
             r for r in stored if frm <= r[0] <= to
         ]
         self.kraken([], fail=True)
@@ -100,7 +102,7 @@ class FastClose(unittest.TestCase):
         self.assertEqual(
             backtest_store.settle_live(
                 server.shared.REVIEWS_DIR,
-                server.tail_minutes({"ETH"}, now=now),
+                server.market_candles.tail_minutes({"ETH"}, now=now),
                 now=now,
             ),
             [],
@@ -111,9 +113,9 @@ class FastClose(unittest.TestCase):
 
     def test_only_the_coins_asked_read_kraken(self):
         stored = [bar(T0, 2380, 2350)]
-        server.minutes_of = lambda coin, frm, to: stored
+        server.market_candles.minutes_of = lambda coin, frm, to: stored
         self.kraken([bar(T0 + M, 2360, 2300)])
-        rows = server.tail_minutes({"BTC"})("ETH", T0, T0 + 2 * M)
+        rows = server.market_candles.tail_minutes({"BTC"})("ETH", T0, T0 + 2 * M)
         self.assertEqual(rows, stored)
 
     def test_the_books_open_trades_only(self):
