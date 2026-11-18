@@ -89,6 +89,7 @@
 .wl-table thead th[aria-sort="descending"] button::after { content: " \2193"; }
 .wl-table .num { text-align: right; }
 .wl-table tbody tr { position: relative; height: 28px; }
+.wl-table tbody tr[data-coin] { cursor: pointer; } /* the whole row opens its coin (watchlist.js) */
 .wl-table tbody tr:not(.wl-sec):hover { background: var(--hover); }
 /* the selected row stays blue under the mouse too (2026-11-15: hover won, the row just clicked looked only hovered) */
 .wl-table tbody tr[aria-current="true"], .wl-table tbody tr[aria-current="true"]:not(.wl-sec):hover { background: #e3effd; }
@@ -99,7 +100,6 @@
 .wl-table tbody td.k { color: var(--ink3); }
 .wl-sec th { height: 26px; padding-top: 6px; color: var(--ink3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; border-bottom: 0; }
 .wl-coin { all: unset; cursor: pointer; font-weight: 600; color: var(--ink); }
-.wl-coin::after { content: ""; position: absolute; inset: 0; } /* the whole row answers the click */
 .wl-coin:focus-visible { outline: none; }
 /* the selected market: its blue row and a bar on its left, always the market on the chart (2026-11-15: the bar was the
    keyboard focus and stayed on the row last clicked); the keyboard's focus is a ring of its own */

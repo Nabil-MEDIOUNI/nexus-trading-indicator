@@ -96,8 +96,11 @@ const WatchList = (function () {
     const side = $("cvSide"); if (!side || side.dataset.wired) return; side.dataset.wired = "1";
     const sel = $("cvCoin"); if (sel) sel.addEventListener("change", () => strip()); // another coin on the chart: its strip
     side.addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.coin) { const c = b.dataset.coin; if (c !== current()) { $("cvCoin").value = c; $("cvCoin").dispatchEvent(new Event("change")); } paint(); const n = document.querySelector(`#wlTable .wl-coin[data-coin="${c}"]`); if (n) n.focus(); return; }
+      // the whole row opens its coin, as on TradingView (2026-11-18: only the name did, for a click the mouse did not make, a
+      // screen reader's or a test's, on the price, the change or the volume). The name's button stays the keyboard's way in
+      const b = e.target.closest("button"), tr = !b || b.dataset.coin ? e.target.closest("#wlTable tbody tr[data-coin]") : null;
+      if (tr) { const c = tr.dataset.coin; if (c !== current()) { $("cvCoin").value = c; $("cvCoin").dispatchEvent(new Event("change")); } paint(); const n = document.querySelector(`#wlTable .wl-coin[data-coin="${c}"]`); if (n) n.focus(); return; }
+      if (!b) return;
       if (b.dataset.sort) { const k = b.dataset.sort; if (st.sort === k) { if (st.dir > 0) st.dir = -1; else { st.sort = null; st.dir = 1; } } else { st.sort = k; st.dir = k === "coin" ? 1 : -1; } keep(); paint(); const h = document.querySelector(`#wlTable [data-sort="${k}"]`); if (h) h.focus(); return; }
       if (b.id === "wlFold") fold();
     });
