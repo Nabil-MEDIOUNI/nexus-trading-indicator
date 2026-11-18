@@ -15,7 +15,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-server.trade_story = lambda trade: None
+server.trade_picture.trade_story = lambda trade: None
 
 FAKE = r"""import sys, os, re
 prompt = sys.stdin.read()
@@ -76,7 +76,7 @@ class Follows(base.ServerCase):
         fake = os.path.join(self.fake_dir, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         self._play = server.play_position
         server.play_position = lambda coin, p, market=False: {
             "exit": "target",
@@ -91,7 +91,7 @@ class Follows(base.ServerCase):
 
     def tearDown(self):
         server.play_position = self._play
-        server.CLAUDE_CMD = "claude"
+        server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
     # ---- the page's actions

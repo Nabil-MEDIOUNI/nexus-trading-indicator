@@ -25,7 +25,6 @@ Environment:
 """
 
 import argparse
-import base64
 import datetime
 import gzip
 import json
@@ -76,6 +75,8 @@ import chart_drawings
 import price_alerts
 import tv_bridge
 import static_files
+import claude_runner
+import trade_picture
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -948,133 +949,6 @@ def sess_of(ms):
     return next((n for n, a, b in _SESS if a <= m < b), None)
 
 
-CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
-CLAUDE_MODEL = "claude-opus-5-5"  # Reviews' Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
-CLAUDE_EFFORT = (
-    "high"  # it observes and speaks with high effort (the trader, 2026-10-04)
-)
-
-
-# every call of Claude can be stopped. The page names its call (the X-Claude-Call header); a stop ends the process and
-# the request answers 409 "stopped", so nothing of the answer is kept.
-_claude_lock = threading.Lock()
-_claude_running = {}  # call id -> the Popen of Claude
-_claude_stopped = (
-    set()
-)  # call ids the trader stopped (a stop may come before the call starts)
-_claude_call = threading.local()  # the call id of the request this thread serves
-STOPPED = "Stopped. Claude's answer was not kept."
-
-
-def _kill_tree(p):
-    if p.poll() is not None:
-        return
-    if os.name == "nt":  # claude is an npm .cmd shim: the whole tree
-        subprocess.run(
-            ["taskkill", "/pid", str(p.pid), "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    else:
-        p.kill()
-
-
-def stop_claude(body):
-    """The trader's Stop: the named call ends, whether it runs now or is about to start."""
-    call = (body or {}).get("call") if isinstance(body, dict) else None
-    if not isinstance(call, str) or not call or len(call) > 64:
-        raise HttpError(400, "bad_request", "Send the call to stop.")
-    with _claude_lock:
-        if len(_claude_stopped) > 500:
-            _claude_stopped.clear()
-        _claude_stopped.add(call)
-        p = _claude_running.get(call)
-    if p is not None:
-        _kill_tree(p)
-    return {"stopped": p is not None}
-
-
-def ask_claude(prompt, look_in=None, effort=None):
-    """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
-    with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it: then HttpError 409 "stopped"."""
-    call = getattr(_claude_call, "id", None)
-    with _claude_lock:
-        if call and call in _claude_stopped:
-            _claude_stopped.discard(call)
-            raise HttpError(409, "stopped", STOPPED)
-    try:
-        p = subprocess.Popen(
-            (
-                [sys.executable, CLAUDE_CMD]
-                if CLAUDE_CMD.endswith(".py")
-                else [
-                    shutil.which(CLAUDE_CMD) or CLAUDE_CMD
-                ]  # on Windows claude is an npm .cmd shim: the full path
-            )
-            + [
-                "-p",
-                "--model",
-                CLAUDE_MODEL,
-                "--effort",
-                effort
-                or CLAUDE_EFFORT,  # the trader's side of the reviewer's talk at low effort (its words, not its judgement)
-                "--output-format",
-                "text",
-            ]
-            + (["--allowedTools", "Read"] if look_in else []),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            cwd=look_in or shared.REVIEWS_DIR,
-        )
-    except (OSError, subprocess.SubprocessError) as e:
-        raise HttpError(
-            502, "claude_unavailable", f"Claude could not be asked: {str(e)[:160]}"
-        ) from None
-    if call:
-        with _claude_lock:
-            _claude_running[call] = p
-            late = call in _claude_stopped  # the stop came while the process started
-        if late:
-            _kill_tree(p)
-    try:
-        out, err = p.communicate(prompt, timeout=300)
-    except subprocess.TimeoutExpired:
-        _kill_tree(p)
-        p.communicate()
-        raise HttpError(
-            502, "claude_unavailable", "Claude took longer than five minutes."
-        ) from None
-    except (
-        OSError
-    ) as e:  # the pipe broke: the process was stopped while it read the prompt
-        p.wait()
-        out, err = "", str(e)
-    finally:
-        if call:
-            with _claude_lock:
-                _claude_running.pop(call, None)
-    if call:
-        with _claude_lock:
-            stopped = call in _claude_stopped
-            _claude_stopped.discard(call)
-        if stopped:
-            raise HttpError(409, "stopped", STOPPED)
-    text = (out or "").strip()
-    if p.returncode != 0 or not text:
-        # the CLI says a usage limit or a login problem on its standard output, so that is said when the error stream is empty
-        why = (err or "").strip() or text
-        raise HttpError(
-            502,
-            "claude_unavailable",
-            f"Claude did not answer (exit {p.returncode}): {why[:160]}",
-        )
-    # no dash and no semicolon in anything the application shows, whichever prompt asked
-    return reviews_replies.plain_text(text)
-
-
 # ---- Reviews (): every trade the trader reviews, the rules' setups and the trader's own (server/reviews_store.py),
 # and the conversation with Claude about each one (server/reviews_claude.py builds what Claude reads).
 def reviews_call(fn, *args):
@@ -1101,9 +975,12 @@ def phrase(body):
         )
     trade = reviews_call(reviews_store.get, body.get("id"))
     prompt = reviews_claude.phrase_prompt(
-        trade, text, story_=trade_story(trade), **claude_picture(trade)
+        trade,
+        text,
+        story_=trade_picture.trade_story(trade),
+        **trade_picture.claude_picture(trade),
     )
-    return {"text": ask_claude(prompt)}
+    return {"text": claude_runner.ask_claude(prompt)}
 
 
 def play_position(coin, p, market=False):
@@ -1184,7 +1061,7 @@ def read_trade(body):
     trade = reviews_call(reviews_store.get, body.get("id"))
     positions = [_position(x) for x in (body.get("positions") or [])][:20]
     drawings = body.get("drawings") if isinstance(body.get("drawings"), list) else None
-    out, chart_now_ = [], trade_chart(trade)
+    out, chart_now_ = [], trade_picture.trade_chart(trade)
     for p in [
         {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
     ] + positions:
@@ -1196,7 +1073,7 @@ def read_trade(body):
         out.append(read)
     try:  # the line of moments and where the order filled, from one fetch of the candles and the map
         both = (
-            trade_surroundings(
+            trade_picture.trade_surroundings(
                 trade,
                 lambda *a: {
                     "moments": reviews_moments.moments(*a),
@@ -1429,222 +1306,6 @@ def background_work(retry=60.0, started=None):
         started()
 
 
-def trade_story(trade):
-    """What the price did before the entry (reviews_entry.story), from the 60 candles of the trade's timeframe closed before it."""
-    tf = str(trade.get("tf") or "15m").lower()
-    ms = candle_store.TF_MS.get(tf)
-    if not ms:
-        return None
-    at = int(trade["entryTime"])
-    try:
-        got = market_candles.candles().get(
-            trade["coin"], tf, at - 61 * ms, at, with_forming=False
-        )
-    except Exception as e:  # noqa: BLE001 (no candles: Claude works from the chart alone)
-        log.warning("no story before the entry of %s: %s", trade.get("id"), e)
-        return None
-    rows = got.get("candles", []) if isinstance(got, dict) else got
-    st = reviews_entry.story(trade, trade.get("entryChart"), rows)
-    if st is None:
-        log.warning(
-            "no story before the entry of %s: %d candles",
-            trade.get("id"),
-            len(rows or []),
-        )
-    return st
-
-
-# how far back the Review reads each timeframe of the map: the day before for the small ones, the weeks before for the
-# 4H, the months before for the day, and more than the previous week for the week
-MAP_BACK = {
-    "1m": 30 * 3600000,
-    "5m": 30 * 3600000,
-    "15m": 30 * 3600000,
-    "1h": 5 * 24 * 3600000,
-    "4h": 14 * 24 * 3600000,
-    "1d": 60 * 24 * 3600000,
-    "1w": 400 * 24 * 3600000,
-}
-
-
-def market_around(trade, at, end):
-    """The market map around a trade: the trade's timeframe, 15m, 1H, 4H, Daily and Weekly, each with its structure,
-    session levels, equal highs and lows, previous-period levels and FVGs, known by `end`; and the swing bias of every
-    timeframe as known at the entry (`state`). None when there is no map."""
-    if not shared.MAP.available():
-        return None
-    tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h", "4h", "1d", "1w"} & set(
-        market_map.TFS
-    )
-    asked = list(market_map.LAYERS + market_map.ASKED_ONLY)
-    out = {
-        k: shared.MAP.query(
-            trade["coin"], k, at - MAP_BACK[k], end, at=end, layers=asked
-        )
-        for k in tfs
-    }
-    out["state"] = shared.MAP.state(trade["coin"], at)
-    # the 1H candles of the 30 days before the entry, for a level taken before the minutes read (reviews_eyes.level_names)
-    try:
-        if (
-            market_candles.has_history()
-        ):  # a test server has none: the minutes read alone say what was taken
-            got = market_candles.candles().get(
-                trade["coin"], "1h", at - 30 * 24 * 3600000, at, with_forming=False
-            )
-            out["older1h"] = got.get("candles", []) if isinstance(got, dict) else got
-    except Exception as e:  # noqa: BLE001 (no candles: the minutes read alone say what was taken)
-        log.warning("no older candles for %s: %s", trade.get("id"), e)
-    return out
-
-
-def trade_chart(trade):
-    """The chart at the trade's entry as every reader takes it: the snapshot kept at Go with the trade's own position and
-    its FVG, liquidity and S/R lists worked out fresh from every timeframe at the entry; the snapshot as it is without a history."""
-    return reviews_entry.fresh_chart(
-        reviews_entry.with_trade_position(trade.get("entryChart"), trade),
-        entry_state(trade),
-    )
-
-
-def trade_surroundings(trade, see=None):
-    """Everything around the trade for Claude (reviews_eyes.surroundings): 1m candles from 30 hours before the entry to 2 days
-    after it, and the 5m, 15m and 1h candles before it."""
-    if not market_candles.has_history():
-        return (
-            None  # a test server, or no history yet: Claude works from the chart alone
-        )
-    at = int(trade["entryTime"])
-    reviews_eyes.CANDLES = (
-        market_candles._store_candles  # a take older than the minutes read, on its minute
-    )
-    get = lambda tf, frm, to: (  # noqa: E731
-        lambda got: got.get("candles", []) if isinstance(got, dict) else got
-    )(market_candles.candles().get(trade["coin"], tf, frm, to, with_forming=False))
-    try:
-        end = min(at + 48 * 3600000, int(time.time() * 1000))
-        m1 = get("1m", at - 30 * 3600000, end)
-        by = {
-            tf: get(tf, at - n * candle_store.TF_MS[tf], at)
-            for tf, n in (("5m", 60), ("15m", 60), ("1h", 48))
-        }
-    except Exception as e:  # noqa: BLE001 (no candles: Claude works from the chart alone)
-        log.warning("no surroundings for %s: %s", trade.get("id"), e)
-        return None
-    if len(m1) < 3:
-        return None
-    # the market map around the trade (what the chart is drawn from): structure, session levels taken, the EMA, on the
-    # trade's timeframe, 15m and 1H, as known by the end of the candles read
-    market = None
-    try:
-        market = market_around(trade, at, end)
-    except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
-        log.warning("no market map for %s: %s", trade.get("id"), e)
-    # see: another view of the same candles (reviews_moments.moments, the line of moments the page shows)
-    # the line of moments and the facts read the fresh chart, never the frozen snapshot
-    return (see or reviews_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
-
-
-def save_picture(trade_id, picture):
-    """The chart as the trader sees it, sent with the message as a PNG data address: kept as one file a trade (the newest),
-    for Claude to look at. Returns its file name."""
-    if not isinstance(picture, str) or not picture.startswith("data:image/png;base64,"):
-        raise HttpError(400, "bad_request", "The picture must be a PNG of the chart.")
-    try:
-        raw = base64.b64decode(picture.split(",", 1)[1], validate=True)
-    except (ValueError, TypeError):
-        raise HttpError(400, "bad_request", "The picture could not be read.") from None
-    if not raw.startswith(b"\x89PNG") or len(raw) > 6 * 1024 * 1024:
-        raise HttpError(
-            400, "bad_request", "The picture must be a PNG of at most 6 MB."
-        )
-    os.makedirs(shared.EYES_DIR, exist_ok=True)
-    name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
-    with open(os.path.join(shared.EYES_DIR, name), "wb") as f:
-        f.write(raw)
-    return name
-
-
-def picture_of(trade_id):
-    """The chart picture kept for a trade (the newest the talk sent), when there is one: its file name, for every prompt that
-    looks at the chart (the story, the verdict and the redo see it too)."""
-    name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
-    return name if os.path.exists(os.path.join(shared.EYES_DIR, name)) else None
-
-
-ENTRY_STATE = os.path.join(shared.COCKPIT_DIR, "tools", "entry-state.js")
-
-
-def entry_state(trade):
-    """Every indicator on every timeframe at the trade's entry, from the history through cockpit/tools/entry-state.js;
-    kept beside the trade's picture, read again when the entry moves. None without a history (a test server)."""
-    if not market_candles.has_history():
-        return None
-    # the version first: a state kept by an older engine is worked out again (v7: no RSI and no S/R channel), worked out to
-    # when the order was set
-    key = f"v7|{trade['coin']}|{reviews_clock.order_at(trade)}|{float(trade['entry']):.10g}"
-    path = os.path.join(
-        shared.EYES_DIR,
-        "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
-    )
-    got = shared.read_json_file(path, None)
-    if isinstance(got, dict) and got.get("key") == key:
-        return got.get("state")
-    try:
-        r = subprocess.run(
-            [
-                "node",
-                "--no-warnings",
-                ENTRY_STATE,
-                trade["coin"],
-                str(reviews_clock.order_at(trade)),
-                str(trade["entry"]),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        state = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
-    except (OSError, subprocess.SubprocessError, ValueError) as e:
-        log.warning("no entry state for %s: %s", trade.get("id"), e)
-        return None
-    if state:
-        # a sweep the entry read could time only by an older candle (the history it reads) is put on its minute from the
-        # store (LINK: a weekly level swept on Fri 5 Jun at 18:11 was said at the week's open)
-        reviews_eyes.CANDLES = market_candles._store_candles
-        for tf, f in state.items():
-            span = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}.get(tf)
-            for x in ((f or {}).get("liquidity") or {}).get("swept") or []:
-                if span and isinstance(x.get("sweptAt"), (int, float)):
-                    x["sweptAt"] = reviews_eyes._to_minute(
-                        trade["coin"],
-                        x["sweptAt"],
-                        span * 60000,
-                        x["price"],
-                        x.get("side") or "low",
-                    )
-        os.makedirs(shared.EYES_DIR, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"key": key, "state": state}, f)
-    return state
-
-
-def claude_picture(trade):
-    """What every question to Claude about a trade is given: the candles around it, the line of moments, what the two
-    agreed with the setups' scripts, the trader's other trades, and every indicator on every timeframe at the entry."""
-    return {
-        "state": entry_state(trade),
-        "around": trade_surroundings(trade),
-        "line": trade_surroundings(trade, reviews_moments.moments),
-        "ground": reviews_ground.ground(shared.REVIEWS_DIR),
-        "others": [
-            t
-            for t in reviews_store.load(shared.REVIEWS_DIR)
-            if t["id"] != trade["id"] and not t.get("deletedAt")
-        ],
-    }
-
-
 def suggest(body, what):
     """Claude suggests three names for a trade's setup, or three lines of why for its grade, from the trade, the
     entry read, what the price did before the entry, the conversation and the names in use."""
@@ -1663,12 +1324,16 @@ def suggest(body, what):
         }
     )
     text = reviews_claude.suggest_prompt(
-        trade, what, trade_story(trade), names, **claude_picture(trade)
+        trade,
+        what,
+        trade_picture.trade_story(trade),
+        names,
+        **trade_picture.claude_picture(trade),
     )
     # a list marker at the start goes ("1. ", "2) ", "- "), a line's own digits stay ("1H FVG reclaim", "121.27 swept")
     lines = [
         re.sub(r"^\s*(?:[-*]|\d+[.)])\s+", "", x).strip().strip("*").strip()
-        for x in ask_claude(text).splitlines()
+        for x in claude_runner.ask_claude(text).splitlines()
     ]
     return {"names" if what == "names" else "whys": [x for x in lines if x][:3]}
 
@@ -1700,18 +1365,22 @@ def ask_about_trade(body):
     if not any(m["from"] == "trader" for m in dialog):
         raise HttpError(400, "bad_request", "Write what you see first.")
     first = not any(m["from"] == "claude" for m in dialog)
-    name = save_picture(trade["id"], picture) if picture else picture_of(trade["id"])
-    reply = ask_claude(
+    name = (
+        trade_picture.save_picture(trade["id"], picture)
+        if picture
+        else trade_picture.picture_of(trade["id"])
+    )
+    reply = claude_runner.ask_claude(
         reviews_claude.prompt(
             trade,
             chart,
             first,
-            trade_story(trade),
+            trade_picture.trade_story(trade),
             picture=name,
-            candles=trade_surroundings(trade, reviews_eyes.candles_text)
+            candles=trade_picture.trade_surroundings(trade, reviews_eyes.candles_text)
             or "(no candles)",
             notes=reviews_flags.system_notes(shared.REVIEWS_DIR),
-            **claude_picture(trade),
+            **trade_picture.claude_picture(trade),
         ),
         look_in=shared.EYES_DIR if name else None,
     )
@@ -1779,9 +1448,9 @@ def check_flag(body):
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
     trade = reviews_call(reviews_store.get, flag["trade"])
-    line = trade_surroundings(trade, reviews_moments.moments)
+    line = trade_picture.trade_surroundings(trade, reviews_moments.moments)
     got = reviews_replies.parse_flag_check(
-        ask_claude(
+        claude_runner.ask_claude(
             reviews_claude.flag_check_prompt(
                 flag, trade, reviews_claude.moments_text(line)
             )
@@ -1899,15 +1568,20 @@ def ground_api(method, body, query):
 def tell_story(body):
     """What happened on a trade, told by Claude from the system's observations and the candles. Kept with the trade."""
     trade = reviews_call(reviews_store.get, (body or {}).get("id"))
-    candles_ = trade_surroundings(trade, reviews_eyes.candles_text) or "(no candles)"
-    picture = claude_picture(trade)
-    pic = picture_of(trade["id"])
+    candles_ = (
+        trade_picture.trade_surroundings(trade, reviews_eyes.candles_text)
+        or "(no candles)"
+    )
+    picture = trade_picture.claude_picture(trade)
+    pic = trade_picture.picture_of(trade["id"])
     text = reviews_claude.story_prompt(
-        trade, candles_, story_=trade_story(trade), picture=pic, **picture
+        trade, candles_, story_=trade_picture.trade_story(trade), picture=pic, **picture
     )
     at = int(trade["entryTime"])
     look = shared.EYES_DIR if pic else None
-    story = reviews_replies.parse_story(ask_claude(text, look_in=look), at)
+    story = reviews_replies.parse_story(
+        claude_runner.ask_claude(text, look_in=look), at
+    )
     # a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
     wrong = reviews_replies.check_story(story, trade, picture["line"])
     if wrong:
@@ -1915,7 +1589,9 @@ def tell_story(body):
             "story of %s: %d wrong lines, asking again", trade["id"], len(wrong)
         )
         story = reviews_replies.parse_story(
-            ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
+            claude_runner.ask_claude(
+                text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look
+            ),
             at,
         )
         bad = [x for x, _ in reviews_replies.check_story(story, trade, picture["line"])]
@@ -1928,22 +1604,32 @@ def redo_review(body, setup=None):
     What happened is checked against the outcome; what the system missed goes to the list the detection fixes are
     worked from. setup: {name, brief}, the trade's setup in the trader's words, when a whole setup is redone."""
     trade = reviews_call(reviews_store.get, (body or {}).get("id"))
-    candles_ = trade_surroundings(trade, reviews_eyes.candles_text) or "(no candles)"
-    picture = claude_picture(trade)
-    pic = picture_of(trade["id"])
+    candles_ = (
+        trade_picture.trade_surroundings(trade, reviews_eyes.candles_text)
+        or "(no candles)"
+    )
+    picture = trade_picture.claude_picture(trade)
+    pic = trade_picture.picture_of(trade["id"])
     text = reviews_claude.redo_prompt(
-        trade, candles_, story_=trade_story(trade), picture=pic, setup=setup, **picture
+        trade,
+        candles_,
+        story_=trade_picture.trade_story(trade),
+        picture=pic,
+        setup=setup,
+        **picture,
     )
     at = int(trade["entryTime"])
     look = shared.EYES_DIR if pic else None
-    redo = reviews_replies.parse_redo(ask_claude(text, look_in=look), at)
+    redo = reviews_replies.parse_redo(claude_runner.ask_claude(text, look_in=look), at)
     wrong = reviews_replies.check_story(redo["story"], trade, picture["line"])
     if wrong:
         log.warning(
             "redo of %s: %d wrong story lines, asking again", trade["id"], len(wrong)
         )
         redo = reviews_replies.parse_redo(
-            ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
+            claude_runner.ask_claude(
+                text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look
+            ),
             at,
         )
         bad = [
@@ -1970,7 +1656,7 @@ def propose_verdict(body):
             for q in t.get("tags") or []
         }
     )
-    pic = picture_of(trade["id"])
+    pic = trade_picture.picture_of(trade["id"])
     f = backtest_trade_of_review(trade["id"])
     system = None
     if f:  # a system trade's verdict asks its cause and its lesson
@@ -1984,16 +1670,16 @@ def propose_verdict(body):
     text = reviews_claude.verdict_prompt(
         trade,
         labels,
-        story_=trade_story(trade),
+        story_=trade_picture.trade_story(trade),
         picture=pic,
         system=system,
-        **claude_picture(trade),
+        **trade_picture.claude_picture(trade),
     )
     got = reviews_call(
         reviews_store.set_proposal,
         trade["id"],
         reviews_replies.parse_verdict(
-            ask_claude(text, look_in=shared.EYES_DIR if pic else None)
+            claude_runner.ask_claude(text, look_in=shared.EYES_DIR if pic else None)
         ),
     )
     lesson = (got.get("proposal") or {}).get("lesson")
@@ -2054,7 +1740,7 @@ def claude_talk(trade_id, backtest_trade):
     """The talk as the trader has it, both sides by Claude: the trader's side from the facts (reviews_claude.trader_turn_prompt),
     the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
     line = (
-        trade_surroundings(
+        trade_picture.trade_surroundings(
             reviews_call(reviews_store.get, trade_id), reviews_moments.moments
         )
         or []
@@ -2065,7 +1751,7 @@ def claude_talk(trade_id, backtest_trade):
         last = next((m for m in reversed(dialog) if m.get("from") == "claude"), None)
         if last and last.get("done"):
             break
-        said = ask_claude(
+        said = claude_runner.ask_claude(
             reviews_claude.trader_turn_prompt(trade, backtest_trade, dialog, line),
             effort="low",
         ).strip()
@@ -2331,10 +2017,14 @@ def draft_script(body):
             "Name the setup first: a script belongs to a setup's name.",
         )
     text = reviews_claude.script_prompt(
-        trade, story_=trade_story(trade), **claude_picture(trade)
+        trade,
+        story_=trade_picture.trade_story(trade),
+        **trade_picture.claude_picture(trade),
     )
     return {
-        "draft": reviews_replies.parse_script(ask_claude(text), int(trade["entryTime"]))
+        "draft": reviews_replies.parse_script(
+            claude_runner.ask_claude(text), int(trade["entryTime"])
+        )
     }
 
 
@@ -2461,7 +2151,9 @@ class AppHandler(
         self._dispatch(False, self._get)
 
     def do_POST(self):
-        _claude_call.id = (self.headers.get("X-Claude-Call") or "")[:64] or None
+        claude_runner._claude_call.id = (self.headers.get("X-Claude-Call") or "")[
+            :64
+        ] or None
         self._dispatch(True, self._post)
 
     def do_DELETE(self):
@@ -2972,7 +2664,7 @@ class AppHandler(
         elif parsed.path == "/api/reviews/phrase":
             self._json(200, phrase(self.read_json_body()))
         elif parsed.path == "/api/reviews/stop":
-            self._json(200, stop_claude(self.read_json_body()))
+            self._json(200, claude_runner.stop_claude(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/ask":
             self._json(200, {"trade": ask_about_trade(self.read_json_body())})
         elif parsed.path == "/api/tradingview/position":

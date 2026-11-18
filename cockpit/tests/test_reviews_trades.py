@@ -11,7 +11,7 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 server = base.server
 reviews_entry = server.reviews_entry
 reviews_replies = server.reviews_replies
-server.trade_story = lambda trade: (
+server.trade_picture.trade_story = lambda trade: (
     None
 )  # the candles are Kraken's (a store here would hold its file); see Story
 
@@ -394,7 +394,7 @@ class Conversation(base.ServerCase):
         fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         chart = {
             "swingPoints": [{"label": "HL", "price": 48.8, "time": "x"}],
             "fvgs": [],
@@ -405,7 +405,7 @@ class Conversation(base.ServerCase):
         )[1]["trade"]
 
     def tearDown(self):
-        server.CLAUDE_CMD = "claude"
+        server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
     def ask(self, **kw):
@@ -877,14 +877,14 @@ class Conversation(base.ServerCase):
             True,
             {"exit": "target", "R": 1.5, "at": line[2]["t"], "mins": 70},
         )
-        real = server.claude_picture
-        server.claude_picture = lambda trade: dict(real(trade), line=line)
+        real = server.trade_picture.claude_picture
+        server.trade_picture.claude_picture = lambda trade: dict(real(trade), line=line)
         try:
             status, body = self.api.call(
                 "POST", "/api/reviews/trades/story", {"id": self.trade["id"]}
             )
         finally:
-            server.claude_picture = real
+            server.trade_picture.claude_picture = real
         self.assertEqual(status, 200, body)
         self.assertEqual(
             [x["text"] for x in body["trade"]["story"]],
@@ -1384,7 +1384,7 @@ class MarketAround(unittest.TestCase):
         real = server.shared.MAP
         server.shared.MAP = Map()
         try:
-            got = server.market_around(
+            got = server.trade_picture.market_around(
                 {"coin": "SOL", "tf": "5m"}, 10**12, 10**12 + 3600000
             )
         finally:
@@ -2047,7 +2047,7 @@ class Redo(base.ServerCase):
         fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         self.t = self.api.call(
             "POST", "/api/reviews/trades", dict(MINE, entryTime=1791143700000)
         )[1]["trade"]
@@ -2334,7 +2334,7 @@ class LockPurgeNames(base.ServerCase):
 
     def tearDown(self):
         server.play_position = self._play
-        server.CLAUDE_CMD = "claude"
+        server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
     def test_lock_fixes_the_position_and_shows_how_it_did_unlock_frees_it(self):
@@ -2446,7 +2446,7 @@ class LockPurgeNames(base.ServerCase):
             f.write(
                 "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('121.27 swept')\nprint('4. extra')\n"
             )
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         got = self.api.call(
             "POST", "/api/reviews/trades/names", {"id": self.mine["id"]}
         )[1]
@@ -2531,7 +2531,7 @@ class Leads(base.ServerCase):
         fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(LEADS_FAKE)
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         self.t = self.api.call(
             "POST",
             "/api/reviews/trades",
@@ -2539,7 +2539,7 @@ class Leads(base.ServerCase):
         )[1]["trade"]
 
     def tearDown(self):
-        server.CLAUDE_CMD = "claude"
+        server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
     def ask(self, message):
@@ -2993,11 +2993,11 @@ class DrawnGapsOnly(unittest.TestCase):
 
 class FreshForEveryReader(unittest.TestCase):
     """The line of moments, the facts and the entry read take the chart at the entry with the trade's own
-    position and the fresh FVG, liquidity and S/R lists (server.trade_chart), never the snapshot kept at Go as it is."""
+    position and the fresh FVG, liquidity and S/R lists (server.trade_picture.trade_chart), never the snapshot kept at Go as it is."""
 
     def test_every_reader_gets_the_fresh_chart(self):
-        was = server.entry_state
-        server.entry_state = lambda t: EveryTimeframe.STATE
+        was = server.trade_picture.entry_state
+        server.trade_picture.entry_state = lambda t: EveryTimeframe.STATE
         try:
             trade = {
                 "id": "mine|1",
@@ -3019,24 +3019,26 @@ class FreshForEveryReader(unittest.TestCase):
                     ],
                 },
             }
-            got = server.trade_chart(trade)
+            got = server.trade_picture.trade_chart(trade)
             self.assertEqual([x["price"] for x in got["liquidityLevels"]], [123.5])
             # below 15m nothing goes into the lists, as the chart draws none of it
             five = dict(
                 EveryTimeframe.STATE["5m"],
                 liquidity={"above": {"price": 121.27, "since": 1}, "below": None},
             )
-            server.entry_state = lambda t: {"5m": five}
-            self.assertEqual(server.trade_chart(trade)["liquidityLevels"], [])
+            server.trade_picture.entry_state = lambda t: {"5m": five}
+            self.assertEqual(
+                server.trade_picture.trade_chart(trade)["liquidityLevels"], []
+            )
             self.assertEqual(got["drawings"][0]["points"][1]["price"], 121.2761)
             self.assertEqual(
                 trade["entryChart"]["liquidityLevels"][0]["price"], 121.67
             )  # the kept snapshot is not changed
         finally:
-            server.entry_state = was
+            server.trade_picture.entry_state = was
         # without a history the snapshot stays as it is (its position still the trade's own)
         self.assertEqual(
-            server.trade_chart(
+            server.trade_picture.trade_chart(
                 {
                     "id": "x",
                     "entry": 1,

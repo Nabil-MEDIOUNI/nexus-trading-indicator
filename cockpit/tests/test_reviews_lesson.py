@@ -192,8 +192,8 @@ class Reviewer(base.ServerCase):
         for f in os.listdir(base.server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
                 os.remove(os.path.join(base.server.shared.REVIEWS_DIR, f))
-        self.was = base.server.ask_claude
-        base.server.ask_claude = lambda text, look_in=None, **kw: VERDICT
+        self.was = base.server.claude_runner.ask_claude
+        base.server.claude_runner.ask_claude = lambda text, look_in=None, **kw: VERDICT
         # the test server holds no 1m history, and a lock is never worked out on missing minutes (2026-10-31, lock_trade
         # answers not_ready): these tests are about the review, so the lock's result is given, a forward loss at its stop
         self.was_play = base.server.play_position
@@ -205,7 +205,7 @@ class Reviewer(base.ServerCase):
         }
 
     def tearDown(self):
-        base.server.ask_claude = self.was
+        base.server.claude_runner.ask_claude = self.was
         base.server.play_position = self.was_play
         with base.server.market_candles._candles_lock:  # the review read the candle store: closed, so the next setUp can clear the folder
             if base.server.market_candles._candles["store"] is not None:
@@ -247,7 +247,7 @@ class Reviewer(base.ServerCase):
         self.api.call("POST", "/api/backtest/trades/take", {"id": won["id"]})
         (tid,) = base.server.pending_reviews()
         prompts = []
-        base.server.ask_claude = lambda text, look_in=None, **kw: (
+        base.server.claude_runner.ask_claude = lambda text, look_in=None, **kw: (
             prompts.append(text),
             VERDICT,
         )[1]
@@ -276,12 +276,12 @@ class Reviewer(base.ServerCase):
 
     def test_the_reviewer_reviews_as_the_trader_does_talk_fill_lesson_submit(self):
         # Go, the talk with the app's Claude (the trader's side from the facts), the fill, the lesson, submitted
-        base.server.ask_claude = self.was
+        base.server.claude_runner.ask_claude = self.was
         fake = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "e2e", "fake-claude.py"
         )
-        was_cmd = base.server.CLAUDE_CMD
-        base.server.CLAUDE_CMD = fake
+        was_cmd = base.server.claude_runner.CLAUDE_CMD
+        base.server.claude_runner.CLAUDE_CMD = fake
         try:
             lost = dict(
                 ONE,
@@ -342,7 +342,7 @@ class Reviewer(base.ServerCase):
                 any("killzone" in g["text"] for g in lines)
             )  # the drafted script
         finally:
-            base.server.CLAUDE_CMD = was_cmd
+            base.server.claude_runner.CLAUDE_CMD = was_cmd
 
     def test_one_position_raised_by_two_variants_gets_one_review_for_both(self):
         # the second reader: two reviews of one BTC position at 18:00 said two different causes

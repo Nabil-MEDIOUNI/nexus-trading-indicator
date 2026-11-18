@@ -53,7 +53,7 @@ class Flags(base.ServerCase):
         fake = os.path.join(self.fake_dir, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
-        server.CLAUDE_CMD = fake
+        server.claude_runner.CLAUDE_CMD = fake
         self.trade = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
         reviews_flags.add_system_notes(
             server.shared.REVIEWS_DIR,
@@ -75,7 +75,7 @@ class Flags(base.ServerCase):
         )
 
     def tearDown(self):
-        server.CLAUDE_CMD = "claude"
+        server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
     def flags(self):
