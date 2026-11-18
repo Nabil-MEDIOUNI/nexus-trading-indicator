@@ -9,6 +9,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 import reviews_claude
+import reviews_replies
 import reviews_eyes as E
 import reviews_clock
 import reviews_moments
@@ -160,7 +161,7 @@ class Reading(unittest.TestCase):
         )
 
     def test_claude_offers_the_order_moment_and_the_trade_head_carries_it(self):
-        got = reviews_claude.parse_reply(
+        got = reviews_replies.parse_reply(
             "Your fib runs to the 08:31 low.\nDO: order | 08:32 | after the 08:31 low",
             self.at,
         )
@@ -175,7 +176,7 @@ class Reading(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            reviews_claude.parse_reply("DO: order | soon | x", self.at)["actions"], []
+            reviews_replies.parse_reply("DO: order | soon | x", self.at)["actions"], []
         )  # no minute, no offer
         head = reviews_claude._head(
             dict(self.trade, orderAt=self.at - 10 * MIN, name="x")

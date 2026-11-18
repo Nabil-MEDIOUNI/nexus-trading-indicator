@@ -465,7 +465,7 @@ class AcrossTimeframes(unittest.TestCase):
         )
 
     def test_the_entry_read_gives_each_liquidity_level_its_time_side_and_sweep(self):
-        import reviews_claude
+        import reviews_entry
 
         state = {
             "4h": {
@@ -487,7 +487,7 @@ class AcrossTimeframes(unittest.TestCase):
                 }
             }
         }
-        got = reviews_claude.fresh_chart({"timeframe": "5m"}, state)["liquidityLevels"]
+        got = reviews_entry.fresh_chart({"timeframe": "5m"}, state)["liquidityLevels"]
         self.assertEqual(
             got,
             [

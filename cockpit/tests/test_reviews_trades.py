@@ -9,6 +9,8 @@ import urllib.parse
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
+reviews_entry = server.reviews_entry
+reviews_replies = server.reviews_replies
 server.trade_story = lambda trade: (
     None
 )  # the candles are Kraken's (a store here would hold its file); see Story
@@ -679,6 +681,7 @@ class Conversation(base.ServerCase):
 
     def test_the_script_goes_to_claude_in_its_order_and_claude_writes_into_it(self):
         import reviews_claude
+        import reviews_replies
 
         ground = [
             {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
@@ -714,7 +717,7 @@ class Conversation(base.ServerCase):
         self.assertIn("STILL COUNTS WHEN\n- Against the 4H when the 1H has turned", p)
         self.assertIn("DOES NOT COUNT WHEN\n- The sweep closes beyond the level", p)
         at = 1791099300000
-        got = reviews_claude.parse_reply(
+        got = reviews_replies.parse_reply(
             "Words.\nDO: rule | A must step\nDO: nice | A nice step\nDO: valid | Still counts\nDO: invalid | Does not count\n"
             "CHECK: yes | Entry at the 0.5 of the 5m leg | 09:25\nCHECK: no | Another | \n",
             at,
@@ -911,7 +914,7 @@ class Conversation(base.ServerCase):
 
 class EntryRead(unittest.TestCase):
     def test_the_stop_and_the_target_against_the_chart_at_the_entry(self):
-        import reviews_claude
+        import reviews_entry
 
         trade = {"entry": 50.0, "stop": 49.0, "target": 53.0, "side": 1}
         chart = {
@@ -926,7 +929,7 @@ class EntryRead(unittest.TestCase):
             "fvgs": [{"name": "FVG (1H)", "top": 51.2, "bottom": 50.8}],
             "liquidityLevels": [{"price": 48.5, "closedThrough": False}],
         }
-        r = reviews_claude.entry_read(trade, chart)
+        r = reviews_entry.entry_read(trade, chart)
         self.assertEqual(r["reward"], 3.0)
         self.assertEqual(r["stopDistancePct"], 2.0)
         self.assertEqual(
@@ -1081,7 +1084,7 @@ class Result(unittest.TestCase):
         )
 
     def test_the_read_names_the_traders_drawings(self):
-        import reviews_claude
+        import reviews_entry
 
         drawings = [
             {
@@ -1092,7 +1095,7 @@ class Result(unittest.TestCase):
             {"tool": "rect", "points": [{"price": 10.2}, {"price": 9.9}]},
             {"tool": "horzray", "points": [{"price": 9.4}], "text": "Asia low"},
         ]
-        r = reviews_claude.entry_read(
+        r = reviews_entry.entry_read(
             {"entry": 10.0, "stop": 9.5, "target": 11.0, "side": 1},
             {"fvgs": []},
             drawings,
@@ -1114,6 +1117,7 @@ class Story(unittest.TestCase):
         self,
     ):
         import reviews_claude
+        import reviews_entry
 
         m = 60000
         rows = [
@@ -1147,7 +1151,7 @@ class Story(unittest.TestCase):
             "side": 1,
             "entryTime": 3 * m,
         }
-        st = reviews_claude.story(trade, chart, rows)
+        st = reviews_entry.story(trade, chart, rows)
         self.assertEqual(st["candlesRead"], 3)
         lv = st["atTheLevels"][0]
         self.assertEqual(
@@ -1182,7 +1186,7 @@ class Story(unittest.TestCase):
     def test_the_facts_in_plain_lines_and_what_the_trader_sees_differently(self):
         # 2026-10-05: "helping me and the system understand each other": the system says what it understood, the trader marks
         # a line they see differently, Claude is told
-        import reviews_claude
+        import reviews_entry
 
         m = 60000
         rows = [
@@ -1218,12 +1222,12 @@ class Story(unittest.TestCase):
             "side": 1,
             "entryTime": 3 * m,
         }
-        st = reviews_claude.story(trade, chart, rows)
+        st = reviews_entry.story(trade, chart, rows)
         kinds = {x["level"]: x["lastKind"] for x in st["atTheLevels"]}
         self.assertEqual(
             (kinds["Asia low"], kinds["your Demand Zone top"]), ("sweep", "touch")
         )  # a touch is not a sweep
-        fs = reviews_claude.facts(reviews_claude.entry_read(trade, chart), st)
+        fs = reviews_entry.facts(reviews_entry.entry_read(trade, chart), st)
         by = {f["key"].split(":")[0]: f["text"] for f in fs}
         self.assertEqual(
             [f["key"].split(":")[0] for f in fs],
@@ -1241,8 +1245,8 @@ class Story(unittest.TestCase):
         self.assertEqual(
             [
                 f["key"]
-                for f in reviews_claude.facts(
-                    reviews_claude.entry_read(trade, chart), None
+                for f in reviews_entry.facts(
+                    reviews_entry.entry_read(trade, chart), None
                 )
             ],
             ["entry", "stop", "target"],
@@ -1290,7 +1294,7 @@ class Outcome(unittest.TestCase):
         ]
 
     def said(self, lines):
-        return self.C.parse_story(
+        return reviews_replies.parse_story(
             "\n".join(f"STORY: {c} | {t}" for c, t in lines), self.trade["entryTime"]
         )
 
@@ -1326,7 +1330,7 @@ class Outcome(unittest.TestCase):
                 ("10:30", "Price is -0.9R under water for a minute."),
             ]
         )
-        wrong = self.C.check_story(story, self.trade, self.line)
+        wrong = reviews_replies.check_story(story, self.trade, self.line)
         self.assertEqual(
             [(x["clock"], why) for x, why in wrong],
             [
@@ -1348,7 +1352,10 @@ class Outcome(unittest.TestCase):
             ]
         )
         self.assertEqual(
-            [(x["clock"], why) for x, why in self.C.check_story(story, stopped, line)],
+            [
+                (x["clock"], why)
+                for x, why in reviews_replies.check_story(story, stopped, line)
+            ],
             [("11:00", "the target was never reached")],
         )
 
@@ -1470,10 +1477,10 @@ class Voice(unittest.TestCase):
         self.assertIn("along this line", with_line)
 
     def test_claudes_words_and_what_it_offers_to_do_are_told_apart(self):
-        import reviews_claude
+        import reviews_replies
 
         at = 1791099300000  # Sun 4 Oct 2026 09:35 Berlin
-        got = reviews_claude.parse_reply(
+        got = reviews_replies.parse_reply(
             "Yes, London tapped the Asia high and turned.\n\nDO: show | the Asia high | 121.27 | 05:40\nDO: goto | 9:25 | the tap\n**DO: remember | A tap to the tick counts as a sweep**\nDO: try | 121.3 |  | stop above the Asia high\nDO: name | x\nDO: show | no price here |  | \nCHECK: unsure | Stop beyond the sweep\nREPLY: A tag is enough; It needs a wick through\nQuick answers: clean tap; tight stop",
             at,
         )
@@ -1512,7 +1519,7 @@ class Voice(unittest.TestCase):
             got["checks"], [{"ok": "unsure", "rule": "Stop beyond the sweep"}]
         )
         self.assertEqual(
-            reviews_claude.parse_reply("Just words.", at),
+            reviews_replies.parse_reply("Just words.", at),
             {
                 "text": "Just words.",
                 "quick": [],
@@ -1797,7 +1804,7 @@ class Memory(unittest.TestCase):
         # (the trader, 2026-10-12, on Claude's offer "Draw the leg: the leg for the fib": "claude should use the Fib tool
         # we have ... make sure claude/system are aware of all the tools and indicators we have")
         at = 1791099300000
-        got = self.C.parse_reply(
+        got = reviews_replies.parse_reply(
             "Read it from the fib.\nDO: fib | the fib of the leg | 09:09 | 121.85 | 09:20 | 121.35\nDO: fib | no prices | 09:09 | x | 09:20 |\n",
             at,
         )
@@ -1858,10 +1865,10 @@ class Memory(unittest.TestCase):
             ),
         )
         # a fib Claude drew is Claude's, never the trader's
-        mine = self.C.drawing_levels(
+        mine = reviews_entry.drawing_levels(
             [{"tool": "fib", "points": [{"price": 2.0}, {"price": 1.0}]}]
         )
-        its = self.C.drawing_levels(
+        its = reviews_entry.drawing_levels(
             [
                 {
                     "tool": "fib",
@@ -1875,7 +1882,7 @@ class Memory(unittest.TestCase):
 
     def test_claudes_lists_and_drawings_are_told_apart_from_its_words(self):
         at = 1791099300000
-        got = self.C.parse_reply(
+        got = reviews_replies.parse_reply(
             "Agreed.\nSETTLED: must | The level is taken in London\nSETTLED: nice | The 1m lines up\nSETTLED: valid | Against the 4H\n"
             "SETTLED: invalid | London closes before the fill\nSETTLED: maybe | no\nOPEN: the target\nOPEN: \nDONE: \n"
             "DO: box | the leg's 0.5 zone | 121.12 | 121.08 | 09:25 | 09:35\nDO: leg | the change of character leg | 09:25 | 121.27 | 09:30 | 120.94\nDO: box | no prices | x | y | 09:25 |\n",
@@ -1911,9 +1918,9 @@ class Memory(unittest.TestCase):
         )
         self.assertEqual(len(got["actions"]), 2)
         self.assertEqual(
-            self.C.parse_reply("All there.\nDONE: I have what the script needs.", at)[
-                "done"
-            ],
+            reviews_replies.parse_reply(
+                "All there.\nDONE: I have what the script needs.", at
+            )["done"],
             "I have what the script needs.",
         )
 
@@ -2786,6 +2793,7 @@ class FrozenSnapshot(unittest.TestCase):
 
     def test_the_position_in_the_snapshot_is_the_trades_own(self):
         import reviews_claude
+        import reviews_entry
 
         chart = {
             "drawings": [
@@ -2802,7 +2810,7 @@ class FrozenSnapshot(unittest.TestCase):
             ]
         }
         trade = {"entry": 121.1112, "stop": 121.2761, "target": 120.8641}
-        got = reviews_claude.with_trade_position(chart, trade)
+        got = reviews_entry.with_trade_position(chart, trade)
         self.assertEqual(
             [x["price"] for x in got["drawings"][1]["points"]],
             [121.1112, 121.2761, 120.8641, 121.1112],
@@ -2847,7 +2855,7 @@ class FrozenSnapshot(unittest.TestCase):
         self.assertIn("121.67", reviews_claude.prompt(t, None, True, None))
         same = {"levels": []}
         self.assertIs(
-            reviews_claude.with_trade_position(same, trade), same
+            reviews_entry.with_trade_position(same, trade), same
         )  # no drawings: the snapshot as it is
 
 
@@ -2918,10 +2926,10 @@ class DrawnGapsOnly(unittest.TestCase):
     }
 
     def test_the_entry_reads_gaps_win_over_the_maps(self):
-        import reviews_claude
+        import reviews_entry
         import reviews_eyes
 
-        chart = reviews_claude.fresh_chart(
+        chart = reviews_entry.fresh_chart(
             {"levels": []},
             {"1d": {"fvg": {"inside": None, "above": None, "below": None}}},
         )
@@ -2941,11 +2949,11 @@ class DrawnGapsOnly(unittest.TestCase):
     ):
         # SOL 5 Oct: "the chart drew a forming bullish 1H FVG below the entry, where the target sat, but the chart at the
         # entry and the 1H reading list none there": the fresh chart dropped it with the snapshot's gaps
-        import reviews_claude
+        import reviews_entry
         import reviews_eyes
 
         forming = {"name": "FVG (1H)", "top": 121.35, "bottom": 120.52, "forming": True}
-        chart = reviews_claude.fresh_chart(
+        chart = reviews_entry.fresh_chart(
             {
                 "levels": [],
                 "fvgs": [forming, dict(forming, top=99.0, bottom=98.0, forming=False)],
@@ -3078,9 +3086,9 @@ class PlainText(unittest.TestCase):
     before anything is parsed or kept."""
 
     def test_dashes_and_semicolons_go_numbers_and_words_stay(self):
-        import reviews_claude
+        import reviews_replies
 
-        got = reviews_claude.plain_text(
+        got = reviews_replies.plain_text(
             "Price swept \u2014 then turned; the 1H held - fine \u2013 really.\n"
             "Target -0.236 and a pre-entry note; done\n"
             "- a list line; with two parts\n"
@@ -3097,6 +3105,6 @@ class PlainText(unittest.TestCase):
                 "Quick answers: one; two",
             ],
         )
-        r = reviews_claude.parse_reply(got, 1791099300000)
+        r = reviews_replies.parse_reply(got, 1791099300000)
         self.assertEqual(r["replies"], ["Yes", "No"])
         self.assertNotRegex(r["text"], "[;\u2013\u2014]")

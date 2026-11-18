@@ -10,6 +10,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 reviews_claude = base.server.reviews_claude
+reviews_replies = base.server.reviews_replies
 reviews_store = base.server.reviews_store
 reviews_reviewer = base.server.reviews_reviewer
 
@@ -65,7 +66,7 @@ class Lesson(unittest.TestCase):
                 [],
             ),
         )
-        got = reviews_claude.parse_verdict(
+        got = reviews_replies.parse_verdict(
             "RIGHT: took the sweep\nGRADE: A | fine\nCAUSE: stop | the stop sat inside the London high's wick at 09:40\n"
             "LESSON: same | 101.6 | same | past the wick of the high\nCONFIDENCE: medium | a second wick above"
         )
@@ -84,8 +85,8 @@ class Lesson(unittest.TestCase):
         )
 
     def test_an_unknown_cause_is_no_lesson_and_variance_moves_nothing(self):
-        self.assertIsNone(reviews_claude.parse_lesson("CAUSE: bad luck | x"))
-        got = reviews_claude.parse_lesson(
+        self.assertIsNone(reviews_replies.parse_lesson("CAUSE: bad luck | x"))
+        got = reviews_replies.parse_lesson(
             "CAUSE: variance | the rules held\nLESSON: 1 | 2 | 3 | no"
         )
         self.assertEqual((got["entry"], got["stop"], got["target"]), (None, None, None))

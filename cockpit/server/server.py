@@ -50,6 +50,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import candle_store
 import kraken_history
 import reviews_claude
+import reviews_entry
+import reviews_replies
 import reviews_eyes
 import reviews_clock
 import reviews_moments
@@ -297,7 +299,7 @@ def set_settings(body):
                 raise HttpError(400, "bad_request", "Retired: a list of setup names.")
             cur["retired"] = sorted(
                 {
-                    reviews_claude.plain_text(reviews_store._text(x, 120)).strip()
+                    reviews_replies.plain_text(reviews_store._text(x, 120)).strip()
                     for x in s
                 }
                 - {""}
@@ -1208,7 +1210,7 @@ def set_alert(body):
         raise HttpError(400, "bad_request", "Unknown coin.")
     if not _is_number(price) or not price > 0:
         raise HttpError(400, "bad_request", "An alert needs a price above zero.")
-    name = reviews_claude.plain_text(
+    name = reviews_replies.plain_text(
         reviews_store._text(body.get("name") or "", 60)
     ).strip()
     with _alerts_lock:
@@ -1774,7 +1776,7 @@ def ask_claude(prompt, look_in=None, effort=None):
             f"Claude did not answer (exit {p.returncode}): {why[:160]}",
         )
     # no dash and no semicolon in anything the application shows, whichever prompt asked
-    return reviews_claude.plain_text(text)
+    return reviews_replies.plain_text(text)
 
 
 def reviews_call(fn, *args):
@@ -1895,7 +1897,7 @@ def read_trade(body):
     for p in [
         {k: trade[k] for k in ("side", "entryTime", "entry", "stop", "target")}
     ] + positions:
-        read = reviews_claude.entry_read(p, chart_now_, drawings)
+        read = reviews_entry.entry_read(p, chart_now_, drawings)
         # the setup itself is in at its entry moment; a position the trader drew waits for its price
         read["result"] = play_position(
             trade["coin"], p, market=not out and trade["source"] == "rules"
@@ -2136,7 +2138,7 @@ def background_work(retry=60.0, started=None):
 
 
 def trade_story(trade):
-    """What the price did before the entry (reviews_claude.story), from the 60 candles of the trade's timeframe closed before it."""
+    """What the price did before the entry (reviews_entry.story), from the 60 candles of the trade's timeframe closed before it."""
     tf = str(trade.get("tf") or "15m").lower()
     ms = candle_store.TF_MS.get(tf)
     if not ms:
@@ -2148,7 +2150,7 @@ def trade_story(trade):
         log.warning("no story before the entry of %s: %s", trade.get("id"), e)
         return None
     rows = got.get("candles", []) if isinstance(got, dict) else got
-    st = reviews_claude.story(trade, trade.get("entryChart"), rows)
+    st = reviews_entry.story(trade, trade.get("entryChart"), rows)
     if st is None:
         log.warning(
             "no story before the entry of %s: %d candles",
@@ -2203,8 +2205,8 @@ def market_around(trade, at, end):
 def trade_chart(trade):
     """The chart at the trade's entry as every reader takes it: the snapshot kept at Go with the trade's own position and
     its FVG, liquidity and S/R lists worked out fresh from every timeframe at the entry; the snapshot as it is without a history."""
-    return reviews_claude.fresh_chart(
-        reviews_claude.with_trade_position(trade.get("entryChart"), trade),
+    return reviews_entry.fresh_chart(
+        reviews_entry.with_trade_position(trade.get("entryChart"), trade),
         entry_state(trade),
     )
 
@@ -2447,7 +2449,7 @@ def ask_about_trade(body):
         ),
         look_in=EYES_DIR if name else None,
     )
-    got = reviews_claude.parse_reply(reply, int(trade["entryTime"]))
+    got = reviews_replies.parse_reply(reply, int(trade["entryTime"]))
     # the trader's Finish finishes the talk even when Claude forgets its DONE line
     finish = bool(body.get("finish")) or (message or "").strip().lower().startswith(
         "finish the talk now"
@@ -2510,7 +2512,7 @@ def check_flag(body):
         raise HttpError(404, "not_found", "No such flag.")
     trade = reviews_call(reviews_store.get, flag["trade"])
     line = trade_surroundings(trade, reviews_moments.moments)
-    got = reviews_claude.parse_flag_check(
+    got = reviews_replies.parse_flag_check(
         ask_claude(
             reviews_claude.flag_check_prompt(
                 flag, trade, reviews_claude.moments_text(line)
@@ -2637,18 +2639,18 @@ def tell_story(body):
     )
     at = int(trade["entryTime"])
     look = EYES_DIR if pic else None
-    story = reviews_claude.parse_story(ask_claude(text, look_in=look), at)
+    story = reviews_replies.parse_story(ask_claude(text, look_in=look), at)
     # a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
-    wrong = reviews_claude.check_story(story, trade, picture["line"])
+    wrong = reviews_replies.check_story(story, trade, picture["line"])
     if wrong:
         log.warning(
             "story of %s: %d wrong lines, asking again", trade["id"], len(wrong)
         )
-        story = reviews_claude.parse_story(
+        story = reviews_replies.parse_story(
             ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
             at,
         )
-        bad = [x for x, _ in reviews_claude.check_story(story, trade, picture["line"])]
+        bad = [x for x, _ in reviews_replies.check_story(story, trade, picture["line"])]
         story = [x for x in story if x not in bad]
     return {"trade": reviews_call(reviews_store.set_story, trade["id"], story)}
 
@@ -2666,19 +2668,19 @@ def redo_review(body, setup=None):
     )
     at = int(trade["entryTime"])
     look = EYES_DIR if pic else None
-    redo = reviews_claude.parse_redo(ask_claude(text, look_in=look), at)
-    wrong = reviews_claude.check_story(redo["story"], trade, picture["line"])
+    redo = reviews_replies.parse_redo(ask_claude(text, look_in=look), at)
+    wrong = reviews_replies.check_story(redo["story"], trade, picture["line"])
     if wrong:
         log.warning(
             "redo of %s: %d wrong story lines, asking again", trade["id"], len(wrong)
         )
-        redo = reviews_claude.parse_redo(
+        redo = reviews_replies.parse_redo(
             ask_claude(text + "\n\n" + reviews_claude.wrong_text(wrong), look_in=look),
             at,
         )
         bad = [
             x
-            for x, _ in reviews_claude.check_story(
+            for x, _ in reviews_replies.check_story(
                 redo["story"], trade, picture["line"]
             )
         ]
@@ -2722,7 +2724,7 @@ def propose_verdict(body):
     got = reviews_call(
         reviews_store.set_proposal,
         trade["id"],
-        reviews_claude.parse_verdict(
+        reviews_replies.parse_verdict(
             ask_claude(text, look_in=EYES_DIR if pic else None)
         ),
     )
@@ -2796,7 +2798,7 @@ def claude_talk(trade_id, backtest_trade):
             reviews_claude.trader_turn_prompt(trade, backtest_trade, dialog, line),
             effort="low",
         ).strip()
-        words = reviews_claude.plain_text(said.strip().strip('"').strip())
+        words = reviews_replies.plain_text(said.strip().strip('"').strip())
         finish = (
             turn == TALK_TURNS - 1 or words.upper().startswith("FINISH") or not words
         )
@@ -3060,7 +3062,7 @@ def draft_script(body):
         trade, story_=trade_story(trade), **claude_picture(trade)
     )
     return {
-        "draft": reviews_claude.parse_script(ask_claude(text), int(trade["entryTime"]))
+        "draft": reviews_replies.parse_script(ask_claude(text), int(trade["entryTime"]))
     }
 
 

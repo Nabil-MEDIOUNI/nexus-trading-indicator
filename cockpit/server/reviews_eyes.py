@@ -160,7 +160,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     rows: the 1m candles before the entry; a high or a low price traded through after it existed and before the entry
     gets takenAt, the minute of the first candle beyond it (the Nexus rule, "Until Mitigated": a high is taken by a high above
     it, a low by a low under it). The chart ends such a session level there: a taken level is in no target's way."""
-    import reviews_claude  # the chart's own levels and the trader's drawings (named there)
+    import reviews_entry  # the chart's own levels and the trader's drawings (named there)
 
     periods, labels = (
         map_periods(market, at) if market and at is not None else ([], set())
@@ -189,7 +189,7 @@ def level_names(chart, boxes, today=None, market=None, at=None, rows=None):
     pairs = (
         done + running
     )  # a finished session's level before the one still being made: "the Asia high", then "London's so far"
-    for p, n in reviews_claude.named_levels(chart or {}):
+    for p, n in reviews_entry.named_levels(chart or {}):
         pairs.append((p, LONG.get(n, n)))
     pairs += [(p, n) for p, n, _ in periods]
     since = _since(chart or {}, boxes or []) + periods
