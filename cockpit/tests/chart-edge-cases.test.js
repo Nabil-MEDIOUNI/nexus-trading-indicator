@@ -110,7 +110,7 @@ test("fewer candles than a pivot length (10): no swing is confirmed, the table s
   for (const n of [3, 5, 9, 10, 11, 20]) {
     const out = holds(`${n} candles`, "15m", walk(n, "15m"));
     assert.ok(out.overlay, `${n}: an overlay from three candles`);
-    if (n < 11) assert.deepStrictEqual(out.overlay.swings.labels, [], `${n}: a pivot of 10 needs 10 candles on each side`);
+    if (n < 21) assert.deepStrictEqual(out.overlay.swings.labels, [], `${n}: a pivot of 10 needs 10 candles on each side`);
     if (n < 21) assert.strictEqual(out.table.swingBias == null || out.table.swingBias === 0, true, `${n}: no swing bias without a confirmed swing`);
   }
 });
@@ -199,6 +199,5 @@ test("two coins far apart in price: each coin's layers hold only its own prices"
   const a = walk(800, "15m", { p0: 60000, seed: 3 }), b = walk(800, "15m", { p0: 0.00002, seed: 4 });
   const la = holds("coin A", "15m", a, { h1: up(a, "1h"), h4: up(a, "4h"), d: up(a, "1d") });
   const lb = holds("coin B", "15m", b, { h1: up(b, "1h"), h4: up(b, "4h"), d: up(b, "1d") });
-  assert.notDeepStrictEqual(la.table, undefined);
-  assert.notDeepStrictEqual(lb.table, undefined);
+  for (const [name, l] of [["coin A", la], ["coin B", lb]]) for (const k of ["internal", "swingBias", "ema"]) assert.ok(l.table && k in l.table, `${name}: the table has ${k}`);
 });

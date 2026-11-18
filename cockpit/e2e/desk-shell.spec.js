@@ -329,6 +329,10 @@ test.describe("the desk", () => {
       expect(await railW(page), `collapsed at ${w}`).toBeLessThan(80);
       await expect(page.locator("#railFold"), `${w}`).toBeVisible(); // the fold button at every width
     }
+    // a phone keeps its bar with its words in the default state too (the icons class is set, phones ignore it)
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.locator("#railLive > span")).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator("#railFold").click();
     for (const w of railWidths) {
       await page.setViewportSize({ width: w, height: 800 });
@@ -338,6 +342,7 @@ test.describe("the desk", () => {
     // a phone keeps its own bar at the bottom with its words, whatever the state
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.locator("#railLive")).toHaveText("Live");
+    await expect(page.locator("#railLive > span")).toBeVisible();
     await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => railW(page)).toBeGreaterThanOrEqual(200);

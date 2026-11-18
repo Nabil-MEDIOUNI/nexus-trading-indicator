@@ -661,7 +661,7 @@
       const b = state.bars; if (!b.length) { if (state.ready === `${state.coin}|${state.tf}`) state.full = state.ready; return; } // no candles: nothing more to draw
       const seq = state.seq, got = await fetchContext(state.coin, state.tf, b[0].time, false, state.live === false ? state.end : undefined);
       if (seq !== state.seq) return;
-      if (rp.on) { rp.ctxAll = got; state.ctx = cutCtx(); render(); return; } // replay: only what was known then
+      if (rp.on) { rp.ctxAll = got; state.ctx = cutCtx(); render(); state.full = `${state.coin}|${state.tf}`; return; } // replay: only what was known then
       state.ctx = got;
       render();
       state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)

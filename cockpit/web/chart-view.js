@@ -448,10 +448,11 @@ const ChartView = (function () {
   // moment: a replay's moment or a past chart's end: each timeframe's candles closed by then and the one forming then
   // (CandleClient.at, the same for every chart timeframe: 2026-10-04 the table read today's candles at load and the chart's own
   // candles in a replay, so one moment showed different rows on 5m and 1h). null: the live chart.
-  async function liveRow(coin, tf, moment) {
+  // stale (optional): true once a newer table was asked, so a row nobody will see is not computed (held step keys)
+  async function liveRow(coin, tf, moment, stale) {
     try {
       const { bars } = moment != null ? await CandleClient.at(coin, tf, moment) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
-      if (bars.length < 3) return { tf, internal: null, swing: null, ema: null };
+      if (bars.length < 3 || (stale && stale())) return { tf, internal: null, swing: null, ema: null };
       const m = NexusMapEvents.mapAt(NexusMapEvents.events(bars, tf, ["swing", "internal"]), NexusMapEvents.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
     } catch (e) { return { tf, internal: null, swing: null, ema: null }; }
@@ -485,7 +486,7 @@ const ChartView = (function () {
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
     if (!el.querySelector("table")) draw(); // the first time: the empty table at once
-    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment).then((r) => { rows[k] = r; })));
+    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment, () => seq !== tableSeq).then((r) => { rows[k] = r; })));
     if (seq === tableSeq) lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName) };
     draw();
     if (seq === tableSeq) el.setAttribute("aria-busy", "false");
@@ -781,7 +782,7 @@ const ChartView = (function () {
 
   // Replay, like TradingView's Bar Replay: pick a candle, then step or play forward; Shift+Right steps one candle
   const Replay = (function () {
-    let picking = false, lastTableT = 0, tableLater = 0;
+    let picking = false, lastTableT = 0, tableLater = 0, tableFrame = 0;
     const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); if (!on) $("cvReplayCut").hidden = true; $("cvReplay").setAttribute("aria-pressed", String(on || (chartObj && chartObj.replay.on))); }
     // the cut line follows the pointer, on the candle it would start from; everything after it is shaded (what replay hides)
@@ -845,10 +846,12 @@ const ChartView = (function () {
       // the table follows the replay moment (at most every half second while playing, and the last moment always)
       // 2026-11-18: a step by hand paints it at once (it waited up to half a second before), the play keeps the half second.
       // A moment whose table is on screen already is not read again (the replay says its state again when it fetches ahead)
-      clearTimeout(tableLater);
+      clearTimeout(tableLater); cancelAnimationFrame(tableFrame);
       const el = $("cvTable"), same = s.on && el.dataset.for === `${view.coin}|${view.tf}|${s.moment}` && el.getAttribute("aria-busy") === "false" && el.querySelector("table");
       if (same && !s.playing) return;
-      if (!s.on || !s.playing || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
+      // steps by hand (a held key repeats about 30 a second): one paint a frame, the last moment of the frame
+      if (s.on && !s.playing) tableFrame = requestAnimationFrame(() => { lastTableT = Date.now(); paintTable(); });
+      else if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
     }
     return { paint };
   })();

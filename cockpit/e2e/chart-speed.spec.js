@@ -107,3 +107,23 @@ test("Nexus removed and added again from the Indicators menu: its table is back 
   await page.locator('#cvLayersPanel button[data-ind="nexus"]').click();
   await expect.poll(() => tableFor(page), { timeout: 3000 }).toEqual({ for: "ALGO|15m|live", busy: "false", rows: 8 });
 });
+
+test("steps held by hand compute the table once a frame, not seven rows for every step", async ({ page }) => {
+  // the review of 2026-11-18: a held step key (about 30 a second) started a full table for every step, each row read on
+  // 1000 candles even after a newer step made it pointless
+  await open(page);
+  const start = ASOF - 6 * 3600000 - ((ASOF - 6 * 3600000) % (15 * MIN));
+  await page.evaluate((m) => ChartView.chart.replay.startAt(m), start);
+  await page.waitForFunction((m) => (document.querySelector("#cvTable").dataset.for || "").endsWith("|" + m) && document.querySelector("#cvTable").getAttribute("aria-busy") === "false", start);
+  const got = await page.evaluate(async () => {
+    let reads = 0; const real = NexusMapEvents.events;
+    NexusMapEvents.events = function () { reads++; return real.apply(this, arguments); };
+    for (let i = 0; i < 20; i++) document.querySelector("#rpStep").click(); // twenty steps in one frame, as a held key gives them
+    const now = ChartView.chart.replay.state().moment, el = document.querySelector("#cvTable"), t0 = performance.now();
+    while (performance.now() - t0 < 5000 && !((el.dataset.for || "").endsWith("|" + now) && el.getAttribute("aria-busy") === "false")) await new Promise((r) => requestAnimationFrame(r));
+    NexusMapEvents.events = real;
+    return { reads, settled: (el.dataset.for || "").endsWith("|" + now) };
+  });
+  expect(got.settled).toBe(true); // the table is the last step's
+  expect(got.reads).toBeLessThanOrEqual(14); // at most two tables of seven rows, not twenty
+});

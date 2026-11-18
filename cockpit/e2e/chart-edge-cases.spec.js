@@ -80,8 +80,12 @@ test("a replay at the first and at the last candle: the chart and the table stop
       const last = Date.parse(d.s.lastCandles[d.s.lastCandles.length - 1].open);
       expect(last + 15 * MIN, `${coin}: the last candle closed by the moment`).toBeLessThanOrEqual(at);
       for (const p of d.prices) expect(inRange(coin, p), `${coin}: the price ${p}`).toBe(true);
-      // a step at the last candle stays at the end, a step at the first moves one candle on
-      await page.locator("#rpStep").click();
+      // a step at the last candle stays at the end, a step at the first moves on (by the replay's step, never back)
+      const was = await page.evaluate(() => ChartView.chart.replay.state().moment), atLast = at > bars[1] + 15 * MIN;
+      if (!(await page.locator("#rpStep").isDisabled())) await page.locator("#rpStep").click();
+      const now = await page.evaluate(() => ChartView.chart.replay.state().moment);
+      if (atLast) expect(now, `${coin}: a step at the last candle stays`).toBe(was);
+      else expect(now, `${coin}: the step from the first candle moves on`).toBeGreaterThan(was);
       await page.evaluate(() => ChartView.chart.replay.stop());
     }
   }

@@ -31,7 +31,7 @@ async function settled(page, where) {
   if (!got.tableOn) { expect(got.table, `${where}: the table is off and names no coin`).toBe(""); return; }
   expect(got.table.split("|").slice(0, 2), `${where}: the table`).toEqual([want.coin, want.tf]);
   expect(got.table.split("|")[2], `${where}: the table's moment`).toBe(got.moment == null ? "live" : String(got.moment));
-  if (got.legend) expect(got.legend, `${where}: the legend`).toContain(`${want.coin} / U.S. Dollar`);
+  if (got.legend) expect(got.legend, `${where}: the legend`).toContain(`${want.coin} / U.S. Dollar`); // empty while a Nexus part is off
 }
 
 test("300 random switches, indicators and replay steps at speed: the right table and legend, no error, no memory kept", async ({ page }) => {
@@ -96,7 +96,7 @@ test("a coin switch while the last coin's candles are still coming: the slow ans
     await page.waitForTimeout(1500); // GOLD's answers are in by now
     await settled(page, `GOLD then PEPE on ${tf}`);
     const prices = await page.evaluate(() => ChartView.chart.bars.map((b) => b.close));
-    expect(prices.every((p) => p < 1), "PEPE's candles only").toBe(true);
+    expect(prices.length > 0 && prices.every((p) => p < 1), "PEPE's candles only").toBe(true);
   }
   expect(errors, errors.join("\n")).toEqual([]);
 });
@@ -119,7 +119,7 @@ test("older candles asked while another coin's candles are coming join only that
   await show(page, "PEPE", "1w");
   await page.waitForTimeout(1500); // the older candles' answer is in
   const bars = await page.evaluate(() => ChartView.chart.bars.map((b) => [b.time, b.close]));
-  expect(bars.every((b, i) => i === 0 || b[0] > bars[i - 1][0]), "the candles in order").toBe(true);
+  expect(bars.length > 0 && bars.every((b, i) => i === 0 || b[0] > bars[i - 1][0]), "the candles in order").toBe(true);
   expect(bars.every((b) => b[1] < 1), "PEPE's candles only").toBe(true);
   expect(errors, errors.join("\n")).toEqual([]);
 });
