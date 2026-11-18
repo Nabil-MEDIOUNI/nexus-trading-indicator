@@ -387,7 +387,7 @@
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
       const seq = ++state.seq;
       rp.centre = !!o.centre;
-      Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null });
+      Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null, full: null }); // full: the drawings are made with every higher timeframe (the quick paint has the stored ones only)
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
       const ms = TF_MS[tf], now = Date.now();
@@ -433,6 +433,7 @@
         if (o.fresh && !o.view) chart.priceScale("right").applyOptions({ autoScale: true });
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
+        if (!quick) state.full = state.ready;
         if (opts.onReady) opts.onReady();
         requestAnimationFrame(() => requestAnimationFrame(healView)); // never an empty chart (the range lands a frame late)
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
@@ -661,6 +662,7 @@
       state.ctx = got;
       render();
       state.ready = `${state.coin}|${state.tf}`; // candles and higher timeframes are in, the drawings are complete (tests and tools wait for it)
+      state.full = state.ready;
       if (opts.onReady) opts.onReady();
     }
 

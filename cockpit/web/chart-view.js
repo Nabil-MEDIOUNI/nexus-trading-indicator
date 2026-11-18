@@ -472,6 +472,9 @@ const ChartView = (function () {
     const coin = view.coin, moment = chartObj.moment(), rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
     // KZ like the indicator: every session running at the moment, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
     const kzName = kzAt(moment);
+    // data-for and aria-busy: whose table this is (the coin, the chart's timeframe it was asked for and the moment) and whether
+    // its rows are still coming. Screen readers and the speed tests read them (cockpit/e2e/chart-speed.spec.js)
+    el.dataset.for = `${coin}|${view.tf}|${moment == null ? "live" : moment}`; el.dataset.at = String(Date.now()); el.setAttribute("aria-busy", "true");
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
@@ -480,6 +483,7 @@ const ChartView = (function () {
     await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment).then((r) => { rows[k] = r; })));
     if (seq === tableSeq) lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName) };
     draw();
+    if (seq === tableSeq) el.setAttribute("aria-busy", "false");
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 
