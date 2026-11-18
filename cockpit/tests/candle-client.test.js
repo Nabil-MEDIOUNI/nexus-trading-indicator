@@ -96,3 +96,13 @@ test("a window that reaches the present is asked as it is: a candle that closes 
   assert.deepStrictEqual(shape(b.bars), before("BTC", "1h", m2, now.value));
   assert.notDeepStrictEqual(shape(a.bars).slice(-1), shape(b.bars).slice(-1), "the forming hour took the new minutes");
 });
+
+test("an answer older than the client keeps it is let go at the next request, not kept until 200 are there", async () => {
+  const now = { value: Date.UTC(2026, 10, 18, 12) };
+  const { CC } = load(now);
+  for (let k = 0; k < 50; k++) await CC.get("BTC", "15m", Date.UTC(2026, 9, 1) + k * 900000, Date.UTC(2026, 9, 2) + k * 900000, false);
+  assert.strictEqual(CC.held(), 50);
+  now.value += 6000;
+  await CC.get("BTC", "1h", Date.UTC(2026, 9, 1), Date.UTC(2026, 9, 2), false);
+  assert.strictEqual(CC.held(), 1, "the 50 old answers are gone");
+});

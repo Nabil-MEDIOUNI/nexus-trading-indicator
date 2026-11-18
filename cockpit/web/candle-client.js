@@ -30,7 +30,9 @@ const CandleClient = (function () {
     })();
     cache.set(key, { at: now, promise });
     promise.catch(() => cache.delete(key)); // a failure is asked again next time
-    if (cache.size > 200) for (const [k, v] of cache) if (now - v.at > KEEP_MS) cache.delete(k);
+    // an answer older than KEEP_MS is never served again: it goes at once (2026-11-18: kept until 200 were there, they held up to
+    // 200 answers of 1000 to 5000 candles, 10 MB after 300 switches)
+    for (const [k, v] of cache) if (now - v.at > KEEP_MS) cache.delete(k);
     return promise;
   }
   // the window shared by the chart's higher timeframes and the table: bounds on candle edges, so the same within one candle
@@ -67,5 +69,5 @@ const CandleClient = (function () {
     if (forming) closed.push(forming);
     return { bars: closed };
   }
-  return { get, recent, at, formingAt, openAt, TF_MS };
+  return { get, recent, at, formingAt, openAt, TF_MS, held: () => cache.size }; // held: how many answers are kept (the tests read it)
 })();
