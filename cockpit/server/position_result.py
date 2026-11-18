@@ -3,7 +3,7 @@ the candles.
 
 The trade opens on the first minute that trades through the entry price (a wick counts), from the minute that holds the entry's
 moment on; it ends on the first minute that touches the stop or the target (both in one minute: the stop, like the rules).
-R only, no fees: the trader's rule, so the panel and the replay show the same R.
+R only, so the panel and the replay show the same R.
 
 market: a rules setup. It is in at its entry moment, at the trigger candle's close, wherever the price goes next (the study
 enters like that); a position the trader draws waits for its price. Without it a setup whose price left at once "entered"

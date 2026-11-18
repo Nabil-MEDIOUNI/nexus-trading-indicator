@@ -18,7 +18,7 @@ const ALGO = JSON.parse(fs.readFileSync(path.join(COCKPIT, "tests", "fixtures", 
 
 // The moment the tests replay, and the trade the ALGO fixture produces at that moment.
 const ASOF = Date.UTC(2026, 8, 19, 8, 31);
-const ALGO_TRADE = { coin: "ALGO", entry: 0.09711, stop: 0.09557, target: 0.101052, key: "ALGO|" }; // 2.5R after the round-trip fee (engine 2026-09-24-b)
+const ALGO_TRADE = { coin: "ALGO", entry: 0.09711, stop: 0.09557, target: 0.101052, key: "ALGO|" }; // a long on the saved ALGO candles
 
 function freePort() {
   return new Promise((resolve, reject) => {

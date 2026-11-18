@@ -230,12 +230,11 @@ test.describe("Reviews", () => {
     expect(end).toBe(60 * 60000);
   });
 
-  test("a locked trade of the trader's own opens without an error and shows its result in R, no fees, reaching to its exit", async ({ page, app }) => {
-    // 2026-10-05: "there's inconsistancy in the take profit": the panel said +0.7R (after fees), the replay +1.5R, and the
-    // hint "Cannot read properties of null (reading 'outcome')"
+  test("a locked trade of the trader's own opens without an error and shows its result in R, reaching to its exit", async ({ page, app }) => {
+    // 2026-10-05: the panel and the replay must say the same R, and the hint never "Cannot read properties of null"
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null, locked: true, result: { exit: "target", R: 1.617, at: at + 62 * 60000, mins: 62 } }; // R as it was stored, after fees
+    const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, createdAt: at, updatedAt: at, deletedAt: null, locked: true, result: { exit: "target", R: 1.692, at: at + 62 * 60000, mins: 62 } };
     fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify([mine]));
     await openReviews(page);
@@ -250,7 +249,7 @@ test.describe("Reviews", () => {
     // 2026-10-05, the walk through all 42 trades: 3 positions that ran for hours reached under the table in the corner. The
     // price scale then leaves the table's height free at the top, so the position's top edge sits below it.
     const at = AT - 20 * 3600000, long = { id: "mine|long|1", source: "mine", locked: true, name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
-      result: { exit: "target", R: 1.69, at: at + 900 * 60000, mins: 900, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
+      result: { exit: "target", R: 1.69, at: at + 900 * 60000, mins: 900 }, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify([long]));
     await page.setViewportSize({ width: 1600, height: 900 });

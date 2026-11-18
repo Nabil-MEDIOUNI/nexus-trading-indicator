@@ -110,11 +110,8 @@ def load(reviews_dir):
     with _lock:
         trades = _read(reviews_dir)
         if trades is not None:
-            fixed = [_without_fees(t) for t in trades]
-            if fixed != trades:
-                _write(reviews_dir, fixed, {"what": "results without fees"})
-            told = _story_talk(reviews_dir, fixed)
-            if told != fixed:
+            told = _story_talk(reviews_dir, trades)
+            if told != trades:
                 _write(reviews_dir, told, {"what": "the talk each story followed"})
             return told
         return []
@@ -153,41 +150,6 @@ def _story_talk(reviews_dir, trades):
         )
         out.append(dict(t, storyTalk=n))
     return out
-
-
-FEE = 0.0005  # what an older record took off each side, only to give it back
-
-
-def _gross(R, exit, side, entry, stop, target):
-    """R as the price moved, from an R stored after fees: the stop is -1, the target its R:R, a close at the day's end solved back
-    (net = gross - fee * (entry + exit) / risk, with exit = entry + gross * risk * side)."""
-    risk = abs(entry - stop)
-    if exit == "stop":
-        return -1.0
-    if exit == "target":
-        return round((target - entry) * side / risk, 3)
-    return round((R + 2 * FEE * entry / risk) / (1 - FEE * side), 3)
-
-
-def _without_fees(t):
-    """Reviews speaks R only. A rules outcome or a locked result stored after fees is read without them, once; the
-    stored figure stays as afterFees, for the record."""
-    if not _num(t.get("entry")) or not _num(t.get("stop")) or t["entry"] == t["stop"]:
-        return t
-    args = (t["side"], t["entry"], t["stop"], t["target"])
-    rules, o = t.get("rules"), (t.get("rules") or {}).get("outcome")
-    if isinstance(o, dict) and _num(o.get("R")) and not o.get("noFees"):
-        o = dict(
-            o, R=_gross(o["R"], o.get("exit"), *args), afterFees=o["R"], noFees=True
-        )
-        t = dict(t, rules=dict(rules, outcome=o))
-    r = t.get("result")
-    if isinstance(r, dict) and _num(r.get("R")) and not r.get("noFees"):
-        r = dict(
-            r, R=_gross(r["R"], r.get("exit"), *args), afterFees=r["R"], noFees=True
-        )
-        t = dict(t, result=r)
-    return t
 
 
 def _bare(t):
@@ -926,7 +888,7 @@ def set_result(reviews_dir, trade_id, locked, result):
         return dict(
             t,
             locked=bool(locked),
-            result=dict(result, noFees=True) if locked and result else None,
+            result=dict(result) if locked and result else None,
             updatedAt=reviews_files._now(),
         )
 
