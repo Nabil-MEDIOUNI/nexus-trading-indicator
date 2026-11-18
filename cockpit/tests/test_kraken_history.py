@@ -442,6 +442,90 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_stored_only_builds_the_forming_candle_from_the_stored_minutes_without_asking_kraken(
+        self,
+    ):
+        """2026-11-18: a coin switch on the trader's desk waited 1.2 to 2.5 s for one Kraken call (the coin's last 720 minutes)
+        even on fetch=0, because the forming candle was still asked from Kraken. A stored only answer builds it from the
+        minutes the history holds since the candle opened, up to where it reaches: what was known then, never later."""
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-stored-forming-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            day = utc(2026, 11, 2)  # a 4h boundary
+            # minutes of the day before and the first 60 minutes of this 4h candle, then the keeper has not come further
+            h.insert_m1(
+                "ALGO",
+                [
+                    (
+                        day - 240 * MIN + i * MIN,
+                        1.0,
+                        1.0 + (i % 7) / 100,
+                        0.95,
+                        1.01,
+                        2.0,
+                        1,
+                    )
+                    for i in range(300)
+                ],
+            )
+            h.add_span("ALGO", "trades", day - 240 * MIN, day + 60 * MIN)
+            h.rebuild_agg("ALGO")
+            calls = []
+
+            def fake(pair, interval, since):
+                calls.append((interval, since))
+                return []
+
+            now = day + 90 * MIN
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = store.get(
+                "ALGO", "4h", day - 240 * MIN, now, with_forming=True, allow_fetch=False
+            )
+            self.assertEqual(calls, [])
+            minutes = h.rows("ALGO", "1m", day, day + 59 * MIN)
+            self.assertEqual(len(minutes), 60)
+            self.assertEqual(
+                got["forming"],
+                [
+                    day,
+                    minutes[0][1],
+                    max(r[2] for r in minutes),
+                    min(r[3] for r in minutes),
+                    minutes[-1][4],
+                    sum(r[5] for r in minutes),
+                ],
+            )
+            # the forming 1m candle is a minute the history cannot hold yet: none, and still no call
+            got = store.get(
+                "ALGO", "1m", now - 30 * MIN, now, with_forming=True, allow_fetch=False
+            )
+            self.assertIsNone(got["forming"])
+            self.assertEqual(calls, [])
+            # a week asked stored only reads its newest days without a call too
+            import server
+
+            old = server.market_candles._candles["store"]
+            server.market_candles._candles["store"] = store
+            try:
+                server.market_candles.long_candles(
+                    "ALGO", "1w", day - 70 * 86400000, now, now=now, allow_fetch=False
+                )
+            finally:
+                server.market_candles._candles["store"] = old
+            self.assertEqual(calls, [])
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_an_unreachable_kraken_still_answers_the_stored_candles_marked_missing(
         self,
     ):

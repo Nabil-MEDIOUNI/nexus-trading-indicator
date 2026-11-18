@@ -392,6 +392,30 @@ class CandleStore:
             sum(r[5] for r in mins),
         ]
 
+    def forming_stored(self, coin, tf, now=None):
+        """The open candle of tf from what is stored only, never asking Kraken: the minutes the local history holds since the
+        candle opened, up to where the history reaches (the candle as it was then, never later). None when the history holds
+        none of its minutes or has a gap in them. The full answer brings the newest minutes (2026-11-18)."""
+        if self.local is None:
+            return None
+        now = self.now_ms() if now is None else now
+        ms = TF_MS[tf]
+        start = (now // ms) * ms
+        reach = min(self.local.covered_until(coin) or 0, now)
+        if reach <= start or self.local.gaps(coin, start, reach):
+            return None
+        mins = self.local.rows(coin, "1m", start, reach - 1)
+        if not mins:
+            return None
+        return [
+            start,
+            mins[0][1],
+            max(r[2] for r in mins),
+            min(r[3] for r in mins),
+            mins[-1][4],
+            sum(r[5] for r in mins),
+        ]
+
     def forming(self, coin, tf, now=None):
         """The candle that is open right now, never stored: built from Kraken's recent 1m candles (one call per coin, shared by
         every timeframe) and the local history; a call for this timeframe alone only when those minutes are not at hand."""
@@ -486,7 +510,9 @@ class CandleStore:
                     upstream_error = e.message
         rows = self._select(coin, tf, frm_a, end) if end >= frm_a else []
         forming = None
-        if with_forming and to >= (now // ms) * ms:
+        if with_forming and to >= (now // ms) * ms and not allow_fetch:
+            forming = self.forming_stored(coin, tf, now)
+        elif with_forming and to >= (now // ms) * ms:
             try:
                 forming = self.forming(coin, tf, now)
             except (HttpError, UpstreamError) as e:

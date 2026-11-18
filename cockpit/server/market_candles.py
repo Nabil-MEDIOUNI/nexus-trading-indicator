@@ -150,10 +150,11 @@ def history_fresh():
     return True
 
 
-def long_candles(coin, tf, frm, to, now=None):
+def long_candles(coin, tf, frm, to, now=None, allow_fetch=True):
     """Weekly and monthly candles (Kraken's API has no monthly ones). From the local Kraken history up to where it covers every
     minute; after that, from daily candles of the candle store (Kraken's own, its last 720 days), which add up exactly to weeks
-    (Monday 00:00 UTC) and calendar months because days start at 00:00 UTC. The newest candle is the forming one."""
+    (Monday 00:00 UTC) and calendar months because days start at 00:00 UTC. The newest candle is the forming one.
+    allow_fetch=False: the daily candles from what is stored only, never asking Kraken (fetch=0)."""
     if coin not in candle_store.PAIRS:
         raise HttpError(400, "bad_request", "Unknown coin.")
     local = candles().local
@@ -184,6 +185,7 @@ def long_candles(coin, tf, frm, to, now=None):
                 max(frm, cut, day_end - (candle_store.MAX_ROWS - 10) * 86400000),
                 day_end,
                 with_forming=True,
+                allow_fetch=allow_fetch,
             )
             days = [list(r) for r in got["candles"]] + (
                 [list(got["forming"])] if got.get("forming") else []
@@ -255,7 +257,10 @@ class MarketRoutes:
         with_forming = one("forming") != "0"
         allow_fetch = one("fetch") != "0"  # fetch=0: what is stored only, at once
         if one("tf") in ("1w", "1M"):
-            self._json(200, long_candles(one("coin"), one("tf"), frm, to))
+            self._json(
+                200,
+                long_candles(one("coin"), one("tf"), frm, to, allow_fetch=allow_fetch),
+            )
             return
         self._json(
             200,
