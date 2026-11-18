@@ -11,7 +11,8 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 backtest_store = base.server.backtest_store
-position_result = base.server.position_result
+import position_result  # noqa: E402
+
 AT = 1791099300000
 M = 60000
 SHORT = {
@@ -86,7 +87,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
         self.assertGreaterEqual(seen, 15)
 
     def test_the_tick_is_the_smallest_step_of_the_prices(self):
-        tick_of_rows = base.server.position_result.tick_of_rows
+        tick_of_rows = position_result.tick_of_rows
         self.assertEqual(
             tick_of_rows(
                 [[0, 100, 100.4, 99.6, 100.1], [1, 100.1, 100.3, 100.05, 100.2]]

@@ -77,8 +77,8 @@ class Follows(base.ServerCase):
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.claude_runner.CLAUDE_CMD = fake
-        self._play = server.play_position
-        server.play_position = lambda coin, p, market=False: {
+        self._play = server.reviews_api.play_position
+        server.reviews_api.play_position = lambda coin, p, market=False: {
             "exit": "target",
             "R": 3.0,
             "at": p["entryTime"] + 60000,
@@ -90,7 +90,7 @@ class Follows(base.ServerCase):
         self.tok = 0
 
     def tearDown(self):
-        server.play_position = self._play
+        server.reviews_api.play_position = self._play
         server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 

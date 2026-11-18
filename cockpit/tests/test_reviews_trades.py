@@ -9,7 +9,8 @@ import urllib.parse
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-reviews_entry = server.reviews_entry
+import reviews_entry  # noqa: E402
+
 reviews_replies = server.reviews_replies
 server.trade_picture.trade_story = lambda trade: (
     None
@@ -2323,8 +2324,8 @@ class LockPurgeNames(base.ServerCase):
             if os.path.exists(p):
                 os.remove(p)
         self.played = {"exit": "target", "R": 3.0, "at": 9, "mins": 30}
-        self._play = server.play_position
-        server.play_position = lambda coin, p, market=False: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
+        self._play = server.reviews_api.play_position
+        server.reviews_api.play_position = lambda coin, p, market=False: self.played  # noqa: E731 (the candles are Kraken's; here a stand-in)
         self.mine = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
         self.api.call(
             "POST",
@@ -2333,7 +2334,7 @@ class LockPurgeNames(base.ServerCase):
         )  # Go
 
     def tearDown(self):
-        server.play_position = self._play
+        server.reviews_api.play_position = self._play
         server.claude_runner.CLAUDE_CMD = "claude"
         super().tearDown()
 
@@ -2393,7 +2394,7 @@ class LockPurgeNames(base.ServerCase):
             )
         os.remove(os.path.join(server.shared.REVIEWS_DIR, "trades.json"))
         played = []
-        server.play_position = lambda coin, p, market=False: (
+        server.reviews_api.play_position = lambda coin, p, market=False: (
             played.append((coin, market))
             or {"exit": "target", "R": 3.0, "at": 99, "mins": 975}
         )

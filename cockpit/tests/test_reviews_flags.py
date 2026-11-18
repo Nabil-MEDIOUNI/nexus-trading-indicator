@@ -9,7 +9,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-reviews_flags = server.reviews_flags
+import reviews_flags  # noqa: E402
 
 FAKE = r"""import sys, os
 prompt = sys.stdin.read()

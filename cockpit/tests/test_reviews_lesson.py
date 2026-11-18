@@ -196,8 +196,8 @@ class Reviewer(base.ServerCase):
         base.server.claude_runner.ask_claude = lambda text, look_in=None, **kw: VERDICT
         # the test server holds no 1m history, and a lock is never worked out on missing minutes (2026-10-31, lock_trade
         # answers not_ready): these tests are about the review, so the lock's result is given, a forward loss at its stop
-        self.was_play = base.server.play_position
-        base.server.play_position = lambda coin, p, market=False: {
+        self.was_play = base.server.reviews_api.play_position
+        base.server.reviews_api.play_position = lambda coin, p, market=False: {
             "exit": "stop",
             "R": -1.0,
             "at": int(p["entryTime"]) + 600000,
@@ -206,7 +206,7 @@ class Reviewer(base.ServerCase):
 
     def tearDown(self):
         base.server.claude_runner.ask_claude = self.was
-        base.server.play_position = self.was_play
+        base.server.reviews_api.play_position = self.was_play
         with base.server.market_candles._candles_lock:  # the review read the candle store: closed, so the next setUp can clear the folder
             if base.server.market_candles._candles["store"] is not None:
                 base.server.market_candles._candles["store"].close()
@@ -424,13 +424,13 @@ class LockOnMissingMinutes(base.ServerCase):
             if f.endswith((".json", ".jsonl")):
                 os.remove(os.path.join(base.server.shared.REVIEWS_DIR, f))
         self.was_play, self.was_history = (
-            base.server.play_position,
+            base.server.reviews_api.play_position,
             base.server.market_candles.has_history,
         )
         base.server.market_candles.has_history = lambda: (
             True
         )  # the trader's server: the history is there, these minutes not yet
-        base.server.play_position = lambda coin, p, market=False: {
+        base.server.reviews_api.play_position = lambda coin, p, market=False: {
             "exit": "unknown",
             "R": None,
             "at": None,
@@ -439,7 +439,7 @@ class LockOnMissingMinutes(base.ServerCase):
         }
 
     def tearDown(self):
-        base.server.play_position = self.was_play
+        base.server.reviews_api.play_position = self.was_play
         base.server.market_candles.has_history = self.was_history
         super().tearDown()
 
@@ -460,21 +460,22 @@ class LockOnMissingMinutes(base.ServerCase):
             t["id"]
             for t in reviews_store.load(base.server.shared.REVIEWS_DIR)
             if not t.get("deletedAt")
-            and base.server.backtest_trade_of_review(t["id"])
-            and base.server.backtest_trade_of_review(t["id"])["id"] == lost["id"]
+            and base.server.reviews_api.backtest_trade_of_review(t["id"])
+            and base.server.reviews_api.backtest_trade_of_review(t["id"])["id"]
+            == lost["id"]
         )
 
     def test_the_system_position_keeps_the_scouts_result_and_a_moved_one_waits(self):
         tid = self.take(1)
         if reviews_store.get(base.server.shared.REVIEWS_DIR, tid).get("locked"):
-            base.server.lock_trade({"id": tid, "locked": False})
+            base.server.reviews_api.lock_trade({"id": tid, "locked": False})
         reviews_store.update(base.server.shared.REVIEWS_DIR, tid, {"ready": True})
-        got = base.server.lock_trade({"id": tid, "locked": True})
+        got = base.server.reviews_api.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])
         self.assertEqual(
             (got["result"]["exit"], got["result"]["R"]), ("stop", -1.0)
         )  # the scout's own
-        base.server.lock_trade({"id": tid, "locked": False})
+        base.server.reviews_api.lock_trade({"id": tid, "locked": False})
         reviews_store.update(
             base.server.shared.REVIEWS_DIR, tid, {"stop": 101.4}
         )  # the trader moved it
@@ -482,7 +483,7 @@ class LockOnMissingMinutes(base.ServerCase):
             base.server.shared.REVIEWS_DIR, tid, {"ready": True}
         )  # and read it again
         with self.assertRaises(base.server.HttpError) as e:
-            base.server.lock_trade({"id": tid, "locked": True})
+            base.server.reviews_api.lock_trade({"id": tid, "locked": True})
         self.assertEqual(e.exception.status, 409)
 
     def test_without_a_history_the_lock_is_kept_with_the_result_unknown(self):
@@ -495,8 +496,8 @@ class LockOnMissingMinutes(base.ServerCase):
         )  # not the system's position any more
         reviews_store.update(base.server.shared.REVIEWS_DIR, tid, {"ready": True})
         if reviews_store.get(base.server.shared.REVIEWS_DIR, tid).get("locked"):
-            base.server.lock_trade({"id": tid, "locked": False})
-        got = base.server.lock_trade({"id": tid, "locked": True})
+            base.server.reviews_api.lock_trade({"id": tid, "locked": False})
+        got = base.server.reviews_api.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])
         self.assertEqual(
             got["result"]["exit"], "unknown"
