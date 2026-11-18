@@ -23,12 +23,10 @@ const ready = async (page) => {
   await page.waitForFunction(chartReady);
 };
 const trades = (page) => page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((d) => d.trades));
-// the verdict's quick answers are Claude's proposal: ask for it, unless it is there
-const propose = async (page) => { if (!(await page.locator(".review-quick-group").count())) await page.locator("#reviewPropose").click(); await expect(page.locator(".review-quick-group").first()).toBeVisible({ timeout: 15000 }); };
 // the talk with Claude is a window of its own: open it, unless it is open
 const talk = async (page) => { if (!(await page.locator("#reviewTalk").isVisible())) await page.locator("#reviewTalkOpen").click(); await expect(page.locator("#reviewTalk")).toBeVisible(); };
 // the verdict and the script show once the talk is done; a test that starts there seeds a finished talk first (the trader's word and Claude's done)
-const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); await ready(page); await page.evaluate((id) => fetch("/api/reviews/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "the sweep took the level" }, { from: "claude", text: "Done.", done: "I have what the script needs.", wrapped: true }] } }) }).then((r) => r.json()), id); };
+const finished = async (page, id) => { await page.goto("/review?asof=" + ASOF); await ready(page); await page.evaluate((id) => fetch("/api/reviews/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, changes: { dialog: [{ from: "trader", text: "the sweep took the level" }, { from: "claude", text: "Done.", done: "I have what I need.", wrapped: true }] } }) }).then((r) => r.json()), id); };
 const openReviews = async (page, rest = "") => { await page.goto(`/review${rest}?asof=${ASOF}`); await ready(page); };
 
-module.exports = { goBacktest, goReviews, AT, setup, seed, idOf, chartReady, ready, trades, propose, talk, finished, openReviews };
+module.exports = { goBacktest, goReviews, AT, setup, seed, idOf, chartReady, ready, trades, talk, finished, openReviews };

@@ -113,7 +113,7 @@
   function historyHtml(t) {
     const vs = [...(t.versions || [])].reverse();
     // a version as a card: which one and when, the setup's name, and why it was kept
-    const row = (v) => { const rv = v.review || {}; return `<li class="review-ver-row"><button type="button" class="review-ver" data-version="${v.n}" aria-label="Open version ${v.n}"><span class="n">Version ${v.n}</span><span class="t">${esc(stamp.format(new Date(v.at)))}</span><span class="g">${rv.name ? `<span class="nm">${esc(rv.name)}</span>` : '<span class="nm k">No name</span>'}</span><span class="k">${esc(WHY_SAY[v.why] || v.why)}</span></button>${icon("del", `Delete version ${v.n}`, `data-version-del="${v.n}"`)}</li>`; };
+    const row = (v) => { const rv = v.review || {}; return `<li class="review-ver-row"><button type="button" class="review-ver" data-version="${v.n}" aria-label="Open version ${v.n}"><span class="n">Version ${v.n}</span><span class="t">${esc(stamp.format(new Date(v.at)))}</span><span class="g">${rv.name ? `<span class="nm">${esc(rv.name)}</span>` : ""}</span><span class="k">${esc(WHY_SAY[v.why] || v.why)}</span></button>${icon("del", `Delete version ${v.n}`, `data-version-del="${v.n}"`)}</li>`; };
     return `<section class="review-sec review-hist-sec" data-part="history">${sec("history", "History", (vs.length ? `<ol class="review-vers">${vs.map(row).join("")}</ol>` : '<p class="k">Each review is kept here when you submit it, start over, or use Claude\'s new review.</p>')
       + (cleanable(t) ? '<p class="review-told-foot"><span class="k">Keeps the trade and its position. The talk, what happened and the lock start empty.</span><button type="button" class="review-link" id="reviewRestart">Clean the review</button></p>' : ""))}</section>`;
   }

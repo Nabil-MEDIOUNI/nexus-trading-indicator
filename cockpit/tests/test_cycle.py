@@ -130,7 +130,7 @@ class ReviewHistory(base.ServerCase):
                 t,
                 versions=[{"n": 1, "story": "one"}, {"n": 2, "story": "two"}],
                 redo={"story": "new"},
-                gradeWhy="mine",
+                name="mine",
             ),
             "seeded",
         )
@@ -141,7 +141,7 @@ class ReviewHistory(base.ServerCase):
             (
                 code,
                 [v["n"] for v in got["trade"]["versions"]],
-                got["trade"]["gradeWhy"],
+                got["trade"]["name"],
             ),
             (200, [2], "mine"),
         )
@@ -159,7 +159,7 @@ class ReviewHistory(base.ServerCase):
             "POST", "/api/reviews/trades/redo/dismiss", {"id": tid}
         )
         self.assertEqual(
-            (code, got["trade"]["redo"], got["trade"]["gradeWhy"]), (200, None, "mine")
+            (code, got["trade"]["redo"], got["trade"]["name"]), (200, None, "mine")
         )
         self.assertNotEqual(
             self.api.call("POST", "/api/reviews/trades/redo/dismiss", {"id": "nope"})[

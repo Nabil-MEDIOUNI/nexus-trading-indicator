@@ -192,6 +192,7 @@
     try {
       const d = await api("POST", "/api/reviews/trades/update", { id: t.id, changes });
       replace(d.trade); paintList();
+      if (RV.cur === d.trade.id) paintBar(); // a change after a submit makes it a draft again: Submit says so at once
       if (!quiet && RV.cur === d.trade.id) { const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; }
       return d.trade;
     } catch (e) { hint("Not saved: " + e.message); return null; }

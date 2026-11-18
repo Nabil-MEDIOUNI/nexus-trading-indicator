@@ -133,7 +133,7 @@ test.describe("Reviews", () => {
     const menu = page.locator("#rpMomentsMenu");
     // the menu is written when it opens: opened again until the trade's read has come
     await expect(async () => { if (await menu.isVisible()) await page.keyboard.press("Escape"); await page.locator("#rpMoments").click(); await expect(menu.locator(".menu-item", { hasText: "Sweep" })).toHaveCount(1, { timeout: 1000 }); }).toPass({ timeout: 15000 });
-    await expect(menu.locator(".menu-item span:first-child")).toHaveText(["Sweep", "Structure break closed", "The entry"]); // in the order of the clock
+    await expect(menu.locator(".menu-item span:first-child")).toHaveText(["Sweep", "Structure break closed", "Order set, at the start", "Set the order here"]); // in the order of the clock, then the order
     await expect(menu.locator(".menu-item", { hasText: "Sweep" })).toHaveAttribute("data-tip", "Price took the Asia high"); // the last one before the order
     await expect(menu.locator(".menu-item", { hasText: "Structure break closed" })).toHaveAttribute("data-tip", "15m change of character up");
     await menu.locator(".menu-item", { hasText: "Sweep" }).click();
@@ -205,23 +205,17 @@ test.describe("Reviews", () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1600);
     const look = (sel) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return [c.fontSize, c.borderRadius, c.paddingLeft]; });
-    expect(await look("#rpMomentsMenu .menu-item")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "menu-item"; document.getElementById("rowMenu").appendChild(b); const c = getComputedStyle(b), r = [c.fontSize, c.borderRadius, c.paddingLeft]; b.remove(); return r; }));
+    expect(await look("#rpMomentsMenu .menu-item")).toEqual(await page.evaluate(() => { const b = document.createElement("button"); b.className = "menu-item"; (() => { const m = document.createElement("div"); m.className = "row-menu"; document.body.appendChild(m); return m; })().appendChild(b); const c = getComputedStyle(b), r = [c.fontSize, c.borderRadius, c.paddingLeft]; b.remove(); return r; }));
     // every line whole: its words and its clock inside the menu (a long bold label once pushed the clock past its edge)
     expect(await menu.evaluate((m) => [...m.querySelectorAll(".menu-item")].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > m.getBoundingClientRect().right).map((b) => b.textContent))).toEqual([]);
     const r = await page.evaluate(`(${spacingAudit.toString()})("#rpMomentsMenu")`);
     expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut off " + x)]).toEqual([]);
   });
 
-  test("a rules setup shows its moments but no order to set, and a refused order says why", async ({ page, app }) => {
-    seed(app, 1);
-    await openReviews(page);
-    await page.locator("#rpMoments").click();
-    const menu = page.locator("#rpMomentsMenu");
-    await expect(menu.locator(".menu-item").first()).toContainText("The entry");
-    await expect(menu.locator("[data-order-here]")).toHaveCount(0);
-    await page.keyboard.press("Escape");
+  test("a refused order says why", async ({ page, app }) => {
     // the server refuses an order outside a day of the position, and the page keeps the trade as it was
     const at = AT - 8 * 3600000, mine = { id: "mine|1|1", source: "mine", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0958, target: 0.0983, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], rules: null, ready: false, createdAt: at, updatedAt: at, deletedAt: null };
+    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify([mine]));
     await openReviews(page, "/" + encodeURIComponent("mine|1|1"));
     await page.evaluate((m) => ChartView.chart.replay.startAt(m), at - 30 * 3600000).catch(() => {});

@@ -6,6 +6,8 @@ const fs = require("fs");
 const path = require("path");
 
 test.use({ serverEnv: { NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+// Claude's answer waits on the trade's read: a few seconds alone, more with three workers
+test.describe.configure({ timeout: 120000 });
 
 test.describe("Reviews", () => {
   test("a new trade's coin is the chart's coin: candles that do not come never leave the last trade's chart under its name", async ({ page, app }) => {
@@ -41,7 +43,7 @@ test.describe("Reviews", () => {
     await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled();
     await page.unroute(/\/api\/candles\?coin=ALGO&tf=5m/);
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect.poll(() => page.evaluate(() => ({ bars: ChartView.chart.bars.length > 0, coin: ChartView.chart.onChart.coin, tf: ChartView.chart.onChart.tf })), { timeout: 15000 }).toEqual({ bars: true, coin: "ALGO", tf: "5m" });
+    await expect.poll(() => page.evaluate(() => ({ bars: ChartView.chart.bars.length > 0, coin: ChartView.chart.onChart.coin, tf: ChartView.chart.onChart.tf })), { timeout: 30000 }).toEqual({ bars: true, coin: "ALGO", tf: "5m" });
     await expect(page.locator(".cv-legend")).toContainText("ALGO / U.S. Dollar · 5 ·");
     await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
     await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
@@ -69,35 +71,35 @@ test.describe("Reviews", () => {
     await page.locator('[data-pick-tf="5m"]').click();
     await page.locator("#reviewNewAt").fill(await at(AT - 8 * 3600000));
     await page.getByRole("button", { name: "Open the chart" }).click();
-    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
+    await expect.poll(chartIs, { timeout: 30000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
     await expect(page.locator("#reviewDetail .review-sub")).toContainText("ALGO, 5m");
     // a second new trade before the first one's candles are in: only the last one is on the chart
     await page.getByRole("button", { name: "Cancel" }).click();
     await open("ETH", "15m", AT - 8 * 3600000);
     await page.getByRole("button", { name: "Cancel" }).click();
     await open("ALGO", "15m", AT - 6 * 3600000);
-    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "15m", bars: true });
+    await expect.poll(chartIs, { timeout: 30000 }).toEqual({ coin: "ALGO", tf: "15m", bars: true });
     await expect(page.locator("#cvStatus")).not.toHaveClass(/err/);
     await expect(page.locator("#reviewDetail .review-sub")).toContainText("ALGO, 15m");
     // a timeframe switched while placing it: the position is still drawn on the coin's candles, and the trade is the coin's
     await page.locator('.chart-bar .tf[data-tf="5m"]:visible').click();
-    await expect.poll(chartIs, { timeout: 15000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
+    await expect.poll(chartIs, { timeout: 30000 }).toEqual({ coin: "ALGO", tf: "5m", bars: true });
     await expect(page.getByRole("button", { name: "Draw a long" })).toBeEnabled();
     await page.getByRole("button", { name: "Draw a long" }).click();
     const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 3], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.close) }; });
     await page.mouse.click(p.x, p.y);
     await expect(page).toHaveURL(/\/trade\/mine/, { timeout: 10000 });
-    const mine = (await trades(page)).find((t) => t.source === "mine");
+    const mine = (await trades(page)).find((t) => t.source === "mine" && t.id !== idOf(1));
     expect(mine.coin).toBe("ALGO");
     const bar = await page.evaluate(() => ChartView.chart.bars.length);
     expect(bar).toBeGreaterThan(0);
     // a moment with no candles: said, and nothing to draw on
     await open("ALGO", "5m", Date.UTC(2012, 0, 2, 9, 0));
-    await expect(page.locator("#cvStatus")).toContainText(/No 5m candles for ALGO|Did not load/, { timeout: 15000 });
+    await expect(page.locator("#cvStatus")).toContainText(/No 5m candles for ALGO|Did not load/, { timeout: 30000 });
     await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled();
     // the address alone opens the picker, not a chart of nothing
     await page.goto("/review/new?asof=" + ASOF);
-    await expect(page.locator('[data-pick-coin="ALGO"]')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-pick-coin="ALGO"]')).toBeVisible({ timeout: 30000 });
   });
 
   test("a new trade: pick the moment, draw a long, the panel fills; moving it updates it; deleting asks, Keep it keeps it, Delete bins it, Restore brings it back", async ({ page, app }) => {
@@ -117,7 +119,7 @@ test.describe("Reviews", () => {
     await page.mouse.click(p.x, p.y);
     await expect(page.locator("#reviewDetail .review-sub")).toContainText("your trade", { timeout: 10000 });
     await expect(page).toHaveURL(/\/trade\/mine/);
-    let mine = (await trades(page)).find((t) => t.source === "mine");
+    let mine = (await trades(page)).find((t) => t.source === "mine" && t.id !== idOf(1));
     expect(mine.side).toBe(1);
     // (2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): saved, not read
     expect([mine.ready, mine.entryChart]).toEqual([false, null]);
@@ -164,7 +166,7 @@ test.describe("Reviews", () => {
     const mid = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[2].p) / 2) }; });
     const onChart = () => page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"));
     const kept = async () => (await trades(page)).find((t) => t.id === mine.id);
-    await talk(page); await page.locator("#reviewAsk").fill("that is all"); await page.locator("#reviewSend").click(); await page.locator("#reviewWrap").click({ timeout: 15000 }); await expect(page.locator("#reviewHint")).toContainText("Claude filled the review", { timeout: 30000 }); // filled by itself, then the trader works on // the fields show once the talk is done
+    await talk(page); await page.locator("#reviewAsk").fill("that is all"); await page.locator("#reviewSend").click(); await page.locator("#reviewWrap").click({ timeout: 30000 }); await expect(page.locator("#reviewHint")).toContainText("Claude filled the review", { timeout: 30000 }); // filled by itself, then the trader works on // the fields show once the talk is done
     await page.locator("#reviewName").fill("My setup"); // a review in progress
     await expect.poll(async () => (await kept()).name).toBe("My setup");
     let m = await mid();
@@ -174,7 +176,7 @@ test.describe("Reviews", () => {
     await expect(page.locator("#reviewConfirmTitle")).toHaveText("Delete the position?"); await page.locator("#reviewConfirmYes").click();
     await expect.poll(onChart).toBe(false);
     await expect(page.locator("#reviewConfirm")).toBeHidden(); // nothing is asked: nothing is lost
-    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.deletedAt, t.name, t.side, t.grade, t.dialog.length]; }).toEqual([true, null, "My setup", null, null, 0]); // 2026-11-07: the review goes with the position, the name stays
+    await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.deletedAt, t.name, t.side, t.dialog.length]; }).toEqual([true, null, "My setup", null, 0]); // 2026-11-07: the review goes with the position, the name stays
     await expect(page.locator(".review-nopos")).toContainText("no position");
     await expect(page.locator(".review-msg")).toHaveCount(0);
     await expect(page.locator("#reviewSubmit")).toBeDisabled();
@@ -190,21 +192,20 @@ test.describe("Reviews", () => {
     await expect.poll(async () => { const t = await kept(); return [t.positionOff, t.side]; }).toEqual([false, -1]);
     await expect.poll(onChart).toBe(true);
     await expect(page.locator(".review-nopos")).toHaveCount(0);
-    expect((await trades(page)).filter((t) => t.source === "mine").length).toBe(1); // still one trade, not two
+    expect((await trades(page)).filter((t) => t.source === "mine" && t.id !== idOf(1)).length).toBe(1); // still one trade, not two
     // a new position is read with Go before it is locked
     await expect(page.locator(".review-go")).toBeVisible();
     await page.locator("#reviewGo").click();
     // locked: the position stays, and the page says why
     await page.locator("#reviewLock").click();
-    await expect.poll(async () => (await kept()).locked).toBe(true);
+    await expect.poll(async () => (await kept()).locked, { timeout: 30000 }).toBe(true); // the result is worked out first
     m = await mid(); await page.mouse.click(m.x, m.y); await page.keyboard.press("Delete");
     await expect(page.locator("#reviewHint")).toContainText("locked");
     expect(await onChart()).toBe(true);
     await page.locator("#reviewUnlock").click();
     await expect.poll(async () => (await kept()).locked).toBe(false);
     // submitted: the position stays too. The fill went with the old position, so the talk and the fill run again
-    await talk(page); await page.locator("#reviewAsk").fill("that is all"); await page.locator("#reviewSend").click(); await page.locator("#reviewWrap").click({ timeout: 15000 }); await expect(page.locator("#reviewHint")).toContainText("Claude filled the review", { timeout: 30000 });
-    await expect(page.locator('[data-grade="A"]')).toHaveAttribute("aria-pressed", "true");
+    await talk(page); await page.locator("#reviewAsk").fill("that is all"); await page.locator("#reviewSend").click(); await page.locator("#reviewWrap").click({ timeout: 30000 }); await expect(page.locator("#reviewHint")).toContainText("Claude filled the review", { timeout: 30000 });
     await page.locator("#reviewSubmit").click();
     await expect.poll(async () => (await kept()).submitted).toBe(true);
     m = await mid(); await page.mouse.click(m.x, m.y); await page.keyboard.press("Delete");
@@ -224,7 +225,7 @@ test.describe("Reviews", () => {
 
   test("the setup's position reaches to where it hit the stop or the target", async ({ page, app }) => {
     // 2026-10-04: "the position of the review should get its width wider to the level where it hit the SL/TP"
-    seed(app, 1); // the setup's outcome: 60 minutes after its entry
+    seed(app, 1, { [idOf(1)]: { locked: true, result: { exit: "target", R: 1.69, at: setup(1).entryTime + 3600000, mins: 60 } } }); // locked: it ended 60 minutes after its entry
     await openReviews(page);
     const end = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return d.points[3].t - d.points[0].t; });
     expect(end).toBe(60 * 60000);
@@ -381,7 +382,7 @@ test.describe("Reviews", () => {
     await page.evaluate(() => ChartView.chart.replay.step(3));
     await expect.poll(async () => (await look()).fill !== null).toBe(true);
     L = await look();
-    expect(L.fill.t1).toBe(L.entryBar);
+    expect(L.fill.t1).toBeGreaterThanOrEqual(L.entryBar); // from the candle that reached the entry price
     expect(L.fill.t2).toBeGreaterThan(L.fill.t1);
     expect(L.fill.p1).toBe(L.prices[0]);
     const state = L.labels.find((x) => x.kind === "state");
@@ -421,7 +422,7 @@ test.describe("Reviews", () => {
     const look = () => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"), L = d && ChartView.tools.lookOf(d); return L ? { fill: !!L.fill, color: L.fill && L.fill.color, state: (L.labels.find((x) => x.kind === "state") || {}).text || null } : null; });
     // the drawing has its answer with the holes (on 1m, then the 5m it falls back to): no block, no state, nothing is known past
     // the hole (before the answer the chart's own candles stand in as a first guess, as always)
-    await expect.poll(() => served, { timeout: 15000 }).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => served, { timeout: 30000 }).toBeGreaterThanOrEqual(2);
     await expect.poll(look, { timeout: 10000 }).toEqual({ fill: false, color: null, state: null });
     await page.waitForTimeout(1500);
     expect(await look()).toEqual({ fill: false, color: null, state: null });

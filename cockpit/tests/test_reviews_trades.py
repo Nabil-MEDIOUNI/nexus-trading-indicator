@@ -308,7 +308,6 @@ class Conversation(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "common-ground.json",
         ):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
@@ -1550,7 +1549,6 @@ class Redo(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "common-ground.json",
             "system-notes.json",
         ):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
@@ -1863,7 +1861,6 @@ class Leads(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "common-ground.json",
         ):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
