@@ -1,0 +1,562 @@
+/* Settings: a list of its parts on the left, the part on the right; text no wider than it reads well */
+.settings-page { padding: 24px 0 48px; }
+.set-wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; max-width: 980px; margin: 0 auto; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 64px; align-self: start; } /* under the fixed top bar (48px), not behind it */
+.set-nav a { padding: 8px 12px; border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: var(--text-sm); }
+.set-nav a:hover { background: var(--hover); color: var(--ink); }
+.set-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.set-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rs-nav a { overflow-wrap: anywhere; } /* a long file path wraps in the 260px nav instead of being cut */
+.set-body { min-width: 0; max-width: 72ch; }
+.set-body h2 { margin: 0 0 8px; font-size: var(--text-xl); }
+.set-body h2:focus { outline: none; }
+.set-body h3 { margin: 24px 0 8px; font-size: var(--text-base); }
+.set-lead { margin: 0 0 8px; color: var(--ink2); line-height: 1.55; }
+.set-list { margin: 0; padding-left: 20px; line-height: 1.6; }
+.set-list li + li { margin-top: 6px; }
+.set-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.set-table th, .set-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.45; }
+.set-table th { color: var(--ink2); font-weight: 600; }
+.set-table code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+
+ /* the radius is the global input's (one look, caught by the Trading page's twin test) */
+.set-note { min-height: 1.5em; margin: 12px 0 0; color: var(--ink2); font-size: var(--text-sm); }
+@media (max-width: 767px) { .set-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } .set-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+
+/* A page with side contents (Help): the Settings layout, wider.
+   Every control is a shared one (.btn, .pill, .set-table, .kz, the global textarea). */
+.rs-wrap { max-width: 1240px; grid-template-columns: 260px minmax(0, 1fr); }
+.rs-nav { max-height: calc(100vh - 80px); overflow: auto; overscroll-behavior: contain; }
+.rs-shelf { margin: 14px 0 4px; padding: 0 12px; font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink3); }
+.rs-shelf:first-child { margin-top: 0; }
+.rs-body { max-width: 96ch; }
+/* Settings, Trading: the checks in a grid, each label on one line with its box */
+.set-form h3 { margin-top: 22px; }
+.set-form .form-grid { margin-bottom: 8px; }
+.set-form .review-btns { padding-top: 16px; }
+/* the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text": three short
+   parts in the Chart's panel, one line a fact, in the dashboard's label and value rows (.dash-kv) */
+.plan-body { display: grid; gap: 14px; }
+.plan-date { margin: 0; font-size: var(--text-xs); color: var(--ink3); }
+.plan-part { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.plan-part h4 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+.plan-part .dash-kv { margin: 0; }
+.plan-part .dash-kv dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-win { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.plan-win li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 8px; padding: 5px 8px; border-radius: 6px; font-size: var(--text-xs); color: var(--ink2); }
+.plan-win li .n { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-win li .t { grid-column: 1; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plan-win li .s { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-win li.active { background: var(--accent-soft, #eef4ff); }
+.plan-win li.active .s b { color: var(--accent); }
+.plan-win li.finished .n { color: var(--ink2); font-weight: 500; }
+.plan-win li.gap .n { font-weight: 500; }
+.plan-trades { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 4px; }
+.plan-trades li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--text-xs); }
+.plan-trades li .review-link { display: inline-flex; gap: 6px; align-items: baseline; font-weight: 600; }
+.plan-trades .side { font-weight: 500; }
+.plan-trades .k { color: var(--ink3); white-space: nowrap; }
+.plan-more { margin: 2px 0 0; font-size: var(--text-xs); }
+
+/* The Chart's watchlist: the right panel, as on TradingView. Named grid areas: the chart's block comes and goes (the
+   Review borrows it), so the order of the elements never decides where each stands. */
+.cv-side { display: none; }
+@media (min-width: 768px) {
+  html[data-tab="chart"] #chartTab { display: grid; grid-template-columns: minmax(0, 1fr) var(--wl-w, 300px); grid-template-areas: "chart side"; column-gap: 12px; }
+  html[data-tab="chart"] #chartTab > #cvRoot { grid-area: chart; min-width: 0; }
+  html[data-tab="chart"] #chartTab > .cv-side { grid-area: side; display: flex; flex-direction: column; min-height: 0; position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+}
+.wl-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; }
+.wl-grip::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: transparent; }
+.wl-grip:hover::after, .wl-grip:focus-visible::after { background: var(--accent); width: 2px; }
+.wl-grip:focus-visible { outline: none; }
+.wl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); flex: none; }
+.wl-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.wl-fold .ic { transform: rotate(-90deg); }
+.cv-side.folded .wl-head { flex-direction: column; justify-content: flex-start; height: auto; padding: 8px 0; border-bottom: 0; }
+.cv-side.folded .wl-head h3 { writing-mode: vertical-rl; transform: rotate(180deg); margin-top: 8px; color: var(--ink2); }
+.cv-side.folded .wl-fold .ic { transform: rotate(90deg); }
+.wl-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; container-type: inline-size; }
+.wl-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.wl-table thead th { position: sticky; top: 0; z-index: 1; height: 28px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); color: var(--ink3); font-weight: 500; text-align: left; white-space: nowrap; }
+.wl-table thead th button { all: unset; cursor: pointer; }
+.wl-table thead th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.wl-table thead th[aria-sort] { color: var(--ink); }
+.wl-table thead th[aria-sort="ascending"] button::after { content: " \2191"; }
+.wl-table thead th[aria-sort="descending"] button::after { content: " \2193"; }
+.wl-table .num { text-align: right; }
+.wl-table tbody tr { position: relative; height: 28px; }
+.wl-table tbody tr:not(.wl-sec):hover { background: var(--hover); }
+/* the selected row stays blue under the mouse too (2026-11-15: hover won, the row just clicked looked only hovered) */
+.wl-table tbody tr[aria-current="true"], .wl-table tbody tr[aria-current="true"]:not(.wl-sec):hover { background: #e3effd; }
+.wl-table tbody th, .wl-table tbody td { padding: 0 10px; white-space: nowrap; border-bottom: 1px solid #f0f2f5; }
+.wl-table tbody th[scope="row"] { text-align: left; }
+/* 73 markets in a narrow panel: the 24h volume shows only when the panel is wide enough, never a sideways scroll */
+@container (max-width: 379px) { .wl-table [data-sort="volume"], .wl-table td[data-k="volume"] { display: none; } .wl-table thead th:has([data-sort="volume"]) { display: none; } }
+.wl-table tbody td.k { color: var(--ink3); }
+.wl-sec th { height: 26px; padding-top: 6px; color: var(--ink3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; border-bottom: 0; }
+.wl-coin { all: unset; cursor: pointer; font-weight: 600; color: var(--ink); }
+.wl-coin::after { content: ""; position: absolute; inset: 0; } /* the whole row answers the click */
+.wl-coin:focus-visible { outline: none; }
+/* the selected market: its blue row and a bar on its left, always the market on the chart (2026-11-15: the bar was the
+   keyboard focus and stayed on the row last clicked); the keyboard's focus is a ring of its own */
+.wl-table tbody tr[aria-current="true"] > th { box-shadow: inset 3px 0 0 var(--accent); }
+.wl-table tbody tr:has(.wl-coin:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wl-coin .q { margin-left: 2px; color: var(--ink3); font-weight: 400; font-size: 11px; }
+.wl-table .up { color: var(--pos); }
+.wl-table .down { color: var(--neg); }
+@media (prefers-reduced-motion: no-preference) {
+  /* the flash is on the cells, over the row: the selected row keeps its blue under it */
+  .wl-table tr.flash-up > * { animation: wl-up 400ms ease-out; }
+  .wl-table tr.flash-down > * { animation: wl-down 400ms ease-out; }
+}
+@keyframes wl-up { from { background: rgba(23, 107, 61, 0.14); } to { background: transparent; } }
+@keyframes wl-down { from { background: rgba(179, 38, 30, 0.14); } to { background: transparent; } }
+
+/* 9.60: the Review's top breathes. Redo with Claude is a quiet action of the title row; the path is one row of five steps. */
+.review-top .review-redo-btn { margin-left: auto; order: 2; }
+.review-top > .review-sub { order: 3; }
+.btn.sm { height: 28px; padding: 0 10px; font-size: var(--text-xs); }
+.review-path { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.review-path button { grid-template-columns: minmax(0, 1fr); justify-items: center; row-gap: 3px; padding: 8px 4px 7px; text-align: center; }
+.review-path .nm { font-size: 12.5px; }
+.review-path .st { text-align: center; white-space: normal; line-height: 1.25; font-size: 11px; }
+
+/* Statistics: a head with the choice of trades and the count, four tiles, the charts in cards, the trades as the table view */
+.statistics-page { padding: 20px 0 48px; }
+.rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.rp-head h2 { margin: 0; font-size: var(--text-xl); }
+.rp-n { margin: 0 0 0 auto; color: var(--ink2); font-size: var(--text-sm); }
+.rp-n.few { color: #8a5a00; }
+.rp-src button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.rp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.rp-tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.rp-k { margin: 0; color: var(--ink2); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.rp-v { margin: 6px 0 2px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-of { color: var(--ink3); font-size: var(--text-sm); font-weight: 500; }
+.rp-sub { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.4; }
+/* the gauge; rp-gauge, not rp-bar: that name is the chart's replay bar, and its rules leaked into it (found 2026-10-10) */
+.rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rp-card { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.rp-card-h h3 { margin: 0 0 4px; font-size: var(--text-base); }
+.rp-card-h .k { margin: 0 0 12px; font-size: var(--text-sm); color: var(--ink2); line-height: 1.45; }
+.rp-chart { width: 100%; overflow: hidden; }
+.rp-chart svg { display: block; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.rp-chart rect:focus-visible { outline: 2px solid var(--accent); }
+.rp-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.rp-table th, .rp-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.rp-table thead th { color: var(--ink2); font-weight: 600; font-size: var(--text-xs); }
+.rp-table .num { text-align: right; }
+.rp-table .up { color: var(--pos); }
+.rp-table .down { color: var(--neg); }
+.rp-few { padding: 1px 5px; border-radius: 4px; background: #fdf1d6; color: #7a5200; font-size: 11px; font-weight: 600; }
+
+.rp-empty { padding: 32px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; color: var(--ink2); }
+.rp-empty p { margin: 0 0 6px; }
+.rp-tip { position: fixed; z-index: 50; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 18px rgba(19, 23, 34, 0.14); font-size: var(--text-xs); pointer-events: none; font-variant-numeric: tabular-nums; }
+.rp-tip p { margin: 0; line-height: 1.5; color: var(--ink2); }
+.rp-tip b { color: var(--ink); }
+
+/* The shell, second pass: Kraken Pro's top bar in light: 48px, bold section names underlined when active, the
+   killzone now. The tooltips live in one layer above the page (shell.js); the CSS tooltips are gone. */
+.topbar-in { min-height: 48px; }
+@media (min-width: 768px) { .topbar-in { padding-top: 0; padding-bottom: 0; gap: 20px; } } /* one row at every width, the phone's own rule below */
+.brand h1 { font-size: 17px; }
+.brand svg { width: 24px; height: 24px; }
+/* price alerts: the bell with the count of armed alerts, the list dialog on the shared dialog and controls */
+.alert-bell { position: relative; }
+.alert-bell .badge { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; font-weight: 600; text-align: center; }
+.alert-bell .badge:empty { display: none; }
+.alert-bell.has-fired .badge { background: var(--pos); }
+.alerts-dlg { width: min(600px, 92vw); }
+.alert-form h3 { margin: 0 0 4px; }
+.alert-new { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; }
+.alert-new label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-xs); color: var(--ink3); }
+.alert-new input[type="number"] { width: 140px; }
+.alert-new input[type="text"] { width: 200px; }
+.alert-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; }
+.alert-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.alert-row .coin { font-weight: 600; min-width: 44px; }
+.alert-row .price { font-variant-numeric: tabular-nums; min-width: 90px; }
+.alert-row .nm { flex: 1; min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-row.fired .coin, .alert-row.fired .price { color: var(--ink3); }
+.kz-pill { padding: 3px 10px; border-radius: 999px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kz-pill.on { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
+.kz-pill:empty { display: none; }
+@media (max-width: 1279px) { .kz-pill { display: none; } }
+.tip-layer { position: fixed; z-index: 2000; max-width: 280px; padding: 6px 8px; border-radius: 6px; background: var(--ink); color: #fff; font: 500 var(--text-xs)/1.35 var(--font); pointer-events: none; box-shadow: 0 4px 14px rgba(19, 23, 34, 0.18); overflow-wrap: anywhere; }
+/* the right group fills the bar from the search on and packs to the right: its edge stays put while the killzone and the clock
+   fill in after the first frame (a layout shift otherwise), and nothing in it shrinks or is cut */
+.top-right { flex: 1 0 auto; justify-content: flex-end; }
+.top-right > * { flex: none; }
+.live-status { flex: none; }
+
+/* The layouts checked on every page at 360 to 1920px (2026-10-10). */
+/* the legend ends before the Nexus table, so it wraps instead of running under it */
+.cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px - 252px); }
+/* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
+@container (max-width: 560px) { .rp-bar select, .rp-bar label[for="rpSpeed"] { display: none; } }
+@container (max-width: 440px) { .rp-bar .rp-time { display: none; } }
+/* the Review under 1280px: one column, the dragged panel width and the talk window's width give way (set after them) */
+@media (max-width: 1279px) {
+  .review, .review.no-list { grid-template-columns: minmax(0, 1fr); }
+  .review-resize { display: none; }
+  .review-talk-back, .review.no-list .review-talk-back { width: auto; right: 0; }
+  .review-talk, .review.no-list .review-talk { width: auto; right: 16px; }
+}
+/* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
+.review-items, .review-detail, .review-talk-body > .review-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
+
+/* The review's path (the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
+   market strip, each part's name in small capitals over its state, a dot green when the part is done. Content widths, so
+   nothing is ever cut; on a narrow panel a part wraps to a second row. These rules come last and replace the tiles above. */
+.review-path { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 0; margin: 12px -18px 0; padding: 6px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } /* edge to edge, like Kraken Pro's strips */
+.review-path button { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 5px; row-gap: 3px; align-items: center; justify-items: start; min-width: 0; padding: 3px 4px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.review-path button:hover { background: var(--hover); border-color: transparent; }
+.review-path .nm { grid-row: 1; grid-column: 1 / -1; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; }
+.review-path .n { grid-row: 2; grid-column: 1; width: 7px; height: 7px; font-size: 0; color: transparent; background: none; box-shadow: inset 0 0 0 1.5px var(--field); }
+.review-path .n svg { display: none; }
+.review-path button[data-done="true"] .n { background: var(--pos); box-shadow: none; }
+.review-path .st { grid-row: 2; grid-column: 2; font-size: 11.5px; font-weight: 600; color: var(--ink); text-align: left; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
+.review-path button:not([data-done="true"]) .st { color: var(--ink2); font-weight: 500; }
+/* a phone's chart: the legend wraps onto the candles and the zones, so its lines sit on a light chip (contrast) */
+@media (max-width: 767px) { .cv-legend .lg-sym, .cv-legend .lg-row { background: rgba(255, 255, 255, 0.88); border-radius: 4px; padding-left: 4px; padding-right: 4px; width: max-content; max-width: 100%; } }
+/* a phone's chart: the Nexus table covered a third of a 300px chart and left the legend no room; it steps aside under 700px */
+@media (max-width: 767px) { .cv-wrap > .nx-table { display: none; } .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px); } }
+@media (max-width: 767px) { .cv-legend .lg-sym b { white-space: normal; } } /* the coin's title wraps on a phone */
+
+/* ---- The Review panel as one system (the trader 2026-10-10: "make a better decision for a better ux/ui that works well
+   for all devices ... more column alignment ... breathing in spacing and good choice of font sizes"). One left edge (20px), one
+   type scale (the coin 20px, words 14px, side notes 13px, labels 10px small capitals), the data as flush strips that run edge
+   to edge (the path, then the numbers under it, one rule between), a rule and 20px of air before each part, every number
+   tabular. These rules come last and replace the cards and sizes above. */
+.review-detail { padding: 16px 20px 28px; font-size: 14px; line-height: 1.45; }
+.review-detail .k, .review-detail p.k { font-size: 13px; }
+.review-top { align-items: center; }
+.review-top > .review-sub { margin-top: 4px; font-size: 13px; color: var(--ink2); }
+.review-path { margin: 14px -20px 0; padding: 8px 14px; border-bottom: 0; }
+.review-path button { padding: 4px 6px; }
+.review-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; margin: 0 -20px; padding: 8px 20px 12px; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.review-nums > div { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.review-nums .k { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.review-nums b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.review-outcome { margin-top: 14px; align-items: center; gap: 8px; }
+.review-detail .review-sec { margin: 20px 0px 0; padding: 18px 20px 0; border-top: 1px solid var(--line); }
+.review-detail .review-sec-h { margin: 0 0 10px; }
+.review-detail .review-sec-h .review-fold span { font-size: 13px; font-weight: 600; }
+.review-detail h5.review-part, .review-detail h5.review-quick-h, .review-detail .review-settled h5 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); }
+.review-detail .review-foot { margin-top: 28px; }
+@media (max-width: 480px) { .review-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } }
+.review-detail .review-done { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; }
+.review-detail .review-done > p { flex: none; font-size: 13.5px; } /* flex none: in a column its 200px basis became height */
+.review-detail .review-talk-in { margin-top: 10px; }
+/* a 340px panel (a window up to 1300px): the strip's words a touch smaller and closer, so a fresh trade's five states (not yet) still share one row */
+@media (max-width: 1300px) { .review-path { padding: 8px 12px; } .review-path button { padding: 4px 4px; column-gap: 4px; } .review-path .nm { font-size: 11px; letter-spacing: 0.02em; } .review-path .st { font-size: 11px; } .review-path .n { width: 6px; height: 6px; } }
+
+/* ---- The Chart in Kraken Pro's structure: one frame, the chart and the watchlist flush and parted by a thin line, the
+   market strip over the chart (the coin, then LAST PRICE, 24H CHANGE, 24H HIGH, 24H LOW, 24H VOLUME in small capitals over
+   tabular numbers, from Kraken's ticker), the toolbar under it as a flat row in groups. A review has no strip (its chart is a
+   replay at a past time): the coin picker sits in the toolbar there. */
+.mk-strip { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.mk-strip .sym-pick { margin-right: 6px; }
+.mk-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
+.mk-stats > div { display: grid; gap: 4px; min-width: 7ch; }
+.mk-stats dt { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }
+.mk-stats dd { margin: 0; min-height: 15px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.mk-stats dd.up { color: var(--pos); } .mk-stats dd.down { color: var(--neg); }
+body.review-mode .mk-strip, html.review-on .mk-strip { display: none; }
+html[data-tab="chart"] .chart-bar { margin: 0; min-height: 40px; box-sizing: border-box; padding: 4px 8px; gap: 4px; border-bottom: 1px solid var(--line); background: var(--surface); }
+html[data-tab="chart"] .chart-bar .cv-tfs { padding-right: 6px; margin-right: 2px; border-right: 1px solid var(--line); }
+html[data-tab="chart"] .chart-bar .layers-menu { margin-left: 0; padding-left: 0; border-left: 0; }
+html[data-tab="chart"] .chart-bar .tf { min-height: 28px; font-size: 12.5px; }
+html[data-tab="chart"] #chartTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); column-gap: 0; padding-bottom: 0; margin-bottom: 12px; } /* 9.69: the tab is the card since, so the space under it is a margin, as under the Review's card (it was padding inside the border: a 12px empty strip) */
+html[data-tab="chart"] #chartTab > .cv-side { border: 0; border-left: 1px solid var(--line); border-radius: 0; }
+html[data-tab="chart"] #chartTab .cv-wrap { margin-top: 0; border: 0; border-radius: 0; }
+html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's */
+@media (max-width: 767px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
+
+/* ---- The Journal in the same frame: the three killzones as one strip parted by thin lines (the name in small capitals,
+   the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
+   and the actions, then the table flush, its first and last cells on the frame's 16px edge. */
+#journalTab, #liveTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Live in the Journal's card */
+.kz-cards { gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
+.kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
+.kz:first-child { border-left: 0; }
+.kz.active { border-color: var(--line); }
+.kz h3 { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1.2; margin-bottom: 4px; } /* 11px and room under it */
+.kz .t { font: 600 14px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.kz .s { font-size: 12.5px; }
+.kz .bar { margin-top: 10px; }
+.kz.skel { min-height: 76px; }
+.views { margin-top: 0; }
+
+.toolbar { padding: 12px 16px 10px; }
+.view-hint, .group-note { padding: 0 16px; }
+.trades th:first-child, .trades td:first-child { padding-left: 16px; }
+.trades th:last-child, .trades td:last-child { padding-right: 16px; }
+.trades tr:last-child td { border-bottom: 0; }
+#journalTab .tbl-wrap { min-height: 160px; }
+@media (max-width: 767px) { .kz-cards { gap: 0; } .kz { border-left: 0; border-top: 1px solid var(--line); } .kz:first-child { border-top: 0; } }
+.kz .c { min-height: 0; margin-top: 0; } /* no air for a context line that is blank (it holds one space, so :empty misses it) */
+.kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line (journal-view writes nothing, not a no-break space) */
+.kz .bar { margin-top: 8px; }
+/* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
+@media (max-width: 767px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
+
+/* the agreed lines in the talk (2026-10-11): one card, folded; open, the lines grouped by the trade they were kept on, each with
+   its remove button on the right; it never takes more than a third of the window from the talk */
+.review-ground { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: var(--text-sm); }
+.review-ground summary { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; cursor: pointer; list-style: none; color: var(--ink2); font-weight: 600; font-size: var(--text-xs); }
+.review-ground summary::-webkit-details-marker { display: none; }
+.review-ground summary .chev { display: inline-flex; transition: transform 0.12s; transform: rotate(-90deg); }
+.review-ground summary .chev svg { width: 12px; height: 12px; }
+.review-ground[open] summary .chev { transform: none; }
+.review-ground summary .n { min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 11px; line-height: 16px; text-align: center; color: var(--ink2); }
+.review-ground-body { max-height: 33vh; overflow-y: auto; padding: 0 10px 10px; scrollbar-width: thin; }
+.review-ground-note { margin: 0 0 8px; font-size: var(--text-xs); line-height: 1.45; color: var(--ink3); }
+.review-ground-grp + .review-ground-grp { margin-top: 10px; }
+.review-ground-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 4px; font-size: var(--text-xs); color: var(--ink3); }
+.review-ground-src .nm { color: var(--ink2); font-weight: 600; }
+.review-ground ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.review-ground li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 6px 4px 6px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.review-ground li .txt { overflow-wrap: anywhere; line-height: 1.45; color: var(--ink); }
+.review-ground li .review-icon { margin-top: -2px; }
+/* the bubbles on one grid: Claude's from the left edge, the trader's to the right edge, the same width cap; the edit and delete
+   buttons sit in the bubble's own head row, never over its text */
+.review-talk-body .review-msg { max-width: min(62ch, 88%); }
+.review-talk-body .review-msg.claude { justify-self: start; }
+.review-talk-body .review-msg .who { display: flex; align-items: center; min-height: 24px; margin-bottom: 2px; padding-right: 56px; }
+.review-talk-body .review-msg:not(.editing) .review-msg-acts { top: 8px; right: 6px; box-shadow: none; background: transparent; }
+.review-talk-body .review-msg-acts .review-icon { width: 24px; height: 24px; }
+
+/* the resets: Start the talk over in the talk window's head, Clean review beside Redo with Claude; an out-of-date proposal says so */
+.review-talk-head-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.review-top .review-top-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; order: 2; }
+.review-top .review-top-acts .btn.sm { padding: 0 8px; }
+.review-top .review-clean-btn { width: 28px; padding: 0; justify-content: center; }
+.review-top .review-clean-btn svg { width: 15px; height: 15px; }
+.review-top .review-top-acts .review-redo-btn { margin-left: 0; order: 0; }
+.review-stale { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: #fff7e6; color: #8a5a00; font-size: var(--text-xs); }
+
+/* a message as paragraphs, lists and its closing question apart; the offers in labelled groups */
+.review-msg .txt p { margin: 0; }
+.review-msg .txt p + p, .review-msg .txt p + ul, .review-msg .txt p + ol, .review-msg .txt ul + p, .review-msg .txt ol + p { margin-top: 8px; }
+.review-msg .txt ul, .review-msg .txt ol { margin: 0; padding-left: 20px; }
+.review-msg .txt li + li { margin-top: 2px; }
+.review-msg .txt code { font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; padding: 0 3px; border-radius: 3px; background: var(--bg); }
+.review-msg.claude .txt p.q { margin-top: 10px; font-weight: 600; color: var(--ink); }
+.review-last p { margin: 0; }
+.review-last p + p { margin-top: 6px; }
+.review-offer-grp { margin-top: 10px; }
+.review-offer-h { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.review-offer-grp .review-replies, .review-offer-grp .review-acts { margin-top: 0; }
+.review-chart-acts { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
+.review-chart-acts li { display: contents; }
+.review-chart-act { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 10px !important; text-align: left; max-width: 100%; }
+.review-chart-act .review-act-v { font-weight: 600; }
+.review-chart-act .review-act-l { font-weight: 400; color: var(--ink2); overflow-wrap: anywhere; }
+
+/* The Review's spacing pass (2026-10-11, the trader: "all elements and text in review page has to have good spacing between
+   other elements and good font size, don't let buttons or text etc. be touching"): no text under 11px, at least 6px between
+   any two things the eye sees, measured by the audit in e2e/reviews.spec.js */
+.review-path .nm, .review-nums .k { font-size: 11px; }
+.review-talk-head p { margin-top: 4px; }
+.review-talk-body .review-msg .who { min-height: 28px; margin-bottom: 6px; }
+.review-talk-body .review-msg:not(.editing) .review-msg-acts { gap: 6px; }
+.review-items { padding-top: 6px; }
+.review-field-head { margin-bottom: 8px; }
+.review-step .tools, .review-rules li .tools { display: flex; gap: 6px; }
+.review-told-foot { gap: 6px 16px; }
+
+.review-detail .review-settled h5 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.review-settled h5 .review-link { text-transform: none; letter-spacing: 0; font-size: var(--text-xs); font-weight: 500; }
+.review-redo-steps li + li, .review-redo-lines li + li { margin-top: 6px; }
+.review-redo-part > p, .review-ver-dlg p.k { margin: 8px 0 6px; }
+.review-redo-lines { margin-bottom: 8px; }
+/* the story's lines take the width: Discuss is an icon beside each line (it held 58px of every line as text) */
+.review-told-row { gap: 2px; }
+.review-told-row > .review-discuss { margin-top: 4px; padding: 0; width: 26px; height: 26px; }
+
+/* the talk section as one card (2026-10-11): where it stands, Claude's question, what is open, the button, what follows */
+.review-talk-card { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.review-talk-card > .review-talk-in { margin-top: 0; }
+.review-talk-stand { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.review-talk-stand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); flex: none; }
+.review-talk-stand.open .dot, .review-talk-stand.busy .dot { background: var(--accent); }
+.review-talk-stand.done .dot { background: var(--pos); }
+.review-talk-asks { margin: 0; padding: 8px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--bg); font-size: var(--text-sm); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.review-talk-asks .k { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.review-open { margin: 0; padding: 0; background: none; }
+.review-open-h { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); }
+.review-open ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.review-open li { position: relative; padding-left: 16px; font-size: var(--text-sm); line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.review-open li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px solid var(--ink3); border-radius: 2px; }
+.review-talk-card .review-after { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--text-xs); line-height: 1.45; }
+.review-talk-card .review-done { margin: 0; }
+/* the path: one row of five whatever each says */
+.review-path { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px; }
+.review-path button { min-width: 0; }
+/* the path in five narrow columns: the names in normal case (uppercase with spacing ran into the next column), a status may take two lines */
+.review-path .nm { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: nowrap; }
+.review-path .st { white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.25; } /* between words only */
+.review-path button { overflow: hidden; }
+/* the rail takes 64px, the panel can sit at its 340px floor: the five names keep their letters */
+.review-path button { padding-left: 3px; padding-right: 3px; }
+.review-path .nm { font-size: 11.5px; }
+/* the open points in the talk window: one row of tags that wraps, with room above the conversation's end and the box */
+.review-open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 12px; }
+.review-open-row .review-open-h { margin: 0 4px 0 0; }
+.review-open-tag { padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: var(--text-xs); line-height: 1.4; color: var(--ink2); }
+.review-talk-body > .review-conv { margin-bottom: 4px; }
+
+/* the talk window breathes (2026-10-11): the agreed lines a small button in the head that opens over the talk; the box to write
+   in two lines high, growing as it fills; Phrase it on the buttons' row */
+.review-talk-head { position: relative; align-items: center; }
+.review-talk-agreed { position: static; }
+.review-talk-agreed .review-ground { margin: 0; border: 0; background: none; }
+.review-talk-agreed .review-ground summary { min-height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); gap: 6px; }
+.review-talk-agreed .review-ground summary .chev { transform: none; }
+.review-talk-agreed .review-ground[open] summary .chev { transform: rotate(180deg); }
+.review-talk-agreed .review-ground[open] summary { background: var(--hover); }
+.review-talk-agreed .review-ground-body { position: absolute; z-index: 6; top: calc(100% + 6px); left: 16px; right: 16px; max-height: 55vh; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(19, 23, 34, 0.16); }
+.review-ground-title { margin: 0 0 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.review-talk-body > textarea#reviewAsk { min-height: 52px; }
+.review-talk-body .review-compose .review-phrase:has(> .review-link) { flex: 1 1 auto; }
+.review-talk-body .review-compose { margin-top: 8px; }
+
+/* a wait on Claude with its Stop beside it */
+.review-wait-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review-wait-row > .review-wait { margin: 0; flex: 1 1 200px; }
+.review-msg.thinking .review-stop { margin-top: 8px; }
+/* Claude proposes to wrap up, the trader decides: one quiet row, the box to write in stays the main thing */
+.review-ready { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.review-ready > p { margin: 0; flex: 1 1 220px; font-size: var(--text-sm); line-height: 1.45; color: var(--ink2); }
+.review-ready > p b { color: var(--ink); }
+
+/* each version of the history with its delete beside it */
+.review-vers li.review-ver-row { display: flex; align-items: flex-start; gap: 6px; }
+.review-ver-row > .review-ver { flex: 1 1 auto; min-width: 0; }
+.review-ver-row > .review-icon { flex: none; margin-top: 6px; }
+
+/* the end of the talk in its window: one row, what Claude holds folded under it */
+.review-ready.review-done { margin: 0; }
+.review-ready > .review-btns { margin: 0; }
+.review-ready > .review-holds { flex: 1 0 100%; order: 3; font-size: var(--text-sm); color: var(--ink2); }
+.review-ready > .review-holds > summary { cursor: pointer; font-size: var(--text-xs); color: var(--ink3); width: max-content; }
+.review-ready > .review-holds > p { margin: 6px 0 0; line-height: 1.45; }
+
+/* the Nexus table's timeframes as its columns (the trader, 2026-10-11): the Review's .review .tf (the trade list's timeframe tag)
+   must not reach into the table */
+.nx-table td.tf, .review .nx-table td.tf { font-size: inherit; color: #fff; font-weight: 400; }
+
+/* breathing inside a card (2026-10-11, the trader: "look on how text is broken ... no spacing being applied at the bottom, no
+   breathing space"): a row of buttons keeps its 16px below where content follows it, never as the last thing inside a card (the
+   card's own padding is its room); in a card laid out as a column the row is as wide as the card, so a wait line wraps in it */
+:is(.review-done, .review-ready, .review-settled, .review-talk-card, .review-draft, .review-redo-bar, .review-propose) > .review-btns:last-child { padding-bottom: 0; }
+.review-done > .review-btns { align-self: stretch; }
+.review-btns > .review-wait-row { flex: 1 1 100%; min-width: 0; }
+.review-wait-row > .review-wait { min-width: 0; overflow-wrap: anywhere; }
+
+/* the trade panel breathes: its icon buttons apart, the status line clear of its heading */
+.d-toolbar { display: flex; gap: 6px; }
+#chartFit + #chartReset { margin-left: 6px; }
+.d-status .sb { margin-top: 6px; }
+
+/* while Claude fills the review the page waits, the steps said in a bar above it; the parts held and dimmed */
+.review-fillbar { margin: 14px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.review-fillbar.done { border-color: var(--pos); background: rgba(23, 107, 61, 0.08); }
+.review-fillbar-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.review-fillbar-top > p { margin: 0; flex: 1 1 220px; min-width: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--ink); }
+.review-fill-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: fill; }
+.review-fill-steps li { counter-increment: fill; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: var(--text-xs); line-height: 1.4; color: var(--ink3); }
+.review-fill-steps li::before { content: counter(fill) ". "; }
+.review-fill-steps li.now { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.review-fill-steps li.done { color: var(--pos); }
+.review-held { opacity: 0.55; pointer-events: none; user-select: none; }
+
+/* Try again in the chart's status line: a word in the line, clear of the buttons beside it */
+.cv-status .cv-retry { min-height: 0; height: auto; padding: 0; margin: 0 10px 0 4px; border: 0; background: none; color: var(--accent); font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; vertical-align: baseline; }
+/* the system's two lists (the forward test, the backtest) carry no review links under them */
+html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-sidelinks, html[data-area="live"] .review-sidelinks { display: none; } /* the Reviews' own links show in Reviews only */
+/* the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
+   the logo sits over the rail's icons (the rail block at the end of this file) */
+.topbar { position: sticky; top: 0; z-index: 30; }
+.topbar-in { padding-left: 20px; }
+/* the records table spans the page above the cards */
+.rp-records { margin-top: 16px; }
+.rp-records .rp-table th[scope="row"] { font-weight: 500; }
+/* five tiles in one row on a wide screen, two on a narrow one */
+/* How it works, a vertical loop of five steps and two short lists, one icon each, everything on one left edge */
+.help-lead { margin: 0 0 16px; color: var(--ink2); }
+.help-ic { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--hover); color: var(--ink2); }
+.help-ic .ic { width: 16px; height: 16px; }
+
+.help-h { margin: 20px 0 8px; font-size: var(--text-sm); font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; }
+.help-pages, .help-kz { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.help-pages li { display: grid; grid-template-columns: 32px 96px 1fr; align-items: center; gap: 12px; padding: 4px 0; }
+.help-pages li b { font-weight: 600; } .help-pages li span:last-child { color: var(--ink2); font-size: var(--text-sm); }
+/* the setup's conditions under its picture, one per line with a check */
+/* the diagrams' legends, a number or a swatch beside each line */
+/* on a narrow screen a family's row wraps its record under its name and stays in view while the table scrolls sideways */
+@media (max-width: 1279px) {
+  .day-table .grp-row { flex-wrap: wrap; row-gap: 4px; padding: 8px 10px; position: sticky; left: 0; max-width: calc(100vw - 34px); box-sizing: border-box; }
+  .day-table .grp-meta { margin-left: 0; gap: 2px 16px; }
+}
+@media (max-width: 1279px) { .day-table { min-width: 600px; } .day-table col.c-mkt { width: 26%; } .day-table col.c-side { width: 14%; } .day-table col.c-px { width: 15%; } .day-table col.c-r { width: 12%; } .day-table col.c-st { width: 18%; } }
+/* the Live bar's switch and menu are one height; the family rows are white, a line above, no grey band */
+#liveTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
+#liveTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
+#liveTab .day-bar .day-coin { height: 36px; margin-left: auto; }
+:is(#dayTable, #dayMine) tr.grp td { background: var(--surface); height: 44px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+:is(#dayTable, #dayMine) tr.grp .grp-row { background: transparent; }
+:is(#dayTable, #dayMine) tbody tr.grp:first-child td { border-top: 0; }
+/* the old help list rules (indent, 6px margins) stay off the new lists */
+#helpPage .help-pages, #helpPage .help-kz { padding-left: 0; margin: 0; color: var(--ink); }
+#helpPage .help-pages li, #helpPage .help-kz li { margin: 0; }
+#helpPage .help-h { margin: 20px 0 6px; font-size: var(--text-xs); }
+#helpPage .help-lead { margin: 0 0 12px; color: var(--ink2); }
+
+/* the setup's sentence over its picture */
+/* the Chart's Live trades panel: a scope switch and a step menu on one row, cards with one line each, two actions */
+.cv-now-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cv-now-bar select { height: 32px; width: auto; flex: 0 1 auto; font-size: var(--text-xs); padding-top: 0; padding-bottom: 0; }
+.cv-now { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cv-now-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; background: var(--surface); }
+.cv-now-item.on { border-color: var(--ink3); }
+.cv-now-item .r1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cv-now-item .r1 b { font-weight: 600; }
+.cv-now-item .r1 .side { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-sm); }
+.cv-now-item .r1 .side.buy { color: var(--pos); } .cv-now-item .r1 .side.sell { color: var(--neg); }
+.cv-now-item .r1 .side .ic { width: 13px; height: 13px; }
+.cv-now-item .r1 .tf { color: var(--ink3); font-size: var(--text-xs); }
+.cv-now-item .r1 .day-st { margin-left: auto; font-size: var(--text-xs); }
+.cv-now-item .r2 { margin: 0; font-size: var(--text-sm); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-now-item .r2 .k { color: var(--ink3); }
+.cv-now-pos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.cv-now-pos div { min-width: 0; } .cv-now-pos dt { font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; }
+.cv-now-pos dd { margin: 0; font: 500 var(--text-sm)/1.3 var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.cv-now-wait { margin: 0; color: var(--ink3); font-size: var(--text-xs); }
+.cv-now-item .acts { display: flex; gap: 6px; }
+.cv-now-item .acts .btn { display: inline-flex; align-items: center; gap: 6px; }
+.cv-now-item .acts .btn .ic { width: 14px; height: 14px; }
+#cvPanelNow { overflow-x: hidden; }
+.cv-now-bar { min-width: 0; }  .cv-now-bar select { min-width: 0; max-width: 46%; }
+.cv-now-item .r2 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* one skeleton for every page: grey bars where the content will be, a slow shine, still for reduced motion */
+@keyframes skel-shine { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c { display: block; height: 10px; border-radius: 4px; color: transparent !important; background: linear-gradient(90deg, var(--hover) 30%, #f5f6f8 50%, var(--hover) 70%); background-size: 300% 100%; animation: skel-shine 1.4s ease-in-out infinite; }
+.kz.skel h3 { width: 40%; height: 10px; } .kz.skel .t { width: 60%; height: 14px; margin-top: 6px; } .kz.skel .c { width: 30%; min-height: 0; height: 10px; margin-top: 8px; } .kz.skel .s { display: none; } /* the loaded card has no such line: the skeleton is as tall as the card */
+.day-seg .skel-n { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; background: var(--hover); }
+.day-foot-i .skel-bar { height: 10px; }
+.skel-in { display: inline-block; vertical-align: middle; height: 0.7em; } /* a bar inside a line of text: the line keeps its height */
+.skel-i { display: inline-block; width: 14px; height: 14px; }
+/* each grey bar as tall as the line it stands for (the grey drawn thinner inside it), so nothing moves when the data comes:
+   measured on Live, loading against loaded, the card 98px at 1440 and 390 (tests: desk "Live's skeleton is the page's layout") */
+.kz.skel h3, .kz.skel .t, .kz.skel .c { box-sizing: border-box; background-clip: content-box; }
+.kz.skel h3 { height: 13px; padding: 1px 0; }
+.kz.skel .t { height: 17px; padding: 2px 0; margin-top: 0; }
+.kz.skel .c { height: 19px; padding: 4px 0; }
+.day-foot-i:has(> .skel-bar) { min-height: 14px; } /* the loaded item's height (its icon), measured */
+.day-empty > span { position: sticky; left: 16px; display: inline-block; max-width: calc(100vw - 64px); } /* on a phone the table scrolls sideways, the line stays on screen */
+.skel-row td { height: 52px; } .skel-row:hover { background: none !important; } .skel-row .skel-bar { max-width: 120px; }
+@media (prefers-reduced-motion: reduce) { .skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c { animation: none; } }

@@ -1,0 +1,524 @@
+/* ===== The trade tables: every column as wide as its content, nothing is ever cut off ------------------------------ */
+table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
+.trades th, .trades td { padding: 0 8px; white-space: nowrap; vertical-align: middle; }
+.trades th { height: 40px; font: 500 var(--text-sm)/1.4 var(--font); color: var(--ink2); }
+.trades td { height: 52px; font: 400 var(--text-base)/1.4 var(--font); }
+.trades td.muted { color: var(--ink2); }
+.trades td.num, .trades th.num { text-align: right; }
+.trades td.num { font-variant-numeric: tabular-nums; }
+/* No cell ever cuts or wraps its text: every column is as wide as its words, and the room that is left is shared by all of them,
+   so the columns stretch evenly across the row. A list wider than the screen scrolls inside its box. */
+.trades td > * { vertical-align: middle; }
+.trades tbody tr[data-k]:hover { background: var(--hover); }
+.trades tr.grp td { height: 44px; }
+.grp-row { padding: 0 8px; }
+.trades th .th-btn { vertical-align: middle; }
+.trades td.col-coin { white-space: nowrap; }
+.dir { display: inline-flex; vertical-align: middle; margin-right: 6px; }
+.dir.long { color: var(--pos); }
+.dir.short { color: var(--neg); }
+.t-kz { margin-left: 6px; font-family: var(--font); color: var(--ink3); }
+.st { display: grid; gap: 1px; line-height: 1.25; }
+.act-group { display: inline-flex; align-items: center; gap: 2px; }
+.trades th.act, .trades td.act { text-align: right; padding-right: 8px; }
+.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3); cursor: pointer; vertical-align: middle; }
+.info-btn .ic { width: 14px; height: 14px; }
+@media (pointer: coarse) { .info-btn { width: 40px; height: 40px; margin: -10px -10px -10px -6px; } }
+.info-btn:hover, .info-btn[aria-expanded="true"] { color: var(--ink); background: var(--line); }
+/* Live cells of the Open list: one fixed width each, so nothing moves when a number changes. */
+.trades th.col-pnl, .trades td.col-pnl, .trades th.col-now, .trades td.col-now { min-width: 112px; }
+.pnl { justify-items: end; }
+
+/* A result is its signed dollar amount: green above zero, red below. The R multiple is in the tooltip. */
+.money { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.money.win { color: var(--pos); }
+.money.loss { color: var(--neg); }
+.money.flat { color: var(--ink2); }
+.money.open { font-weight: 500; }
+.money.none { color: var(--ink3); font-weight: 400; }
+.pnl-gauge { display: inline-block; width: 56px; vertical-align: middle; }
+
+/* Enter now: rank, trust, and the two conditions behind the score. Trust is told by words and weight, not by colour. */
+.rank { font-family: var(--mono); font-weight: 600; color: var(--ink2); }
+.trust { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.trust .ic { width: 16px; height: 16px; }
+/* The evidence cell: a fixed width on two lines (the chip, then the expected result and the sample), so the list never shifts
+   when the evidence arrives. Wide enough that "+0.21R . n 62000" (a sample can run into the tens of thousands) fits whole on
+   its own line instead of breaking a number in half; it still only wraps at a space, never mid-word (found 2026-09-28). */
+.trades tbody tr.dim td.num { color: var(--ink2); } /* faded by colour, not opacity, so the text stays readable */
+
+/* History: how it ended (the level that closed it, in its colour) and what came after (one badge colour for every verdict,
+   plain text when nothing clear happened or price is still being checked). */
+.exit { color: var(--ink2); font-weight: 500; }
+.exit.target { color: var(--pos); }
+.exit.stop { color: var(--neg); }
+.exit.hand { color: var(--ink2); font-weight: 400; }
+.after { color: var(--ink2); }
+.after.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-sm); font-weight: 500; }
+.after.quiet, .after.watching { color: var(--ink3); }
+
+.view-hint { margin: 0 0 8px; font-size: var(--text-sm); color: var(--ink3); }
+.brand-sub { font-weight: 400; color: var(--ink2); }
+.legend .lg.after { border-top: 0; height: 10px; background: rgba(15, 95, 168, .12); }
+
+/* Work in the background: a calm line with a spinner in the top bar, and the busy button itself */
+.activity { display: inline-flex; align-items: center; gap: 6px; max-width: 360px; padding: 4px 10px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: var(--text-sm); white-space: nowrap; }
+.activity .txt { overflow: hidden; text-overflow: ellipsis; }
+.activity .spin, .btn.busy .ic, .menu-btn.busy .ic { animation: spin .9s linear infinite; }
+.btn.busy, .menu-btn.busy { cursor: progress; opacity: .75; }
+
+/* Below a large laptop (1280) every list lets its least useful column go */
+@media (max-width: 1279px) { .t-kz, .hide-narrow { display: none; } .tbl-wrap { overflow-x: auto; } .activity { max-width: 200px; } }
+@media (min-width: 1500px) { .wrap { max-width: 1360px; } }
+@media (min-width: 1760px) { .wrap { max-width: 1520px; } }
+
+/* The info popover (top layer, so the table never clips it) */
+.info-pop { position: fixed; inset: auto; margin: 0; padding: 0; overflow: visible; width: max-content; max-width: 280px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--text-sm); line-height: 1.45; box-shadow: 0 12px 32px rgba(20, 23, 31, .16), 0 2px 6px rgba(20, 23, 31, .08); }
+.info-pop:not(:popover-open):not([data-open]) { display: none; }
+.info-pop-body { padding: 12px 14px; }
+.info-pop-body h4 { margin: 0 0 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink); }
+.info-pop-body p { margin: 0 0 6px; color: var(--ink2); }
+.info-pop-body p:last-child { margin-bottom: 0; }
+.info-pop-body ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; color: var(--ink2); }
+.info-pop-body li { margin: 3px 0; padding-left: 2px; }
+.info-pop-body strong { color: var(--ink); font-weight: 600; }
+.info-pop-arrow { position: absolute; top: -6px; left: var(--ax, 24px); width: 10px; height: 10px; margin-left: -5px; background: var(--surface); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+.info-pop.above .info-pop-arrow { top: auto; bottom: -6px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+/* The three dots button and its menu */
+.trades td.act { width: 1%; }
+.menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink2); cursor: pointer; }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--line); color: var(--ink); }
+.trades tbody tr.menu-open { background: var(--hover); }
+.row-menu { position: fixed; inset: auto; margin: 0; padding: 6px; overflow: visible; width: max-content; min-width: 200px; max-width: 240px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: var(--text-base); box-shadow: 0 12px 32px rgba(20, 23, 31, .16), 0 2px 6px rgba(20, 23, 31, .08); }
+.row-menu:not(:popover-open):not([data-open]) { display: none; }
+.menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 400 var(--text-base)/1.3 var(--font); text-align: left; cursor: pointer; white-space: nowrap; }
+.menu-item .ic { width: 16px; height: 16px; flex: none; color: var(--ink2); }
+.menu-item:hover, .menu-item:focus-visible { background: var(--hover); }
+.menu-item.danger, .menu-item.danger .ic { color: var(--neg); }
+.menu-item.danger:hover, .menu-item.danger:focus-visible { background: #fbeeed; }
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+/* the trade's moments beside Entry, the shared menu (.row-menu, .menu-item) with each moment's clock on the right */
+.rp-moments { width: max-content; max-width: min(380px, calc(100vw - 16px)); }
+/* the trader: "the text is pushing through the edge": a long moment wraps inside the menu, its clock stays on the right */
+.rp-moments .menu-item { white-space: normal; align-items: flex-start; }
+.rp-moments .menu-item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rp-moments .menu-item .clock { line-height: 1.3; }
+.rp-moments .menu-item .clock { flex: none; margin-left: auto; padding-left: 16px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.rp-moments .menu-item[aria-current="true"] { font-weight: 600; }
+.rp-moments .menu-note { padding: 4px 10px 6px; font-size: var(--text-xs); color: var(--ink3); white-space: normal; }
+.rp-bar .rp-more { min-width: 0; padding: 0 6px; }
+@media (max-width: 767px) { .menu-item { min-height: 44px; } .menu-btn { width: 40px; height: 40px; } }
+
+/* A file picker that looks like the rest of the form, with the chosen file's name next to it */
+.field-label { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+.file-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.file-pick .btn { cursor: pointer; }
+.file-pick input:focus-visible + .file-name, .file-pick:focus-within .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file-name { color: var(--ink2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+/* Indicator layers on the chart: pressed buttons show which are on */
+.chart-bar .tf.layer[aria-pressed="true"] { color: var(--ink); background: rgba(20, 23, 31, 0.06); }
+.chart-bar .tf.layer[aria-pressed="false"] { color: var(--ink3); text-decoration: line-through; }
+.legend .lg.ema-fast { border-top-color: #f7525f; }
+.legend .lg.ema-slow { border-top-color: #22ab94; }
+.legend .lg.choch { border-top-color: #22ab94; }
+
+/* The trade opens in a large window in the middle of the screen. Wide screens: the chart fills the height on the left and never
+   scrolls, the details scroll on their own on the right. Narrower screens: full screen, the chart first, the details below it. */
+dialog.drawer {
+  inset: 0; margin: auto; width: min(1680px, calc(100vw - 32px)); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px);
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 24px 64px rgba(20, 23, 31, .22);
+}
+dialog.drawer[open] { animation: pop-in .16s ease-out; }
+@keyframes pop-in { from { transform: scale(.985); opacity: 0; } }
+.drawer-head { padding: 14px 16px 12px 24px; }
+.drawer-head h2 { font-size: var(--text-lg); }
+.drawer-head p { margin-top: 2px; }
+.drawer-body { padding: 0; display: flex; flex-direction: column; }
+.d-chart { display: flex; flex-direction: column; min-width: 0; padding: 8px 12px 12px 16px; }
+.d-chart .chart-bar { margin-top: 0; flex-wrap: nowrap; gap: 4px; }
+.d-chart .chart-wrap { margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.d-side { min-width: 0; padding: 20px 24px 32px; }
+.d-side .sec { margin-top: 24px; padding-top: 20px; }
+.d-side .sec h3, .d-side .why summary { font-size: var(--text-base); }
+.d-side .d-status .hd { font-size: var(--text-base); }
+.d-side .d-status .sb { font-size: var(--text-sm); }
+.d-side .d-status:empty { min-height: 48px; }
+/* the details column is narrow: entry, stop and take profit as rows (name and note on the left, price on the right) */
+.d-side .prices { margin-top: 16px; grid-template-columns: 1fr; }
+.d-side .prices .p, .d-side .prices .p + .p { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 8px 0; border-left: 0; }
+.d-side .prices .p + .p { border-top: 1px solid var(--line); }
+.d-side .prices .k { justify-content: flex-start; gap: 4px; min-height: 24px; }
+.d-side .prices .v { grid-column: 2; grid-row: 1 / span 2; margin: 0; text-align: right; font-size: var(--text-lg); }
+.d-side .prices .s { grid-column: 1; margin: 0; font-size: var(--text-xs); }
+@media (min-width: 1280px) {
+  .drawer-body { flex-direction: row; overflow: hidden; }
+  .d-chart { flex: 1; min-height: 0; }
+  .d-chart .chart-wrap { flex: 1; height: auto; min-height: 0; }
+  .d-side { flex: none; width: clamp(340px, 26vw, 420px); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); }
+}
+@media (max-width: 1279px) {
+  dialog.drawer { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+  .d-chart .chart-wrap { height: max(360px, 62dvh); }
+  .d-chart .chart-bar { flex-wrap: wrap; }
+  .d-side { padding: 16px; }
+}
+
+/* The Indicators menu: the layer toggles and what the lines mean, out of the way of the chart */
+.layers-menu { position: relative; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line); }
+#layersBtn { display: inline-flex; align-items: center; gap: 4px; }
+#layersBtn[aria-expanded="true"] { background: rgba(20, 23, 31, 0.06); color: var(--ink); }
+.layers-panel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(360px, calc(100vw - 32px)); padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(20, 23, 31, .16); }
+.layers-panel[hidden] { display: none; }
+.layers-panel .lp-title { font-size: var(--text-xs); font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
+.layers-panel .lp-title + .layers { margin-bottom: 12px; }
+.layers-panel .layers { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; border: 0; }
+.layers-panel .legend { margin: 0; gap: 4px 16px; font-size: var(--text-xs); }
+.chart-wrap { background: #ffffff; }
+.story h4 { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); margin: 14px 0 6px; }
+.story h4:first-of-type { margin-top: 0; }
+
+.trades tbody tr.grp-sub td { padding-top: 6px; padding-bottom: 2px; border-bottom: 0; }
+.trades tbody tr.grp-sub .grp-row { background: none; cursor: default; }
+.grp-sub-name { font-size: var(--text-xs); font-weight: 600; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; }
+/* Backtest page */
+/* Breakdown cards: wide enough for all five columns, so nothing is cut and no card scrolls */
+/* History groups: a day is a band with space above it; its sub-groups are tinted and their trades sit indented under them */
+.trades tbody tr.grp td { background: #e9ecf1; border-top: 18px solid var(--bg); }
+.trades tbody tr.grp:first-child td { border-top: 0; }
+.trades tbody tr.grp .grp-row { background: none; }
+.trades tbody tr.grp .grp-name { font-weight: 700; }
+.trades tbody tr.grp-sub td { background: #f4f6f9; height: auto; border-bottom: 1px solid var(--line); }
+.trades tbody tr.grp-sub .grp-row { gap: 12px; }
+.trades tbody tr.grp-sub .grp-meta .chip { font-size: var(--text-xs); padding: 1px 8px; background: var(--surface); }
+.trades tbody tr.in-sub > td:first-child { box-shadow: inset 3px 0 0 #c9d3e0; }
+.trades tbody tr.in-sub > td:first-child { padding-left: 16px; }
+
+  /* The optional AI opinion: its own outlined badge, so it never looks like the Nexus grade or trust */
+/* Evidence chips (replace the old Take / Maybe / Skip words) */
+.evidence { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
+/* The post-trade AI review inside the trade panel */
+/* What if: the alternatives of a closed trade and the backtest of each change */
+.btn.small { min-height: 30px; padding: 0 10px; font-size: var(--text-sm); }
+ .coins { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.coins th, .coins td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.coins thead th { color: var(--ink2); font-weight: 500; }
+.coins .num { text-align: right; font-family: var(--mono); }
+.coins .pos { color: var(--pos); } .coins .neg { color: var(--neg); } .coins .muted { color: var(--ink3); }
+.coins tbody tr:last-child th, .coins tbody tr:last-child td { border-bottom: 0; }
+
+/* ---- Enter now (2026-09-27): forming setups, waiting limit orders, the killzone clock */
+:root { --forming: #7a5200; --forming-bg: #fdf1d6; --limit: #4a3aa0; --limit-bg: rgba(84, 66, 190, 0.11); }
+.tag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+
+tr.is-forming td { background: linear-gradient(90deg, rgba(201, 138, 0, .07), transparent 60%); }
+.left { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 64px; }
+.left b { font-weight: 600; color: var(--ink); }
+.left.low b { color: var(--neg); }
+.left.forming b { color: var(--forming); font-size: var(--text-base); }
+.chip b.forming { color: var(--forming); }
+
+/* ---- header (2026-09-27): one row. 2026-09-28: one dot, not two - the watcher's health rides on the scan's own dot, quiet
+   unless something is wrong, see trades-view.js paintWatchChip. */
+@media (min-width: 768px) {
+  .topbar-in { flex-wrap: nowrap; gap: 20px; }
+  .topbar-in nav { flex: none; }
+  .top-right { flex: 1; justify-content: flex-end; }
+  .live-status { flex: 0 1 auto; }
+}
+@media (max-width: 480px) { .live-status { flex: 1 1 auto; min-width: 0; } .live-status .txt { overflow: visible; text-overflow: clip; white-space: normal; } }
+.kz .c { grid-column: 1 / -1; margin-top: 6px; min-height: 1.35em; font-size: var(--text-xs); color: var(--ink3); }
+.kz .c b { color: var(--ink); font-weight: 600; }
+.kz .c b.forming { color: var(--forming); }
+
+/* ---- Trade panel (2026-09-27): room to breathe. The chart is a card of its own, the details a calm column beside it. */
+:root { --drawer-w: clamp(880px, 82vw, 1560px); }
+.drawer-head { padding: 20px 24px 14px 40px; gap: 16px; }
+.drawer-head h2 { font-size: 24px; letter-spacing: -0.02em; }
+.drawer-head p { font-size: var(--text-base); margin-top: 6px; color: var(--ink2); }
+.drawer-head .pill { min-height: 28px; padding: 0 12px; font-size: var(--text-sm); }
+.drawer-body { padding: 14px 40px 14px; }
+.drawer-foot { padding: 12px 40px calc(16px + env(safe-area-inset-bottom)); }
+@media (min-width: 1280px) {
+  .drawer-body { gap: 32px; }
+  .d-chart { min-width: 0; }
+  .d-chart .chart-bar { margin-top: 0; padding-bottom: 8px; gap: 4px; }
+  .d-chart .chart-bar .tf { min-height: 34px; padding: 0 12px; }
+  .d-chart .chart-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .d-side { border-left: 0; padding: 4px 4px 4px 0; width: clamp(360px, 27vw, 440px); }
+  .d-side .sec { margin-top: 32px; padding-top: 24px; }
+  .d-side .d-status { padding: 8px 0 8px 18px; }
+  .d-side .d-status .hd { font-size: var(--text-lg); }
+  .d-side .prices { margin-top: 20px; }
+  .d-side .prices .p, .d-side .prices .p + .p { padding: 12px 0; }
+}
+
+/* ---- the Chart tab (2026-09-28): Lightweight Charts with the trader's TradingView theme, the Nexus table over its top right */
+.cv-bar { margin-top: 16px; }
+.cv-coin { min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 600 var(--text-sm)/1 var(--font); }
+.cv-tfs { display: flex; gap: 2px; flex-wrap: wrap; }
+.cv-status { font-size: var(--text-xs); color: var(--ink2); }
+.cv-wrap { position: relative; height: calc(100vh - 210px); min-height: 420px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.nx-table { position: absolute; top: 8px; right: 72px; z-index: 3; font: 600 10px/1.5 var(--font); background: #131722; color: #fff; border-radius: 4px; padding: 4px 6px; pointer-events: none; }
+.nx-table:empty { display: none; }
+.nx-table table { border-collapse: collapse; }
+.nx-table th, .nx-table td { padding: 1px 6px; text-align: center; }
+.nx-table th { color: #b2b5be; font-weight: 500; }
+.nx-table td.tf { text-align: left; }
+.nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #787b86; }
+@media (max-width: 767px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
+
+/* ---- drawing tools: the trader's TradingView favorites in a full-height column on the chart's left, like TradingView's toolbar */
+.dt-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; box-sizing: border-box; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: #fff; border-right: 4px solid #f0f3fa; }
+.cv-chart { position: absolute; left: 48px; top: 0; right: 0; bottom: 0; }
+/* the legend, like TradingView's: the symbol line with open, high, low, close and change, then one row per indicator */
+.cv-legend { position: absolute; left: 56px; top: 6px; z-index: 3; max-width: calc(100% - 56px - 80px); font: 400 13px/1.6 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; pointer-events: none; }
+.cv-legend .lg-sym { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; white-space: nowrap; } /* wraps when the chart is narrow, like TradingView's */
+.cv-legend .lg-sym b { font-weight: 400; font-size: 15px; }
+.cv-legend .lg-ohlc { white-space: normal; } /* the four values wrap on a phone's chart */
+.cv-legend .lg-ohlc span { display: inline-block; margin-right: 6px; white-space: nowrap; } /* inline blocks: the line can break between the values (no space is written between them) */
+.cv-legend .up { color: #089981; } .cv-legend .down { color: #f23645; }
+.cv-legend .lg-row { display: flex; align-items: center; gap: 4px; min-height: 26px; pointer-events: auto; width: max-content; padding: 0 4px 0 0; border-radius: 4px; }
+.cv-legend .lg-row:hover { background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px #e0e3eb; }
+.cv-legend .lg-row .lg-name { padding-left: 2px; }
+.cv-legend .lg-row.off .lg-name { color: #b2b5be; }
+.cv-legend .lg-row button { display: none; width: 24px; height: 24px; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; padding: 0; place-items: center; }
+.cv-legend .lg-row:hover button, .cv-legend .lg-row button:focus-visible, .cv-legend .lg-row.off button.lg-eye { display: grid; }
+.cv-legend .lg-row button:hover { background: #f0f3fa; }
+.cv-legend .lg-row button svg { width: 18px; height: 18px; }
+.cv-legend .lg-val { margin-left: 4px; }
+.dt-bar button { position: relative; /* its tooltip sits next to it */ width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
+.dt-bar button svg { width: 24px; height: 24px; }
+.dt-bar button:hover { background: rgba(20,23,31,.06); }
+.dt-bar button[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
+.dt-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dt-sep { height: 1px; background: var(--line); margin: 2px 4px; }
+.dt-menu { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); color: #131722; white-space: nowrap; }
+.dt-menu[hidden] { display: none; }
+.dt-menu .dt-name { font-weight: 600; padding: 0 6px; }
+.dt-menu .dt-div { width: 1px; height: 22px; background: #e0e3eb; margin: 0 2px; }
+.dt-menu select, .dt-menu input[type="text"] { height: 28px; box-sizing: border-box; font: inherit; color: inherit; padding: 0 22px 0 8px; border: 1px solid transparent; border-radius: 4px; background-color: transparent; background-position: right 6px center; }
+.dt-menu input[type="text"] { padding: 0 8px; border-color: #e0e3eb; width: 96px; }
+.dt-menu select:hover, .dt-menu input[type="text"]:hover { background-color: #f0f3fa; }
+.dt-menu select:focus-visible, .dt-menu input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dt-menu .dt-sw { position: relative; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 4px; cursor: pointer; }
+.dt-menu .dt-sw:hover { background: #f0f3fa; }
+.dt-menu .dt-sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.dt-menu .dt-sw-c { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(19,23,34,.25); pointer-events: none; }
+.dt-menu .dt-icon { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; padding: 0; }
+.dt-menu .dt-icon:hover { background: #fde8ea; color: #f23645; }
+.dt-menu .dt-icon svg { width: 18px; height: 18px; }
+
+/* fullscreen: the Chart tab takes the whole screen (the bar above the chart stays) */
+#cvRoot:fullscreen { background: #fff; padding: 6px 8px; overflow: hidden; }
+#cvRoot:fullscreen .chart-bar { margin-top: 0; }
+#cvRoot:fullscreen .cv-wrap { height: calc(100vh - 56px); margin-top: 6px; }
+/* the right-click menu of the chart, like TradingView's */
+.cv-ctx { position: absolute; z-index: 40; min-width: 220px; padding: 6px 0; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); font: 13px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #131722; }
+.cv-ctx[hidden] { display: none; }
+.cv-ctx button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 14px 7px 12px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+/* like TradingView's menu (2026-11-12): an icon, the words, a small helper at the right, groups apart by a line */
+.cv-ctx .cx-ic { width: 18px; height: 18px; flex: none; color: #50535e; }
+.cv-ctx .cx-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-ctx button:disabled .cx-ic { color: #c9cbd3; }
+.cv-ctx button:hover, .cv-ctx button:focus-visible { background: #f0f3fa; outline: none; }
+.cv-ctx button:disabled { color: #b2b5be; cursor: default; background: none; }
+.cv-ctx .cx-key { flex: none; margin-left: 24px; color: #9598a1; font-size: 11px; font-variant-numeric: tabular-nums; }
+/* the alert rows on the Chart page (2026-11-12): a row on each alert's line, its whole width, grabbed to move the alert. A
+   bell at the right says an alert is there, a hover shows its box in the middle of the line (its words and a bin) */
+.cv-alert-tags { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.cv-alert-tags[hidden] { display: none; }
+.cv-alert-row { position: absolute; left: 0; top: 0; height: 13px; display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: ns-resize; user-select: none; touch-action: none; will-change: transform; }
+.cv-alert-row[hidden] { display: none; }
+.cv-alert-mark { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #2962ff; }
+.cv-alert-mark .ic { width: 12px; height: 12px; }
+.cv-alert-tag { display: none; align-items: center; height: 24px; padding: 0 2px 0 6px; background: #fff; border: 1px solid #131722; border-radius: 6px; font: 12px/1 var(--font, system-ui, sans-serif); color: #131722; white-space: nowrap; }
+.cv-alert-row:hover .cv-alert-tag, .cv-alert-row:focus-within .cv-alert-tag, .cv-alert-row.dragging .cv-alert-tag { display: inline-flex; }
+.cv-alert-grip { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding-right: 6px; }
+.cv-alert-grip .ic { width: 14px; height: 14px; color: #2962ff; }
+.cv-alert-sep { width: 1px; height: 14px; background: #e0e3eb; }
+.cv-alert-bin { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; background: none; border-radius: 4px; color: #50535e; cursor: pointer; }
+.cv-alert-bin:hover, .cv-alert-bin:focus-visible { background: #f0f3fa; color: #c62828; outline: none; }
+.cv-alert-bin .ic { width: 14px; height: 14px; }
+.cv-alert-row.dragging .cv-alert-tag { border-color: #2962ff; box-shadow: 0 2px 8px rgba(41,98,255,.25); }
+.cv-ctx hr { border: 0; border-top: 1px solid #e0e3eb; margin: 6px 0; }
+
+/* the coin picker, like TradingView's symbol search */
+.sym-pick { position: relative; }
+.sym-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #131722; font: 600 14px/1 var(--font); cursor: pointer; }
+.sym-btn:hover { background: #f0f3fa; }
+.sym-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sym-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: 360px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); padding: 8px; }
+.sym-pop[hidden] { display: none; }
+.sym-pop input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #e0e3eb; border-radius: 4px; font: 14px var(--font); }
+.sym-pop input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sym-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.sym-list li { display: block; line-height: 36px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #131722; white-space: nowrap; }
+.sym-list li > span { display: inline-block; vertical-align: middle; }
+.sym-list .sym-c { width: 92px; } .sym-list .sym-n { width: 170px; } .sym-list .sym-x { float: right; }
+.sym-list li.active { background: #f0f3fa; }
+.sym-list li[aria-selected="true"] .sym-c { color: #2962ff; }
+.sym-list .sym-c { font-weight: 600; }
+.sym-list .sym-n { color: #787b86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sym-list .sym-x { color: #787b86; font-size: 12px; }
+.sym-list .sym-none { display: block; color: #787b86; cursor: default; padding: 8px 10px; }
+
+/* the Nexus table exactly like the indicator's (nexus.pine table.new): #1e222d, 1 px #363a45 borders and frame, white text at
+   TradingView's small size, arrows #22ab94 / #f7525f, the neutral diamond #f19579, the killzone left aligned */
+.nx-table { background: #1e222d; border: 1px solid #363a45; border-radius: 0; padding: 0; font: 400 11px/1 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; color: #fff; }
+.nx-table th, .nx-table td { padding: 4px 7px; border: 1px solid #363a45; color: #fff; font-weight: 400; }
+.nx-table th { color: #fff; }
+.nx-table td.tf { text-align: center; }
+.nx-table td.nx-kz { text-align: left; color: #fff; } /* plain text, "-" when none */
+.nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #f19579; }
+.nx-table .none { color: #787b86; }
+
+/* compact chart controls: smaller timeframe buttons and coin picker, a smaller Nexus table */
+.chart-bar .tf { font-size: 12px; min-height: 28px; padding: 0 8px; }
+.sym-btn { font-size: 13px; min-height: 30px; padding: 0 8px; }
+.nx-table { font-size: 10px; }
+.nx-table th, .nx-table td { padding: 2px 5px; }
+
+/* the Indicators button and menu, like TradingView's: an fx icon, a search, one line per indicator saying whether it is on */
+.ind-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ind-btn .ind-fx { width: 18px; height: 18px; }
+.layers-menu { border-left-color: #e0e3eb; }
+.layers-panel { width: 320px; padding: 8px 0 6px; border-color: #e0e3eb; border-radius: 6px; box-shadow: 0 4px 16px rgba(19,23,34,.16); }
+.ind-search { padding: 0 8px 6px; }
+.ind-search input { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid #e0e3eb; border-radius: 4px; font: 13px var(--font); }
+.ind-search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ind-list { list-style: none; margin: 0; padding: 0; }
+.ind-list li { display: block; }
+.ind-list button { display: block; width: 100%; text-align: left; padding: 0 14px; line-height: 34px; border: 0; background: none; font: 13px var(--font); color: #131722; cursor: pointer; white-space: nowrap; }
+.ind-list button:hover, .ind-list button:focus-visible { background: #f0f3fa; outline: none; }
+.ind-list .ind-name { display: inline-block; vertical-align: middle; max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+.ind-list .ind-state { float: right; font-size: 12px; color: #2962ff; }
+.ind-list .ind-state.on { color: #787b86; }
+.ind-list button:hover .ind-state.on::after { content: " · Remove"; color: #f23645; }
+.ind-list .ind-none { display: block; padding: 8px 14px; color: #787b86; font-size: 13px; }
+
+/* legend rows: the buttons appear on hover in their own strip, so hovering never shifts the text and never covers the chart's drag */
+.cv-legend .lg-row { gap: 6px; padding: 1px 4px 1px 2px; }
+.cv-legend .lg-btns { display: none; align-items: center; gap: 1px; margin-left: 2px; background: #fff; border-radius: 4px; }
+.cv-legend .lg-row:hover .lg-btns, .cv-legend .lg-row:focus-within .lg-btns { display: inline-flex; }
+.cv-legend .lg-row.off .lg-btns { display: inline-flex; }
+.cv-legend .lg-row.off .lg-btns button:not(.lg-eye) { display: none; }
+.cv-legend .lg-row.off:hover .lg-btns button { display: grid; }
+.cv-legend .lg-row .lg-btns button { display: grid; width: 22px; height: 22px; position: relative; }
+.cv-legend .lg-row .lg-btns button[data-lg-act="remove"]:hover { background: #fde8ea; color: #f23645; }
+
+/* the settings dialog of an indicator, like TradingView's */
+.ind-dlg { width: min(440px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 48px)); padding: 0; border: 1px solid #e0e3eb; border-radius: 8px; box-shadow: 0 12px 40px rgba(19,23,34,.25); color: #131722; font: 13px var(--font); }
+.ind-dlg::backdrop { background: rgba(19,23,34,.35); }
+.ind-head { padding: 16px 20px 8px; border-bottom: 1px solid #e0e3eb; }
+.ind-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.ind-body { padding: 8px 20px 4px; overflow-y: auto; max-height: calc(min(640px, 100vh - 48px) - 120px); }
+.ind-g { border: 0; padding: 0; margin: 10px 0 14px; }
+.ind-g legend { padding: 0; margin-bottom: 6px; font-size: 11px; font-weight: 600; color: #787b86; text-transform: uppercase; letter-spacing: .04em; }
+.ind-f { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; }
+.ind-f > label { color: #131722; }
+.ind-f input[type="number"], .ind-f select { width: 130px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d1d4dc; border-radius: 4px; font: inherit; background-color: #fff; }
+.ind-f input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid #d1d4dc; border-radius: 4px; background: none; cursor: pointer; }
+.ind-f input:focus-visible, .ind-f select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ind-bool { justify-content: flex-start; gap: 10px; cursor: pointer; }
+.ind-bool input { width: 16px; height: 16px; margin: 0; accent-color: #2962ff; }
+.ind-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #e0e3eb; }
+.ind-foot .sp { flex: 1; }
+.layers-panel .ind-list button { padding: 8px 14px; line-height: 18px; min-height: 34px; }
+
+/* the settings dialog of a drawing: tabs like TradingView's (Style, Coordinates, Visibility) */
+.dt-tabs { display: flex; gap: 2px; margin-top: 10px; }
+.dt-tabs button { border: 0; background: none; padding: 6px 10px 8px; font: 13px var(--font); color: #787b86; cursor: pointer; border-bottom: 2px solid transparent; }
+.dt-tabs button[aria-selected="true"] { color: #131722; border-bottom-color: #2962ff; }
+.dt-tabs button:hover { color: #131722; }
+.ind-head { padding-bottom: 0; }
+.dt-dlg .ind-f input[type="text"] { width: 160px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid #d1d4dc; border-radius: 4px; font: inherit; }
+.dt-dlg .dt-lv { display: inline-flex; gap: 6px; align-items: center; }
+.dt-dlg .dt-lv input[type="number"] { width: 90px; }
+.dt-dlg .dt-time { color: #787b86; font-size: 12px; margin-left: 6px; }
+.dt-menu .dt-icon.dt-plain:hover { background: #f0f3fa; color: #131722; }
+.dt-menu .dt-icon[aria-pressed="true"] { color: #2962ff; }
+.ind-f > .ind-bool { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.ind-f input[type="color"]:disabled { opacity: .35; cursor: default; }
+
+/* replay, like TradingView's Bar Replay: the pick hint, the floating control bar at the bottom of the chart */
+.rp-btn { display: inline-flex; align-items: center; gap: 6px; }
+.rp-btn[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
+.rp-pick { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: #fff; color: #131722; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; } /* a narrow chart: the bar wraps inside it, never cut off */
+.rp-pick[hidden] { display: none; }
+.rp-pick svg { width: 18px; height: 18px; color: #2962ff; }
+.rp-cancel { height: 28px; padding: 0 12px; border: 1px solid #d1d4dc; border-radius: 4px; background: #fff; color: #131722; font: inherit; cursor: pointer; }
+.rp-cancel:hover { background: #f0f3fa; border-color: #b2b5be; }
+.rp-cancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cv-chart.rp-picking, .cv-chart.rp-picking * { cursor: crosshair !important; }
+/* the cut: a dashed vertical line with scissors at the top, everything after it shaded */
+.rp-cut { position: absolute; top: 0; bottom: 0; z-index: 5; width: 0; pointer-events: none; }
+.rp-cut[hidden] { display: none; }
+.rp-cut .rp-line { position: absolute; top: 0; bottom: 28px; left: 0; border-left: 1px dashed #2962ff; }
+.rp-cut .rp-shade { position: absolute; top: 0; bottom: 28px; left: 1px; width: 100vw; max-width: 4000px; background: rgba(19,23,34,.06); }
+.rp-cut .rp-sc { position: absolute; top: 42px; left: -13px; width: 26px; height: 26px; display: grid; place-items: center; background: #2962ff; color: #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(19,23,34,.25); }
+.rp-cut .rp-sc svg { width: 16px; height: 16px; }
+.cv-wrap { overflow: hidden; }
+.rp-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); white-space: nowrap; }
+.rp-bar[hidden] { display: none; }
+/* The replay bar has its own strip under the chart (the trader, 2026-10-05: "the replay is hiding rsi, we should find a place
+   for it outside of chart layout"): while it shows, the chart and the tools end 44px higher and the bar sits in that strip,
+   flat, so it covers no candle, no RSI and no time scale. */
+.cv-wrap:has(> .rp-bar:not([hidden])) > .cv-chart, .cv-wrap:has(> .rp-bar:not([hidden])) > .dt-bar { bottom: 44px; }
+/* in Review the replay is always on: the strip is there from the first paint, so nothing moves when the bar arrives */
+html[data-tab="reviews"] .cv-wrap > .cv-chart, html[data-tab="reviews"] .cv-wrap > .dt-bar { bottom: 44px; }
+.cv-wrap:has(> .rp-bar:not([hidden])) > .rp-bar { left: 0; right: 0; bottom: 0; height: 44px; box-sizing: border-box; transform: none; justify-content: safe center; border: 0; border-top: 1px solid #e0e3eb; border-radius: 0; box-shadow: none; }
+.rp-bar > button:not(.btn) { position: relative; width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; }
+.rp-bar > button:not(.btn):hover { background: #f0f3fa; }
+.rp-bar > button:disabled { color: #b2b5be; cursor: default; background: none; }
+.rp-bar svg { width: 18px; height: 18px; }
+.rp-bar select { -webkit-appearance: none; appearance: none; height: 28px; border: 1px solid transparent; border-radius: 4px; font: inherit; color: #131722; padding: 0 26px 0 8px; cursor: pointer; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23131722' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 9px center; }
+.rp-bar select:hover { background-color: #f0f3fa; }
+.rp-bar select:focus-visible { outline: 2px solid #2962ff; outline-offset: 1px; }
+.rp-bar .rp-time { padding: 0 8px; color: #131722; min-width: 17ch; text-align: center; font-variant-numeric: tabular-nums; } /* fixed widths: the centred bar never moves while playing (a click held across a step was lost, 2026-10-04) */
+.rp-bar .rp-result { min-width: 15ch; text-align: center; padding: 3px 9px; border-radius: 4px; font-weight: 600; font-variant-numeric: tabular-nums; background: #f0f3fa; color: #6a6d78; }
+.rp-bar .rp-result.win { background: rgba(8, 153, 129, 0.12); color: #089981; }
+.rp-bar .rp-result.loss { background: rgba(242, 54, 69, 0.12); color: #f23645; }
+.rp-bar .btn { min-height: 28px; padding: 0 10px; }
+.nx-table th, .nx-table td { padding: 5px 7px; line-height: 1.15; } /* more vertical room in the cells (the trader, 2026-10-03) */
+.dt-bar button { padding: 0; } .dt-bar button svg { display: block; } /* icons exactly centred in their buttons */
+
+/* legend rows: the buttons stay while .stay (600 ms after leaving), rows are draggable to reorder */
+.cv-legend .lg-row.stay .lg-btns { display: inline-flex; }
+.cv-legend .lg-row.stay .lg-btns button { display: grid; }
+.cv-legend .lg-row { cursor: grab; user-select: none; }
+.cv-legend .lg-row button { cursor: pointer; }
+.cv-legend .lg-row.dragging { opacity: .45; }
+.cv-legend .lg-row.drop { box-shadow: inset 0 2px 0 #2962ff; }
+/* settings dialogs with room to breathe */
+.ind-body { padding: 12px 24px 8px; }
+.ind-g { margin: 14px 0 20px; }
+.ind-g legend { margin-bottom: 10px; }
+.ind-f { min-height: 40px; gap: 24px; }
+.ind-f + .ind-f { margin-top: 4px; }
+.ind-head { padding: 18px 24px 10px; }
+.ind-foot { padding: 14px 24px; }
+.ind-dlg { width: min(480px, calc(100vw - 32px)); }
+/* the Nexus table smaller in the right corner */
+.nx-table { font-size: 9px; top: 6px; right: 66px; }
+.nx-table th, .nx-table td { padding: 3px 5px; line-height: 1.1; }
+
+/* Nexus settings: one page per module, the modules on the left */
+.ind-dlg:has(.ind-body.paged) { width: min(720px, calc(100vw - 32px)); }
+.ind-body.paged { display: grid; grid-template-columns: 200px 1fr; gap: 0; padding: 0; height: min(520px, calc(100vh - 180px)); max-height: none; overflow: hidden; }
+.ind-nav { border-right: 1px solid #e0e3eb; padding: 8px 0; overflow-y: auto; background: #fafbfc; }
+.ind-nav button { display: block; width: 100%; text-align: left; padding: 10px 18px; border: 0; background: none; font: 13px var(--font); color: #131722; cursor: pointer; white-space: nowrap; }
+.ind-nav button:hover { background: #f0f3fa; }
+.ind-nav button[aria-current="true"] { background: #e3effd; color: #2962ff; font-weight: 600; }
+.ind-nav .ind-off { float: right; font-size: 11px; color: #9598a1; font-weight: 400; }
+.ind-body.paged .ind-page { padding: 8px 24px 16px; overflow-y: auto; }
+
+/* the first frame (index.html, main.js): the main area waits for the app's first render, nothing animates on load */
+html.booting #main, html.booting .foot { visibility: hidden; }
+/* the status's word changed from nothing to Connecting to Paused while the page loaded, and each change moved the killzone
+   pill and the account (a layout shift, 2026-11-06): the right side is shown once, with the first real state */
+html.top-wait .top-right { visibility: hidden; }
+html.booting *, html.booting *::before, html.booting *::after { transition: none !important; animation: none !important; }
+

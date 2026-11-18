@@ -4,9 +4,10 @@
 //
 // The app is plain scripts that share globals, so nothing is turned into modules. The script tags between
 // `<!-- scripts:start -->` and `<!-- scripts:end -->` in cockpit/web/index.html are joined in order, minified with esbuild
-// (transform only, top level names stay global) and written to cockpit/dist/app.<hash>.js. The stylesheet is minified
-// the same way. dist/index.html points at the two hashed files, which the server caches for a year. Brotli and gzip
-// copies are written next to each text file, the server sends them as they are.
+// (transform only, top level names stay global) and written to cockpit/dist/app.<hash>.js. The stylesheets the page links
+// (style.css and the style-*.css after it) are joined in that order, so the cascade stays as it is, minified the same way
+// and written as one file. dist/index.html points at the two hashed files, which the server caches for a year. Brotli and
+// gzip copies are written next to each text file, the server sends them as they are.
 //
 // Serve it with: python cockpit/server/server.py 1111 --prod   (npm start)
 
@@ -54,6 +55,15 @@ function scriptList(html) {
   return { region: region ? region[0] : null, files };
 }
 
+// The stylesheets in the order the page links them: a later one overrides an earlier one, so the order is kept.
+const STYLE_LINK = /<link rel="stylesheet" href="\/?(style[\w-]*\.css)[^"]*">(\r?\n)?/g;
+function styleList(html) {
+  const files = [...html.matchAll(STYLE_LINK)].map((m) => m[1]);
+  if (!files.length) fail("no stylesheet link found in index.html.");
+  for (const file of files) if (!fs.existsSync(source(file))) fail(`index.html links ${file}, but the file does not exist.`);
+  return files;
+}
+
 function tidyHtml(html) {
   return html
     .replace(/<!--(?!\[)[\s\S]*?-->/g, "") // comments (the icon licence stays in the source file)
@@ -83,11 +93,13 @@ async function main() {
 
   const joined = files.map((f) => `/* ${f} */\n${read(f)}`).join("\n;\n");
   const js = (await esbuild.transform(joined, { minify: true, target: "es2020", legalComments: "none", charset: "utf8" })).code;
-  const css = (await esbuild.transform(read("style.css"), { loader: "css", minify: true, target: "es2020", legalComments: "none" })).code;
+  const styles = styleList(html);
+  const css = (await esbuild.transform(styles.map(read).join(""), { loader: "css", minify: true, target: "es2020", legalComments: "none" })).code;
   const jsName = `app.${hash(js)}.js`, cssName = `style.${hash(css)}.css`;
 
+  let first = true; // the first stylesheet link becomes the bundle's, the others leave with their line
   let page = html
-    .replace(/<link rel="stylesheet" href="\/?style\.css[^"]*">/, `<link rel="preload" href="/${jsName}" as="script">\n<link rel="stylesheet" href="/${cssName}">`)
+    .replace(STYLE_LINK, (link, file, end) => (first ? ((first = false), `<link rel="preload" href="/${jsName}" as="script">\n<link rel="stylesheet" href="/${cssName}">${end || ""}`) : ""))
     .replace(/<script\s+src="\/?dev-reload\.js"[^>]*><\/script>\s*/, "");
   page = region ? page.replace(region, `<script src="/${jsName}" defer></script>`) : page;
   if (!page.includes(jsName) || !page.includes(cssName)) fail("could not rewrite index.html (the stylesheet link or the script region changed shape).");
@@ -117,9 +129,9 @@ async function main() {
     const s = writeCompressed(file);
     rows.push(`${name.padEnd(22)} ${kb(s.raw).padStart(9)}  gzip ${kb(s.gz).padStart(8)}  brotli ${kb(s.br).padStart(8)}`);
   }
-  const before = files.reduce((n, f) => n + fs.statSync(source(f)).size, 0) + fs.statSync(path.join(WEB, "style.css")).size;
+  const before = [...files, ...styles].reduce((n, f) => n + fs.statSync(source(f)).size, 0);
   console.log(rows.join("\n"));
-  console.log(`\n${files.length} scripts and 1 stylesheet, ${kb(before)} of source, built in ${Math.round(performance.now() - started)} ms -> ${path.relative(process.cwd(), DIST)}`);
+  console.log(`\n${files.length} scripts and ${styles.length} stylesheets, ${kb(before)} of source, built in ${Math.round(performance.now() - started)} ms -> ${path.relative(process.cwd(), DIST)}`);
 }
 
 process.on("unhandledRejection", (err) => fail(String((err && err.stack) || err)));
