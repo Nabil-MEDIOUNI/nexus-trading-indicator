@@ -27,12 +27,12 @@ async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page
 const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
 const current = (page) => page.locator('#rail [aria-current="page"]');
 
-// the Improve page with everything it can show: a fading setup, one that holds, one still short of 30 forward trades
+// the Improve page with three setups' records
 const IMPROVE_FULL = {
   families: [
-    { family: "London: Asia high reversal", rank: 1, backtest: { n: 412, won: 251, R: 120.5 }, forward: { n: 34, won: 12, R: -4 }, fade: { n: 30, won: 10, win: 0.33, backtest: 0.61, chance: 0.001, fading: true } },
-    { family: "NY AM: London low break", rank: 2, backtest: { n: 230, won: 131, R: 66 }, forward: { n: 31, won: 18, R: 9 }, fade: { n: 30, won: 18, win: 0.6, backtest: 0.57, chance: 0.7, fading: false } },
-    { family: "NY PM: AM high reversal", rank: 3, backtest: { n: 120, won: 66, R: 30 }, forward: { n: 4, won: 2, R: 1 }, fade: null },
+    { family: "London: Asia high reversal", rank: 1, backtest: { n: 412, won: 251, R: 120.5 }, forward: { n: 34, won: 12, R: -4 } },
+    { family: "NY AM: London low break", rank: 2, backtest: { n: 230, won: 131, R: 66 }, forward: { n: 31, won: 18, R: 9 } },
+    { family: "NY PM: AM high reversal", rank: 3, backtest: { n: 120, won: 66, R: 30 }, forward: { n: 4, won: 2, R: 1 } },
   ],
   setups: [],
 };

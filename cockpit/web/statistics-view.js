@@ -172,9 +172,9 @@
       + `<section class="rp-card"><div class="rp-card-h"><h3>The equity curve in R</h3><p class="k">${source === "system" ? "By the time each trade closed" : "In the order the trades closed"}</p></div><div class="rp-chart" id="rpEquity"></div></section>`
       + `</div><div class="rp-flow">`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The spread of results</h3></div><div class="rp-chart" id="rpHist"></div></section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>By year</h3><p class="k">An edge holds in every year</p></div>${keyTable(NexusStatistics.byYear(trades), "Year")}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>By year</h3></div>${keyTable(NexusStatistics.byYear(trades), "Year")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By timeframe</h3></div>${keyTable(NexusStatistics.byTimeframe(trades), "Timeframe")}</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">Worse than all trades means a loss changes what follows</p></div>${afterLossHtml(trades, s)}</section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>After a loss</h3><p class="k">The trade after each loss</p></div>${afterLossHtml(trades, s)}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By killzone</h3></div>${keyTable(NexusStatistics.byKillzone(trades), "Killzone")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By weekday</h3></div>${keyTable(NexusStatistics.byWeekday(trades), "Day")}</section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>By coin</h3></div>${keyTable(NexusStatistics.byCoin(trades), "Coin")}</section>`
@@ -202,9 +202,7 @@
     const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
     const gap = (f) => { if (!f.forward.n || !f.backtest.n) return nil(" grp"); const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num grp ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
     const shown = recordsAll ? fams : fams.slice(0, 10);
-    // the early warning, for the review only: the last 30 forward trades clearly under the backtest (it stops nothing)
-    const fade = (f) => (f.fade && f.fade.fading ? ` <span class="pill sm neg" data-tip="${esc(`Its last ${f.fade.n} forward trades won ${Math.round(100 * f.fade.win)} percent, under its backtest's ${Math.round(100 * f.fade.backtest)}: a chance of ${(100 * f.fade.chance).toFixed(1)} percent by luck. Review it with winners and losers together. Detection goes on.`)}">Fading</span>` : "");
-    const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}${fade(f)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
+    const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
     const sub = `<th scope="col" class="num grp">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th>`;
     const more = fams.length > 10 ? `<div class="rp-more"><button type="button" class="btn plain sm" data-records-all>${recordsAll ? "Show the first 10" : `Show all ${fams.length} families`}</button></div>` : "";
     return `<section class="rp-card rp-records"><div class="rp-card-h"><h3>Each family, backtest and forward</h3><p class="k">The most trusted first. Difference: the forward win rate minus the backtest's, in points.</p></div><div class="tbl-wrap"><table class="rp-table rp-records-t"><thead><tr class="rp-groups"><th scope="col" rowspan="2">Setup family</th><th scope="colgroup" colspan="3" class="grp">Backtest</th><th scope="colgroup" colspan="3" class="grp">Forward</th><th scope="col" rowspan="2" class="num grp">Difference<button type="button" class="info-i" data-tip="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live." aria-label="The forward win rate minus the backtest win rate, in points. Near zero or above means the edge holds live."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button></th></tr><tr>${sub}${sub}</tr></thead><tbody>${rows}</tbody></table></div>${more}</section>`;

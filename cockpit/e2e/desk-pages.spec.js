@@ -73,7 +73,7 @@ test.describe("the desk", () => {
     expect(Math.abs(before[1] - after[1]), "a tile's height").toBeLessThanOrEqual(2);
   });
 
-  test("Improve lists every setup's record, a fading one first and said in words; with no setup a clean empty state", async ({ page }) => {
+  test("Improve lists every setup's record by rank, with no state of its own; with no setup a clean empty state", async ({ page }) => {
     await page.goto(`/improve?asof=${ASOF}`);
     await expect(page.locator("#improveBody .rp-empty")).toContainText("No setup runs yet");
     await expect(page.locator("#improveBody table")).toHaveCount(0);
@@ -82,9 +82,8 @@ test.describe("the desk", () => {
     const rows = page.locator("#improveBody tbody tr");
     await expect(rows).toHaveCount(3);
     await expect(rows.first().locator("th")).toHaveText("London: Asia high reversal");
-    await expect(rows.first().locator(".pill")).toHaveText("Fading: review it");
-    await expect(rows.nth(1).locator(".pill")).toHaveText("Holds");
-    await expect(rows.nth(2).locator(".pill")).toHaveText("4 of 30 forward trades");
+    await expect(rows.first().locator("td")).toHaveText(["412", "61%", "34", "35%"]);
+    await expect(page.locator("#improveBody .pill")).toHaveCount(0); // the records only, no verdict on a setup
     await expect(page.locator("#improveBody button")).toHaveCount(0); // it reads, it never changes a setup
   });
 

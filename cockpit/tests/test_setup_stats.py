@@ -181,25 +181,3 @@ class Cache(base.ServerCase):
             [x["id"] for x in backtest_store.backtest_trades(reviews_dir)],
             ["found|ALGO|2|1", "found|ALGO|1|1"],
         )
-
-
-class Fading(unittest.TestCase):
-    """The early warning: a setup's last 30 forward trades clearly under its backtest is flagged for the review, nothing
-    more. Fewer than 30 forward trades, or a bad week, never flags."""
-
-    def test_thirty_trades_clearly_under_the_backtest_are_flagged(self):
-        bad = [1.5] * 9 + [-1] * 21  # 30 percent won against 64
-        got = setup_stats.fading(bad, 0.64)
-        self.assertTrue(got["fading"])
-        self.assertLess(got["chance"], 0.05)
-
-    def test_a_small_dip_or_too_few_trades_is_not_a_reason(self):
-        self.assertIsNone(setup_stats.fading([-1] * 29, 0.64))
-        self.assertFalse(
-            setup_stats.fading([1.5] * 17 + [-1] * 13, 0.64)["fading"]
-        )  # 57 percent: a dip, not a fade
-
-    def test_only_the_last_thirty_count(self):
-        old_bad = [-1] * 40
-        recent = [1.5] * 19 + [-1] * 11
-        self.assertFalse(setup_stats.fading(old_bad + recent, 0.64)["fading"])
