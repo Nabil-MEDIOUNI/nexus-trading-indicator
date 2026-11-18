@@ -78,7 +78,7 @@ percent of the balance that day started with. Live starts paused.
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
-| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay), `page`, `journal`, `app`, `alerts`, `panel`, `speed`, `dev-reload`. Helpers are in `fixtures.js` and the `*-helpers.js` files. Each test starts its own server on a free port with a temporary journal |
+| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay), `page`, `journal`, `app`, `alerts`, `panel`, `speed`, `dev-reload`. Helpers are in `fixtures.js` and the `*-helpers.js` files. Each test has its own server on a free port with a temporary journal. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 
@@ -111,7 +111,12 @@ percent of the balance that day started with. Live starts paused.
   folder, never into the trader's log.
 - Every server test imports `test_server` first, so it never touches `cockpit/data`. A test that replaces a function or a
   path replaces it on the module that owns it (`server.shared.REVIEWS_DIR`, `server.reviews_api.play_position`).
-- Browser tests share nothing, but run them one file at a time, with `PW_CHANNEL=chrome`.
+- Browser tests share nothing, but run them one file at a time, with `PW_CHANNEL=chrome`. Three workers by default
+  (`PW_WORKERS` sets another number): the laptop's cores are full at three, more workers are not faster and hold more
+  memory (6.5 GB at the peak with six).
+- A value the server keeps in memory is kept until its file changes (the file's time and size), and has its test in
+  `cockpit/tests/test_speed_guards.py`: write, then read gives the new value. The review trades (`reviews_store._read`),
+  the Reviews list's answer (`reviews_api.reviews_trades_answer`) and the backtest trades are kept this way.
 - Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`
   and `html.top-wait`). `page.spec.js` fails on a layout shift of 0.001 or more.
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
