@@ -88,3 +88,13 @@ test("with no price alert on the coin the chart's frames ask nothing of the page
   await page.waitForTimeout(1000);
   expect(await page.evaluate(() => window.__layoutReads) - n0, "reads in a second of frames").toBeLessThan(5);
 });
+
+test("the table switched off names no coin, and switched on is filled again for the chart's coin and timeframe", async ({ page }) => {
+  await open(page);
+  // switched off in the Nexus settings, then a switch of timeframe: the table of before must not stay named
+  await page.evaluate(() => { const v = Indicators.values("nexus"); Indicators.set("nexus", Object.assign({}, v, { table: false })); document.querySelector('#cvTfs [data-tf="1h"]').click(); });
+  await page.waitForFunction(() => ChartView.chart.state.full === "ALGO|1h");
+  await expect.poll(() => tableFor(page)).toEqual({ for: "", busy: null, rows: 0 });
+  await page.evaluate(() => { const v = Indicators.values("nexus"); Indicators.set("nexus", Object.assign({}, v, { table: true })); document.querySelector('#cvTfs [data-tf="15m"]').click(); });
+  await expect.poll(() => tableFor(page)).toEqual({ for: "ALGO|15m|live", busy: "false", rows: 8 });
+});
