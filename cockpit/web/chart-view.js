@@ -87,7 +87,7 @@ const ChartView = (function () {
   }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable().then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; chartObj.replay.startAt(t); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
     // a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (review && lessonsOf([d]).length)) return true;
@@ -462,7 +462,7 @@ const ChartView = (function () {
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="none">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
-  let tableSeq = 0, lastTable = null; // lastTable: { key: the coin and moment it was read at, table, rows: the full rows of it }
+  let tableSeq = 0, tableOnWay = null, lastTable = null; // lastTable: { key: the coin and moment it was read at, table, rows: the full rows of it }
   const dir = (v) => (v === 1 ? "up" : v === -1 ? "down" : v === 0 ? "flat" : null);
   const tableKey = (coin, moment) => `${coin}|${moment == null ? "live" : moment}`;
   const kzAt = (moment) => NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(moment != null ? moment : Date.now(), x)).map((x) => x.name).join(" / ") || "-";
@@ -471,10 +471,16 @@ const ChartView = (function () {
     if (lastTable && lastTable.key === tableKey(coin, moment)) return lastTable.table;
     return tableOf(await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf, moment))), kzAt(moment));
   }
-  async function paintTable() {
+  // ready: asked by the chart's onReady, which comes again once the higher timeframes are in
+  async function paintTable(ready) {
     clearTimeout(tableTimer);
     paintAlerts();
+    // the chart's second onReady leaves the same table on its way alone (2026-11-18: it started the table again, the stored rows
+    // came back over the full ones and the 1m row waited on Kraken a second time). Any other ask paints again (a setting changed)
+    const want = chartObj && chartObj.shown().table && chartObj.state.ready === `${view.coin}|${view.tf}` ? `${view.coin}|${view.tf}|${chartObj.moment() == null ? "live" : chartObj.moment()}` : null;
+    if (ready === true && !review && want && tableOnWay === want && $("cvTable").dataset.for === want) return;
     const el = $("cvTable"), seq = ++tableSeq;
+    tableOnWay = want;
     if (!chartObj || !chartObj.shown().table) { el.replaceChildren(); delete el.dataset.for; el.removeAttribute("aria-busy"); return; } // off: no table, and it names no coin
     if (chartObj.state.ready !== `${view.coin}|${view.tf}`) return; // loading: the moment is not known yet (painted when ready)
     const coin = view.coin, moment = chartObj.moment(), rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
@@ -505,7 +511,7 @@ const ChartView = (function () {
     got.forEach((r, k) => { rows[k] = r; });
     lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName), rows: rows.slice() };
     draw();
-    el.dataset.stage = "full"; el.setAttribute("aria-busy", "false");
+    el.dataset.stage = "full"; el.setAttribute("aria-busy", "false"); tableOnWay = null;
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 

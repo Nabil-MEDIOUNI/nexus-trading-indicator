@@ -143,7 +143,10 @@ test("a live switch paints from the stored candles at once while Kraken takes 3 
     return route.fallback();
   });
   const measure = (coin, tf, act) => page.evaluate(async ([coin, tf, act]) => {
-    const el = document.querySelector("#cvTable"), ch = ChartView.chart, out = {}, t0 = performance.now();
+    const el = document.querySelector("#cvTable"), ch = ChartView.chart, out = { stored: 0 }, t0 = performance.now();
+    // how often the table shows the stored rows: once, never again over the full ones
+    const seen = new MutationObserver(() => { if (el.dataset.stage === "stored") out.stored++; });
+    seen.observe(el, { attributes: true, attributeFilter: ["data-stage"] });
     if (act === "tf") document.querySelector(`#cvTfs [data-tf="${tf}"]`).click(); else document.querySelector(`#wlTable .wl-coin[data-coin="${coin}"]`).click();
     while (performance.now() - t0 < 15000 && out.full == null) {
       const ms = performance.now() - t0, sym = (document.querySelector("#cvLegend .lg-sym b") || {}).textContent || "", mine = (el.dataset.for || "").startsWith(`${coin}|${tf}|live`);
@@ -154,6 +157,8 @@ test("a live switch paints from the stored candles at once while Kraken takes 3 
       if (out.full == null && mine && el.dataset.stage === "full" && el.getAttribute("aria-busy") === "false" && ch.state.full === `${coin}|${tf}`) out.full = ms;
       await new Promise((r) => requestAnimationFrame(r));
     }
+    await new Promise((r) => setTimeout(r, 500));
+    seen.disconnect();
     return out;
   }, [coin, tf, act]);
   // a spot coin and a futures market on 15m, then the weekly chart (no socket: its forming candle comes from the server)
@@ -163,6 +168,7 @@ test("a live switch paints from the stored candles at once while Kraken takes 3 
     expect(t.badStage).toBeUndefined();
     for (const k of ["candles", "legend"]) expect(t[k], `${coin} ${tf}: ${k}`).toBeLessThan(1000);
     if (act === "coin") expect(t.table, `${coin} ${tf}: the table`).toBeLessThan(1000);
+    expect(t.stored, `${coin} ${tf}: the stored rows shown once, then the full ones`).toBe(act === "coin" ? 1 : 0);
     expect(t.full, `${coin} ${tf}: the full answers`).toBeGreaterThan(SLOW - 200);
   }
 });
