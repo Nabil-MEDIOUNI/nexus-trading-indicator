@@ -66,7 +66,8 @@ def save_journal(entries):
     os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
     tmp = shared.JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(entries, f, indent=2)
+        # the text made in one piece, then one write (see reviews_store._write)
+        f.write(json.dumps(entries, indent=2))
     if os.path.exists(shared.JOURNAL_FILE):
         shutil.copyfile(
             shared.JOURNAL_FILE, shared.JOURNAL_FILE + ".bak"

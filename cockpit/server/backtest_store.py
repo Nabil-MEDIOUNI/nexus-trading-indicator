@@ -110,7 +110,8 @@ def _write_backtest_trades(reviews_dir, items):
     os.makedirs(reviews_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(items, f, indent=1)
+        # the text made in one piece, then one write (see reviews_store._write)
+        f.write(json.dumps(items, indent=1))
     reviews_files.replace_file(tmp, path)
 
 
