@@ -89,6 +89,74 @@ def replace_file(tmp, path, tries=20, wait=0.025):
             time.sleep(wait)
 
 
+# ---- the names of before. Until 2026-11-18 the reviews lived in data/lab and the backtest trades in findings.json. The
+# server moves both once, at its start, and says so in its log. A move never deletes and never writes over a file.
+FOLDER = "reviews"
+OLD_FOLDER = "lab"
+BACKTEST_FILE = "backtest-trades.json"
+OLD_FILES = {"findings.json": BACKTEST_FILE}
+_file_now = {}  # a file still under its name of before, because its move failed: read there until the next start
+
+
+def _move(src, dst, tries=40, wait=0.05):
+    """os.rename that waits out a file or folder another program holds for a moment (two seconds at most). It never
+    replaces: the caller has checked that dst does not exist."""
+    for k in range(tries):
+        try:
+            os.rename(src, dst)
+            return
+        except PermissionError:
+            if k == tries - 1:
+                raise
+            time.sleep(wait)
+
+
+def move_old_data(data_dir, say=lambda text, level="info": None):
+    """The data folder of before brought to its names of today, once: data/lab becomes data/reviews when data/reviews
+    does not exist yet, and inside it findings.json becomes backtest-trades.json when that file does not exist yet.
+    Returns the folder to use. A move that fails changes nothing: the data is read where it is for this run and the
+    next start tries again."""
+    old, new = os.path.join(data_dir, OLD_FOLDER), os.path.join(data_dir, FOLDER)
+    use = new
+    if os.path.isdir(old):
+        if os.path.exists(new):
+            say(
+                f"{old} is still there beside {new}: nothing was moved, {new} is the one in use",
+                "warning",
+            )
+        else:
+            try:
+                _move(old, new)
+                say(f"the reviews folder moved once: {old} is now {new}")
+            except OSError as e:
+                use = old
+                say(
+                    f"{old} could not be moved to {new} ({e}): it is read where it is, the next start moves it",
+                    "warning",
+                )
+    _file_now.clear()
+    for was, now in OLD_FILES.items():
+        a, b = os.path.join(use, was), os.path.join(use, now)
+        if not os.path.isfile(a):
+            continue
+        if os.path.exists(b):
+            say(
+                f"{a} is still there beside {b}: nothing was moved, {b} is the one in use",
+                "warning",
+            )
+            continue
+        try:
+            _move(a, b)
+            say(f"the backtest trades moved once: {a} is now {b}")
+        except OSError as e:
+            _file_now[now] = was
+            say(
+                f"{a} could not be moved to {b} ({e}): it is read where it is, the next start moves it",
+                "warning",
+            )
+    return use
+
+
 def _write(reviews_dir, trades, change):
     """Saves every trade and appends the change to the log (one JSON line: when, what, which trade, the trade after)."""
     os.makedirs(reviews_dir, exist_ok=True)
@@ -1639,7 +1707,7 @@ KILLZONES = (
 
 
 def _backtest_trades_path(reviews_dir):
-    return os.path.join(reviews_dir, "backtest-trades.json")
+    return os.path.join(reviews_dir, _file_now.get(BACKTEST_FILE, BACKTEST_FILE))
 
 
 # the backtest trades file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the

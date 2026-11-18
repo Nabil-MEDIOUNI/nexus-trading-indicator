@@ -4876,6 +4876,17 @@ def start_rows(port, mode, warm, color, awake=False):
     ]
 
 
+def move_old_data():
+    """The data folder's names of before (data/lab, findings.json) moved to today's, once, at the start. A move that
+    fails leaves the data where it is: this run reads it there and the next start tries again."""
+    use = reviews_store.move_old_data(
+        JOURNAL_DIR, lambda text, level="info": getattr(log, level)(text)
+    )
+    if use != REVIEWS_DIR:
+        globals()["REVIEWS_DIR"] = use
+        globals()["EYES_DIR"] = os.path.join(use, "eyes")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Local server for the Nexus Cockpit.")
     parser.add_argument(
@@ -4917,6 +4928,7 @@ def main(argv=None):
         ).run()
     color = console_log.setup()
     os.makedirs(JOURNAL_DIR, exist_ok=True)
+    move_old_data()
     try:
         httpd = NexusServer(("127.0.0.1", args.port), AppHandler)
     except OSError as err:
