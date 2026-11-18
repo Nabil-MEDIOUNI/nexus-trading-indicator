@@ -62,7 +62,7 @@
     const tiles = `<div class="rp-tiles help-tiles">${tile("Rank", `#${f.rank || "-"}`, `of ${fams.length} setups`)}${tile("Backtest won", b.n ? pct(b.win) : "-", b.n ? `${b.n} trades` : "no trade")}${tile("R a trade", b.n ? `${b.R >= 0 ? "+" : ""}${(b.R / b.n).toFixed(2)}R` : "-", "backtest, as traded")}${tile("Forward", fw.n ? pct(fw.win) : "-", fw.n ? `${fw.won} of ${fw.n} won` : "no closed trade yet")}</div>`;
     const what = v.what ? `<section class="rp-card help-card"><div class="rp-card-h"><h3>What it trades</h3></div><p>${esc(said(v.what))}</p></section>` : "";
     return `<header class="help-head"><div><p class="help-kicker">${esc(win)} setup${off ? ' <span class="pill sm">Retired: no new trades, no alerts</span>' : ""}</p><h2 tabindex="-1">${esc(said(f.family))}</h2></div>
-      <div class="help-actions"><a class="btn sm" href="/backtest/found?setup=${encodeURIComponent(f.family)}">Its backtest trades</a></div></header>
+      <div class="help-actions"><a class="btn sm" href="/backtest?setup=${encodeURIComponent(f.family)}">Its backtest trades</a></div></header>
       ${tiles}${what}`;
   }
 

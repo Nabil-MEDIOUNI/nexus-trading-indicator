@@ -19,7 +19,11 @@ const AREAS = {
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/": "live", "/live": "live", "/forward": "reviews:forward", "/journal": "journal", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
+const PATH_VIEW = { "/": "live", "/live": "live", "/forward": "reviews:forward", "/journal": "journal", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
+// the addresses of before (the server forwards them, a link inside the page lands here): written anew as the page's own
+const OLD_PATHS = ["/review", "/stats", "/backtest/found"];
+// the tab names of before in an old /#tab= address
+const OLD_TABS = { day: "live", today: "plan", lab: "reviews", reports: "statistics" };
 // the one address of before that the page itself still links to (Settings, Help): the families page, now the trade list
 const PAGE_ALIAS = { "/backtest/setups": "reviews:backtest" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
@@ -122,7 +126,7 @@ function writeHash(kind) {
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
   if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // Help writes its own part's address
   if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // the Chart writes its own address (coin, timeframe, replay)
-  const reviewPath = st.tab === "reviews" && st.review && st.review !== "/review" ? st.review : null;
+  const reviewPath = st.tab === "reviews" && st.review && st.review !== "/reviews" ? st.review : null;
   const url = (reviewPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "") + (st.tab === "journal" ? h : "");
   if (location.pathname + location.search + location.hash === url) return;
   if (push) history.pushState({ nx: 1, trade: !!st.trade }, "", url); else history.replaceState(history.state, "", url);
@@ -139,9 +143,10 @@ function readHash() {
     const path = location.pathname;
     // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
     const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "reviews:all" : /^\/forward\/trade\/.+/.test(path) ? "reviews:forward" : /^\/live\/trade\/.+/.test(path) ? "reviews:live" : /^\/backtest\/trade\/.+/.test(path) ? "reviews:backtest" : null;
-    // the view from the path; /#tab=chart, /review and /backtest/setups still open their page and are written anew
+    // the view from the path; /#tab=chart, /review, /stats and /backtest/setups still open their page and are written anew
     const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
-    const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "live") : "live";
+    const tabAsked = OLD_TABS[p.get("tab")] || p.get("tab");
+    const legacy = path === "/" && tabAsked && MAIN_TABS.some((t) => t[0] === tabAsked) ? tabAsked : "live";
     const view = tradePage || byPath || legacy;
     if (view.startsWith("reviews:")) showView(view, false); else showTab(view, false);
     if (tradePage) ReviewsView.route(path); else if (view === "reviews:all") ReviewsView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
@@ -153,7 +158,7 @@ function readHash() {
   } finally { applying = false; }
   lastState = stateNow();
   paintTitle();
-  if (location.hash.includes("tab=") || PAGE_ALIAS[location.pathname] || location.pathname.startsWith("/review/")) writeHash("replace"); // an old address: written as the view's own
+  if (location.hash.includes("tab=") || PAGE_ALIAS[location.pathname] || location.pathname.startsWith("/review/") || OLD_PATHS.includes(location.pathname)) writeHash("replace"); // an old address: written as the view's own
 }
 function restoreTradeFromHash() {
   if (!hashTrade) return;

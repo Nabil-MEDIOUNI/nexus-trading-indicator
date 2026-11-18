@@ -3381,6 +3381,14 @@ def run_tv_bridge(action, payload):
     return TV_BRIDGE_PROC.call(action, payload)
 
 
+# the page addresses of before: each forwards to the address that carries the page's name
+OLD_PAGES = {
+    "/stats": "/statistics",
+    "/review": "/reviews",
+    "/backtest/found": "/backtest",
+}
+
+
 class AppHandler(BaseHTTPRequestHandler):
     # HTTP/1.1 keeps the connection open, so the page's 15 or so files do not each pay for a new one.
     # Every answer therefore carries a Content-Length (the event stream closes its connection on purpose).
@@ -3746,6 +3754,16 @@ class AppHandler(BaseHTTPRequestHandler):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
+        elif parsed.path in OLD_PAGES:
+            # a page's address of before forwards to the page's own, with its query
+            self._send(
+                302,
+                {
+                    "Location": OLD_PAGES[parsed.path]
+                    + ("?" + parsed.query if parsed.query else ""),
+                    "Cache-Control": "no-store",
+                },
+            )
         elif (
             parsed.path
             in (
@@ -3760,7 +3778,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/help",
                 "/chart",
                 "/backtest",
-                "/backtest/found",
                 "/settings",
             )
             or parsed.path.startswith("/settings/")
@@ -3776,8 +3793,8 @@ class AppHandler(BaseHTTPRequestHandler):
         ):
             # the desk's pages: the app
             self.serve_static("/index.html")
-        elif parsed.path == "/review" or parsed.path.startswith("/review/"):
-            # Review's own addresses (/review, /review/<trade id>, /review/new): the app, which routes by its path
+        elif parsed.path.startswith("/review/"):
+            # a trade's address of before (/review/<trade id>, /review/new): the app, which writes it as /trade/<id>
             self.serve_static("/index.html")
         else:
             self.serve_static(parsed.path)

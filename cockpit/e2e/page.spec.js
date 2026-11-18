@@ -52,6 +52,27 @@ test.describe("the desk", () => {
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
   });
 
+  test("an address of before forwards to the page's own: /stats, /review, /backtest/found, an old tab name and a link inside the page", async ({ page }) => {
+    for (const [old, now, rail, panel] of [["/stats", "/statistics", "#railStatistics", "#statisticsTab"], ["/review", "/reviews", "#railReviews", "#reviewsTab"], ["/backtest/found", "/backtest", "#railBacktest", "#reviewsTab"]]) {
+      expect((await page.request.get(old + "?asof=1789806660000", { maxRedirects: 0 })).headers().location, old).toBe(now + "?asof=1789806660000");
+      await page.goto(old + "?asof=1789806660000");
+      expect(await page.evaluate(() => location.pathname + location.search), old).toBe(now + "?asof=1789806660000");
+      await expect(page.locator(rail), old).toHaveAttribute("aria-current", "page");
+      await expect(page.locator(panel), old).toBeVisible();
+      // a link inside the page to the old address: the page opens and the address is written as its own
+      await page.goto("/chart?asof=1789806660000");
+      await page.evaluate((u) => { history.pushState({ nx: 1 }, "", u + location.search); readHash(); }, old);
+      await expect(page.locator(panel), old).toBeVisible();
+      expect(await page.evaluate(() => location.pathname), old).toBe(now);
+    }
+    // the tab names of before in a /#tab= address
+    for (const [tab, panel] of [["reports", "#statisticsTab"], ["lab", "#reviewsTab"], ["day", "#liveTab"]]) {
+      await page.goto("/chart?asof=1789806660000");
+      await page.goto("/?asof=1789806660000#tab=" + tab);
+      await expect(page.locator(panel), tab).toBeVisible();
+    }
+  });
+
   test("every place has its address, an address of a page that no longer exists is not found, and the gear opens Settings", async ({ page }) => {
     for (const [path, area, panel] of [["/", "railLive", "#liveTab"], ["/forward", "railForward", "#reviewsTab"], ["/backtest", "railBacktest", "#reviewsTab"], ["/reviews", "railReviews", "#reviewsTab"], ["/statistics", "railStatistics", "#statisticsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#reviewsTab"]]) {
       await page.goto(path + "?asof=1789806660000");

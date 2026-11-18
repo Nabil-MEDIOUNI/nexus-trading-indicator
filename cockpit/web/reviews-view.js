@@ -5,7 +5,7 @@
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
 // and the chart as the trader sees it (server/reviews_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
 // the moment, draw a long or a short, and the trade is the trader's own. Deleting always asks; a trade goes to the bin.
-// Addresses: /review, /review/<trade id>, /review/new (main.js routes them).
+// Addresses: /reviews, /trade/<trade id>, /trade/new (main.js routes them, and /review/<id> of before).
 const ReviewsView = (function () {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
@@ -183,7 +183,7 @@ const ReviewsView = (function () {
     if (pendingSetup) { applySetup(); return; }
     if (isBacktest()) { paintList(); paintDetail(); }
   }
-  // Reviews' "Every trade of this setup in Backtest" opens /review?setup=<name>: Backtest, every state, any result, the
+  // Reviews' "Every trade of this setup in Backtest" opens /backtest?setup=<name>: Backtest, every state, any result, the
   // setup picked (its exact name, else the name before ", target", else the search box holds the words)
   let pendingSetup = null, appliedSetup = null;
   function applySetup() {
@@ -651,7 +651,7 @@ const ReviewsView = (function () {
   // when none has ended). A click on a day row stuck above its place scrolls back to it; in its place a click folds the day's
   // trades or opens them. Each list keeps its folded days while the page is open. The day rows stack under each other.
   const foldedDays = new Map();
-  const folded = () => { const k = filter.kind || (isBacktest() ? "backtest" : "reviews"); if (!foldedDays.has(k)) foldedDays.set(k, new Set()); return foldedDays.get(k); };
+  const folded = () => { const k = filter.kind || (isBacktest() ? "backtest list" : "reviews"); if (!foldedDays.has(k)) foldedDays.set(k, new Set()); return foldedDays.get(k); };
   function withDays(rows, timeOf, resultOf, item) {
     const days = new Map(), f = folded();
     for (const x of rows) { const d = dayName(timeOf(x)), y = days.get(d) || { n: 0, won: 0, lost: 0, R: 0 }, r = resultOf(x); y.n++; if (Number.isFinite(r)) { if (r > 0) y.won++; else y.lost++; y.R += r; } days.set(d, y); }
@@ -1312,7 +1312,7 @@ const ReviewsView = (function () {
     const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
     const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
     const inBacktest = f ? ` In Backtest: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Backtest under this name.";
-    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inBacktest}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Backtest</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
+    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inBacktest}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Backtest</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
   }
   // the trader: "review it, make sure it's accurate, see how to improve it if it's losing ... and remove the losing from
   // detection": a review of a system trade ends with the setup's fate. Keep (a normal loss, the record holds), Improve (what to
@@ -2278,7 +2278,7 @@ const ReviewsView = (function () {
     // each list its own address: the live trades /live/trade, the forward test /forward/trade, the backtest /backtest/trade
     const base = { live: "/live/trade/", forward: "/forward/trade/", backtest: "/backtest/trade/" }[filter.kind] || (String(curBacktestTrade).startsWith("live|") ? "/forward/trade/" : "/backtest/trade/");
     if (isBacktest()) return curBacktestTrade ? base + encodeURIComponent(curBacktestTrade) : filter.kind === "live" ? "/" : filter.kind === "forward" ? "/forward" : "/backtest";
-    return cur ? "/trade/" + encodeURIComponent(cur) : draft || picking ? "/trade/new" : "/review";
+    return cur ? "/trade/" + encodeURIComponent(cur) : draft || picking ? "/trade/new" : "/reviews";
   }
   function route(pathname) {
     if (trades === null) { pendingRoute = pathname; return; }

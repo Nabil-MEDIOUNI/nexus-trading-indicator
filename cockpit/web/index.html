@@ -26,9 +26,10 @@
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
-    var tb = h.get("tab");
+    var tb = h.get("tab"), oldTabs = { today: "plan", reports: "statistics" }; /* the tab names of an old /#tab= address */
+    if (oldTabs[tb]) tb = oldTabs[tb];
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
-    var pages = { "/": "live", "/live": "live", "/forward": "reviews", "/journal": "journal", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews" };
+    var pages = { "/": "live", "/live": "live", "/forward": "reviews", "/journal": "journal", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews", "/stats": "statistics" };
     var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
     d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(plan|chart|journal|statistics|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
     var areas = { live: "live", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", plan: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings" };
@@ -272,7 +273,7 @@
 
     <section id="reviewsTab" role="tabpanel" aria-label="Reviews" hidden>
       <h2 class="sr">Review</h2>
-      <div class="reviews">
+      <div class="review">
         <aside class="review-side" aria-label="Trades">
           <div class="review-head">
             <div class="review-find">

@@ -6,7 +6,7 @@ const spacingAudit = require("./spacing-audit"); // the Review's spacing, as the
 const fs = require("fs");
 const path = require("path");
 // the Review is the Reviews view of the Journal tab (your trades) and the Backtest and Live now views of the Setups tab
-async function goBacktest(page) { await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/backtest/found" + location.search); readHash(); }); } // the Backtest's list
+async function goBacktest(page) { await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/backtest" + location.search); readHash(); }); } // the Backtest's list
 async function goReviews(page) { await page.locator("#railReviews").click(); await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/review" + location.search); readHash(); }); } // your trades' pages, the newest first
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
