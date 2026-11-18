@@ -93,9 +93,6 @@
     // the review opens at once, on the Reviews page, at the trade's own address
     const openReview = (tid) => { if (typeof readHash === "function") { history.pushState({ nx: 1 }, "", "/trade/" + encodeURIComponent(tid)); readHash(); } else { filter.source = "all"; paintList(); select(tid); } };
     if (id === "reviewBacktestTake") backtestAction("/api/backtest/trades/take", { id: f.id }, (d) => { RV.trades = (RV.trades || []).concat([d.review]); if (typeof toast === "function") toast("Added to Reviews", false); const o = $("reviewBacktestOpen"); if (o) o.focus(); });
-    else if (id === "reviewBacktestNot") { RV.whyOpen = true; paintDetail(); const w = $("reviewBacktestWhy"); if (w) w.focus(); }
-    else if (id === "reviewBacktestCancel") { RV.whyOpen = false; paintDetail(); }
-    else if (id === "reviewBacktestSave") { const why = ($("reviewBacktestWhy").value || "").trim(); if (!why) { hint("Say why it is not your setup: that is what the finder learns from."); return; } backtestAction("/api/backtest/trades/dismiss", { id: f.id, why }, () => hint("Kept with your reason. The finder learns from it.")); }
     else if (id === "reviewBacktestReopen") backtestAction("/api/backtest/trades/reopen", { id: f.id });
     else if (id === "reviewBacktestOpen" && f.tradeId) openReview(f.tradeId);
     else if (id === "reviewBacktestUntake") backtestAction("/api/backtest/trades/untake", { id: f.id }, () => { if (f.tradeId) RV.trades = (RV.trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("reviewBacktestTake"); if (b) b.focus(); });

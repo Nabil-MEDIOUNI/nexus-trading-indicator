@@ -306,7 +306,7 @@ def _backtest_trade(x):
         if isinstance(x.get("uses"), list)
         else None,
         # the trader: "forming trades don't draw a position, I'm not sure forming where exactly": the level taken, and for a
-        # reversal the position if the confirmation closed now (entry at the last close, stop past the sweep, target 1.5R)
+        # reversal the position if the confirmation closed now (as the setup's own module gives it)
         "plan": _plan(x.get("plan"), x.get("side"))
         if live and live["state"] in ("forming", "near")  # a near row carries its level
         else None,
@@ -314,9 +314,6 @@ def _backtest_trade(x):
         # the second look: Claude's view of the order, as the import gave it
         "claude": (
             {
-                "verdict": x["claude"].get("verdict")
-                if x["claude"].get("verdict") in ("TAKE", "SKIP")
-                else None,
                 "why": _text(x["claude"].get("why") or "", 400),
                 "against": _text(x["claude"].get("against") or "", 300),
             }
@@ -952,18 +949,6 @@ def take_backtest_trade(reviews_dir, fid):
         ),
     )
     return done, trade
-
-
-def dismiss_backtest_trade(reviews_dir, fid, why):
-    """Not the trader's setup, with the reason in their words (what the finder must learn)."""
-    why = _text(why or "", 400).strip()
-    if not why:
-        raise StoreError("say why it is not your setup")
-    return _set_backtest_trade(
-        reviews_dir,
-        fid,
-        lambda f: dict(f, status="not mine", why=why, dismissedAt=reviews_files._now()),
-    )
 
 
 def reopen_backtest_trade(reviews_dir, fid):

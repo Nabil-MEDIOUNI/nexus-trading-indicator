@@ -10,10 +10,19 @@ const F = require("../engine/fvg.js");
 const DIR = path.join(__dirname, "fixtures", "tv");
 const TF = { 1: 60000, 5: 300000, 15: 900000, 60: 3600000, 240: 14400000, D: 86400000, "1D": 86400000, W: 604800000, "1W": 604800000 };
 const bars = (rows) => rows.map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
+const REF = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "fvg-reference.json"), "utf8")).gaps;
 
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json")).sort()) {
   const cap = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")), ms = TF[cap.resolution], b = bars(cap.candles);
   if (!ms) continue;
+  // the validated definition's gaps on this capture (fixtures/fvg-reference.json, written once from the reference before it
+  // was removed): the same gaps, known at the same close, first touched and closed through at the same minutes
+  test(`FVG ${cap.symbol} ${cap.resolution}: the same gaps as the validated definition, each closed through as it says`, () => {
+    const ref = REF[f], ours = F.fvgs(b, ms);
+    assert.ok(Array.isArray(ref), `a reference for ${f}`);
+    assert.deepStrictEqual(ours.map((z) => [z.dir, z.lo, z.hi, z.t1, z.knownAt, z.firstTouchAt, z.closedThroughAt]), ref);
+    assert.ok(ours.length > 5, `gaps: ${ours.length}`);
+  });
   test(`FVG ${cap.symbol} ${cap.resolution}: nothing known before its third candle closes (cut test)`, () => {
     const all = F.fvgs(b, ms);
     for (const k of [0.4, 0.7]) {

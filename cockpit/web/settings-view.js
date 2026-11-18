@@ -69,7 +69,7 @@
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, talks and scripts.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, and talks.</p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
         </section>
         <section class="set-card set-action-card">
@@ -92,7 +92,7 @@
       <table class="set-table">
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
-          <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/reviews</code></td></tr>
+          <tr><td>Reviews and talks</td><td><code>cockpit/data/reviews</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
           <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
           <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>

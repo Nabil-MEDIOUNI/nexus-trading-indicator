@@ -6,7 +6,7 @@
   // ---- the Backtest list: positions the finder proposes from the trader's setups (cockpit/tools/find-setups.js), never
   // pressed Go, never talked about; one taken to the review is a new trade of the trader's, waiting for Go like any other
   let showLeft = false; // Forward shows the trades of the setups that left
-  RV.backtestTrades = null; RV.curBacktestTrade = null; RV.whyOpen = false;
+  RV.backtestTrades = null; RV.curBacktestTrade = null;
   const isBacktest = () => filter.source === "backtest";
   // the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
   const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM", Asia: "Asia" };
@@ -57,7 +57,7 @@
     let g = null;
     try { g = (await api("GET", "/api/backtest/trades/one?id=" + encodeURIComponent(id))).trade; } catch (e) { return; }
     if (!g || RV.backtestTrades || RV.pendingBacktestRoute !== id) return;
-    early.set(id, g); RV.pageFor = id; RV.curBacktestTrade = id; RV.whyOpen = false;
+    early.set(id, g); RV.pageFor = id; RV.curBacktestTrade = id;
     RV.paintList(); RV.paintDetail();
     if (RV.active) ChartView.openTrade(backtestChart(g), backtestHandlers);
   }
@@ -471,7 +471,7 @@
   async function selectBacktestTrade(id) {
     let f = backtestTradeById(id); if (!f) return;
     RV.pageFor = id; // the pick and its address at once; a lean row's whole record follows (its facts, its study)
-    RV.curBacktestTrade = id; RV.whyOpen = false;
+    RV.curBacktestTrade = id;
     if (f.lean) { RV.paintList(); f = await wholeBacktestTrade(id); if (!f || RV.curBacktestTrade !== id) return; }
     RV.paintList(); RV.paintDetail();
     const det = $("reviewDetail"); if (det) det.scrollTop = 0;
@@ -528,7 +528,7 @@
     const el = $("reviewCheck"); if (el && RV.curBacktestTrade === f.id) el.innerHTML = checkHtml(checks.get(f.id));
   }
   async function backtestAction(path, body, done) {
-    try { const d = await api("POST", path, body); const i = (RV.backtestTrades || []).findIndex((x) => x.id === d.trade.id); if (i >= 0) RV.backtestTrades[i] = d.trade; RV.whyOpen = false; RV.paintList(); RV.paintDetail(); if (done) done(d); }
+    try { const d = await api("POST", path, body); const i = (RV.backtestTrades || []).findIndex((x) => x.id === d.trade.id); if (i >= 0) RV.backtestTrades[i] = d.trade; RV.paintList(); RV.paintDetail(); if (done) done(d); }
     catch (e) { RV.hint("Not saved: " + e.message); }
   }
   Object.assign(RV, {

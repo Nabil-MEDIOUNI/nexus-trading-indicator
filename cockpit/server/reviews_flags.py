@@ -55,7 +55,7 @@ def withdraw_system_notes(reviews_dir, trade_id, msg_ids, texts=(), reopen=False
 FLAG_GROUPS = (
     ("trigger", ("trigger",)),
     ("sweep", ("sweep check", "the sweep", "took the asia", "swept")),
-    ("entry zone", ("entry zone", "zone check", "the 0.5", "order block")),
+    ("entry zone", ("entry zone", "zone check", "the 0.5")),
     ("stop", ("stop check", "the stop")),
     ("target", ("target",)),
     (

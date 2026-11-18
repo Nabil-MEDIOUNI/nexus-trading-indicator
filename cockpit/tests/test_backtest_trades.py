@@ -230,38 +230,10 @@ class BacktestTrades(base.ServerCase):
             ],
             t["id"],
         )
-        # another one set aside: the reason is the trader's, and a reason is asked
-        two = dict(
-            ONE,
-            id="found|SOL|2|1",
-            side=1,
-            entry=100.0,
-            stop=99.0,
-            target=101.5,
-            orderAt=AT + 3600000,
-        )
-        self.post("/api/backtest/trades/import", {"trades": [two]})
+        # setting a trade aside as "not your setup" is gone: its route answers 404
         self.assertEqual(
-            self.post("/api/backtest/trades/dismiss", {"id": two["id"], "why": ""})[0],
-            400,
-        )
-        got = self.post(
-            "/api/backtest/trades/dismiss",
-            {"id": two["id"], "why": "the sweep came in the first minutes"},
-        )[1]
-        self.assertEqual(
-            (got["trade"]["status"], got["trade"]["why"]),
-            ("not mine", "the sweep came in the first minutes"),
-        )
-        # the next run of the finder keeps both states
-        self.post("/api/backtest/trades/import", {"trades": [ONE, two]})
-        states = {f["id"]: f["status"] for f in self.listed()}
-        self.assertEqual(states, {ONE["id"]: "taken", two["id"]: "not mine"})
-        self.assertEqual(
-            self.post("/api/backtest/trades/reopen", {"id": two["id"]})[1]["trade"][
-                "status"
-            ],
-            "new",
+            self.post("/api/backtest/trades/dismiss", {"id": ONE["id"], "why": "x"})[0],
+            404,
         )
 
     def test_its_result_and_claudes_view_are_kept_as_the_finder_gave_them(
@@ -272,7 +244,7 @@ class BacktestTrades(base.ServerCase):
             ONE,
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
             claude={
-                "verdict": "TAKE",
+                "verdict": "TAKE",  # an import's take or skip word is not kept: no advice on the page
                 "why": "Clean as the trader's",
                 "against": "none",
             },
@@ -280,7 +252,8 @@ class BacktestTrades(base.ServerCase):
         self.post("/api/backtest/trades/import", {"trades": [one]})
         (f,) = self.listed()
         self.assertEqual(f["result"], {"exit": "target", "R": 1.5, "at": AT + 3600000})
-        self.assertEqual(f["claude"]["verdict"], "TAKE")
+        self.assertNotIn("verdict", f["claude"])
+        self.assertEqual(f["claude"]["why"], "Clean as the trader's")
         self.assertNotIn("checks", f)
         self.assertFalse(f["adjusted"])
         # a loser shown with the stop that would have held is marked so, in hindsight

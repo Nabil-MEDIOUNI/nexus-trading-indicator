@@ -158,7 +158,7 @@ def export_data():
 
 
 def delete_data(body):
-    """Everything personal deleted for good: the reviews, the scripts, the notes, the backups."""
+    """Everything personal deleted for good: the reviews, the notes, the backups."""
     if not isinstance(body, dict) or body.get("confirm") != "DELETE":
         raise HttpError(400, "bad_request", "Type DELETE to delete everything.")
     # each file on its own, so one another program holds (OneDrive, a scanner) never stops the rest; what stayed is said

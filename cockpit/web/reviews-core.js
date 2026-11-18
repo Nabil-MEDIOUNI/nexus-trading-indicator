@@ -3,7 +3,6 @@
 // state lives on it, and each part puts on it what the other parts use.
 const ReviewsParts = {};
 (function (RV) {
-  // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
   const KILLZONES = ["London", "New York AM", "New York PM"];
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

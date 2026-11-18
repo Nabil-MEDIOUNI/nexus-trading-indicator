@@ -62,16 +62,15 @@
     return summary(next);
   }
   // Van Tharp's System Quality Number: the mean R over its standard deviation, times the square root of the count, the
-  // count capped at 100 so a long record does not outscore a better one. Null under 2 trades or with no spread. With the words
-  // of Tharp's bands.
+  // count capped at 100 so a long record does not outscore a better one. Null under 2 trades or with no spread. The number
+  // only: no grading words.
   function sqn(trades) {
     const rs = (trades || []).map((t) => (typeof t === "number" ? t : t && t.R)).filter(Number.isFinite), n = rs.length;
     if (n < 2) return null;
     const mean = rs.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(rs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
     if (!(sd > 0)) return null;
     const v = (mean / sd) * Math.sqrt(Math.min(n, 100));
-    const band = v < 1.6 ? "poor" : v < 2 ? "below average" : v < 2.5 ? "average" : v < 3 ? "good" : v < 5 ? "excellent" : v < 7 ? "superb" : "holy grail";
-    return { value: r2(v), band, n };
+    return { value: r2(v), n };
   }
   // the won R over the lost R (null with no loss), the longest run of losses in a row, the record of each Berlin year
   function profitFactor(trades) {

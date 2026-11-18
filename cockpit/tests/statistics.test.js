@@ -45,13 +45,13 @@ test("the System Quality Number is the mean R over its spread times the square r
   const q = R.sqn([1.5, -1, 1.5, -1]);
   assert.strictEqual(q.value, 0.35);
   assert.strictEqual(q.n, 4);
-  assert.strictEqual(q.band, "poor");
+  assert.strictEqual(q.band, undefined); // the number only, no grading word
   assert.strictEqual(R.sqn([{ R: 1 }]), null); // one trade: no spread
   assert.strictEqual(R.sqn([1, 1, 1]), null); // no spread
   // the count is capped at 100: 400 trades of the same mix score as 100 of them
   const mix = (n) => Array.from({ length: n }, (_, k) => (k % 5 < 3 ? 1.5 : -1));
   assert.ok(Math.abs(R.sqn(mix(400)).value - R.sqn(mix(100)).value) < 0.05); // the same up to the sample spread's n minus one (uncapped: twice as high)
-  assert.ok(R.sqn(mix(100)).value > 3 && R.sqn(mix(100)).band === "excellent"); // 60 percent at 1.5R, a hundred trades
+  assert.ok(R.sqn(mix(100)).value > 3); // 60 percent at 1.5R, a hundred trades
 });
 
 test("the profit factor, the longest run of losses and the record of each year", () => {

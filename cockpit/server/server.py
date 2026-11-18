@@ -534,18 +534,6 @@ class AppHandler(
                     )
                 },
             )
-        elif parsed.path == "/api/backtest/trades/dismiss":
-            body = self.read_json_body() or {}
-            self._json(
-                200,
-                {
-                    "trade": reviews_api.reviews_call(
-                        backtest_store.dismiss_backtest_trade,
-                        body.get("id"),
-                        body.get("why"),
-                    )
-                },
-            )
         elif parsed.path == "/api/backtest/trades/reopen":
             body = self.read_json_body() or {}
             self._json(
