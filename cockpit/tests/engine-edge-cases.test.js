@@ -7,11 +7,9 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const M = require("../engine/market.js");
-const K = require("../engine/killzone-setups.js");
 const FVG = require("../engine/fvg.js");
 const SR = require("../engine/sr-channels.js");
 const LQ = require("../engine/liquidity-swings.js");
-const LL = require("../engine/level-ledger.js");
 
 const MIN = 60000, HOUR = 60 * MIN;
 // a seeded random walk of n candles of `ms` from t0 (mulberry32)
@@ -100,25 +98,19 @@ test("the New York clock: 4 hours in summer, 5 in winter, changing at the real U
 test("London is 02:00 to 05:00 New York in every week, also when Berlin changed its clock and New York did not yet", () => {
   // 5m candles over three days of the clock change week of October 2026 (Berlin moved on 25 October, New York on 1 November)
   const b = walk(3 * 288, 5 * MIN, 3, Date.UTC(2026, 9, 27));
-  const london = K.sessionBoxes(b).filter((x) => x.key === "London");
-  assert.strictEqual(london.length, 3);
-  for (const x of london) {
+  // the first candle of each London session, and how many candles each one holds (36 of 5 minutes: 3 hours)
+  const london = (bars) => {
+    const out = [];
+    bars.forEach((x, i) => { if (M.sessionOf(x.time) !== "London") return; if (i === 0 || M.sessionOf(bars[i - 1].time) !== "London") out.push({ start: x.time, n: 0 }); out[out.length - 1].n++; });
+    return out;
+  };
+  const summer = london(b);
+  assert.strictEqual(summer.length, 3);
+  for (const x of summer) {
     assert.strictEqual(new Date(x.start).getUTCHours(), 6); // 02:00 New York summer time = 06:00 UTC = 07:00 Berlin that week
-    assert.strictEqual(x.end - x.start, 3 * HOUR);
+    assert.strictEqual(x.n, 36);
   }
   // and in the winter week after, 07:00 UTC
-  const w = K.sessionBoxes(walk(2 * 288, 5 * MIN, 4, Date.UTC(2026, 10, 3))).filter((x) => x.key === "London");
+  const w = london(walk(2 * 288, 5 * MIN, 4, Date.UTC(2026, 10, 3)));
   assert.ok(w.length >= 1 && w.every((x) => new Date(x.start).getUTCHours() === 7));
-});
-
-test("a level is used the moment a wick reaches it, exactly at the price too, and stays dead", () => {
-  const b5 = walk(60, 5 * MIN, 9), m1 = [];
-  for (const c of b5) for (let k = 0; k < 5; k++) m1.push({ time: c.time + k * MIN, open: c.open, high: c.high, low: c.low, close: c.close });
-  const minutes = (a, z) => m1.filter((x) => x.time >= a && x.time < z);
-  const L = LL.ledger(b5, minutes);
-  const high = b5[30].high;
-  const t = L.touch(high, true, b5[0].time);
-  assert.ok(t != null && t <= b5[30].time + 4 * MIN, "touched by the candle whose high is the level");
-  assert.ok(!L.alive(high, true, b5[0].time, t + MIN), "dead after its touch");
-  assert.ok(L.alive(high, true, b5[0].time, t), "alive up to the touch minute");
 });

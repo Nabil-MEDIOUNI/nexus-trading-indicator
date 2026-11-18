@@ -1,4 +1,4 @@
-// Fair value gaps, the trader's definition (learned from the trader's own examples and confirmed 8 of 8). Pure.
+// Fair value gaps, as the chart draws them. Pure.
 //
 //   A candle is STRONG when its body is at least 1.3 times the average body of the 20 candles before it.
 //   Bullish FVG: three candles, the middle one strong and bullish, the third candle's low above the first candle's high, the
@@ -36,7 +36,7 @@
     for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = Math.max(0, i - o.lookback); k < i; k++) { s += body(bars[k]); c++; } avg[i] = c ? s / c : 0; }
     for (let i = 1; i < n - 1; i++) {
       const a = bars[i - 1], m = bars[i], c = bars[i + 1];
-      if (!(body(m) >= o.strongMult * avg[i])) continue; // strong (as the archived, validated order-blocks.js: an average of 0 counts)
+      if (!(body(m) >= o.strongMult * avg[i])) continue; // strong (an average of 0 counts)
       let z = null;
       if (m.close > m.open && c.low > a.high && (c.low - a.high) / m.close >= o.minGapPct) z = { dir: 1, lo: a.high, hi: c.low };
       if (m.close < m.open && a.low > c.high && (a.low - c.high) / m.close >= o.minGapPct) z = { dir: -1, lo: c.high, hi: a.low };

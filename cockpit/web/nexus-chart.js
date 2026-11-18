@@ -850,7 +850,7 @@
           }
         }
       }
-      // Fair value gaps (engine/fvg.js, the trader's definition) in the trader's FVG templates: the chart's own and, on lower
+      // Fair value gaps (engine/fvg.js) in the trader's FVG templates: the chart's own and, on lower
       // timeframes, those of 1H, 4H and Daily (Weekly on the Daily chart); valid ones only (not closed through), the forming one
       // faded. In a replay the moment is the replay candle's close, so nothing later is known.
       if (on.fvg && root.NexusDrawn) {

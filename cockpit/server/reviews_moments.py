@@ -253,7 +253,7 @@ def moments(trade, chart, m1, by_tf=None, market=None):
             at_edge = None
         # the three nearest, and the level the stop or the target sits on even when it is further
         near_ = [lv for lv in near_ if lv is at_edge or lv in near_[:3]]
-        # the zone the target aims at ("the small demand zone of the red candle")
+        # the zone the target aims at (an FVG)
         zones = zones_at(trade, chart, m1, market) if word_ == "target" else []
         own = f"your {word_}" + (
             f", by {' and '.join(z['said'] for z in zones)}" if zones else ""

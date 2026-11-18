@@ -5,7 +5,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const M = require("../engine/market.js");
-const KZ = require("../engine/killzone-setups.js");
 const OV = require("../engine/nexus-overlay.js");
 
 const MIN = 60000, HOUR = 60 * MIN;
@@ -43,11 +42,9 @@ for (const [day, what, ny, berlin, want] of REGIMES) {
     assert.strictEqual(M.sessionOf(Date.parse(day + "T13:30:00Z") + ny * HOUR), "NYPM");
   });
 
-  test(`${day}, ${what}: the session boxes of the detector and of the chart start at the same Berlin hours`, () => {
-    const b5 = candles(day), boxes = KZ.sessionBoxes(b5);
-    const said = (key) => boxes.filter((b) => b.key === key && new Date(b.end + berlin * HOUR).toISOString().slice(0, 10) === day).map((b) => `${hm(b.start)} to ${hm(b.end)}`);
-    for (const key of ["Asia", "London", "NYAM", "NYPM"]) assert.deepStrictEqual(said(key), [want[key]], key);
-    // the chart's own session boxes (what the Nexus overlay draws) open on the same candles
+  test(`${day}, ${what}: the chart's session boxes start at the Berlin hours of that day`, () => {
+    const b5 = candles(day);
+    // the chart's own session boxes (what the Nexus overlay draws)
     const london = OV.SETTINGS.sessions.find((s) => s.key === "London"), first = b5.filter((b) => OV.inSession(b.time, london) && new Date(b.time + berlin * HOUR).toISOString().slice(0, 10) === day);
     assert.strictEqual(`${hm(first[0].time)} to ${hm(first[first.length - 1].time + 5 * MIN)}`, want.London);
   });

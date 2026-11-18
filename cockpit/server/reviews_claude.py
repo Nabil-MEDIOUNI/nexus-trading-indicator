@@ -779,7 +779,7 @@ COCKPIT = """THE COCKPIT: what the trader and you have. Read everything by these
   New York AM, New York lunch and New York PM as boxes, their highs and lows extended until price trades through them. The
   previous 4H, previous day and previous week high and low. The equal highs and equal lows. The Market Direction Table: one row per
   timeframe from Weekly to 1m with internal, swing and EMA.
-- Also in Nexus: the trader's FVG (a strong middle candle and a gap of at least 0.1 percent, drawn until price comes back into
+- Also in Nexus: the FVG (a strong middle candle and a gap of at least 0.1 percent, drawn until price comes back into
   it), Liquidity Swings (levels drawn until taken). Volume under the chart.
 - The drawing tools, the trader's and yours: horizontal ray (DO: show), zone (DO: box), leg, a line between two points (DO:
   leg), fib with its levels, 1 at the leg's start, 0 at its end, 0.5, -0.236 and -0.618 (DO: fib),

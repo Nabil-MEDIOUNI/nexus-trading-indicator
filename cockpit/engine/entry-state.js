@@ -1,6 +1,6 @@
 // Every indicator on every timeframe at a moment: what Claude and the system read at a trade's entry, independent of what
 // the chart happened to draw. For each timeframe it takes the candles that closed at or before the moment (never one that
-// closes after it), runs the same ports the chart runs (structure, EMA, the trader's FVG, Liquidity Swings, volume; all
+// closes after it), runs the same ports the chart runs (structure, EMA, the FVG, Liquidity Swings, volume; all
 // parity-tested against TradingView) and states what each says at that moment.
 // Pure: no I/O. The tool cockpit/tools/entry-state.js feeds it from the history.
 (function (root, factory) {
@@ -27,7 +27,7 @@
     for (let i = n - 1; i >= 0 && !lastBreak; i--) if (it[i] && it[i].event) lastBreak = { kind: it[i].isChoch ? "CHoCH" : "BOS", dir: dir(it[i].dir), level: r6(it[i].level), candle: bars[i].time, at: bars[i].time + ms }; // candle: its open, as the line of moments names a candle
     // EMA channel
     const em = M.emaChannelSeries(bars, st.emaSlow, st.emaFast)[n - 1];
-    // the trader's FVG as this timeframe's chart draws it (engine/drawn.js): complete by the moment, not closed through, not
+    // the FVG as this timeframe's chart draws it (engine/drawn.js): complete by the moment, not closed through, not
     // come back into, tall enough, the nearest per direction; nothing the chart does not draw
     const formingFrom = last.time + ms, early = (minutes || []).filter((m) => m.time < at);
     // the minutes of the candle still forming say a return into a gap its close has not shown yet

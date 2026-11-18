@@ -5,7 +5,7 @@ candles and exact, in Berlin time as the trader reads the chart:
   level_names(chart, sessions)  every name a price carries (121.27: Asia high, previous 4H high, your fib 1)
   at_levels(rows, names)        what a timeframe's candles last did at those levels (touched to the tick, swept, closed through)
   course(trade, rows1m, names)  how the trade went: the fill, the worst and the best moment, the exit, what came after
-  zones_at(...)                 the gaps and the order blocks that stand at the entry
+  zones_at(...)                 the gaps that stand at the entry
   surroundings(...)             all of it, as one picture for the prompt
 The clock and the session boxes are reviews_clock.py, the line of moments is reviews_moments.py.
 Every clock time is Berlin time, as the trader reads the chart. Standard library only (no time zone database on Windows)."""
@@ -806,54 +806,10 @@ def _bars(m1, step):
     return out
 
 
-def order_blocks(bars, step, strong=1.3, lookback=20, max_run=4):
-    """The trader's order blocks, as engine/order-blocks.js finds them (findOrderBlocks, annotate, checked against it by
-    tests/test_reviews_eyes_zones.py): a strong candle (its body 1.3 times the average of the 20 before) that closes beyond the
-    run of at most 4 opposite candles right before it; the zone is that run, wick to wick, known when the strong candle closes,
-    valid until a candle closes through its far edge. bars: [t, o, h, l, c, ...] closed candles. Each: dir (1 demand, -1
-    supply), lo, hi, start (the run's first candle), last (its last), known, closedAt (None while it holds)."""
-    body = lambda b: abs(b[4] - b[1])  # noqa: E731
-    out = []
-    for i in range(1, len(bars)):
-        b = bars[i]
-        prev = bars[max(0, i - lookback) : i]
-        avg = sum(body(x) for x in prev) / len(prev) if prev else 0
-        if body(b) < strong * avg:
-            continue
-        d = 1 if b[4] > b[1] else -1 if b[4] < b[1] else 0
-        if not d:
-            continue
-        run, k = [], i - 1
-        while k >= 0 and (bars[k][4] - bars[k][1]) * d < 0 and len(run) < max_run:
-            run.insert(0, k)
-            k -= 1
-        if not run:
-            continue
-        lo, hi = min(bars[x][3] for x in run), max(bars[x][2] for x in run)
-        if (b[4] <= hi) if d == 1 else (b[4] >= lo):
-            continue
-        z = {
-            "dir": d,
-            "lo": lo,
-            "hi": hi,
-            "start": bars[run[0]][0],
-            "last": bars[run[-1]][0],
-            "known": b[0] + step,
-            "closedAt": None,
-        }
-        for x in bars[i + 1 :]:
-            if (x[4] < lo) if d == 1 else (x[4] > hi):
-                z["closedAt"] = x[0] + step
-                break
-        out.append(z)
-    return out
-
-
 def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
-    """The zones a price sits in or just before: the demand and supply zones (the order blocks of the trade's timeframe
-    and the 15m, valid at the entry) and the FVGs open at the entry, a forming one said as forming; within `near` R of the
-    price on its far side from the entry. Each: {said, lo, hi}, the trade's timeframe first."""
-    at, e, side = order_at(trade), trade["entry"], trade["side"]
+    """The zones a price sits in or just before: the FVGs open at the entry, a forming one said as forming; within `near` R
+    of the price on its far side from the entry. Each: {said, lo, hi}, the trade's timeframe first."""
+    at, e = order_at(trade), trade["entry"]
     risk = abs(e - trade["stop"])
     p = trade["target"] if price is None else price
     if not risk:
@@ -867,32 +823,7 @@ def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
             0 <= ((lo if away == 1 else -hi) - (p if away == 1 else -p)) <= near * risk
         )
 
-    tf = str(trade.get("tf") or "5m").lower()
-    before = [r for r in m1 or [] if r[0] < at]
     out = []
-    for k in dict.fromkeys((tf, "15m")):
-        step = TF_MS.get(k)
-        if not step:
-            continue
-        bars = [b for b in _bars(before, step) if b[0] + step <= at]
-        for z in reversed(order_blocks(bars, step)):
-            if (
-                z["dir"] != -side  # a sell aims at demand below, a buy at supply above
-                or z["known"] > at
-                or (z["closedAt"] is not None and z["closedAt"] <= at)
-                or not hits(z["lo"], z["hi"])
-            ):
-                continue
-            when = berlin(z["start"], day=False) + (
-                f" to {berlin(z['last'], day=False)}" if z["last"] != z["start"] else ""
-            )
-            out.append(
-                {
-                    "said": f"the {TF_SAY.get(k, k)} {'demand' if z['dir'] == 1 else 'supply'} zone of {when} ({z['lo']:g} to {z['hi']:g})",
-                    "lo": z["lo"],
-                    "hi": z["hi"],
-                }
-            )
     gaps = list(
         map_gaps(market, at, e, chart.get("fvgs"), chart.get("fvgsFrom") == "state")
     )
@@ -921,8 +852,7 @@ def zones_at(trade, chart, m1, market=None, price=None, near=0.25):
                 "hi": hi,
             }
         )
-    # what the price sits inside first, then the nearest past it (each list above keeps the trade's timeframe first); three
-    # at most (SOL 5 Oct's 1H FVG, the target inside it, was cut for a 15m zone below it)
+    # what the price sits inside first, then the nearest past it; three at most
     return sorted(
         out,
         key=lambda z: (
