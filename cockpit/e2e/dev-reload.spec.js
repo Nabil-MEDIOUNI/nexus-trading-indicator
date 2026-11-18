@@ -30,7 +30,10 @@ test("the page reloads itself when its reload stream comes back from a server th
   await page.route("**/api/version", async (route) => { const res = await route.fetch(), v = await res.json(); await route.fulfill({ response: res, json: { ...v, started: v.started + 60000 } }); });
   await dropAndReturn(page);
   await page.waitForFunction(() => window.__sameLoad !== true, null, { timeout: 15000 });
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // only this test's two routes go: the saved candles (fixtures.js) must still answer the page that just reloaded. With
+  // every route gone its candles were asked from the test server, which has none, and the chart never filled (it failed
+  // whenever the reload was slower than this line)
+  await page.unroute("**/api/version"); await page.unroute("**/api/dev/reload");
   await ready(page);
 });
 
