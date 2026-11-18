@@ -223,7 +223,9 @@ class Heartbeat(unittest.TestCase):
                 server.market_candles, "history_progress", return_value=end
             ),
             mock.patch.object(server.shared, "DETECTOR", object()),
-            mock.patch.object(server, "load_settings", return_value={"paused": True}),
+            mock.patch.object(
+                server.settings_store, "load_settings", return_value={"paused": True}
+            ),
         ):
             self.assertEqual(
                 server.heartbeat_line(end + 60000),

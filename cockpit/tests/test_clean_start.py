@@ -15,7 +15,7 @@ class TheDetectorStartsPaused(base.ServerCase):
     """CLAUDE.md: the detector starts paused and the trader starts it. A fresh settings file says paused."""
 
     def test_a_fresh_start_is_paused(self):
-        self.assertTrue(server.SETTINGS_DEFAULTS["paused"])
+        self.assertTrue(server.settings_store.SETTINGS_DEFAULTS["paused"])
 
 
 class TheSetupsHome(base.ServerCase):

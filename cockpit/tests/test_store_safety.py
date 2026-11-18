@@ -62,22 +62,22 @@ class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
         )
 
     def test_unreadable_settings_are_never_replaced_by_the_defaults(self):
-        os.makedirs(os.path.dirname(server.SETTINGS_FILE), exist_ok=True)
-        with open(server.SETTINGS_FILE, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(server.settings_store.SETTINGS_FILE), exist_ok=True)
+        with open(server.settings_store.SETTINGS_FILE, "w", encoding="utf-8") as f:
             f.write('{"paused": true, "retired": ["A: x"], ')  # half written
         try:
             with self.assertRaises(reviews_files.StoreUnavailable):
-                server.set_settings({"sounds": False})
-            with open(server.SETTINGS_FILE, encoding="utf-8") as f:
+                server.settings_store.set_settings({"sounds": False})
+            with open(server.settings_store.SETTINGS_FILE, encoding="utf-8") as f:
                 self.assertIn('"paused": true', f.read())
         finally:
-            os.remove(server.SETTINGS_FILE)
+            os.remove(server.settings_store.SETTINGS_FILE)
 
 
 class PlainErrors(base.ServerCase):
     def test_a_store_refusal_outside_the_store_is_a_503_in_words_with_its_code(self):
         with mock.patch.object(
-            server,
+            server.settings_store,
             "set_settings",
             side_effect=reviews_files.StoreUnavailable(
                 "settings.json could not be read just now, so nothing was changed. Try again in a moment."

@@ -218,10 +218,10 @@ class SetupSinceLive(base.ServerCase):
                 os.remove(os.path.join(self.dir, f))
         self.setups = server.shared.SETUPS_FILE
         self.write_setups(["L1"])
-        self.saved_settings = server.load_settings
+        self.saved_settings = server.settings_store.load_settings
 
     def tearDown(self):
-        server.load_settings = self.saved_settings
+        server.settings_store.load_settings = self.saved_settings
         if os.path.exists(self.setups):
             os.remove(self.setups)
         server._active.update(key=None, keys=frozenset())
@@ -292,7 +292,7 @@ class SetupSinceLive(base.ServerCase):
 
     def test_the_detectors_own_run_leaves_a_retired_familys_new_rows_out(self):
         server.setup_since(now=END)
-        server.load_settings = lambda: {"retired": ["Fam L1: x"]}
+        server.settings_store.load_settings = lambda: {"retired": ["Fam L1: x"]}
         import live_detect
 
         d = live_detect.Detector(

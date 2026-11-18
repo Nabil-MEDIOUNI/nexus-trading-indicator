@@ -73,6 +73,7 @@ import http_utils
 import shared
 import market_candles
 import journal_api
+import settings_store
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -146,121 +147,6 @@ def save_drawings(coin, drawings):
 
 
 _drawings_lock = threading.Lock()
-
-
-# ---- the trader's settings: one file, read by the pages (sounds, the coins watched, the setups retired) and
-# shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it, its static floor and
-# its daily loss limit.
-# A key the file still has from before (a day stop, a cap) is ignored, never an error.
-SETTINGS_FILE = os.path.join(shared.JOURNAL_DIR, "settings.json")
-SETTINGS_DEFAULTS = {
-    "sounds": True,
-    "account": {
-        "size": 5000,
-        "passPct": 10,
-        "floorPct": 6,
-        "dayLossPct": 3,  # the firm's daily loss limit, of the balance the day started with
-        # the evaluation's first day (its first minute, set by the trader or the account's first day)
-        "startAt": None,
-    },
-    "riskPct": 1,  # what a trade risks, so the account can say R in percent
-    "coins": [],  # empty: every coin
-    "retired": [],  # the setup families the trader retired: no new trade, no alert, their record kept
-    "paused": True,  # CLAUDE.md: a fresh start is paused, the trader starts it. the trader paused the system: the detector looks for nothing new until resumed
-}
-_settings_lock = threading.Lock()
-
-
-def load_settings(strict=False):
-    got = (
-        reviews_files.read_strict(SETTINGS_FILE, {})
-        if strict
-        else shared.read_json_file(SETTINGS_FILE, {})
-    )
-    out = json.loads(json.dumps(SETTINGS_DEFAULTS))
-    if isinstance(got, dict):
-        for k, v in got.items():
-            if k == "account" and isinstance(v, dict):
-                out["account"].update(
-                    {a: b for a, b in v.items() if a in out["account"]}
-                )
-            elif k in out and k != "account":
-                out[k] = v
-    return out
-
-
-def set_settings(body):
-    """The fields given change, the others stay. Each is checked: a wrong one is refused with its reason."""
-    if not isinstance(body, dict):
-        raise HttpError(400, "bad_request", "Settings are an object.")
-    with _settings_lock:
-        cur = load_settings(
-            strict=True
-        )  # never the defaults saved over settings that could not be read
-        if "sounds" in body:
-            cur["sounds"] = bool(body["sounds"])
-        if "paused" in body:
-            cur["paused"] = bool(body["paused"])
-        if "riskPct" in body:
-            r = body["riskPct"]
-            if not shared._is_number(r) or not 0.1 <= float(r) <= 5:
-                raise HttpError(400, "bad_request", "Risk per trade: 0.1 to 5 percent.")
-            cur["riskPct"] = float(r)
-        if "account" in body:
-            a = body["account"] if isinstance(body["account"], dict) else {}
-            lim = {
-                "size": (100, 10000000),
-                "passPct": (1, 100),
-                "floorPct": (1, 100),
-                "dayLossPct": (0.1, 100),
-            }
-            for k, (lo, hi) in lim.items():
-                if k in a:
-                    if not shared._is_number(a[k]) or not lo <= float(a[k]) <= hi:
-                        raise HttpError(
-                            400, "bad_request", f"Account {k}: {lo} to {hi}."
-                        )
-                    cur["account"][k] = float(a[k])
-            if (
-                "startAt" in a
-            ):  # the evaluation's first day, YYYY-MM-DD (from midnight Berlin time) or a minute
-                v = a["startAt"]
-                if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-                    v = int(
-                        dt.datetime.fromisoformat(v)
-                        .replace(tzinfo=trader_book.BERLIN)
-                        .timestamp()
-                        * 1000
-                    )
-                if not shared._is_number(v) or not 1.5e12 <= float(v) <= 4e12:
-                    raise HttpError(
-                        400, "bad_request", "Account startAt: a day written YYYY-MM-DD."
-                    )
-                cur["account"]["startAt"] = int(v)
-        if "coins" in body:
-            coins = body["coins"] if isinstance(body["coins"], list) else None
-            if coins is None or any(c not in candle_store.PAIRS for c in coins):
-                raise HttpError(
-                    400, "bad_request", "Coins: a list of the Cockpit's coins."
-                )
-            cur["coins"] = sorted(set(coins))
-        if "retired" in body:
-            s = body["retired"] if isinstance(body["retired"], list) else None
-            if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):
-                raise HttpError(400, "bad_request", "Retired: a list of setup names.")
-            cur["retired"] = sorted(
-                {
-                    reviews_replies.plain_text(reviews_files._text(x, 120)).strip()
-                    for x in s
-                }
-                - {""}
-            )
-        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
-        tmp = SETTINGS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(cur, f, indent=1)
-        reviews_files.replace_file(tmp, SETTINGS_FILE)
-    return cur
 
 
 # ---- the open forward trades ended by the server itself, from the stored minutes
@@ -426,7 +312,7 @@ def heartbeat_line(now_ms=None):
         )
     if shared.DETECTOR is None:
         det = "detector off"
-    elif load_settings().get("paused"):
+    elif settings_store.load_settings().get("paused"):
         det = "detector paused"
     else:
         n = setups_count()
@@ -595,7 +481,7 @@ def live_status():
         if shared.DETECTOR is None
         else dict(shared.DETECTOR.status(), detector=True)
     )
-    out["paused"] = bool(load_settings().get("paused"))
+    out["paused"] = bool(settings_store.load_settings().get("paused"))
     try:
         out["account"] = account_brief()
     except Exception as e:  # noqa: BLE001 (the status always answers: the chip must never go blank)
@@ -733,7 +619,7 @@ def archived(f):
 
 def book_config():
     """The account's numbers from the settings: the risk a trade, the firm's target, floor and daily loss limit."""
-    st = load_settings()
+    st = settings_store.load_settings()
     a = st.get("account") or {}
     return {
         "riskPct": float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"]),
@@ -745,12 +631,12 @@ def book_config():
 
 def book_start(now_ms):
     """The evaluation's first minute: the trader's day, else the book's first day (written then, so the path never resets)."""
-    a = load_settings().get("account") or {}
+    a = settings_store.load_settings().get("account") or {}
     if isinstance(a.get("startAt"), (int, float)):
         return int(a["startAt"])
     day = trader_book.day_start(now_ms)  # the day starts at midnight Berlin time
     try:
-        set_settings({"account": {"startAt": int(day)}})
+        settings_store.set_settings({"account": {"startAt": int(day)}})
     except HttpError:
         pass
     return int(day)
@@ -816,15 +702,17 @@ def start_fresh(body):
     stamp = time.strftime("%Y%m%d-%H%M%S")
     backup = os.path.join(shared.JOURNAL_DIR, "backups", f"fresh-{stamp}")
     os.makedirs(backup, exist_ok=True)
-    if os.path.exists(SETTINGS_FILE):
-        shutil.copy2(SETTINGS_FILE, os.path.join(backup, "settings.json"))
+    if os.path.exists(settings_store.SETTINGS_FILE):
+        shutil.copy2(
+            settings_store.SETTINGS_FILE, os.path.join(backup, "settings.json")
+        )
     try:
         reviews = len(reviews_store.load(shared.REVIEWS_DIR))
     except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
         reviews = 0
     got = reviews_call(backtest_store.start_fresh, backup)
     now_ms = int(time.time() * 1000)
-    set_settings({"account": {"startAt": now_ms}})
+    settings_store.set_settings({"account": {"startAt": now_ms}})
     _MEMO.clear()
     log.warning(
         "the trader started fresh: %s forward rows and %s reviews moved to %s",
@@ -928,7 +816,7 @@ def live_keep(items):
 def drop_retired(items):
     """A retired family raises no new trade: the detector's rows of it stay out, unless the trade is already in the
     list (an open one runs to its end and keeps its record)."""
-    retired = set(load_settings().get("retired") or [])
+    retired = set(settings_store.load_settings().get("retired") or [])
     if not retired:
         return items
     have = {x.get("id") for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)}
@@ -1168,71 +1056,6 @@ def changed_kind(old, new):
     if not diff:
         return None
     return "css" if all(k.endswith(".css") for k in diff) else "reload"
-
-
-# ---- the trader's data (Settings): everything personal exported as one file, or deleted for good on a typed word. The
-# market data (the candle store, the history, the map) is public and stays.
-PERSONAL_REVIEWS_FILES = (
-    "trades.json",
-    "trades-log.jsonl",
-    "common-ground.json",
-    "system-notes.json",
-    "review-sample.json",
-    "labels.json",
-)
-
-
-def export_data():
-    reviews = {}
-    for name in ("trades.json", "common-ground.json", "system-notes.json"):
-        reviews[name.rsplit(".", 1)[0]] = shared.read_json_file(
-            os.path.join(shared.REVIEWS_DIR, name), []
-        )
-    return {
-        "exportedAt": int(time.time() * 1000),
-        "about": "Everything the Nexus Cockpit keeps about you: the journal, the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
-        "journal": journal_api.load_journal(),
-        "review": reviews,
-    }
-
-
-def delete_data(body):
-    """Everything personal deleted for good: the journal, its screenshots, the reviews, the scripts, the notes, the backups."""
-    if not isinstance(body, dict) or body.get("confirm") != "DELETE":
-        raise HttpError(400, "bad_request", "Type DELETE to delete everything.")
-    # each file on its own, so one another program holds (OneDrive, a scanner) never stops the rest; what stayed is said
-    gone, kept = [], []
-
-    def remove(path, name):
-        try:
-            os.remove(path)
-            gone.append(name)
-        except FileNotFoundError:
-            pass
-        except OSError as e:
-            log.warning("%s could not be deleted: %s", name, e)
-            kept.append(name)
-
-    with shared.JOURNAL_LOCK:
-        for path in (shared.JOURNAL_FILE, shared.JOURNAL_FILE + ".bak"):
-            remove(path, os.path.basename(path))
-        for folder in (
-            shared.SCREENSHOT_DIR,
-            os.path.join(shared.JOURNAL_DIR, "backups"),
-        ):
-            if os.path.isdir(folder):
-                shutil.rmtree(folder, ignore_errors=True)
-                (kept if os.path.isdir(folder) else gone).append(
-                    os.path.basename(folder)
-                )
-        for name in PERSONAL_REVIEWS_FILES:
-            remove(os.path.join(shared.REVIEWS_DIR, name), "reviews/" + name)
-    log.warning(
-        "the trader deleted everything personal: %s%s",
-        ", ".join(gone) or "nothing was there",
-        f" (kept, held by another program: {', '.join(kept)})" if kept else "",
-    )
-    return {"ok": not kept, "deleted": gone, "kept": kept}
 
 
 _MEMO = {}
@@ -1836,7 +1659,7 @@ def background_work(retry=60.0, started=None):
             progress=market_candles.history_progress,
             keep=live_keep,
             after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
-            paused=lambda: bool(load_settings().get("paused")),
+            paused=lambda: bool(settings_store.load_settings().get("paused")),
             ready=market_candles.history_ready,
         )
         shared.DETECTOR.start()
@@ -3106,7 +2929,7 @@ class AppHandler(
         elif parsed.path == "/api/alerts":
             self._json(200, {"alerts": load_alerts()})
         elif parsed.path == "/api/settings":
-            self._json(200, {"settings": load_settings()})
+            self._json(200, {"settings": settings_store.load_settings()})
         elif parsed.path == "/api/accounts":  # every account the book played
             self._json(200, accounts_api())
         elif parsed.path == "/api/live/log":  # Today's log
@@ -3329,7 +3152,7 @@ class AppHandler(
         elif parsed.path == "/api/statistics/trades":
             self._json(200, statistics_trades())
         elif parsed.path == "/api/data/export":
-            body = json.dumps(export_data(), indent=1).encode("utf-8")
+            body = json.dumps(settings_store.export_data(), indent=1).encode("utf-8")
             self._send(
                 200,
                 {
@@ -3411,7 +3234,9 @@ class AppHandler(
         elif parsed.path == "/api/alerts":
             self._json(200, {"alert": set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
-            self._json(200, {"settings": set_settings(self.read_json_body())})
+            self._json(
+                200, {"settings": settings_store.set_settings(self.read_json_body())}
+            )
         elif parsed.path == "/api/alerts/fired":
             self._json(200, {"alert": alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
@@ -3432,7 +3257,7 @@ class AppHandler(
         elif parsed.path == "/api/reviews/ground/update":
             self._json(200, ground_api("UPDATE", self.read_json_body(), {}))
         elif parsed.path == "/api/data/delete":
-            self._json(200, delete_data(self.read_json_body()))
+            self._json(200, settings_store.delete_data(self.read_json_body()))
         elif parsed.path == "/api/data/fresh":  # Start fresh
             self._json(200, start_fresh(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/story":
@@ -4023,7 +3848,7 @@ def start_rows(port, mode, warm, color, awake=False):
         else "no restart on change"
     )
     n = setups_count()
-    paused = bool(load_settings().get("paused"))
+    paused = bool(settings_store.load_settings().get("paused"))
     if not warm:
         detector = "off (NEXUS_WARM=0: no history keeper, no detector)"
     elif os.environ.get("NEXUS_LIVE_DETECT", "1") == "0":

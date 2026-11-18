@@ -334,12 +334,12 @@ class PauseAndStartFresh(unittest.TestCase):
     def test_pause_is_a_setting_and_the_status_says_it(self):
         import server
 
-        server.set_settings({"paused": True})
+        server.settings_store.set_settings({"paused": True})
         try:
-            self.assertTrue(server.load_settings()["paused"])
+            self.assertTrue(server.settings_store.load_settings()["paused"])
             self.assertTrue(server.live_status()["paused"])
         finally:
-            server.set_settings({"paused": False})
+            server.settings_store.set_settings({"paused": False})
         self.assertFalse(server.live_status()["paused"])
 
     def test_start_fresh_backs_up_then_clears_the_forward_test_and_the_reviews(self):
@@ -407,7 +407,9 @@ class PauseAndStartFresh(unittest.TestCase):
         )
         for name in ("backtest-trades.json", "trades.json", "live-moments.jsonl"):
             self.assertTrue(os.path.exists(os.path.join(got["backup"], name)), name)
-        self.assertEqual(server.load_settings()["account"]["startAt"], got["startAt"])
+        self.assertEqual(
+            server.settings_store.load_settings()["account"]["startAt"], got["startAt"]
+        )
 
 
 if __name__ == "__main__":
