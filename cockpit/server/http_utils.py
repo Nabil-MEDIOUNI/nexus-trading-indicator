@@ -179,6 +179,21 @@ def _encoded(full, accept, size, mtime_ns):
     return hit, "gzip"
 
 
+JSON_GZIP_MIN = 256 * 1024
+
+
+def json_bytes(payload):
+    """(the JSON, the JSON gzipped or None): a large answer goes compressed when the browser takes it (a list of
+    thousands of trades, a tenth of the bytes). A small one is never compressed."""
+    body = json.dumps(payload).encode()
+    packed = (
+        gzip.compress(body, compresslevel=1, mtime=0)
+        if len(body) > JSON_GZIP_MIN
+        else None
+    )
+    return body, packed
+
+
 def accepted_encodings(headers):
     out = set()
     for part in headers.get("Accept-Encoding", "").split(","):

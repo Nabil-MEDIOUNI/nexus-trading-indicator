@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 
+import http_utils
 import reviews_entry
 import reviews_eyes
 import reviews_clock
@@ -71,6 +72,31 @@ def reviews_trades():
 
 
 _results_lock = threading.Lock()
+_list_answer = {}  # the list as the page takes it: (the file's version, the JSON, the JSON compressed)
+
+
+def reviews_trades_answer():
+    """The Reviews list as its answer's bytes, plain and gzipped (http_utils.json_bytes). The same bytes go out again
+    until trades.json changes: the list is 1.2 MB, read, written as JSON and compressed on every call before. It is not
+    kept while a rules setup still waits for its result (the next call tries that again), nor when the call itself wrote
+    the file."""
+    key = reviews_store.trades_key(shared.REVIEWS_DIR)
+    hit = _list_answer.get("trades")
+    if key is not None and hit and hit[0] == key:
+        return hit[1], hit[2]
+    trades = reviews_trades()
+    body, packed = http_utils.json_bytes({"trades": trades})
+    waiting = market_candles.has_history() and any(
+        t["source"] == "rules" and "result" not in t and not t.get("deletedAt")
+        for t in trades
+    )
+    if (
+        key is not None
+        and not waiting
+        and reviews_store.trades_key(shared.REVIEWS_DIR) == key
+    ):
+        _list_answer["trades"] = (key, body, packed)
+    return body, packed
 
 
 def _reviews_trades():

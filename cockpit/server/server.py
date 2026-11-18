@@ -141,6 +141,14 @@ class AppHandler(
             head = dict(head, **{"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
         self._send(status, head, body)
 
+    def _json_ready(self, status, body, packed):
+        """A JSON answer whose bytes are already made (http_utils.json_bytes): the same answer _json gives."""
+        head = {"Content-Type": "application/json", "Cache-Control": "no-store"}
+        if packed is not None and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            body = packed
+            head = dict(head, **{"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+        self._send(status, head, body)
+
     def _error(self, err):
         # The request body may be unread (a refused host or an oversized body), so the next bytes on this
         # connection would be read as a new request. Close it after any error answer.
@@ -343,7 +351,7 @@ class AppHandler(
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
-            self._json(200, {"trades": reviews_api.reviews_trades()})
+            self._json_ready(200, *reviews_api.reviews_trades_answer())
         elif parsed.path == "/api/reviews/ground":
             self._json(200, reviews_api.ground_api("GET", None, {}))
         elif parsed.path == "/api/reviews/flags":
