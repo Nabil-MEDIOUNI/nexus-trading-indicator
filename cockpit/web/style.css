@@ -206,7 +206,7 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .jr-block { padding: 4px 0 28px; scroll-margin-top: calc(var(--topbar-h, 49px) + 12px); }
 /* the heading lines up with the toolbar and the table under it, 16px in from the card (2026-11-06: it sat on the edge) */
 .jr-block > h3 { margin: 0; padding: 16px 16px 0; font-size: var(--text-lg, 17px); font-weight: 600; }
-/* the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's Found), not by a switch */
+/* the list the trade panel shows is decided by the area (the Journal's trades, the Backtest's list), not by a switch */
 .review-switch:has(#reviewSrcK) { display: none; }
 /* the notification centre: the shared dialog, one list */
 /* the notification centre: a header with the count and four icon actions, one switch of filters, the rows by day; a row
@@ -1220,7 +1220,7 @@ html.review-on .foot { display: none; }
 .review-state.done { color: var(--pos); font-weight: 600; }
 
 .review-empty { padding: 20px 12px; color: var(--ink3); font-size: var(--text-sm); }
- /* the Found list in pages, the next page on the shared button */
+ /* the Backtest list in pages, the next page on the shared button */
 .review-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .review-detail { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 18px 18px; }
 .review-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 84px; box-sizing: border-box; align-content: center; padding: 10px 18px; border-top: 1px solid var(--line); }
@@ -1251,7 +1251,7 @@ html.review-on .foot { display: none; }
 .review-nums b .k { font-weight: 400; }
 .review .k { color: var(--ink3); font-size: var(--text-xs); }
 .review-sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.review-nums + .review-sec, .review-nums + .review-outcome + .review-sec { border-top: 0; } /* the numbers end with their own line (a Found setup): never two lines a few pixels apart */
+.review-nums + .review-sec, .review-nums + .review-outcome + .review-sec { border-top: 0; } /* the numbers end with their own line (a Backtest setup): never two lines a few pixels apart */
 .review-sec h4 { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 600; }
 .review-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 16px; }
 .review-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2496,8 +2496,8 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .review-day-btn .ic, :is(#dayTable, #dayMine) tr.grp .grp-toggle .ic { transition: none; } }
 /* the trader: "the add to review button looks awful, its place and its colour": a small neutral button at the right of the
    trade's name; once added a quiet "In review" that opens the review */
-.review-top-found .review-id { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; width: 100%; }
-.review-top-found .review-id h3 { margin-right: auto; }
+.review-top-backtest .review-id { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; width: 100%; }
+.review-top-backtest .review-id h3 { margin-right: auto; }
 .review-rev-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .review-rev-btn .ic { width: 14px; height: 14px; }
 .review-rev-btn.in { background: transparent; border-color: transparent; color: var(--ink2); }
@@ -3499,9 +3499,9 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   /* the list as the page: the frame clips its corners but no longer scrolls, so the pager sticks to the window's foot */
   :is(.review.review-nochart, .review.review-list-open) { overflow: clip; }
   :is(.review.review-nochart, .review.review-list-open) .review-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; align-content: start; padding: 0 12px 12px; overflow: visible; }
-  :is(.review.review-nochart, .review.review-list-open) .review-items > li:not(:has(> button[data-trade], > button[data-found-id])) { grid-column: 1 / -1; }
-  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-found-id]) { height: 100%; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-found-id]):hover { background: var(--hover); }
+  :is(.review.review-nochart, .review.review-list-open) .review-items > li:not(:has(> button[data-trade], > button[data-backtest-id])) { grid-column: 1 / -1; }
+  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]) { height: 100%; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]):hover { background: var(--hover); }
   :is(.review.review-nochart, .review.review-list-open) .review-day-row { position: static; margin: 0 -12px; }
   :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-empty) { margin: 0 -12px; }
   :is(.review.review-nochart, .review.review-list-open) .review-pager { position: sticky; bottom: 0; z-index: 3; margin: 0 -12px -12px; padding: 8px 12px; }
@@ -3535,7 +3535,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .review-head { padding: 12px 16px; }
   .review-figs { padding: 8px 16px; }
   :is(.review.review-nochart, .review.review-list-open) .review-items { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
-  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-found-id]) { padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+  :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]) { padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
   :is(.review.review-nochart, .review.review-list-open) .review-items > li > button[aria-current="true"] { background: var(--surface); }
   :is(.review.review-nochart, .review.review-list-open) .review-day-row, :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-empty) { margin: 0; }
   .review-day-row { padding: 0 16px; }

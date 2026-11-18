@@ -50,7 +50,7 @@ const ReviewsView = (function () {
   const waitLine = (text, kind) => `<div class="review-wait-row"><p class="k review-wait">${text}</p><button type="button" class="btn ghost sm review-stop" data-stop="${kind}" aria-label="Stop Claude">Stop</button></div>`;
 
   // picking: the New trade form is open (before the chart); draft: its choice, the chart open at the moment, no position yet
-  let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, pendingFoundRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
+  let trades = null, cur = null, draft = null, picking = null, active = false, pendingRoute = null, pendingBacktestRoute = null, thinking = false, editing = null, undoMsg = null, before = null;
   const reads = {}; // trade id -> { trade, lessons, facts } from /api/reviews/trades/read, or "reading"
   // The read of each trade (its lessons' lines and results) is remembered on this computer and painted with the first frame;
   // the fresh one replaces it when it comes. A trade with lessons never read before keeps what is below hidden until the read
@@ -62,7 +62,7 @@ const ReviewsView = (function () {
   let ground = []; // what the trader and Claude agreed, kept for every trade; a rule names its setup (/api/reviews/ground)
   let naming = null; // the names Claude suggested for the open trade, or "asking"
   let whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking"
-  const filter = { source: "all", state: "", found: "new", kind: "", lock: "open" }; // lock (2026-11-07): under To review, "open" the trades whose position is not locked yet, "locked" the locked ones, "" both // kind: "forward" the detector's trades, "backtest" the found ones, "" both // "all": every trade of the list (the rules setups left the data)
+  const filter = { source: "all", state: "", backtest: "new", kind: "", lock: "open" }; // lock (2026-11-07): under To review, "open" the trades whose position is not locked yet, "locked" the locked ones, "" both // kind: "forward" the detector's trades, "backtest" the found ones, "" both // "all": every trade of the list (the rules setups left the data)
   const phrasing = {}; // box id -> "asking" or { text }
   const compose = {}; // trade id -> the message being written
   const byId = (id) => (trades || []).find((t) => t.id === id) || null;
@@ -104,90 +104,90 @@ const ReviewsView = (function () {
     const key = { new: (t) => -t.entryTime, old: (t) => t.entryTime, grade: (t) => (t.grade in GRADE_RANK ? GRADE_RANK[t.grade] : 9), r: (t) => -(rOf(t) == null ? -99 : rOf(t)) }[$("reviewSort").value];
     return list.sort((a, b) => key(a) - key(b) || b.entryTime - a.entryTime);
   }
-  // ---- the Found list: positions the finder proposes from the trader's setups (cockpit/tools/find-setups.js), never
+  // ---- the Backtest list: positions the finder proposes from the trader's setups (cockpit/tools/find-setups.js), never
   // pressed Go, never talked about; one taken to the review is a new trade of the trader's, waiting for Go like any other
   let showLeft = false; // Forward shows the trades of the setups that left
-  let found = null, curFound = null, whyOpen = false;
-  const isFound = () => filter.source === "found";
+  let backtestTrades = null, curBacktestTrade = null, whyOpen = false;
+  const isBacktest = () => filter.source === "backtest";
   // the windows outside the killzones too (after London, between New York AM and PM, after New York PM)
   const KZ_NAMES = { London: "London", NYAM: "New York AM", NYPM: "New York PM", Out1: "After London", Out2: "Between New York AM and PM", Out3: "After New York PM", Asia: "Asia" };
   // the trader: "it takes time to switch between pages": a trade opened by its address (a Live row, an alert, a link) shows
   // from its own record at once (/api/backtest/trades/one) while the whole list (10 MB, half a second) loads behind it
   const early = new Map();
-  const foundById = (id) => (found || []).find((f) => f.id === id) || early.get(id) || null;
+  const backtestTradeById = (id) => (backtestTrades || []).find((f) => f.id === id) || early.get(id) || null;
   document.addEventListener("nexus-live", (e) => {
-    if (!found) return;
+    if (!backtestTrades) return;
     const live = e.detail.list || [], ids = new Set(live.map((f) => f.id));
     // the detector's list replaces the live rows: what it no longer holds has left (a closed one keeps its row in the server's list).
     // the poll is the short list (no facts): each row keeps what the full record of it said (the trader: "what
     // the system saw is empty"), and a row new to the page gets its full record at once
-    const had = new Map(found.filter((f) => f.source === "live").map((f) => [f.id, f]));
+    const had = new Map(backtestTrades.filter((f) => f.source === "live").map((f) => [f.id, f]));
     // the archived forward trades are not in the poll (it reads what Live shows): they stay as they were loaded
-    found = found.filter((f) => f.source !== "live" || (f.archived && !ids.has(f.id))).concat(live.map((b) => Object.assign({}, had.get(b.id), b)));
-    if (isFound()) { paintList(); if (curFound && ids.has(curFound)) paintDetail(); }
+    backtestTrades = backtestTrades.filter((f) => f.source !== "live" || (f.archived && !ids.has(f.id))).concat(live.map((b) => Object.assign({}, had.get(b.id), b)));
+    if (isBacktest()) { paintList(); if (curBacktestTrade && ids.has(curBacktestTrade)) paintDetail(); }
     if (live.some((b) => !had.has(b.id))) fillLive();
     // the trader: "the position drawn has to be live drawn and adjusted to what we're waiting for": a forming or near
     // trade on the chart is drawn again when the detector's plan for it moved (every new 5m candle), at the present, so no
     // candle ever stands past it; a forming one that turned into a trade or ended is drawn as it is now
-    if (curFound && active && isFound()) {
-      const now = foundById(curFound), was = had.get(curFound), st = (x) => x && x.live && x.live.state;
+    if (curBacktestTrade && active && isBacktest()) {
+      const now = backtestTradeById(curBacktestTrade), was = had.get(curBacktestTrade), st = (x) => x && x.live && x.live.state;
       if (now && was && (st(was) === "forming" || st(was) === "near") && (JSON.stringify(now.plan || null) !== JSON.stringify(was.plan || null) || st(now) !== st(was) || now.entry !== was.entry)) {
-        ChartView.openTrade(foundChart(now), foundHandlers);
+        ChartView.openTrade(backtestChart(now), backtestHandlers);
       }
     }
   });
   // the forming position one candle ahead of the present, moved on at every new candle of the timeframe shown
   setInterval(() => {
-    if (!active || !isFound() || !curFound || typeof ChartView === "undefined" || !ChartView.review || ChartView.review.t.id !== curFound) return;
-    const f = foundById(curFound); if (!f || !f.live || f.live.state !== "forming" || !(f.plan && f.plan.expected)) return;
-    const t = foundChart(f); if (ChartView.review.t.entryTime !== t.entryTime) ChartView.openTrade(t, foundHandlers);
+    if (!active || !isBacktest() || !curBacktestTrade || typeof ChartView === "undefined" || !ChartView.review || ChartView.review.t.id !== curBacktestTrade) return;
+    const f = backtestTradeById(curBacktestTrade); if (!f || !f.live || f.live.state !== "forming" || !(f.plan && f.plan.expected)) return;
+    const t = backtestChart(f); if (ChartView.review.t.entryTime !== t.entryTime) ChartView.openTrade(t, backtestHandlers);
   }, 5000);
   let liveFill = null;
   function fillLive() {
     if (liveFill) return;
     liveFill = api("GET", "/api/backtest/trades?live=1").then((j) => {
-      const full = new Map((j.findings || []).map((f) => [f.id, f]));
-      found = (found || []).map((f) => (f.source === "live" && full.has(f.id) ? Object.assign({}, full.get(f.id), f, { facts: full.get(f.id).facts, study: full.get(f.id).study }) : f));
-      if (isFound() && curFound && full.has(curFound)) paintDetail();
+      const full = new Map((j.trades || []).map((f) => [f.id, f]));
+      backtestTrades = (backtestTrades || []).map((f) => (f.source === "live" && full.has(f.id) ? Object.assign({}, full.get(f.id), f, { facts: full.get(f.id).facts, study: full.get(f.id).study }) : f));
+      if (isBacktest() && curBacktestTrade && full.has(curBacktestTrade)) paintDetail();
     }).catch(() => {}).finally(() => { liveFill = null; });
   }
   // one load at a time: every caller shares it (the list was asked for twice when a trade opened from Live)
-  let foundLoad = null;
-  function loadFound() { return foundLoad || (foundLoad = loadFoundNow().finally(() => { foundLoad = null; })); }
+  let backtestLoad = null;
+  function loadBacktestTrades() { return backtestLoad || (backtestLoad = loadBacktestTradesNow().finally(() => { backtestLoad = null; })); }
   async function openEarly(id) {
     let g = null;
-    try { g = (await api("GET", "/api/backtest/trades/one?id=" + encodeURIComponent(id))).finding; } catch (e) { return; }
-    if (!g || found || pendingFoundRoute !== id) return;
-    early.set(id, g); pageFor = id; curFound = id; whyOpen = false;
+    try { g = (await api("GET", "/api/backtest/trades/one?id=" + encodeURIComponent(id))).trade; } catch (e) { return; }
+    if (!g || backtestTrades || pendingBacktestRoute !== id) return;
+    early.set(id, g); pageFor = id; curBacktestTrade = id; whyOpen = false;
     paintList(); paintDetail();
-    if (active) ChartView.openTrade(foundChart(g), foundHandlers);
+    if (active) ChartView.openTrade(backtestChart(g), backtestHandlers);
   }
-  async function loadFoundNow() {
+  async function loadBacktestTradesNow() {
     // the archived forward trades too, for the reviews (the lists leave them out)
-    try { found = (await api("GET", "/api/backtest/trades?archived=1&lean=1")).findings || []; } catch (e) { found = []; hint("The found setups could not be loaded: " + e.message); }
-    for (const [id, g] of early) { const i = found.findIndex((f) => f.id === id); if (i >= 0) { const full = Object.assign({}, found[i], g); delete full.lean; found[i] = full; } }
+    try { backtestTrades = (await api("GET", "/api/backtest/trades?archived=1&lean=1")).trades || []; } catch (e) { backtestTrades = []; hint("The found setups could not be loaded: " + e.message); }
+    for (const [id, g] of early) { const i = backtestTrades.findIndex((f) => f.id === id); if (i >= 0) { const full = Object.assign({}, backtestTrades[i], g); delete full.lean; backtestTrades[i] = full; } }
     early.clear();
-    if (pendingFoundRoute) { // a found trade's page opened by its address; one already shown from its own record keeps its chart
-      const id = pendingFoundRoute; pendingFoundRoute = null;
-      if (foundById(id)) { if (curFound === id && typeof ChartView !== "undefined" && ChartView.review && ChartView.review.t.id === id) { pageFor = id; paintList(); followCur = true; showCur(); } else selectFound(id); }
+    if (pendingBacktestRoute) { // a found trade's page opened by its address; one already shown from its own record keeps its chart
+      const id = pendingBacktestRoute; pendingBacktestRoute = null;
+      if (backtestTradeById(id)) { if (curBacktestTrade === id && typeof ChartView !== "undefined" && ChartView.review && ChartView.review.t.id === id) { pageFor = id; paintList(); followCur = true; showCur(); } else selectBacktestTrade(id); }
     }
     // the setups of the list, the most found first (thousands of trades in a few setups)
-    const by = {}; for (const f of found) by[f.setup] = (by[f.setup] || 0) + 1;
+    const by = {}; for (const f of backtestTrades) by[f.setup] = (by[f.setup] || 0) + 1;
     const keep = $("reviewSetup").value;
     $("reviewSetup").innerHTML = '<option value="">Any setup</option>' + Object.entries(by).sort((a, z) => z[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("");
     if (keep && by[keep]) $("reviewSetup").value = keep;
     // the years and the coins of the list (the trader reviews by year and coin)
     const fill = (id, vals, any) => { const k = $(id).value; $(id).innerHTML = `<option value="">${any}</option>` + vals.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); if (vals.includes(k)) $(id).value = k; };
-    fill("reviewYear", [...new Set(found.map((f) => yearOf(f.orderAt)))].sort().reverse(), "Any year");
-    fill("reviewCoin", [...new Set(found.map((f) => f.coin))].sort(), "Any coin");
+    fill("reviewYear", [...new Set(backtestTrades.map((f) => yearOf(f.orderAt)))].sort().reverse(), "Any year");
+    fill("reviewCoin", [...new Set(backtestTrades.map((f) => f.coin))].sort(), "Any coin");
     if (pendingSetup) { applySetup(); return; }
-    if (isFound()) { paintList(); paintDetail(); }
+    if (isBacktest()) { paintList(); paintDetail(); }
   }
-  // Reviews' "Every trade of this setup in Found" opens /review?setup=<name>: Found, every state, any result, the
+  // Reviews' "Every trade of this setup in Backtest" opens /review?setup=<name>: Backtest, every state, any result, the
   // setup picked (its exact name, else the name before ", target", else the search box holds the words)
   let pendingSetup = null, appliedSetup = null;
   function applySetup() {
-    const s = pendingSetup; if (!s || !found) return;
+    const s = pendingSetup; if (!s || !backtestTrades) return;
     const opts = [...$("reviewSetup").options].map((o) => o.value).filter(Boolean), low = s.toLowerCase(), stem = low.replace(/,\s*target.*$/, "");
     // a family name is the start of each of its variants' names; several variants match, so the search box filters them all
     const exact = opts.find((v) => v.toLowerCase() === low), byStem = opts.filter((v) => v.toLowerCase().startsWith(stem));
@@ -198,9 +198,9 @@ const ReviewsView = (function () {
   function fromQuery() {
     const s = new URLSearchParams(location.search).get("setup");
     if (!s || s === appliedSetup) return;
-    appliedSetup = s; pendingSetup = s; curFound = null;
-    filter.source = "found"; filter.found = ""; $("reviewResult").value = ""; // every state (the All button), any result
-    if (!found) loadFound(); else applySetup();
+    appliedSetup = s; pendingSetup = s; curBacktestTrade = null;
+    filter.source = "backtest"; filter.backtest = ""; $("reviewResult").value = ""; // every state (the All button), any result
+    if (!backtestTrades) loadBacktestTrades(); else applySetup();
   }
   // the Berlin year and day of a time (the trader's clock)
   const yearFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric" }), dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short" });
@@ -276,7 +276,7 @@ const ReviewsView = (function () {
   const keyOfTrade = (f) => { const p = String(f.id || "").split("|"); if (p[0] === "live") return p.length > 3 ? p[2].toLowerCase() : null; if (p[0] === "found") return p[p.length - 1].toLowerCase(); return null; };
   const placeHtml = (f) => { const x = rankOf(f), s = setupRank && setupRank.get(keyOfTrade(f)); if (!x && !s) return ""; const nf = famRecord ? famRecord.size : 0, ns = setupRank ? setupRank.size : 0; return `<p class="review-note review-place">${x ? `Family #${x.rank} of ${nf}` : ""}${x && s ? ", " : ""}${s ? `setup ${esc(s.key)} #${s.rank} of ${ns} (${s.backtest.n} backtest trades, ${Math.round(100 * (s.backtest.win || 0))} percent won${s.forward.n ? `, forward ${s.forward.won} of ${s.forward.n}` : ""})` : ""}</p>`; };
   function knownFamily(f) {
-    if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isFound()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
+    if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isBacktest()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
     return !famRecord || !famRecord.size || famRecord.has(shortSetup(f.setup));
   }
   // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
@@ -295,14 +295,14 @@ const ReviewsView = (function () {
   // the style label of a trade with a result, from how long it was held (engine/holding-style.js). A filter of Backtest and
   // Forward, and a word beside the result
   const styleOf = (f) => (f && f.result && Number.isFinite(f.result.R) ? NexusHoldingStyle.of(f.orderAt, f.result.at) : null);
-  function filteredFound(anyResult, anyDate) {
-    const q = $("reviewSearch").value.trim().toLowerCase(), kz = $("reviewKz").value, tf = $("reviewTf").value, st = filter.found, su = $("reviewSetup").value;
+  function filteredBacktestTrades(anyResult, anyDate) {
+    const q = $("reviewSearch").value.trim().toLowerCase(), kz = $("reviewKz").value, tf = $("reviewTf").value, st = filter.backtest, su = $("reviewSetup").value;
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("reviewResult").value, yr = $("reviewYear").value, coin = $("reviewCoin").value, side = $("reviewSide").value, days = $("reviewDays").value, sty = filter.kind === "live" ? "" : $("reviewStyle").value;
     // the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
     const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
-      ? new Set(TodayView.fold((found || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
+      ? new Set(TodayView.fold((backtestTrades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
       : null;
-    const list = (found || []).filter((f) => {
+    const list = (backtestTrades || []).filter((f) => {
       // the rail decides the list: the forward test is the detector's closed trades (won or lost), the backtest the found ones
       // the live list: the detector's trades still open (forming, waiting for entry, in the trade), the Live page's rows
       if (filter.kind === "live" && !(f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f))) return false; // an ended setup is no trade
@@ -339,13 +339,13 @@ const ReviewsView = (function () {
   const livePill = (f) => (f.live && f.live.state ? `<span class="review-state${f.live.state === "entry" ? " done" : ""}" data-live="${esc(f.live.state)}">${LIVE_SAY[f.live.state]}</span>` : "");
   // the trader: "make sure all skeletons apply to what the page layout has": the count line and its record line in grey
   const SKEL_COUNT = '<span class="skel-bar skel-in" style="width:70px"></span>', SKEL_SUM = '<span class="skel-bar skel-in" style="width:180px"></span>';
-  function paintFoundList() {
-    if (!found) { $("reviewItems").innerHTML = Array.from({ length: 7 }, () => '<li class="review-skel" aria-hidden="true"><span class="skel-bar" style="width:55%"></span><span class="skel-bar" style="width:85%"></span><span class="skel-bar" style="width:40%"></span></li>').join(""); $("reviewCount").innerHTML = SKEL_COUNT; $("reviewCountSum").innerHTML = SKEL_SUM; $("reviewCountSum").hidden = !filter.kind; return; } // a skeleton, no words before the data
-    const list = filteredFound(), fresh = found.filter((f) => f.status === "new").length;
+  function paintBacktestList() {
+    if (!backtestTrades) { $("reviewItems").innerHTML = Array.from({ length: 7 }, () => '<li class="review-skel" aria-hidden="true"><span class="skel-bar" style="width:55%"></span><span class="skel-bar" style="width:85%"></span><span class="skel-bar" style="width:40%"></span></li>').join(""); $("reviewCount").innerHTML = SKEL_COUNT; $("reviewCountSum").innerHTML = SKEL_SUM; $("reviewCountSum").hidden = !filter.kind; return; } // a skeleton, no words before the data
+    const list = filteredBacktestTrades(), fresh = backtestTrades.filter((f) => f.status === "new").length;
     // what these filters did with every result counted (the trader filters the losers out to review, the numbers keep them in)
-    const done = filteredFound(true).filter((f) => f.result), won = done.filter((f) => f.result.R > 0).length, sum = done.reduce((a, f) => a + f.result.R, 0);
+    const done = filteredBacktestTrades(true).filter((f) => f.result), won = done.filter((f) => f.result.R > 0).length, sum = done.reduce((a, f) => a + f.result.R, 0);
     const sign = (x, d) => `${x >= 0 ? "+" : ""}${x.toFixed(d)}R`;
-    const pool = filter.kind ? filteredFound(true).length + 0 : found.length;
+    const pool = filter.kind ? filteredBacktestTrades(true).length + 0 : backtestTrades.length;
     $("reviewCount").innerHTML = ICN("list") + esc(filter.kind ? (list.length === pool ? `${list.length} trade${list.length === 1 ? "" : "s"}` : `${list.length} of ${pool} trades`) : `${list.length} of ${pool} found, ${fresh} new`) + (filter.kind && done.length ? `<button type="button" class="info-i" data-tip="Every ended trade under these filters counts here, whatever the result filter shows: the share won, the average R a trade and the total R." aria-label="Every ended trade under these filters counts here, whatever the result filter shows: the share won, the average R a trade and the total R."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></button>` : "");
     // short, the numbers of every ended trade under these filters (whatever the result filter shows)
     // the numbers of every ended trade under these filters, each with its icon, the R in its colour
@@ -359,7 +359,7 @@ const ReviewsView = (function () {
     const left = 0;
     $("reviewLeft").hidden = !left;
     $("reviewLeft").innerHTML = left ? `<button type="button" class="review-link" id="reviewLeftBtn" aria-pressed="${showLeft}">${showLeft ? `Hide the ${left} trade${left === 1 ? "" : "s"} of setups that left` : `Show the ${left} trade${left === 1 ? "" : "s"} of setups that left`}</button>` : "";
-    paintWhen(filteredFound(true, true).map((f) => f.orderAt));
+    paintWhen(filteredBacktestTrades(true, true).map((f) => f.orderAt));
     // the trader: "there's no separation between the forming and the entered": Live's list in two sections, In trade first
     const inTrade = (f) => !!f.live && (f.live.state === "active" || f.live.state === "entry");
     if (filter.kind === "live") list.sort((a, b) => inTrade(b) - inTrade(a));
@@ -368,29 +368,29 @@ const ReviewsView = (function () {
     // the trader, 2026-10-24: "opening a forming trade doesn't select it in the sidebar anymore and scroll to it": a reading
     // folded under its take's best reading (one row a take) has no row of its own; the row it is folded under is the
     // current one, selected and scrolled to
-    const curF = curFound ? foundById(curFound) : null, takeOf = (f) => `${f.coin}|${f.touchAt || f.orderAt}|${f.entry > 0 ? "in" : "forming"}`;
-    const curRow = !curF || list.some((f) => f.id === curFound) ? curFound : (list.find((f) => takeOf(f) === takeOf(curF)) || {}).id || curFound;
-    if (pageFor && pageFor === curFound && curRow !== curFound) pageFor = curRow;
+    const curF = curBacktestTrade ? backtestTradeById(curBacktestTrade) : null, takeOf = (f) => `${f.coin}|${f.touchAt || f.orderAt}|${f.entry > 0 ? "in" : "forming"}`;
+    const curRow = !curF || list.some((f) => f.id === curBacktestTrade) ? curBacktestTrade : (list.find((f) => takeOf(f) === takeOf(curF)) || {}).id || curBacktestTrade;
+    if (pageFor && pageFor === curBacktestTrade && curRow !== curBacktestTrade) pageFor = curRow;
     const pg = pageOf(list, (f) => f.id);
-    $("reviewItems").innerHTML = (filter.kind === "live" ? withStages : withDays)(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-found-id="${esc(f.id)}" aria-current="${f.id === curRow}">` +
+    $("reviewItems").innerHTML = (filter.kind === "live" ? withStages : withDays)(pg.rows, (f) => f.orderAt, (f) => (f.result && Number.isFinite(f.result.R) ? f.result.R : null), (f) => `<li><button type="button" data-backtest-id="${esc(f.id)}" aria-current="${f.id === curRow}">` +
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span>${filter.kind && f.status === "taken" ? `<span class="review-inrev-dot" data-tip="In review" aria-label="In review">${ICN("review")}</span>` : ""}${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${setupTag(f)}${filter.kind ? "" : `${f.adjusted ? '<span class="review-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="review-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="review-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
       pg.pager ||
-      (filter.kind ? `<li class="review-empty">${emptyState()}</li>` : `<li class="review-empty">${found.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`);
+      (filter.kind ? `<li class="review-empty">${emptyState()}</li>` : `<li class="review-empty">${backtestTrades.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`);
     listEmpty = !pg.rows.length;
     // the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
-    // an address that waits for its trade (pendingRoute, pendingFoundRoute, or a trade page in the address bar) wins over the first trade
-    const waiting = () => pendingRoute || pendingFoundRoute || /^\/(live|forward|backtest)\/trade\/./.test(location.pathname);
+    // an address that waits for its trade (pendingRoute, pendingBacktestRoute, or a trade page in the address bar) wins over the first trade
+    const waiting = () => pendingRoute || pendingBacktestRoute || /^\/(live|forward|backtest)\/trade\/./.test(location.pathname);
     // the trader: "it always opens with a chart open, even though I didn't select a position": no list opens a trade by
     // itself any more; the chart shows once a trade is picked
-    if (false && filter.kind && !curFound && active && list.length && !pendingRoute && !pendingFoundRoute && !autoOpen) {
+    if (false && filter.kind && !curBacktestTrade && active && list.length && !pendingRoute && !pendingBacktestRoute && !autoOpen) {
       autoOpen = true;
-      setTimeout(() => { autoOpen = false; if (filter.kind && !curFound && active && !waiting() && foundById(list[0].id)) { selectFound(list[0].id); if (typeof writeHash === "function") writeHash("replace"); } }, 0);
+      setTimeout(() => { autoOpen = false; if (filter.kind && !curBacktestTrade && active && !waiting() && backtestTradeById(list[0].id)) { selectBacktestTrade(list[0].id); if (typeof writeHash === "function") writeHash("replace"); } }, 0);
     }
   }
   let autoOpen = false;
-  // the finding on the chart: its position, fixed (nothing is moved, read or saved)
+  // the backtest trade on the chart: its position, fixed (nothing is moved, read or saved)
   // a closed trade (Forward, Backtest) opens at its entry, as every review does; a trade still open (Live: waiting for
   // entry, in the trade) opens at the present, where price is now; a forming one at its take
   // the trader: "the drawing is just floating out there ... drawings has to be accurate on the correct candles no matter the
@@ -424,15 +424,15 @@ const ReviewsView = (function () {
   }
   // the starts read, then the trade's drawings set again in place (the chart is never loaded again for them)
   function exactReady(f) {
-    const miss = []; foundChart(f, miss); if (!miss.length) return Promise.resolve();
+    const miss = []; backtestChart(f, miss); if (!miss.length) return Promise.resolve();
     return exactRead(miss).then(() => {
       if (typeof ChartView === "undefined" || !ChartView.review || ChartView.review.t.id !== f.id || !active) return;
-      const now = foundById(f.id) || f, again = []; const t = foundChart(now, again);
+      const now = backtestTradeById(f.id) || f, again = []; const t = backtestChart(now, again);
       if (!again.length && ChartView.setReviewDrawings) ChartView.setReviewDrawings(f.id, t.drawings || []);
     });
   }
-  const foundChart = (f, miss) => {
-    if (!miss) { const m = []; const out = foundChart(f, m); if (m.length) setTimeout(() => exactReady(f), 0); return out; }
+  const backtestChart = (f, miss) => {
+    if (!miss) { const m = []; const out = backtestChart(f, m); if (m.length) setTimeout(() => exactReady(f), 0); return out; }
     const M5 = 300000, ex = (t, span, p) => exactOf(f.coin, t, span, p, miss);
     const closedAt = f.result && Number.isFinite(f.result.at) ? f.result.at : null, open = !closedAt && f.live && (f.live.state === "active" || f.live.state === "entry");
     const now = Date.now(), end = closedAt ? closedAt + 2 * 3600000 : open ? now : f.orderAt + 6 * 3600000;
@@ -507,7 +507,7 @@ const ReviewsView = (function () {
   function sameTakeHtml(f) {
     if (!f.touchAt || !String(f.id).startsWith("live|")) return "";
     const fam = (x) => String(x.setup || "").replace(/ \(forming\)$/, "").split(", ")[0], mine = fam(f);
-    const seen = new Set([mine]), others = (found || []).filter((x) => x.id !== f.id && x.coin === f.coin && x.touchAt === f.touchAt && String(x.id).startsWith("live|") && !(x.live && x.live.state === "expired") && !seen.has(fam(x)) && seen.add(fam(x)));
+    const seen = new Set([mine]), others = (backtestTrades || []).filter((x) => x.id !== f.id && x.coin === f.coin && x.touchAt === f.touchAt && String(x.id).startsWith("live|") && !(x.live && x.live.state === "expired") && !seen.has(fam(x)) && seen.add(fam(x)));
     if (!others.length) return "";
     // the trader: "looks awful ... make sure we no longer have layout bugs like that anywhere in the sidebar": the chip and the
     // side on one line, the family's name under them on its own (it wrapped beside the chip), the chip as the lists show it
@@ -553,52 +553,52 @@ const ReviewsView = (function () {
     const small = [why && st !== "active" ? `Why: ${esc(why)}` : "", sure, line, moved].filter(Boolean);
     return `<section class="review-ticket review-ticket-${st}" aria-label="What to do"><p class="review-ticket-h">${head}</p>${nums}${small.map((x) => `<p class="k">${x}</p>`).join("")}</section>`;
   }
-  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#reviewLeftBtn")) { showLeft = !showLeft; page = 0; paintFoundList(); } });
-  const foundHandlers = {
-    moments: () => { const f = foundById(curFound); return f ? [{ label: "The order", time: f.orderAt, current: true }].concat((f.facts || []).filter((x) => x.t !== f.orderAt).map((x) => ({ label: x.text, time: x.t }))) : []; },
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#reviewLeftBtn")) { showLeft = !showLeft; page = 0; paintBacktestList(); } });
+  const backtestHandlers = {
+    moments: () => { const f = backtestTradeById(curBacktestTrade); return f ? [{ label: "The order", time: f.orderAt, current: true }].concat((f.facts || []).filter((x) => x.t !== f.orderAt).map((x) => ({ label: x.text, time: x.t }))) : []; },
     note(s) { hint(s); },
     state: () => ({ locked: true, submitted: false }),
     drawings() {}, position() {}, positionOff() {}, ready() {}, candles() {},
   };
   // a lean row (a backtest trade listed without its facts and study) is read whole once, when it is opened
-  async function wholeFound(id) {
-    const f = foundById(id); if (!f || !f.lean) return f;
+  async function wholeBacktestTrade(id) {
+    const f = backtestTradeById(id); if (!f || !f.lean) return f;
     try {
-      const g = (await api("GET", "/api/backtest/trades/one?id=" + encodeURIComponent(id))).finding;
-      if (g) { const i = found.indexOf(f); const full = Object.assign({}, f, g); delete full.lean; if (i >= 0) found[i] = full; return full; }
+      const g = (await api("GET", "/api/backtest/trades/one?id=" + encodeURIComponent(id))).trade;
+      if (g) { const i = backtestTrades.indexOf(f); const full = Object.assign({}, f, g); delete full.lean; if (i >= 0) backtestTrades[i] = full; return full; }
     } catch (e) { /* the row as listed */ }
     return f;
   }
-  async function selectFound(id) {
-    let f = foundById(id); if (!f) return;
+  async function selectBacktestTrade(id) {
+    let f = backtestTradeById(id); if (!f) return;
     pageFor = id; // the pick and its address at once; a lean row's whole record follows (its facts, its study)
-    curFound = id; whyOpen = false;
-    if (f.lean) { paintList(); f = await wholeFound(id); if (!f || curFound !== id) return; }
+    curBacktestTrade = id; whyOpen = false;
+    if (f.lean) { paintList(); f = await wholeBacktestTrade(id); if (!f || curBacktestTrade !== id) return; }
     paintList(); paintDetail();
     const det = $("reviewDetail"); if (det) det.scrollTop = 0;
     followCur = true; showCur();
-    if (active) ChartView.openTrade(foundChart(f), foundHandlers);
+    if (active) ChartView.openTrade(backtestChart(f), backtestHandlers);
   }
   // the setups the detector runs (setups.json), read once: a setup's own words for its trades
   let setupDefs = null, setupDefsAsked = false;
   function loadSetupDefs() {
     if (setupDefsAsked) return; setupDefsAsked = true;
-    fetch("/api/backtest/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { setupDefs = new Map((j.setups || []).map((x) => [x.name, x])); if (isFound() && curFound) paintDetail(); }).catch(() => { setupDefs = new Map(); });
+    fetch("/api/backtest/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { setupDefs = new Map((j.setups || []).map((x) => [x.name, x])); if (isBacktest() && curBacktestTrade) paintDetail(); }).catch(() => { setupDefs = new Map(); });
   }
-  function foundHtml(f) {
+  function backtestHtml(f) {
     const pos = { entry: f.entry, stop: f.stop, target: f.target };
     // the shared line list (the redo's), each minute a link that moves the replay there
     const liveNow = !!(f.live && ["near", "forming", "entry", "active"].includes(f.live.state));
     const shortFact = (s) => (liveNow ? String(s).replace(/: \d+ variants? of this setup waits? .*$/, "") : s);
-    const facts = (f.facts || []).filter((x) => !!x.text).map((x) => ({ ...x, text: shortFact(x.text) })).map((x) => `<li><span class="clock"><button type="button" class="review-link" data-found-at="${x.t}">${esc(hhmm.format(new Date(x.t)))}</button></span><span>${esc(x.text)}</span></li>`).join("");
+    const facts = (f.facts || []).filter((x) => !!x.text).map((x) => ({ ...x, text: shortFact(x.text) })).map((x) => `<li><span class="clock"><button type="button" class="review-link" data-backtest-at="${x.t}">${esc(hhmm.format(new Date(x.t)))}</button></span><span>${esc(x.text)}</span></li>`).join("");
     // the trader: "a button that says add to review ... it doesn't remove it from the list, it just adds it to review". A
     // forward loss is there by itself. Nothing opens: the trade stays here, a link goes to its review.
     const acts = f.live && f.live.state === "expired" ? "" : f.live && f.live.state === "forming"
       ? ""
       : f.status === "taken" && f.tradeId
-        ? `<span class="review-rev-pair"><button type="button" class="btn sm review-rev-btn in" id="reviewFoundOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="review-inrev-k">In review</span></button><button type="button" class="icon-btn sm" id="reviewFoundUntake" aria-label="Remove from review" data-tip="Remove from review. The trade stays here">${ICN("x")}</button></span>`
-        : `<button type="button" class="btn sm review-rev-btn" id="reviewFoundTake" data-tip="A copy goes to Reviews, the trade stays here">${ICN("plus")}Add to review</button>`;
-    return `<header class="review-top review-top-found"><div class="review-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3>${acts}</div>
+        ? `<span class="review-rev-pair"><button type="button" class="btn sm review-rev-btn in" id="reviewBacktestOpen" data-tip="${f.autoTaken ? "A loss goes to Reviews by itself. Open its review" : "Open its review"}">${ICN("check")}<span class="review-inrev-k">In review</span></button><button type="button" class="icon-btn sm" id="reviewBacktestUntake" aria-label="Remove from review" data-tip="Remove from review. The trade stays here">${ICN("x")}</button></span>`
+        : `<button type="button" class="btn sm review-rev-btn" id="reviewBacktestTake" data-tip="A copy goes to Reviews, the trade stays here">${ICN("plus")}Add to review</button>`;
+    return `<header class="review-top review-top-backtest"><div class="review-id"><h3><span class="coin">${esc(f.coin)}</span><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span></h3>${acts}</div>
         <p class="review-sub">${esc(berlin.format(new Date(f.orderAt)))}, ${esc(KZ_NAMES[f.kz] || f.kz)}, ${filter.kind === "live" ? "live" : String(f.id).startsWith("live|") ? "forward test" : "backtest"}</p>${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? (rankOf(f) ? `<p class="review-note review-place">Family #${rankOf(f).rank} of ${famRecord.size}</p>` : "") : placeHtml(f)}${f.folded ? `<p class="review-note">Not in Take these and not counted in the forward test: ${f.folded.why === "same take" ? "another setup read the same take, and the system takes it once" : "the coin had another trade open, and the system takes one at a time"}. <a class="review-link" href="/forward/trade/${encodeURIComponent(f.folded.into)}">The trade it counts</a></p>` : ""}${bookNote(f)}${f.shownLate ? lateHtml(f) : ""}</header>
       <p class="review-story">${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</p>
       ${f.live && f.live.state === "expired" ? `<p class="review-outcome">${f.live.why ? `<span class="review-res">No trade</span><span class="k"> ${esc(String(f.live.why).replace(/: no trade$/, ""))}</span>` : (() => { const w = window.NexusKillzones && NexusKillzones.day ? NexusKillzones.day(Date.now()).find((x) => x.sess === f.kz) : null, on = !!w && w.status === "active"; return on ? `<span class="review-res">No trade</span><span class="k"> the turn closed, but not with the setup's conditions: by its rules there is no trade</span>` : `<span class="review-res">Window ended${f.live.expiredAt ? ` at ${esc(hhmm.format(new Date(f.live.expiredAt)))}` : ""}</span><span class="k"> the turn did not close inside the window: by the setup's rules there is no trade</span>`; })()}</p>` : ""}
@@ -626,10 +626,10 @@ const ReviewsView = (function () {
   async function paintCheck(f) {
     if (!f || !f.result || checks.has(f.id)) return;
     try { checks.set(f.id, await api("GET", "/api/backtest/trades/check?id=" + encodeURIComponent(f.id))); } catch (e) { checks.set(f.id, { checked: false }); }
-    const el = $("reviewCheck"); if (el && curFound === f.id) el.innerHTML = checkHtml(checks.get(f.id));
+    const el = $("reviewCheck"); if (el && curBacktestTrade === f.id) el.innerHTML = checkHtml(checks.get(f.id));
   }
-  async function foundAction(path, body, done) {
-    try { const d = await api("POST", path, body); const i = (found || []).findIndex((x) => x.id === d.finding.id); if (i >= 0) found[i] = d.finding; whyOpen = false; paintList(); paintDetail(); if (done) done(d); }
+  async function backtestAction(path, body, done) {
+    try { const d = await api("POST", path, body); const i = (backtestTrades || []).findIndex((x) => x.id === d.trade.id); if (i >= 0) backtestTrades[i] = d.trade; whyOpen = false; paintList(); paintDetail(); if (done) done(d); }
     catch (e) { hint("Not saved: " + e.message); }
   }
 
@@ -639,11 +639,11 @@ const ReviewsView = (function () {
     $("reviewsTab").classList.toggle("review-in-bin", bin);
     for (const b of document.querySelectorAll("#reviewsTab [data-source]")) b.setAttribute("aria-pressed", String(b.dataset.source === filter.source));
     for (const b of document.querySelectorAll("#reviewsTab [data-state]")) b.setAttribute("aria-pressed", String(b.dataset.state === filter.state));
-    for (const b of document.querySelectorAll("#reviewsTab [data-found]")) b.setAttribute("aria-pressed", String(b.dataset.found === filter.found));
+    for (const b of document.querySelectorAll("#reviewsTab [data-backtest]")) b.setAttribute("aria-pressed", String(b.dataset.backtest === filter.backtest));
     for (const b of document.querySelectorAll("#reviewsTab [data-lock]")) b.setAttribute("aria-pressed", String(b.dataset.lock === filter.lock));
-    $("reviewFoundRow").hidden = !isFound() || !!filter.kind; // Forward and Backtest need no New, Taken or Not mine
-    $("reviewStateRow").hidden = isFound(); $("reviewNewBtn").hidden = isFound(); $("reviewLockRow").hidden = isFound() || filter.state !== "todo"; // the Lock row belongs to To review
-    $("reviewGrade").hidden = isFound(); for (const el of document.querySelectorAll("#reviewsTab [data-found-only]")) el.hidden = !isFound(); if (!isFound()) $("reviewCountSum").hidden = true; for (const o of $("reviewSort").options) o.hidden = isFound() && o.value === "grade";
+    $("reviewBacktestRow").hidden = !isBacktest() || !!filter.kind; // Forward and Backtest need no New, Taken or Not mine
+    $("reviewStateRow").hidden = isBacktest(); $("reviewNewBtn").hidden = isBacktest(); $("reviewLockRow").hidden = isBacktest() || filter.state !== "todo"; // the Lock row belongs to To review
+    $("reviewGrade").hidden = isBacktest(); for (const el of document.querySelectorAll("#reviewsTab [data-backtest-only]")) el.hidden = !isBacktest(); if (!isBacktest()) $("reviewCountSum").hidden = true; for (const o of $("reviewSort").options) o.hidden = isBacktest() && o.value === "grade";
     const n = ["reviewGrade", "reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"].filter((id) => $(id).value && !$(id).hidden).length + ($("reviewSort").value !== "new" ? 1 : 0);
     $("reviewFiltersOn").textContent = n ? String(n) : "";
   }
@@ -651,7 +651,7 @@ const ReviewsView = (function () {
   // when none has ended). A click on a day row stuck above its place scrolls back to it; in its place a click folds the day's
   // trades or opens them. Each list keeps its folded days while the page is open. The day rows stack under each other.
   const foldedDays = new Map();
-  const folded = () => { const k = filter.kind || (isFound() ? "found" : "reviews"); if (!foldedDays.has(k)) foldedDays.set(k, new Set()); return foldedDays.get(k); };
+  const folded = () => { const k = filter.kind || (isBacktest() ? "backtest" : "reviews"); if (!foldedDays.has(k)) foldedDays.set(k, new Set()); return foldedDays.get(k); };
   function withDays(rows, timeOf, resultOf, item) {
     const days = new Map(), f = folded();
     for (const x of rows) { const d = dayName(timeOf(x)), y = days.get(d) || { n: 0, won: 0, lost: 0, R: 0 }, r = resultOf(x); y.n++; if (Number.isFinite(r)) { if (r > 0) y.won++; else y.lost++; y.R += r; } days.set(d, y); }
@@ -694,16 +694,16 @@ const ReviewsView = (function () {
   function paintList() {
     paintFilters();
     paintListBody();
-    const box = $("reviewItems").closest(".review"); if (box) box.classList.toggle("review-is-empty", isFound() && !!filter.kind && listEmpty); // the frame as tall as its words
+    const box = $("reviewItems").closest(".review"); if (box) box.classList.toggle("review-is-empty", isBacktest() && !!filter.kind && listEmpty); // the frame as tall as its words
     // the trade's place says why the list is empty: painted again when that changes and no trade is open
-    const emptyKey = isFound() && filter.kind && listEmpty ? `${filter.kind}|${filtersOn()}` : "";
-    if (emptyKey !== lastEmptyKey) { lastEmptyKey = emptyKey; if (isFound() && filter.kind && !curFound && active) paintDetail(); }
+    const emptyKey = isBacktest() && filter.kind && listEmpty ? `${filter.kind}|${filtersOn()}` : "";
+    if (emptyKey !== lastEmptyKey) { lastEmptyKey = emptyKey; if (isBacktest() && filter.kind && !curBacktestTrade && active) paintDetail(); }
     restackDays();
     if (followCur) showCur();
   }
   function paintListBody() {
-    if (isFound()) { paintFoundList(); return; }
-    if (!found && !foundLoading) foundLoading = loadFound().then(() => { foundLoading = null; if (!isFound()) { paintList(); paintDetail(); } }); // the origins, the setup's section
+    if (isBacktest()) { paintBacktestList(); return; }
+    if (!backtestTrades && !backtestLoading) backtestLoading = loadBacktestTrades().then(() => { backtestLoading = null; if (!isBacktest()) { paintList(); paintDetail(); } }); // the origins, the setup's section
     if (!trades) { $("reviewItems").innerHTML = Array.from({ length: 7 }, () => '<li class="review-skel" aria-hidden="true"><span class="skel-bar" style="width:55%"></span><span class="skel-bar" style="width:85%"></span><span class="skel-bar" style="width:40%"></span></li>').join(""); $("reviewCount").innerHTML = SKEL_COUNT; return; }
     const live = trades.filter((t) => !t.deletedAt), list = filtered(false);
     paintWhen(live.map((t) => t.entryTime));
@@ -1298,7 +1298,7 @@ const ReviewsView = (function () {
   // The trade's page reads as its story, top to bottom (2026-10-05: "we answer why A/A+ and give a name before even doing the
   // review with claude makes no sense"): the trade and its result, what happened, the talk with Claude, and the verdict
   // last: quick answers, the grade, the name and the why.
-  // the trades that carry this trade's name, the trader's own and Found's record (`/api/reviews/similar`), under the
+  // the trades that carry this trade's name, the trader's own and Backtest's record (`/api/reviews/similar`), under the
   // position. Read once per trade and name, again when the name changes.
   const similar = {}; // trade id -> { name, data }
   async function paintSimilar(t) {
@@ -1308,26 +1308,26 @@ const ReviewsView = (function () {
       try { s = similar[t.id] = { name: t.name, data: await api("GET", `/api/reviews/similar?id=${encodeURIComponent(t.id)}`) }; } catch (e) { return; }
       if (cur !== t.id || !$("reviewSimilar")) return;
     }
-    const d = s.data, mine = d.mine || [], done = mine.filter((x) => Number.isFinite(x.R)), won = done.filter((x) => x.R > 0).length, f = d.found;
+    const d = s.data, mine = d.mine || [], done = mine.filter((x) => Number.isFinite(x.R)), won = done.filter((x) => x.R > 0).length, f = d.backtest;
     const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
     const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
-    const inFound = f ? ` In Found: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Found under this name.";
-    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inFound}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Found</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
+    const inBacktest = f ? ` In Backtest: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Backtest under this name.";
+    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inBacktest}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest/found?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Backtest</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
   }
   // the trader: "review it, make sure it's accurate, see how to improve it if it's losing ... and remove the losing from
   // detection": a review of a system trade ends with the setup's fate. Keep (a normal loss, the record holds), Improve (what to
   // change, in the trader's words: a changed rule is a new setup, tested on years and coins it was not built from before it can
   // go live) or Retire (the family leaves the live detection, its record stays).
-  let foundLoading = null;
+  let backtestLoading = null;
   // the trader: "in review we need to know where the trade comes from, my own or from the forward or the backtest"
   const originOf = (t) => { const f = systemOf(t); return f ? (f.source === "live" ? ["Forward", "pulse", "From the forward test"] : ["Backtest", "backtest", "From the backtest"]) : ["Yours", "pencil", "Your own trade"]; };
   const originHtml = (t) => { const [w, i, tip] = originOf(t), by = t.reviewedBy === "claude"; return `<span class="review-origin${by ? " by-claude" : ""}" data-tip="${tip}${by ? ", reviewed by Claude" : ""}">${ICN(i)}${w}</span>`; }; // one chip, no mark (the trader: a check mark next to the text looked like a bug)
-  const systemOf = (t) => (found || []).find((f) => f.tradeId === t.id) || null;
+  const systemOf = (t) => (backtestTrades || []).find((f) => f.tradeId === t.id) || null;
   const famOf = (setup) => String(setup || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
   // the trader, 2026-10-19: "the setup after this trade, I don't know what that is, its design is awful": three choice cards, each
   // its icon, its name and what it does, under the setup's name with its rank and record, at the end of the review
   function setupOutcomeHtml(t) {
-    if (!found && !foundLoading) { foundLoading = loadFound().then(() => { foundLoading = null; if (systemOf(t)) paintDetail(); }); return ""; } // the system's trades, once
+    if (!backtestTrades && !backtestLoading) { backtestLoading = loadBacktestTrades().then(() => { backtestLoading = null; if (systemOf(t)) paintDetail(); }); return ""; } // the system's trades, once
     const f = systemOf(t); if (!f || t.deletedAt) return "";
     const o = t.outcome || {}, fam = famOf(f.setup), retired = ((window.NexusAlerts && NexusAlerts.settings && NexusAlerts.settings.retired) || []).includes(fam);
     if (!famAsked) knownFamily(f); // the setups' records (rank, backtest, forward), once
@@ -1364,12 +1364,12 @@ const ReviewsView = (function () {
     // the trader: "I cannot have an empty chart, just don't show it": no trade picked, no chart column
     // while the list of a trade's address is still loading, its chart column stays: hiding it and bringing it back a moment
     // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
-    const p = location.pathname, loading = (trades === null && /^\/(trade|review)\/./.test(p)) || (found === null && /^\/(backtest|forward|live)\/trade\/./.test(p));
-    const box = el.closest(".review"); if (box) box.classList.toggle("review-nochart", !(t || (isFound() && curFound && foundById(curFound)) || draft || picking || loading));
+    const p = location.pathname, loading = (trades === null && /^\/(trade|review)\/./.test(p)) || (backtestTrades === null && /^\/(backtest|forward|live)\/trade\/./.test(p));
+    const box = el.closest(".review"); if (box) box.classList.toggle("review-nochart", !(t || (isBacktest() && curBacktestTrade && backtestTradeById(curBacktestTrade)) || draft || picking || loading));
     if (active && typeof paintTitle === "function") paintTitle(); // the open trade names the browser's title
   }
   function paintDetailNow(el, t) {
-    if (isFound()) { paintTalk(null); const f = foundById(curFound); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? foundHtml(f) : filter.kind && listEmpty ? `<div class="review-empty review-empty-big">${emptyState()}</div>` : `<p class="review-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
+    if (isBacktest()) { paintTalk(null); const f = backtestTradeById(curBacktestTrade); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? backtestHtml(f) : filter.kind && listEmpty ? `<div class="review-empty review-empty-big">${emptyState()}</div>` : `<p class="review-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
     if (picking || !t) paintTalk(null);
     if (picking) { el.innerHTML = pickHtml(); paintBar(); return; }
     if (draft && !t) {
@@ -1446,7 +1446,7 @@ const ReviewsView = (function () {
   }
   function paintLessons(t) { const el = $("reviewLessons"); if (el && current() === t) el.innerHTML = lessonsHtml(t); }
   function paintBar() {
-    const t = isFound() ? null : current();
+    const t = isBacktest() ? null : current();
     const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="reviewSubmit" ${t.submitted || !t.grade || t.positionOff ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
     const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.positionOff ? "Draw the trade's position to submit." : t.grade ? "" : "Grade it A+, A or Skip to submit.") : "";
     const list = icon("list", listHidden ? "Show the list of trades" : "Hide the list of trades", `id="reviewListToggle" aria-expanded="${!listHidden}"`);
@@ -1621,7 +1621,7 @@ const ReviewsView = (function () {
     if (!freshRead.has(id) && isReady(t)) readSoon(t, 0);
   }
   function step(dir) {
-    if (isFound()) { const fl = filteredFound(), k = fl.findIndex((f) => f.id === curFound), nf = fl[k < 0 ? 0 : k + dir]; if (nf) selectFound(nf.id); else hint(dir > 0 ? "That was the last one in this list." : "This is the first one."); return; }
+    if (isBacktest()) { const fl = filteredBacktestTrades(), k = fl.findIndex((f) => f.id === curBacktestTrade), nf = fl[k < 0 ? 0 : k + dir]; if (nf) selectBacktestTrade(nf.id); else hint(dir > 0 ? "That was the last one in this list." : "This is the first one."); return; }
     const list = filtered(false), i = list.findIndex((t) => t.id === cur);
     const n = list[i < 0 ? 0 : i + dir];
     if (n) select(n.id); else hint(dir > 0 ? "That was the last one in this list." : "This is the first one.");
@@ -1825,21 +1825,21 @@ const ReviewsView = (function () {
       return;
     }
   });
-  $("reviewItems").addEventListener("click", (e) => { const pb = e.target.closest("[data-page]"); if (pb) { page += +pb.dataset.page; paintList(); $("reviewItems").scrollTop = 0; const nb = $("reviewItems").querySelector(`[data-page="${pb.dataset.page}"]`); if (nb && !nb.disabled) nb.focus(); return; } const f = e.target.closest("button[data-found-id]"); if (f) { selectFound(f.dataset.foundId); if (typeof writeHash === "function") writeHash("push"); return; } /* its own address */ const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
-  // the list shown: your trades, Found or what is forming now (the buttons of the page, and the views of the top bar since)
+  $("reviewItems").addEventListener("click", (e) => { const pb = e.target.closest("[data-page]"); if (pb) { page += +pb.dataset.page; paintList(); $("reviewItems").scrollTop = 0; const nb = $("reviewItems").querySelector(`[data-page="${pb.dataset.page}"]`); if (nb && !nb.disabled) nb.focus(); return; } const f = e.target.closest("button[data-backtest-id]"); if (f) { selectBacktestTrade(f.dataset.backtestId); if (typeof writeHash === "function") writeHash("push"); return; } /* its own address */ const b = e.target.closest("button[data-trade]"); if (b) select(b.dataset.trade); });
+  // the list shown: your trades, Backtest or what is forming now (the buttons of the page, and the views of the top bar since)
   function applyFilter(changes) {
-    const was = isFound();
+    const was = isBacktest();
     Object.assign(filter, changes);
-    if (isFound() && !was) { if (!found) loadFound(); paintDetail(); const f = curFound && foundById(curFound); if (f && active) ChartView.openTrade(foundChart(f), foundHandlers); else if (active) ChartView.closeTrade(); }
-    if (!isFound() && was) { paintDetail(); const t = current(); if (t && active) ChartView.openTrade(chartTrade(t), handlers); else if (active) ChartView.closeTrade(); }
+    if (isBacktest() && !was) { if (!backtestTrades) loadBacktestTrades(); paintDetail(); const f = curBacktestTrade && backtestTradeById(curBacktestTrade); if (f && active) ChartView.openTrade(backtestChart(f), backtestHandlers); else if (active) ChartView.closeTrade(); }
+    if (!isBacktest() && was) { paintDetail(); const t = current(); if (t && active) ChartView.openTrade(chartTrade(t), handlers); else if (active) ChartView.closeTrade(); }
     page = 0;
     paintList();
   }
   $("reviewsTab").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-source], button[data-state], button[data-found], button[data-lock]"); if (!b) return;
-    applyFilter(b.dataset.source !== undefined ? { source: b.dataset.source } : b.dataset.found !== undefined ? { found: b.dataset.found } : b.dataset.lock !== undefined ? { lock: b.dataset.lock } : { state: b.dataset.state });
+    const b = e.target.closest("button[data-source], button[data-state], button[data-backtest], button[data-lock]"); if (!b) return;
+    applyFilter(b.dataset.source !== undefined ? { source: b.dataset.source } : b.dataset.backtest !== undefined ? { backtest: b.dataset.backtest } : b.dataset.lock !== undefined ? { lock: b.dataset.lock } : { state: b.dataset.state });
   });
-  const source = () => ({ source: filter.source, found: filter.found, kind: filter.kind });
+  const source = () => ({ source: filter.source, backtest: filter.backtest, kind: filter.kind });
   // each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
   const FILTER_IDS = ["reviewGrade", "reviewKz", "reviewTf", "reviewSort", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle", "reviewWhen", "reviewFrom", "reviewTo"];
   const listFilters = {};
@@ -1850,23 +1850,23 @@ const ReviewsView = (function () {
     $("reviewWhen").dataset.want = v ? v.reviewWhen : ""; // the menu is rebuilt for the list's months: its choice waits for it
     page = 0;
   }
-  function setSource(changes) { if (changes.source !== filter.source || (changes.found && changes.found !== filter.found) || (changes.kind !== undefined && changes.kind !== filter.kind)) { if (changes.kind !== undefined && changes.kind !== filter.kind) { curFound = null; swapFilters(filter.kind, changes.kind); } applyFilter(changes); } }
-  // the Found list's buttons
+  function setSource(changes) { if (changes.source !== filter.source || (changes.backtest && changes.backtest !== filter.backtest) || (changes.kind !== undefined && changes.kind !== filter.kind)) { if (changes.kind !== undefined && changes.kind !== filter.kind) { curBacktestTrade = null; swapFilters(filter.kind, changes.kind); } applyFilter(changes); } }
+  // the Backtest list's buttons
   $("reviewDetail").addEventListener("click", (e) => {
-    if (!isFound()) return;
-    const f = foundById(curFound); if (!f) return;
-    const at = e.target.closest("[data-found-at]");
-    if (at) { ChartView.gotoMoment(+at.dataset.foundAt); return; }
+    if (!isBacktest()) return;
+    const f = backtestTradeById(curBacktestTrade); if (!f) return;
+    const at = e.target.closest("[data-backtest-at]");
+    if (at) { ChartView.gotoMoment(+at.dataset.backtestAt); return; }
     const id = e.target.closest("button") && e.target.closest("button").id;
     // the review opens at once, on the Reviews page, at the trade's own address
     const openReview = (tid) => { if (typeof readHash === "function") { history.pushState({ nx: 1 }, "", "/trade/" + encodeURIComponent(tid)); readHash(); } else { filter.source = "all"; paintList(); select(tid); } };
-    if (id === "reviewFoundTake") foundAction("/api/backtest/trades/take", { id: f.id }, (d) => { trades = (trades || []).concat([d.trade]); if (typeof toast === "function") toast("Added to Reviews", false); const o = $("reviewFoundOpen"); if (o) o.focus(); });
-    else if (id === "reviewFoundNot") { whyOpen = true; paintDetail(); const w = $("reviewFoundWhy"); if (w) w.focus(); }
-    else if (id === "reviewFoundCancel") { whyOpen = false; paintDetail(); }
-    else if (id === "reviewFoundSave") { const why = ($("reviewFoundWhy").value || "").trim(); if (!why) { hint("Say why it is not your setup: that is what the finder learns from."); return; } foundAction("/api/backtest/trades/dismiss", { id: f.id, why }, () => hint("Kept with your reason. The finder learns from it.")); }
-    else if (id === "reviewFoundReopen") foundAction("/api/backtest/trades/reopen", { id: f.id });
-    else if (id === "reviewFoundOpen" && f.tradeId) openReview(f.tradeId);
-    else if (id === "reviewFoundUntake") foundAction("/api/backtest/trades/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("reviewFoundTake"); if (b) b.focus(); });
+    if (id === "reviewBacktestTake") backtestAction("/api/backtest/trades/take", { id: f.id }, (d) => { trades = (trades || []).concat([d.review]); if (typeof toast === "function") toast("Added to Reviews", false); const o = $("reviewBacktestOpen"); if (o) o.focus(); });
+    else if (id === "reviewBacktestNot") { whyOpen = true; paintDetail(); const w = $("reviewBacktestWhy"); if (w) w.focus(); }
+    else if (id === "reviewBacktestCancel") { whyOpen = false; paintDetail(); }
+    else if (id === "reviewBacktestSave") { const why = ($("reviewBacktestWhy").value || "").trim(); if (!why) { hint("Say why it is not your setup: that is what the finder learns from."); return; } backtestAction("/api/backtest/trades/dismiss", { id: f.id, why }, () => hint("Kept with your reason. The finder learns from it.")); }
+    else if (id === "reviewBacktestReopen") backtestAction("/api/backtest/trades/reopen", { id: f.id });
+    else if (id === "reviewBacktestOpen" && f.tradeId) openReview(f.tradeId);
+    else if (id === "reviewBacktestUntake") backtestAction("/api/backtest/trades/untake", { id: f.id }, () => { if (f.tradeId) trades = (trades || []).map((t) => (t.id === f.tradeId ? Object.assign({}, t, { deletedAt: Date.now() }) : t)); if (typeof toast === "function") toast("Removed from review. The trade stays here.", false); const b = $("reviewBacktestTake"); if (b) b.focus(); });
   });
   const refilter = () => { page = 0; paintList(); };
   document.addEventListener("click", (e) => { // the empty list's Clear the filters: the search, the date and every filter
@@ -2010,7 +2010,7 @@ const ReviewsView = (function () {
     if (b.id === "reviewUntake") { // out of Reviews, the system's trade stays in Forward or Backtest
       const f = systemOf(t); if (!f) return;
       api("POST", "/api/backtest/trades/untake", { id: f.id }).then((d) => {
-        const i = (found || []).findIndex((x) => x.id === f.id); if (i >= 0) found[i] = d.finding;
+        const i = (backtestTrades || []).findIndex((x) => x.id === f.id); if (i >= 0) backtestTrades[i] = d.trade;
         trades = (trades || []).map((x) => (x.id === t.id ? Object.assign({}, x, { deletedAt: Date.now() }) : x));
         cur = null; paintList(); paintDetail(); // nothing opens by itself
         hint("Removed from review. The trade stays in " + (f.source === "live" ? "Forward." : "Backtest."));
@@ -2251,7 +2251,7 @@ const ReviewsView = (function () {
     paintList();
     const want = pendingRoute; pendingRoute = null;
     if (want) route(want);
-    else if (!isFound() && !cur && !draft && !picking) paintDetail(); // nothing opens by itself, the trader picks
+    else if (!isBacktest() && !cur && !draft && !picking) paintDetail(); // nothing opens by itself, the trader picks
   }
   function show() {
     fromQuery();
@@ -2261,7 +2261,7 @@ const ReviewsView = (function () {
     setPanel(panelW);
     ChartView.mount($("reviewChart"));
     // a system list (live, forward, backtest) shows its own trade on the chart, never the last review's
-    if (isFound()) { const f = curFound && foundById(curFound); if (f) ChartView.openTrade(foundChart(f), foundHandlers); else ChartView.closeTrade(); if (trades === null) loadTrades(); return; }
+    if (isBacktest()) { const f = curBacktestTrade && backtestTradeById(curBacktestTrade); if (f) ChartView.openTrade(backtestChart(f), backtestHandlers); else ChartView.closeTrade(); if (trades === null) loadTrades(); return; }
     if (trades === null) { paintList(); loadTrades(); return; }
     const t = current();
     if (t) ChartView.openTrade(chartTrade(t), handlers);
@@ -2276,14 +2276,14 @@ const ReviewsView = (function () {
   // the trade page's address: a taken trade at /trade/<id>, a found trade at /backtest/trade/<id>, the lists at their view's address
   function path() {
     // each list its own address: the live trades /live/trade, the forward test /forward/trade, the backtest /backtest/trade
-    const base = { live: "/live/trade/", forward: "/forward/trade/", backtest: "/backtest/trade/" }[filter.kind] || (String(curFound).startsWith("live|") ? "/forward/trade/" : "/backtest/trade/");
-    if (isFound()) return curFound ? base + encodeURIComponent(curFound) : filter.kind === "live" ? "/" : filter.kind === "forward" ? "/forward" : "/backtest";
+    const base = { live: "/live/trade/", forward: "/forward/trade/", backtest: "/backtest/trade/" }[filter.kind] || (String(curBacktestTrade).startsWith("live|") ? "/forward/trade/" : "/backtest/trade/");
+    if (isBacktest()) return curBacktestTrade ? base + encodeURIComponent(curBacktestTrade) : filter.kind === "live" ? "/" : filter.kind === "forward" ? "/forward" : "/backtest";
     return cur ? "/trade/" + encodeURIComponent(cur) : draft || picking ? "/trade/new" : "/review";
   }
   function route(pathname) {
     if (trades === null) { pendingRoute = pathname; return; }
     const m = /^\/(?:review|trade|backtest\/trade|forward\/trade|live\/trade)\/?(.*)$/.exec(pathname), rest = decodeURIComponent(m ? m[1] : "");
-    if (pathname.startsWith("/backtest/trade/") || pathname.startsWith("/forward/trade/") || pathname.startsWith("/live/trade/")) { if (rest && foundById(rest)) { if (rest !== curFound) selectFound(rest); } else if (!found) { pendingFoundRoute = rest; loadFound(); if (rest && /^\/(live|forward)\/trade\//.test(pathname)) openEarly(rest); } return; }
+    if (pathname.startsWith("/backtest/trade/") || pathname.startsWith("/forward/trade/") || pathname.startsWith("/live/trade/")) { if (rest && backtestTradeById(rest)) { if (rest !== curBacktestTrade) selectBacktestTrade(rest); } else if (!backtestTrades) { pendingBacktestRoute = rest; loadBacktestTrades(); if (rest && /^\/(live|forward)\/trade\//.test(pathname)) openEarly(rest); } return; }
     if (rest === "new") { if (!draft && !picking) openNew(); return; }
     if (rest && byId(rest)) { if (rest !== cur) select(rest, location.pathname.startsWith("/trade/") ? "none" : "replace"); return; } // an old address (/review/<id>) is written as the trade page's own
     if (!rest && !cur && !draft && !picking) paintDetail(); // nothing opens by itself
@@ -2292,7 +2292,7 @@ const ReviewsView = (function () {
   const titleDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
   function titlePart() {
     const one = (coin, side, at) => `${coin} ${side === 1 ? "buy" : "sell"}${Number.isFinite(at) ? ", " + titleDay.format(new Date(at)) : ""}`;
-    if (isFound()) { const f = curFound && foundById(curFound); return f ? one(f.coin, f.side, f.orderAt || f.touchAt) : ""; }
+    if (isBacktest()) { const f = curBacktestTrade && backtestTradeById(curBacktestTrade); return f ? one(f.coin, f.side, f.orderAt || f.touchAt) : ""; }
     if (draft || picking) return "New trade";
     const t = current(); return t ? one(t.coin, t.side, t.entryTime) : "";
   }

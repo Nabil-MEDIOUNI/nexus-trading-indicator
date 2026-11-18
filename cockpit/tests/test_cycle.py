@@ -76,7 +76,7 @@ class Routes(base.ServerCase):
             "live": {"state": "closed", "since": AT},
             "result": {"exit": "target", "R": 1.5, "at": AT + 2 * M},
         }
-        reviews_store.import_findings(self.dir, [f], source="live")
+        reviews_store.import_backtest_trades(self.dir, [f], source="live")
         server.minutes_of = lambda coin, a, b: [
             [AT, 100, 100.4, 99.6, 100, 1],
             [AT + M, 100, 100.2, 99.9, 100, 1],
@@ -283,7 +283,7 @@ class SetupSinceLive(base.ServerCase):
             [x["id"] for x in kept], [rows[1]["id"], rows[2]["id"], rows[3]["id"]]
         )
         # one that got in before the rule existed is archived: out of Forward, kept in the file
-        reviews_store.import_findings(self.dir, [rows[0]], "live")
+        reviews_store.import_backtest_trades(self.dir, [rows[0]], "live")
         self.assertTrue(server.archived(dict(rows[0], source="live")))
         self.assertFalse(server.archived(dict(rows[1], source="live")))
 
@@ -295,11 +295,11 @@ class SetupSinceLive(base.ServerCase):
         d = live_detect.Detector(
             os.path.join(HERE, ".."),
             self.dir,
-            run=lambda: {"findings": [self.trade("L1", END + M)], "errors": []},
+            run=lambda: {"trades": [self.trade("L1", END + M)], "errors": []},
             keep=server.live_keep,
         )
         d.once()
-        self.assertEqual([f["id"] for f in reviews_store.findings(self.dir)], [])
+        self.assertEqual([f["id"] for f in reviews_store.backtest_trades(self.dir)], [])
 
 
 class ShownTradeGuards(base.ServerCase):
@@ -347,10 +347,12 @@ class ShownTradeGuards(base.ServerCase):
         self,
     ):
         reviews_store._now = lambda: END + 5 * M
-        reviews_store.import_findings(self.dir, [self.row(END)], "live")
+        reviews_store.import_backtest_trades(self.dir, [self.row(END)], "live")
         reviews_store._now = lambda: END + 10 * M
-        reviews_store.import_findings(self.dir, [self.row(END, stop=0.95)], "live")
-        f = reviews_store.findings(self.dir)[0]
+        reviews_store.import_backtest_trades(
+            self.dir, [self.row(END, stop=0.95)], "live"
+        )
+        f = reviews_store.backtest_trades(self.dir)[0]
         self.assertEqual((f["entry"], f["stop"], f["target"]), (1.0, 0.9, 1.15))
         moved = [m for m in self.moments() if m["kind"] == "moved"]
         self.assertEqual(len(moved), 1)
@@ -358,16 +360,17 @@ class ShownTradeGuards(base.ServerCase):
 
     def test_a_trade_shown_late_says_how_late_and_one_in_time_says_nothing(self):
         reviews_store._now = lambda: END + 5 * M
-        reviews_store.import_findings(self.dir, [self.row(END)], "live")
-        self.assertNotIn("shownLate", reviews_store.findings(self.dir)[0])
+        reviews_store.import_backtest_trades(self.dir, [self.row(END)], "live")
+        self.assertNotIn("shownLate", reviews_store.backtest_trades(self.dir)[0])
         reviews_store._now = lambda: (
             END + 206 * M
         )  # ATOM L201: ordered 11:40, shown 15:06
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(
             self.dir, [self.row(END), self.row(END + 6 * M)], "live"
         )
         late = {
-            f["orderAt"]: f.get("shownLate") for f in reviews_store.findings(self.dir)
+            f["orderAt"]: f.get("shownLate")
+            for f in reviews_store.backtest_trades(self.dir)
         }
         self.assertEqual(late[END], None, "the one shown in time keeps no mark")
         self.assertEqual(late[END + 6 * M], 200)
@@ -410,22 +413,24 @@ class ExpectedPosition(unittest.TestCase):
         }
 
     def plan(self):
-        f = reviews_store.findings(self.dir)[0]
+        f = reviews_store.backtest_trades(self.dir)[0]
         return f["plan"], f["live"]
 
     def test_the_first_shown_position_stays_and_a_stop_beyond_it_ends_the_row(self):
-        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_backtest_trades(self.dir, [self.row(1.02)], "live")
         pl, live = self.plan()
         self.assertEqual(
             (pl["entry"], pl["stop"], pl["target"], pl["key"]), (1.0, 1.02, 0.97, "L99")
         )
-        reviews_store.import_findings(self.dir, [self.row(1.02, target=0.969)], "live")
+        reviews_store.import_backtest_trades(
+            self.dir, [self.row(1.02, target=0.969)], "live"
+        )
         self.assertEqual(
             self.plan()[0]["target"],
             0.97,
             "a run that reads it otherwise does not redraw it",
         )
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(
             self.dir, [self.row(1.025)], "live"
         )  # a sell: price went above the expected stop
         pl, live = self.plan()
@@ -438,7 +443,7 @@ class ExpectedPosition(unittest.TestCase):
         self.assertEqual(
             pl["stop"], 1.02, "the ended row shows the position it promised"
         )
-        reviews_store.import_findings(self.dir, [self.row(1.025)], "live")
+        reviews_store.import_backtest_trades(self.dir, [self.row(1.025)], "live")
         self.assertEqual(
             self.plan()[1]["state"], "expired", "it does not come back as forming"
         )
@@ -448,15 +453,15 @@ class ExpectedPosition(unittest.TestCase):
     ):
         # the trader (BNB, 24 Oct): the trigger line followed the newer swing low (719.09, as TradingView's candles have
         # it) while the drawn position stayed at the first one (717.21): the position goes with its trigger
-        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_backtest_trades(
             self.dir, [self.row(1.02, entry=0.995, target=0.96)], "live"
         )
         pl, live = self.plan()
         self.assertEqual(live["state"], "forming")
         self.assertEqual((pl["need5"], pl["entry"], pl["target"]), (0.995, 0.995, 0.96))
         self.assertEqual((pl["movedFrom"], pl["triggerFrom"]), (1.0, 1.0))
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(
             self.dir, [self.row(1.02, entry=0.995, target=0.959)], "live"
         )
         self.assertEqual(
@@ -471,12 +476,12 @@ class ExpectedPosition(unittest.TestCase):
         # line started at the take (17:00) in the air instead of on the candle that made its swing point (19:10)
         r = self.row(1.02)
         r["plan"].update(need5At=END - 600000, need15=0.999, need15At=END - 900000)
-        reviews_store.import_findings(self.dir, [r], "live")
+        reviews_store.import_backtest_trades(self.dir, [r], "live")
         pl = self.plan()[0]
         self.assertEqual((pl["need5At"], pl["need15At"]), (END - 600000, END - 900000))
         moved = self.row(1.02, entry=0.995, target=0.96)
         moved["plan"].update(need5At=END - 300000)
-        reviews_store.import_findings(self.dir, [moved], "live")
+        reviews_store.import_backtest_trades(self.dir, [moved], "live")
         self.assertEqual(
             self.plan()[0]["need5At"],
             END - 300000,
@@ -485,26 +490,26 @@ class ExpectedPosition(unittest.TestCase):
 
     def test_a_shown_position_that_a_later_run_drops_ends_the_row(self):
         # the trader: "The positions are gone again": a run without a position never wipes the drawing silently
-        reviews_store.import_findings(self.dir, [self.row(1.02)], "live")
+        reviews_store.import_backtest_trades(self.dir, [self.row(1.02)], "live")
         gone = self.row(1.02)
         gone["plan"] = {
             "level": 1.01,
             "need5": 1.0,
             "noPos": "L99: its stop would be more than 3 percent away",
         }
-        reviews_store.import_findings(self.dir, [gone], "live")
+        reviews_store.import_backtest_trades(self.dir, [gone], "live")
         pl, live = self.plan()
         self.assertEqual(live["state"], "expired")
         self.assertTrue(live["why"].startswith("The shown position no longer holds"))
         self.assertEqual(pl["stop"], 1.02, "the ended row keeps the position it showed")
-        reviews_store.import_findings(self.dir, [gone], "live")
+        reviews_store.import_backtest_trades(self.dir, [gone], "live")
         self.assertEqual(
             self.plan()[1]["state"], "expired", "it does not come back as forming"
         )
 
     def test_a_plan_without_a_real_position_keeps_its_lines_only(self):
         bad = self.row(0.99)  # a sell with its stop under the entry is no position
-        reviews_store.import_findings(self.dir, [bad], "live")
+        reviews_store.import_backtest_trades(self.dir, [bad], "live")
         self.assertEqual(sorted(self.plan()[0]), ["level", "need5"])
 
 

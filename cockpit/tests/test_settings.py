@@ -176,7 +176,7 @@ class SetupRecords(base.ServerCase):
         return tid
 
     def test_records_and_similar(self):
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(
             server.REVIEWS_DIR,
             [
                 {
@@ -208,19 +208,23 @@ class SetupRecords(base.ServerCase):
         by = {x["name"]: x for x in got["setups"]}
         judas = by["NY AM: Judas swing over the London high, sell, target 1.5R"]
         self.assertEqual(
-            (judas["found"]["n"], judas["found"]["won"], judas["found"]["avgR"]),
+            (
+                judas["backtest"]["n"],
+                judas["backtest"]["won"],
+                judas["backtest"]["avgR"],
+            ),
             (4, 2, 0.25),
         )
         mine = by["NY AM: Judas swing over the London high, sell"]
         self.assertEqual((mine["mine"]["n"], mine["mine"]["won"]), (2, 1))
-        # similar: the other trade of the same name, and Found's record by the stem
+        # similar: the other trade of the same name, and Backtest's record by the stem
         status, got = self.api.call("GET", f"/api/reviews/similar?id={a}")
         self.assertEqual(status, 200)
         self.assertEqual([x["id"] for x in got["mine"]], [b])
         self.assertEqual(got["mine"][0]["R"], -1)
-        self.assertEqual(got["found"]["n"], 4)
+        self.assertEqual(got["backtest"]["n"], 4)
         self.assertEqual(
-            got["found"]["name"],
+            got["backtest"]["name"],
             "NY AM: Judas swing over the London high, sell, target 1.5R",
         )
         status, got = self.api.call("GET", "/api/reviews/similar?id=nope")

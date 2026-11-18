@@ -39,7 +39,7 @@ class Families(unittest.TestCase):
             f(
                 "live", "A: x, 5m entry", -1, at=4, adjusted=True
             ),  # hindsight: never counted
-            f(None, "A: x, 5m entry", 1.5, at=5),  # the old Found list: left out
+            f(None, "A: x, 5m entry", 1.5, at=5),  # the old Backtest list: left out
             f("backtest", "A: x, 5m entry", 1.5, at=6, result=None),  # not closed
         ]
         rows[-1]["result"] = None
@@ -212,7 +212,7 @@ class Reports(base.ServerCase):
         status, _ = self.api.call(
             "POST",
             "/api/backtest/trades/import",
-            {"findings": rows, "source": "backtest"},
+            {"trades": rows, "source": "backtest"},
         )
         self.assertEqual(status, 200)
         status, got = self.api.call("GET", "/api/reports/trades")
@@ -224,8 +224,8 @@ class Reports(base.ServerCase):
 
 
 class Cache(base.ServerCase):
-    def test_the_findings_cache_follows_the_file(self):
-        # the parsed findings are kept until the file changes; a caller's list is its own
+    def test_the_backtest_trades_cache_follows_the_file(self):
+        # the parsed trades are kept until the file changes; a caller's list is its own
         import reviews_store
 
         reviews_dir = base.server.REVIEWS_DIR
@@ -243,15 +243,15 @@ class Cache(base.ServerCase):
             "target": 1.15,
             "facts": [],
         }
-        reviews_store.import_findings(reviews_dir, [row], "backtest")
-        a = reviews_store.findings(reviews_dir)
+        reviews_store.import_backtest_trades(reviews_dir, [row], "backtest")
+        a = reviews_store.backtest_trades(reviews_dir)
         a.append({"id": "mine"})  # the caller's own list
-        self.assertEqual(len(reviews_store.findings(reviews_dir)), 1)
-        reviews_store.import_findings(
+        self.assertEqual(len(reviews_store.backtest_trades(reviews_dir)), 1)
+        reviews_store.import_backtest_trades(
             reviews_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "backtest"
         )
         self.assertEqual(
-            [x["id"] for x in reviews_store.findings(reviews_dir)],
+            [x["id"] for x in reviews_store.backtest_trades(reviews_dir)],
             ["found|ALGO|2|1", "found|ALGO|1|1"],
         )
 

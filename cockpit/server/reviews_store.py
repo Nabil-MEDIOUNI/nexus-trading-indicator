@@ -1638,18 +1638,18 @@ KILLZONES = (
 )
 
 
-def _findings_path(reviews_dir):
-    return os.path.join(reviews_dir, "findings.json")
+def _backtest_trades_path(reviews_dir):
+    return os.path.join(reviews_dir, "backtest-trades.json")
 
 
-# the findings file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
+# the backtest trades file is 12 MB and read on every poll (Live, the alerts, the lists): parsed once, read again only when the
 # file changes (its time and size); callers get their own list, the rows are never changed in place (writers copy them)
-_findings_cache = {}
+_backtest_trades_cache = {}
 
 
-def findings_key(reviews_dir):
-    """The file's version: its path, time and size (None when it does not exist), for caches built on the findings."""
-    path = _findings_path(reviews_dir)
+def backtest_trades_key(reviews_dir):
+    """The file's version: its path, time and size (None when it does not exist), for caches built on the backtest trades."""
+    path = _backtest_trades_path(reviews_dir)
     try:
         st = os.stat(path)
     except OSError:
@@ -1657,35 +1657,35 @@ def findings_key(reviews_dir):
     return (path, st.st_mtime_ns, st.st_size)
 
 
-def findings(reviews_dir):
-    """Every finding, newest order first."""
-    key = findings_key(reviews_dir)
-    hit = _findings_cache.get(_findings_path(reviews_dir))
+def backtest_trades(reviews_dir):
+    """Every backtest trade, newest order first."""
+    key = backtest_trades_key(reviews_dir)
+    hit = _backtest_trades_cache.get(_backtest_trades_path(reviews_dir))
     if key is not None and hit and hit[0] == key:
         return list(hit[1])
     # a read that fails (the file replaced under it, 2026-10-19: every list came back empty until the next write) is
     # never cached: it is tried again, and an empty answer for a file that is not empty is not kept
     items = None
-    if not os.path.exists(_findings_path(reviews_dir)):
+    if not os.path.exists(_backtest_trades_path(reviews_dir)):
         return []  # no file yet is no trade yet, at once (a missing file was retried as a failed read)
     # half a second at most, the time another thread needs to swap the file in
     for _ in range(10):
-        items = _read_json(_findings_path(reviews_dir), None)
+        items = _read_json(_backtest_trades_path(reviews_dir), None)
         if isinstance(items, list):
             break
         time.sleep(0.05)
-    path = _findings_path(reviews_dir)
+    path = _backtest_trades_path(reviews_dir)
     if not isinstance(items, list):
         # a file that holds rows but cannot be read now (OneDrive or a scanner has it) answers empty to the readers, and
         # no writer may save over it until a read succeeds again: an empty read once replaced the whole forward record with a
         # run's two days
         try:
             if os.path.getsize(path) > 2:
-                _findings_bad.add(path)
+                _backtest_trades_bad.add(path)
         except OSError:
             pass
         return []
-    _findings_bad.discard(path)
+    _backtest_trades_bad.discard(path)
     items = sorted(items, key=lambda x: -(x.get("orderAt") or 0))
     if not items and key is not None and key[2] > 2:
         return []  # the file holds rows the read did not give: the next call reads again
@@ -1693,20 +1693,20 @@ def findings(reviews_dir):
         if isinstance(x.get("setup"), str) and x["setup"].startswith("Mine: "):
             x["setup"] = x["setup"][6:]
     if key is not None:
-        _findings_cache[_findings_path(reviews_dir)] = (key, items)
+        _backtest_trades_cache[_backtest_trades_path(reviews_dir)] = (key, items)
     return list(items)
 
 
-_findings_bad = set()  # the findings files whose last read failed
+_backtest_trades_bad = set()  # the backtest trades files whose last read failed
 
 
-def _write_findings(reviews_dir, items):
-    path = _findings_path(reviews_dir)
-    if path in _findings_bad:
+def _write_backtest_trades(reviews_dir, items):
+    path = _backtest_trades_path(reviews_dir)
+    if path in _backtest_trades_bad:
         raise StoreUnavailable(
             "The trades could not be read just now, so nothing was saved. The next run tries again."
         )
-    _findings_cache.pop(path, None)
+    _backtest_trades_cache.pop(path, None)
     os.makedirs(reviews_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -1809,15 +1809,15 @@ def _plan(p, side):
     return out or None
 
 
-def _finding(x):
-    """One finding from the finder, checked: the coin, the timeframe, the killzone, the position, the facts as words."""
+def _backtest_trade(x):
+    """One backtest trade from the finder, checked: the coin, the timeframe, the killzone, the position, the facts as words."""
     if not isinstance(x, dict):
-        raise StoreError("a finding is an object")
+        raise StoreError("a backtest trade is an object")
     if x.get("coin") not in COINS or x.get("tf") not in TFS:
-        raise StoreError("a finding needs a known coin and timeframe")
+        raise StoreError("a backtest trade needs a known coin and timeframe")
     if x.get("kz") not in KILLZONES:
         raise StoreError(
-            "a finding is in London, New York AM, New York PM or a window between them"
+            "a backtest trade is in London, New York AM, New York PM or a window between them"
         )
     pos = {
         "side": x.get("side"),
@@ -1944,7 +1944,9 @@ def _finding(x):
         # a loser shown with the stop that would have held, in hindsight (its facts say what it was)
         "adjusted": bool(x.get("adjusted")),
         # which run found it: a posted book ("backtest") or the detector ("live")
-        "source": x.get("source") if x.get("source") in FINDING_SOURCES else "backtest",
+        "source": x.get("source")
+        if x.get("source") in BACKTEST_TRADE_SOURCES
+        else "backtest",
         "status": "new",
     }
 
@@ -1965,7 +1967,7 @@ INDICATOR_KEYS = (
     "volume",
 )
 
-FINDING_SOURCES = (
+BACKTEST_TRADE_SOURCES = (
     "backtest",  # the backtest's trades, imported in one go
     "live",  # the detector's, forming, entry, active or closed
 )
@@ -1976,20 +1978,21 @@ SHOWN_LATE_MS = (
 )  # two detector runs and some: a trade shown later than this was not seen in time
 
 
-def import_findings(reviews_dir, items, source="backtest"):
-    """A run of one source (a posted book, the detector): its findings replace the ones of the same source the
-    trader has not touched yet; a finding taken or set aside keeps its state, and the other source's findings stay. Returns the
+def import_backtest_trades(reviews_dir, items, source="backtest"):
+    """A run of one source (a posted book, the detector): its backtest trades replace the ones of the same source the
+    trader has not touched yet; a backtest trade taken or set aside keeps its state, and the other source's backtest trades stay. Returns the
     counts."""
-    if source not in FINDING_SOURCES:
-        raise StoreError("unknown source of findings")
+    if source not in BACKTEST_TRADE_SOURCES:
+        raise StoreError("unknown source of backtest trades")
     # the system's four years of trades, one per take (13,070 on 2026-10-22), go in as one list
     if not isinstance(items, list) or len(items) > 50000:
-        raise StoreError("findings come as a list of at most 50000")
+        raise StoreError("backtest trades come as a list of at most 50000")
     fresh = [
-        _finding(dict(x, source=source) if isinstance(x, dict) else x) for x in items
+        _backtest_trade(dict(x, source=source) if isinstance(x, dict) else x)
+        for x in items
     ]
     with _lock:
-        old = {x["id"]: x for x in findings(reviews_dir)}
+        old = {x["id"]: x for x in backtest_trades(reviews_dir)}
         fresh_ids = {x["id"] for x in fresh}
         kept = [
             x
@@ -2248,7 +2251,7 @@ def import_findings(reviews_dir, items, source="backtest"):
                 x = dict(x, shownLate=was["shownLate"])
             out.append(dict(x, foundAt=found_at))
             added += 0 if x["id"] in old else 1
-        _write_findings(reviews_dir, out)
+        _write_backtest_trades(reviews_dir, out)
         if source == "live":
             _log_moments(reviews_dir, old, out, guards)
     # the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
@@ -2268,18 +2271,18 @@ def import_findings(reviews_dir, items, source="backtest"):
             ):
                 if _take_quietly(reviews_dir, x["id"]):
                     auto += 1
-    return {"findings": len(out), "added": added, "kept": len(kept), "toReview": auto}
+    return {"trades": len(out), "added": added, "kept": len(kept), "toReview": auto}
 
 
-def _set_finding(reviews_dir, fid, fn):
+def _set_backtest_trade(reviews_dir, fid, fn):
     with _lock:
-        items = findings(reviews_dir)
+        items = backtest_trades(reviews_dir)
         for i, x in enumerate(items):
             if x.get("id") == fid:
                 items[i] = fn(dict(x))
-                _write_findings(reviews_dir, items)
+                _write_backtest_trades(reviews_dir, items)
                 return items[i]
-    raise StoreError("unknown finding")
+    raise StoreError("unknown backtest trade")
 
 
 EXPIRED_KEEP_MS = 2 * 3600 * 1000
@@ -2381,7 +2384,7 @@ def place_exits(reviews_dir, minutes, now=None, limit=50):
     now = int(time.time() * 1000) if now is None else now
     todo = [
         x
-        for x in findings(reviews_dir)
+        for x in backtest_trades(reviews_dir)
         if x.get("source") == "live"
         and x.get("entry")
         and (x.get("result") or {}).get("exit")
@@ -2430,7 +2433,7 @@ def place_exits(reviews_dir, minutes, now=None, limit=50):
     if not got:
         return []
     with _lock:
-        items = findings(reviews_dir)
+        items = backtest_trades(reviews_dir)
         for i, x in enumerate(items):
             g = got.get(x["id"])
             if not g:
@@ -2445,7 +2448,7 @@ def place_exits(reviews_dir, minutes, now=None, limit=50):
                     result=g["result"],
                     live=dict(x.get("live") or {}, state="closed"),
                 )
-        _write_findings(reviews_dir, items)
+        _write_backtest_trades(reviews_dir, items)
     return list(got)
 
 
@@ -2456,7 +2459,7 @@ def settle_live(reviews_dir, minutes, now=None):
     now = int(time.time() * 1000) if now is None else now
     opened = [
         x
-        for x in findings(reviews_dir)
+        for x in backtest_trades(reviews_dir)
         if x.get("source") == "live"
         and x.get("entry")
         and not (x.get("result") or {}).get("exit")
@@ -2479,7 +2482,7 @@ def settle_live(reviews_dir, minutes, now=None):
     if not ended:
         return []
     with _lock:
-        items = findings(reviews_dir)
+        items = backtest_trades(reviews_dir)
         for i, x in enumerate(items):
             g = ended.get(x["id"])
             if not g or (x.get("result") or {}).get("exit"):
@@ -2496,9 +2499,9 @@ def settle_live(reviews_dir, minutes, now=None):
                     x,
                     live=dict(x.get("live") or {}, state="active", since=g["filledAt"]),
                 )
-        _write_findings(reviews_dir, items)
+        _write_backtest_trades(reviews_dir, items)
     for fid, g in ended.items():
-        x = next((f for f in findings(reviews_dir) if f["id"] == fid), None)
+        x = next((f for f in backtest_trades(reviews_dir) if f["id"] == fid), None)
         if (
             g["exit"]
             and x
@@ -2523,7 +2526,7 @@ def _review_name(setup, n=120):
 def _take_quietly(reviews_dir, fid):
     """A forward loss to review; one that cannot be taken never stops the import or the settling."""
     try:
-        take_finding(reviews_dir, fid, auto=True)
+        take_backtest_trade(reviews_dir, fid, auto=True)
         return True
     except Exception as e:  # noqa: BLE001 - logged by the caller's next run, the trade stays in Forward
         logging.getLogger("nexus").warning(
@@ -2532,19 +2535,19 @@ def _take_quietly(reviews_dir, fid):
         return False
 
 
-def untake_finding(reviews_dir, fid):
+def untake_backtest_trade(reviews_dir, fid):
     """The trader: "I want to be able to remove it from review as well, and not delete the trade itself": the review copy
     goes to the bin (Restore brings it back), the system's trade stays in Forward or Backtest, ready to be added again, and a
     loss taken out is not sent back to review by itself."""
-    x = next((f for f in findings(reviews_dir) if f.get("id") == fid), None)
+    x = next((f for f in backtest_trades(reviews_dir) if f.get("id") == fid), None)
     if x is None:
-        raise StoreError("unknown finding")
+        raise StoreError("unknown backtest trade")
     if x.get("tradeId"):
         try:
             delete(reviews_dir, x["tradeId"])
         except StoreError:
             pass  # the review was gone already
-    return _set_finding(
+    return _set_backtest_trade(
         reviews_dir,
         fid,
         lambda f: dict(
@@ -2559,11 +2562,11 @@ def untake_finding(reviews_dir, fid):
     )
 
 
-def take_finding(reviews_dir, fid, auto=False):
-    """The trader takes a finding to the review: a new trade of their own at its position, named as its setup, waiting for Go. The finding remembers the trade."""
-    x = next((f for f in findings(reviews_dir) if f.get("id") == fid), None)
+def take_backtest_trade(reviews_dir, fid, auto=False):
+    """The trader takes a backtest trade to the review: a new trade of their own at its position, named as its setup, waiting for Go. The backtest trade remembers the trade."""
+    x = next((f for f in backtest_trades(reviews_dir) if f.get("id") == fid), None)
     if x is None:
-        raise StoreError("unknown finding")
+        raise StoreError("unknown backtest trade")
     if x.get("status") == "taken" and x.get("tradeId"):
         return x, get(reviews_dir, x["tradeId"])
     trade = create(
@@ -2584,7 +2587,7 @@ def take_finding(reviews_dir, fid, auto=False):
             ),  # the family, one name for every variant
         },
     )
-    done = _set_finding(
+    done = _set_backtest_trade(
         reviews_dir,
         fid,
         lambda f: dict(
@@ -2598,20 +2601,20 @@ def take_finding(reviews_dir, fid, auto=False):
     return done, trade
 
 
-def dismiss_finding(reviews_dir, fid, why):
+def dismiss_backtest_trade(reviews_dir, fid, why):
     """Not the trader's setup, with the reason in their words (what the finder must learn)."""
     why = _text(why or "", 400).strip()
     if not why:
         raise StoreError("say why it is not your setup")
-    return _set_finding(
+    return _set_backtest_trade(
         reviews_dir,
         fid,
         lambda f: dict(f, status="not mine", why=why, dismissedAt=_now()),
     )
 
 
-def reopen_finding(reviews_dir, fid):
-    return _set_finding(
+def reopen_backtest_trade(reviews_dir, fid):
+    return _set_backtest_trade(
         reviews_dir,
         fid,
         lambda f: {
@@ -2627,7 +2630,7 @@ def reopen_finding(reviews_dir, fid):
 # and the bin, the day's logs and what was notified go, each file copied whole into `backup_dir` first. The backtest rows,
 # the setups, the families, the common ground and the trader's hand journal stay.
 FRESH_FILES = (
-    "findings.json",
+    "backtest-trades.json",
     "trades.json",
     "trades-log.jsonl",
     "live-moments.jsonl",
@@ -2646,9 +2649,9 @@ def start_fresh(reviews_dir, backup_dir):
             src = os.path.join(reviews_dir, name)
             if os.path.exists(src):
                 shutil.copy2(src, os.path.join(backup_dir, name))
-        old = findings(reviews_dir)
+        old = backtest_trades(reviews_dir)
         kept = [x for x in old if x.get("source") != "live"]
-        _write_findings(reviews_dir, kept)
+        _write_backtest_trades(reviews_dir, kept)
         path, log = _paths(reviews_dir)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:

@@ -1004,7 +1004,7 @@ class Result(unittest.TestCase):
         )
 
     def test_a_minute_that_jumps_over_the_entry_opens_the_trade(self):
-        # the second look at the Found list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
+        # the second look at the Backtest list (2026-10-16): BNB 21 Apr, a sell at 632.848; the minute of 09:19 traded only at
         # 632.96 (one price, the minute before closed under the entry): price crossed the entry between the two minutes, so the
         # order filled, but the result opened only when a minute's range held the entry, hours later
         import position_result

@@ -191,7 +191,7 @@
       if (b && b.families) fams = new Map(b.families.map((x) => [x.family, x]));
       status = a.status || null;
       book = a.book || null; // the account (server/trader_book.py): its balance and today's result
-      all = (a.findings || []).filter((f) => f.source === "live");
+      all = (a.trades || []).filter((f) => f.source === "live");
       // only the setups the program knows (a family with a record); a row the detector could not name stays out
       // a retired setup's forming rows leave Live (a trade it already entered runs on to its end)
       const retired = (root.NexusAlerts && NexusAlerts.settings && NexusAlerts.settings.retired) || [];
@@ -200,13 +200,13 @@
       // trade (its window over, or its turn closed without its conditions) leaves Live
       // the trader: "please solve the problem fully between forward, and topbar and footer and my trades and forming and next
       // trades and carried over": Live shows what the system trades, as Forward does: every trade counts
-      rows = oneReading(dedupe((a.findings || []).filter((f) => isOpen(f) && f.live.state !== "expired")).filter((f) => known(f) && !(retired.includes(family(f.setup)) && !(f.entry > 0))));
+      rows = oneReading(dedupe((a.trades || []).filter((f) => isOpen(f) && f.live.state !== "expired")).filter((f) => known(f) && !(retired.includes(family(f.setup)) && !(f.entry > 0))));
       // the trader: "some forming trades appear and disappear in the live table": a setting up row that ended without a trade
       // stays 30 minutes in its own section at the foot, shut by default, its reason on the row, then leaves
       const nowMs = Date.now();
-      ended = oneReading(dedupe((a.findings || []).filter((f) => f.source === "live" && !(f.entry > 0) && f.live && f.live.state === "expired" && nowMs - (f.live.expiredAt || 0) < 30 * 60000)).filter((f) => known(f) && !retired.includes(family(f.setup))));
+      ended = oneReading(dedupe((a.trades || []).filter((f) => f.source === "live" && !(f.entry > 0) && f.live && f.live.state === "expired" && nowMs - (f.live.expiredAt || 0) < 30 * 60000)).filter((f) => known(f) && !retired.includes(family(f.setup))));
       // the trades that ended, for the cards ("if trades of that session closed, say so")
-      done = dedupe((a.findings || []).filter((f) => f.source === "live" && f.entry > 0 && f.result && Number.isFinite(f.result.R))).filter(known);
+      done = dedupe((a.trades || []).filter((f) => f.source === "live" && f.entry > 0 && f.result && Number.isFinite(f.result.R))).filter(known);
       loaded = true; loadFail = "";
     } catch (e) { loadFail = "The server does not answer. Live shows what it had and asks again every 30 seconds."; } // the last list stays
     const lf = $("dayFail"); if (lf) { lf.hidden = !loadFail; lf.textContent = loadFail; }

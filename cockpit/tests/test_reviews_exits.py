@@ -138,21 +138,25 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT},
         )  # stamped at 16:00
-        reviews_store.import_findings(self.dir, [five], source="live")
+        reviews_store.import_backtest_trades(self.dir, [five], source="live")
         rows = [flat(0), flat(1), [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1]]
         self.assertEqual(
             reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
             [five["id"]],
         )
-        (f,) = [x for x in reviews_store.findings(self.dir) if x["id"] == five["id"]]
+        (f,) = [
+            x for x in reviews_store.backtest_trades(self.dir) if x["id"] == five["id"]
+        ]
         self.assertEqual(
             (f["result"]["at"], f["result"]["at5"], f["result"]["minute"]),
             (AT + 2 * M, AT, True),
         )
-        reviews_store.import_findings(
+        reviews_store.import_backtest_trades(
             self.dir, [five], source="live"
         )  # the detector says 16:00 again
-        (f,) = [x for x in reviews_store.findings(self.dir) if x["id"] == five["id"]]
+        (f,) = [
+            x for x in reviews_store.backtest_trades(self.dir) if x["id"] == five["id"]
+        ]
         self.assertEqual(f["result"]["at"], AT + 2 * M)
         self.assertEqual(
             reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
@@ -165,8 +169,8 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "time", "R": 0.4, "at": AT + 36 * 3600 * 1000},
         )
-        reviews_store.import_findings(self.dir, [timed], source="live")
-        (f,) = reviews_store.findings(self.dir)
+        reviews_store.import_backtest_trades(self.dir, [timed], source="live")
+        (f,) = reviews_store.backtest_trades(self.dir)
         self.assertEqual((f["result"], f["live"]["state"]), (None, "active"))
 
 

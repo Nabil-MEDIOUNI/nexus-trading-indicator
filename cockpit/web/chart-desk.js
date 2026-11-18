@@ -74,7 +74,7 @@
 
   // ---- the Live trades panel: the detector's open trades of the known setups, this coin or every coin, by step; the
   // furthest step first, then the family's rank. Show on chart opens the trade's coin and timeframe with its position drawn,
-  // Review opens its page. The data is Live's (the findings and the families' record), read every 30 seconds while open.
+  // Review opens its page. The data is Live's (the trades and the families' record), read every 30 seconds while open.
   const NSTEP = { expired: ["expired", "Window ended", 0, "i-x"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"] };
   const fam = (x) => String(x || "").replace(/ \(forming\)$/, "").split(", ")[0];
   const pxs = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
@@ -84,7 +84,7 @@
       const [a, b] = await Promise.all([fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
       if (b && b.families) nowFams = new Map(b.families.map((x) => [x.family, x]));
       const seen = new Set();
-      nowRows = (a.findings || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && (!nowFams.size || nowFams.has(fam(f.setup))))
+      nowRows = (a.trades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && (!nowFams.size || nowFams.has(fam(f.setup))))
         .filter((f) => { const k = `${fam(f.setup)}|${f.coin}|${f.side}|${f.orderAt}|${f.entry}`; if (seen.has(k)) return false; seen.add(k); return true; });
       nowLoaded = true;
     } catch (e) { /* the last list stays */ }

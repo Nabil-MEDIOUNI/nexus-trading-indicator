@@ -1,6 +1,6 @@
 """Live detection of the validated setups: the server that keeps the data runs `tools/detect-live.js`
-every five minutes, 40 seconds after the 5m close so the keeper has the candle, and imports what it prints into the Found list
-under the source "live" (reviews_store.import_findings replaces the untouched live findings each time, a taken one keeps its state).
+every five minutes, 40 seconds after the 5m close so the keeper has the candle, and imports what it prints into the backtest trades
+under the source "live" (reviews_store.import_backtest_trades replaces the untouched live trades each time, a taken one keeps its state).
 One run at a time, four minutes at most., the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... I can't
 have the system miss the trades it could have detected". The loop ticks every 15 seconds on the wall clock: a jump of the wall
 clock is a wake, and then the detector waits for the keeper to bring every coin's minutes up to date (two minutes at most) and
@@ -159,23 +159,23 @@ class Detector(threading.Thread):
             got = self._run(since) if since else self._run()
         except TypeError:  # a run that takes no window (the tests' fakes)
             got = self._run()
-        findings = got.get("findings") if isinstance(got, dict) else None
-        if not isinstance(findings, list):
-            raise RuntimeError("the detector printed no findings")
+        trades = got.get("trades") if isinstance(got, dict) else None
+        if not isinstance(trades, list):
+            raise RuntimeError("the detector printed no trades")
         for e in (got.get("errors") or [])[:3]:
             self.log(f"live detection skipped a coin: {e}")
         if self.keep:
-            findings = self.keep(findings)
-        counts = reviews_store.import_findings(self.reviews_dir, findings, "live")
+            trades = self.keep(trades)
+        counts = reviews_store.import_backtest_trades(self.reviews_dir, trades, "live")
         if self.after:
             try:
-                self.after(findings)
+                self.after(trades)
             except Exception as e:  # a notification never stops detection
                 self.log(f"the notification failed: {e}")
-        self.last = dict(counts, at=int(time.time() * 1000), live=len(findings))
+        self.last = dict(counts, at=int(time.time() * 1000), live=len(trades))
         self.record(
             ok=True,
-            rows=len(findings),
+            rows=len(trades),
             added=counts.get("added", 0),
             skipped=len(got.get("errors") or []),
         )

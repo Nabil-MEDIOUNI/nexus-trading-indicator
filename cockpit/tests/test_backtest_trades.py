@@ -1,5 +1,5 @@
-"""The Found list (the trader, 2026-10-16: "a new list of automated findings ... only draw the position and don't run or
-talk into the conversation of that trade ... once I see the trades and if I see one is valid I will click the go"). A finding
+"""The Backtest list (the trader, 2026-10-16, asked for a new list of automated trades: "only draw the position and don't run or
+talk into the conversation of that trade ... once I see the trades and if I see one is valid I will click the go"). A backtest trade
 is a position the finder proposes; it stays out of the trader's trades until taken, then it is a trade of their own waiting
 for Go; set aside, it keeps the trader's reason; no outcome is ever kept.
 Run with: npm run test:server"""
@@ -30,7 +30,7 @@ ONE = {
 }
 
 
-class Found(base.ServerCase):
+class BacktestTrades(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
@@ -43,14 +43,14 @@ class Found(base.ServerCase):
         return self.api.call("POST", path, body)
 
     def listed(self):
-        return self.api.call("GET", "/api/backtest/trades")[1]["findings"]
+        return self.api.call("GET", "/api/backtest/trades")[1]["trades"]
 
     def test_a_trade_keeps_the_indicators_it_used_and_only_known_ones(self):
         used = dict(ONE, id="book|A|SOL|1", uses=["sessions", "breaks", "made up"])
         plain = dict(ONE, id="book|A|SOL|2")
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [used, plain], "source": "backtest"},
+            {"trades": [used, plain], "source": "backtest"},
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(by["book|A|SOL|1"]["uses"], ["sessions", "breaks"])
@@ -65,7 +65,7 @@ class Found(base.ServerCase):
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT + 3600000},
         )
-        self.post("/api/backtest/trades/import", {"findings": [fast], "source": "live"})
+        self.post("/api/backtest/trades/import", {"trades": [fast], "source": "live"})
         server.set_settings({"account": {"startAt": AT - 86400000}})
         server._MEMO.clear()
         self.assertTrue(all("style" not in f for f in self.listed()))
@@ -95,7 +95,7 @@ class Found(base.ServerCase):
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
-        self.post("/api/backtest/trades/import", {"findings": [old], "source": "live"})
+        self.post("/api/backtest/trades/import", {"trades": [old], "source": "live"})
         self.assertIn(old["id"], [f["id"] for f in self.listed()])  # no file: kept
         with open(os.environ["NEXUS_SETUPS_FILE"], "w", encoding="utf-8") as f:
             json.dump({"setups": []}, f)
@@ -104,7 +104,7 @@ class Found(base.ServerCase):
                 old["id"], [f["id"] for f in self.listed()]
             )  # an empty list: every setup left
             everything = self.api.call("GET", "/api/backtest/trades?archived=1")[1][
-                "findings"
+                "trades"
             ]
             self.assertTrue({f["id"]: f for f in everything}[old["id"]].get("archived"))
         finally:
@@ -139,13 +139,13 @@ class Found(base.ServerCase):
             )
             self.post(
                 "/api/backtest/trades/import",
-                {"findings": [kept, gone], "source": "live"},
+                {"trades": [kept, gone], "source": "live"},
             )
             ids = [f["id"] for f in self.listed()]
             self.assertIn(kept["id"], ids)
             self.assertNotIn(gone["id"], ids)
             everything = self.api.call("GET", "/api/backtest/trades?archived=1")[1][
-                "findings"
+                "trades"
             ]
             by = {f["id"]: f for f in everything}
             self.assertTrue(by[gone["id"]].get("archived"))
@@ -170,7 +170,7 @@ class Found(base.ServerCase):
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         status, got = self.post(
-            "/api/backtest/trades/import", {"findings": [lost], "source": "live"}
+            "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
         self.assertEqual((status, got["toReview"]), (200, 0))
         self.assertEqual(self.api.call("GET", "/api/reviews/trades")[1]["trades"], [])
@@ -183,25 +183,25 @@ class Found(base.ServerCase):
 
         import reviews_store as LS
 
-        self.post("/api/backtest/trades/import", {"findings": [ONE]})
-        self.assertEqual(len(LS.findings(server.REVIEWS_DIR)), 1)
-        path = LS._findings_path(server.REVIEWS_DIR)  # noqa: SLF001
+        self.post("/api/backtest/trades/import", {"trades": [ONE]})
+        self.assertEqual(len(LS.backtest_trades(server.REVIEWS_DIR)), 1)
+        path = LS._backtest_trades_path(server.REVIEWS_DIR)  # noqa: SLF001
         good = pathlib.Path(path).read_text(encoding="utf-8")
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good[: len(good) // 2])  # half written, as a reader may see it
-        self.assertEqual(LS.findings(server.REVIEWS_DIR), [])
+        self.assertEqual(LS.backtest_trades(server.REVIEWS_DIR), [])
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good)
         self.assertEqual(
-            len(LS.findings(server.REVIEWS_DIR)), 1
+            len(LS.backtest_trades(server.REVIEWS_DIR)), 1
         )  # read again, not the cached empty list
 
-    def test_a_finding_is_listed_apart_without_its_outcome_and_never_among_the_trades(
+    def test_a_backtest_trade_is_listed_apart_without_its_outcome_and_never_among_the_trades(
         self,
     ):
-        status, got = self.post("/api/backtest/trades/import", {"findings": [ONE]})
+        status, got = self.post("/api/backtest/trades/import", {"trades": [ONE]})
         self.assertEqual((status, got["added"]), (200, 1))
         (f,) = self.listed()
         self.assertEqual(
@@ -215,19 +215,21 @@ class Found(base.ServerCase):
     def test_taken_it_is_a_trade_of_the_traders_waiting_for_go_and_set_aside_it_keeps_the_reason(
         self,
     ):
-        self.post("/api/backtest/trades/import", {"findings": [ONE]})
+        self.post("/api/backtest/trades/import", {"trades": [ONE]})
         status, got = self.post("/api/backtest/trades/take", {"id": ONE["id"]})
         self.assertEqual(status, 200, got)
-        t = got["trade"]
+        t = got["review"]
         self.assertEqual(
             (t["source"], t["name"], t["coin"], t["entryTime"], t["entry"], t["ready"]),
             ("mine", ONE["setup"].split(", ")[0], "SOL", AT, ONE["entry"], False),
         )
-        self.assertEqual(got["finding"]["status"], "taken")
-        self.assertEqual(got["finding"]["tradeId"], t["id"])
+        self.assertEqual(got["trade"]["status"], "taken")
+        self.assertEqual(got["trade"]["tradeId"], t["id"])
         # taken twice: the same trade
         self.assertEqual(
-            self.post("/api/backtest/trades/take", {"id": ONE["id"]})[1]["trade"]["id"],
+            self.post("/api/backtest/trades/take", {"id": ONE["id"]})[1]["review"][
+                "id"
+            ],
             t["id"],
         )
         # another one set aside: the reason is the trader's, and a reason is asked
@@ -240,7 +242,7 @@ class Found(base.ServerCase):
             target=101.5,
             orderAt=AT + 3600000,
         )
-        self.post("/api/backtest/trades/import", {"findings": [two]})
+        self.post("/api/backtest/trades/import", {"trades": [two]})
         self.assertEqual(
             self.post("/api/backtest/trades/dismiss", {"id": two["id"], "why": ""})[0],
             400,
@@ -250,15 +252,15 @@ class Found(base.ServerCase):
             {"id": two["id"], "why": "the sweep came in the first minutes"},
         )[1]
         self.assertEqual(
-            (got["finding"]["status"], got["finding"]["why"]),
+            (got["trade"]["status"], got["trade"]["why"]),
             ("not mine", "the sweep came in the first minutes"),
         )
         # the next run of the finder keeps both states
-        self.post("/api/backtest/trades/import", {"findings": [ONE, two]})
+        self.post("/api/backtest/trades/import", {"trades": [ONE, two]})
         states = {f["id"]: f["status"] for f in self.listed()}
         self.assertEqual(states, {ONE["id"]: "taken", two["id"]: "not mine"})
         self.assertEqual(
-            self.post("/api/backtest/trades/reopen", {"id": two["id"]})[1]["finding"][
+            self.post("/api/backtest/trades/reopen", {"id": two["id"]})[1]["trade"][
                 "status"
             ],
             "new",
@@ -277,7 +279,7 @@ class Found(base.ServerCase):
                 "against": "none",
             },
         )
-        self.post("/api/backtest/trades/import", {"findings": [one]})
+        self.post("/api/backtest/trades/import", {"trades": [one]})
         (f,) = self.listed()
         self.assertEqual(f["result"], {"exit": "target", "R": 1.5, "at": AT + 3600000})
         self.assertEqual(f["claude"]["verdict"], "TAKE")
@@ -286,45 +288,45 @@ class Found(base.ServerCase):
         # a loser shown with the stop that would have held is marked so, in hindsight
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [dict(one, id="found|SOL|2|1", adjusted=True)]},
+            {"trades": [dict(one, id="found|SOL|2|1", adjusted=True)]},
         )
         self.assertTrue(
             [x for x in self.listed() if x["id"] == "found|SOL|2|1"][0]["adjusted"]
         )
         bad = dict(one, id="found|SOL|3|1", result={"exit": "maybe", "R": 2})
-        self.post("/api/backtest/trades/import", {"findings": [bad]})
+        self.post("/api/backtest/trades/import", {"trades": [bad]})
         self.assertIsNone(
             [x for x in self.listed() if x["id"] == bad["id"]][0]["result"]
         )
 
-    def test_each_source_replaces_only_its_own_untouched_findings(self):
+    def test_each_source_replaces_only_its_own_untouched_backtest_trades(self):
         # the detector's rows beside the posted books, neither wiping the other
         live = dict(ONE, id="live|SOL|s1|1|1", live={"state": "active", "since": AT})
-        server.reviews_store.import_findings(server.REVIEWS_DIR, [live], "live")
+        server.reviews_store.import_backtest_trades(server.REVIEWS_DIR, [live], "live")
         books = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(3)]
         status, got = self.post(
-            "/api/backtest/trades/import", {"findings": books, "source": "backtest"}
+            "/api/backtest/trades/import", {"trades": books, "source": "backtest"}
         )
-        self.assertEqual((status, got["findings"]), (200, 4))
+        self.assertEqual((status, got["trades"]), (200, 4))
         self.assertEqual(
             sorted(f["source"] for f in self.listed()),
             ["backtest", "backtest", "backtest", "live"],
         )
         # a book posted again replaces its own untouched rows, the detector's stay
-        self.post("/api/backtest/trades/import", {"findings": books[:1]})
+        self.post("/api/backtest/trades/import", {"trades": books[:1]})
         self.assertEqual(
             sorted(f["source"] for f in self.listed()), ["backtest", "live"]
         )
         for gone in ("other", "finder", "edge"):
             status, _ = self.post(
-                "/api/backtest/trades/import", {"findings": [], "source": gone}
+                "/api/backtest/trades/import", {"trades": [], "source": gone}
             )
             self.assertEqual(status, 400, gone)
         many = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(2500)]
         status, got = self.post(
-            "/api/backtest/trades/import", {"findings": many, "source": "backtest"}
+            "/api/backtest/trades/import", {"trades": many, "source": "backtest"}
         )
-        self.assertEqual((status, got["findings"]), (200, 2501))
+        self.assertEqual((status, got["trades"]), (200, 2501))
 
     def test_a_window_outside_the_killzones_and_a_close_after_36_hours_are_kept(self):
         one = dict(
@@ -334,7 +336,7 @@ class Found(base.ServerCase):
             result={"exit": "time", "R": 0.42, "at": AT + 36 * 3600000},
         )
         status, _ = self.post(
-            "/api/backtest/trades/import", {"findings": [one], "source": "backtest"}
+            "/api/backtest/trades/import", {"trades": [one], "source": "backtest"}
         )
         self.assertEqual(status, 200)
         (f,) = self.listed()
@@ -344,7 +346,7 @@ class Found(base.ServerCase):
         status, _ = self.post(
             "/api/backtest/trades/import",
             {
-                "findings": [one, dict(one, id="found|SOL|10|1", kz="Asia")],
+                "trades": [one, dict(one, id="found|SOL|10|1", kz="Asia")],
                 "source": "backtest",
             },
         )
@@ -371,12 +373,10 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [closed, forming], "source": "live"},
+            {"trades": [closed, forming], "source": "live"},
         )
         newer = dict(ONE, id="live|SOL|L1|3|-1", live={"state": "entry", "since": AT})
-        self.post(
-            "/api/backtest/trades/import", {"findings": [newer], "source": "live"}
-        )
+        self.post("/api/backtest/trades/import", {"trades": [newer], "source": "live"})
         ids = {f["id"] for f in self.listed()}
         self.assertEqual(ids, {closed["id"], newer["id"]})
         # the forward test's closed trade is in the statistics' trades as the source forward
@@ -410,11 +410,11 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [backtest_loss], "source": "backtest"},
+            {"trades": [backtest_loss], "source": "backtest"},
         )
         status, got = self.post(
             "/api/backtest/trades/import",
-            {"findings": [lost, won, running], "source": "live"},
+            {"trades": [lost, won, running], "source": "live"},
         )
         self.assertEqual((status, got["toReview"]), (200, 1))
         by = {f["id"]: f for f in self.listed()}
@@ -437,7 +437,7 @@ class Found(base.ServerCase):
         )
         _, got = self.post(
             "/api/backtest/trades/import",
-            {"findings": [lost, won, ended], "source": "live"},
+            {"trades": [lost, won, ended], "source": "live"},
         )
         self.assertEqual(got["toReview"], 0)  # taken once, never twice
         f = next(x for x in self.listed() if x["id"] == running["id"])
@@ -452,7 +452,7 @@ class Found(base.ServerCase):
             ONE, id="live|SOL|L1|1|-1", live={"state": "active", "since": AT}
         )
         self.post(
-            "/api/backtest/trades/import", {"findings": [running], "source": "live"}
+            "/api/backtest/trades/import", {"trades": [running], "source": "live"}
         )
         status, got = self.post(
             "/api/settings", {"retired": [ONE["setup"].split(", ")[0]]}
@@ -482,7 +482,7 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [ended, fresh, forming], "source": "live"},
+            {"trades": [ended, fresh, forming], "source": "live"},
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(set(by), {running["id"]})
@@ -511,7 +511,7 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [forming, other], "source": "live"},
+            {"trades": [forming, other], "source": "live"},
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(
@@ -525,29 +525,25 @@ class Found(base.ServerCase):
             setup="London Asia Sweep, 5m entry",
             live={"state": "active", "since": AT},
         )
-        self.post(
-            "/api/backtest/trades/import", {"findings": [traded], "source": "live"}
-        )
+        self.post("/api/backtest/trades/import", {"trades": [traded], "source": "live"})
         by = {f["id"]: f for f in self.listed()}
         self.assertNotIn(forming["id"], by)
         self.assertEqual(by[other["id"]]["live"]["state"], "expired")
         # still there a run later, gone once two hours passed
-        self.post(
-            "/api/backtest/trades/import", {"findings": [traded], "source": "live"}
-        )
+        self.post("/api/backtest/trades/import", {"trades": [traded], "source": "live"})
         self.assertIn(other["id"], {f["id"] for f in self.listed()})
         real = server.reviews_store._now
         try:
             server.reviews_store._now = lambda: real() + 2 * 3600 * 1000 + 1000
             self.post(
-                "/api/backtest/trades/import", {"findings": [traded], "source": "live"}
+                "/api/backtest/trades/import", {"trades": [traded], "source": "live"}
             )
         finally:
             server.reviews_store._now = real
         self.assertNotIn(other["id"], {f["id"] for f in self.listed()})
 
-    def test_live_findings_forming_without_a_position_and_the_live_filter(self):
-        # the detector's findings under the source live; a forming one has a side and a time, no position yet
+    def test_live_backtest_trades_forming_without_a_position_and_the_live_filter(self):
+        # the detector's trades under the source live; a forming one has a side and a time, no position yet
         # (London's rows, archived since then unless the London setup is switched on)
         os.environ["NEXUS_LONDON_SETUP"] = "1"
         self.addCleanup(os.environ.pop, "NEXUS_LONDON_SETUP", None)
@@ -564,25 +560,25 @@ class Found(base.ServerCase):
         )
         status, got = self.post(
             "/api/backtest/trades/import",
-            {"findings": [forming, entry], "source": "live"},
+            {"trades": [forming, entry], "source": "live"},
         )
-        self.assertEqual((status, got["findings"]), (200, 2))
+        self.assertEqual((status, got["trades"]), (200, 2))
         states = {f["id"]: f["live"]["state"] for f in self.listed()}
         self.assertEqual(states, {forming["id"]: "forming", entry["id"]: "entry"})
-        # a forming one without its side is refused, a live finding without a state is a plain finding
+        # a forming one without its side is refused, a live trade without a state is a plain backtest trade
         bad = dict(forming, id="live|SOL|x|3|1", side=None)
         self.assertEqual(
             self.post(
-                "/api/backtest/trades/import", {"findings": [bad], "source": "live"}
+                "/api/backtest/trades/import", {"trades": [bad], "source": "live"}
             )[0],
             400,
         )
         # the live filter of the list: the live ones only, beside the finder's
-        self.post("/api/backtest/trades/import", {"findings": [ONE]})
+        self.post("/api/backtest/trades/import", {"trades": [ONE]})
         status, got = self.api.call("GET", "/api/backtest/trades?live=1")
         self.assertEqual(status, 200)
         self.assertEqual(
-            sorted(f["id"] for f in got["findings"]),
+            sorted(f["id"] for f in got["trades"]),
             sorted([forming["id"], entry["id"]]),
         )
         self.assertEqual(len(self.listed()), 3)
@@ -592,17 +588,17 @@ class Found(base.ServerCase):
         d = live_detect.Detector(
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda: {"findings": [entry], "errors": []},
+            run=lambda: {"trades": [entry], "errors": []},
         )
         counts = d.once()
         self.assertEqual(
-            (counts["live"], counts["findings"]), (1, 2)
+            (counts["live"], counts["trades"]), (1, 2)
         )  # the forming one, untouched, was replaced by this run
         self.assertEqual(
             [
                 f["id"]
                 for f in self.api.call("GET", "/api/backtest/trades?live=1")[1][
-                    "findings"
+                    "trades"
                 ]
             ],
             [entry["id"]],
@@ -628,7 +624,7 @@ class Found(base.ServerCase):
         )
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [sell, waiting], "source": "live"},
+            {"trades": [sell, waiting], "source": "live"},
         )
         m = 60000
         # a sell from 121.1171: a minute that only fills the waiting order (121.2), then one at the stop (121.2821)
@@ -652,7 +648,7 @@ class Found(base.ServerCase):
         # the detector's next run read stale candles and still says active: the trade stays ended
         self.post(
             "/api/backtest/trades/import",
-            {"findings": [sell, waiting], "source": "live"},
+            {"trades": [sell, waiting], "source": "live"},
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(by[sell["id"]]["result"]["exit"], "stop")
@@ -668,9 +664,7 @@ class Found(base.ServerCase):
         d = live_detect.Detector(
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda since=None: (
-                calls.append(since) or {"findings": [], "errors": []}
-            ),
+            run=lambda since=None: calls.append(since) or {"trades": [], "errors": []},
             settle=lambda: calls.append("settle"),
             tick=0.01,
             clock=lambda: t[0],
@@ -707,7 +701,7 @@ class Found(base.ServerCase):
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         status, got = self.post(
-            "/api/backtest/trades/import", {"findings": [lost], "source": "live"}
+            "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
         self.assertEqual((status, got["toReview"]), (200, 1))
         (t,) = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
@@ -722,19 +716,19 @@ class Found(base.ServerCase):
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
-        self.post("/api/backtest/trades/import", {"findings": [lost], "source": "live"})
+        self.post("/api/backtest/trades/import", {"trades": [lost], "source": "live"})
         f = next(x for x in self.listed() if x["id"] == lost["id"])
         self.assertEqual(f["status"], "taken")
         status, got = self.post("/api/backtest/trades/untake", {"id": lost["id"]})
-        self.assertEqual((status, got["finding"]["status"]), (200, "new"))
-        self.assertNotIn("tradeId", got["finding"])
+        self.assertEqual((status, got["trade"]["status"]), (200, "new"))
+        self.assertNotIn("tradeId", got["trade"])
         trades = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
         self.assertTrue(
             all(t.get("deletedAt") for t in trades)
         )  # the review copy in the bin
         # the detector's next run: the loss stays out of review, the trade stays in Forward
         _, got = self.post(
-            "/api/backtest/trades/import", {"findings": [lost], "source": "live"}
+            "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
         self.assertEqual(got["toReview"], 0)
         f = next(x for x in self.listed() if x["id"] == lost["id"])
@@ -759,7 +753,7 @@ class Found(base.ServerCase):
             },
         )
         status, got = self.post(
-            "/api/backtest/trades/import", {"findings": [ended], "source": "live"}
+            "/api/backtest/trades/import", {"trades": [ended], "source": "live"}
         )
         self.assertEqual(status, 200, got)
         f = next(x for x in self.listed() if x["id"] == ended["id"])
@@ -782,7 +776,7 @@ class Found(base.ServerCase):
                 server.COCKPIT_DIR,
                 server.REVIEWS_DIR,
                 run=lambda since=None: (
-                    calls.append(since) or {"findings": [], "errors": []}
+                    calls.append(since) or {"trades": [], "errors": []}
                 ),
                 tick=0.01,
                 clock=lambda: t[0],
@@ -834,7 +828,7 @@ class Found(base.ServerCase):
         d = live_detect.Detector(
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda since=None: {"findings": [], "errors": []},
+            run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
             ready=ready,
@@ -845,7 +839,7 @@ class Found(base.ServerCase):
         stuck = live_detect.Detector(
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda since=None: {"findings": [], "errors": []},
+            run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
             ready=lambda at: t.__setitem__(0, t[0] + 10) or False,
@@ -886,7 +880,7 @@ class Found(base.ServerCase):
         mk = lambda: live_detect.Detector(  # noqa: E731
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda since=None: {"findings": [], "errors": []},
+            run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
         )
@@ -910,7 +904,7 @@ class Found(base.ServerCase):
         self.assertFalse(bad.catch_up())
         self.assertIn("node broke", bad.status()["lastError"])
 
-    def test_a_bad_finding_is_refused(self):
+    def test_a_bad_backtest_trade_is_refused(self):
         for bad in (
             dict(ONE, coin="XYZ"),
             dict(ONE, kz="Night"),
@@ -918,7 +912,7 @@ class Found(base.ServerCase):
             "x",
         ):
             self.assertEqual(
-                self.post("/api/backtest/trades/import", {"findings": [bad]})[0],
+                self.post("/api/backtest/trades/import", {"trades": [bad]})[0],
                 400,
                 bad,
             )
@@ -932,7 +926,7 @@ class Found(base.ServerCase):
             live={"state": "closed", "since": AT},
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
-        self.post("/api/backtest/trades/import", {"findings": [lost], "source": "live"})
+        self.post("/api/backtest/trades/import", {"trades": [lost], "source": "live"})
         tid = self.listed()[0]["tradeId"]
         status, got = self.post(
             "/api/reviews/trades/update",

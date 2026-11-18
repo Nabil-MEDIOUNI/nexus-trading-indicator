@@ -281,8 +281,8 @@
               <button type="button" class="btn review-newbtn" id="reviewNewBtn" aria-label="New trade" data-tip="New trade"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>New</span></button>
             </div>
 
-            <div class="review-switch"><span id="reviewSrcK">Trades</span><div class="review-seg review-src-seg" role="group" aria-labelledby="reviewSrcK"><button type="button" data-source="all" data-tip="The trades you drew and reviewed">My trades</button><button type="button" data-source="found" data-tip="Positions the system found from your setups. Nothing is read or talked about until you take one to review">Found</button></div></div>
-            <div class="review-switch" id="reviewFoundRow" hidden><span id="reviewFoundK">Found</span><div class="review-seg review-found-seg" role="group" aria-labelledby="reviewFoundK"><button type="button" data-found="live">Live</button><button type="button" data-found="new">New</button><button type="button" data-found="taken">Taken</button><button type="button" data-found="">All</button></div></div>
+            <div class="review-switch"><span id="reviewSrcK">Trades</span><div class="review-seg review-src-seg" role="group" aria-labelledby="reviewSrcK"><button type="button" data-source="all" data-tip="The trades you drew and reviewed">My trades</button><button type="button" data-source="backtest" data-tip="Positions the system found from your setups. Nothing is read or talked about until you take one to review">Backtest</button></div></div>
+            <div class="review-switch" id="reviewBacktestRow" hidden><span id="reviewBacktestK">Backtest</span><div class="review-seg review-backtest-seg" role="group" aria-labelledby="reviewBacktestK"><button type="button" data-backtest="live">Live</button><button type="button" data-backtest="new">New</button><button type="button" data-backtest="taken">Taken</button><button type="button" data-backtest="">All</button></div></div>
             <div class="review-switch" id="reviewStateRow"><span id="reviewStateK">Review</span><div class="review-seg review-state-seg" role="group" aria-labelledby="reviewStateK"><button type="button" data-state="todo" data-tip="Trades not submitted yet">To review</button><button type="button" data-state="done" data-tip="Trades you submitted">Submitted</button><button type="button" data-state="">All</button></div></div>
             <div class="review-switch" id="reviewLockRow" hidden><span id="reviewLockK">Lock</span><div class="review-seg review-lock-seg" role="group" aria-labelledby="reviewLockK"><button type="button" data-lock="open" data-tip="Trades whose position is not locked yet: draw it and lock it">To draw</button><button type="button" data-lock="locked" data-tip="Trades with a locked position, waiting for the review">Ready</button><button type="button" data-lock="">Both</button></div></div>
             <div class="review-tools">
@@ -293,19 +293,19 @@
                 <label class="sr" for="reviewGrade">Grade</label>
                 <select id="reviewGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
                 <label class="sr" for="reviewSetup">Setup</label>
-                <select id="reviewSetup" hidden data-found-only><option value="">Any setup</option></select>
+                <select id="reviewSetup" hidden data-backtest-only><option value="">Any setup</option></select>
                 <label class="sr" for="reviewResult">Result</label>
-                <select id="reviewResult" hidden data-found-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
+                <select id="reviewResult" hidden data-backtest-only><option value="won" selected>Won</option><option value="lost">Lost</option><option value="">Any result</option><option value="open">Not ended</option></select>
                 <label class="sr" for="reviewYear">Year</label>
                 <select id="reviewYear" hidden><option value="">Any year</option></select>
                 <label class="sr" for="reviewCoin">Coin</label>
-                <select id="reviewCoin" hidden data-found-only><option value="">Any coin</option></select>
+                <select id="reviewCoin" hidden data-backtest-only><option value="">Any coin</option></select>
                 <label class="sr" for="reviewSide">Side</label>
-                <select id="reviewSide" hidden data-found-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
+                <select id="reviewSide" hidden data-backtest-only><option value="">Both sides</option><option value="1">Buy</option><option value="-1">Sell</option></select>
                 <label class="sr" for="reviewDays">Days</label>
-                <select id="reviewDays" hidden data-found-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
+                <select id="reviewDays" hidden data-backtest-only><option value="">Every day</option><option value="weekday">Weekdays</option><option value="weekend">Weekends</option></select>
                 <label class="sr" for="reviewStyle">Style</label>
-                <select id="reviewStyle" hidden data-found-only data-tip="By how long a trade was held"><option value="">Any style</option><option value="scalp">Scalping</option><option value="day">Day trading</option><option value="swing">Swing trading</option></select>
+                <select id="reviewStyle" hidden data-backtest-only data-tip="By how long a trade was held"><option value="">Any style</option><option value="scalp">Scalping</option><option value="day">Day trading</option><option value="swing">Swing trading</option></select>
                 <label class="sr" for="reviewKz">Killzone</label>
                 <select id="reviewKz"><option value="">Any window</option><option value="London">London</option><option value="New York AM">New York AM</option><option value="New York PM">New York PM</option><option value="none">Outside</option></select>
                 <label class="sr" for="reviewTf">Timeframe</label>
@@ -841,7 +841,7 @@
         var area = d.dataset.area || "forward";
         [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
         $("settingsTab").hidden = t !== "settings"; if (t === "settings") $("settingsBtn").setAttribute("aria-current", "page");
-        /* the trade panel of the Backtest shows the Found filters from the first frame */
+        /* the trade panel of the Backtest shows the Backtest filters from the first frame */
         if (t === "reviews" && (area === "backtest" || area === "forward" || area === "today")) { $("reviewStateRow").hidden = true; $("reviewNewBtn").hidden = true; } /* the two lists of the system, no review state row */
       } catch (e) { /* the app fills everything in when it starts */ }
     })();

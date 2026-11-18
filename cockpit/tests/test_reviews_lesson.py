@@ -231,13 +231,13 @@ class Reviewer(base.ServerCase):
         self.api.call(
             "POST",
             "/api/backtest/trades/import",
-            {"findings": [back], "source": "backtest"},
+            {"trades": [back], "source": "backtest"},
         )
         self.api.call("POST", "/api/backtest/trades/take", {"id": back["id"]})
         self.api.call(
             "POST",
             "/api/backtest/trades/import",
-            {"findings": [lost, won], "source": "live"},
+            {"trades": [lost, won], "source": "live"},
         )
         self.api.call("POST", "/api/backtest/trades/take", {"id": won["id"]})
         (tid,) = base.server.pending_reviews()
@@ -290,7 +290,7 @@ class Reviewer(base.ServerCase):
             self.api.call(
                 "POST",
                 "/api/backtest/trades/import",
-                {"findings": [lost], "source": "live"},
+                {"trades": [lost], "source": "live"},
             )
             (tid,) = base.server.pending_reviews()
             r = reviews_reviewer.Reviewer(
@@ -355,7 +355,7 @@ class Reviewer(base.ServerCase):
         self.api.call(
             "POST",
             "/api/backtest/trades/import",
-            {"findings": [one, two], "source": "live"},
+            {"trades": [one, two], "source": "live"},
         )
         self.assertEqual(len(base.server.pending_reviews()), 1)
         r = reviews_reviewer.Reviewer(
@@ -448,15 +448,15 @@ class LockOnMissingMinutes(base.ServerCase):
         self.api.call(
             "POST",
             "/api/backtest/trades/import",
-            {"findings": [lost], "source": "live"},
+            {"trades": [lost], "source": "live"},
         )
         self.api.call("POST", "/api/backtest/trades/take", {"id": lost["id"]})
         return next(
             t["id"]
             for t in reviews_store.load(base.server.REVIEWS_DIR)
             if not t.get("deletedAt")
-            and base.server.finding_of_trade(t["id"])
-            and base.server.finding_of_trade(t["id"])["id"] == lost["id"]
+            and base.server.backtest_trade_of_review(t["id"])
+            and base.server.backtest_trade_of_review(t["id"])["id"] == lost["id"]
         )
 
     def test_the_system_position_keeps_the_scouts_result_and_a_moved_one_waits(self):

@@ -44,7 +44,7 @@ def bar(t, high, low):
 class FastClose(unittest.TestCase):
     def setUp(self):
         os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        self.path = os.path.join(server.REVIEWS_DIR, "findings.json")
+        self.path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
         self.saved = (server.minutes_of, server.candles)
         reviews_store._TICKS["ETH"] = (
             0.01  # the coin's tick (task 2.10), never read from the few minutes here
@@ -82,7 +82,7 @@ class FastClose(unittest.TestCase):
             server.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
         )
         self.assertEqual(got, ["live|ETH|N16|1|-1"])
-        f = reviews_store.findings(server.REVIEWS_DIR)[0]
+        f = reviews_store.backtest_trades(server.REVIEWS_DIR)[0]
         self.assertEqual(f["result"]["exit"], "target")
         self.assertEqual(
             f["result"]["at"], T0 + 10 * M
@@ -103,7 +103,9 @@ class FastClose(unittest.TestCase):
             ),
             [],
         )
-        self.assertIsNone(reviews_store.findings(server.REVIEWS_DIR)[0].get("result"))
+        self.assertIsNone(
+            reviews_store.backtest_trades(server.REVIEWS_DIR)[0].get("result")
+        )
 
     def test_only_the_coins_asked_read_kraken(self):
         stored = [bar(T0, 2380, 2350)]

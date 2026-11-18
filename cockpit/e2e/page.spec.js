@@ -110,7 +110,7 @@ test.describe("the desk", () => {
     await page.goto(`/stats?asof=${at}`);
     // a year of backtest trades on three coins, a loss in every fifth: enough rows for every card and for a 4-digit count
     const rows = Array.from({ length: 1200 }, (_, k) => { const coin = ["ALGO", "BTC", "SOL"][k % 3], t = at - (k + 1) * 6 * 3600000; return { id: `found|${coin}|${t}|1|s${k}`, coin, tf: k % 2 ? "15m" : "5m", side: 1, kz: ["London", "NYAM", "NYPM", "Asia"][k % 4], setup: "London: Asia high reversal, 5m entry", orderAt: t, touchAt: t, entry: 1, stop: 0.99, target: 1.015, facts: [], result: { exit: k % 5 ? "target" : "stop", R: k % 5 ? 1.5 : -1, at: t + 3600000 } }; });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: rows, source: "backtest" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: rows, source: "backtest" })).toBe(200);
     await page.goto(`/stats?asof=${at}`);
     await expect(page.locator(".rp-tile .rp-v").first()).toBeVisible();
     await page.locator('.rp-src [data-src="backtest"]').click();
@@ -141,7 +141,7 @@ test.describe("the desk", () => {
     await page.goto("/stats?asof=1789806660000");
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
-    expect(await post({ findings: [mk(1, 1.5, 30, "London: Asia high reversal, 5m entry"), mk(2, -1, 20, "London: Asia high reversal, 5m entry"), mk(3, 1.5, 10, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
+    expect(await post({ trades: [mk(1, 1.5, 30, "London: Asia high reversal, 5m entry"), mk(2, -1, 20, "London: Asia high reversal, 5m entry"), mk(3, 1.5, 10, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
     await page.goto("/stats?asof=1789806660000");
     await expect(page.locator(".rp-head h2")).toHaveText("Statistics");
     await expect(page.locator(".rp-src button")).toHaveText(["System", "Forward test", "Backtest"]); // the system first
@@ -459,7 +459,7 @@ test.describe("the old address and the Plan", () => {
     await page.goto("/stats?asof=1789806660000");
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
-    expect(await post({ findings: [mk(1, 1.5, 26, "London: Asia high reversal, 5m entry"), mk(2, -1, 5, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
+    expect(await post({ trades: [mk(1, 1.5, 26, "London: Asia high reversal, 5m entry"), mk(2, -1, 5, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
     await page.goto("/stats?asof=1789806660000");
     await page.locator('.rp-src [data-src="backtest"]').click();
     for (const h of ["By year", "By killzone", "By coin", "By timeframe", "By weekday", "After a loss"]) await expect(page.locator("#reportsBody h3", { hasText: h }).first()).toBeVisible();

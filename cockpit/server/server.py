@@ -654,7 +654,7 @@ def day_log(day=None):
         }
     except Exception:  # noqa: BLE001 (the log never fails on the book)
         mine = set()
-    for f in visible_findings():
+    for f in visible_backtest_trades():
         if f.get("source") != "live" or not f.get("entry"):
             continue
         base = {
@@ -751,12 +751,13 @@ def live_status():
     return out
 
 
-def check_finding(fid):
+def check_backtest_trade(fid):
     """The trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
     reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
     f = next(
-        (x for x in reviews_store.findings(REVIEWS_DIR) if x.get("id") == fid), None
+        (x for x in reviews_store.backtest_trades(REVIEWS_DIR) if x.get("id") == fid),
+        None,
     )
     if f is None:
         raise HttpError(404, "not_found", "No such trade.")
@@ -846,7 +847,7 @@ def active_setup_keys():
     return _active["keys"]
 
 
-def finding_key(f):
+def backtest_trade_key(f):
     """The setup key a detector row was raised by (live|COIN|KEY|...), or None for a row that is not the detector's."""
     parts = str(f.get("id") or "").split("|")
     return parts[2].lower() if len(parts) > 3 and parts[0] == "live" else None
@@ -858,7 +859,7 @@ def archived(f):
     in the file, its review kept in Reviews."""
     if f.get("source") != "live":
         return False
-    k = finding_key(f)
+    k = backtest_trade_key(f)
     keys = active_setup_keys()
     # a setups file that holds no setup (the archive of the setups built on broken levels) means every setup left; a
     # missing file means nothing is known, and nothing is archived
@@ -912,7 +913,7 @@ def book_of(items, now_ms=None):
 
 def book_now():
     """The live trades as the page reads them, each with the book's verdict, and the book's state."""
-    items = [f for f in visible_findings() if f.get("source") == "live"]
+    items = [f for f in visible_backtest_trades() if f.get("source") == "live"]
     bk = book_of(items)
     return [
         dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
@@ -986,15 +987,15 @@ def start_fresh(body):
 NOTIFIER = None  # set where the detector starts (notify.Notifier on REVIEWS_DIR)
 
 
-def visible_findings():
-    """The findings the pages read: the archived forward trades left out."""
-    return [f for f in reviews_call(reviews_store.findings) if not archived(f)]
+def visible_backtest_trades():
+    """The backtest trades the pages read: the archived forward trades left out."""
+    return [f for f in reviews_call(reviews_store.backtest_trades) if not archived(f)]
 
 
-def forward_findings():
-    """The findings the records read (Statistics, the families, the setups' ranks): the visible ones. Every trade
+def trades_for_records():
+    """The backtest trades the records read (Statistics, the families, the setups' ranks): the visible ones. Every trade
     counts."""
-    return visible_findings()
+    return visible_backtest_trades()
 
 
 # the trader: "it was forming since 11 a.m. Then boom, it was added to a trade ... it entered long time ago": a setup that
@@ -1032,7 +1033,7 @@ _since = {"key": None, "map": {}}
 
 
 def _since_cached():
-    """setup-since.json read again only when the file changes (archived() asks for every finding)."""
+    """setup-since.json read again only when the file changes (archived() asks for every backtest trade)."""
     try:
         st = os.stat(_since_path())
         key = (st.st_mtime_ns, st.st_size)
@@ -1051,10 +1052,10 @@ def drop_before_live(items):
     have = None
     out = []
     for x in items:
-        k = finding_key(x) if isinstance(x, dict) else None
+        k = backtest_trade_key(x) if isinstance(x, dict) else None
         if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
             if have is None:
-                have = {f.get("id") for f in reviews_store.findings(REVIEWS_DIR)}
+                have = {f.get("id") for f in reviews_store.backtest_trades(REVIEWS_DIR)}
             if x.get("id") not in have:
                 continue
         out.append(x)
@@ -1073,7 +1074,7 @@ def drop_retired(items):
     retired = set(load_settings().get("retired") or [])
     if not retired:
         return items
-    have = {x.get("id") for x in reviews_store.findings(REVIEWS_DIR)}
+    have = {x.get("id") for x in reviews_store.backtest_trades(REVIEWS_DIR)}
     return [
         x
         for x in items
@@ -1083,7 +1084,7 @@ def drop_retired(items):
     ]
 
 
-# ---- the setups' numbers: every setup name in Found and in the Review, with its record. The Backtest page, the
+# ---- the setups' numbers: every setup name in Backtest and in Reviews, with its record. The Backtest page, the
 # Review's Similar trades and Analytics (the backtest beside the live trades) read the same numbers.
 def _record(rs):
     done = [r for r in rs if isinstance(r, (int, float))]
@@ -1101,13 +1102,13 @@ def _stem(name):
 
 
 def setup_records():
-    found, mine = {}, {}
-    for f in reviews_store.findings(REVIEWS_DIR):
+    backtest, mine = {}, {}
+    for f in reviews_store.backtest_trades(REVIEWS_DIR):
         name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
         if not name:
             continue
         r = (f.get("result") or {}).get("R")
-        found.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
+        backtest.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
     for t in reviews_store.load(REVIEWS_DIR):
         if t.get("deletedAt") or t.get("source") != "mine" or not t.get("name"):
             continue
@@ -1115,13 +1116,13 @@ def setup_records():
         mine.setdefault(t["name"], []).append(
             r if isinstance(r, (int, float)) else None
         )
-    names = sorted(set(found) | set(mine), key=lambda k: -len(found.get(k, [])))
+    names = sorted(set(backtest) | set(mine), key=lambda k: -len(backtest.get(k, [])))
     return [
         {
             "name": k,
-            "found": dict(
-                _record(found.get(k, [])),
-                open=sum(1 for r in found.get(k, []) if r is None),
+            "backtest": dict(
+                _record(backtest.get(k, [])),
+                open=sum(1 for r in backtest.get(k, []) if r is None),
             ),
             "mine": _record(mine.get(k, [])),
         }
@@ -1130,7 +1131,7 @@ def setup_records():
 
 
 def similar_trades(trade_id):
-    """The trades that carry the same name as this one: the trader's own (each listed) and Found's record under the name,
+    """The trades that carry the same name as this one: the trader's own (each listed) and Backtest's record under the name,
     exact or by its stem (the name before ", target")."""
     trades = reviews_store.load(REVIEWS_DIR)
     t = next((x for x in trades if x.get("id") == trade_id), None)
@@ -1138,7 +1139,7 @@ def similar_trades(trade_id):
         raise HttpError(404, "not_found", "No such trade.")
     name = (t.get("name") or "").strip()
     if not name:
-        return {"name": "", "mine": [], "found": None}
+        return {"name": "", "mine": [], "backtest": None}
     mine = [
         {
             "id": x["id"],
@@ -1158,16 +1159,17 @@ def similar_trades(trade_id):
     mine.sort(key=lambda x: -(x.get("entryTime") or 0))
     recs = setup_records()
     hit = next(
-        (r for r in recs if r["name"].lower() == name.lower() and r["found"]["n"]),
+        (r for r in recs if r["name"].lower() == name.lower() and r["backtest"]["n"]),
         None,
     ) or next(
-        (r for r in recs if _stem(r["name"]) == _stem(name) and r["found"]["n"]), None
+        (r for r in recs if _stem(r["name"]) == _stem(name) and r["backtest"]["n"]),
+        None,
     )
     return {
         "name": name,
         "mine": mine,
-        "found": dict(hit["found"], name=hit["name"])
-        if hit and hit["found"]["n"]
+        "backtest": dict(hit["backtest"], name=hit["name"])
+        if hit and hit["backtest"]["n"]
         else None,
     }
 
@@ -1495,8 +1497,8 @@ _MEMO = {}
 
 
 def memo(name, build):
-    """An answer computed from the findings, kept until the findings file changes (Live and the pages poll it)."""
-    key = reviews_store.findings_key(REVIEWS_DIR)
+    """An answer computed from the backtest trades, kept until the backtest trades file changes (Live and the pages poll it)."""
+    key = reviews_store.backtest_trades_key(REVIEWS_DIR)
     hit = _MEMO.get(name)
     if key is not None and hit and hit[0] == key:
         return hit[1]
@@ -1556,17 +1558,17 @@ def report_trades():
     # the forward test (the detector's trades, source live) and the backtest (the posted books' trades, source backtest),
     # each with its result; the variants of a family that saw the same entry are one trade (edge_stats.families counts them the
     # same way), a stop moved in hindsight never counts
-    out.extend(memo("report_findings", _report_findings))
+    out.extend(memo("report_backtest_trades", _report_backtest_trades))
     return {"trades": out}
 
 
-def _report_findings():
+def _report_backtest_trades():
     # the trader: "statistics show so much more forward tests than the actual forward tests ... things are not connected":
-    # the trades Forward, Backtest and the families' records read (visible_findings: a forward trade of a setup the detector no
+    # the trades Forward, Backtest and the families' records read (visible_backtest_trades: a forward trade of a setup the detector no
     # longer runs is archived), never every row ever recorded
     out = []
     seen = set()
-    for f in forward_findings():
+    for f in trades_for_records():
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
         if not part:
             continue
@@ -1940,7 +1942,7 @@ def lock_trade(body):
     if result and result.get("exit") == "unknown":
         # a system trade still on the system's own position: the result the scout measured live stands, the 1m
         # history only catches up with it
-        f = finding_of_trade(trade["id"])
+        f = backtest_trade_of_review(trade["id"])
         fr = (f or {}).get("result") or {}
         if fr.get("exit") in ("stop", "target") and all(
             abs(float(trade.get(k) or 0) - float(f.get(k) or 0)) < 1e-9
@@ -1993,7 +1995,7 @@ def after_detection(rows):
     for f in rows:
         k = (f.get("live") or {}).get("state") or "other"
         states[k] = states.get(k, 0) + 1
-    say(f"run done: {len(rows)} findings {states}", level=logging.DEBUG)
+    say(f"run done: {len(rows)} trades {states}", level=logging.DEBUG)
     t, now = _tally, time.time()
     t["since"] = t["since"] or now
     t["runs"] += 1
@@ -2097,7 +2099,7 @@ def background_work(retry=60.0, started=None):
     HOLDS.ready()  # the backtest's holds read in the background before Live asks
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
-    # Runs the validated setups on the live candles every five minutes and keeps the Found list's live rows.
+    # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
         global DETECTOR, NOTIFIER
         NOTIFIER = notify.Notifier(REVIEWS_DIR)
@@ -2697,7 +2699,7 @@ def propose_verdict(body):
         }
     )
     pic = picture_of(trade["id"])
-    f = finding_of_trade(trade["id"])
+    f = backtest_trade_of_review(trade["id"])
     system = None
     if f:  # a system trade's verdict asks its cause and its lesson
         r = (f.get("result") or {}).get("R")
@@ -2735,7 +2737,7 @@ def pending_reviews():
     }
     out, seen = [], set()
     for f in sorted(
-        reviews_store.findings(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
+        reviews_store.backtest_trades(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
     ):
         t = trades.get(f.get("tradeId"))
         r = (f.get("result") or {}).get("R")
@@ -2773,7 +2775,7 @@ TALK_TURNS = 5  # the trader's messages at most; the last is the page's Finish l
 FINISH_LINE = "Finish the talk now. No more questions: for anything still open, take your best assumption, list everything settled, and say you are done."
 
 
-def claude_talk(trade_id, finding):
+def claude_talk(trade_id, backtest_trade):
     """The talk as the trader has it, both sides by Claude: the trader's side from the facts (reviews_claude.trader_turn_prompt),
     the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
     line = (
@@ -2789,7 +2791,7 @@ def claude_talk(trade_id, finding):
         if last and last.get("done"):
             break
         said = ask_claude(
-            reviews_claude.trader_turn_prompt(trade, finding, dialog, line),
+            reviews_claude.trader_turn_prompt(trade, backtest_trade, dialog, line),
             effort="low",
         ).strip()
         words = reviews_claude.plain_text(said.strip().strip('"').strip())
@@ -2911,7 +2913,7 @@ def claude_review(trade_id):
     """One forward loss reviewed by Claude as the trader reviews: Go (ready, locked), the talk, the fill, the lesson checked
     on the minutes, submitted and marked as Claude's; the same review copied to the variants that raised the same position."""
     trade = reviews_call(reviews_store.get, trade_id)
-    f = finding_of_trade(trade_id)
+    f = backtest_trade_of_review(trade_id)
     if trade.get("ready") is False:
         trade = reviews_call(reviews_store.update, trade_id, {"ready": True})
     if not trade.get("locked"):
@@ -2930,7 +2932,7 @@ def claude_review(trade_id):
     # the same position raised by the family's other variants: the same review, said as such
     if f:
         k = position_key(f)
-        for g in reviews_store.findings(REVIEWS_DIR):
+        for g in reviews_store.backtest_trades(REVIEWS_DIR):
             tid = g.get("tradeId")
             if (
                 not tid
@@ -2970,11 +2972,11 @@ def claude_review(trade_id):
 
 def reset_claude_reviews():
     """The trader: "manually delete all the review trades and review again": every review copy Claude made or that went
-    to Reviews by itself is purged, its finding is new again (not kept out), so the next detector run takes the losses back to
+    to Reviews by itself is purged, its backtest trade is new again (not kept out), so the next detector run takes the losses back to
     Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
     trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
     gone, reset = 0, 0
-    for f in reviews_store.findings(REVIEWS_DIR):
+    for f in reviews_store.backtest_trades(REVIEWS_DIR):
         tid = f.get("tradeId")
         t = trades.get(tid) if tid else None
         if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
@@ -2989,7 +2991,7 @@ def reset_claude_reviews():
             reviews_call(reviews_store.delete, tid)
         reviews_call(reviews_store.purge, tid)
         gone += 1
-        reviews_store._set_finding(  # noqa: SLF001 - the store's own setter
+        reviews_store._set_backtest_trade(  # noqa: SLF001 - the store's own setter
             REVIEWS_DIR,
             f["id"],
             lambda x: dict(
@@ -3015,9 +3017,9 @@ def reviewer_status():
     return dict(REVIEWER.status(), on=True, waiting=len(waiting))
 
 
-def finding_of_trade(trade_id):
+def backtest_trade_of_review(trade_id):
     """The system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
-    for f in reviews_store.findings(REVIEWS_DIR):
+    for f in reviews_store.backtest_trades(REVIEWS_DIR):
         if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
@@ -3545,7 +3547,7 @@ class AppHandler(BaseHTTPRequestHandler):
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
                 f"families:{fbt}",
-                lambda: edge_stats.families(forward_findings(), setups, fb),
+                lambda: edge_stats.families(trades_for_records(), setups, fb),
             )
             self._json(
                 200,
@@ -3555,14 +3557,14 @@ class AppHandler(BaseHTTPRequestHandler):
                     "setups": memo(
                         f"setups-ranked:{fbt}",
                         lambda: edge_stats.setups_ranked(
-                            forward_findings(), setups, fams, own=bool(fb)
+                            trades_for_records(), setups, fams, own=bool(fb)
                         ),
                     ),
                 },
             )
         elif (
             parsed.path == "/api/reviews/setups"
-        ):  # every setup's record, Found and the trader's
+        ):  # every setup's record, Backtest and the trader's
             self._json(200, {"setups": reviews_call(lambda _d: setup_records())})
         elif parsed.path == "/api/reviews/similar":
             q = urllib.parse.parse_qs(parsed.query)
@@ -3609,19 +3611,23 @@ class AppHandler(BaseHTTPRequestHandler):
             parsed.path == "/api/backtest/trades/check"
         ):  # a system trade read again on the 1m candles
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
-            self._json(200, check_finding(fid))
+            self._json(200, check_backtest_trade(fid))
         elif (
             parsed.path == "/api/backtest/trades/one"
         ):  # one trade's whole record (a lean list's row, when it is opened)
             fid = (urllib.parse.parse_qs(parsed.query).get("id") or [""])[0]
             got = next(
-                (f for f in reviews_call(reviews_store.findings) if f.get("id") == fid),
+                (
+                    f
+                    for f in reviews_call(reviews_store.backtest_trades)
+                    if f.get("id") == fid
+                ),
                 None,
             )
             if got is None:
                 raise HttpError(404, "not_found", "No such trade.")
-            self._json(200, {"finding": got})
-        elif parsed.path == "/api/backtest/trades":  # the Found list
+            self._json(200, {"trade": got})
+        elif parsed.path == "/api/backtest/trades":  # the Backtest list
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
             if live and "brief=1" in (parsed.query or ""):
                 notify.page_seen()  # a page is open, it rings itself (alerts.js), the server stays quiet
@@ -3633,12 +3639,12 @@ class AppHandler(BaseHTTPRequestHandler):
             ] == "1":  # the archived forward trades too, each marked (the Reviews page)
                 items = [
                     dict(f, archived=True) if archived(f) else f
-                    for f in reviews_call(reviews_store.findings)
+                    for f in reviews_call(reviews_store.backtest_trades)
                 ]
             else:
-                items = visible_findings()
+                items = visible_backtest_trades()
             if live:
-                # the detector's findings only (the page polls them every 30 seconds)
+                # the detector's trades only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
             # the account: every live trade's mark and the account's state (Live's panel and its path)
             bk = book_of(items)
@@ -3697,7 +3703,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200,
                 {
-                    "findings": items,
+                    "trades": items,
                     "status": live_status(),
                     "book": dict(
                         bk["state"],
@@ -3828,21 +3834,23 @@ class AppHandler(BaseHTTPRequestHandler):
         ):  # the backtest's trades in one go, or the detector's run
             # four years of trades (about 16 MB), sent from this computer
             body = self.read_json_body(64 * 1024 * 1024) or {}
-            items = body.get("findings")
+            items = body.get("trades")
             if (body.get("source") or "backtest") == "live" and isinstance(items, list):
                 items = live_keep(items)
             self._json(
                 200,
                 reviews_call(
-                    reviews_store.import_findings,
+                    reviews_store.import_backtest_trades,
                     items,
                     body.get("source") or "backtest",
                 ),
             )
         elif parsed.path == "/api/backtest/trades/take":
             body = self.read_json_body() or {}
-            finding, trade = reviews_call(reviews_store.take_finding, body.get("id"))
-            self._json(200, {"finding": finding, "trade": trade})
+            backtest_trade, trade = reviews_call(
+                reviews_store.take_backtest_trade, body.get("id")
+            )
+            self._json(200, {"trade": backtest_trade, "review": trade})
         elif (
             parsed.path == "/api/reviews/reviewer/reset"
         ):  # the reviews deleted and done again
@@ -3853,15 +3861,21 @@ class AppHandler(BaseHTTPRequestHandler):
             body = self.read_json_body() or {}
             self._json(
                 200,
-                {"finding": reviews_call(reviews_store.untake_finding, body.get("id"))},
+                {
+                    "trade": reviews_call(
+                        reviews_store.untake_backtest_trade, body.get("id")
+                    )
+                },
             )
         elif parsed.path == "/api/backtest/trades/dismiss":
             body = self.read_json_body() or {}
             self._json(
                 200,
                 {
-                    "finding": reviews_call(
-                        reviews_store.dismiss_finding, body.get("id"), body.get("why")
+                    "trade": reviews_call(
+                        reviews_store.dismiss_backtest_trade,
+                        body.get("id"),
+                        body.get("why"),
                     )
                 },
             )
@@ -3869,7 +3883,11 @@ class AppHandler(BaseHTTPRequestHandler):
             body = self.read_json_body() or {}
             self._json(
                 200,
-                {"finding": reviews_call(reviews_store.reopen_finding, body.get("id"))},
+                {
+                    "trade": reviews_call(
+                        reviews_store.reopen_backtest_trade, body.get("id")
+                    )
+                },
             )
         elif parsed.path == "/api/reviews/flags/check":
             self._json(200, check_flag(self.read_json_body()))

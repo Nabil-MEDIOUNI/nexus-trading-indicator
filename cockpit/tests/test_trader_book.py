@@ -263,7 +263,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
                 touchAt=now - 10 * M,
             ),
         ]
-        path = os.path.join(server.REVIEWS_DIR, "findings.json")
+        path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(rows, f)
         sdir = os.path.dirname(server.SETUPS_FILE)
@@ -291,7 +291,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             server._brief["at"] = 0
             server.account_brief()
             server.day_log()
-            server.watch_items(server.visible_findings())  # Live's Closes today
+            server.watch_items(server.visible_backtest_trades())  # Live's Closes today
             self.assertEqual(digest(), before)
         finally:
             os.remove(path)
@@ -312,9 +312,7 @@ class PauseAndStartFresh(unittest.TestCase):
         d = live_detect.Detector(
             server.COCKPIT_DIR,
             server.REVIEWS_DIR,
-            run=lambda since=None: (
-                calls.append("run") or {"findings": [], "errors": []}
-            ),
+            run=lambda since=None: calls.append("run") or {"trades": [], "errors": []},
             settle=lambda: calls.append("settle"),
             tick=0.01,
             clock=lambda: t[0],
@@ -368,7 +366,9 @@ class PauseAndStartFresh(unittest.TestCase):
             },
         ]
         with open(
-            os.path.join(server.REVIEWS_DIR, "findings.json"), "w", encoding="utf-8"
+            os.path.join(server.REVIEWS_DIR, "backtest-trades.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump(rows, f)
         with open(
@@ -386,7 +386,7 @@ class PauseAndStartFresh(unittest.TestCase):
         got = server.start_fresh({"confirm": "start fresh"})
         self.assertEqual((got["forward"], got["reviews"]), (1, 1))
         self.assertEqual(
-            [x["id"] for x in server.reviews_store.findings(server.REVIEWS_DIR)],
+            [x["id"] for x in server.reviews_store.backtest_trades(server.REVIEWS_DIR)],
             ["found|ALGO|1|1"],
         )
         with open(
@@ -396,7 +396,7 @@ class PauseAndStartFresh(unittest.TestCase):
         self.assertFalse(
             os.path.exists(os.path.join(server.REVIEWS_DIR, "live-moments.jsonl"))
         )
-        for name in ("findings.json", "trades.json", "live-moments.jsonl"):
+        for name in ("backtest-trades.json", "trades.json", "live-moments.jsonl"):
             self.assertTrue(os.path.exists(os.path.join(got["backup"], name)), name)
         self.assertEqual(server.load_settings()["account"]["startAt"], got["startAt"])
 

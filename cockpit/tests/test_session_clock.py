@@ -116,8 +116,11 @@ class TheTimeZoneDatabase(unittest.TestCase):
         at = utc(2026, 7, 15, 7, 35)  # 09:35 Berlin, summer time
         trade = {"coin": "BTC", "side": 1, "tf": "5m", "entry": 1, "stop": 0.9}
         trade.update(target=1.2, entryTime=at)
-        finding = {"setup": "A", "facts": [{"t": at - 10 * MIN, "text": "a fact"}]}
-        p = reviews_claude.trader_turn_prompt(trade, finding, [], [])
+        backtest_trade = {
+            "setup": "A",
+            "facts": [{"t": at - 10 * MIN, "text": "a fact"}],
+        }
+        p = reviews_claude.trader_turn_prompt(trade, backtest_trade, [], [])
         self.assertIn("the order at 09:35 Berlin", p)
         self.assertIn("  09:25  a fact", p)
         self.assertNotIn("07:35", p)

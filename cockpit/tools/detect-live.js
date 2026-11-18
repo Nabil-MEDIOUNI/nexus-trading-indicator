@@ -4,13 +4,13 @@
 //
 // A setup in setups.json names the module that reads it:
 //   { "key": "s1", "name": "The setup's name", "module": "cockpit/setups/<setup>/live.js", "n": 120, "win": 0.58 }
-//   module   a path from the repo's root. It exports scan({ coin, candles, now, since, setup }) -> [finding] where a finding is
+//   module   a path from the repo's root. It exports scan({ coin, candles, now, since, setup }) -> [trade] where a trade is
 //            { key, side, orderAt, entry, stop, target, facts, live: { state, since }, result, tf, kz, touchAt, plan, endsAt }
 //            and live.state is "near", "forming", "entry", "active", "closed" or "expired". The same module runs the setup's
 //            backtest, so the backtest, the forward test and Live give the same trades (tools/live-vs-backtest.js checks it)
 //   n, win   what the setup did in its backtest, for the label of a trade that fires while another one of the coin is open
 // With no setup in the file the detector is idle and reads nothing.
-//   node cockpit/tools/detect-live.js [--coins BTC,ETH] [--now <ms>] [--since <ms>]   prints { at, findings, errors }
+//   node cockpit/tools/detect-live.js [--coins BTC,ETH] [--now <ms>] [--since <ms>]   prints { at, trades, errors }
 "use strict";
 const path = require("path"), fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
@@ -43,19 +43,19 @@ function candlesOf(db, coin, now) {
   };
 }
 
-// a finding of the live list
-function finding(coin, setup, f) {
+// a trade of the live list
+function liveTrade(coin, setup, f) {
   return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, f, { id: `live|${coin}|${setup.key}|${f.key}` });
 }
 
-// every finding of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open
+// every trade of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open
 function scan(coin, c, now, from, setups = setupsOf()) {
   const out = [];
   // two days back, or back to the last run when the computer slept longer (14 days at most: the candles reach 50)
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
   for (const { setup, mod } of setups) {
     if (!mod || typeof mod.scan !== "function") continue;
-    for (const f of mod.scan({ coin, candles: c, now, since, setup }) || []) if (f && f.key != null) out.push(finding(coin, setup, f));
+    for (const f of mod.scan({ coin, candles: c, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
   }
   const stats = Object.fromEntries(setups.map(({ setup }) => [setup.name || setup.key, setup]));
   // another trade of this coin is open when a row fires: a label, never a gate
@@ -78,15 +78,15 @@ const idle = (setups = setupsOf()) => !setups.length;
 
 function run(opts = {}) {
   const setups = opts.setups || setupsOf(), now = opts.now || Date.now();
-  if (idle(setups)) return { at: now, findings: [], errors: [], idle: "no setup to run" };
-  const errors = setups.filter((s) => s.error).map((s) => s.error), findings = [];
+  if (idle(setups)) return { at: now, trades: [], errors: [], idle: "no setup to run" };
+  const errors = setups.filter((s) => s.error).map((s) => s.error), trades = [];
   const db = new DatabaseSync(T.HISTORY, { readOnly: true });
   try {
     for (const coin of opts.coins || T.COINS) {
-      try { findings.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
+      try { trades.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }
   } finally { db.close(); }
-  return { at: now, findings, errors };
+  return { at: now, trades, errors };
 }
 
 if (require.main === module) {

@@ -24,8 +24,8 @@ const BACK = [0, 1].map((i) => ({ id: `found|ALGO|${AT - (i + 2) * 86400000}|bt$
 
 async function seed(page) {
   const post = (body) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
-  expect(await post({ findings: Object.values(SEED), source: "live" })).toBe(200);
-  expect(await post({ findings: BACK, source: "backtest" })).toBe(200);
+  expect(await post({ trades: Object.values(SEED), source: "live" })).toBe(200);
+  expect(await post({ trades: BACK, source: "backtest" })).toBe(200);
 }
 async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); }
 const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
@@ -76,10 +76,10 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayTable tr.grp").first().locator(".grp-toggle > *").nth(1)).toHaveClass(/day-rank/);
     await page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`).click();
     await expect.poll(() => path(page)).toBe("/live/trade/" + SEED.open.id);
-    await expect(page.locator(`#reviewItems button[data-found-id="${SEED.open.id}"]`)).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(`#reviewItems button[data-backtest-id="${SEED.open.id}"]`)).toHaveAttribute("aria-current", "true");
     await expect(current(page)).toHaveText("Live");
     await expect.poll(() => page.evaluate(() => ChartView.view.coin)).toBe("ALGO");
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(2); // the live list: the open trades beside the chart
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(2); // the live list: the open trades beside the chart
     await expect(page.locator("#reviewItems .review-stage-row .d")).toHaveText(["In trade", "Setting up"]); // in two sections, In trade first
     await expect(page.locator(".review-sidelinks")).toBeHidden(); // no System fixes on Live
     // the keyboard opens a row too
@@ -102,24 +102,24 @@ test.describe("the desk", () => {
     await home(page); await seed(page); await home(page);
     await page.locator("#railForward").click();
     await expect(current(page)).toHaveText("Forward");
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(1); // the twin folds into its trade
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(1); // the twin folds into its trade
     // the trader: "I cannot have an empty chart. Just don't show a chart at all": nothing picked, no chart
     await expect(page.locator(".review")).toHaveClass(/review-nochart/);
     await expect(page.locator(".review-chart")).toBeHidden();
-    await page.locator("#reviewItems button[data-found-id]").first().click();
+    await page.locator("#reviewItems button[data-backtest-id]").first().click();
     await expect(page.locator(".review")).not.toHaveClass(/review-nochart/);
     await expect.poll(() => path(page)).toMatch(/^\/forward\/trade\/live\|ALGO\|[cd]\|3\|-1$/);
     await expect(page.locator("#reviewCount")).toHaveText("1 trade");
     await expect(page.locator("#reviewDetail")).not.toContainText("Not my setup");
-    await expect(page.locator("#reviewFoundNot")).toHaveCount(0);
+    await expect(page.locator("#reviewBacktestNot")).toHaveCount(0);
     await expect(page.locator(".review-sidelinks")).toBeHidden();
     // Add to review keeps the trade in its list, a link goes to its review
     const here = await path(page);
-    await page.locator("#reviewFoundTake").click();
-    await expect(page.locator("#reviewFoundOpen")).toHaveText("In review");
+    await page.locator("#reviewBacktestTake").click();
+    await expect(page.locator("#reviewBacktestOpen")).toHaveText("In review");
     expect(await path(page)).toBe(here);
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(1);
-    await page.locator("#reviewFoundOpen").click();
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(1);
+    await page.locator("#reviewBacktestOpen").click();
     await expect.poll(() => path(page)).toMatch(/^\/trade\/mine\|/);
     await expect(current(page)).toHaveText("Reviews");
     await expect(page.locator("#reviewsTab")).not.toContainText("In the Journal");
@@ -129,22 +129,22 @@ test.describe("the desk", () => {
     await home(page); await seed(page); await home(page);
     await page.locator("#railBacktest").click();
     await expect(current(page)).toHaveText("Backtest");
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(2);
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(2);
     await expect(page.locator(".review")).toHaveClass(/review-nochart/);
-    await page.locator("#reviewItems button[data-found-id]").first().click();
+    await page.locator("#reviewItems button[data-backtest-id]").first().click();
     await expect.poll(() => path(page)).toMatch(/^\/backtest\/trade\/found\|ALGO\|/);
     const first = await path(page);
-    await page.locator(`#reviewItems button[data-found-id="${BACK[1].id}"]`).click();
+    await page.locator(`#reviewItems button[data-backtest-id="${BACK[1].id}"]`).click();
     await expect.poll(() => path(page)).toBe("/backtest/trade/" + BACK[1].id);
     await page.goBack();
     await expect.poll(() => path(page)).toBe(first);
     // its filters are its own: the forward list does not inherit them
     await page.locator(".review-more summary").click();
     await page.selectOption("#reviewResult", "lost");
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(1);
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await page.locator("#railForward").click();
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(1);
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(1);
     await expect(page.locator("#reviewResult")).toHaveValue("");
     await page.locator("#railBacktest").click();
     await expect(page.locator("#reviewResult")).toHaveValue("lost");
@@ -332,7 +332,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const running = { ...SEED.open, id: "live|ALGO|r|7|-1", setup: "London: Asia high reversal, 5m entry", side: -1 };
-    expect(await post({ findings: [running], source: "live" })).toBe(200);
+    expect(await post({ trades: [running], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(running.id)}?asof=${ASOF}`);
     await page.waitForFunction((id) => ChartView.review && ChartView.review.t.id === id && ChartView.chart.state.ready, running.id);
     const now = await page.evaluate(() => Date.now()), m = await page.evaluate(() => ChartView.chart.moment());
@@ -360,7 +360,7 @@ test.describe("the desk", () => {
     const day = 86400000, base = Date.UTC(2026, 2, 2, 12); // 2 March 2026, midday Berlin
     const rows = [];
     for (let k = 0; k < 230; k++) rows.push({ id: `found|ALGO|${base - k * day}|1|d${k}`, coin: "ALGO", tf: "5m", side: 1, kz: "London", setup: "London: Asia high or low break, 5m entry", orderAt: base - k * day, touchAt: base - k * day, entry: 0.095, stop: 0.094, target: 0.0965, facts: [], result: { exit: "target", R: 1.5, at: base - k * day + 3600000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: rows, source: "backtest" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: rows, source: "backtest" })).toBe(200);
     await page.goto(`/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewCount")).toHaveText("230 trades");
     await expect(page.locator(".review-pager span")).toHaveText("Page 1 of 3");
@@ -485,7 +485,7 @@ test.describe("the desk", () => {
     expect(await set({ riskPct: 0.5, account: { startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
     const first = live({ id: `live|ALGO|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
     const busy = live({ id: `live|ALGO|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
     await home(page);
     // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
     // text"): the account in tiles, the book's one trade as a row of the table's look, with what to do in its header
@@ -563,12 +563,12 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page);
     const many = Array.from({ length: 40 }, (_, i) => { const o = AT - (i + 1) * 3 * 3600000; return live({ id: `live|ALGO|F${i}|${o}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: o, touchAt: o - 35 * 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "target", R: 1.5, at: o + 3600000 }, live: { state: "closed", since: o } }); });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: many, source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: many, source: "live" })).toBe(200);
     const last = many[many.length - 1];
     await page.goto(`/forward/trade/${encodeURIComponent(last.id)}?asof=${ASOF}`);
-    const item = page.locator(`#reviewItems button[data-found-id="${last.id}"]`);
+    const item = page.locator(`#reviewItems button[data-backtest-id="${last.id}"]`);
     await expect(item).toHaveAttribute("aria-current", "true");
-    const inView = () => page.evaluate((id) => { const b = document.querySelector(`#reviewItems button[data-found-id="${CSS.escape(id)}"]`), l = document.getElementById("reviewItems").getBoundingClientRect(), r = b.getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom; }, last.id);
+    const inView = () => page.evaluate((id) => { const b = document.querySelector(`#reviewItems button[data-backtest-id="${CSS.escape(id)}"]`), l = document.getElementById("reviewItems").getBoundingClientRect(), r = b.getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom; }, last.id);
     await expect.poll(inView).toBe(true);
     await page.waitForTimeout(1500); // the families and the forward records load in after: the item stays in view
     expect(await inView()).toBe(true);
@@ -587,14 +587,14 @@ test.describe("the desk", () => {
     await home(page);
     const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
     const a = { ...base, id: `live|SOL|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|L57|${take + 900000}|1`, orderAt: take + 900000 };
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [a, b], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [a, b], source: "live" })).toBe(200);
     await page.goto(`/forward?asof=${ASOF}`);
-    await expect(page.locator(`#reviewItems [data-found-id="${a.id}"]`)).toHaveCount(1);
-    await expect(page.locator(`#reviewItems [data-found-id="${b.id}"]`)).toHaveCount(1);
+    await expect(page.locator(`#reviewItems [data-backtest-id="${a.id}"]`)).toHaveCount(1);
+    await expect(page.locator(`#reviewItems [data-backtest-id="${b.id}"]`)).toHaveCount(1);
     await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewDetail .review-note").filter({ hasText: "Not counted" })).toHaveCount(0);
     // neither gives way to the other, and both are in the records (the account's own counting: test_cycle.py)
-    const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(), t = (await (await fetch("/api/reports/trades")).json()).trades; return { book: j.findings.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
+    const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(), t = (await (await fetch("/api/reports/trades")).json()).trades; return { book: j.trades.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
     expect(got).toEqual({ book: [true, true], stats: 2 });
   });
 
@@ -602,12 +602,12 @@ test.describe("the desk", () => {
     // the trader: "I don't want to keep stuff that is coming from the past ... It doesn't have to be here"
     await home(page); await seed(page);
     const left = { ...SEED.won, id: "live|ALGO|z|8|-1", setup: "NY PM: NY AM high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, source: "live", archived: true };
-    await page.route(/\/api\/backtest\/trades\?archived=1/, async (r) => { const res = await r.fetch(), j = await res.json(); j.findings.push(left); await r.fulfill({ json: j }); });
+    await page.route(/\/api\/backtest\/trades\?archived=1/, async (r) => { const res = await r.fetch(), j = await res.json(); j.trades.push(left); await r.fulfill({ json: j }); });
     await page.goto(`/forward?asof=${ASOF}`);
-    await expect(page.locator("#reviewItems [data-found-id]").first()).toBeVisible();
+    await expect(page.locator("#reviewItems [data-backtest-id]").first()).toBeVisible();
     await expect(page.locator("#reviewLeftBtn")).toHaveCount(0);
     await expect(page.locator('#reviewItems [data-live="left"]')).toHaveCount(0);
-    await expect(page.locator(`#reviewItems [data-found-id="${left.id}"]`)).toHaveCount(0);
+    await expect(page.locator(`#reviewItems [data-backtest-id="${left.id}"]`)).toHaveCount(0);
   });
 
   test("a forming trade's page says the close it waits for, opens no fold, and draws one entry line", async ({ page }) => {
@@ -615,7 +615,7 @@ test.describe("the desk", () => {
     // how the forming to entry works": the close is not the entry by itself
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: the 15m close above 0.0975 is the entry" }] };
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), f], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
     // the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
     const ticket = page.locator(".review-ticket");
@@ -629,7 +629,7 @@ test.describe("the desk", () => {
     // the trader: "the chart is broken for the forming ... entry 5 minutes, entry 15 minutes, it's two lines"
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|8|1", plan: { level: 0.0962, need5: 0.0968, need15: 0.0975 } };
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), f], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), f], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
     await page.waitForFunction((id) => ChartView.review && ChartView.review.t.id === id && ChartView.chart.state.ready, f.id);
     await expect(page.locator(".review-ticket-h")).toHaveText("Buy on a 5m close above 0.09680");
@@ -733,7 +733,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     // a backtest trade on the forward test's own days (the backtest rebuilt to today holds them)
     const late = { ...BACK[0], id: `found|ALGO|${AT - 3600000}|bt9`, orderAt: AT - 3600000, touchAt: AT - 3600000, result: { exit: "target", R: 1.5, at: AT - 1800000 } };
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...BACK, late], source: "backtest" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...BACK, late], source: "backtest" })).toBe(200);
     const all = await page.evaluate(() => fetch("/api/reports/trades").then((r) => r.json()).then((j) => j.trades));
     const fw = all.filter((t) => t.source === "forward"), from = Math.min(...fw.map((t) => t.entryTime));
     const want = fw.length + all.filter((t) => t.source === "backtest" && t.entryTime < from).length;
@@ -857,7 +857,7 @@ test.describe("the desk", () => {
   test("the sidebar's top: the search with its icon, the dates and the Filters on one row, a day row with its won, lost and R", async ({ page }) => {
     await home(page);
     const at = AT - 3 * 86400000, mk = (k, R) => ({ id: `live|ALGO|w${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "Out1", setup: `${FAM}, 5m entry`, orderAt: at + k * 3600000, touchAt: at + k * 3600000 - 300000, entry: 0.097 + k / 1000, stop: 0.098 + k / 1000, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at + k * 3600000 + 600000 }, live: { state: "closed", since: at } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [mk(1, 1.5), mk(2, 1.5), mk(3, -1)], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [mk(1, 1.5), mk(2, 1.5), mk(3, -1)], source: "live" })).toBe(200);
     await page.goto(`/forward?asof=${ASOF}`);
     const day = page.locator(".review-day-row").first();
     await expect(day.locator(".w")).toHaveText("2 won");
@@ -958,9 +958,9 @@ test.describe("the desk", () => {
     // aligned with the text"
     await home(page); await seed(page);
     await page.goto(`/forward?asof=${ASOF}`);
-    await page.waitForSelector("#reviewItems button[data-found-id]");
-    await page.locator("#reviewItems button[data-found-id]").first().click();
-    await page.locator("#reviewFoundTake").click(); // one row in review: its mark
+    await page.waitForSelector("#reviewItems button[data-backtest-id]");
+    await page.locator("#reviewItems button[data-backtest-id]").first().click();
+    await page.locator("#reviewBacktestTake").click(); // one row in review: its mark
     await expect(page.locator("#reviewItems .review-inrev-dot").first()).toBeVisible();
     const mid = (sel) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     const row = page.locator("#reviewItems li:has(.review-inrev-dot)").first();
@@ -984,9 +984,9 @@ test.describe("the desk", () => {
     const lostToday = live({ id: "live|ALGO|lt|4|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 4000000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "stop", R: -1, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
     const wonToday = live({ id: "live|ALGO|wt|4|-1", setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, touchAt: AT - 7500000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 5400000 }, live: { state: "closed", since: AT - 7200000 } });
     const sameTake = live({ id: "live|ALGO|st|5|-1", setup: "London: Asia high or low break, 15m entry, stop past the sweep, 1.5R", orderAt: AT - 7200000, touchAt: AT - 7500000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 5400000 }, live: { state: "closed", since: AT - 7200000 } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), lostToday, wonToday, sameTake], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), lostToday, wonToday, sameTake], source: "live" })).toBe(200);
     // what Forward counts: today's entries that closed, every one
-    const want = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); const c = j.findings.filter((f) => ids.includes(f.id) && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(f.orderAt)) === today); return { n: c.length, won: c.filter((f) => f.result.R > 0).length, lost: c.filter((f) => f.result.R < 0).length, folded: j.findings.filter((f) => ids.includes(f.id) && f.folded).length }; }, [lostToday.id, wonToday.id, sameTake.id, SEED.won.id]);
+    const want = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); const c = j.trades.filter((f) => ids.includes(f.id) && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(f.orderAt)) === today); return { n: c.length, won: c.filter((f) => f.result.R > 0).length, lost: c.filter((f) => f.result.R < 0).length, folded: j.trades.filter((f) => ids.includes(f.id) && f.folded).length }; }, [lostToday.id, wonToday.id, sameTake.id, SEED.won.id]);
     await home(page);
     const foot = page.locator("#dayFoot");
     await expect(foot).toContainText(`Forward test today ${want.n} closed`);
@@ -1006,7 +1006,7 @@ test.describe("the desk", () => {
     const london = mk("live|BTC|ld|2|-1", { coin: "BTC", kz: "London", orderAt: B(19, 8, 30), touchAt: B(19, 8, 15), result: { exit: "stop", R: -1, at: B(19, 9, 0) }, live: { state: "closed", since: B(19, 8, 30) } });
     const sameTake = mk("live|BTC|ld2|3|-1", { coin: "BTC", kz: "London", setup: "London: Asia high or low break, 15m entry, stop past the sweep, 1.5R", orderAt: B(19, 8, 30), touchAt: B(19, 8, 15), result: { exit: "target", R: 1.5, at: B(19, 9, 30) }, live: { state: "closed", since: B(19, 8, 30) } });
     const before = live({ id: "live|ADA|bf|4|-1", coin: "ADA", kz: "London", setup: `${FAM} (forming)`, orderAt: B(18, 20, 0), touchAt: B(18, 20, 0), entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962 }, live: { state: "forming", since: B(19, 8, 0) } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), afterMidnight, london, sameTake, before], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), afterMidnight, london, sameTake, before], source: "live" })).toBe(200);
     await home(page);
     await expect(page.locator("#dayFoot")).toContainText("Forward test today");
     const read = () => page.evaluate(() => {
@@ -1035,7 +1035,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const T = ASOF - 1800000; // inside London's window today
     const near = live({ id: "live|ALGO|near|9|1|London: Asia high or low break", setup: "London: Asia high or low break (near)", side: 1, kz: "London", orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan: { level: 0.0975 }, facts: [{ t: T, text: "Price is 0.12 percent from the high (0.0975), not taken yet" }], live: { state: "near", since: T } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), near], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), near], source: "live" })).toBe(200);
     await home(page);
     const row = page.locator(`#dayTable tr[data-id="${near.id}"]`);
     await expect(row).toBeVisible();
@@ -1062,7 +1062,7 @@ test.describe("the desk", () => {
     const T = AT + 2700000;
     const a = live({ id: "live|ALGO|t1|9|-1", setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, live: { state: "forming", since: T } });
     const b = live({ id: "live|ALGO|t2|9|1", side: 1, setup: "London: Asia high or low break (forming)", orderAt: T, touchAt: T, entry: null, stop: null, target: null, live: { state: "forming", since: T } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), a, b], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), a, b], source: "live" })).toBe(200);
     await home(page);
     await expect(page.locator("#dayTable tr[data-id]").first()).toBeVisible();
     const ids = await page.locator("#dayTable tr[data-id]").evaluateAll((r) => r.map((x) => x.dataset.id));
@@ -1087,7 +1087,7 @@ test.describe("the desk", () => {
     const T = AT + 2700000;
     const a = live({ id: "live|ALGO|t1|9|-1", setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, live: { state: "forming", since: T } });
     const b = live({ id: "live|ALGO|t2|9|1", side: 1, setup: "London: Asia high or low break (forming)", orderAt: T, touchAt: T, entry: null, stop: null, target: null, live: { state: "forming", since: T } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), a, b], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), a, b], source: "live" })).toBe(200);
     await home(page);
     await expect(page.locator("#dayTable tr[data-id]").first()).toBeVisible();
     const ids = await page.locator("#dayTable tr[data-id]").evaluateAll((r) => r.map((x) => x.dataset.id));
@@ -1095,7 +1095,7 @@ test.describe("the desk", () => {
     await page.goto(`/live/trade/${encodeURIComponent(folded.id)}?asof=${ASOF}`);
     const cur = page.locator('#reviewItems button[aria-current="true"]');
     await expect(cur).toHaveCount(1);
-    await expect(cur).toHaveAttribute("data-found-id", shown.id);
+    await expect(cur).toHaveAttribute("data-backtest-id", shown.id);
     await expect(cur).toBeInViewport();
   });
 
@@ -1136,7 +1136,7 @@ test.describe("the desk", () => {
     // elements with the hover and click behaviours ... in the full application"
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page); await seed(page);
-    const SEL = 'button:not([disabled]):not(.info-i), a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, select:not([disabled]), input[type="checkbox"]:not([disabled]), input[type="radio"]:not([disabled]), label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), tr[data-href], tr[data-id], [data-found-id]';
+    const SEL = 'button:not([disabled]):not(.info-i), a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, select:not([disabled]), input[type="checkbox"]:not([disabled]), input[type="radio"]:not([disabled]), label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), tr[data-href], tr[data-id], [data-backtest-id]';
     const bad = [];
     for (const p of ["/", "/forward", "/backtest", "/backtest/setups", "/reviews", "/chart", "/stats", "/accounts", "/settings", "/improve"]) {
       await page.goto(`${p}?asof=${ASOF}`); await page.waitForTimeout(900);
@@ -1155,7 +1155,7 @@ test.describe("the desk", () => {
     const T = ASOF - 40 * 60000, why = "The 5m turn down closed at 13:10 Berlin, but the conditions of this setup did not hold: no trade.";
     const gone = (id, at) => live({ id, setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962 }, live: { state: "expired", since: T, expiredAt: at, why } });
     const fresh = gone("live|ALGO|e1|9|-1", ASOF - 10 * 60000), old = gone("live|ALGO|e2|10|-1", ASOF - 50 * 60000);
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), fresh, old], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), fresh, old], source: "live" })).toBe(200);
     await home(page);
     const sec = page.locator('#dayTable tr.sec[data-sec="ended"]');
     await expect(sec).toContainText("Ended without a trade");
@@ -1174,7 +1174,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const T = AT + 1800000;
     const on = live({ id: "live|ALGO|al|9|-1", setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962 }, live: { state: "forming", since: T } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), on], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), on], source: "live" })).toBe(200);
     await home(page);
     const left = await page.evaluate(async (id) => {
       NexusAlerts.pushInbox("forming", "ALGO short: setting up", "/live/trade/" + encodeURIComponent(id), "still setting up");
@@ -1193,7 +1193,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const T = AT + 1800000, S5 = AT + 900000;
     const plan = live({ id: "live|ALGO|px|9|-1", setup: `${FAM} (forming)`, orderAt: T, touchAt: T, entry: null, stop: null, target: null, plan: { level: 0.0975, need5: 0.0962, need5At: S5 }, live: { state: "forming", since: T } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), plan], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), plan], source: "live" })).toBe(200);
     await page.evaluate(({ T, S5 }) => {
       const get = CandleClient.get, bar = (t, lo, hi) => ({ time: t, open: lo, high: hi, low: lo, close: hi, volume: 1 });
       // the level 0.0975 reached in the third minute of its candle, by a jump from the second minute's close (0.0977) to the
@@ -1211,12 +1211,12 @@ test.describe("the desk", () => {
     // winning, light red if losing, not aggressive ... many columns are empty, put a small dash"
     await home(page); await seed(page);
     const plan = live({ id: "live|ALGO|p|9|-1", setup: `${FAM} (forming)`, orderAt: AT + 1800000, touchAt: AT + 1800000, entry: null, stop: null, target: null, plan: { level: 0.0975, entry: 0.097, stop: 0.0978, target: 0.0958, need5: 0.0962, need5At: AT + 900000 }, live: { state: "forming", since: AT + 1800000 } }); // a position an older detector sent: the server drops it
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), plan], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), plan], source: "live" })).toBe(200);
     await home(page);
     const row = page.locator(`#dayTable tr[data-id="${plan.id}"]`);
     // the trader: "we cannot have any confusing parts": no guessed entry, stop or target before the turn closes
     await expect(row.locator(".planned")).toHaveCount(0);
-    expect(await page.evaluate((id) => fetch("/api/backtest/trades?live=1&brief=1").then((r) => r.json()).then((j) => j.findings.find((f) => f.id === id).plan), plan.id)).toEqual({ level: 0.0975, need5: 0.0962, need5At: AT + 900000 });
+    expect(await page.evaluate((id) => fetch("/api/backtest/trades?live=1&brief=1").then((r) => r.json()).then((j) => j.trades.find((f) => f.id === id).plan), plan.id)).toEqual({ level: 0.0975, need5: 0.0962, need5At: AT + 900000 });
     await expect(row.locator(".nil").first()).toHaveText("-");
     // the trade in play: short from 0.0968, price at 0.0960 is above water: green; at 0.0975 under: red
     const open = page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`);
@@ -1246,7 +1246,7 @@ test.describe("the desk", () => {
     // the trader: "what the system saw is empty ... everything has to be live without a refresh"
     await home(page); await seed(page); await home(page);
     await page.locator("#railForward").click();
-    await page.locator("#reviewItems button[data-found-id]").first().click();
+    await page.locator("#reviewItems button[data-backtest-id]").first().click();
     await expect(page.locator("#reviewDetail .review-redo-lines li")).toHaveCount(1);
     await page.evaluate(() => NexusAlerts.pollLive()); // the short list every 30 seconds
     await page.waitForTimeout(300);
@@ -1254,10 +1254,10 @@ test.describe("the desk", () => {
     await expect(page.locator("#reviewDetail .review-redo-lines")).toContainText("The window took the London high");
     // the detector closes another trade: it joins Forward on the next poll, no reload
     const more = live({ id: "live|ALGO|n|7|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 3600000, touchAt: AT - 3900000 /* a take of its own */, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: AT - 1800000 }, live: { state: "closed", since: AT - 3600000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), more], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), more], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive());
-    await expect(page.locator(`#reviewItems button[data-found-id="${more.id}"]`)).toHaveCount(1);
-    await page.locator(`#reviewItems button[data-found-id="${more.id}"]`).click();
+    await expect(page.locator(`#reviewItems button[data-backtest-id="${more.id}"]`)).toHaveCount(1);
+    await page.locator(`#reviewItems button[data-backtest-id="${more.id}"]`).click();
     await expect(page.locator("#reviewDetail .review-redo-lines")).toContainText("The window took the London high"); // its full record came
   });
 
@@ -1265,13 +1265,13 @@ test.describe("the desk", () => {
     // the trader: "Losing trades, going directly to review, that should also be removed. I will choose what I review."
     await home(page); await seed(page);
     const lost = live({ id: "live|ALGO|l|8|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "stop", R: -1, at: AT - 3600000 }, live: { state: "closed", since: AT - 7200000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { findings: [...Object.values(SEED), lost], source: "live" })).toMatchObject({ toReview: 0 });
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { trades: [...Object.values(SEED), lost], source: "live" })).toMatchObject({ toReview: 0 });
     await page.goto(`/forward/trade/${encodeURIComponent(lost.id)}?asof=${ASOF}`);
-    await expect(page.locator("#reviewFoundTake")).toHaveText("Add to review");
+    await expect(page.locator("#reviewBacktestTake")).toHaveText("Add to review");
     expect(await page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((d) => d.trades.filter((t) => !t.deletedAt).length))).toBe(0);
-    await page.locator("#reviewFoundTake").click();
-    await expect(page.locator("#reviewFoundOpen")).toHaveText("In review");
-    await page.locator("#reviewFoundOpen").click();
+    await page.locator("#reviewBacktestTake").click();
+    await expect(page.locator("#reviewBacktestOpen")).toHaveText("In review");
+    await page.locator("#reviewBacktestOpen").click();
     await expect.poll(() => path(page)).toMatch(/^\/trade\/mine\|/);
     // the trader, 2026-10-19: "I should not press Go anymore, the position is locked ... and Reviews should show won or lost":
     // the review starts by itself, read and locked, its row with the system trade's result, no unlock
@@ -1322,8 +1322,8 @@ test.describe("the desk", () => {
     const closed = live({ id: "live|SOL|k|9|-1", coin: "SOL", kz: "London", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: ldn + 1800000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "target", R: 1.5, at: ldn + 3600000 }, live: { state: "closed", since: ldn + 1800000 } });
     const ended = live({ id: "live|ALGO|x|10|-1", setup: `${FAM} (forming)`, orderAt: AT, touchAt: AT + 120000, entry: null, stop: null, target: null, live: { state: "forming", since: AT } });
     const post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
-    expect(await post({ findings: [...Object.values(SEED), closed, ended], source: "live" })).toBe(200);
-    expect(await post({ findings: [...Object.values(SEED), closed], source: "live" })).toBe(200); // the detector's next run: it ended without a trade
+    expect(await post({ trades: [...Object.values(SEED), closed, ended], source: "live" })).toBe(200);
+    expect(await post({ trades: [...Object.values(SEED), closed], source: "live" })).toBe(200); // the detector's next run: it ended without a trade
     await home(page);
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c')).toContainText("1 closed");
     await expect(page.locator('#dayKz .kz[aria-label="London"] .c .info-i')).toHaveAttribute("data-tip", "1 won, 0 lost, +1.5R"); // how they did
@@ -1371,23 +1371,23 @@ test.describe("the desk", () => {
     // we need to know where it comes from"
     await home(page); await seed(page); await home(page);
     await page.locator("#railForward").click();
-    const row = page.locator("#reviewItems button[data-found-id]").first();
+    const row = page.locator("#reviewItems button[data-backtest-id]").first();
     await row.click();
     await expect(row.locator(".review-inrev-dot")).toHaveCount(0);
-    await page.locator("#reviewFoundTake").click();
-    await expect(page.locator("#reviewFoundOpen")).toHaveText("In review");
+    await page.locator("#reviewBacktestTake").click();
+    await expect(page.locator("#reviewBacktestOpen")).toHaveText("In review");
     await expect(row.locator(".review-inrev-dot")).toHaveCount(1);
     await page.evaluate(() => NexusAlerts.pollLive()); // the 30 second refresh keeps it (it used to drop the review link)
-    await expect(page.locator("#reviewFoundOpen")).toHaveText("In review");
-    await page.locator("#reviewFoundOpen").click();
+    await expect(page.locator("#reviewBacktestOpen")).toHaveText("In review");
+    await page.locator("#reviewBacktestOpen").click();
     await expect.poll(() => path(page)).toMatch(/^\/trade\/mine\|/);
     await expect(page.locator('#reviewItems button[data-trade][aria-current="true"] .review-origin')).toHaveText("Forward");
     await expect(page.locator("#reviewUntake")).toHaveText("Remove from review");
     await page.locator("#reviewUntake").click();
     await expect.poll(() => page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((d) => d.trades.filter((t) => !t.deletedAt).length))).toBe(0);
     await page.locator("#railForward").click();
-    await expect(page.locator("#reviewItems button[data-found-id]")).toHaveCount(1); // the trade itself stays in Forward
-    await expect(page.locator("#reviewFoundTake")).toHaveText("Add to review");
+    await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(1); // the trade itself stays in Forward
+    await expect(page.locator("#reviewBacktestTake")).toHaveText("Add to review");
   });
 
   test("every line is single: no two borders on top of each other on any page, dialog or scrolled list, at three widths", async ({ page }) => {
@@ -1560,7 +1560,7 @@ test.describe("the desk", () => {
 
   test("Start fresh in Settings: the typed words unlock it, the forward test and the reviews go, the backtest stays, a new account starts", async ({ page }) => {
     await home(page); await seed(page);
-    const counts = () => page.evaluate(() => fetch("/api/backtest/trades?archived=1").then((r) => r.json()).then((j) => ({ live: j.findings.filter((f) => f.source === "live").length, other: j.findings.filter((f) => f.source !== "live").length })));
+    const counts = () => page.evaluate(() => fetch("/api/backtest/trades?archived=1").then((r) => r.json()).then((j) => ({ live: j.trades.filter((f) => f.source === "live").length, other: j.trades.filter((f) => f.source !== "live").length })));
     const before = await counts();
     expect(before.live).toBeGreaterThan(0);
     await page.goto(`/settings/data?asof=${ASOF}`);
@@ -1670,7 +1670,7 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page); await seed(page);
     const old = live({ id: "live|SOL|old|9|-1", coin: "SOL", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT - 2 * 86400000 - 3 * 3600000, touchAt: OPEN_AT - 2 * 86400000 - 4 * 3600000, entry: 0.0968, stop: 0.12, target: 0.05, live: { state: "active", since: OPEN_AT - 2 * 86400000 - 3 * 3600000 } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [...Object.values(SEED), old], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), old], source: "live" })).toBe(200);
     await home(page);
     const cell = (id) => page.locator(`#dayTable tr[data-id="${id}"] .day-since, #dayMine tr[data-id="${id}"] .day-since`).first();
     await expect(cell(old.id).locator("span").first()).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3} \d\d:\d\d$/); // its date and time (en-GB writes Sept)
@@ -1714,7 +1714,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const at = OPEN_AT + 10 * 60000; // a 5m entry ten minutes into a 15m candle
     const t5 = live({ id: "live|ALGO|x5|1|-1", kz: "London", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: at, touchAt: at - 900000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: at } });
-    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { findings: [t5], source: "live" })).toBe(200);
+    expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [t5], source: "live" })).toBe(200);
     await page.goto(`/live/trade/${encodeURIComponent(t5.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready, t5.id);
     await page.locator('#cvTfs [data-tf="15m"]').click();
@@ -1794,8 +1794,8 @@ test.describe("the desk", () => {
     for (const [w, h, cols] of [[1440, 900, 1], [1024, 768, 3], [768, 1024, 2], [390, 844, 1]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.goto(`/backtest?asof=${ASOF}`);
-      await expect(page.locator("#reviewItems button[data-found-id]").first()).toBeVisible();
-      const g = await page.evaluate(() => ({ cols: getComputedStyle(document.getElementById("reviewItems")).gridTemplateColumns.split(" ").filter(Boolean).length, row: document.querySelector("#reviewItems button[data-found-id]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth > innerWidth, day: document.querySelector(".review-day-row").getBoundingClientRect().width, list: document.getElementById("reviewItems").getBoundingClientRect().width }));
+      await expect(page.locator("#reviewItems button[data-backtest-id]").first()).toBeVisible();
+      const g = await page.evaluate(() => ({ cols: getComputedStyle(document.getElementById("reviewItems")).gridTemplateColumns.split(" ").filter(Boolean).length, row: document.querySelector("#reviewItems button[data-backtest-id]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth > innerWidth, day: document.querySelector(".review-day-row").getBoundingClientRect().width, list: document.getElementById("reviewItems").getBoundingClientRect().width }));
       expect(g.wide, `${w}px`).toBe(false);
       if (w < 1280) expect(g.cols, `${w}px`).toBe(cols); // the cards in as many columns as fit
       expect(Math.abs(g.day - g.list), `${w}px: a day row runs across the columns`).toBeLessThanOrEqual(1);
@@ -1836,7 +1836,7 @@ test.describe("the desk", () => {
     // to progress": the share of the backtest's trades of its setup and stop size that ran this long and closed before midnight
     await home(page); await seed(page);
     const first = live({ id: `live|ALGO|C1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: Date.now() - 600000 } }); // the server reads its own clock: filled 10 minutes ago
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { findings: [...Object.values(SEED), first], source: "live" })).toBe(200);
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), first], source: "live" })).toBe(200);
     // the server reads the backtest's holds in the background (a request never waits on them): the page asks until they are read
     await expect.poll(async () => { await home(page); await page.waitForTimeout(400); return page.locator(`tr[data-id="${first.id}"] .day-close`).count(); }, { timeout: 20000 }).toBeGreaterThan(0);
     for (const t of ["#dayMine", "#dayTable"]) {
@@ -2099,7 +2099,7 @@ test.describe("the desk", () => {
   }, q);
 
   for (const width of [390, 740]) test(`Statistics on a phone at ${width}px: the tiles in full rows, every table inside its card at its full width, the days Monday first`, async ({ page }) => {
-    // the round's findings: Quality alone in its row, the families' table cut on the right, By weekday cut at "Tota" and in
+    // what the round found: Quality alone in its row, the families' table cut on the right, By weekday cut at "Tota" and in
     // the order of its counts, the tables as narrow as their words inside a card
     await page.setViewportSize({ width, height: 900 });
     await home(page); await seed(page);
@@ -2157,7 +2157,7 @@ test.describe("the desk", () => {
     };
   })();
   for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) test(`Accounts at ${w}px: a side gutter, the tiles in full rows, every account and every trade whole, every number on screen`, async ({ page }) => {
-    // the round's findings: on a phone the title touched the screen's edge (the page kept the review list's frame), Trades sat
+    // what the round found: on a phone the title touched the screen's edge (the page kept the review list's frame), Trades sat
     // alone in its row, Every account and its trades were cut on the right
     await page.setViewportSize({ width: w, height: h });
     await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ACCOUNTS }));

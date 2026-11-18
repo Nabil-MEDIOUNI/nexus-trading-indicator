@@ -1416,7 +1416,7 @@ LESSON position on the same minutes: name a cause only when changing that part w
 """
 
 
-def trader_turn_prompt(trade, finding, dialog, line):
+def trader_turn_prompt(trade, backtest_trade, dialog, line):
     """The trader's next message in the talk, written by Claude from the facts of a system trade (the trader, 2026-10-19:
     "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
     first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
@@ -1426,7 +1426,7 @@ def trader_turn_prompt(trade, finding, dialog, line):
     facts = (
         "\n".join(
             f"  {reviews_eyes.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
-            for x in (finding or {}).get("facts") or []
+            for x in (backtest_trade or {}).get("facts") or []
         )
         or "  (none)"
     )
@@ -1439,7 +1439,7 @@ def trader_turn_prompt(trade, finding, dialog, line):
         )
         or "(the talk has not started)"
     )
-    r = (finding or {}).get("result") or {}
+    r = (backtest_trade or {}).get("result") or {}
     return f"""You write the trader's side of a trade review in the Nexus Cockpit. The trader is a day trader who speaks plainly, in
 short sentences, in the first person, and names levels, sessions and timeframes by their names. The trade was raised by the
 trader's own system (the setup below), it ran by the system's rules and it {"lost" if r.get("R", 0) <= 0 else "won"}. The trader
@@ -1447,7 +1447,7 @@ reviews it with the Cockpit's Claude to learn why: they are honest about the los
 a fact that is not below.
 
 THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {reviews_eyes.berlin(trade.get("orderAt") or trade.get("entryTime"), day=False)} Berlin.
-THE SETUP: {(finding or {}).get("setup") or trade.get("name") or "(unnamed)"}
+THE SETUP: {(backtest_trade or {}).get("setup") or trade.get("name") or "(unnamed)"}
 THE FACTS THE SYSTEM RECORDED AT THE ORDER (the only facts you may use):
 {facts}
 THE LINE OF MOMENTS (what the chart showed, in Berlin time):

@@ -574,7 +574,7 @@ function openAddDialog() {
   $("adCoin").innerHTML = WATCHLIST.map((c) => `<option>${c}</option>`).join("");
   for (const id of ["adEntry", "adStop", "adTarget", "adNote", "adShot", "adSetup", "adEmotions", "adMistakes"]) $(id).value = "";
   setText($("adShotName"), "No screenshot yet");
-  // the setups' names, Found's and the Review's, offered for the Setup field
+  // the setups' names, Backtest's and Reviews', offered for the Setup field
   fetch("/api/reviews/setups", { cache: "no-store" }).then((r) => r.json()).then((j) => { $("adSetupList").innerHTML = (j.setups || []).map((x) => `<option value="${esc(x.name)}"></option>`).join(""); }).catch(() => {});
   $("adTime").value = berlinInputValue(Date.now() - 30 * 60000);
   $("adDir").value = "1";

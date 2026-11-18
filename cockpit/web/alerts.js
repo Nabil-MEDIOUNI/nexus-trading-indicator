@@ -193,7 +193,7 @@ const NexusAlerts = (function () {
     const btn = $("alertsBtn"); if (btn) btn.addEventListener("click", () => openInbox()); // the bell is the notification centre, the price alerts one click in
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && dlg.open) dlg.close(); });
   }
-  // ---- the setups the detector sees live: every 30 seconds the live findings; a new forming or entry state says so
+  // ---- the setups the detector sees live: every 30 seconds the live trades; a new forming or entry state says so
   // with a toast and the beep (an entry with a notification too)
   const seenLive = new Set();
   let famRank = null; // the families' ranks, to say each take once by its best reading
@@ -211,7 +211,7 @@ const NexusAlerts = (function () {
   }
   async function pollLive() {
     try {
-      const j = await api("GET", "/api/backtest/trades?live=1&brief=1"), list = j.findings || [];
+      const j = await api("GET", "/api/backtest/trades?live=1&brief=1"), list = j.trades || [];
       const fresh = []; // the trades that formed since the last check, said together
       // one alert per take (one coin, one level at one moment): its best ranked reading; the others are said in the centre's row
       if (!famRank) { try { famRank = new Map(((await api("GET", "/api/edge/families")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }

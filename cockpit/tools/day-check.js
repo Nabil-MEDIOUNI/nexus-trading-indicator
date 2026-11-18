@@ -28,10 +28,10 @@ const said = (x) => +(+x).toPrecision(6);
 const counts = (x) => { const k = keyOf(x.id); return k && keys.has(k) && x.entry && x.orderAt >= day && x.orderAt < end && coins.includes(x.coin) && x.orderAt >= (since[k] || 0); };
 
 const t0 = Date.now();
-const stored = read(path.join(REVIEWS, "findings.json"), []), list = Array.isArray(stored) ? stored : stored.findings || [];
+const stored = read(path.join(REVIEWS, "backtest-trades.json"), []), list = Array.isArray(stored) ? stored : stored.trades || [];
 const live = new Map(list.filter((x) => x.source === "live" && counts(x)).map((x) => [sig(x), x]));
 const res = D.run({ coins, now: Math.min(end + 5 * 60000, Date.now()) });
-const replay = new Map(res.findings.filter(counts).map((x) => [sig(x), x]));
+const replay = new Map(res.trades.filter(counts).map((x) => [sig(x), x]));
 const out = { day: new Date(day).toISOString().slice(0, 10), same: 0, missed: [], extra: [], moved: [], late: [], errors: res.errors, seconds: 0 };
 for (const [k, r] of replay) {
   const l = live.get(k);

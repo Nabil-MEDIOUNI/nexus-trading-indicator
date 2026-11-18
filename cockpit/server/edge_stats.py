@@ -64,7 +64,7 @@ def fading(results, backtest_win):
     }
 
 
-def families(findings, setups, backtest=None):
+def families(trades, setups, backtest=None):
     """The families with their backtest and forward record, ranked most trusted first. `backtest`, the families' four
     year records written when the system was applied (family-backtest.json beside setups.json), stands for the Backtest list's rows (the
     page holds only the newest of them), so the rank written with the records is the rank Live orders by."""
@@ -80,7 +80,7 @@ def families(findings, setups, backtest=None):
         # the record shown is the system's own trades of the family; the rank reads the record written beside it
         if b.get("rank"):
             out[b["family"]]["rankBy"] = b["rank"]
-    for f in findings or []:
+    for f in trades or []:
         if not _closed(f):
             continue
         fam = family_of(f.get("setup"), by_name)
@@ -154,7 +154,7 @@ def setup_key(f):
     return None
 
 
-def setups_ranked(findings, setups, fams=None, own=False):
+def setups_ranked(trades, setups, fams=None, own=False):
     """The trader: "ranking from 1 to 100 ... we need to know the families, it has to be obvious": every running setup
     with its own backtest and forward record, numbered by the same trust as the families (1 the most trusted), with its family
     and the family's number."""
@@ -177,7 +177,7 @@ def setups_ranked(findings, setups, fams=None, own=False):
                 b["n"] = int(s["n"])
                 b["won"] = int(round(s["n"] * (s.get("win") or 0)))
                 b["R"] = float(s["n"] * (s.get("avgR") or 0))
-    for f in findings or []:
+    for f in trades or []:
         if not _closed(f):
             continue
         k = setup_key(f)

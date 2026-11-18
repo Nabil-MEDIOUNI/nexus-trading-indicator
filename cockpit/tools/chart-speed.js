@@ -16,8 +16,8 @@ async function main() {
   const coin = flag(argv, "--coin", "JTO"), port = Number(flag(argv, "--port", 8131)), rounds = Number(flag(argv, "--rounds", 5));
   const cockpit = path.resolve(__dirname, "..");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-speed-"));
-  // the lists need trades: a copy of the reviews folder's findings and trades (read only here, NEXUS_WARM=0)
-  try { fs.mkdirSync(path.join(dir, "reviews")); for (const f of ["findings.json", "trades.json"]) fs.copyFileSync(path.join(cockpit, "data", "reviews", f), path.join(dir, "reviews", f)); } catch (e) { /* an empty review: the lists stay empty */ }
+  // the lists need trades: a copy of the reviews folder's trades and trades (read only here, NEXUS_WARM=0)
+  try { fs.mkdirSync(path.join(dir, "reviews")); for (const f of ["backtest-trades.json", "trades.json"]) fs.copyFileSync(path.join(cockpit, "data", "reviews", f), path.join(dir, "reviews", f)); } catch (e) { /* an empty review: the lists stay empty */ }
   const proc = spawn(process.env.PYTHON || "python", [path.join(cockpit, "server", "server.py"), String(port)], {
     cwd: cockpit, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0" }, stdio: "ignore", windowsHide: true,
   });

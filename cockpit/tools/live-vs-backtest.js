@@ -34,7 +34,7 @@ const t0 = Date.now();
 for (let now = from - (from % DAY) + DAY; ; now += DAY) {
   const at = Math.min(now, btEnd + 5 * MIN);
   const res = D.run({ coins, now: at });
-  for (const f of res.findings) {
+  for (const f of res.trades) {
     if (!f.entry || !(f.orderAt >= from && f.orderAt <= btEnd)) continue; // trades only, inside the span both cover
     if (!names.has(f.setup)) continue;
     live.set(sig(f), f);

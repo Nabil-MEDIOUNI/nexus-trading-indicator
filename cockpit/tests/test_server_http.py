@@ -52,7 +52,7 @@ class PerformanceTests(base.ServerCase):
         # the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
         # its whole record by /api/backtest/trades/one, a large answer gzipped when the browser takes it
         os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        path = os.path.join(server.REVIEWS_DIR, "findings.json")
+        path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
         facts = [{"t": 1, "text": "x" * 200}] * 8
         rows = [
             {
@@ -93,7 +93,7 @@ class PerformanceTests(base.ServerCase):
             )
             self.assertEqual(res.status, 200)
             self.assertEqual(res.getheader("Content-Encoding"), "gzip")
-            got = {f["id"]: f for f in json.loads(gzip.decompress(body))["findings"]}
+            got = {f["id"]: f for f in json.loads(gzip.decompress(body))["trades"]}
             bt = got["found|BTC|7|1|a"]
             self.assertTrue(bt["lean"])
             self.assertNotIn("facts", bt)
@@ -104,7 +104,7 @@ class PerformanceTests(base.ServerCase):
             res, body = self.raw().get(
                 "/api/backtest/trades/one?id=" + "found%7CBTC%7C7%7C1%7Ca"
             )
-            one = json.loads(body)["finding"]
+            one = json.loads(body)["trade"]
             self.assertEqual(len(one["facts"]), 8)
             self.assertEqual(one["study"], "s" * 300)
             res, _ = self.raw().get("/api/backtest/trades/one?id=nope")
@@ -113,7 +113,7 @@ class PerformanceTests(base.ServerCase):
                 "/api/backtest/trades?archived=1&lean=1"
             )  # no gzip asked: plain
             self.assertIsNone(res.getheader("Content-Encoding"))
-            self.assertIn("findings", json.loads(body))
+            self.assertIn("trades", json.loads(body))
         finally:
             os.remove(path)
 

@@ -1,4 +1,4 @@
-"""The clean start: no setup and no found trade yet. The repo's setups file holds an empty list, and every page's API
+"""The clean start: no setup and no backtest trade yet. The repo's setups file holds an empty list, and every page's API
 answers with an empty list and a plain sentence, never an error. Run with: npm run test:server"""
 
 import json

@@ -28,7 +28,7 @@
   // your day: the result of the trades that started today, your trade, what comes next
   function yourDay() {
     if (!data) return failed ? '<p class="k">The server does not answer. It asks again in 30 seconds.</p>' : kv([["Today", sk(60)], ["Account", sk(80)], ["Your trade", sk(110)], ["Next", sk(110)]]);
-    const B = data.book || {}, T = B.today || {}, all = data.findings || [];
+    const B = data.book || {}, T = B.today || {}, all = data.trades || [];
     const mine = all.filter((f) => f.book && f.book.book === true && f.entry > 0);
     const started = mine.filter((f) => T.dayStart && f.orderAt >= T.dayStart), closed = started.filter((f) => f.result && Number.isFinite(f.result.R));
     const todayPct = closed.reduce((a, f) => a + f.result.R * ((f.book && f.book.risk) || B.riskPct || 1), 0);
@@ -45,7 +45,7 @@
   // the setups now: in trade and setting up, the trades in play listed (each opens on the chart, as Live trades does)
   function setupsNow() {
     if (!data) return failed ? "" : `<ul class="plan-trades">${`<li>${sk(150)}</li>`.repeat(3)}</ul>`;
-    const rows = (data.findings || []).filter((f) => !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state));
+    const rows = (data.trades || []).filter((f) => !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state));
     // one reading a take, as Live counts them (today-view.js fold); its own once Live's script is not there
     // Live's own rows once it has read them (the same filters and counts as its table)
     const seen = new Set(), live = root.TodayView && TodayView.rows && TodayView.rows.length ? TodayView.rows : null;

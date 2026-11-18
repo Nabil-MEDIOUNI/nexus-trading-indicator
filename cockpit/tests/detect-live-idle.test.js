@@ -1,5 +1,5 @@
 // The detector runs the setups of setups.json, each read by the module it names. With no setup it answers at once and never
-// opens the history. A setup's findings carry the detector's id and source, and a trade that fires while another trade of
+// opens the history. A setup's trades carry the detector's id and source, and a trade that fires while another trade of
 // the coin is open is labelled, never held back.
 //   node --test cockpit/tests/detect-live-idle.test.js
 "use strict";
@@ -21,7 +21,7 @@ test("an empty setups file: an idle answer at once, and the history is never ope
   const t0 = Date.now(), r = spawnSync(process.execPath, ["--no-warnings", TOOL], { env, encoding: "utf8" });
   assert.strictEqual(r.status, 0, r.stderr);
   const got = JSON.parse(r.stdout);
-  assert.deepStrictEqual(got.findings, []);
+  assert.deepStrictEqual(got.trades, []);
   assert.deepStrictEqual(got.errors, []);
   assert.strictEqual(got.idle, "no setup to run");
   assert.ok(Date.now() - t0 < 10000, "answers in seconds");
@@ -40,7 +40,7 @@ test("a setup whose module cannot be read is said in the errors, the others stil
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("each setup's findings get the detector's id and source, and a trade fired while another is open is labelled", () => {
+test("each setup's trades get the detector's id and source, and a trade fired while another is open is labelled", () => {
   const seen = [];
   const mod = {
     scan: ({ coin, now, since, setup }) => {
@@ -52,7 +52,7 @@ test("each setup's findings get the detector's id and source, and a trade fired 
   };
   const setups = [{ setup: { key: "a", name: "First", n: 100, win: 0.6 }, mod }, { setup: { key: "b", name: "Second", n: 50, win: 0.55 }, mod }];
   const now = Date.UTC(2026, 10, 10), out = D.scan("BTC", {}, now, undefined, setups);
-  assert.deepStrictEqual(out.map((f) => f.id), ["live|BTC|a|100|1", "live|BTC|b|200|1"], "a finding without its key is left out");
+  assert.deepStrictEqual(out.map((f) => f.id), ["live|BTC|a|100|1", "live|BTC|b|200|1"], "a trade without its key is left out");
   assert.ok(out.every((f) => f.source === "live" && f.coin === "BTC"));
   assert.deepStrictEqual(out.map((f) => f.setup), ["First", "Second"]);
   assert.strictEqual(seen[0].since, now - 2 * 864e5, "two days back by default");

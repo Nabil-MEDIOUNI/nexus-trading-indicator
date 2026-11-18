@@ -3,7 +3,7 @@
 //   Pivots of the RSI, 5 bars left and 5 right (ta.pivotlow / ta.pivothigh: an equal value on the left still makes a pivot, on the
 //   right it does not), so a pivot is known 5 bars after it.
 //   Regular bullish: at a new RSI pivot low, the RSI is higher than at the previous RSI pivot low (5 to 60 bars before the
-//   current bar, ta.barssince(plFound[1])) while the low of price is lower than at that previous pivot.
+//   current bar, ta.barssince(plBacktest[1])) while the low of price is lower than at that previous pivot.
 //   Regular bearish: the mirror image on RSI pivot highs and the high of price.
 //   TradingView draws a line from the previous pivot to this one (green or red when it is a divergence, invisible otherwise) and
 //   a " Bull " / " Bear " label at the pivot.
