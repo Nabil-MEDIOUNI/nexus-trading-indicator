@@ -1,5 +1,5 @@
 // The page itself: the rail and its pages, the first frame, the keyboard, accessibility and every screen width.
-const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, seedReviewTrades } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
 
 test.describe("the desk", () => {
@@ -277,12 +277,11 @@ test.describe("every page loads, reloads and holds still", () => {
   test("each address loads and reloads with no script error and no layout shift", async ({ page, app }) => {
     const fs = require("fs"), path = require("path");
     const AT = Date.UTC(2026, 8, 19, 4, 30);
-    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "t", setups: [{ id: `sweep|ALGO|15m|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0955, target: 0.099, targetName: "PDH", plannedR: 1.7, outcome: { R: 1.6, exit: "target", mins: 60 }, level: "Asia low" }] }));
+    seedReviewTrades(app, [{ id: `mine|${AT}|page`, coin: "ALGO", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0955, target: 0.099 }]);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
-    for (const u of ["/", "/#tab=chart", "/backtest/found", `/trade/${encodeURIComponent("rules|sweep|ALGO|15m|" + AT)}`, "/trade/new"]) {
+    for (const u of ["/", "/#tab=chart", "/backtest/found", `/trade/${encodeURIComponent(`mine|${AT}|page`)}`, "/trade/new"]) {
       for (const pass of ["load", "reload"]) {
         if (pass === "load") await page.goto(u); else await page.reload();
         await expect(page.locator("html")).not.toHaveClass(/booting/);

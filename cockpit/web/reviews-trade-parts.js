@@ -53,14 +53,6 @@
   const resultClass = (res) => (res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : res && res.exit === "time" ? (res.R > 0 ? "win" : "loss") : "");
   const minsText = (m) => (m == null ? "" : m < 90 ? `after ${m} min` : `after ${(m / 60).toFixed(1)} h`);
   function outcomeHtml(t) {
-    if (t.rules && ranOf(t)) { // run to its stop or its target; when the study closed it earlier, that is said once
-      const ran = ranOf(t), o = t.rules.outcome, study = o && o.exit === "time" && Number.isFinite(o.R) ? `<span class="k review-study">The study closed it at the day's end at ${rText(o.R)}. Your rule lets the trade run to its stop or target.</span>` : "";
-      return `<p class="review-outcome"><span class="review-res ${resultClass(ran)}">${resultText(ran)}</span><span class="k"> ${minsText(ran.mins)}, the rules' trade</span>${study}</p>`;
-    }
-    if (t.rules && t.rules.outcome) {
-      const o = t.rules.outcome, res = { exit: o.exit === "time" ? (o.R > 0 ? "target" : "stop") : o.exit, R: o.R };
-      return `<p class="review-outcome"><span class="review-res ${resultClass(res)}">${o.exit === "time" ? `Closed at the day's end, ${rText(o.R)}` : resultText(res)}</span><span class="k"> ${minsText(o.mins)}, the rules' trade</span></p>`;
-    }
     if (t.locked && t.result) return `<p class="review-outcome"><span class="review-res ${resultClass(t.result)}">${resultText(t.result)}</span><span class="k"> ${minsText(t.result.mins)}</span>${typeof RV.systemOf === "function" && RV.systemOf(t) ? "" : '<button type="button" class="review-link" id="reviewUnlock">Unlock to move it</button>'}</p>`; // a system trade's position is the system's
     return `<div class="review-lock"><button type="button" class="btn" id="reviewLock">Lock the position</button><span class="k">Fixes it and shows how it did.</span></div>`;
   }

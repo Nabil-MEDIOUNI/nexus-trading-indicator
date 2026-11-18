@@ -5,7 +5,7 @@ const ReviewsParts = {};
 (function (RV) {
   const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
-  const KZ_CODE = { London: "London", NYAM: "New York AM", NYPM: "New York PM" }, KILLZONES = ["London", "New York AM", "New York PM"];
+  const KILLZONES = ["London", "New York AM", "New York PM"];
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
@@ -65,19 +65,17 @@ const ReviewsParts = {};
   const current = () => byId(RV.cur);
 
   // ---- the facts of a trade
-  const kzOf = (t) => (t.rules && KZ_CODE[t.rules.kz]) || (typeof NexusOverlay !== "undefined" ? NexusOverlay.SETTINGS.sessions.filter((x) => KILLZONES.includes(x.name) && NexusOverlay.inSession(t.entryTime, x)).map((x) => x.name)[0] : null) || null;
-  // the result: the rules' outcome of a setup, or the trader's own trade once locked
-  // the result: the trade run to its stop or its target (a rules setup's is worked out by the server under the trader's rule,
-  //; the trader's own once locked), else what the study recorded for the setup
+  const kzOf = (t) => (typeof NexusOverlay !== "undefined" ? NexusOverlay.SETTINGS.sessions.filter((x) => KILLZONES.includes(x.name) && NexusOverlay.inSession(t.entryTime, x)).map((x) => x.name)[0] : null) || null;
+  // the result: the trader's own trade run to its stop or its target once locked
   const ranOf = (t) => (t.result && (t.result.exit === "stop" || t.result.exit === "target") && Number.isFinite(t.result.R) ? t.result : null);
   // the trader, 2026-10-19: "why doesn't Reviews show if the trade is losing or winning": a review taken from Forward or Backtest
   // has no result of its own until it is locked; its system trade's result says it meanwhile
   const sysR = (t) => { const f = typeof RV.systemOf === "function" ? RV.systemOf(t) : null; return f && f.result && Number.isFinite(f.result.R) ? f.result.R : null; };
-  const rOf = (t) => (ranOf(t) ? ranOf(t).R : t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.R) ? t.rules.outcome.R : sysR(t));
+  const rOf = (t) => (ranOf(t) ? ranOf(t).R : sysR(t));
   const rewardOf = (t) => Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop);
-  // when the trade ended: the rules' outcome, or the locked trade's result
-  const exitOf = (t) => (ranOf(t) && Number.isFinite(ranOf(t).at) ? ranOf(t).at : t.rules && t.rules.outcome && Number.isFinite(t.rules.outcome.mins) ? t.entryTime + t.rules.outcome.mins * 60000 : null);
-  const endOf = (t) => { const mins = ranOf(t) && Number.isFinite(ranOf(t).mins) ? ranOf(t).mins : t.rules && t.rules.outcome ? t.rules.outcome.mins : null; return t.entryTime + (t.rules && mins != null ? Math.min(Math.max(20 * 3600000, (mins + 180) * 60000), Math.max(4 * 3600000, (mins + 180) * 60000)) : 24 * 3600000); };
+  // when the trade ended: the locked trade's result
+  const exitOf = (t) => (ranOf(t) && Number.isFinite(ranOf(t).at) ? ranOf(t).at : null);
+  const endOf = (t) => t.entryTime + 24 * 3600000;
   const titleOf = (t) => t.name || "Unnamed";
   const rText = (r) => `${r > 0 ? "+" : ""}${r.toFixed(1)}R`;
 
@@ -87,7 +85,6 @@ const ReviewsParts = {};
     const list = (RV.trades || []).filter((t) => {
       if (src === "bin" ? !t.deletedAt : t.deletedAt) return false;
       if (all) return true;
-      if (src === "rules" && t.source !== "rules") return false;
       if (src === "mine" && t.source !== "mine") return false;
       if (g && (g === "none" ? t.grade : t.grade !== g)) return false;
       if (st === "done" ? !t.submitted : st === "todo" ? t.submitted || (filter.lock === "open" ? !!t.locked : filter.lock === "locked" ? !t.locked : false) : false) return false; // To review: not submitted, split by the Lock row (To draw, Ready, Both)

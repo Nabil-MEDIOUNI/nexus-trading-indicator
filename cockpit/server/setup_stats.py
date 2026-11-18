@@ -64,30 +64,17 @@ def fading(results, backtest_win):
     }
 
 
-def families(trades, setups, backtest=None):
-    """The families with their backtest and forward record, ranked most trusted first. `backtest`, the families' four
-    year records written when the system was applied (family-backtest.json beside setups.json), stands for the Backtest list's rows (the
-    page holds only the newest of them), so the rank written with the records is the rank Live orders by."""
+def families(trades, setups):
+    """The families with their backtest and forward record, ranked most trusted first."""
     by_name = {s.get("name"): s.get("family") for s in setups or [] if s.get("name")}
     out, seen, fwd = {}, set(), {}
-    written = {b["family"] for b in backtest or []}
-    for b in backtest or []:
-        out[b["family"]] = {
-            "family": b["family"],
-            "backtest": {"n": b["n"], "won": b["won"], "R": b["R"]},
-            "forward": {"n": 0, "won": 0, "R": 0.0},
-        }
-        # the record shown is the system's own trades of the family; the rank reads the record written beside it
-        if b.get("rank"):
-            out[b["family"]]["rankBy"] = b["rank"]
     for f in trades or []:
         if not _closed(f):
             continue
         fam = family_of(f.get("setup"), by_name)
         # the forward test is the detector's (live), the backtest the imported books' (backtest)
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
-        # the written records stand for the rows of the families they list; another family reads its rows as before
-        if not part or (part == "backtest" and fam in written):
+        if not part:
             continue
         key = (
             fam,
@@ -120,7 +107,7 @@ def families(trades, setups, backtest=None):
             p["R"] = round(p["R"], 2)
             p["win"] = round(p["won"] / p["n"], 4) if p["n"] else None
         # the trust: both records' lower bounds, the forward one weighted by its share of the evidence (it is the honest one)
-        b, fw = rec.get("rankBy") or rec["backtest"], rec["forward"]
+        b, fw = rec["backtest"], rec["forward"]
         lb_b, lb_f = lower_bound(b["won"], b["n"]), lower_bound(fw["won"], fw["n"])
         w = fw["n"] / (fw["n"] + 30) if fw["n"] else 0.0
         rec["trust"] = round((1 - w) * lb_b + w * lb_f, 4)
@@ -132,12 +119,10 @@ def families(trades, setups, backtest=None):
         out.values(),
         key=lambda x: (
             -x["trust"],
-            -(x.get("rankBy") or x["backtest"])["n"],
+            -x["backtest"]["n"],
             x["family"],
         ),
     )
-    for rec in ranked:
-        rec.pop("rankBy", None)
     for i, rec in enumerate(ranked):
         rec["rank"] = i + 1
     return ranked
@@ -154,7 +139,7 @@ def setup_key(f):
     return None
 
 
-def setups_ranked(trades, setups, fams=None, own=False):
+def setups_ranked(trades, setups, fams=None):
     """The trader: "ranking from 1 to 100 ... we need to know the families, it has to be obvious": every running setup
     with its own backtest and forward record, numbered by the same trust as the families (1 the most trusted), with its family
     and the family's number."""
@@ -170,19 +155,12 @@ def setups_ranked(trades, setups, fams=None, own=False):
         }
         for k, s in by_key.items()
     }
-    if own:  # each setup's own four year record (setups.json), not the newest rows the page holds
-        for k, s in by_key.items():
-            if s.get("n"):
-                b = out[k]["backtest"]
-                b["n"] = int(s["n"])
-                b["won"] = int(round(s["n"] * (s.get("win") or 0)))
-                b["R"] = float(s["n"] * (s.get("avgR") or 0))
     for f in trades or []:
         if not _closed(f):
             continue
         k = setup_key(f)
         part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
-        if k not in out or not part or (own and part == "backtest"):
+        if k not in out or not part:
             continue
         r = f["result"]["R"]
         rec = out[k][part]

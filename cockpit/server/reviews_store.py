@@ -1,10 +1,9 @@
-"""Reviews' trades (): every trade the trader reviews, the rules' setups and the trader's own, as one kind
-of record in trades.json, every change also appended to trades-log.jsonl so nothing is ever lost. Deleting moves a trade to the
+"""Reviews' trades: every trade the trader reviews, as one kind of record in trades.json, every change also appended to trades-log.jsonl so nothing is ever lost. Deleting moves a trade to the
 bin (deletedAt), from where it can be restored. Pure file storage, no HTTP: server.py maps the routes onto these functions.
 
 A trade:
-  id            "rules|sweep|SOL|15m|<ms>" for a rules setup, "mine|<ms>|<random>" for one the trader drew
-  source        "rules" or "mine"
+  id            "mine|<ms>|<random>"
+  source        "mine"
   name          the setup's name, the trader's words ("" until named)
   coin, tf      the coin and the timeframe the trade was found or drawn on
   side          1 buy, -1 sell
@@ -16,7 +15,6 @@ A trade:
   submitted, submittedAt   the review is done only when submitted
   drawings      the trader's drawings on this trade (lines, boxes, fibs), kept with it
   entryChart    the chart at the entry (NexusChart.snapshot plus the table), stored once, what Claude reads
-  rules         for a rules setup: what the rules saw (set, killzone, level, target name, planned R, outcome); read only
   createdAt, updatedAt, deletedAt
 """
 
@@ -107,69 +105,8 @@ def _write(reviews_dir, trades, change):
         )
 
 
-def _from_rules(setup, label):
-    """One of the review sample's setups (tools/review-sample.js), with the trader's label if there is one."""
-    label = label or {}
-    t = reviews_files._now()
-    dialog = [
-        dict(m, id=f"m{i}")
-        for i, m in enumerate(label.get("dialog") or [])
-        if isinstance(m, dict) and m.get("text")
-    ]
-    if label.get("notes") and not any(m["from"] == "trader" for m in dialog):
-        dialog.insert(
-            0,
-            {
-                "id": "m-notes",
-                "from": "trader",
-                "text": label["notes"],
-                "at": label.get("at") or t,
-            },
-        )
-    decision = label.get("decision")
-    return _without_fees(
-        {
-            "id": "rules|" + setup["id"],
-            "source": "rules",
-            "name": "",  # the trader names each setup (Claude suggests); the rules' set title stays in rules
-            "coin": setup["coin"],
-            "tf": setup.get("trigTf") or "15m",
-            "side": setup["side"],
-            "entryTime": setup["t"],
-            "entry": setup["entry"],
-            "stop": setup["stop"],
-            "target": setup["target"],
-            "grade": "Skip" if decision == "skip" else None,
-            "tags": [x for x in (label.get("reason") or "").split(" · ") if x],
-            "dialog": dialog,
-            "submitted": bool(label.get("submitted")),
-            "submittedAt": label.get("at") if label.get("submitted") else None,
-            "entryChart": None,
-            "drawings": [],
-            "rules": {
-                k: setup.get(k)
-                for k in (
-                    "set",
-                    "setTitle",
-                    "kz",
-                    "level",
-                    "levelKind",
-                    "sweepAt",
-                    "targetName",
-                    "plannedR",
-                    "outcome",
-                    "ctx",
-                )
-            },
-            "createdAt": t,
-            "updatedAt": t,
-            "deletedAt": None,
-        }
-    )  # an outcome stored after fees is read without them: Reviews speaks R only
-
-
 def load(reviews_dir):
-    """Every trade (the bin included). The first time, the review sample and the trader's labels are moved in."""
+    """Every trade (the bin included)."""
     with _lock:
         trades = _read(reviews_dir)
         if trades is not None:
@@ -180,18 +117,7 @@ def load(reviews_dir):
             if told != fixed:
                 _write(reviews_dir, told, {"what": "the talk each story followed"})
             return told
-        sample = reviews_files._read_json(
-            os.path.join(reviews_dir, "review-sample.json"), {"setups": []}
-        )
-        labels = reviews_files._read_json(os.path.join(reviews_dir, "labels.json"), {})
-        trades = [
-            _from_rules(s, labels.get(s["id"]))
-            for s in sample.get("setups", [])
-            if s.get("id")
-        ]
-        if trades:
-            _write(reviews_dir, trades, {"what": "moved in", "count": len(trades)})
-        return trades
+        return []
 
 
 def _story_talk(reviews_dir, trades):
@@ -387,19 +313,12 @@ OUTCOMES = ("keep", "improve", "retire")
 
 
 def _apply(trade, changes):
-    """The fields the page may change. A rules setup keeps its position (it is what the rules did); a change of the review after
-    a submit makes it a draft again unless the change is the submit itself."""
+    """The fields the page may change. A change of the review after a submit makes it a draft again unless the change is
+    the submit itself."""
     t = dict(trade)
     for k, v in changes.items():
         if k not in EDITABLE:
             raise StoreError(f"{k} cannot be changed")
-        if (
-            k in ("entryTime", "entry", "stop", "target", "side", "tf")
-            and trade["source"] == "rules"
-        ):
-            raise StoreError(
-                "a rules setup keeps its position. Draw your own trade to change it"
-            )
         if k in ("entryTime", "entry", "stop", "target", "side") and trade.get(
             "locked"
         ):
@@ -435,9 +354,7 @@ def _apply(trade, changes):
             t[k] = bool(v)
         elif k == "positionOff":
             # the trader took the position off their own trade: the trade and its review stay, with no position until
-            # a new one is drawn. Never a rules setup's (it is what the rules did), never a locked one.
-            if trade["source"] == "rules":
-                raise StoreError("a rules setup keeps its position")
+            # a new one is drawn. Never a locked one.
             if trade.get("locked") and v:
                 raise StoreError("the position is locked. Unlock it to remove it")
             t[k] = bool(v)
@@ -447,8 +364,6 @@ def _apply(trade, changes):
             t[k] = int(v) if _num(v) else None
         elif k == "orderAt":
             # a minute within a day before or after the position's start; None takes it back to the start
-            if trade["source"] == "rules":
-                raise StoreError("a rules setup enters at its own moment")
             if v is None:
                 t.pop(k, None)
                 continue
@@ -565,7 +480,6 @@ def create(reviews_dir, body):
         "submittedAt": None,
         "entryChart": None,
         "drawings": [],
-        "rules": None,
         "ready": False,  # the trader says Go before the system reads the trade
         "createdAt": t,
         "updatedAt": t,
@@ -922,9 +836,7 @@ def _wiped(t, kind, items, keep_name=False):
         t.update(tags=[], grade=None, gradeWhy="")
         if not keep_name:
             t["name"] = ""
-    if (
-        kind == "review" and t["source"] == "mine"
-    ):  # a rules setup has no Go and no lock: its read stays
+    if kind == "review" and t["source"] == "mine":
         t.update(
             locked=False,
             result=None,
@@ -1010,9 +922,7 @@ def set_result(reviews_dir, trade_id, locked, result):
 
     def fn(t):
         if t["source"] != "mine":
-            raise StoreError(
-                "only your own trades are locked. A setup's result is the rules' own"
-            )
+            raise StoreError("only your own trades are locked")
         return dict(
             t,
             locked=bool(locked),
@@ -1021,18 +931,6 @@ def set_result(reviews_dir, trade_id, locked, result):
         )
 
     return _change(reviews_dir, trade_id, fn, "locked" if locked else "unlocked")
-
-
-def set_ran(reviews_dir, trade_id, result):
-    """A rules setup's result under the trader's rule (run to the stop or the target, no time exit), worked out by the server
-    on the 1m history. What the study did stays in rules.outcome."""
-
-    def fn(t):
-        if t["source"] != "rules":
-            raise StoreError("only a rules setup gets this result")
-        return dict(t, result=dict(result, noFees=True), updatedAt=reviews_files._now())
-
-    return _change(reviews_dir, trade_id, fn, "result under the trader's rule")
 
 
 def talk_ids(t):
@@ -1193,57 +1091,3 @@ def get(reviews_dir, trade_id):
         if t["id"] == trade_id:
             return t
     raise StoreError("unknown trade")
-
-
-def _reviewed(t):
-    """A trade the trader has worked on: a grade, a conversation, a lesson or a note, a name of their own, or submitted."""
-    named = t.get("name") and t.get("rules") and t["name"] != t["rules"].get("setTitle")
-    return bool(
-        t.get("grade")
-        or t.get("dialog")
-        or t.get("drawings")
-        or t.get("submitted")
-        or named
-    )
-
-
-def import_rules(reviews_dir, setups):
-    """A new review sample of rules setups: the rules setups not reviewed yet give way to it, the reviewed
-    ones and the trader's own trades stay. Every trade removed is in the log, whole."""
-    with _lock:
-        trades = _read(reviews_dir) or []
-        keep, gone = [], []
-        for t in trades:
-            (gone if t["source"] == "rules" and not _reviewed(t) else keep).append(t)
-        have = {t["id"] for t in keep}
-        new = [
-            _from_rules(s, None)
-            for s in setups
-            if s.get("id") and "rules|" + s["id"] not in have
-        ]
-        _write(
-            reviews_dir,
-            keep + new,
-            {"what": "sample replaced", "removed": gone, "added": len(new)},
-        )
-        return {"kept": len(keep), "removed": len(gone), "added": len(new)}
-
-
-if (
-    __name__ == "__main__"
-):  # python cockpit/server/reviews_store.py import <review-sample.json> [reviews dir]
-    import sys
-
-    if len(sys.argv) >= 3 and sys.argv[1] == "import":
-        here = os.path.dirname(os.path.abspath(__file__))
-        target = (
-            sys.argv[3]
-            if len(sys.argv) > 3
-            else os.path.join(here, "..", "data", "reviews")
-        )
-        with open(sys.argv[2], encoding="utf-8") as f:
-            print(json.dumps(import_rules(target, json.load(f)["setups"])))
-    else:
-        print(
-            "usage: python cockpit/server/reviews_store.py import <review-sample.json> [reviews dir]"
-        )

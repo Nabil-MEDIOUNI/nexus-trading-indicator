@@ -101,7 +101,6 @@
     const kz = kzOf(t), d = t.dialog || [], voc = quickVocabulary(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
     const wait = !rd && !t.deletedAt && !shownRest.has(t.id) && lessonsOfTrade(t).length > 0; // only a lesson's read arrives later
     if (wait) setTimeout(() => { shownRest.add(t.id); if (RV.cur === t.id) showRest(); }, 2500);
-    const story = t.rules ? `<p class="review-story">${t.rules.set === "break" ? "Break and continue" : "Sweep then change of character"} at ${esc(t.rules.level || "a level")}, the rules' target at ${esc(t.rules.targetName || "a level")}.</p>` : "";
     const talkHtml = `<div id="reviewChecks">${RV.checksHtml(t)}</div>
         <div class="review-conv" id="reviewConv" aria-live="polite">${d.map(message).join("")}${RV.thinking ? '<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div><button type="button" class="btn ghost sm review-stop" data-stop="talk" id="reviewStop" aria-label="Stop Claude">Stop</button></div>' : ""}</div>
         ${talkState(t, true)}<label class="sr" for="reviewAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
@@ -126,7 +125,6 @@
       </header>
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
       ${t.deletedAt || waiting ? "" : `<nav class="review-path${filling[t.id] ? " review-held" : ""}" id="reviewPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
-      ${story}
       ${t.positionOff ? `<div class="review-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position and a fresh review starts.</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="review-nums">${numsHtml(t)}</div>`}
       <div id="reviewSimilar"></div>
       ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
@@ -136,7 +134,7 @@
       ${redoHtml(t)}
       <section class="review-sec review-conv-sec" data-part="talk">${sec("talk", "Talk it through", talkSummary(t))}</section>
       <div class="review-parts${filling[t.id] ? " review-held" : ""}" id="reviewParts"${filling[t.id] ? ' inert aria-busy="true"' : ""}>
-      ${t.rules || lessonsOfTrade(t).length ? `<section class="review-sec" id="reviewLessons">${lessonsHtml(t)}</section>` : ""}
+      ${lessonsOfTrade(t).length ? `<section class="review-sec" id="reviewLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="review-sec review-story-sec" id="reviewStory" data-part="story"${afterTalkShown(t) && (momentsOf(t).length || (t.story || []).length) ? "" : " hidden"}>${momentsHtml(t)}</section>
       <section class="review-sec" id="reviewMissed" data-part="missed"${afterTalkShown(t) && missedHtml(t) ? "" : " hidden"}>${missedHtml(t)}</section>
       <section class="review-sec review-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
@@ -153,7 +151,7 @@
   function lessonsHtml(t) {
     const ls = lessonsOfTrade(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id].lessons || [] : [];
     const head = `<h4>Your lessons${ls.length ? ` <span class="k">${ls.length}</span>` : ""}</h4>`;
-    if (!ls.length) return head + `<p class="k">${t.source === "rules" ? "Drag the faded position or draw a long or a short: your version of this trade is kept here." : "Another long or short drawn on this trade is kept here as a lesson."}</p>`;
+    if (!ls.length) return head + `<p class="k">Another long or short drawn on this trade is kept here as a lesson.</p>`;
     return head + '<ul class="review-lessons">' + ls.map((d, k) => {
       const e = d.points[0].p, st = d.points[1].p, tg = d.points[2].p, rr = Math.abs(tg - e) / Math.abs(e - st), x = rd[k];
       return `<li><div class="review-lesson-top"><span><b>${d.tool === "long" ? "Long" : "Short"}</b> at ${price(e)}, stop ${price(st)}, target ${price(tg)}, ${rr.toFixed(1)}R</span>${x ? `<span class="review-res ${resultClass(x.result)}">${resultText(x.result)}</span>` : ""}<button type="button" class="review-link" data-lesson-del="${esc(d.id)}">Delete</button></div>${x ? readLines(x) : ""}</li>`;
@@ -249,7 +247,7 @@
     };
     tick();
   }
-  function chartTrade(t) { const sys = !!(typeof systemOf === "function" && systemOf(t)); return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: t.source === "rules" || sys, fixed: !!t.locked || sys, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t), orderAt: Number.isFinite(t.orderAt) ? t.orderAt : undefined }; } // the position reaches to where it hit its stop or target
+  function chartTrade(t) { const sys = !!(typeof systemOf === "function" && systemOf(t)); return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: sys, fixed: !!t.locked || sys, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t), orderAt: Number.isFinite(t.orderAt) ? t.orderAt : undefined }; } // the position reaches to where it hit its stop or target
   // when the order was set (the trader's, or the position's start), what the system reads the trade to
   const orderOf = (t) => (Number.isFinite(t.orderAt) ? t.orderAt : t.entryTime);
   async function setOrder(ms) {

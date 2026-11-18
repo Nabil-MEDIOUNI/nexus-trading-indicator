@@ -1,6 +1,6 @@
 // The Chart's replay as Reviews uses it: a setup opened at its candle, steered forward and back, across timeframes,
 // never past the present.
-const { test, expect, ALGO, ASOF } = require("./fixtures");
+const { test, expect, ALGO, ASOF, seedReviewTrades } = require("./fixtures");
 const { chartStart, openChart, at } = require("./chart-helpers");
 const fs = require("fs");
 const path = require("path");
@@ -15,10 +15,9 @@ test.describe("a setup in Reviews (it replaced the review page's frame)", () => 
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = ASOF - 30 * 60000;
   // one setup at AT, opened in Reviews at its address (the review page and its ?review=1 frame became Reviews)
   const openSetup = async (page, app, o = {}) => {
-    const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
-    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
-    await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+    const s = { id: `mine|${AT}|replay`, coin: "ALGO", tf: o.tf || "15m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0935, target: 0.104 };
+    seedReviewTrades(app, [s]);
+    await page.goto(`/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, never out of the replay", async ({ page, socket, app }) => {
@@ -57,10 +56,9 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000), END = AT + 2 * 3600000;
   // one setup at AT, opened in Reviews at its address (the review page and its ?review=1 frame became Reviews)
   const openSetup = async (page, app, o = {}) => {
-    const s = { id: `sweep|ALGO|${o.tf || "15m"}|${AT}`, set: "sweep", setTitle: "Sweep", coin: "ALGO", kz: "London", trigTf: o.tf || "15m", t: AT, side: 1, entry: 0.0968, stop: 0.0935, target: 0.104, targetName: "PDH", plannedR: 2.2, outcome: { R: 1, exit: "target", mins: 30 }, level: "Asia low" };
-    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: [s] }));
-    await page.goto(`/review/${encodeURIComponent("rules|" + s.id)}?asof=${o.asof || END}`);
+    const s = { id: `mine|${AT}|replay`, coin: "ALGO", tf: o.tf || "15m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0935, target: 0.104 };
+    seedReviewTrades(app, [s]);
+    await page.goto(`/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   const ready = (page, key) => page.waitForFunction((key) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === key && ChartView.chart.replay.on, key);

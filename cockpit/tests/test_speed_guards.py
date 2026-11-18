@@ -86,8 +86,6 @@ class TheReviewTradesAreNeverTheOldOnes(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "labels.json",
-            "review-sample.json",
         ):
             p = os.path.join(self.dir, f)
             if os.path.exists(p):
@@ -202,45 +200,6 @@ class TheReviewTradesAreNeverTheOldOnes(base.ServerCase):
         ) as res:
             self.assertIsNone(res.headers["Content-Encoding"])
             self.assertEqual(res.read(), fresh)
-
-    def test_a_rules_setup_that_waits_for_its_result_is_tried_again_on_every_call(self):
-        with open(
-            os.path.join(self.dir, "review-sample.json"), "w", encoding="utf-8"
-        ) as f:
-            json.dump({"madeAt": "x", "setups": [SETUP]}, f)
-        calls = []
-
-        def no_candles(coin, p, market=False):
-            calls.append(coin)
-            raise RuntimeError("no candles yet")
-
-        with (
-            mock.patch.object(server.market_candles, "has_history", lambda: True),
-            mock.patch.object(server.reviews_api, "play_position", no_candles),
-        ):
-            for _ in range(3):
-                [t] = self.listed()
-                self.assertNotIn("result", t)
-        self.assertEqual(calls, ["SOL", "SOL", "SOL"])
-        self.assertNotIn("trades", server.reviews_api._list_answer)
-
-
-SETUP = {
-    "id": "sweep|SOL|15m|1000",
-    "set": "sweep",
-    "setTitle": "Sweep then CHoCH",
-    "coin": "SOL",
-    "kz": "London",
-    "trigTf": "15m",
-    "t": 1000,
-    "side": -1,
-    "entry": 100.0,
-    "stop": 101.0,
-    "target": 97.0,
-    "targetName": "PDL",
-    "plannedR": 3.0,
-    "outcome": {"R": -1.0, "exit": "stop", "mins": 30},
-}
 
 
 if __name__ == "__main__":

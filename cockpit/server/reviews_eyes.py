@@ -517,7 +517,6 @@ def course(trade, rows, names, ms=None):
     risk = abs(e - s)
     if not risk:
         return None
-    market = trade.get("source") == "rules"
     r_of = lambda p: round((p - e) * side / risk, 2)  # noqa: E731
     opened = worst = best = exit_ = None
     touched, after, marks = [], [], []
@@ -534,7 +533,7 @@ def course(trade, rows, names, ms=None):
                 after.append(r)
             continue
         if opened is None:
-            if market or position_result.crossed(prev, h, lo, e):
+            if position_result.crossed(prev, h, lo, e):
                 opened = max(t, at)
             else:
                 prev = r[4]

@@ -127,7 +127,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayMine tr.sec").first()).toContainText("It runs until its stop or its target is touched.");
     await expect(page.locator("#liveTab .day-call")).toHaveCount(0); // no Take, Wait or Skip pill: a trade shows its facts only
     await expect(page.locator("#liveTab")).not.toContainText(/Enter now|Leave it|Take it/);
-    await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Closes today", "Open R", "Progress"]);
+    await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Open R", "Progress"]);
     // the trader: "a clear separation between the top section and the bottom section": a band of the page's grey between them
     expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("liveTab"));
       return !!sp && sp.classList.contains("day-split") && bar.classList.contains("day-bar") && sp.getBoundingClientRect().height >= 20 && cs.backgroundColor !== tab.backgroundColor && cs.borderTopWidth === "1px" && cs.borderBottomWidth === "1px"; })).toBe(true);
@@ -468,28 +468,6 @@ test.describe("the desk", () => {
     await page.locator("#dayLogPrev").click();
     await expect(page.locator("#dayLogDay")).not.toHaveText(day);
     await expect(page.locator("#dayLogTitle")).toHaveText("The day's log");
-  });
-
-  test("Live: Closes today beside Open R in both tables, the trade's own in ink, a setup's as if it entered now in grey", async ({ page }) => {
-    // the trader, 2026-10-24: "keep ... closes today (improved for closes today)", then "no need for trend, and keep the R next
-    // to progress": the share of the backtest's trades of its setup and stop size that ran this long and closed before midnight
-    await home(page); await seed(page);
-    const first = live({ id: `live|ALGO|C1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: Date.now() - 600000 } }); // the server reads its own clock: filled 10 minutes ago
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), first], source: "live" })).toBe(200);
-    // the server reads the backtest's holds in the background (a request never waits on them): the page asks until they are read
-    await expect.poll(async () => { await home(page); await page.waitForTimeout(400); return page.locator(`tr[data-id="${first.id}"] .day-close`).count(); }, { timeout: 20000 }).toBeGreaterThan(0);
-    for (const t of ["#dayMine", "#dayTable"]) {
-      const heads = await page.locator(`${t} thead th`).allTextContents();
-      const c = heads.findIndex((h) => h.startsWith("Closes today")), r = heads.indexOf("Open R");
-      expect(c, `${t}: ${heads.join(" | ")}`).toBeGreaterThan(-1);
-      expect(heads[c + 1], t).toBe("Open R"); // Open R stays next to Progress
-      expect(heads[r + 1], t).toMatch(/^Progress/);
-      expect(heads.some((h) => /^Trend/.test(h)), t).toBe(false);
-    }
-    const cell = page.locator(`tr[data-id="${first.id}"] .day-close`).first();
-    await expect(cell).toHaveText(/^\d{1,3}%( by \d\d:\d\d)?$/);
-    await expect(cell).not.toHaveClass(/day-exp/);
-    await expect(cell).toHaveAttribute("data-tip", /backtest trades of .* that ran this long closed before midnight Berlin/);
   });
 
   test("Live: the header of Your trade and Next stays at the top while its rows scroll", async ({ page }) => {

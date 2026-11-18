@@ -449,10 +449,9 @@ def moments(trade, chart, m1, by_tf=None, market=None):
                     event="break",
                 )
     # ---- the entry, and what it sits in
-    who = "The rules" if trade.get("source") == "rules" else "You"
     if at != pos:  # the order set at another minute than the position's start
         add(at, "entry", "trade", "You set the order")
-    add(pos, "entry", "trade", f"{who} {'bought' if side == 1 else 'sold'}")
+    add(pos, "entry", "trade", f"You {'bought' if side == 1 else 'sold'}")
     gaps = [
         z
         for z in map_gaps(

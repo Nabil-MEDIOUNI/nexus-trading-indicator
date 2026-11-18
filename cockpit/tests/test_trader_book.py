@@ -271,11 +271,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
         if not os.path.exists(server.shared.SETUPS_FILE):
             with open(server.shared.SETUPS_FILE, "w", encoding="utf-8") as f:
                 json.dump({"setups": []}, f)
-        fb = os.path.join(sdir, "family-backtest.json")
-        if not os.path.exists(fb):
-            with open(fb, "w", encoding="utf-8") as f:
-                json.dump({"families": []}, f)
-        files = [path, server.shared.SETUPS_FILE, fb]
+        files = [path, server.shared.SETUPS_FILE]
 
         def digest():
             out = []
@@ -291,9 +287,6 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             server.live_runner._brief["at"] = 0
             server.live_runner.account_brief()
             server.live_runner.day_log()
-            server.live_runner.watch_items(
-                server.setup_trades.visible_backtest_trades()
-            )  # Live's Closes today
             self.assertEqual(digest(), before)
         finally:
             os.remove(path)

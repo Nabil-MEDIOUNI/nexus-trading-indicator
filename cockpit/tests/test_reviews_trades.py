@@ -17,22 +17,6 @@ trade_picture.trade_story = lambda trade: (
     None
 )  # the candles are Kraken's (a store here would hold its file); see Story
 
-SETUP = {
-    "id": "sweep|SOL|15m|1000",
-    "set": "sweep",
-    "setTitle": "Sweep then CHoCH",
-    "coin": "SOL",
-    "kz": "London",
-    "trigTf": "15m",
-    "t": 1000,
-    "side": -1,
-    "entry": 100.0,
-    "stop": 101.0,
-    "target": 97.0,
-    "targetName": "PDL",
-    "plannedR": 3.0,
-    "outcome": {"R": -1.0, "exit": "stop", "mins": 30},
-}
 MINE = {
     "coin": "BTC",
     "tf": "5m",
@@ -48,16 +32,10 @@ class Trades(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
-        for f in ("trades.json", "trades-log.jsonl", "labels.json"):
+        for f in ("trades.json", "trades-log.jsonl"):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        with open(
-            os.path.join(server.shared.REVIEWS_DIR, "review-sample.json"),
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump({"madeAt": "x", "setups": [SETUP]}, f)
 
     def trades(self):
         return self.api.call("GET", "/api/reviews/trades")[1]["trades"]
@@ -73,44 +51,6 @@ class Trades(base.ServerCase):
             encoding="utf-8",
         ) as f:
             return [json.loads(x) for x in f if x.strip()]
-
-    def test_the_review_sample_and_the_labels_move_in_once(self):
-        with open(
-            os.path.join(server.shared.REVIEWS_DIR, "labels.json"),
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(
-                {
-                    SETUP["id"]: {
-                        "decision": "skip",
-                        "reason": "Not real liquidity",
-                        "notes": "the 1H swept below",
-                        "dialog": [
-                            {"from": "trader", "text": "the 1H swept below", "at": 1},
-                            {
-                                "from": "claude",
-                                "text": "What I understood: ...",
-                                "at": 2,
-                            },
-                        ],
-                    }
-                },
-                f,
-            )
-        [t] = self.trades()
-        self.assertEqual(t["id"], "rules|" + SETUP["id"])
-        self.assertEqual(
-            (t["source"], t["coin"], t["side"], t["grade"]),
-            ("rules", "SOL", -1, "Skip"),
-        )
-        self.assertEqual(t["tags"], ["Not real liquidity"])
-        self.assertEqual(
-            [m["from"] for m in t["dialog"]], ["trader", "claude"]
-        )  # the conversation kept, the why its start
-        self.assertEqual(t["rules"]["outcome"]["R"], -1.0)
-        self.assertEqual(len(self.trades()), 1)  # once: the second read is the file
-        self.assertEqual(self.log()[0]["what"], "moved in")
 
     def test_a_drawn_trade_is_created_reviewed_submitted_deleted_and_restored(self):
         status, body = self.api.call("POST", "/api/reviews/trades", MINE)
@@ -162,7 +102,6 @@ class Trades(base.ServerCase):
 
         # (the trader, 2026-10-06): "the position can be deleted if isn't locked yet and not cause the full trade to get
         # deleted by it". The trade stays with its review; it has no position until a new one is drawn.
-        rules = self.trades()[0]  # the review sample's setup, moved in
         t = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
 
         def upd(**kw):
@@ -201,19 +140,11 @@ class Trades(base.ServerCase):
         got = upd(side=-1, entry=50.0, stop=51.0, target=47.0)[1]["trade"]
         self.assertFalse(got["positionOff"])
         self.assertEqual(got["side"], -1)
-        # a locked position stays; so does a rules setup's
+        # a locked position stays
         reviews_store.set_result(
             server.shared.REVIEWS_DIR, t["id"], True, None
         )  # locked (without asking the candles for its result)
         self.assertEqual(upd(positionOff=True)[0], 400)
-        self.assertEqual(
-            self.api.call(
-                "POST",
-                "/api/reviews/trades/update",
-                {"id": rules["id"], "changes": {"positionOff": True}},
-            )[0],
-            400,
-        )
 
     def test_a_trade_can_start_from_a_moment_with_no_position(self):
         # 2026-11-07, the trader: "clear the buy/sell, I would handle the position myself": a trade of the trader's own is
@@ -270,34 +201,6 @@ class Trades(base.ServerCase):
         self.assertTrue(body["trade"]["positionOff"])
         # half a position is still refused
         self.assertEqual(upd(other["id"], side=1)[0], 400)
-
-    def test_a_rules_setup_keeps_its_position_and_bad_input_is_refused(self):
-        rid = self.trades()[0]["id"]
-        tid = rid
-        self.assertEqual(self.upd(tid, {"entry": 99.0})[0], 400)
-        self.assertEqual(self.upd(tid, {"grade": "B"})[0], 400)
-        self.assertEqual(
-            self.upd(tid, {"dialog": [{"from": "bot", "text": "x"}]})[0], 400
-        )
-        self.assertEqual(self.upd(tid, {"deletedAt": 1})[0], 400)
-        self.assertEqual(
-            self.api.call(
-                "POST",
-                "/api/reviews/trades/update",
-                {"id": "nope", "changes": {"grade": "A"}},
-            )[0],
-            404,
-        )
-        for bad in (
-            {},
-            dict(MINE, coin="XYZ"),
-            dict(MINE, stop=51.0),
-            dict(MINE, entry="x"),
-            dict(MINE, side=0),
-        ):
-            self.assertEqual(
-                self.api.call("POST", "/api/reviews/trades", bad)[0], 400, bad
-            )
 
 
 if __name__ == "__main__":
@@ -387,7 +290,6 @@ class Conversation(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "review-sample.json",
             "common-ground.json",
         ):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
@@ -946,44 +848,6 @@ class EntryRead(unittest.TestCase):
         )
         self.assertEqual(r["fvgsInTheWay"][0]["name"], "FVG (1H)")
         self.assertEqual(r["targetAtLevel"], ["PDH"])
-
-
-class Import(base.ServerCase):
-    def test_a_new_sample_replaces_the_unreviewed_rules_setups_and_keeps_the_reviewed_ones(
-        self,
-    ):
-        import reviews_store
-
-        d = server.shared.REVIEWS_DIR
-        for f in ("trades.json", "trades-log.jsonl"):
-            p = os.path.join(d, f)
-            if os.path.exists(p):
-                os.remove(p)
-        two = [
-            dict(SETUP, id="sweep|SOL|15m|1000"),
-            dict(SETUP, id="sweep|SOL|15m|2000", t=2000),
-        ]
-        with open(os.path.join(d, "review-sample.json"), "w", encoding="utf-8") as f:
-            json.dump({"setups": two}, f)
-        reviews_store.load(d)
-        reviews_store.update(
-            d, "rules|sweep|SOL|15m|1000", {"grade": "Skip"}
-        )  # reviewed: stays
-        mine = reviews_store.create(d, MINE)
-        got = reviews_store.import_rules(
-            d, [dict(SETUP, id="hp|BTC|5m|9", coin="BTC", t=9)]
-        )
-        self.assertEqual(got, {"kept": 2, "removed": 1, "added": 1})
-        ids = {t["id"] for t in reviews_store.load(d)}
-        self.assertEqual(
-            ids, {"rules|sweep|SOL|15m|1000", mine["id"], "rules|hp|BTC|5m|9"}
-        )
-        with open(os.path.join(d, "trades-log.jsonl"), encoding="utf-8") as f:
-            last = json.loads(f.read().strip().splitlines()[-1])
-        self.assertEqual(last["what"], "sample replaced")
-        self.assertEqual(
-            last["removed"][0]["id"], "rules|sweep|SOL|15m|2000"
-        )  # nothing lost: the log keeps it whole
 
 
 class Result(unittest.TestCase):
@@ -2039,7 +1903,6 @@ class Redo(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "review-sample.json",
             "common-ground.json",
             "system-notes.json",
         ):
@@ -2278,49 +2141,11 @@ class StoryTalk(unittest.TestCase):
         )  # kept, so it is read once
 
 
-class NoFees(unittest.TestCase):
-    def test_results_stored_after_fees_are_read_without_them_once_and_the_net_is_kept(
-        self,
-    ):
-        import tempfile
-
-        import reviews_store
-
-        d = tempfile.mkdtemp()
-        out = lambda R, exit: {"R": R, "exit": exit, "mins": 30}  # noqa: E731
-        rules = lambda i, o: dict(  # noqa: E731
-            reviews_store._from_rules(dict(SETUP, id=f"s{i}"), None),
-            rules=dict(plannedR=3.0, outcome=o),
-        )
-        # sell 100, stop 101, target 97: fees 0.0005 a side on 1.0 of risk
-        trades = [
-            rules(1, out(-1.1005, "stop")),
-            rules(2, out(2.9015, "target")),
-            rules(3, out(round(0.5 - 0.0005 * (100 + 99.5) / 1.0, 6), "time")),
-            dict(
-                reviews_store._from_rules(dict(SETUP, id="s4"), None),
-                id="mine|4",
-                source="mine",
-                rules=None,
-                locked=True,
-                result={"exit": "target", "R": 2.9015, "at": 9, "mins": 3},
-            ),
-        ]
-        reviews_store._write(d, trades, {"what": "test"})
-        got = reviews_store.load(d)
-        self.assertEqual(
-            [t["rules"]["outcome"]["R"] for t in got[:3]], [-1.0, 3.0, 0.5]
-        )
-        self.assertEqual(got[3]["result"]["R"], 3.0)
-        self.assertEqual(got[0]["rules"]["outcome"]["afterFees"], -1.1005)  # the record
-        self.assertEqual(reviews_store.load(d), got)  # once
-
-
 class LockPurgeNames(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
-        for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
+        for f in ("trades.json", "trades-log.jsonl"):
             p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
@@ -2374,51 +2199,6 @@ class LockPurgeNames(base.ServerCase):
         )  # the panel shows no lines of the read: none are worked out for it
         self.assertNotIn("checks", read)  # a read scores nothing against rules
         self.assertEqual(len(read["lessons"]), 1)
-
-    def test_every_rules_setup_gets_its_result_under_the_traders_rule_once(self):
-        # 2026-10-05: 4 of the 41 setups were closed "at the day's end" by the study; the trader's rule is no time exit (a trade
-        # runs to its stop or its target), and under it two of them end at the target and two at the stop
-        import reviews_store
-
-        with open(
-            os.path.join(server.shared.REVIEWS_DIR, "review-sample.json"),
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(
-                {
-                    "setups": [
-                        dict(SETUP, outcome={"R": 0.49, "exit": "time", "mins": 755})
-                    ]
-                },
-                f,
-            )
-        os.remove(os.path.join(server.shared.REVIEWS_DIR, "trades.json"))
-        played = []
-        server.reviews_api.play_position = lambda coin, p, market=False: (
-            played.append((coin, market))
-            or {"exit": "target", "R": 3.0, "at": 99, "mins": 975}
-        )
-        real = server.market_candles.has_history
-        server.market_candles.has_history = lambda: True
-        try:
-            trades = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
-            t = next(x for x in trades if x["source"] == "rules")
-            self.assertEqual(
-                (t["result"]["exit"], t["result"]["R"], t["result"]["mins"]),
-                ("target", 3.0, 975),
-            )
-            self.assertEqual(
-                t["rules"]["outcome"]["exit"], "time"
-            )  # what the study did stays on record
-            self.assertEqual(played, [("SOL", True)])  # at market, as the rules enter
-            self.api.call("GET", "/api/reviews/trades")
-            self.assertEqual(len(played), 1)  # once
-            self.assertIsNone(
-                reviews_store.load(server.shared.REVIEWS_DIR)[0].get("locked")
-            )
-        finally:
-            server.market_candles.has_history = real
 
     def test_only_a_trade_in_the_bin_is_deleted_for_good_and_the_log_keeps_it(self):
         tid = self.mine["id"]
@@ -2498,7 +2278,6 @@ class Leads(base.ServerCase):
         for f in (
             "trades.json",
             "trades-log.jsonl",
-            "review-sample.json",
             "common-ground.json",
         ):
             p = os.path.join(server.shared.REVIEWS_DIR, f)

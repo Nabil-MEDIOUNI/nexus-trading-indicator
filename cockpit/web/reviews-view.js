@@ -1,5 +1,4 @@
-// Reviews (ReviewsView in the code): the center of observations. Every trade the trader reviews, the
-// rules' setups and the trader's own, in one list (/api/reviews/trades, server/reviews_store.py); one trade at a time beside the chart,
+// Reviews (ReviewsView in the code): the center of observations. Every trade the trader reviews, in one list (/api/reviews/trades, server/reviews_store.py); one trade at a time beside the chart,
 // which Reviews borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the grade (A+, A,
 // Skip), quick answers, the trader's lessons (their own positions on the trade) and the conversation with Claude: the trader's
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read

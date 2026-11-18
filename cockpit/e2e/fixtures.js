@@ -37,13 +37,9 @@ function launchServer(env) {
   s.ready = (async () => {
     const port = await freePort();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
-    // Live's Closes today reads the backtest's holds (server/trade_watch.py): 60 trades of 10 minutes to 10 hours, so the column
-    // has a value without found-system.json, which is not in git
-    const holds = Array.from({ length: 60 }, (_, i) => ({ setup: "Holds fixture, 5m entry", entry: 1, stop: 0.99, orderAt: ASOF, result: { at: ASOF + (i + 1) * 10 * 60000 } }));
-    fs.writeFileSync(path.join(dir, "holds.json"), JSON.stringify(holds));
     proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
       // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_HOLDS: path.join(dir, "holds.json"), ...env }, stdio: "ignore", windowsHide: true,
+      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), ...env }, stdio: "ignore", windowsHide: true,
     });
     // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
     try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}\n`); } catch (e) { /* the list is a help, never a failure */ }
@@ -158,6 +154,16 @@ async function installSocket(page) {
   return ctl;
 }
 
+// A trade of the trader's own in Reviews, Go already said (ready), written as trades.json of the test's server.
+function reviewTrade(o) {
+  const at = o.entryTime;
+  return Object.assign({ source: "mine", name: "", tf: "15m", grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [], ready: true, createdAt: at, updatedAt: at, deletedAt: null }, o);
+}
+function seedReviewTrades(app, trades) {
+  fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify(trades.map(reviewTrade)));
+}
+
 const test = base.extend({
   serverEnv: [{}, { option: true }], // extra server settings for one test
   servers: [async ({}, use) => { const pool = serverPool(); await use(pool); await pool.close(); }, { scope: "worker" }], // eslint-disable-line no-empty-pattern
@@ -185,4 +191,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { test, expect, installKraken, openApp, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

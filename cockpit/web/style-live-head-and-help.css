@@ -195,20 +195,16 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 .review-check span { align-items: flex-start; line-height: 18px; }
 .review-check span .ic { margin-top: 2px; flex: none; }
 #dayMine .day-rank { margin-right: 6px; } /* the trader, 2026-10-24: "ranking for my trades and the next trades" */
-/* the trader: "keep the trend and closes today", then "no need for trend, and keep the R next to progress": Closes today
-   before Open R, one short neutral line */
+/* the column widths of Live's two tables */
 #dayTable col.c-mkt { width: 12%; } #dayTable col.c-side { width: 7%; } #dayTable col.c-win { width: 9%; } #dayTable col.c-since { width: 9%; }
-#dayTable col.c-px { width: 7%; } #dayTable col.c-r { width: 7%; } #dayTable col.c-close { width: 9%; }
+#dayTable col.c-px { width: 7%; } #dayTable col.c-r { width: 7%; }
 #dayTable col.c-prog { width: 8%; } #dayTable col.c-st { width: 11%; }
 #dayMine col.c-mkt { width: 16%; } #dayMine col.c-side { width: 8%; } #dayMine col.c-since { width: 10%; } #dayMine col.c-trig { width: 16%; }
-#dayMine col.c-px { width: 8%; } #dayMine col.c-r { width: 8%; } #dayMine col.c-close { width: 10%; } #dayMine col.c-prog { width: 8%; }
+#dayMine col.c-px { width: 8%; } #dayMine col.c-r { width: 8%; } #dayMine col.c-prog { width: 8%; }
 @media (max-width: 1279px) {
   #dayTable col.c-mkt { width: 26%; } #dayTable col.c-side { width: 14%; } #dayTable col.c-px { width: 15%; } #dayTable col.c-r { width: 12%; } #dayTable col.c-st { width: 18%; }
   #dayMine col.c-mkt { width: 22%; } #dayMine col.c-side { width: 12%; } #dayMine col.c-since { width: 12%; } #dayMine col.c-trig { width: 14%; } #dayMine col.c-px { width: 10%; } #dayMine col.c-r { width: 8%; } #dayMine col.c-prog { width: 12%; }
 }
-:is(#dayTable, #dayMine) .day-close { white-space: nowrap; font-family: var(--font); font-variant-numeric: tabular-nums; }
-:is(#dayTable, #dayMine) .day-close .k { color: var(--ink3); }
-:is(#dayTable, #dayMine) .day-close.day-exp { font-style: normal; color: var(--ink3); }
 /* the trader, 2026-10-24: the header of Your trade and Next stays at the top while its rows scroll, as the table's below does */
 #dayMine thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 /* the trader: "fix and improve the how it works dialog layout, all three tabs content and especially the diagrams": one

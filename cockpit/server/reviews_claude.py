@@ -58,21 +58,12 @@ def _head(trade):
             and trade["orderAt"] != trade["entryTime"]
             else {}
         ),
-        "source": "the rules' setup"
-        if trade["source"] == "rules"
-        else "the trader's own trade",
+        "source": "the trader's own trade",
         "name": trade.get("name") or None,
         "grade": trade.get("grade"),
         "whyOfTheGrade": trade.get("gradeWhy") or None,
         "quickAnswers": trade.get("tags") or [],
     }
-    if trade.get("rules"):
-        r = trade["rules"]
-        head["rules"] = {
-            k: r.get(k)
-            for k in ("set", "kz", "level", "targetName", "plannedR")
-            if r.get(k) is not None
-        }
     return head
 
 
@@ -145,7 +136,7 @@ def record_text(trade, others):
     ]
     rs = []
     for t in mine:
-        res = t.get("result") or ((t.get("rules") or {}).get("outcome")) or {}
+        res = t.get("result") or {}
         if res.get("exit") in ("target", "stop") and isinstance(
             res.get("R"), (int, float)
         ):
@@ -357,7 +348,7 @@ def others_text(trade, others):
         ),
         key=lambda t: (-alike(t), -(t.get("entryTime") or 0)),
     )[:12]:
-        res = t.get("result") or ((t.get("rules") or {}).get("outcome")) or {}
+        res = t.get("result") or {}
         how = (
             f"{'target' if res.get('exit') == 'target' else 'stop'} hit {res['R']:+.1f}R"
             if res.get("exit") in ("target", "stop")

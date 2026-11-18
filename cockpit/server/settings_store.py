@@ -142,8 +142,6 @@ PERSONAL_REVIEWS_FILES = (
     "trades-log.jsonl",
     "common-ground.json",
     "system-notes.json",
-    "review-sample.json",
-    "labels.json",
 )
 
 

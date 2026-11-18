@@ -472,7 +472,7 @@ test.describe("Reviews", () => {
 
   test("the page never scrolls as a whole, at the trader's zoom too", async ({ page, app }) => {
     const long = "The 15m drew a CHoCH and most of the bias agreed, but the 1H and 4H had just made a low. ".repeat(6);
-    seed(app, 30, { [setup(1).id]: { decision: "skip", notes: long, dialog: [1, 2, 3, 4].map((k) => ({ from: k % 2 ? "trader" : "claude", text: long, at: k })) } });
+    seed(app, 30, { [setup(1).id]: { dialog: [1, 2, 3, 4].map((k) => ({ id: `m${k}`, from: k % 2 ? "trader" : "claude", text: long, at: k })) } });
     for (const [w, h] of [[1600, 745], [1280, 650]]) {
       await page.setViewportSize({ width: w, height: h });
       await openReviews(page, "/" + encodeURIComponent(idOf(1)));

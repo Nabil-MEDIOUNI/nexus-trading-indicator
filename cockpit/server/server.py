@@ -250,18 +250,9 @@ class AppHandler(
             parsed.path == "/api/setups/records"
         ):  # each family's backtest and forward record, ranked by trust
             setups = setup_trades.running_setups()
-            # the families' four year records, written with the system (each with its rank); the file's time in
-            # the cache key, so a system just applied ranks by its own records at once
-            fb_path = os.path.join(
-                os.path.dirname(shared.SETUPS_FILE), "family-backtest.json"
-            )  # beside the setups the detector runs (the tests point both at their own folder)
-            fb = (shared.read_json_file(fb_path, {}) or {}).get("families") or None
-            fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = statistics_api.memo(
-                f"families:{fbt}",
-                lambda: setup_stats.families(
-                    setup_trades.trades_for_records(), setups, fb
-                ),
+                "families",
+                lambda: setup_stats.families(setup_trades.trades_for_records(), setups),
             )
             self._json(
                 200,
@@ -269,12 +260,9 @@ class AppHandler(
                     "families": fams,
                     # every running setup numbered by the same trust, with its family's number
                     "setups": statistics_api.memo(
-                        f"setups-ranked:{fbt}",
+                        "setups-ranked",
                         lambda: setup_stats.setups_ranked(
-                            setup_trades.trades_for_records(),
-                            setups,
-                            fams,
-                            own=bool(fb),
+                            setup_trades.trades_for_records(), setups, fams
                         ),
                     ),
                 },
@@ -352,8 +340,6 @@ class AppHandler(
                     else f
                     for f in items
                 ]
-            if live:
-                items = live_runner.watch_items(items)  # Closes today
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
                 # the tables need the position and the result, not the facts (a tenth of the bytes)
                 keep = (
@@ -379,7 +365,6 @@ class AppHandler(
                     "archived",
                     "book",  # in the account, or next
                     "shownLate",
-                    "closes",  # the odds of closing today
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
             elif (q.get("lean") or [""])[0] == "1":
@@ -1040,10 +1025,6 @@ def main(argv=None):
         threading.Thread(
             target=live_runner.background_work, daemon=True, name="background-work"
         ).start()
-    # the rules setups' results under the trader's rule, worked out once (about 9 s for 41): now, not at the first page load
-    threading.Thread(
-        target=lambda: reviews_api.reviews_trades(), daemon=True, name="review-results"
-    ).start()
     rows = start_rows(args.port, mode, warm, color, awake)
     log.debug(
         "started: " + ", ".join(f"{k} {v}" for k, v in rows)

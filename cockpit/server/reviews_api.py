@@ -2,7 +2,6 @@
 stored minutes, a trade read and locked, its flags, its order and its ground."""
 
 import logging
-import threading
 import time
 
 import http_utils
@@ -40,9 +39,8 @@ def reviews_call(fn, *args):
         ) from None
 
 
-def play_position(coin, p, market=False):
-    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (position_result.py). market: a rules
-    setup, in at its entry moment."""
+def play_position(coin, p):
+    """How a position did on the Kraken history: 1m candles from its entry, up to 7 days (position_result.py)."""
     rows, start, end = (
         [],
         int(p["entryTime"]) - 60000,
@@ -56,66 +54,32 @@ def play_position(coin, p, market=False):
         got = market_candles.candles().get(coin, "1m", start, stop, with_forming=False)
         rows += got.get("candles", []) if isinstance(got, dict) else got
         holes += got.get("holes", []) if isinstance(got, dict) else []
-        res = position_result.play(rows, *args, market=market, holes=holes)
+        res = position_result.play(rows, *args, holes=holes)
         if res["exit"] in ("stop", "target", "unknown"):
             return res
         start = stop + 60000
-    return position_result.play(rows, *args, market=market, holes=holes)
+    return position_result.play(rows, *args, holes=holes)
 
 
 def reviews_trades():
-    """Every trade of the Review tab. A rules setup gets its result under the trader's rule once: in at its entry moment
-    and run to its stop or its target on the 1m history, no time exit (the study closed some at the day's end; what it did
-    stays in rules.outcome). Only with the Kraken history at hand."""
-    with _results_lock:  # the server starts on it (main); a page that asks meanwhile waits for the same pass, not a second one
-        return _reviews_trades()
+    """Every trade of the Review tab."""
+    return reviews_call(reviews_store.load)
 
 
-_results_lock = threading.Lock()
 _list_answer = {}  # the list as the page takes it: (the file's version, the JSON, the JSON compressed)
 
 
 def reviews_trades_answer():
     """The Reviews list as its answer's bytes, plain and gzipped (http_utils.json_bytes). The same bytes go out again
-    until trades.json changes: the list is 1.2 MB, read, written as JSON and compressed on every call before. It is not
-    kept while a rules setup still waits for its result (the next call tries that again), nor when the call itself wrote
-    the file."""
+    until trades.json changes: the list is 1.2 MB, read, written as JSON and compressed on every call before."""
     key = reviews_store.trades_key(shared.REVIEWS_DIR)
     hit = _list_answer.get("trades")
     if key is not None and hit and hit[0] == key:
         return hit[1], hit[2]
-    trades = reviews_trades()
-    body, packed = http_utils.json_bytes({"trades": trades})
-    waiting = market_candles.has_history() and any(
-        t["source"] == "rules" and "result" not in t and not t.get("deletedAt")
-        for t in trades
-    )
-    if (
-        key is not None
-        and not waiting
-        and reviews_store.trades_key(shared.REVIEWS_DIR) == key
-    ):
+    body, packed = http_utils.json_bytes({"trades": reviews_trades()})
+    if key is not None and reviews_store.trades_key(shared.REVIEWS_DIR) == key:
         _list_answer["trades"] = (key, body, packed)
     return body, packed
-
-
-def _reviews_trades():
-    trades = reviews_call(reviews_store.load)
-    todo = [
-        t
-        for t in trades
-        if t["source"] == "rules" and "result" not in t and not t.get("deletedAt")
-    ]
-    if not todo or not market_candles.has_history():
-        return trades
-    for t in todo:
-        try:
-            res = play_position(t["coin"], t, market=True)
-        except Exception as e:  # noqa: BLE001 - one setup without candles never stops the list
-            log.warning("no result for %s: %s", t["id"], e)
-            continue
-        reviews_call(reviews_store.set_ran, t["id"], res)
-    return reviews_call(reviews_store.load)
 
 
 def _position(x):
@@ -149,9 +113,7 @@ def read_trade(body):
     ] + positions:
         read = reviews_entry.entry_read(p, chart_now_, drawings)
         # the setup itself is in at its entry moment; a position the trader drew waits for its price
-        read["result"] = play_position(
-            trade["coin"], p, market=not out and trade["source"] == "rules"
-        )
+        read["result"] = play_position(trade["coin"], p)
         out.append(read)
     try:  # the line of moments and where the order filled, from one fetch of the candles and the map
         both = (
@@ -270,9 +232,7 @@ def check_order(trade_id, changes):
     if not isinstance(changes, dict) or changes.get("orderAt") is None:
         return
     trade = reviews_call(reviews_store.get, trade_id)
-    if trade.get("source") == "rules" or not isinstance(
-        changes["orderAt"], (int, float)
-    ):
+    if not isinstance(changes["orderAt"], (int, float)):
         return
     t = dict(
         trade,

@@ -222,54 +222,6 @@ test.describe("Reviews", () => {
     await expect.poll(async () => (await trades(page)).find((t) => t.id === mine.id).deletedAt).toBeNull();
   });
 
-  test("on a setup, the trader's positions are lessons: dragging the rules' position keeps it and adds your version, a drawn long is another, deleting asks, nothing overrides", async ({ page, app }) => {
-    // 2026-10-04: "I couldn't move the position, adding a new position overrides the old and I couldn't delete the new and go
-    // back to the old; the position I drew shouldn't override, it shall be a lesson to that review"
-    seed(app, 2);
-    await openReviews(page);
-    const id = idOf(1), saved = async () => (await trades(page)).find((t) => t.id === id);
-    const posXY = (which, k) => page.evaluate(([which, k]) => { const c = ChartView.chart, d = which === "rules" ? ChartView.tools.list.find((x) => x.id === "trade-position") : ChartView.tools.list.filter((x) => x.id !== "trade-position" && (x.tool === "long" || x.tool === "short"))[which], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate((d.points[0].p + d.points[k].p) / 2), entry: d.points[0].p }; }, [which, k]);
-    // drag the rules' position up: it springs back, your version stays where you dropped it
-    const a = await posXY("rules", 2);
-    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x, a.y - 50, { steps: 6 }); await page.mouse.up();
-    await expect.poll(async () => (await saved()).drawings.filter((d) => d.tool === "long").length).toBe(1);
-    const rules = await page.evaluate(() => ChartView.tools.list.find((x) => x.id === "trade-position").points[0].p);
-    expect(rules).toBeCloseTo(0.0968, 10); // the rules' entry, where it was
-    const lesson = (await saved()).drawings[0];
-    expect(lesson.points[0].p).toBeGreaterThan(0.0968);
-    await expect(page.locator("#reviewLessons li")).toHaveCount(1);
-    // a long drawn: a second lesson on the same setup, no new trade
-    await page.locator('#dtBar [data-tool="long"]').click();
-    const p = await page.evaluate(() => { const c = ChartView.chart, b = c.bars[c.bars.length - 8], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(b.time), y: r.top + c.series.priceToCoordinate(b.low) }; });
-    await page.mouse.click(p.x, p.y);
-    await expect(page.locator("#reviewLessons li")).toHaveCount(2);
-    expect((await trades(page)).filter((t) => t.source === "mine")).toHaveLength(0);
-    expect(await page.evaluate(() => ChartView.review.t.id)).toBe(id); // still the same setup
-    // deleting a lesson asks: Keep it keeps it, Delete removes it
-    await page.locator("#reviewLessons [data-lesson-del]").first().click();
-    await expect(page.locator("#reviewConfirm")).toBeVisible();
-    await page.getByRole("button", { name: "Keep it" }).click();
-    await expect(page.locator("#reviewLessons li")).toHaveCount(2);
-    const b = await posXY(1, 2);
-    await page.mouse.click(b.x, b.y); await expect(page.locator("#dtMenu")).toBeVisible();
-    await page.keyboard.press("Delete");
-    await expect(page.locator("#reviewConfirm")).toBeVisible();
-    await page.getByRole("button", { name: "Delete lesson" }).click();
-    await expect(page.locator("#reviewLessons li")).toHaveCount(1);
-    await expect.poll(async () => (await saved()).drawings.filter((d) => d.tool === "long").length).toBe(1);
-    // the rules' position cannot be deleted from the chart
-    const c = await page.evaluate(() => { const ch = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (ch.xOf(d.points[0].t) + ch.xOf(d.points[3].t)) / 2, y: r.top + ch.series.priceToCoordinate(d.points[1].p) - 3 }; }); // the bottom of its stop zone, clear of the lesson
-    await page.mouse.click(c.x, c.y); await expect(page.locator("#dtMenu")).toBeVisible();
-    await page.keyboard.press("Delete");
-    await expect(page.locator("#reviewConfirmTitle")).toHaveText("Delete the position?"); await page.locator("#reviewConfirmYes").click();
-    expect(await page.evaluate(() => ChartView.tools.list.some((x) => x.id === "trade-position"))).toBe(true);
-    // the lessons stay with the setup after leaving it and coming back
-    await page.locator("#reviewItems button[data-trade]").nth(1).click(); await ready(page);
-    await page.locator("#reviewItems button[data-trade]").nth(0).click(); await ready(page);
-    await expect(page.locator("#reviewLessons li")).toHaveCount(1);
-    expect(await page.evaluate(() => ChartView.tools.list.filter((x) => x.tool === "long").length)).toBe(2);
-  });
-
   test("the setup's position reaches to where it hit the stop or the target", async ({ page, app }) => {
     // 2026-10-04: "the position of the review should get its width wider to the level where it hit the SL/TP"
     seed(app, 1); // the setup's outcome: 60 minutes after its entry
@@ -294,35 +246,11 @@ test.describe("Reviews", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a rules setup is in at its entry moment, and its result is the one under the trader's rule", async ({ page, app }) => {
-    // 2026-10-05: the replay waited for the entry price on a rules setup too (a market entry at the trigger's close): when
-    // price left at once it "entered" hours or days later, another trade. And 4 setups the study closed at the day's end
-    // showed that result where the trader's rule lets the trade run to its stop or target.
-    const at = AT - 8 * 3600000, far = { id: "rules|far", source: "rules", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.09, stop: 0.089, target: 0.0915, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
-      rules: { set: "sweep", kz: "London", level: "Asia low", targetName: "PDH", plannedR: 1.5, outcome: { R: 0.49, exit: "time", mins: 755, noFees: true } }, result: { exit: "target", R: 1.5, at: at + 975 * 60000, mins: 975, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
-    fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
-    fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify([far]));
-    await openReviews(page);
-    // the panel and the list: the result under the trader's rule, and what the study did, said once
-    await expect(page.locator(".review-outcome .review-res")).toHaveText("Target hit, +1.5R");
-    await expect(page.locator(".review-outcome")).toContainText("The study closed it at the day's end at +0.5R");
-    await expect(page.locator("#reviewItems button[aria-current='true'] .res")).toHaveText("+1.5R");
-    // the position reaches to that exit, and its trade starts at the entry moment although the price (0.09) is far from the candles
-    const pos = await page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); return { width: d.points[3].t - d.points[0].t, market: d.market }; });
-    expect(pos).toEqual({ width: 975 * 60000, market: true });
-    await page.evaluate(() => ChartView.chart.replay.step(4));
-    await expect.poll(() => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"), tr = ChartView.tools.tradeOf(d); return tr.entered === ChartView.chart.barAt(ChartView.review.t.entryTime).time; })).toBe(true);
-    // a position the trader draws on it (a lesson) waits for its price, as before
-    const moved = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + (c.xOf(d.points[0].t) + c.xOf(d.points[3].t)) / 2, y: r.top + c.series.priceToCoordinate(0.0902) }; });
-    await page.mouse.move(moved.x, moved.y); await page.mouse.down(); await page.mouse.move(moved.x, moved.y - 30, { steps: 5 }); await page.mouse.up();
-    await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((x) => x.id !== "trade-position" && x.tool === "long").map((x) => !!x.market))).toEqual([false]);
-  });
-
   test("a position that runs long stays clear of the Nexus table", async ({ page, app }) => {
     // 2026-10-05, the walk through all 42 trades: 3 positions that ran for hours reached under the table in the corner. The
     // price scale then leaves the table's height free at the top, so the position's top edge sits below it.
-    const at = AT - 20 * 3600000, long = { id: "rules|long", source: "rules", name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
-      rules: { set: "sweep", kz: "London", level: "Asia low", targetName: "PDH", plannedR: 1.7, outcome: { R: 1.69, exit: "target", mins: 900, noFees: true } }, result: { exit: "target", R: 1.69, at: at + 900 * 60000, mins: 900, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
+    const at = AT - 20 * 3600000, long = { id: "mine|long|1", source: "mine", locked: true, name: "", coin: "ALGO", tf: "15m", side: 1, entryTime: at, entry: 0.0968, stop: 0.0955, target: 0.099, grade: null, tags: [], dialog: [], submitted: false, submittedAt: null, entryChart: null, drawings: [],
+      result: { exit: "target", R: 1.69, at: at + 900 * 60000, mins: 900, noFees: true }, createdAt: at, updatedAt: at, deletedAt: null };
     fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
     fs.writeFileSync(path.join(app.dir, "reviews", "trades.json"), JSON.stringify([long]));
     await page.setViewportSize({ width: 1600, height: 900 });

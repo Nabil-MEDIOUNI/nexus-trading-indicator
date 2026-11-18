@@ -1,5 +1,5 @@
 // What the Reviews browser tests share (the reviews-*.spec.js files): the seeded setups, the waits and the steps of a review.
-const { expect, ASOF } = require("./fixtures");
+const { expect, ASOF, seedReviewTrades } = require("./fixtures");
 const fs = require("fs");
 const path = require("path");
 
@@ -8,13 +8,13 @@ async function goBacktest(page) { await page.evaluate(() => { history.pushState(
 async function goReviews(page) { await page.locator("#railReviews").click(); await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/review" + location.search); readHash(); }); } // your trades' pages, the newest first
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
-const setup = (k, side = 1) => ({ id: `sweep|ALGO|15m|${AT - k * 900000}`, set: "sweep", setTitle: "Sweep then CHoCH", coin: "ALGO", kz: "London", trigTf: "15m", t: AT - k * 900000, side, entry: 0.0968, stop: side === 1 ? 0.0955 : 0.0981, target: side === 1 ? 0.099 : 0.0946, targetName: "PDH", plannedR: 1.7, outcome: { R: k % 2 ? 1.6 : -1.05, exit: k % 2 ? "target" : "stop", mins: 60 }, level: "Asia low", levelKind: "Asia" });
-function seed(app, n = 3, labels) {
-  fs.mkdirSync(path.join(app.dir, "reviews"), { recursive: true });
-  fs.writeFileSync(path.join(app.dir, "reviews", "review-sample.json"), JSON.stringify({ madeAt: "test", setups: Array.from({ length: n }, (_, k) => setup(k + 1)) }));
-  if (labels) fs.writeFileSync(path.join(app.dir, "reviews", "labels.json"), JSON.stringify(labels));
+// a trade of the trader's own k quarters of an hour before AT, Go said: the Reviews tests' trades
+const setup = (k, side = 1) => ({ id: `mine|${AT - k * 900000}|seed${k}`, coin: "ALGO", tf: "15m", side, entryTime: AT - k * 900000, entry: 0.0968, stop: side === 1 ? 0.0955 : 0.0981, target: side === 1 ? 0.099 : 0.0946 });
+// extra (optional): fields of a trade by its id, for example { [idOf(1)]: { submitted: true } }
+function seed(app, n = 3, extra) {
+  seedReviewTrades(app, Array.from({ length: n }, (_, k) => { const t = setup(k + 1); return Object.assign(t, (extra || {})[t.id] || {}); }));
 }
-const idOf = (k) => `rules|sweep|ALGO|15m|${AT - k * 900000}`;
+const idOf = (k) => setup(k).id;
 const chartReady = () => typeof ChartView !== "undefined" && ChartView.review && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.ready;
 // the trader: "I cannot have an empty chart": a list opens with nothing picked, so a test picks its first trade, as the trader does
 const ready = async (page) => {

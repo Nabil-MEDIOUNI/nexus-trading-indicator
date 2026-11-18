@@ -268,16 +268,6 @@ class Store(base.ServerCase):
         finally:
             server.market_candles.has_history, server.market_candles.candles = keep
 
-    def test_a_rules_setup_keeps_its_own_moment(self):
-        rules = reviews_claude  # noqa: F841 (the store refuses before any reading)
-        import reviews_store
-        import reviews_files
-
-        with self.assertRaises(reviews_files.StoreError):
-            reviews_store._apply(
-                dict(self.t, source="rules"), {"orderAt": MINE["entryTime"]}
-            )
-
 
 if __name__ == "__main__":
     unittest.main()

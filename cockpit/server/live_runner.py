@@ -18,7 +18,6 @@ import live_detect
 import notify
 import console_log
 import market_map
-import trade_watch
 import shared
 import market_candles
 import settings_store
@@ -33,22 +32,6 @@ log = logging.getLogger("nexus")
 # ---- the open forward trades ended by the server itself, from the stored minutes
 _settled = {"at": 0}
 _settle_lock = threading.Lock()
-
-
-# the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
-HOLDS = trade_watch.Holds(
-    os.environ.get("NEXUS_HOLDS")
-    or os.path.join(shared.SETUPS_DIR, "found-system.json")
-)  # the browser tests point it at a small file of their own (found-system.json is not in git)
-
-
-def watch_items(items):
-    """Every open live row with Closes today (the backtest's holds, server/trade_watch.py)."""
-    try:
-        odds = trade_watch.close_today(items, HOLDS)
-    except Exception:  # noqa: BLE001 - a column is a read, never a reason the list fails
-        odds = {}
-    return [dict(f, closes=odds[f["id"]]) if f.get("id") in odds else f for f in items]
 
 
 def settle_live():
@@ -394,7 +377,6 @@ def background_work(retry=60.0, started=None):
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if shared.MAP.available():
         market_map.Refresher(shared.COCKPIT_DIR, log=console_log.job("map")).start()
-    HOLDS.ready()  # the backtest's holds read in the background before Live asks
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     tray.start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
     # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.

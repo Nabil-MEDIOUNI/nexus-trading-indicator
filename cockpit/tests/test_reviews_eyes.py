@@ -237,10 +237,6 @@ class Course(unittest.TestCase):
             c["afterTheExit"]["ranOn"],
             "1.5R further in the trade's direction within the next hour",
         )
-        # a rules setup is in at its entry moment
-        self.assertEqual(
-            E.course(dict(trade, source="rules"), rows, names)["filled"], "09:35"
-        )
         # a position whose price never traded
         self.assertEqual(
             E.course(dict(trade, entry=130.0, stop=131.0, target=128.0), rows, names)[
