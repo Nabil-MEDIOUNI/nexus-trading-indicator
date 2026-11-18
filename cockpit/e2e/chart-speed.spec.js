@@ -172,3 +172,27 @@ test("a live switch paints from the stored candles at once while Kraken takes 3 
     expect(t.full, `${coin} ${tf}: the full answers`).toBeGreaterThan(SLOW - 200);
   }
 });
+
+test("a chart with no socket candles ends on the full answer's forming candle, after a failed answer too, and on a refresh", async ({ page }) => {
+  // the review of 2026-11-18: a futures, weekly or monthly chart (here a weekly one) first gets the stored forming candle
+  // (minutes old). Only the full answer replaces it: when that answer failed nothing did, and a refresh (the page coming back) merged it without the swap
+  await open(page);
+  let close = 2.222, failsLeft = 1;
+  await page.route(/\/api\/candles\?/, async (route) => {
+    const u = new URL(route.request().url());
+    if (u.searchParams.get("coin") !== "ALGO" || u.searchParams.get("tf") !== "1w" || u.searchParams.get("forming") !== "1") return route.fallback();
+    const stored = u.searchParams.get("fetch") === "0";
+    if (!stored && failsLeft > 0) { failsLeft--; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "upstream", message: "Kraken did not answer" }) }); }
+    // thirty closed weeks before the week of ASOF (it opened Monday 14 September 2026), and that week forming
+    const WEEK = 7 * 86400000, open = Date.UTC(2026, 8, 14), candles = [];
+    for (let k = 30; k >= 1; k--) candles.push([open - k * WEEK, 1, 1.2, 0.8, 1.1, 10]);
+    const forming = [open, 1, 3.5, 0.5, stored ? 1.111 : close, 5];
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candles, forming, complete: true, gone: false, missing: false, holes: [] }) });
+  });
+  await page.locator('#cvTfs [data-tf="1w"]').click();
+  const last = () => page.evaluate(() => { const b = ChartView.chart.bars; return ChartView.chart.onChart.coin === "ALGO" && ChartView.chart.onChart.tf === "1w" && b.length ? b[b.length - 1].close : null; });
+  await expect.poll(last, { timeout: 15000 }).toBe(2.222); // the failed full answer was asked again and its forming candle is on the chart
+  close = 3.333;
+  await page.evaluate(() => ChartView.chart.refresh());
+  await expect.poll(last, { timeout: 10000 }).toBe(3.333); // the page came back: the forming candle is the newest answer's
+});

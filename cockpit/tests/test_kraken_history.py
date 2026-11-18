@@ -403,6 +403,69 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_a_kraken_answer_past_the_callers_clock_never_marks_a_minute_it_did_not_store(
+        self,
+    ):
+        """The review of 2026-11-18: the caller's now is taken before its turn, Kraken answers seconds later and can hold a
+        minute that closed after it. That minute is not stored (past the caller's last closed one), so it must not be marked
+        covered either: a later answer has its candle or says it is missing, never complete without it."""
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-late-minute-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            day = utc(2026, 11, 2)
+            now = (
+                day + 599 * MIN + 58 * 1000
+            )  # 09:59:58: the caller's last closed minute is 09:58
+            h.insert_m1(
+                "ALGO",
+                [(day + i * MIN, 1.0, 1.1, 0.9, 1.05, 2.0, 1) for i in range(590)],
+            )
+            h.add_span("ALGO", "trades", day, day + 590 * MIN)
+            h.rebuild_agg("ALGO")
+            late = (
+                day + 601 * MIN
+            )  # Kraken answers at 10:01:03: 09:59 and 10:00 closed, 10:01 forming
+
+            def fake(pair, interval, since):
+                t0 = int(since) // 60 * 60 + 60
+                return [
+                    [t, "1.1", "1.2", "1.0", "1.15", "1.15", "3", 1]
+                    for t in range(t0, late // 1000 + 1, 60)
+                ]
+
+            clock = [now // 1000]
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: clock[0],
+                min_gap=0,
+                local=h,
+            )
+            store.get(
+                "ALGO", "1m", now - 999 * MIN, now + MIN, now=now, with_forming=True
+            )
+            later = late + 30 * 1000
+            clock[0] = later // 1000
+            got = store.get(
+                "ALGO",
+                "1m",
+                now - 60 * MIN,
+                later,
+                now=later,
+                with_forming=False,
+                allow_fetch=False,
+            )
+            have = {c[0] for c in got["candles"]}
+            for minute in (day + 599 * MIN, day + 600 * MIN):
+                self.assertTrue(
+                    minute in have or got.get("missing"),
+                    f"{minute}: neither stored nor said missing ({got.get('missing')}, holes {got.get('holes')})",
+                )
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_a_full_1m_answer_near_now_asks_kraken_once_for_its_newest_minutes_and_its_forming_one(
         self,
     ):

@@ -148,3 +148,24 @@ test("full answers that wait on Kraken never hold every line: a stored answer is
   assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 0, waiting: 0 });
   assert.strictEqual(sent.filter((s) => s === "full").length, 8); // the seven near now and the past window
 });
+
+test("an answer still on its way is shared however long it waits, and its 5 s start when it arrives", async () => {
+  // the review of 2026-11-18: a full answer waiting its turn over 5 s was dropped from the cache, and the same window asked
+  // again sent a second request into the same queue, so duplicates piled up when the queue was long
+  const now = { value: Date.UTC(2026, 10, 18, 12, 7, 30) };
+  const { CC } = load(now);
+  const held = []; let sent = 0;
+  globalThisFetch.set(() => { sent++; return new Promise((r) => held.push(() => r({ ok: true, json: async () => ({ candles: [], forming: null, holes: [] }) }))); });
+  const a = CC.recent("ETH", "1h");
+  now.value += 8000; // eight seconds on its way
+  const b = CC.recent("ETH", "1h");
+  assert.strictEqual(a, b, "the same answer, not a second request");
+  assert.strictEqual(sent, 1);
+  held.shift()(); await a;
+  now.value += 4000; // four seconds after it arrived: still kept
+  assert.strictEqual(CC.recent("ETH", "1h"), a);
+  now.value += 2000; // six seconds after it arrived: asked again
+  CC.recent("ETH", "1h");
+  assert.strictEqual(sent, 2);
+  globalThisFetch.set(null);
+});

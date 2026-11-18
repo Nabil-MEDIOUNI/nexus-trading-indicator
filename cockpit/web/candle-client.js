@@ -29,7 +29,7 @@ const CandleClient = (function () {
   function get(coin, tf, from, to, forming, stored) {
     const key = `${coin}|${tf}|${Math.floor(from)}|${Math.floor(to)}|${forming ? 1 : 0}|${stored ? 1 : 0}`, now = Date.now();
     const hit = cache.get(key);
-    if (hit && now - hit.at < KEEP_MS) return hit.promise;
+    if (hit && (!hit.done || now - hit.at < KEEP_MS)) return hit.promise; // an answer on its way is shared however long it waits
     const promise = (async () => {
       const ask = async () => { const r = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
       // only an answer that reaches the last hours can wait on Kraken (the history keeper is minutes behind): an older window
@@ -44,11 +44,14 @@ const CandleClient = (function () {
       // holes: [a, b] open times the server has no candle for (2026-10-31: never read as a quiet market)
       return { bars, gone: !!d.gone, holes: Array.isArray(d.holes) ? d.holes : [], upstreamError: d.upstreamError || null };
     })();
-    cache.set(key, { at: now, promise });
-    promise.catch(() => cache.delete(key)); // a failure is asked again next time
+    // its KEEP_MS start when it arrives, not when it was asked (the review of 2026-11-18: a full answer that waited its turn over
+    // 5 s was dropped, and the same window asked again went into the same queue a second time)
+    const entry = { at: now, promise, done: false };
+    cache.set(key, entry);
+    promise.then(() => { entry.done = true; entry.at = Date.now(); }, () => { if (cache.get(key) === entry) cache.delete(key); }); // a failure is asked again next time
     // an answer older than KEEP_MS is never served again: it goes at once (2026-11-18: kept until 200 were there, they held up to
     // 200 answers of 1000 to 5000 candles, 10 MB after 300 switches)
-    for (const [k, v] of cache) if (now - v.at > KEEP_MS) cache.delete(k);
+    for (const [k, v] of cache) if (v.done && now - v.at > KEEP_MS) cache.delete(k);
     return promise;
   }
   // the window shared by the chart's higher timeframes and the table: bounds on candle edges, so the same within one candle

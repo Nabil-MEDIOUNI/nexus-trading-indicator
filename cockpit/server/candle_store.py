@@ -367,6 +367,9 @@ class CandleStore:
                 limit_open = self.last_closed_open("1m", now)
                 self._insert(coin, "1m", rows, limit_open)
                 newest = out[-1][0] if out[-1][0] <= limit_open else out[-1][0] - 60000
+                # never past what was stored: Kraken answers seconds after the caller's now, and a minute closed meanwhile
+                # is not inserted, so it must not be marked covered (the review of 2026-11-18)
+                newest = min(newest, limit_open)
                 self._add_coverage(coin, "1m", out[0][0], newest, False)
             self._forming_cache[key] = (time.monotonic(), out)
             return out

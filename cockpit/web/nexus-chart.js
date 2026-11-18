@@ -383,7 +383,9 @@
     self.refresh = async () => {
       const b = state.bars, seq = state.seq; if (!b.length || rp.on) return;
       const ms = TF_MS[state.tf], from = b[b.length - 1].time - 3 * ms;
-      try { const { bars } = await fetchCandles(state.coin, state.tf, from, Date.now() + ms, !WS_TF[state.tf]); if (seq === state.seq) { mergeBars(bars); loadContext(); } } catch (e) { /* the next candle from the socket fills it */ }
+      // a chart with no socket candles (weekly, monthly, a futures market) takes the answer's forming candle too: nothing else replaces it
+      const own = !WS_TF[state.tf] || (typeof NexusMarkets !== "undefined" && NexusMarkets.isFutures(state.coin));
+      try { const { bars } = await fetchCandles(state.coin, state.tf, from, Date.now() + ms, own); if (seq === state.seq) { mergeBars(bars, own); loadContext(); } } catch (e) { /* the next candle from the socket fills it */ }
     };
     self.load = async (coin, tf, o = {}) => {
       // a replay keeps its moment and its play across a timeframe switch (the trader looks deeper without losing the place)
