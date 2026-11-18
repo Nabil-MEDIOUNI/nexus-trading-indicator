@@ -17,8 +17,14 @@ const T = require("./history-candles.js");
 const DAY = 864e5, MIN = 60000;
 const a = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
 const SET = process.env.NEXUS_SETUPS_DIR || path.join(__dirname, "..", "setups"); // a test folder of setups and their trades
-const bt = JSON.parse(fs.readFileSync(path.join(SET, "found.json"), "utf8"));
-const names = new Set(JSON.parse(fs.readFileSync(path.join(SET, "setups.json"), "utf8")).setups.map((s) => s.name || s.key));
+const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(SET, name), "utf8")); } catch (e) { return null; } };
+const setups = ((read("setups.json") || {}).setups) || [], bt = read("found.json");
+// the platform as it starts has no setup and no backtest of one: nothing to set beside each other
+if (!setups.length || !Array.isArray(bt) || !bt.length) {
+  console.log(JSON.stringify({ same: 0, differ: 0, liveOnly: 0, btOnly: 0, note: !setups.length ? "no setup: nothing to compare" : "no backtest of the setups (found.json): nothing to compare" }));
+  process.exit(0);
+}
+const names = new Set(setups.map((s) => s.name || s.key));
 // the backtest covers its trades up to the last one it holds: compare only the days both cover
 const btEnd = +arg("--to", Math.max(...bt.map((x) => x.orderAt)));
 const days = +arg("--days", 5), from = btEnd - days * DAY;
