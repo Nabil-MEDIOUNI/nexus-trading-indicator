@@ -655,7 +655,7 @@
       return Object.fromEntries(got);
     }
     async function loadContext() {
-      const b = state.bars; if (!b.length) return;
+      const b = state.bars; if (!b.length) { if (state.ready === `${state.coin}|${state.tf}`) state.full = state.ready; return; } // no candles: nothing more to draw
       const seq = state.seq, got = await fetchContext(state.coin, state.tf, b[0].time, false, state.live === false ? state.end : undefined);
       if (seq !== state.seq) return;
       if (rp.on) { rp.ctxAll = got; state.ctx = cutCtx(); render(); return; } // replay: only what was known then
@@ -744,7 +744,7 @@
     function render() {
       lastRender = Date.now();
       const on = shown(), items = [], b = state.bars, tf = state.tf, ms = TF_MS[tf], ctx = state.ctx || {};
-      if (!b.length) { drawings.set([]); return; }
+      if (!b.length) { drawings.set([]); if (opts.onRender) opts.onRender(); return; } // no candles: the legend of the coin before goes too (2026-11-18)
       const last = b[b.length - 1], rightEdge = last.time + 20 * ms;
       const nx = val("nexus"), nxSet = REG ? { swingLen: nx.swingLen, lowerLen: nx.lowerLen, cbLength: nx.cbLength, cbMax: nx.cbMax, emaFast: nx.emaFast, emaSlow: nx.emaSlow, eqThreshold: nx.eqThreshold } : undefined;
       const ov = NexusOverlay.overlay({ tfMin: ms / MIN, candles: b, h1: ctx.h1 || [], h4: ctx.h4 || [], d: ctx.d || [], w: ctx.w || [] }, nxSet);
