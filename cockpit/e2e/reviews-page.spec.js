@@ -247,7 +247,9 @@ test.describe("Reviews", () => {
     // 2026-10-06: "sidebar shall be adjustable in width where i can drag but chart should have a min width of course so
     // it's visible in a nice way"
     seed(app, 1);
-    await page.setViewportSize({ width: 1832, height: 900 }); // 1600 of room right of the rail, the rail 232px wide since 2026-11-08
+    // the rail open, as the trader opens it (it starts with its icons since 2026-11-18): 1600 of room right of its 232px
+    await page.addInitScript(() => { try { localStorage.setItem("nexusRail", "full"); } catch (e) { /* storage blocked */ } });
+    await page.setViewportSize({ width: 1832, height: 900 });
     await openReviews(page);
     const w = (sel) => page.locator(sel).evaluate((el) => Math.round(el.getBoundingClientRect().width));
     const grip = async () => { const r = await page.locator("#reviewResize").boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
@@ -286,7 +288,7 @@ test.describe("Reviews", () => {
     expect(await w(".review-panel")).toBe(400);
     // a smaller window: the page gives way to the chart, down to its own smallest width
     await drag(300);
-    await page.setViewportSize({ width: 1344, height: 800 }); // below 1680 the rail keeps its icons on this page: 1276 of room
+    await page.setViewportSize({ width: 1344, height: 800 }); // the rail stays open, no width folds it: 1112 of room
     await expect.poll(() => w(".review-panel")).toBe(340);
     await page.setViewportSize({ width: 1832, height: 900 });
     await expect.poll(() => w("#reviewChart")).toBe(720); // the room is back: the page takes the width the trader chose, as far as the chart allows
