@@ -97,7 +97,7 @@ def accounts_api():
 def start_fresh(body):
     """The trader: "a reset button in settings ... so it starts new forward trades and we start clean with the
     account": every file it touches copied into data/backups/fresh-<when>/ first, then the forward test, the reviews, the
-    bin, the logs and the accounts go. The setups, the families, the backtest and the hand journal stay."""
+    bin, the logs and the accounts go. The setups, the families and the backtest stay."""
     if (
         not isinstance(body, dict)
         or str(body.get("confirm") or "").strip().upper() != "START FRESH"

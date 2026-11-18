@@ -2,13 +2,11 @@
 """
 Local server for the Nexus Cockpit.
 
-Four jobs:
+Three jobs:
   1. Serve the page (cockpit/web) and the engine scripts it loads (cockpit/engine, under /engine/).
   2. Proxy Kraken's public REST API (Kraken sends no CORS headers, so the
      page can't call it directly, a same-origin call to this server can).
-  3. Keep the journal of trades the trader logs by hand: cockpit/data/journal.json,
-     with optional screenshots in cockpit/data/screenshots/.
-  4. Draw a trade as a position on the TradingView chart, through cockpit/tools/tradingview.js.
+  3. Draw a trade as a position on the TradingView chart, through cockpit/tools/tradingview.js.
 
 Run with:  python cockpit/server/server.py [port] [--prod]
 Then open: http://localhost:1111
@@ -18,8 +16,8 @@ Without dist/ it falls back to the source files.
 
 This file is the entry point: the handler with its route table, and the start. Each area lives in its own module,
 and none of them imports this one:
-  shared.py          the paths, the journal's lock, the detector, the reviewer, the notifier, the map, the port
-  market_candles.py  the candle store and its reads          journal_api.py     the journal and its routes
+  shared.py          the paths, the detector, the reviewer, the notifier, the map, the port
+  market_candles.py  the candle store and its reads
   settings_store.py  the settings, the trader's data         chart_drawings.py  the Chart page's drawings
   price_alerts.py    the price alerts                        tv_bridge.py       the TradingView bridge and its routes
   static_files.py    the page's files, hot reload            claude_runner.py   one call of Claude
@@ -30,7 +28,7 @@ and none of them imports this one:
   tray.py            the tray icon
 
 Environment:
-  NEXUS_JOURNAL_DIR      where the journal and screenshots live (default cockpit/data, tests use a temp folder)
+  NEXUS_JOURNAL_DIR      where the trader's data lives (default cockpit/data, tests use a temp folder)
   NEXUS_TV_MCP_DIR       the TradingView MCP folder (read by tradingview.js)
   NEXUS_TV_BRIDGE_MOCK   1 = pretend to draw, "notrunning" or "chart" = pretend an error (tests only)
   NEXUS_PROD             1 = same as --prod
@@ -62,7 +60,6 @@ import console_log
 import http_utils
 import shared
 import market_candles
-import journal_api
 import settings_store
 import chart_drawings
 import price_alerts
@@ -98,7 +95,6 @@ OLD_PAGES = {
 class AppHandler(
     static_files.StaticRoutes,
     market_candles.MarketRoutes,
-    journal_api.JournalRoutes,
     tv_bridge.TvRoutes,
     BaseHTTPRequestHandler,
 ):
@@ -299,17 +295,6 @@ class AppHandler(
                     ),
                 },
             )
-        elif (
-            parsed.path == "/api/reviews/setups"
-        ):  # every setup's record, Backtest and the trader's
-            self._json(
-                200,
-                {
-                    "setups": reviews_api.reviews_call(
-                        lambda _d: setup_trades.setup_records()
-                    )
-                },
-            )
         elif parsed.path == "/api/reviews/similar":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
@@ -332,22 +317,6 @@ class AppHandler(
                     "prod": shared.prod_enabled(),
                 },
             )
-        elif parsed.path == "/api/journal":
-            try:
-                entries = journal_api.load_journal()
-            except (ValueError, OSError) as err:
-                # Plain text on purpose: the page treats an answer it cannot parse as JSON as "could not load the journal".
-                log.error("journal file cannot be read: %s", err)
-                self._send(
-                    500,
-                    {
-                        "Content-Type": "text/plain; charset=utf-8",
-                        "Cache-Control": "no-store",
-                    },
-                    b"The journal file cannot be read. Fix or restore cockpit/data/journal.json (journal.json.bak is one step back).",
-                )
-                return
-            self._json(200, {"entries": entries})
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
@@ -495,8 +464,6 @@ class AppHandler(
             self.serve_dev_reload()
         elif parsed.path == "/api/tradingview/health":
             self._json(200, tv_bridge.run_tv_bridge("health", {}))
-        elif parsed.path.startswith("/screenshots/"):
-            self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
         elif parsed.path in OLD_PAGES:
@@ -512,9 +479,7 @@ class AppHandler(
         elif (
             parsed.path
             in (
-                # the desk: the Journal is home, the Chart, the Backtest, Settings
-                "/journal",
-                "/journal/closed",
+                # the desk: Live is home, the Chart, the Backtest, Settings
                 "/forward",
                 "/reviews",
                 "/statistics",
@@ -546,21 +511,7 @@ class AppHandler(
 
     def _post(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path == "/api/journal":
-            try:
-                self.handle_journal_write()
-            except HttpError:
-                raise
-            except Exception:  # noqa: BLE001 - logged in full, the page gets plain words
-                log.exception("journal save failed")
-                self._json(
-                    500,
-                    {
-                        "error": "The trade could not be saved. The server log says why.",
-                        "code": "save_failed",
-                    },
-                )
-        elif parsed.path == "/api/alerts":
+        if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
             self._json(
@@ -775,9 +726,7 @@ class AppHandler(
 
     def _delete(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path == "/api/journal":
-            self.handle_journal_delete()
-        elif parsed.path == "/api/reviews/trades":
+        if parsed.path == "/api/reviews/trades":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
                 200,
@@ -1029,7 +978,7 @@ def start_rows(port, mode, warm, color, awake=False):
         ("Mode", f"{mode}, {restarts}"),
         ("Detector", detector),
         ("Alerts", alerts),
-        ("Journal", short_path(shared.JOURNAL_FILE)),
+        ("Data", short_path(shared.JOURNAL_DIR)),
         ("History", short_path(history) + size),
         ("Log file", short_path(console_log.log_file()) + ", one a day, 14 days kept"),
         (

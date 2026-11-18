@@ -33,15 +33,15 @@ test("every button that asks Claude says Claude on its face", async ({ page, app
   expect(seen.size, [...seen].join(" ")).toBeGreaterThanOrEqual(3);
 });
 
-// one trade, two records linked: a review logs the ledger's trade, and Similar trades shows the setup's record
-test.describe("the review and the journal", () => {
-  test("Similar trades under the position; a review carries no journal link", async ({ page, app }) => {
+// Similar trades shows the setup's record
+test.describe("similar trades", () => {
+  test("Similar trades under the position", async ({ page }) => {
     const mk = (t, name) => page.evaluate(async ([t, name]) => {
       const r = await fetch("/api/reviews/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin: "ALGO", tf: "5m", side: 1, entryTime: t, entry: 0.0968, stop: 0.0955, target: 0.099 }) }).then((x) => x.json());
       await fetch("/api/reviews/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.trade.id, changes: { name } }) });
       return r.trade.id;
     }, [t, name]);
-    await page.goto(`/journal?asof=${ASOF}`); // any page: the trades are made through the API
+    await page.goto(`/?asof=${ASOF}`); // any page: the trades are made through the API
     const other = await mk(AT - 3 * 3600000, "London Asia Sweep, 5m CHoCH 0.5");
     const id = await mk(AT, "London Asia Sweep, 5m CHoCH 0.5");
     await openReviews(page, "/" + encodeURIComponent(id));
@@ -49,7 +49,6 @@ test.describe("the review and the journal", () => {
     await expect(sim).toContainText("Your other trades of this setup: 1");
     await expect(sim.locator(`a[href="/trade/${encodeURIComponent(other)}"]`)).toHaveCount(1);
     await expect(sim).toContainText("Not in Backtest under this name");
-    await expect(page.locator("#reviewToJournal, .review-journal-row")).toHaveCount(0); // the journal is the forward test, no ledger link
   });
 });
 
@@ -321,7 +320,7 @@ test.describe("Reviews", () => {
     expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(false);
     await page.keyboard.press("e");
     await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, at);
-    // n: the name (and the page stays on Review: n was the Journal's Add trade); typing there grades nothing
+    // n: the name (and the page stays on Review); typing there grades nothing
     await page.keyboard.press("n");
     await expect(page.locator("#reviewName")).toBeFocused();
     await expect(page.locator("#reviewsTab")).toBeVisible();

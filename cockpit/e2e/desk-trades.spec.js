@@ -29,7 +29,6 @@ test.describe("the desk", () => {
     await page.locator("#reviewBacktestOpen").click();
     await expect.poll(() => path(page)).toMatch(/^\/trade\/mine\|/);
     await expect(current(page)).toHaveText("Reviews");
-    await expect(page.locator("#reviewsTab")).not.toContainText("In the Journal");
   });
 
   test("Backtest lists the program's trades, opens with no chart until a pick, a pick writes its address and back returns", async ({ page }) => {

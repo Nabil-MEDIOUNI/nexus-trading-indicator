@@ -1,4 +1,4 @@
-// Live (the home page at /; the code keeps its first name, LiveView): the old Journal's killzone cards on top,
+// Live (the home page at /; the code keeps its first name, LiveView): the killzone cards on top,
 // under them every trade of the detector that is still open, whatever day it started, from the setups the program knows. The
 // trades are grouped by their setup family, the families ranked by their record (/api/setups/records, the forward test first,
 // the backtest for the rest). Each row: the market, the side, the window, since when, the position, the live price, the open
@@ -215,7 +215,7 @@
     clearTimeout(again);
     if (shown && serverCatching()) again = setTimeout(load, 5000); // every 5 seconds until the catch up is done, the rows shown
   }
-  // the live price of every coin with a position (Kraken's socket, as the Journal and the alerts use it)
+  // the live price of every coin with a position (Kraken's socket, as the alerts use it)
   function watch() {
     const coins = [...new Set(rows.filter((f) => f.entry > 0 || planOf(f)).map((f) => f.coin))].sort(), sig = shown ? coins.join(",") : "";
     if (sig === watchSig) return;
@@ -226,7 +226,7 @@
   function openOf(f) {
     const p = prices.get(f.coin);
     if (!(f.entry > 0) || !Number.isFinite(p) || typeof NexusTradeState === "undefined") return null;
-    return NexusTradeState.openPnl({ dir: f.side, entry: f.entry, stop: f.stop, target: f.target, gross: true }, p); // R only
+    return NexusTradeState.openPnl({ dir: f.side, entry: f.entry, stop: f.stop, target: f.target }, p); // R only
   }
   // the trader: "many columns are empty, put a small dash there": an empty cell says so with a quiet hyphen
   const NIL = '<span class="nil" aria-label="none">-</span>';

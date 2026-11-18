@@ -226,18 +226,6 @@
       return;
     }
     if (b.id === "reviewRestore") { try { const d = await api("POST", "/api/reviews/trades/restore", { id: t.id }); replace(d.trade); paintList(); paintDetail(); hint("Restored."); } catch (err) { hint(err.message); } return; }
-    if (b.id === "reviewToJournal") { // one trade, two records linked: the ledger's trade from this position, this review on it
-      b.disabled = true;
-      try {
-        const id = "trade-" + Date.now();
-        const body = { id, coin: t.coin, tf: t.tf, time: t.entryTime, sess: (typeof NexusMarket !== "undefined" && NexusMarket.sessionOf(t.entryTime)) || "", dir: t.side, entry: t.entry, stop: t.stop, target: t.target, rewardR: rewardOf(t), source: "manual", status: "open", setup: t.name || "", reviewId: t.id, entryNote: "" };
-        const r = await fetch("/api/journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
-        const d = await api("POST", "/api/reviews/trades/update", { id: t.id, changes: { journalId: j.entry.id } });
-        replace(d.trade); paintDetail(); hint("Logged in the Journal.");
-      } catch (err) { b.disabled = false; hint("Not logged: " + err.message); }
-      return;
-    }
     if (b.id === "reviewDelete") return askDelete();
     if (b.id === "reviewUntake") { // out of Reviews, the system's trade stays in Forward or Backtest
       const f = systemOf(t); if (!f) return;

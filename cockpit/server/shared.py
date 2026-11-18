@@ -1,4 +1,4 @@
-"""What every part of the server shares: where the files are, the journal's lock, and the few things one running
+"""What every part of the server shares: where the files are, and the few things one running
 server holds (the detector, the reviewer, the notifier, the market map, its port). The areas import this module and read
 its names at the moment they need them, so a test that points a name somewhere else reaches all of them. It imports no
 area."""
@@ -6,7 +6,6 @@ area."""
 import json
 import math
 import os
-import threading
 import time
 
 import market_map
@@ -29,11 +28,8 @@ SETUPS_FILE = (
 JOURNAL_DIR = os.path.abspath(
     os.environ.get("NEXUS_JOURNAL_DIR") or os.path.join(COCKPIT_DIR, "data")
 )
-SCREENSHOT_DIR = os.path.join(JOURNAL_DIR, "screenshots")
-JOURNAL_FILE = os.path.join(JOURNAL_DIR, "journal.json")
 REVIEWS_DIR = os.path.join(JOURNAL_DIR, "reviews")
 EYES_DIR = os.path.join(REVIEWS_DIR, "eyes")
-JOURNAL_LOCK = threading.RLock()  # one journal write at a time
 MAP = market_map.MarketMap()  # read only; tools/build-map.js writes it
 DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
 REVIEWER = (

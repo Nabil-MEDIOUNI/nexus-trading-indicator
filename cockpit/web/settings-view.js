@@ -92,7 +92,6 @@
       <table class="set-table">
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
-          <tr><td>Trades logged by hand and their screenshots</td><td><code>cockpit/data/journal.json</code>, <code>cockpit/data/screenshots</code></td></tr>
           <tr><td>Reviews, talks, verdicts, scripts</td><td><code>cockpit/data/reviews</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
           <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
@@ -122,7 +121,7 @@
       </ul>`,
     about: () => `
       <h2>About and credits</h2>
-      <p class="set-lead">The Nexus Cockpit: a chart, a journal and a review for one trader's prop evaluation. Made for and with Nabil Mediouni.</p>
+      <p class="set-lead">The Nexus Cockpit: a chart, the trades and their reviews for one trader's prop evaluation. Made for and with Nabil Mediouni.</p>
       <p class="k" id="setVersion"></p>
       <h3>Credits</h3>
       <ul class="set-list">

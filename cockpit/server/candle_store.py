@@ -684,7 +684,7 @@ SAFE_ID = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def safe_name(entry_id):
-    """A file name for a journal id (ids hold | and other characters), unique through a short hash."""
+    """A file name for a trade id (ids hold | and other characters), unique through a short hash."""
     import hashlib
 
     h = hashlib.sha1(str(entry_id).encode()).hexdigest()[:8]

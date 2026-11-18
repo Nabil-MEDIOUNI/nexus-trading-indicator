@@ -14,7 +14,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-import test_server  # noqa: F401  (first: the server reads the test's journal folder, never cockpit/data)
+import test_server  # noqa: F401  (first: the server reads the test's data folder, never cockpit/data)
 import console_log
 import notify
 import server

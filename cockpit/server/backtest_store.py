@@ -1080,7 +1080,7 @@ def reopen_backtest_trade(reviews_dir, fid):
 # the trader: "a reset button in settings where it deletes all forward tests and reviews and the deleted trades ... and
 # delete accounts ... So it only keeps the system with its setups and families": the forward test (the live rows), every review
 # and the bin, the day's logs and what was notified go, each file copied whole into `backup_dir` first. The backtest rows,
-# the setups, the families, the common ground and the trader's hand journal stay.
+# the setups, the families, the common ground stay.
 FRESH_FILES = (
     "backtest-trades.json",
     "trades.json",

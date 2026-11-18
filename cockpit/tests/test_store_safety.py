@@ -13,8 +13,6 @@ import backtest_store
 import reviews_files
 import server
 
-HttpError = server.HttpError
-
 
 class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
     def setUp(self):
@@ -87,32 +85,6 @@ class PlainErrors(base.ServerCase):
         self.assertEqual(code, 503)
         self.assertEqual(body["code"], "store_unavailable")
         self.assertNotIn(":\\", body["error"])
-
-
-class OnlyRealImages(unittest.TestCase):
-    def test_a_screenshot_is_kept_only_when_its_bytes_are_a_png_or_a_jpeg(self):
-        import base64
-
-        h = server.AppHandler.__new__(server.AppHandler)
-        png = (
-            "data:image/png;base64,"
-            + base64.b64encode(b"\x89PNG\r\n\x1a\nrest").decode()
-        )
-        jpg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xffrest").decode()
-        html = (
-            "data:image/png;base64,"
-            + base64.b64encode(b"<script>alert(1)</script>").decode()
-        )
-        self.assertEqual(
-            h._save_screenshot("t1", "entry", png), "screenshots/t1-entry.png"
-        )
-        self.assertEqual(
-            h._save_screenshot("t1", "exit", jpg), "screenshots/t1-exit.jpg"
-        )
-        with self.assertRaises(HttpError):
-            h._save_screenshot("t1", "entry", html)
-        for name in ("t1-entry.png", "t1-exit.jpg"):
-            os.remove(os.path.join(server.shared.SCREENSHOT_DIR, name))
 
 
 if __name__ == "__main__":

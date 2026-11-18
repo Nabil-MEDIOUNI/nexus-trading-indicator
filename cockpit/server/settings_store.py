@@ -15,7 +15,6 @@ import reviews_replies
 import trader_book
 import reviews_files
 import shared
-import journal_api
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -156,14 +155,13 @@ def export_data():
         )
     return {
         "exportedAt": int(time.time() * 1000),
-        "about": "Everything the Nexus Cockpit keeps about you: the journal, the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
-        "journal": journal_api.load_journal(),
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
         "review": reviews,
     }
 
 
 def delete_data(body):
-    """Everything personal deleted for good: the journal, its screenshots, the reviews, the scripts, the notes, the backups."""
+    """Everything personal deleted for good: the reviews, the scripts, the notes, the backups."""
     if not isinstance(body, dict) or body.get("confirm") != "DELETE":
         raise HttpError(400, "bad_request", "Type DELETE to delete everything.")
     # each file on its own, so one another program holds (OneDrive, a scanner) never stops the rest; what stayed is said
@@ -179,20 +177,12 @@ def delete_data(body):
             log.warning("%s could not be deleted: %s", name, e)
             kept.append(name)
 
-    with shared.JOURNAL_LOCK:
-        for path in (shared.JOURNAL_FILE, shared.JOURNAL_FILE + ".bak"):
-            remove(path, os.path.basename(path))
-        for folder in (
-            shared.SCREENSHOT_DIR,
-            os.path.join(shared.JOURNAL_DIR, "backups"),
-        ):
-            if os.path.isdir(folder):
-                shutil.rmtree(folder, ignore_errors=True)
-                (kept if os.path.isdir(folder) else gone).append(
-                    os.path.basename(folder)
-                )
-        for name in PERSONAL_REVIEWS_FILES:
-            remove(os.path.join(shared.REVIEWS_DIR, name), "reviews/" + name)
+    folder = os.path.join(shared.JOURNAL_DIR, "backups")
+    if os.path.isdir(folder):
+        shutil.rmtree(folder, ignore_errors=True)
+        (kept if os.path.isdir(folder) else gone).append(os.path.basename(folder))
+    for name in PERSONAL_REVIEWS_FILES:
+        remove(os.path.join(shared.REVIEWS_DIR, name), "reviews/" + name)
     log.warning(
         "the trader deleted everything personal: %s%s",
         ", ".join(gone) or "nothing was there",

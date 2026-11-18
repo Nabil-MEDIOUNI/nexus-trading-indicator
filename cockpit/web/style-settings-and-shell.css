@@ -35,7 +35,6 @@
 .rs-body { max-width: 96ch; }
 /* Settings, Trading: the checks in a grid, each label on one line with its box */
 .set-form h3 { margin-top: 22px; }
-.set-form .form-grid { margin-bottom: 8px; }
 .set-form .review-btns { padding-top: 16px; }
 /* the trader: "improve plan of the day layout, it's so broken and super complicated and overloaded with text": three short
    parts in the Chart's panel, one line a fact, in the dashboard's label and value rows (.dash-kv) */
@@ -208,7 +207,7 @@
   .review-talk, .review.no-list .review-talk { width: auto; right: 16px; }
 }
 /* thin, quiet scrollbars in the panels (Windows draws wide grey ones) */
-.review-items, .review-detail, .review-talk-body > .review-conv, .wl-scroll, .drawer-body, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
+.review-items, .review-detail, .review-talk-body > .review-conv, .wl-scroll, .dlg-body, .ind-body, .ind-nav, .sym-list { scrollbar-width: thin; scrollbar-color: #c3c7d1 transparent; }
 
 /* The review's path (the trader 2026-10-10: the five tiles "look weird"): one flat strip in the manner of Kraken Pro's
    market strip, each part's name in small capitals over its state, a dot green when the part is done. Content widths, so
@@ -278,10 +277,9 @@ html[data-tab="chart"] #chartTab .cv-wrap { margin-top: 0; border: 0; border-rad
 html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's */
 @media (max-width: 767px) { .mk-strip { gap: 6px 14px; padding: 6px 10px; } .mk-stats { gap: 4px 14px; } .mk-stats dd { font-size: 13px; } }
 
-/* ---- The Journal in the same frame: the three killzones as one strip parted by thin lines (the name in small capitals,
-   the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
-   and the actions, then the table flush, its first and last cells on the frame's 16px edge. */
-#journalTab, #liveTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Live in the Journal's card */
+/* ---- Live in one frame: the killzones as one strip parted by thin lines (the name in small capitals, the hours, the state
+   at the right, the progress line under each), then the table flush, its first and last cells on the frame's 16px edge. */
+#liveTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
 .kz-cards { gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
 .kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
 .kz:first-child { border-left: 0; }
@@ -294,14 +292,12 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .views { margin-top: 0; }
 
 .toolbar { padding: 12px 16px 10px; }
-.view-hint, .group-note { padding: 0 16px; }
 .trades th:first-child, .trades td:first-child { padding-left: 16px; }
 .trades th:last-child, .trades td:last-child { padding-right: 16px; }
 .trades tr:last-child td { border-bottom: 0; }
-#journalTab .tbl-wrap { min-height: 160px; }
 @media (max-width: 767px) { .kz-cards { gap: 0; } .kz { border-left: 0; border-top: 1px solid var(--line); } .kz:first-child { border-top: 0; } }
 .kz .c { min-height: 0; margin-top: 0; } /* no air for a context line that is blank (it holds one space, so :empty misses it) */
-.kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line (journal-view writes nothing, not a no-break space) */
+.kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line */
 .kz .bar { margin-top: 8px; }
 /* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
 @media (max-width: 767px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
@@ -460,10 +456,6 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .review-btns > .review-wait-row { flex: 1 1 100%; min-width: 0; }
 .review-wait-row > .review-wait { min-width: 0; overflow-wrap: anywhere; }
 
-/* the trade panel breathes: its icon buttons apart, the status line clear of its heading */
-.d-toolbar { display: flex; gap: 6px; }
-#chartFit + #chartReset { margin-left: 6px; }
-.d-status .sb { margin-top: 6px; }
 
 /* while Claude fills the review the page waits, the steps said in a bar above it; the parts held and dimmed */
 .review-fillbar { margin: 14px 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }

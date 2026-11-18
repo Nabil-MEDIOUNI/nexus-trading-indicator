@@ -56,7 +56,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   expect(stored.alerts.length).toBe(1);
   expect(stored.alerts[0].firedAt).toBeTruthy();
   // from another page: the bell and the list, with the fired one, and an edit and a delete
-  await page.goto("/journal");
+  await page.goto("/");
   await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
   await page.locator("#alertsBtn").click();
   await page.locator("#inboxAlerts").click(); // the price alerts are one click inside the bell's list

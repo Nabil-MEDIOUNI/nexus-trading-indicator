@@ -1,4 +1,4 @@
-"""The Statistics page's trades: the journal's and the backtest's, each with its session, kept until the files
+"""The Statistics page's trades: the reviewed ones and the backtest's, each with its session, kept until the files
 change."""
 
 import datetime
@@ -7,7 +7,6 @@ import zoneinfo
 import reviews_store
 import backtest_store
 import shared
-import journal_api
 import setup_trades
 
 
@@ -27,7 +26,7 @@ def memo(name, build):
 
 def statistics_trades():
     """The trader's own trades with a result, for Statistics: the reviewed trades whose position is locked (their result
-    is in R without fees) and the journal's closed trades (their R after fees, as the Journal shows it)."""
+    is in R)."""
     out = []
     for t in reviews_store.load(shared.REVIEWS_DIR):
         r = t.get("result") or {}
@@ -50,27 +49,6 @@ def statistics_trades():
                     "name": t.get("name") or "",
                     "grade": t.get("grade"),
                     "sess": sess_of(t.get("entryTime")),
-                    "journalId": t.get("journalId"),
-                }
-            )
-    for e in journal_api.load_journal():
-        if e.get("status") == "closed" and isinstance(e.get("rMultiple"), (int, float)):
-            out.append(
-                {
-                    "id": e.get("id"),
-                    "source": "journal",
-                    "coin": e.get("coin"),
-                    "tf": e.get("tf"),
-                    "side": e.get("dir"),
-                    "entryTime": e.get("time"),
-                    "exitAt": e.get("resolvedTime") or e.get("time"),
-                    "R": e["rMultiple"],
-                    "name": e.get("setup") or e.get("pattern") or "",
-                    "grade": e.get("grade"),
-                    "sess": e.get("sess") or sess_of(e.get("time")),
-                    "mistakes": e.get("mistakes") or [],
-                    "emotions": e.get("emotions") or [],
-                    "reviewId": e.get("reviewId"),
                 }
             )
     # the forward test (the detector's trades, source live) and the backtest (the posted books' trades, source backtest),

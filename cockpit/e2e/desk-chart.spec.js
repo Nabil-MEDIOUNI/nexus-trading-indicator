@@ -153,7 +153,7 @@ test.describe("the desk", () => {
     expect(Math.abs(g.onOpen)).toBeLessThan(0.5); // a candle's own time: its centre, as TradingView
     expect(Math.abs(g.inside - g.frac * g.w)).toBeLessThan(0.5); // ten minutes in: two thirds across the candle
     expect(g.frac).toBeCloseTo(2 / 3, 5);
-    // one rule for every drawing: a trade drawn by the chart itself (the Journal's trade layer and its exit mark) sits on the
+    // one rule for every drawing: a trade drawn by the chart itself (its trade layer and its exit mark) sits on the
     // same pixel as the drawing tools' position, on every timeframe (the fixtures start at 5m; 1m is checked on the real server)
     for (const tf of ["5m", "15m", "1h", "4h"]) {
       await page.locator(`#cvTfs [data-tf="${tf}"]`).click();

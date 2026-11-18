@@ -48,7 +48,7 @@ def host_of(value):
 
 def check_local(headers, unsafe):
     """Only this computer may talk to the server. A page on another site (or a rebinding trick
-    that points a name at 127.0.0.1) is refused, so it can never write the journal or draw on the chart."""
+    that points a name at 127.0.0.1) is refused, so it can never write the trader's data or draw on the chart."""
     host_header = headers.get("Host", "")
     if host_of(host_header) not in LOCAL_HOSTS:
         raise HttpError(403, "forbidden_host", "This server only answers on localhost.")

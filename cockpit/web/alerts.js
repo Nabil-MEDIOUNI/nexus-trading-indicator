@@ -1,6 +1,6 @@
 // Price alerts, on every page: the list from the server, a Kraken ticker watch on the coins
 // that have an armed alert, the crossing read from the live price (the alert fires when the price reaches its level from the
-// side it was set on, or touches it), a toast, a desktop notification and the Journal's beep, the fired time saved. The top
+// side it was set on, or touches it), a toast, a desktop notification and a beep, the fired time saved. The top
 // bar's bell shows how many are armed and opens the list, where an alert is added, edited or deleted. The chart draws the open
 // coin's armed alerts as price lines and offers "Add alert here" on a right click (chart-view.js).
 //
@@ -74,7 +74,7 @@ const NexusAlerts = (function () {
   }
 
   // ---- the notification centre: every signal in one list behind the bell, newest first, with its link; the unseen counted.
-  // Kept in this browser (a convenience: the signals themselves live on the server, the detector's rows and the journal's trades).
+  // Kept in this browser (a convenience: the signals themselves live on the server, the detector's rows).
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const INBOX_KEY = "nexusInbox";
   let inbox = (() => { try { return (JSON.parse(localStorage.getItem(INBOX_KEY) || "[]") || []).map((x) => (x.read === undefined ? Object.assign(x, { read: !!x.seen }) : x)); } catch (e) { return []; } })(); // before then a seen one counts as read

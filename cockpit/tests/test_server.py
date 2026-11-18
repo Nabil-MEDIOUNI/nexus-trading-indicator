@@ -1,6 +1,6 @@
-"""Tests for server.py: the journal API, screenshot files, path safety and the TradingView endpoints.
+"""Tests for server.py: bad requests, the TradingView endpoints and hot reload.
 Run with:  npm run test:server   (or python -m unittest discover -s cockpit/tests -p "test_*.py")
-The server runs on a free port with a temporary journal folder, so the real journal is never touched."""
+The server runs on a free port with a temporary data folder, so the trader's data is never touched."""
 
 import atexit
 import base64
@@ -90,193 +90,13 @@ class ServerCase(unittest.TestCase):
             path = os.path.join(TMP, name)
             if os.path.isfile(path):
                 os.remove(path)
-        shots = os.path.join(TMP, "screenshots")
-        if os.path.isdir(shots):
-            for name in os.listdir(shots):
-                os.remove(os.path.join(shots, name))
         os.environ.pop("NEXUS_TV_BRIDGE_MOCK", None)
 
-    def open_trade(self, id="zz-1", **extra):
-        body = {
-            "id": id,
-            "status": "open",
-            "coin": "ALGO",
-            "tf": "15m",
-            "time": 1789806600000,
-            "sess": "London",
-            "pattern": "Sweep",
-            "dir": 1,
-            "grade": "A",
-            "entry": 1.0,
-            "stop": 0.9,
-            "target": 1.15,
-            "rewardR": 1.5,
-            "riskUsd": 25,
-        }
-        body.update(extra)
-        return self.api.call("POST", "/api/journal", body)
 
-
-class JournalTests(ServerCase):
-    def test_empty_journal(self):
-        status, body = self.api.call("GET", "/api/journal")
-        self.assertEqual((status, body), (200, {"entries": []}))
-
-    def test_open_and_close_a_trade(self):
-        status, body = self.open_trade()
-        self.assertEqual(status, 200)
-        self.assertEqual(body["entry"]["status"], "open")
-        status, body = self.api.call(
-            "POST",
-            "/api/journal",
-            {
-                "id": "zz-1",
-                "status": "closed",
-                "outcome": "win",
-                "rMultiple": 1.5,
-                "dollarResult": 37,
-                "exitNote": "ok",
-            },
-        )
-        self.assertEqual(body["entry"]["status"], "closed")
-        self.assertEqual(body["entry"]["outcome"], "win")
-        self.assertEqual(
-            body["entry"]["entry"], 1.0
-        )  # the close keeps the prices from the open
-
-    def test_edit_recomputes_reward_to_risk(self):
-        self.open_trade()
-        status, body = self.api.call(
-            "POST",
-            "/api/journal",
-            {"edit": True, "id": "zz-1", "fields": {"target": 1.3, "stop": 0.95}},
-        )
-        self.assertEqual(status, 200)
-        self.assertEqual(body["entry"]["rewardR"], 6.0)
-        self.assertIn("editedAt", body["entry"])
-
-    def test_edit_validation(self):
-        self.open_trade()
-        for fields in (
-            {"dir": 5},
-            {"entry": -1},
-            {"outcome": "great"},
-            {"status": "half"},
-            {"entry": "abc"},
-        ):
-            status, body = self.api.call(
-                "POST", "/api/journal", {"edit": True, "id": "zz-1", "fields": fields}
-            )
-            self.assertEqual(status, 400, fields)
-            self.assertIn("error", body)
-
-    def test_edit_and_delete_missing_trade(self):
-        self.assertEqual(
-            self.api.call(
-                "POST", "/api/journal", {"edit": True, "id": "nope", "fields": {}}
-            )[0],
-            404,
-        )
-        self.assertEqual(self.api.call("DELETE", "/api/journal?id=nope")[0], 404)
-        self.assertEqual(self.api.call("DELETE", "/api/journal")[0], 400)
-
-    def test_reopening_a_closed_trade_clears_the_result(self):
-        self.open_trade()
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {
-                "id": "zz-1",
-                "status": "closed",
-                "outcome": "loss",
-                "rMultiple": -1,
-                "dollarResult": -25,
-            },
-        )
-        status, body = self.api.call(
-            "POST",
-            "/api/journal",
-            {"edit": True, "id": "zz-1", "fields": {"status": "open"}},
-        )
-        self.assertEqual(status, 200)
-        for key in ("outcome", "rMultiple", "dollarResult"):
-            self.assertNotIn(key, body["entry"])
-
-    def test_screenshot_is_saved_served_replaced_and_removed(self):
-        _, body = self.open_trade(entryScreenshot=PNG)
-        rel = body["entry"]["entryScreenshot"]
-        self.assertTrue(rel.startswith("screenshots/"))
-        file = os.path.join(TMP, "screenshots", os.path.basename(rel))
-        self.assertTrue(os.path.isfile(file))
-        status, raw = self.api.call("GET", "/" + rel)
-        self.assertEqual(status, 200)
-        self.assertTrue(raw.startswith(b"\x89PNG"))
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"edit": True, "id": "zz-1", "removeEntryScreenshot": True, "fields": {}},
-        )
-        self.assertFalse(os.path.exists(file))
-
-    def test_delete_removes_the_entry_and_its_files(self):
-        _, body = self.open_trade(entryScreenshot=PNG)
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"id": "zz-1", "status": "closed", "outcome": "win", "exitScreenshot": PNG},
-        )
-        shots = os.listdir(os.path.join(TMP, "screenshots"))
-        self.assertEqual(len(shots), 2)
-        status, _ = self.api.call("DELETE", "/api/journal?id=zz-1")
-        self.assertEqual(status, 200)
-        self.assertEqual(os.listdir(os.path.join(TMP, "screenshots")), [])
-        self.assertEqual(self.api.call("GET", "/api/journal")[1]["entries"], [])
-
-    def test_every_save_keeps_a_one_step_backup(self):
-        self.open_trade()
-        self.open_trade(id="zz-2")
-        self.assertTrue(os.path.isfile(os.path.join(TMP, "journal.json.bak")))
-
-
-class PathSafetyTests(ServerCase):
-    def test_screenshot_route_refuses_paths_outside_the_folder(self):
-        self.open_trade()
-        for path in (
-            "/screenshots/..%2f..%2fjournal.json",
-            "/screenshots/%2e%2e/journal.json",
-            "/screenshots/nothing.png",
-        ):
-            status, _ = self.api.call("GET", path)
-            self.assertEqual(status, 404, path)
-
-    def test_delete_never_removes_a_file_outside_the_screenshots_folder(self):
-        outside = os.path.join(TMP, "precious.txt")
-        with open(outside, "w") as f:
-            f.write("keep me")
-        self.open_trade()
-        entries = server.journal_api.load_journal()
-        entries[0]["entryScreenshot"] = "screenshots/../precious.txt"
-        entries[0]["exitScreenshot"] = "../../precious.txt"
-        server.journal_api.save_journal(entries)
-        status, _ = self.api.call("DELETE", "/api/journal?id=zz-1")
-        self.assertEqual(status, 200)
-        self.assertTrue(os.path.isfile(outside))
-
-    def test_remove_screenshot_helper(self):
-        os.makedirs(os.path.join(TMP, "screenshots"), exist_ok=True)
-        inside = os.path.join(TMP, "screenshots", "a.png")
-        outside = os.path.join(TMP, "b.png")
-        for path in (inside, outside):
-            with open(path, "wb") as f:
-                f.write(b"x")
-        server.journal_api.remove_screenshot("screenshots/../b.png")
-        self.assertTrue(os.path.isfile(outside))
-        server.journal_api.remove_screenshot("screenshots/a.png")
-        self.assertFalse(os.path.exists(inside))
-
+class BadRequestTests(ServerCase):
     def test_bad_json_is_a_400_not_a_crash(self):
         req = urllib.request.Request(
-            self.api.base + "/api/journal",
+            self.api.base + "/api/settings",
             data=b"{not json",
             method="POST",
             headers={"Content-Type": "application/json"},

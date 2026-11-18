@@ -15,7 +15,6 @@ from unittest import mock
 import test_server as base  # the shared server setup first, never the real cockpit/data
 
 import backtest_store
-import journal_api
 import reviews_store
 import server
 
@@ -64,18 +63,6 @@ class TheStoresWriteTheSameFiles(unittest.TestCase):
     def test_the_backtest_trades_file_is_the_text_json_dump_wrote(self):
         backtest_store._write_backtest_trades(self.dir, VALUES)
         self.assertEqual(self.text("backtest-trades.json"), as_dump_wrote_it(VALUES, 1))
-
-    def test_the_journal_file_is_the_text_json_dump_wrote(self):
-        was = server.shared.JOURNAL_DIR, server.shared.JOURNAL_FILE
-        server.shared.JOURNAL_DIR = self.dir
-        server.shared.JOURNAL_FILE = os.path.join(self.dir, "journal.json")
-        try:
-            journal_api.save_journal(VALUES)
-            journal_api.save_journal(VALUES)  # the second save keeps one step back
-            self.assertEqual(self.text("journal.json"), as_dump_wrote_it(VALUES, 2))
-            self.assertEqual(self.text("journal.json.bak"), as_dump_wrote_it(VALUES, 2))
-        finally:
-            server.shared.JOURNAL_DIR, server.shared.JOURNAL_FILE = was
 
 
 MINE = {

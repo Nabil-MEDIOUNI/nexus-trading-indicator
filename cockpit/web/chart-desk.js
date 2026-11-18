@@ -65,9 +65,6 @@
   // the legend on a phone shows the coin's line only: a tap on it shows the indicators' lines and the Nexus table, another hides them
   const legend = $("cvLegend");
   if (legend) legend.addEventListener("click", (e) => { if (e.target.closest(".lg-sym")) legend.classList.toggle("lg-open"); });
-  // the Plan's cards live in the Chart's panel now (the Plan page is gone)
-  const planBody = $("planBody"), planHost = $("cvPlanHost");
-  if (planBody && planHost) planHost.appendChild(planBody);
   // the Now panel follows the coin
   const sym = $("cvSymText");
   if (sym) new MutationObserver(() => { if (panel === "now") paintNow(); }).observe(sym, { childList: true, characterData: true, subtree: true });

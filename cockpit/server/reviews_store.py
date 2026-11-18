@@ -381,7 +381,6 @@ EDITABLE = (
     "settledHidden",
     "orderAt",  # when the trader set the order (None: the position's start)
     "filledAt",  # when Claude filled the review from the talk; the page then shows only what is in it
-    "journalId",  # the journal trade this review belongs to (one trade, two records linked)
     "outcome",  # how the review of a system trade ends: keep, improve (with what to change) or retire
     "reviewedBy",  # "claude" when Claude reviewed and submitted it by itself (the trader may work on it again)
 )

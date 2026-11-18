@@ -287,7 +287,7 @@ def similar_trades(trade_id):
 def check_backtest_trade(fid):
     """The trader: "review it, make sure it's accurate": a system trade read again on the 1m candles. From the order (a
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
-    reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
+    reaches both counts the stop. The answer says what the candles say and whether the record agrees."""
     f = next(
         (
             x

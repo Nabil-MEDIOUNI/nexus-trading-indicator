@@ -1,4 +1,4 @@
-"""The exit kind of a settled trade, results set by hand, and the candle endpoint.
+"""The candle endpoint and the IPv6 loopback.
 Run with: npm run test:server"""
 
 import os
@@ -12,81 +12,6 @@ server = base.server
 import candle_store  # noqa: E402
 
 MS5 = 300000
-
-
-def entry_of(api, eid):
-    return next(
-        e for e in api.call("GET", "/api/journal")[1]["entries"] if e["id"] == eid
-    )
-
-
-class ExitKindAndAnnotations(base.ServerCase):
-    def settle(self, eid, kind="stop", **extra):
-        body = {
-            "id": eid,
-            "status": "closed",
-            "autoSettled": True,
-            "outcome": "loss" if kind == "stop" else "win",
-            "rMultiple": -1.1 if kind == "stop" else 1.4,
-            "exitKind": kind,
-            "exitPrice": 0.9 if kind == "stop" else 1.15,
-            "resolvedTime": 1789806900000,
-        }
-        body.update(extra)
-        return self.api.call("POST", "/api/journal", body)
-
-    def test_a_settle_with_its_exit_kind_is_saved(self):
-        self.open_trade("k-1", source="manual")
-        status, body = self.settle("k-1", "target")
-        self.assertEqual(status, 200)
-        self.assertEqual(body["entry"]["exitKind"], "target")
-
-    def test_an_unknown_exit_kind_is_refused(self):
-        self.open_trade("k-2", source="manual")
-        status, body = self.settle("k-2", "dayend")
-        self.assertEqual(status, 400)
-        self.assertIn("exitKind", body["error"])
-
-    def test_saving_the_edit_form_unchanged_keeps_the_automatic_exit(self):
-        self.open_trade("k-10", source="manual")
-        self.settle("k-10", "target")
-        e = entry_of(self.api, "k-10")
-        same = {
-            k: e[k]
-            for k in (
-                "entry",
-                "stop",
-                "target",
-                "time",
-                "dir",
-                "outcome",
-                "status",
-                "rMultiple",
-            )
-        }
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"edit": True, "id": "k-10", "fields": dict(same, exitNote="a note")},
-        )
-        after = entry_of(self.api, "k-10")
-        self.assertEqual(
-            (after["exitKind"], after["resolvedTime"]), ("target", 1789806900000)
-        )
-        self.assertNotIn("manualOverride", after)
-        self.assertEqual(after["exitNote"], "a note")
-
-    def test_editing_the_result_by_hand_drops_the_settled_exit_kind(self):
-        self.open_trade("k-8", source="manual")
-        self.settle("k-8", "target")
-        self.api.call(
-            "POST",
-            "/api/journal",
-            {"edit": True, "id": "k-8", "fields": {"outcome": "loss"}},
-        )
-        e = entry_of(self.api, "k-8")
-        self.assertNotIn("exitKind", e)
-        self.assertTrue(e["manualOverride"])
 
 
 class CandleEndpoint(base.ServerCase):

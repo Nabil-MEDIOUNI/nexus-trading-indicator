@@ -1,7 +1,6 @@
 """The trader's settings: sounds, the account numbers, risk per trade, the coins watched and the setups retired,
-one file `data/settings.json`, every field checked. The setups' records (`/api/reviews/setups`) and a trade's similar trades
-(`/api/reviews/similar`), the same numbers for Backtest, Reviews and Statistics. The journal's new fields (setup, emotions,
-mistakes, reviewId) kept and given back by the reports. Run with: npm run test:server"""
+one file `data/settings.json`, every field checked. The setups' records (`setup_trades.setup_records`) and a trade's similar
+trades (`/api/reviews/similar`), the same numbers for Backtest, Reviews and Statistics. Run with: npm run test:server"""
 
 import os
 import unittest
@@ -204,9 +203,7 @@ class SetupRecords(base.ServerCase):
             "NY AM: Judas swing over the London high, sell", -1, t=1758800000000
         )
         self._trade("Something else", None, t=1758900000000)
-        status, got = self.api.call("GET", "/api/reviews/setups")
-        self.assertEqual(status, 200)
-        by = {x["name"]: x for x in got["setups"]}
+        by = {x["name"]: x for x in server.setup_trades.setup_records()}
         judas = by["NY AM: Judas swing over the London high, sell, target 1.5R"]
         self.assertEqual(
             (
@@ -230,55 +227,6 @@ class SetupRecords(base.ServerCase):
         )
         status, got = self.api.call("GET", "/api/reviews/similar?id=nope")
         self.assertEqual(status, 404)
-
-
-class JournalFields(base.ServerCase):
-    def test_setup_emotions_mistakes_review_kept_and_reported(self):
-        body = {
-            "id": "trade-x1",
-            "coin": "SOL",
-            "tf": "5m",
-            "time": 1758700000000,
-            "sess": "NYAM",
-            "dir": 1,
-            "entry": 100,
-            "stop": 99,
-            "target": 101.5,
-            "rewardR": 1.5,
-            "source": "manual",
-            "status": "open",
-            "setup": "London Asia Sweep, 5m CHoCH 0.5",
-            "emotions": ["calm"],
-            "mistakes": [],
-            "reviewId": "rev-1",
-        }
-        status, got = self.api.call("POST", "/api/journal", body)
-        self.assertEqual(status, 200, got)
-        e = got["entry"]
-        self.assertEqual(
-            (e["setup"], e["emotions"], e["reviewId"]),
-            ("London Asia Sweep, 5m CHoCH 0.5", ["calm"], "rev-1"),
-        )
-        status, got = self.api.call(
-            "POST",
-            "/api/journal",
-            {
-                "id": "trade-x1",
-                "status": "closed",
-                "outcome": "loss",
-                "rMultiple": -1,
-                "exitKind": "stop",
-                "exitPrice": 99,
-                "resolvedTime": 1758703600000,
-            },
-        )
-        self.assertEqual(status, 200, got)
-        status, got = self.api.call("GET", "/api/statistics/trades")
-        row = next(t for t in got["trades"] if t["id"] == "trade-x1")
-        self.assertEqual(
-            (row["name"], row["sess"], row["reviewId"], row["R"]),
-            ("London Asia Sweep, 5m CHoCH 0.5", "NYAM", "rev-1", -1),
-        )
 
 
 if __name__ == "__main__":

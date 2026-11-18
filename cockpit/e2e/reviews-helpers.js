@@ -3,7 +3,7 @@ const { expect, ASOF } = require("./fixtures");
 const fs = require("fs");
 const path = require("path");
 
-// the Review is the Reviews view of the Journal tab (your trades) and the Backtest and Live now views of the Setups tab
+// the Review is the Reviews page (your trades) and the Backtest and Live lists
 async function goBacktest(page) { await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/backtest" + location.search); readHash(); }); } // the Backtest's list
 async function goReviews(page) { await page.locator("#railReviews").click(); await page.evaluate(() => { history.pushState({ nx: 1 }, "", "/review" + location.search); readHash(); }); } // your trades' pages, the newest first
 

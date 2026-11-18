@@ -128,7 +128,6 @@
       ${t.deletedAt || waiting ? "" : `<nav class="review-path${filling[t.id] ? " review-held" : ""}" id="reviewPath" aria-label="The review, part by part"${filling[t.id] ? " inert" : ""}>${pathHtml(t)}</nav>`}
       ${story}
       ${t.positionOff ? `<div class="review-nopos"><p>This trade has no position. Draw one on the chart: it becomes the trade's position and a fresh review starts.</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>` : `<div class="review-nums">${numsHtml(t)}</div>`}
-      ${""/* the journal is the forward test now, a review links to no ledger */}
       <div id="reviewSimilar"></div>
       ${t.deletedAt || waiting ? "" : fillBarHtml(t)}
       <div id="reviewRest"${wait ? ' class="review-pending"' : ""}>

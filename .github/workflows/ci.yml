@@ -39,7 +39,7 @@ jobs:
       - run: npm install --ignore-scripts
       - name: Dependency audit (no known vulnerability, moderate or worse)
         run: npm audit --audit-level=moderate
-      - name: Unit tests (engine, journal, parity, no-repainting)
+      - name: Unit tests (engine, parity, no-repainting)
         run: npm run test:unit
       - name: Server tests
         run: npm run test:server

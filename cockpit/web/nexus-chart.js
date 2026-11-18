@@ -5,7 +5,7 @@
 //   const c = NexusChart.create(element, { onStatus })
 //   c.load(coin, tf)          candles from /api/candles (older ones load as you scroll back), live from the Kraken socket
 //   c.setLayers({ ... })      which Nexus drawings show; c.layers is the current set
-//   c.setTrade(trade | null)  a journal trade: its entry, stop and take profit, and the candle it was entered on
+//   c.setTrade(trade | null)  a trade: its entry, stop and take profit, and the candle it was entered on
 //   c.destroy()
 // Like the indicator on TradingView, the drawings use the forming candle too and update as it moves.
 (function (root) {
@@ -927,7 +927,7 @@
         }
         rsi.marks.set(dv);
       } else if (rsi) { for (const x of rsi.all) chart.removeSeries(x); rsi = null; }
-      // a journal trade: entry, stop and take profit from its candle to the right edge
+      // a trade: entry, stop and take profit from its candle to the right edge
       if (state.trade) {
         const tr = state.trade, t2 = tr.exitTime && tr.exitTime <= last.time + ms ? tr.exitTime : rightEdge; // to the exit minute once it is on the chart
         if (!tr.markOnly) { // markOnly: the review page draws the trade as an editable position (draw-tools.js); here only the exit mark

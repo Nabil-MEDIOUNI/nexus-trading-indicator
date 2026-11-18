@@ -1,5 +1,5 @@
 // The page itself: the rail and its pages, the first frame, the keyboard, accessibility and every screen width.
-const { test, expect, openApp, seedTrade, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
 
 test.describe("the desk", () => {
@@ -24,9 +24,8 @@ test.describe("the desk", () => {
     for (const id of ["#railForward", "#railBacktest", "#railReviews", "#railStatistics", "#railImprove"]) expect(await look(id)).toEqual(one);
   });
 
-  test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page, app }) => {
+  test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page }) => {
     // 2026-10-11, the trader: "never have dashes or ; in any of the application text ever"
-    await seedTrade(app);
     const sweep = () => page.evaluate(() => {
       const re = /[‒-―;]|\s-\s/, hits = new Set();
       const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -81,7 +80,7 @@ test.describe("the desk", () => {
       await expect(page.locator(panel), path).toBeVisible();
     }
     // the pages of before are gone, and so are their addresses: the server answers not found
-    for (const old of ["/plan", "/today", "/playbook", "/setups", "/setups/found", "/analytics", "/reports", "/journal/stats", "/lab", "/review.html"]) expect((await page.request.get(old)).status(), old).toBe(404);
+    for (const old of ["/plan", "/today", "/playbook", "/setups", "/setups/found", "/analytics", "/reports", "/journal", "/journal/closed", "/journal/stats", "/lab", "/review.html", "/screenshots/a.png"]) expect((await page.request.get(old)).status(), old).toBe(404);
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
     await page.goto("/");
@@ -103,7 +102,7 @@ test.describe("the desk", () => {
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
-    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions
+    await expect(page.locator(".set-table tbody tr")).toHaveCount(4); // folded under the actions
     await expect(page.getByRole("link", { name: "Export", exact: true })).toHaveAttribute("href", "/api/data/export");
     const del = page.locator("#setDelete");
     await expect(del).toBeDisabled();
@@ -193,7 +192,7 @@ test.describe("the desk", () => {
   });
 
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
-    await page.route(/journal-view\.js|chart-view\.js|reviews-view\.js|main\.js|live-view\.js/, (route) => route.abort());
+    await page.route(/chart-view\.js|reviews-view\.js|main\.js|live-view\.js/, (route) => route.abort());
     for (const [path, rail, panel] of [["/#tab=chart", "#railChart", "#chartTab"], ["/forward", "#railForward", "#reviewsTab"], ["/backtest", "#railBacktest", "#reviewsTab"], ["/live/trade/x", "#railLive", "#reviewsTab"], ["/statistics", "#railStatistics", "#statisticsTab"], ["/", "#railLive", "#liveTab"]]) {
       await page.goto(path);
       await expect(page.locator(rail), path).toHaveAttribute("aria-current", "page");
@@ -243,46 +242,33 @@ test.describe("Berlin time only, in every clock regime", () => {
 });
 
 test.describe("keyboard shortcuts", () => {
-  test("? opens the list, g h goes to History, n opens Add trade", async ({ page }) => {
+  test("? opens the list and Escape closes it", async ({ page }) => {
     await openApp(page);
     await page.locator("body").press("?");
     await expect(page.locator("#shortcutsDialog")).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.locator("body").press("g");
-    await page.locator("body").press("h");
-    await expect(page.locator("#jrClosedH")).toBeInViewport(); // g h: the Closed block
-    await page.locator("body").press("n");
-    await expect(page.locator("#addDialog")).toBeVisible();
+    await expect(page.locator("#shortcutsDialog")).toBeHidden();
   });
 
   test("shortcuts do nothing while typing in a field", async ({ page }) => {
-    await openApp(page, { hash: "#view=history" });
-    await page.locator("#fSearch").fill("");
-    await page.locator("#fSearch").press("n");
-    await expect(page.locator("#addDialog")).toBeHidden();
-    await expect(page.locator("#fSearch")).toHaveValue("n");
+    await page.goto("/reviews?asof=1789806660000");
+    await page.locator("#reviewSearch").fill("");
+    await page.locator("#reviewSearch").press("?");
+    await expect(page.locator("#shortcutsDialog")).toBeHidden();
+    await expect(page.locator("#reviewSearch")).toHaveValue("?");
   });
 });
 
 for (const width of [320, 768, 1440]) {
-  test(`axe finds no violations and nothing scrolls sideways at ${width}px`, async ({ app, page }) => {
-    test.setTimeout(120000); // axe on six pages: near the 60 second default on a busy machine
-    await seedTrade(app, { id: "TRADE|ALGO|open" }, "open");
-    await seedTrade(app, { id: "TRADE|ALGO|closed" }, "closed");
+  test(`axe finds no violations and nothing scrolls sideways at ${width}px`, async ({ page }) => {
+    test.setTimeout(120000); // axe on four pages: near the 60 second default on a busy machine
     await page.setViewportSize({ width, height: 900 });
-    await openApp(page);
-    await expect(page.locator("#openTable tbody tr[data-k]")).toHaveCount(1);
-    await expectNoViolations(page, `journal, ${width}px`);
-    expect(await hasHorizontalOverflow(page)).toBe(false);
     for (const [p, label] of [["/backtest", "backtest"], ["/forward", "forward"], ["/", "live"], ["/statistics", "statistics"]]) {
       await page.goto(p + "?asof=1789806660000");
       await page.waitForTimeout(800);
       await expectNoViolations(page, `${label}, ${width}px`);
       expect(await hasHorizontalOverflow(page), label).toBe(false);
     }
-    await page.goto("/journal?asof=1789806660000");
-    await page.getByRole("button", { name: "Add trade" }).click();
-    await expectNoViolations(page, `add trade, ${width}px`);
   });
 }
 
@@ -326,10 +312,10 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   });
 
   test("the top bar says the killzone now and its time left, or the next one", async ({ page }) => {
-    await page.goto("/journal?asof=" + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
+    await page.goto("/?asof=" + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
     await expect(page.locator("#kzPill")).toHaveText("London ends in 2h 00m");
     await expect(page.locator("#kzPill")).toHaveClass(/on/);
-    await page.goto("/journal?asof=" + Date.UTC(2026, 9, 7, 10, 0)); // 12:00 Berlin: NY AM next, at 15:30
+    await page.goto("/?asof=" + Date.UTC(2026, 9, 7, 10, 0)); // 12:00 Berlin: NY AM next, at 15:30
     await expect(page.locator("#kzPill")).toHaveText(/^NY AM starts in 3h 30m$/);
   });
 
@@ -380,23 +366,6 @@ test.describe("the shell: the killzone now, nothing cut", () => {
     });
   }
 
-  test("the Journal with trades and the trade panel breathe at 1280 and 1440", async ({ app, page }) => {
-    await seedTrade(app, { id: "TRADE|ALGO|open1" }, "open");
-    await seedTrade(app, { id: "TRADE|ALGO|done1", entryNote: "clean retrace after the sweep" }, "closed");
-    const audit = async (sel, label) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)}, 6, 11, ".tv-lightweight-charts, .sr, .nx-table")`); expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut " + x), ...r.room.map((x) => "room " + x)], label).toEqual([]); };
-    for (const [w, h] of [[1280, 800], [1440, 900]]) {
-      await page.setViewportSize({ width: w, height: h });
-      await openApp(page);
-      await expect(page.locator("#openTable .row-open")).toBeVisible();
-      await audit("body", `the Journal with trades at ${w}`);
-      await page.locator("#openTable .row-open").click();
-      await expect(page.locator("#drawer")).toBeVisible();
-      await page.waitForTimeout(800);
-      await audit("#drawer", `the trade panel at ${w}`);
-      await page.keyboard.press("Escape");
-    }
-  });
-
   test("a tooltip shows on hover after a moment, inside the window at the right edge, and goes on leaving", async ({ page }) => {
     await openApp(page);
     await page.locator("#shortcutsBtn").hover(); // the top bar's last button (Help has its words on the rail)
@@ -421,8 +390,7 @@ test.describe("the old address and the Plan", () => {
     await expect(page).toHaveURL(/\/chart(\?asof=[^&#]*)?(#.*)?$/);
   });
 
-  test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page, app }) => {
-    await seedTrade(app);
+  test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page }) => {
     await page.goto("/chart?asof=1789806660000"); // the Plan page lives in the Chart's right rail
     await page.locator('#cvRail [data-panel="plan"]').click();
     await expect(page.locator('#cvRail [data-panel="plan"]')).toHaveAttribute("aria-pressed", "true");

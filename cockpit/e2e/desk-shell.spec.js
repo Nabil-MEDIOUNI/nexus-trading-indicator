@@ -121,7 +121,7 @@ test.describe("the desk", () => {
   test("no sticky row leaves a gap a scrolled row shows through, on any page", async ({ page }) => {
     // a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
     await home(page); await seed(page);
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings", "/journal"]) {
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings"]) {
       await page.goto(p + `?asof=${ASOF}`);
       await page.waitForTimeout(1200);
       const bad = await page.evaluate(() => {
@@ -398,13 +398,12 @@ test.describe("the desk", () => {
 
 // device round 5: the dialogs and sheets, the top bar, Settings, the keyboard
 test.describe("round 5: dialogs, the top bar and Settings on every device", () => {
-  // what opens each dialog of the round, from Live or the Journal. Nothing is saved
+  // what opens each dialog of the round, from Live. Nothing is saved
   const OPEN = [
     ["#inboxDlg", "/", (page) => page.locator("#alertsBtn").click()],
     ["#alertsDlg", "/", async (page) => { await page.locator("#alertsBtn").click(); await page.locator("#inboxAlerts").click(); }],
     ["#reviewConfirm", "/", (page) => page.evaluate(() => { NexusConfirm("Delete this trade?", "It leaves the list.", "Delete"); })],
     ["#shortcutsDialog", "/", (page) => page.evaluate(() => document.getElementById("shortcutsBtn").click())],
-    ["#addDialog", "/journal", (page) => page.locator("#addTradeBtn").click()],
   ];
   // the controls a finger presses that are smaller than 44px (hidden ones and the file field left out)
   const small = (page, sel) => page.locator(sel).evaluate((d) => [...d.querySelectorAll("button, a[href], select, input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=radio])")]

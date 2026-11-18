@@ -1,5 +1,5 @@
-// End-to-end tests for the Cockpit. Each test has its own Python server on a free port with a temporary journal
-// folder (see cockpit/e2e/fixtures.js), so the real journal in cockpit/data is never touched.
+// End-to-end tests for the Cockpit. Each test has its own Python server on a free port with a temporary data
+// folder (see cockpit/e2e/fixtures.js), so the trader's data in cockpit/data is never touched.
 //
 // Browser: the Playwright Chromium if it is installed, otherwise the Chrome on this computer.
 // Override with PW_CHANNEL=msedge (or chrome) when neither is available.

@@ -1,5 +1,5 @@
 // Shared helpers for the end-to-end tests.
-//  - app: a fresh Python server per test with its own temporary journal folder (the real journal is never touched). The
+//  - app: a fresh Python server per test with its own temporary data folder (the trader's data is never touched). The
 //    server of a worker's next test is started while the test before it runs (serverPool)
 //  - the page answers /api/kraken from saved candles (cockpit/tests/fixtures) and never reaches the real Kraken
 //  - a quiet fake Kraken WebSocket is installed on every page, tests can drive it with the socket fixture
@@ -29,7 +29,7 @@ function freePort() {
   });
 }
 
-// One test server: a Python server on a free port with its own temporary journal folder. It is returned at once, `ready`
+// One test server: a Python server on a free port with its own temporary data folder. It is returned at once, `ready`
 // resolves when it answers. `stop` ends the process and resolves when it is gone, the folder is removed after that in the
 // background (`gone` resolves when it is).
 function launchServer(env) {
@@ -50,7 +50,7 @@ function launchServer(env) {
     try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}\n`); } catch (e) { /* the list is a help, never a failure */ }
     s.url = `http://127.0.0.1:${port}`; s.dir = dir;
     for (let i = 0; i < 600 && !stopping; i++) {
-      try { if ((await fetch(s.url + "/api/journal")).ok) break; } catch (e) { /* not up yet */ }
+      try { if ((await fetch(s.url + "/api/version")).ok) break; } catch (e) { /* not up yet */ }
       await new Promise((r) => setTimeout(r, 25));
     }
     return s;
@@ -167,20 +167,6 @@ async function installSocket(page) {
   return ctl;
 }
 
-// A trade logged by hand, made through the real API of the temporary server. status: "open" (in Open) or "closed" (in History).
-async function seedTrade(app, over = {}, status = "closed") {
-  const id = over.id || "TRADE|ALGO|seed-" + Math.random().toString(36).slice(2, 8);
-  const base = { id, status: "open", source: "manual", coin: "ALGO", tf: "5m", time: ASOF - 3 * 3600000, sess: "London", dir: 1, entry: 0.0968, stop: 0.09559, target: 0.09985, rewardR: 2.52, entryNote: "seed entry" };
-  const post = (body) => fetch(app.url + "/api/journal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
-  // A running seed gets a stop and target price never reaches, so the app cannot settle it behind the test's back.
-  const wide = status === "open" ? { stop: 0.05, target: 0.5 } : {};
-  await post({ ...base, ...wide, ...over, id });
-  // A closed seed reached its take profit an hour after its entry, like a real settled trade.
-  if (status === "closed") await post({ id, status: "closed", outcome: "win", rMultiple: 2.52, dollarResult: 126, exitKind: "target", exitPrice: (over.target || base.target), resolvedTime: (over.time || base.time) + 3600000, exitNote: "seed exit", followedRules: true, exitScreenshot: over.exitScreenshot || null });
-  return id;
-}
-const journalEntries = async (app) => (await (await fetch(app.url + "/api/journal")).json()).entries;
-
 const test = base.extend({
   tvMock: ["1", { option: true }],
   serverEnv: [{}, { option: true }], // extra server settings for one test
@@ -193,10 +179,9 @@ const test = base.extend({
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });
 
-// Open the app at the replayed moment, on the Journal unless the hash names a tab. hash is for example "#view=history".
+// Open the app at the replayed moment, on Live unless the hash names a tab. hash is for example "#tab=chart".
 async function openApp(page, { hash = "", asof = ASOF } = {}) {
-  const h = hash.includes("tab=") ? hash : "#tab=journal" + (hash ? "&" + hash.slice(1) : "");
-  await page.goto(`/?asof=${asof}${h}`);
+  await page.goto(`/?asof=${asof}${hash}`);
   await expect(page.locator("h1")).toBeVisible();
 }
 
@@ -210,4 +195,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { test, expect, installKraken, seedTrade, journalEntries, openApp, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { test, expect, installKraken, openApp, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

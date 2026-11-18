@@ -23,7 +23,7 @@ async function main() {
   });
   const url = `http://127.0.0.1:${port}`;
   try {
-    for (let i = 0; i < 100; i++) { try { if ((await fetch(url + "/api/journal")).ok) break; } catch (e) { /* not up */ } await new Promise((r) => setTimeout(r, 100)); }
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(url + "/api/version")).ok) break; } catch (e) { /* not up */ } await new Promise((r) => setTimeout(r, 100)); }
     const { chromium } = require("@playwright/test");
     const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || "msedge" }).catch(() => chromium.launch());
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 800 } })).newPage();

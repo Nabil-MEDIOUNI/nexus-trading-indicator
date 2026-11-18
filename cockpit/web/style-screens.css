@@ -1,4 +1,4 @@
-/* Stylesheet 7 of 7 (style.css names them all): the empty lists, the tiles of Statistics and Accounts, Improve, every dialog and the Journal on each screen size.
+/* Stylesheet 7 of 7 (style.css names them all): the empty lists, the tiles of Statistics and Accounts, Improve, every dialog on each screen size.
    The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
    page's rules are found in more than one of them. */
 /* Forward, Live and Backtest with no trade: why the list is empty and what fills it, in the middle of the frame. From 1280 the
@@ -147,7 +147,7 @@
 /* Improve: the three steps side by side where they fit, one under the other below. On a phone the result tabs share the row */
 #improveBody { container: imbody / inline-size; }
 
-/* 2026-11-09, device round 5: Settings, the dialogs and sheets, the notifications, the Journal's lists. */
+/* 2026-11-09, device round 5: Settings, the dialogs and sheets, the notifications. */
 
 /* A row that scrolls sideways fades at the edge where more is hidden (scrollFade in ui-kit.js sets the classes) */
 .x-fade { scrollbar-width: none; }
@@ -184,7 +184,6 @@
     padding-bottom: env(safe-area-inset-bottom, 0px); overflow: auto; overscroll-behavior: contain;
     animation: sheet-up .18s ease-out;
   }
-  dialog.dlg.dlg-wide[open] { inset: 0 0 var(--kb, 0px) 0; height: auto; max-height: none; border-top: 0; border-radius: 0; box-shadow: none; }
   dialog.dlg[open] { overflow: hidden; padding-bottom: 0; }
   /* the plain dialogs: their buttons stay at the foot while the words scroll */
   dialog.review-dlg[open] { padding: 20px 16px 0; }
@@ -225,66 +224,6 @@
   .alerts-dlg .alert-row .nm { grid-area: 2 / 1 / 3 / 3; }
   .alerts-dlg .alert-row [data-alert-edit] { grid-area: 2 / 3; }
   .alerts-dlg .alert-row [data-alert-del] { grid-area: 2 / 4; }
-}
-
-/* The Journal on a phone: each trade a card, as the trades of Accounts are. The coin, its result and its menu, then its prices,
-   then when it entered. Each value has its name over it. The headings stay as one row of sort buttons */
-@media (max-width: 767px) {
-  #journalTab .tbl-wrap { overflow: visible; }
-  #journalTab table.trades, #journalTab table.trades > tbody { display: block; width: auto; min-width: 0; table-layout: auto; }
-  #journalTab table.trades > colgroup { display: none; }
-  #journalTab table.trades > thead { display: block; }
-  #journalTab table.trades > thead > tr { display: flex; align-items: center; gap: 4px; padding: 4px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
-  #journalTab table.trades > thead th { display: none; }
-  #journalTab table.trades > thead th[data-sort] { display: block; flex: none; width: auto !important; height: auto; padding: 0; border: 0; background: none; position: static; }
-  #journalTab table.trades > thead .th-btn { min-height: 44px; padding: 0 8px; }
-  #journalTab table.trades > tbody > tr[data-k] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
-  #journalTab table.trades > tbody > tr[data-k][hidden] { display: none; }
-  #journalTab table.trades > tbody > tr[data-k]:hover { background: var(--hover); }
-  #journalTab table.trades > tbody > tr[data-k] > td { display: block; height: auto; padding: 0; border: 0; background: none; text-align: left; white-space: normal; overflow: visible; box-shadow: none; }
-  #journalTab table.trades > tbody > tr[data-k] > td[data-label]:not([data-label=""]):not([data-c="coin"])::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--ink3); font: 500 var(--text-xs)/1.3 var(--font); }
-  #journalTab table.trades > tbody > tr[data-k] > td.hide-narrow { display: none; }
-  #journalTab tr[data-k] > td[data-c="coin"] { grid-column: 1 / 3; grid-row: 1; align-self: center; font-size: var(--text-base); }
-  #journalTab table.trades > tbody > tr[data-k] { position: relative; padding-right: 52px; }
-  #journalTab tr[data-k] > td:is([data-c="pnl"], [data-c="result"]) { grid-column: 3 / 5; grid-row: 1; text-align: right; font-weight: 600; }
-  #journalTab tr[data-k] > td[data-c="act"] { position: absolute; top: 8px; right: 4px; width: auto; }
-  #journalTab tr[data-k] > td[data-c="act"] .menu-btn { width: 44px; height: 44px; }
-  #journalTab tr[data-k] > td[data-c="entry"] { grid-column: 1; grid-row: 2; }
-  #journalTab tr[data-k] > td[data-c="stop"] { grid-column: 2; grid-row: 2; }
-  #journalTab tr[data-k] > td[data-c="target"] { grid-column: 3; grid-row: 2; }
-  #journalTab tr[data-k] > td[data-c="rr"] { grid-column: 4; grid-row: 2; text-align: right; }
-  /* the open card: three prices need a third of the row each (a BTC price ran into the next), R:R joins the time's row */
-  #journalTab #openTable tbody > tr[data-k] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  #journalTab #openTable tr[data-k] > td[data-c="coin"] { grid-column: 1 / 3; }
-  #journalTab #openTable tr[data-k] > td:is([data-c="pnl"], [data-c="result"]) { grid-column: 3; }
-  #journalTab #openTable tr[data-k] > td[data-c="rr"] { grid-column: 2; grid-row: 3; text-align: left; }
-  #journalTab #openTable tr[data-k] > td[data-c="time"] { grid-column: 1; grid-row: 3; }
-  #journalTab #openTable tr[data-k] > td[data-c="now"] { grid-column: 3; grid-row: 3; text-align: right; }
-  #journalTab #openTable tr[data-k] > td:not([data-c="act"]) { width: auto !important; min-width: 0 !important; max-width: none; overflow-wrap: anywhere; }
-  #journalTab #historyTable tr[data-k] > td[data-c="time"] { grid-column: 1 / 3; grid-row: 2; }
-  #journalTab #historyTable tr[data-k] > td[data-c="closed"] { grid-column: 3 / 5; grid-row: 2; text-align: right; }
-  #journalTab #historyTable tr[data-k] > td[data-c="exit"] { grid-column: 1 / 3; grid-row: 3; }
-  #journalTab #historyTable tr[data-k] > td[data-c="held"] { grid-column: 3 / 5; grid-row: 3; text-align: right; }
-  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty, .skel) { display: block; }
-  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty, .skel)[hidden] { display: none; }
-  #journalTab table.trades > tbody > tr:is(.grp, .grp-sub, .empty) > td { display: block; position: static; height: auto; }
-  #journalTab table.trades > tbody > tr.empty > td { padding: 24px 16px; text-align: left; }
-  #journalTab table.trades > tbody > tr.skel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 16px; }
-  #journalTab table.trades > tbody > tr.skel > td { display: block; padding: 0; border: 0; }
-  #journalTab table.trades .grp-row { max-width: none; }
-}
-/* The Journal on a tablet: the Open list leaves out Now (the result says what the trade makes now), its cells sit closer, so
-   the result and the menu are on screen without a sideways scroll */
-@media (min-width: 768px) and (max-width: 1023px) {
-  #openTable .col-now { display: none; }
-  #journalTab .trades :is(th, td) { padding-left: 6px; padding-right: 6px; }
-  #journalTab .trades :is(th, td):first-child { padding-left: 16px; }
-  #journalTab .trades :is(th, td).col-pnl { min-width: 0; }
-}
-/* The trade panel on a phone: the timeframes and Indicators are 44px targets too */
-@media (max-width: 767px) {
-  dialog.drawer .chart-bar :is(.tf, #layersBtn) { min-height: 44px; }
-  dialog.drawer .chart-bar .tf { min-width: 44px; justify-content: center; }
 }
 
 /* Round 6 (2026-11-09). The installed app (manifest.json, sw.js) on an iPhone or iPad, with viewport-fit=cover: the top bar,

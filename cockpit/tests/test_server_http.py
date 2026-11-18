@@ -156,12 +156,12 @@ class PerformanceTests(base.ServerCase):
         self.assertEqual(res2.getheader("Content-Type"), "font/woff2")
 
     def test_api_answers_are_never_cached(self):
-        res, _ = self.raw().get("/api/journal")
+        res, _ = self.raw().get("/api/alerts")
         self.assertEqual(res.getheader("Cache-Control"), "no-store")
 
     def test_the_connection_stays_open_between_requests(self):
         api = self.raw()
-        for path in ("/api/health", "/style.css", "/api/journal"):
+        for path in ("/api/health", "/style.css", "/api/alerts"):
             res, _ = api.get(path)
             self.assertEqual(res.version, 11)
             self.assertNotEqual((res.getheader("Connection") or "").lower(), "close")
@@ -181,9 +181,9 @@ class PerformanceTests(base.ServerCase):
 class StaticSafetyTests(base.ServerCase):
     def test_private_and_code_files_are_not_served(self):
         for path in (
-            "/data/journal.json",
+            "/data/settings.json",
             "/data/tv-drawings.json",
-            "/../data/journal.json",
+            "/../data/settings.json",
             "/server/server.py",
             "/server.py",
             "/http_utils.py",
@@ -194,7 +194,7 @@ class StaticSafetyTests(base.ServerCase):
             "/%2e%2e/server/server.py",
             "/engine/../server/server.py",
             "/engine/%2e%2e/server/server.py",
-            "/engine/../data/journal.json",
+            "/engine/../data/settings.json",
             "/fonts/",
             "/fonts",
         ):
@@ -299,54 +299,44 @@ class KrakenProxyTests(base.ServerCase):
 class BoundaryTests(base.ServerCase):
     def test_a_request_from_another_site_is_refused(self):
         raw = RawApi(self.httpd.server_address[1])
-        body = json.dumps({"id": "evil", "status": "open"})
+        body = json.dumps({"coin": "ALGO", "price": 1.0})
         res, _ = raw.get(
-            "/api/journal",
+            "/api/alerts",
             {"Origin": "https://evil.example", "Content-Type": "application/json"},
             "POST",
             body,
         )
         self.assertEqual(res.status, 403)
-        self.assertEqual(self.api.call("GET", "/api/journal")[1]["entries"], [])
+        self.assertEqual(self.api.call("GET", "/api/alerts")[1]["alerts"], [])
 
     def test_a_name_that_points_at_this_computer_is_refused(self):
         res, _ = RawApi(self.httpd.server_address[1]).get(
-            "/api/journal", {"Host": "evil.example:8000"}
+            "/api/alerts", {"Host": "evil.example:8000"}
         )
         self.assertEqual(res.status, 403)
 
     def test_the_own_origin_of_the_page_is_allowed(self):
         port = self.httpd.server_address[1]
         res, _ = RawApi(port).get(
-            "/api/journal",
+            "/api/alerts",
             {
                 "Origin": "http://127.0.0.1:%d" % port,
                 "Content-Type": "application/json",
             },
             "POST",
-            json.dumps(
-                {
-                    "id": "ok-1",
-                    "status": "open",
-                    "coin": "ALGO",
-                    "dir": 1,
-                    "entry": 1.0,
-                    "stop": 0.9,
-                    "target": 1.2,
-                }
-            ),
+            json.dumps({"coin": "ALGO", "price": 1.0}),
         )
         self.assertEqual(res.status, 200)
 
     def test_no_wildcard_cors_header(self):
-        res, _ = RawApi(self.httpd.server_address[1]).get("/api/journal")
+        res, _ = RawApi(self.httpd.server_address[1]).get("/api/alerts")
         self.assertIsNone(res.getheader("Access-Control-Allow-Origin"))
 
     def test_a_body_over_the_limit_is_a_413_and_nothing_is_saved(self):
         raw = RawApi(self.httpd.server_address[1])
         raw.conn.request(
             "POST",
-            "/api/journal",
+            "/api/alerts",
             headers={
                 "Content-Length": str(server.http_utils.MAX_BODY + 1),
                 "Content-Type": "application/json",
@@ -355,57 +345,15 @@ class BoundaryTests(base.ServerCase):
         res = raw.conn.getresponse()
         self.assertEqual(res.status, 413)
         self.assertEqual(json.loads(res.read())["code"], "too_large")
-        self.assertEqual(self.api.call("GET", "/api/journal")[1]["entries"], [])
-
-    def test_wrong_types_are_a_clear_400(self):
-        for body in (
-            {"id": 5, "status": "open"},
-            {"id": "a", "status": "half"},
-            {"id": "a", "dir": 2},
-            {"id": "a", "entry": "1.5"},
-            {"id": "a", "entry": True},
-            {"id": "a", "taken": "yes"},
-            {"id": "a", "source": "robot"},
-            {"id": "a", "snapshot": [1]},
-            {"id": "a", "entryCandles": "x"},
-            {"id": "a" * 301},
-        ):
-            status, data = self.api.call("POST", "/api/journal", body)
-            self.assertEqual(status, 400, body)
-            self.assertIn("error", data)
-        self.assertEqual(self.api.call("GET", "/api/journal")[1]["entries"], [])
+        self.assertEqual(self.api.call("GET", "/api/alerts")[1]["alerts"], [])
 
     def test_a_json_list_is_a_400_not_a_crash(self):
-        status, _ = self.api.call("POST", "/api/journal", [1, 2])
+        status, _ = self.api.call("POST", "/api/settings", [1, 2])
         self.assertEqual(status, 400)
 
     def test_unknown_api_paths_are_a_json_404(self):
         status, data = self.api.call("GET", "/api/nothing")
         self.assertEqual((status, data["code"]), (404, "not_found"))
-
-    def test_concurrent_saves_never_lose_an_entry(self):
-        def save(i):
-            self.api.call(
-                "POST",
-                "/api/journal",
-                {
-                    "id": "t-%d" % i,
-                    "status": "open",
-                    "coin": "ALGO",
-                    "dir": 1,
-                    "entry": 1.0,
-                    "stop": 0.9,
-                    "target": 1.2,
-                },
-            )
-
-        threads = [threading.Thread(target=save, args=(i,)) for i in range(20)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        ids = {e["id"] for e in self.api.call("GET", "/api/journal")[1]["entries"]}
-        self.assertEqual(ids, {"t-%d" % i for i in range(20)})
 
 
 class OldAddressTests(base.ServerCase):

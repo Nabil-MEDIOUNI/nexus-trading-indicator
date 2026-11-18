@@ -14,6 +14,7 @@ import reviews_files
 import shared
 
 
+_DRAWINGS_LOCK = threading.RLock()  # one write of the drawings file at a time
 TV_DRAWINGS_FILE = os.path.join(shared.JOURNAL_DIR, "tv-drawings.json")
 TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
     shared.COCKPIT_DIR, "tools", "tradingview.js"
@@ -294,7 +295,7 @@ class TvRoutes:
             )
         if result.get("ok"):
             with (
-                shared.JOURNAL_LOCK
+                _DRAWINGS_LOCK
             ):  # the bridge took a while, read the record again before changing it
                 drawings = load_tv_drawings()
                 drawings[key] = {
@@ -347,7 +348,7 @@ class TvRoutes:
             "remove", {"entity_id": rec.get("id"), "symbol": rec.get("symbol")}
         )
         if result.get("ok") or result.get("code") == "gone":
-            with shared.JOURNAL_LOCK:
+            with _DRAWINGS_LOCK:
                 drawings = load_tv_drawings()
                 drawings.pop(key, None)
                 save_tv_drawings(drawings)
