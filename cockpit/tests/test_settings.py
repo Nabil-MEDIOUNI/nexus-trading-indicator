@@ -69,7 +69,7 @@ class Settings(base.ServerCase):
             },
         )
         self.assertEqual(
-            server.book_config(),
+            server.accounts_api.book_config(),
             {"riskPct": 0.5, "floorPct": -5.0, "targetPct": 8.0, "dayLossPct": 3.0},
         )
         self.assertEqual(
@@ -118,7 +118,7 @@ class Settings(base.ServerCase):
             "POST", "/api/settings", {"account": {"dayLossPct": 4}}
         )
         self.assertEqual((status, got["settings"]["account"]["dayLossPct"]), (200, 4))
-        self.assertEqual(server.book_config()["dayLossPct"], 4.0)
+        self.assertEqual(server.accounts_api.book_config()["dayLossPct"], 4.0)
         self.assertEqual(
             self.api.call("POST", "/api/settings", {"account": {"dayLossPct": 0}})[0],
             400,

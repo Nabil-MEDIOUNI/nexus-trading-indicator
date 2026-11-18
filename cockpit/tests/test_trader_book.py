@@ -286,8 +286,8 @@ class TheScoutIsNeverWritten(unittest.TestCase):
 
         before = digest()
         try:
-            server.book_now()
-            server.accounts_api()
+            server.accounts_api.book_now()
+            server.accounts_api.accounts_api()
             server._brief["at"] = 0
             server.account_brief()
             server.day_log()
@@ -386,8 +386,8 @@ class PauseAndStartFresh(unittest.TestCase):
         ) as f:
             f.write("{}\n")
         with self.assertRaises(server.HttpError):
-            server.start_fresh({"confirm": "yes"})
-        got = server.start_fresh({"confirm": "start fresh"})
+            server.accounts_api.start_fresh({"confirm": "yes"})
+        got = server.accounts_api.start_fresh({"confirm": "start fresh"})
         self.assertEqual((got["forward"], got["reviews"]), (1, 1))
         self.assertEqual(
             [

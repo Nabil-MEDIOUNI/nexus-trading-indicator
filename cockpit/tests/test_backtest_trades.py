@@ -67,7 +67,7 @@ class BacktestTrades(base.ServerCase):
         )
         self.post("/api/backtest/trades/import", {"trades": [fast], "source": "live"})
         server.settings_store.set_settings({"account": {"startAt": AT - 86400000}})
-        server._MEMO.clear()
+        server.statistics_api._MEMO.clear()
         self.assertTrue(all("style" not in f for f in self.listed()))
         got = self.api.call("GET", "/api/statistics/trades")[1]["trades"]
         self.assertTrue(got and all("style" not in t for t in got))

@@ -25,12 +25,10 @@ Environment:
 """
 
 import argparse
-import datetime
 import gzip
 import json
 import logging
 import os
-import shutil
 import signal
 import socket
 import subprocess
@@ -46,7 +44,6 @@ import candle_store
 import kraken_history
 import history_keeper
 import setup_stats
-import trader_book
 import reviews_store
 import backtest_store
 import reviews_files
@@ -70,6 +67,8 @@ import reviews_api
 import reviews_ask
 import setup_trades
 import reviews_auto
+import statistics_api
+import accounts_api
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -141,7 +140,7 @@ def mine_open(items):
 
 def settle_mine():
     """One fast settle of the trader's open trades; returns the ids ended (the alerts follow at once)."""
-    items, _ = book_now()
+    items, _ = accounts_api.book_now()
     coins = {f["coin"] for f in mine_open(items)}
     if not coins or not _settle_lock.acquire(blocking=False):
         return []
@@ -153,7 +152,7 @@ def settle_mine():
         _settle_lock.release()
     if got:
         if shared.NOTIFIER is not None:
-            shared.NOTIFIER.after_book(*book_now())
+            shared.NOTIFIER.after_book(*accounts_api.book_now())
         if shared.REVIEWER is not None:
             shared.REVIEWER.poke()
     return got
@@ -271,7 +270,7 @@ def day_log(day=None):
     try:
         mine = {
             k
-            for k, v in book_now()[1]["marks"].items()
+            for k, v in accounts_api.book_now()[1]["marks"].items()
             if (v or {}).get("book") is True
         }
     except Exception:  # noqa: BLE001 (the log never fails on the book)
@@ -332,7 +331,7 @@ def account_brief():
     """The account in a few numbers for the top bar (the book's state), computed at most every 15 seconds."""
     if time.time() - _brief["at"] < 15 and _brief["v"] is not None:
         return _brief["v"]
-    items, bk = book_now()
+    items, bk = accounts_api.book_now()
     st = bk["state"]
     # the trader, 2026-10-24: today is the trades that STARTED today, wherever they close (their result at the risk each took)
     d0 = st["today"].get("dayStart") or 0
@@ -373,260 +372,6 @@ def live_status():
     return out
 
 
-def book_config():
-    """The account's numbers from the settings: the risk a trade, the firm's target, floor and daily loss limit."""
-    st = settings_store.load_settings()
-    a = st.get("account") or {}
-    return {
-        "riskPct": float(st.get("riskPct") or trader_book.DEFAULTS["riskPct"]),
-        "floorPct": -float(a.get("floorPct") or 6),
-        "targetPct": float(a.get("passPct") or 10),
-        "dayLossPct": float(a.get("dayLossPct") or 3),
-    }
-
-
-def book_start(now_ms):
-    """The evaluation's first minute: the trader's day, else the book's first day (written then, so the path never resets)."""
-    a = settings_store.load_settings().get("account") or {}
-    if isinstance(a.get("startAt"), (int, float)):
-        return int(a["startAt"])
-    day = trader_book.day_start(now_ms)  # the day starts at midnight Berlin time
-    try:
-        settings_store.set_settings({"account": {"startAt": int(day)}})
-    except HttpError:
-        pass
-    return int(day)
-
-
-def book_of(items, now_ms=None):
-    """The account over the live trades: the marks, the state and every account.
-    It only reads the detector's rows and never writes to them."""
-    now_ms = now_ms or int(time.time() * 1000)
-    return trader_book.book(
-        [f for f in items if f.get("source") == "live" and not f.get("archived")],
-        book_config(),
-        now=now_ms,
-        start=book_start(now_ms),
-    )
-
-
-def book_now():
-    """The live trades as the page reads them, each with the book's verdict, and the book's state."""
-    items = [
-        f for f in setup_trades.visible_backtest_trades() if f.get("source") == "live"
-    ]
-    bk = book_of(items)
-    return [
-        dict(f, book=bk["marks"][f["id"]]) if f.get("id") in bk["marks"] else f
-        for f in items
-    ], bk
-
-
-def accounts_api():
-    """The Accounts page: every account the book played, from its first minute, each with its trades as they went."""
-    items, bk = book_now()
-    by_id = {f.get("id"): f for f in items}
-    out = []
-    for a in bk["accounts"]:
-        trades = []
-        for t in a["trades"]:
-            f = by_id.get(t["id"]) or {}
-            trades.append(
-                dict(
-                    t,
-                    tf=f.get("tf"),
-                    kz=f.get("kz"),
-                    family=setup_trades.setup_family(f.get("setup")),
-                    entry=f.get("entry"),
-                    stop=f.get("stop"),
-                    target=f.get("target"),
-                    touchAt=f.get("touchAt"),
-                    state=(f.get("live") or {}).get("state"),
-                )
-            )
-        out.append(dict(a, trades=trades))
-    return {"accounts": out[::-1], "state": bk["state"]}
-
-
-def start_fresh(body):
-    """The trader: "a reset button in settings ... so it starts new forward trades and we start clean with the
-    account": every file it touches copied into data/backups/fresh-<when>/ first, then the forward test, the reviews, the
-    bin, the logs and the accounts go. The setups, the families, the backtest and the hand journal stay."""
-    if (
-        not isinstance(body, dict)
-        or str(body.get("confirm") or "").strip().upper() != "START FRESH"
-    ):
-        raise HttpError(400, "bad_request", "Type START FRESH to start fresh.")
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    backup = os.path.join(shared.JOURNAL_DIR, "backups", f"fresh-{stamp}")
-    os.makedirs(backup, exist_ok=True)
-    if os.path.exists(settings_store.SETTINGS_FILE):
-        shutil.copy2(
-            settings_store.SETTINGS_FILE, os.path.join(backup, "settings.json")
-        )
-    try:
-        reviews = len(reviews_store.load(shared.REVIEWS_DIR))
-    except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
-        reviews = 0
-    got = reviews_api.reviews_call(backtest_store.start_fresh, backup)
-    now_ms = int(time.time() * 1000)
-    settings_store.set_settings({"account": {"startAt": now_ms}})
-    _MEMO.clear()
-    log.warning(
-        "the trader started fresh: %s forward rows and %s reviews moved to %s",
-        got["forward"],
-        reviews,
-        backup,
-    )
-    return {
-        "ok": True,
-        "forward": got["forward"],
-        "reviews": reviews,
-        "backup": backup,
-        "startAt": now_ms,
-    }
-
-
-_MEMO = {}
-
-
-def memo(name, build):
-    """An answer computed from the backtest trades, kept until the backtest trades file changes (Live and the pages poll it)."""
-    key = backtest_store.backtest_trades_key(shared.REVIEWS_DIR)
-    hit = _MEMO.get(name)
-    if key is not None and hit and hit[0] == key:
-        return hit[1]
-    value = build()
-    _MEMO[name] = (key, value)
-    return value
-
-
-def statistics_trades():
-    """The trader's own trades with a result, for Statistics: the reviewed trades whose position is locked (their result
-    is in R without fees) and the journal's closed trades (their R after fees, as the Journal shows it)."""
-    out = []
-    for t in reviews_store.load(shared.REVIEWS_DIR):
-        r = t.get("result") or {}
-        if (
-            t.get("source") == "mine"
-            and not t.get("deletedAt")
-            and r.get("exit") in ("target", "stop")
-            and isinstance(r.get("R"), (int, float))
-        ):
-            out.append(
-                {
-                    "id": t["id"],
-                    "source": "review",
-                    "coin": t.get("coin"),
-                    "tf": t.get("tf"),
-                    "side": t.get("side"),
-                    "entryTime": t.get("entryTime"),
-                    "exitAt": r.get("at") or t.get("entryTime"),
-                    "R": r["R"],
-                    "name": t.get("name") or "",
-                    "grade": t.get("grade"),
-                    "sess": sess_of(t.get("entryTime")),
-                    "journalId": t.get("journalId"),
-                }
-            )
-    for e in journal_api.load_journal():
-        if e.get("status") == "closed" and isinstance(e.get("rMultiple"), (int, float)):
-            out.append(
-                {
-                    "id": e.get("id"),
-                    "source": "journal",
-                    "coin": e.get("coin"),
-                    "tf": e.get("tf"),
-                    "side": e.get("dir"),
-                    "entryTime": e.get("time"),
-                    "exitAt": e.get("resolvedTime") or e.get("time"),
-                    "R": e["rMultiple"],
-                    "name": e.get("setup") or e.get("pattern") or "",
-                    "grade": e.get("grade"),
-                    "sess": e.get("sess") or sess_of(e.get("time")),
-                    "mistakes": e.get("mistakes") or [],
-                    "emotions": e.get("emotions") or [],
-                    "reviewId": e.get("reviewId"),
-                }
-            )
-    # the forward test (the detector's trades, source live) and the backtest (the posted books' trades, source backtest),
-    # each with its result; the variants of a family that saw the same entry are one trade (setup_stats.families counts them the
-    # same way), a stop moved in hindsight never counts
-    out.extend(memo("statistics_backtest_trades", _statistics_backtest_trades))
-    return {"trades": out}
-
-
-def _statistics_backtest_trades():
-    # the trader: "statistics show so much more forward tests than the actual forward tests ... things are not connected":
-    # the trades Forward, Backtest and the families' records read (visible_backtest_trades: a forward trade of a setup the detector no
-    # longer runs is archived), never every row ever recorded
-    out = []
-    seen = set()
-    for f in setup_trades.trades_for_records():
-        part = {"live": "forward", "backtest": "backtest"}.get(f.get("source"))
-        if not part:
-            continue
-        r = f.get("result") or {}
-        fam = (
-            (f.get("setup") or "")
-            .replace(" (forming)", "")
-            .replace(" (near)", "")
-            .split(", ")[0]
-        )
-        key = (
-            part,
-            fam,
-            f.get("coin"),
-            f.get("side"),
-            f.get("orderAt"),
-            f.get("entry"),
-        )
-        if key in seen:
-            continue
-        if (
-            not f.get("adjusted")
-            and f.get("entry")
-            and r.get("exit") in ("target", "stop", "time")
-            and isinstance(r.get("R"), (int, float))
-        ):
-            out.append(
-                {
-                    "id": f["id"],
-                    "source": part,
-                    "coin": f.get("coin"),
-                    "tf": f.get("tf"),
-                    "side": f.get("side"),
-                    "entryTime": f.get("orderAt"),
-                    "exitAt": r.get("at") or f.get("orderAt"),
-                    "R": r["R"],
-                    "name": fam,
-                    "grade": None,
-                    "sess": sess_of(f.get("orderAt")),
-                }
-            )
-            seen.add(key)
-    return out
-
-
-_NY = zoneinfo.ZoneInfo("America/New_York")
-_SESS = (  # the Nexus sessions on the New York clock (engine/market.js sessionOf), minutes of the day
-    ("Asia", 20 * 60, 24 * 60),
-    ("London", 2 * 60, 5 * 60),
-    ("NYAM", 9 * 60 + 30, 11 * 60),
-    ("NYLunch", 11 * 60, 13 * 60 + 30),
-    ("NYPM", 13 * 60 + 30, 16 * 60),
-)
-
-
-def sess_of(ms):
-    """The session of a moment (the Nexus sessions, New York clock), for the Analytics' killzone table. None between them."""
-    if not isinstance(ms, (int, float)):
-        return None
-    d = datetime.datetime.fromtimestamp(ms / 1000, tz=_NY)
-    m = d.hour * 60 + d.minute
-    return next((n for n, a, b in _SESS if a <= m < b), None)
-
-
 _work_lock = None  # the open lock file: this server does the computer's background work while it lives
 DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the first run, then once every 15 minutes
 _tally = {"runs": 0, "since": None, "states": {}, "first": True}
@@ -637,7 +382,7 @@ def after_detection(rows):
     the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
     looked dead, a line every five minutes would be noise)."""
     if shared.NOTIFIER is not None:
-        shared.NOTIFIER.after_book(*book_now())
+        shared.NOTIFIER.after_book(*accounts_api.book_now())
     say, rows = console_log.job("detector"), rows or []
     states = {}
     for f in rows:
@@ -930,7 +675,7 @@ class AppHandler(
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": settings_store.load_settings()})
         elif parsed.path == "/api/accounts":  # every account the book played
-            self._json(200, accounts_api())
+            self._json(200, accounts_api.accounts_api())
         elif parsed.path == "/api/live/log":  # Today's log
             q = urllib.parse.parse_qs(parsed.query)
             try:
@@ -966,7 +711,7 @@ class AppHandler(
             )  # beside the setups the detector runs (the tests point both at their own folder)
             fb = (shared.read_json_file(fb_path, {}) or {}).get("families") or None
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
-            fams = memo(
+            fams = statistics_api.memo(
                 f"families:{fbt}",
                 lambda: setup_stats.families(
                     setup_trades.trades_for_records(), setups, fb
@@ -977,7 +722,7 @@ class AppHandler(
                 {
                     "families": fams,
                     # every running setup numbered by the same trust, with its family's number
-                    "setups": memo(
+                    "setups": statistics_api.memo(
                         f"setups-ranked:{fbt}",
                         lambda: setup_stats.setups_ranked(
                             setup_trades.trades_for_records(),
@@ -1089,7 +834,7 @@ class AppHandler(
                 # the detector's trades only (the page polls them every 30 seconds)
                 items = [f for f in items if f.get("source") == "live"]
             # the account: every live trade's mark and the account's state (Live's panel and its path)
-            bk = book_of(items)
+            bk = accounts_api.book_of(items)
             if bk["marks"]:
                 items = [
                     dict(f, book=bk["marks"][f["id"]])
@@ -1168,7 +913,7 @@ class AppHandler(
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": tv_bridge.load_tv_drawings()})
         elif parsed.path == "/api/statistics/trades":
-            self._json(200, statistics_trades())
+            self._json(200, statistics_api.statistics_trades())
         elif parsed.path == "/api/data/export":
             body = json.dumps(settings_store.export_data(), indent=1).encode("utf-8")
             self._send(
@@ -1286,7 +1031,7 @@ class AppHandler(
         elif parsed.path == "/api/data/delete":
             self._json(200, settings_store.delete_data(self.read_json_body()))
         elif parsed.path == "/api/data/fresh":  # Start fresh
-            self._json(200, start_fresh(self.read_json_body()))
+            self._json(200, accounts_api.start_fresh(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/story":
             self._json(200, reviews_ask.tell_story(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/verdict":

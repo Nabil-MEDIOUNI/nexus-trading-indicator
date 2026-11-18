@@ -67,11 +67,17 @@ class FourRegimes(unittest.TestCase):
         for day, what, ny, _, _ in REGIMES:
             with self.subTest(what):
                 london = utc(*day, 2) + ny * HOUR  # 02:00 New York
-                self.assertIsNone(server.sess_of(london - MIN))
-                self.assertEqual(server.sess_of(london), "London")
-                self.assertEqual(server.sess_of(london + 3 * HOUR - MIN), "London")
-                self.assertEqual(server.sess_of(utc(*day, 9, 30) + ny * HOUR), "NYAM")
-                self.assertEqual(server.sess_of(utc(*day, 13, 30) + ny * HOUR), "NYPM")
+                self.assertIsNone(server.statistics_api.sess_of(london - MIN))
+                self.assertEqual(server.statistics_api.sess_of(london), "London")
+                self.assertEqual(
+                    server.statistics_api.sess_of(london + 3 * HOUR - MIN), "London"
+                )
+                self.assertEqual(
+                    server.statistics_api.sess_of(utc(*day, 9, 30) + ny * HOUR), "NYAM"
+                )
+                self.assertEqual(
+                    server.statistics_api.sess_of(utc(*day, 13, 30) + ny * HOUR), "NYPM"
+                )
 
     def test_the_account_day_starts_at_midnight_berlin_in_each_regime(self):
         for day, what, _, berlin, _ in REGIMES:
