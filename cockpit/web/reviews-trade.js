@@ -272,7 +272,7 @@
     const out = [{ label: Number.isFinite(t.orderAt) ? "Order set, by you" : t.source === "mine" ? "Order set, at the start" : "The entry", time: orderOf(t), current: true }];
     if (Number.isFinite(t.orderAt) && t.orderAt !== t.entryTime) out.push({ label: "The position's start", time: t.entryTime });
     if (rd && Number.isFinite(rd.fill)) out.push({ label: "Filled", time: rd.fill });
-    // two chart events before the order, from the line of moments (server/reviews_eyes.py marks them): the last time price
+    // two chart events before the order, from the line of moments (server/reviews_moments.py marks them): the last time price
     // took a session's high or low, and the last structure break that closed on the trade's own timeframe
     const last = (ev) => ((rd && rd.moments) || []).filter((m) => m.event === ev && Number.isFinite(m.t) && m.t <= orderOf(t)).pop();
     const sw = last("sweep"); if (sw) out.push({ label: "Sweep", time: sw.t, tip: sw.text });

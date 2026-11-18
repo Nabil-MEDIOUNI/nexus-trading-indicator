@@ -412,7 +412,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .review-same-take .review-take-name { overflow-wrap: anywhere; }
 .review-same-take .k { margin: 8px 0 0; }
 /* Real time joined the replay bar: on a narrow bar the time and the result keep the room they need, not more, so every
-   control fits (reviews.spec.js, the bar at a 1280px window with the list open) */
+   control fits (reviews-replay.spec.js, the bar at a 1280px window with the list open) */
 @container (max-width: 700px) { .rp-bar .rp-time { min-width: 0; padding: 0 4px; } .rp-bar .rp-result { min-width: 11ch; padding: 3px 6px; } }
 
 /* a version's Delete sits inside its card, top right (it stood outside the card): the row is the card, the button and the

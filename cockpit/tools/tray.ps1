@@ -5,7 +5,7 @@
 #   green   the detector runs        grey   paused by the trader
 #   amber   late, catching up, or the last check failed           red   the server does not answer
 #
-# The server starts it (server.py, start_tray), once: a second copy sees the first one's mutex and ends. No package is needed,
+# The server starts it (server/tray.py, start_tray), once: a second copy sees the first one's mutex and ends. No package is needed,
 # only Windows PowerShell and .NET. NEXUS_TRAY=0 on the server keeps it from starting.
 #   powershell -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File cockpit\tools\tray.ps1 -Port 1111 -Python <python.exe>
 param(

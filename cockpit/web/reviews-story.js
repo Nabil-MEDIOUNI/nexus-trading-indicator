@@ -152,7 +152,7 @@
     paintScript(current());
   }
 
-  // ---- what happened: the trade as a line of moments (the server works them out on the candles, reviews_eyes.moments). The
+  // ---- what happened: the trade as a line of moments (the server works them out on the candles, reviews_moments.moments). The
   // trader, 2026-10-05: "the review has to have a story ... story telling review line ... interactive with the chart". A
   // click puts the replay on that moment.
   // (the trader, 2026-10-08: "i'm just playing around the chart i need the system to wait for my confirmation go"): a new

@@ -114,7 +114,7 @@ test.describe("Reviews", () => {
   });
 
   test("the replay's moments menu holds two chart events before the order: the last sweep and the last structure break that closed", async ({ page, app }) => {
-    // read from the line of moments (server/reviews_eyes.py marks them), with no checklist: plain chart events
+    // read from the line of moments (server/reviews_moments.py marks them), with no checklist: plain chart events
     seed(app, 1);
     const entry = AT - 900000, M = 60000;
     const line = [

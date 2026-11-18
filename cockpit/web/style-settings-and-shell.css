@@ -361,7 +361,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 
 /* The Review's spacing pass (2026-10-11, the trader: "all elements and text in review page has to have good spacing between
    other elements and good font size, don't let buttons or text etc. be touching"): no text under 11px, at least 6px between
-   any two things the eye sees, measured by the audit in e2e/reviews.spec.js */
+   any two things the eye sees, measured by the audit in e2e/reviews-page.spec.js */
 .review-path .nm, .review-nums .k { font-size: 11px; }
 .review-talk-head p { margin-top: 4px; }
 .review-talk-body .review-msg .who { min-height: 28px; margin-bottom: 6px; }

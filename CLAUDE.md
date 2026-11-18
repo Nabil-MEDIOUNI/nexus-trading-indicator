@@ -34,7 +34,7 @@ percent of the balance that day started with. Live starts paused.
   so their Berlin hours are one hour earlier in the weeks when the US and Europe change clocks on different dates. The
   offsets are worked out per date (`cockpit/tests/session-clock.test.js`, `cockpit/tests/test_session_clock.py`).
 - **Everything is measured in R. Fees are never mentioned, modeled or suggested.**
-- Text the application shows goes through `plainText` (web) or `reviews_claude.plain_text` (server).
+- Text the application shows goes through `plainText` (web) or `reviews_replies.plain_text` (server).
   `cockpit/tests/plain-text.test.js` guards it.
 
 ## Rules that must hold
@@ -57,7 +57,7 @@ percent of the balance that day started with. Live starts paused.
   replaces a setup without the trader's word.
 - **The Backtest page takes its trades in one import** (`/api/backtest/trades/import`): an import replaces every untouched
   trade of its source. Nothing goes to the Reviews page unless the trader asks.
-- **One look for every control.** Reuse the shared classes in `cockpit/web/style.css` (`.btn`, `.pill`, `.tabs`, `.review-seg`,
+- **One look for every control.** Reuse the shared classes in the stylesheets of `cockpit/web` (`style.css` and the `style-*.css` after it: `.btn`, `.pill`, `.tabs`, `.review-seg`,
   `.review-dlg`, the global `input` and `select`). Never style a control from scratch.
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
   `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
@@ -70,12 +70,15 @@ percent of the balance that day started with. Live starts paused.
 |---|---|
 | `cockpit/engine/` | The market engine: `markets.js` (the 73 markets of the trader's Kraken prop list, 66 coins and 7 futures, the one list every part reads), `market.js` (structure, EMA, RSI, the sessions' clock), `nexus-overlay.js` (what the indicator draws), `killzone-setups.js` (sessions, killzones, day levels), `level-ledger.js`, `fvg.js`, `liquidity-swings.js`, `sr-channels.js`, `rsi-divergence.js`, `drawn.js`, `map-events.js` (the market map's events), `entry-state.js`, `order-blocks.js` (the zone reference the tests hold Claude's reading to), `position-play.js`, `trade-state.js`, `journal.js`, `statistics.js` (the Statistics page's numbers), `prop-math.js`, `holding-style.js` (a trade's style label) |
 | Chart layers | The RSI pane and the S/R channels are chart layers only, off by default, one setting away. Nothing else reads them: no detector, no backtest, no Claude reading. Volume and the FVGs stay on |
-| `cockpit/server/` | `server.py` (pages, APIs, the detector's runner), `kraken_history.py` (the 1m history and its keeper), `candle_store.py`, `position_result.py` (the strict player), `live_detect.py`, `reviews_store.py` (Reviews, the Backtest and Forward lists), `reviews_claude.py` and `reviews_eyes.py` (what Claude reads about a trade), `reviews_reviewer.py` (Claude's own reviews of forward losses, off unless `NEXUS_AUTO_REVIEW=1`), `trader_book.py` (the account: every trade played against the firm's three limits), `setup_stats.py` (each setup's record), `market_map.py`, `silences.py` (the exchange's silences), `notify.py`, `trade_watch.py`, `markets.py`, `http_utils.py`, `tls.py`, `data_home.py`, `console_log.py` |
-| `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages. A page's script carries the page's name (`live-view.js`, `chart-view.js`, `reviews-view.js`, `statistics-view.js`, and so on). `reviews-view.js` is also the trade page of Backtest, Forward and Live |
+| `cockpit/server/` | `server.py` is the entry point: the handler, the route table and the start. Each area is a module beside it, and none imports `server.py` (see the rows below). The rest: `candle_store.py`, `position_result.py` (the strict player), `live_detect.py`, `trader_book.py` (the account: every trade played against the firm's three limits), `setup_stats.py` (each setup's record), `market_map.py`, `silences.py` (the exchange's silences), `notify.py`, `trade_watch.py`, `markets.py`, `http_utils.py`, `tls.py`, `data_home.py`, `console_log.py` |
+| The server's areas | `shared.py` (the paths, the journal's lock, the detector, the reviewer, the notifier, the map and the port: what every area reads), `market_candles.py` (the candle store, the stored minutes, the candle, map and Kraken routes), `journal_api.py` (the journal and its routes), `settings_store.py` (the settings, the trader's data exported or deleted), `chart_drawings.py`, `price_alerts.py`, `tv_bridge.py` (the TradingView bridge and its routes), `static_files.py` (the page's files, hot reload), `setup_trades.py` (the backtest and forward trades by setup, each setup's record), `statistics_api.py`, `accounts_api.py` (the book played, a fresh start), `live_runner.py` (the detector's runner, the open trades ended, the day's log), `tray.py` |
+| The server's Reviews | `reviews_api.py` (a trade read, locked, its flags, order and ground), `trade_picture.py` (what Claude is shown of a trade), `claude_runner.py` (one call of Claude), `reviews_ask.py` (the trader's questions to Claude), `reviews_auto.py` and `reviews_reviewer.py` (Claude's own reviews of forward losses, off unless `NEXUS_AUTO_REVIEW=1`). The stores: `reviews_store.py` (the reviews' trades, versions and bin), `backtest_store.py` (the Backtest and Forward lists), `reviews_files.py` (what the stores share), `reviews_ground.py`, `reviews_flags.py`. What Claude reads: `reviews_claude.py` (the prompts), `reviews_entry.py` (the entry read), `reviews_replies.py` (Claude's answers read back), `reviews_eyes.py` (the chart's reading), `reviews_clock.py` (Berlin time and the sessions), `reviews_moments.py` (the line of moments) |
+| The history | `kraken_history.py` (the 1m history) and `history_keeper.py` (its keeper and lock) |
+| `cockpit/web/` | The page, plain JS with no framework. `index.html` holds the rail and `main.js` switches its pages. A page's script carries the page's name (`live-view.js`, `chart-view.js`, `reviews-view.js`, `statistics-view.js`, and so on). The Reviews page is ten scripts that share the `ReviewsParts` object, loaded in this order: `reviews-core.js`, `reviews-backtest.js` (also the trade page of Backtest, Forward and Live), `reviews-list.js`, `reviews-trade-parts.js`, `reviews-story.js`, `reviews-trade.js`, `reviews-claude.js`, `reviews-events.js`, `reviews-flags.js`, and `reviews-view.js` last (`ReviewsView`). The stylesheet is seven files in the order of the cascade, `style.css` (the base and the shared controls) first, then `style-tables-and-chart.css`, `style-reviews.css`, `style-settings-and-shell.css`, `style-live.css`, `style-live-head-and-help.css`, `style-screens.css`: a later file overrides an earlier one, and the build joins them into one |
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
-| `cockpit/e2e/` | Browser tests. Each test starts its own server on a free port with a temporary journal |
+| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay), `page`, `journal`, `app`, `alerts`, `panel`, `speed`, `dev-reload`. Helpers are in `fixtures.js` and the `*-helpers.js` files. Each test starts its own server on a free port with a temporary journal |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 
@@ -90,7 +93,7 @@ percent of the balance that day started with. Live starts paused.
 - The trader's own data (journal, reviews, accounts, the chart's candle cache) lives in `cockpit/data/`, never in git. No
   picture of any kind goes into git. The reviews and the Backtest and Forward trades are in `cockpit/data/reviews/`
   (`trades.json`, `backtest-trades.json`). The folder under its name of before is moved there once when the server
-  starts (`reviews_store.move_old_data`, `tests/test_data_move.py`).
+  starts (`reviews_files.move_old_data`, `tests/test_data_move.py`).
 - One name for one thing: a page's files, classes, ids and routes carry the page's name, and an API path starts with its
   area (`/api/reviews/...`, `/api/backtest/trades...`, `/api/statistics/...`, `/api/setups/records`). A page address of
   before (`/stats`, `/review`, `/backtest/found`) forwards to the page's own. Browser storage keys keep their names.
@@ -106,7 +109,8 @@ percent of the balance that day started with. Live starts paused.
 - The server's log is `server/console_log.py`: a background job gets `console_log.job("<name>")`, and its level is read from
   its words ("failed" is an error). Routine ticks are `debug` (file only). A server with `NEXUS_JOURNAL_DIR` logs inside that
   folder, never into the trader's log.
-- Every server test imports `test_server` first, so it never touches `cockpit/data`.
+- Every server test imports `test_server` first, so it never touches `cockpit/data`. A test that replaces a function or a
+  path replaces it on the module that owns it (`server.shared.REVIEWS_DIR`, `server.reviews_api.play_position`).
 - Browser tests share nothing, but run them one file at a time, with `PW_CHANNEL=chrome`.
 - Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`
   and `html.top-wait`). `page.spec.js` fails on a layout shift of 0.001 or more.
