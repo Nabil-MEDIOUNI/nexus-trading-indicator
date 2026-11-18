@@ -15,7 +15,7 @@ Everything is measured in R. Every clock time is Berlin time.
 - `cockpit/engine/`: the market engine (structure, sessions, levels, the indicator ports), shared by the page, the backtest and Live.
 - `cockpit/server/`: the local Python server, the pages, the APIs and the detector's runner.
 - `cockpit/web/`: the page.
-- `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView bridge, the parity and stress tools.
+- `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView tools, the parity and stress tools.
 - `cockpit/setups/setups.json`: the setups the detector runs, each read by the module it names. It starts as `{"setups": []}`.
 
 ## Install
@@ -43,7 +43,7 @@ Useful flags and settings:
 - `--prod` serves the minified bundle from `cockpit/dist` (build it first with `npm run build`). `npm start` builds and serves it on 1111.
 - `NEXUS_WARM=0` starts the server without its background work (no candle warmer, no history keeper, no detector). Use it for a
   look at the pages or for a probe server.
-- `NEXUS_JOURNAL_DIR` moves the journal folder. It defaults to this repo's own `cockpit/data`, which starts empty.
+- `NEXUS_JOURNAL_DIR` moves the data folder. It defaults to this repo's own `cockpit/data`, which starts empty.
 
 Run one server at a time, and stop it when you are done.
 
@@ -98,10 +98,9 @@ minutes, and the server says once an hour how far the history reaches. Everythin
 - The raw Kraken 1m history: `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (the folder keeps its old name). This repo's
   server keeps it current through its history keeper, and the keeper's lock stops two servers from
   keeping it at once.
-- Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs, the market map and the detector's
-  zone cache. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
-- The firm's account numbers (`cockpit/data/settings.json`), the trader's reviewed trades, the journal, the candle cache of
-  the chart and the screenshots are in `cockpit/data`, which is never in git.
+- Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs and the market map. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
+- The firm's account numbers (`cockpit/data/settings.json`), the trader's reviewed trades and the candle cache of the chart
+  are in `cockpit/data`, which is never in git.
 
 ## Tests
 
