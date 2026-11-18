@@ -18,6 +18,7 @@ import test_server  # noqa: F401  (first: the server reads the test's journal fo
 import console_log
 import notify
 import server
+import tray  # noqa: E402
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
@@ -178,7 +179,7 @@ class Colours(unittest.TestCase):
 
 class Detector(unittest.TestCase):
     def setUp(self):
-        server._tally.update(runs=0, since=None, states={}, first=True)
+        server.live_runner._tally.update(runs=0, since=None, states={}, first=True)
 
     def test_the_first_run_is_said_then_once_every_15_minutes(self):
         with (
@@ -186,8 +187,8 @@ class Detector(unittest.TestCase):
             mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="DEBUG") as got:
-                server.after_detection([])
-                server.after_detection([])
+                server.live_runner.after_detection([])
+                server.live_runner.after_detection([])
         infos = [r.getMessage() for r in got.records if r.levelno == logging.INFO]
         self.assertEqual(len(infos), 1, infos)
         self.assertIn("first run: no setup to run", infos[0])
@@ -208,7 +209,7 @@ class Detector(unittest.TestCase):
             mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="INFO") as got:
-                server.after_detection(rows)
+                server.live_runner.after_detection(rows)
         self.assertIn(
             "3 setups on 73 markets: 2 forming, 0 waiting for their entry, 1 in trade",
             got.records[0].getMessage(),
@@ -228,17 +229,21 @@ class Heartbeat(unittest.TestCase):
             ),
         ):
             self.assertEqual(
-                server.heartbeat_line(end + 60000),
+                server.live_runner.heartbeat_line(end + 60000),
                 "history to 21:35 on all 73 markets, detector paused",
             )
-            self.assertIn("(10 min behind)", server.heartbeat_line(end + 600000))
+            self.assertIn(
+                "(10 min behind)", server.live_runner.heartbeat_line(end + 600000)
+            )
         with (
             mock.patch.object(
                 server.market_candles, "history_progress", return_value=None
             ),
             mock.patch.object(server.shared, "DETECTOR", None),
         ):
-            self.assertEqual(server.heartbeat_line(), "no history, detector off")
+            self.assertEqual(
+                server.live_runner.heartbeat_line(), "no history, detector off"
+            )
 
 
 class Alerts(unittest.TestCase):
@@ -295,7 +300,7 @@ class LogFile(unittest.TestCase):
 
 class Tray(unittest.TestCase):
     def test_the_icon_starts_outside_the_server_s_process_tree(self):
-        cmd = server.tray_command(port=1111, python="C:/py/python.exe")
+        cmd = tray.tray_command(port=1111, python="C:/py/python.exe")
         self.assertEqual(
             cmd[:4], ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
         )
@@ -312,7 +317,7 @@ class Tray(unittest.TestCase):
             mock.patch.dict(os.environ, {"NEXUS_TRAY": "0"}),
             mock.patch.object(server.subprocess, "Popen") as popen,
         ):
-            self.assertFalse(server.start_tray())
+            self.assertFalse(tray.start_tray())
         popen.assert_not_called()
 
     @unittest.skipUnless(os.name == "nt", "Windows PowerShell")
@@ -326,7 +331,7 @@ class Tray(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=60,
-            env=dict(os.environ, NEXUS_TRAY_FILE=server.TRAY_SCRIPT),
+            env=dict(os.environ, NEXUS_TRAY_FILE=tray.TRAY_SCRIPT),
         )
         self.assertEqual(r.stdout.strip(), "0", r.stderr)
 

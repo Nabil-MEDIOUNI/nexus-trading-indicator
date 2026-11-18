@@ -1,5 +1,5 @@
 """The trader: "closing a trade should be accurate on time, alerted and updated ... a touch of wick is well enough": the
-trader's open trade ends the moment a wick of the minute still forming touches its stop or target (server.settle_mine), the
+trader's open trade ends the moment a wick of the minute still forming touches its stop or target (server.live_runner.settle_mine), the
 stored minutes stay the record, and the alert says the level, the minute and the account. Run with: npm run test:server"""
 
 import json
@@ -131,7 +131,8 @@ class FastClose(unittest.TestCase):
             trade(id="d", book={"book": True}, live={"state": "forming"}),
         ]
         self.assertEqual(
-            [f["id"] for f in server.mine_open([mine] + others)], [mine["id"]]
+            [f["id"] for f in server.live_runner.mine_open([mine] + others)],
+            [mine["id"]],
         )
 
 

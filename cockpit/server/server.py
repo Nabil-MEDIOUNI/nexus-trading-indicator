@@ -16,6 +16,19 @@ Then open: http://localhost:1111
 --prod serves the minified bundle in cockpit/dist/ (made by npm run build) and turns hot reload off.
 Without dist/ it falls back to the source files.
 
+This file is the entry point: the handler with its route table, and the start. Each area lives in its own module,
+and none of them imports this one:
+  shared.py          the paths, the journal's lock, the detector, the reviewer, the notifier, the map, the port
+  market_candles.py  the candle store and its reads          journal_api.py     the journal and its routes
+  settings_store.py  the settings, the trader's data         chart_drawings.py  the Chart page's drawings
+  price_alerts.py    the price alerts                        tv_bridge.py       the TradingView bridge and its routes
+  static_files.py    the page's files, hot reload            claude_runner.py   one call of Claude
+  trade_picture.py   what Claude is shown of a trade         reviews_api.py     the Reviews page's trades
+  reviews_ask.py     the trader's questions to Claude        reviews_auto.py    Claude's own reviews
+  setup_trades.py    the backtest and forward trades         statistics_api.py  the Statistics page's trades
+  accounts_api.py    the Accounts page, the book             live_runner.py     Live, the detector's runner
+  tray.py            the tray icon
+
 Environment:
   NEXUS_JOURNAL_DIR      where the journal and screenshots live (default cockpit/data, tests use a temp folder)
   NEXUS_TV_MCP_DIR       the TradingView MCP folder (read by tradingview.js)
@@ -36,23 +49,16 @@ import sys
 import threading
 import time
 import urllib.parse
-import zoneinfo
 import datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import candle_store
 import kraken_history
-import history_keeper
 import setup_stats
 import reviews_store
 import backtest_store
 import reviews_files
-import live_detect
 import notify
 import console_log
-import reviews_reviewer
-import market_map
-import trade_watch
 import http_utils
 import shared
 import market_candles
@@ -69,6 +75,7 @@ import setup_trades
 import reviews_auto
 import statistics_api
 import accounts_api
+import live_runner
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -78,455 +85,6 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
-
-
-# ---- the open forward trades ended by the server itself, from the stored minutes
-_settled = {"at": 0}
-_settle_lock = threading.Lock()
-
-
-# the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
-HOLDS = trade_watch.Holds(
-    os.environ.get("NEXUS_HOLDS")
-    or os.path.join(shared.SETUPS_DIR, "found-system.json")
-)  # the browser tests point it at a small file of their own (found-system.json is not in git)
-
-
-def watch_items(items):
-    """Every open live row with Closes today (the backtest's holds, server/trade_watch.py)."""
-    try:
-        odds = trade_watch.close_today(items, HOLDS)
-    except Exception:  # noqa: BLE001 - a column is a read, never a reason the list fails
-        odds = {}
-    return [dict(f, closes=odds[f["id"]]) if f.get("id") in odds else f for f in items]
-
-
-def settle_live():
-    """Ends every open forward trade the stored minutes have ended (backtest_store.settle_live). One at a time."""
-    if not _settle_lock.acquire(blocking=False):
-        return []
-    try:
-        _settled["at"] = time.time()
-        backtest_store.place_exits(
-            shared.REVIEWS_DIR, market_candles.minutes_of
-        )  # every exit on its minute, no time exit
-        got = backtest_store.settle_live(shared.REVIEWS_DIR, market_candles.minutes_of)
-        if got and shared.REVIEWER is not None:
-            shared.REVIEWER.poke()  # a loss may have gone to review
-        return got
-    finally:
-        _settle_lock.release()
-
-
-# the trader: "closing a trade should be accurate on time, alerted and updated in the application and charts and
-# everywhere, and a touch of wick is well enough": the stored minutes come once a minute and the page asks every 30 seconds, so a
-# close showed 1 to 3 minutes late. While the trader's book holds an open trade, its coin's newest minutes, the one still forming
-# included (a wick that touched is a touch), are read from Kraken every 10 seconds and the trade ends at once; the stored minutes
-# stay the record and the check (backtest_store.place_exits puts every exit on its minute).
-FAST_SETTLE_S = 10
-
-
-def mine_open(items):
-    """The trader's book's open trades (in it, entered, not ended)."""
-    return [
-        f
-        for f in items
-        if (f.get("book") or {}).get("book") is True
-        and f.get("entry")
-        and not (f.get("result") or {}).get("exit")
-        and (f.get("live") or {}).get("state") in ("active", "entry")
-    ]
-
-
-def settle_mine():
-    """One fast settle of the trader's open trades; returns the ids ended (the alerts follow at once)."""
-    items, _ = accounts_api.book_now()
-    coins = {f["coin"] for f in mine_open(items)}
-    if not coins or not _settle_lock.acquire(blocking=False):
-        return []
-    try:
-        got = backtest_store.settle_live(
-            shared.REVIEWS_DIR, market_candles.tail_minutes(coins)
-        )
-    finally:
-        _settle_lock.release()
-    if got:
-        if shared.NOTIFIER is not None:
-            shared.NOTIFIER.after_book(*accounts_api.book_now())
-        if shared.REVIEWER is not None:
-            shared.REVIEWER.poke()
-    return got
-
-
-class FastSettle(threading.Thread):
-    def __init__(self, every=FAST_SETTLE_S, log=None):
-        super().__init__(daemon=True, name="fast-settle")
-        self.every, self.log, self._halt = every, log, threading.Event()
-
-    def stop(self):
-        self._halt.set()
-
-    def run(self):
-        while not self._halt.wait(self.every):
-            try:
-                settle_mine()
-            except Exception as e:  # noqa: BLE001 - the next round tries again; the detector's settle stays the backstop
-                if self.log:
-                    self.log("fast settle: %s", e)
-            try:
-                price_alerts.check_alerts()
-            except Exception as e:  # noqa: BLE001 - the next round tries again; an open page checks them too
-                if self.log:
-                    self.log("price alerts: %s", e)
-
-
-def heartbeat_line(now_ms=None):
-    """The hourly sign of life (2026-11-06): how far the history reaches and what the detector does, in one line."""
-    now_ms = now_ms or int(time.time() * 1000)
-    end = market_candles.history_progress()
-    if end is None:
-        hist = "no history"
-    else:
-        late = (now_ms - end) / 60000
-        hist = (
-            f"history to {dt.datetime.fromtimestamp(end / 1000, console_log.BERLIN):%H:%M} on all {len(candle_store.PAIRS)} markets"
-            + (f" ({round(late)} min behind)" if late > 3 else "")
-        )
-    if shared.DETECTOR is None:
-        det = "detector off"
-    elif settings_store.load_settings().get("paused"):
-        det = "detector paused"
-    else:
-        n = setup_trades.setups_count()
-        det = (
-            f"detector running, {n} setup{'s' if n != 1 else ''}"
-            if n
-            else "detector running, no setup yet"
-        )
-    return f"{hist}, {det}"
-
-
-class Heartbeat(threading.Thread):
-    def __init__(self, every=3600.0):
-        super().__init__(daemon=True, name="heartbeat")
-        self.every, self.say, self._halt = (
-            every,
-            console_log.job("server"),
-            threading.Event(),
-        )
-
-    def run(self):
-        while not self._halt.wait(self.every):
-            try:
-                self.say(heartbeat_line(), level=logging.INFO)
-            except Exception as e:  # noqa: BLE001 - a sign of life never stops the server
-                self.say(f"the hourly status could not be read: {e}")
-
-
-def _jsonl(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return [json.loads(x) for x in f if x.strip()]
-    except (OSError, ValueError):
-        return []
-
-
-def day_log(day=None):
-    """The trader: "there's no assurance on what's going on behind the scenes": one Berlin day of the system, each moment
-    at its minute: every check of the detector (said once with its count, each failure apart), every setup that started forming
-    and how it ended, every entry and every exit. Newest first."""
-    berlin = zoneinfo.ZoneInfo("Europe/Berlin")
-    d = dt.date.fromisoformat(day) if day else dt.datetime.now(berlin).date()
-    t0 = int(dt.datetime(d.year, d.month, d.day, tzinfo=berlin).timestamp() * 1000)
-    t1 = t0 + 86400000
-    inside = lambda t: isinstance(t, (int, float)) and t0 <= t < t1  # noqa: E731
-    runs = [
-        r
-        for r in _jsonl(os.path.join(shared.REVIEWS_DIR, "detector-runs.jsonl"))
-        if inside(r.get("at"))
-    ]
-    events = []
-    for r in runs:
-        if not r.get("ok"):
-            events.append(
-                {
-                    "t": r["at"],
-                    "kind": "error",
-                    "text": f"A check failed: {r.get('error') or 'no answer'}",
-                }
-            )
-        elif r.get("added"):
-            events.append(
-                {
-                    "t": r["at"],
-                    "kind": "check",
-                    "text": f"A check found {r['added']} new {'row' if r['added'] == 1 else 'rows'}",
-                }
-            )
-    for m in _jsonl(os.path.join(shared.REVIEWS_DIR, "live-moments.jsonl")):
-        if inside(m.get("t")):
-            events.append(m)
-    # which rows were the trader's own (the book took them), so the log can show them apart
-    try:
-        mine = {
-            k
-            for k, v in accounts_api.book_now()[1]["marks"].items()
-            if (v or {}).get("book") is True
-        }
-    except Exception:  # noqa: BLE001 (the log never fails on the book)
-        mine = set()
-    for f in setup_trades.visible_backtest_trades():
-        if f.get("source") != "live" or not f.get("entry"):
-            continue
-        base = {
-            "id": f["id"],
-            "coin": f.get("coin"),
-            "side": f.get("side"),
-            "tf": f.get("tf"),
-            "kz": f.get("kz"),
-            "family": setup_trades.setup_family(f.get("setup")),
-            "mine": f["id"] in mine,
-        }
-        if inside(f.get("orderAt")):
-            events.append(
-                dict(
-                    base,
-                    t=f["orderAt"],
-                    kind="entry",
-                    text=f"Entered at {f['entry']:g}, stop {f.get('stop'):g}, target {f.get('target'):g}",
-                )
-            )
-        r = f.get("result") or {}
-        if r.get("exit") and inside(r.get("at")):
-            R = r.get("R")
-            events.append(
-                dict(
-                    base,
-                    t=r["at"],
-                    kind="won" if (R or 0) > 0 else "lost",
-                    text=f"{'Won' if (R or 0) > 0 else 'Lost'} {R:+.1f}R at its {r['exit']}"
-                    if isinstance(R, (int, float))
-                    else f"Ended at its {r['exit']}",
-                )
-            )
-    events.sort(key=lambda e: -e["t"])
-    ok = [r for r in runs if r.get("ok")]
-    return {
-        "day": d.isoformat(),
-        "checks": {
-            "n": len(runs),
-            "ok": len(ok),
-            "failed": len(runs) - len(ok),
-            "first": runs[0]["at"] if runs else None,
-            "last": runs[-1]["at"] if runs else None,
-        },
-        "events": events,
-    }
-
-
-_brief = {"at": 0.0, "v": None}
-
-
-def account_brief():
-    """The account in a few numbers for the top bar (the book's state), computed at most every 15 seconds."""
-    if time.time() - _brief["at"] < 15 and _brief["v"] is not None:
-        return _brief["v"]
-    items, bk = accounts_api.book_now()
-    st = bk["state"]
-    # the trader, 2026-10-24: today is the trades that STARTED today, wherever they close (their result at the risk each took)
-    d0 = st["today"].get("dayStart") or 0
-    today_pct = sum(
-        (f.get("result") or {}).get("R") * ((f.get("book") or {}).get("risk") or 0)
-        for f in items
-        if (f.get("book") or {}).get("book") is True
-        and (f.get("orderAt") or 0) >= d0
-        and isinstance((f.get("result") or {}).get("R"), (int, float))
-    )
-    v = {
-        "n": st["account"],
-        "equityPct": st["equityPct"],
-        "targetPct": st["targetPct"],
-        "floorPct": st["floorPct"],
-        "dayLossPct": st["dayLossPct"],
-        "todayPct": round(today_pct, 4),
-        "open": st["open"],
-    }
-    _brief.update(at=time.time(), v=v)
-    return v
-
-
-def live_status():
-    """What the page needs to trust what it shows: the detector's state, and last night's self-check and refresh,
-    so the top bar says when the system found a fault in itself."""
-    out = (
-        {"lastRunAt": None, "catchingUp": False, "detector": False}
-        if shared.DETECTOR is None
-        else dict(shared.DETECTOR.status(), detector=True)
-    )
-    out["paused"] = bool(settings_store.load_settings().get("paused"))
-    try:
-        out["account"] = account_brief()
-    except Exception as e:  # noqa: BLE001 (the status always answers: the chip must never go blank)
-        log.warning("the account summary failed: %s", e)
-        out["account"] = None
-    return out
-
-
-_work_lock = None  # the open lock file: this server does the computer's background work while it lives
-DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the first run, then once every 15 minutes
-_tally = {"runs": 0, "since": None, "states": {}, "first": True}
-
-
-def after_detection(rows):
-    """After each detector run: the alerts, then the log. Each run is a debug line in the file. The terminal hears from
-    the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
-    looked dead, a line every five minutes would be noise)."""
-    if shared.NOTIFIER is not None:
-        shared.NOTIFIER.after_book(*accounts_api.book_now())
-    say, rows = console_log.job("detector"), rows or []
-    states = {}
-    for f in rows:
-        k = (f.get("live") or {}).get("state") or "other"
-        states[k] = states.get(k, 0) + 1
-    say(f"run done: {len(rows)} trades {states}", level=logging.DEBUG)
-    t, now = _tally, time.time()
-    t["since"] = t["since"] or now
-    t["runs"] += 1
-    for k, v in states.items():
-        t["states"][k] = max(t["states"].get(k, 0), v)
-    if not t["first"] and now - t["since"] < DETECT_SUMMARY_S:
-        return
-    n = setup_trades.setups_count()
-    if not n:
-        what = (
-            "no setup to run (cockpit/setups/setups.json is empty), nothing to detect"
-        )
-    else:
-        st = t["states"]
-        what = (
-            f"{n} setup{'s' if n != 1 else ''} on {len(candle_store.PAIRS)} markets: {st.get('forming', 0)} forming, {st.get('entry', 0)} waiting "
-            f"for their entry, {st.get('active', 0)} in trade"
-        )
-    runs = (
-        "first run"
-        if t["first"]
-        else f"{t['runs']} runs in {round((now - t['since']) / 60)} min"
-    )
-    say(f"{runs}: {what}", level=logging.INFO)
-    t.update(runs=0, since=now, states={}, first=False)
-
-
-TRAY_SCRIPT = os.path.join(shared.COCKPIT_DIR, "tools", "tray.ps1")
-
-
-def tray_command(port=None, python=None):
-    """The command that starts the icon beside the Windows clock (tools/tray.ps1). A short lived PowerShell starts it with
-    Start-Process, so the icon is not in the server's process tree: it outlives a restart or a stop and turns red then."""
-    port = int(port or shared.PORT)
-    python = python or sys.executable
-    inner = (
-        f'-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "{TRAY_SCRIPT}" '
-        f'-Port {port} -Python "{python}"'
-    )
-    launch = (
-        "Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '"
-        + inner.replace("'", "''")
-        + "'"
-    )
-    return ["powershell", "-NoProfile", "-NonInteractive", "-Command", launch]
-
-
-def start_tray():
-    """2026-11-06: the server's icon, by the server that does the work. A second icon sees the first one's mutex and ends.
-    Windows only, never for a test or probe server (NEXUS_WARM=0), NEXUS_TRAY=0 turns it off."""
-    if (
-        os.name != "nt"
-        or os.environ.get("NEXUS_TRAY") == "0"
-        or not os.path.isfile(TRAY_SCRIPT)
-    ):
-        return False
-    try:
-        subprocess.Popen(
-            tray_command(),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        return True
-    except OSError as e:
-        log.warning("the tray icon could not start: %s", e)
-        return False
-
-
-def background_work(retry=60.0, started=None):
-    """The work one server does for the whole computer: the candle warmer, the history keeper and the map builder. A
-    second server on the same computer (another port, a test, an assistant's copy) must not do it too: two wrote the same
-    databases ("build-map: database is locked") and shared one Kraken limit ("Too many requests"), seen on 2026-10-05. It
-    reads what the first one writes, and takes the work over if that one stops."""
-    global _work_lock
-    path = kraken_history.default_db() + ".keeper.lock"
-    said = False
-    while True:
-        _work_lock = history_keeper.take_lock(path)
-        if _work_lock is not None:
-            break
-        if not said:
-            log.info(
-                "another Cockpit server on this computer keeps the candles and the market map current: this one reads "
-                "what it writes, and takes over if it stops"
-            )
-            said = True
-        time.sleep(retry)
-    if said:
-        log.info(
-            "the other server stopped: this one keeps the candles and the market map current now"
-        )
-    # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
-    candle_store.Warmer(market_candles.candles()).start()
-    # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
-    if market_candles.candles().local is not None:
-        history_keeper.Keeper(
-            market_candles.candles().local, log=console_log.job("history")
-        ).start()
-    # Keeps the market map current (once it exists: npm run map builds it the first time).
-    if shared.MAP.available():
-        market_map.Refresher(shared.COCKPIT_DIR, log=console_log.job("map")).start()
-    HOLDS.ready()  # the backtest's holds read in the background before Live asks
-    Heartbeat().start()  # one line an hour in the terminal: the history and the detector
-    start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
-    # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.
-    if (
-        market_candles.candles().local is not None
-        and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0"
-    ):
-        shared.NOTIFIER = notify.Notifier(shared.REVIEWS_DIR)
-        shared.DETECTOR = live_detect.Detector(
-            shared.COCKPIT_DIR,
-            shared.REVIEWS_DIR,
-            log=console_log.job("detector"),
-            settle=settle_live,
-            fresh=market_candles.history_fresh,
-            progress=market_candles.history_progress,
-            keep=setup_trades.live_keep,
-            after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
-            paused=lambda: bool(settings_store.load_settings().get("paused")),
-            ready=market_candles.history_ready,
-        )
-        shared.DETECTOR.start()
-        FastSettle(
-            log=console_log.job("settle")
-        ).start()  # the trader's own trade ends the moment a wick touches
-    # every forward loss in review is reviewed by Claude by itself, a few at a time
-    # the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
-    if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
-        shared.REVIEWER = reviews_reviewer.Reviewer(
-            reviews_auto.pending_reviews,
-            reviews_auto.claude_review,
-            workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
-            log=console_log.job("review"),
-        ).start()
-    if started:
-        started()
 
 
 # the page addresses of before: each forwards to the address that carries the page's name
@@ -679,13 +237,13 @@ class AppHandler(
         elif parsed.path == "/api/live/log":  # Today's log
             q = urllib.parse.parse_qs(parsed.query)
             try:
-                self._json(200, day_log((q.get("day") or [None])[0]))
+                self._json(200, live_runner.day_log((q.get("day") or [None])[0]))
             except ValueError:
                 raise HttpError(400, "bad_request", "Send the day as YYYY-MM-DD.")
         elif (
             parsed.path == "/api/live/status"
         ):  # when the detector last ran, whether it is catching up
-            self._json(200, live_status())
+            self._json(200, live_runner.live_status())
         elif (
             parsed.path == "/api/reviews/reviewer"
         ):  # Claude's reviews of the forward losses
@@ -817,9 +375,9 @@ class AppHandler(
             if (
                 live
                 and shared.DETECTOR is not None
-                and time.time() - _settled["at"] > 20
+                and time.time() - live_runner._settled["at"] > 20
             ):
-                settle_live()  # what the page reads is ended where the stored minutes ended it
+                live_runner.settle_live()  # what the page reads is ended where the stored minutes ended it
             q = urllib.parse.parse_qs(parsed.query)
             if (q.get("archived") or [""])[
                 0
@@ -843,7 +401,7 @@ class AppHandler(
                     for f in items
                 ]
             if live:
-                items = watch_items(items)  # Closes today
+                items = live_runner.watch_items(items)  # Closes today
             if (urllib.parse.parse_qs(parsed.query).get("brief") or [""])[0] == "1":
                 # the tables need the position and the result, not the facts (a tenth of the bytes)
                 keep = (
@@ -891,7 +449,7 @@ class AppHandler(
                 200,
                 {
                     "trades": items,
-                    "status": live_status(),
+                    "status": live_runner.live_status(),
                     "book": dict(
                         bk["state"],
                         # the account's path (its closed trades in order) and how many accounts came before it
@@ -1562,7 +1120,7 @@ def main(argv=None):
     warm = os.environ.get("NEXUS_WARM", "1") != "0"
     if warm:
         threading.Thread(
-            target=background_work, daemon=True, name="background-work"
+            target=live_runner.background_work, daemon=True, name="background-work"
         ).start()
     # the rules setups' results under the trader's rule, worked out once (about 9 s for 41): now, not at the first page load
     threading.Thread(

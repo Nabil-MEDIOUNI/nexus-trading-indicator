@@ -9,6 +9,8 @@ import unittest
 import test_server as base  # the shared server setup; only its module is imported so its tests are not run twice
 
 server = base.server
+import candle_store  # noqa: E402
+
 MS5 = 300000
 
 
@@ -102,7 +104,7 @@ class CandleEndpoint(base.ServerCase):
 
         self.db = tempfile.mkdtemp(prefix="nexus-candles-")
         self.old = server.market_candles._candles["store"]
-        server.market_candles._candles["store"] = server.candle_store.CandleStore(
+        server.market_candles._candles["store"] = candle_store.CandleStore(
             os.path.join(self.db, "c.sqlite"),
             fetch=fake,
             clock=lambda: base_t + 3000,

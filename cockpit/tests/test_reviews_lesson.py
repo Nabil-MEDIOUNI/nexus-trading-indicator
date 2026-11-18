@@ -15,8 +15,7 @@ import reviews_replies  # noqa: E402
 reviews_store = base.server.reviews_store
 backtest_store = base.server.backtest_store
 import reviews_ground  # noqa: E402
-
-reviews_reviewer = base.server.reviews_reviewer
+import reviews_reviewer  # noqa: E402
 
 AT = 1791099300000
 SHORT = {

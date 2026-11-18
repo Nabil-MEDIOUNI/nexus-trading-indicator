@@ -288,10 +288,10 @@ class TheScoutIsNeverWritten(unittest.TestCase):
         try:
             server.accounts_api.book_now()
             server.accounts_api.accounts_api()
-            server._brief["at"] = 0
-            server.account_brief()
-            server.day_log()
-            server.watch_items(
+            server.live_runner._brief["at"] = 0
+            server.live_runner.account_brief()
+            server.live_runner.day_log()
+            server.live_runner.watch_items(
                 server.setup_trades.visible_backtest_trades()
             )  # Live's Closes today
             self.assertEqual(digest(), before)
@@ -339,10 +339,10 @@ class PauseAndStartFresh(unittest.TestCase):
         server.settings_store.set_settings({"paused": True})
         try:
             self.assertTrue(server.settings_store.load_settings()["paused"])
-            self.assertTrue(server.live_status()["paused"])
+            self.assertTrue(server.live_runner.live_status()["paused"])
         finally:
             server.settings_store.set_settings({"paused": False})
-        self.assertFalse(server.live_status()["paused"])
+        self.assertFalse(server.live_runner.live_status()["paused"])
 
     def test_start_fresh_backs_up_then_clears_the_forward_test_and_the_reviews(self):
         import json

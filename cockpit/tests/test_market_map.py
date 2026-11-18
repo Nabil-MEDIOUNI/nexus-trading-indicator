@@ -10,6 +10,7 @@ import tempfile
 import test_server as base  # the shared server setup; only its module is imported so its tests are not run twice
 
 server = base.server
+import market_map  # noqa: E402
 
 
 class MapEndpoint(base.ServerCase):
@@ -37,7 +38,7 @@ class MapEndpoint(base.ServerCase):
         db.commit()
         db.close()
         self.old = server.shared.MAP
-        server.shared.MAP = server.market_map.MarketMap(path)
+        server.shared.MAP = market_map.MarketMap(path)
 
     def tearDown(self):
         if server.shared.MAP.db is not None:
@@ -107,8 +108,6 @@ class MapEndpoint(base.ServerCase):
             self.assertEqual(status, 400, q)
 
     def test_no_map_yet_answers_empty_and_says_so(self):
-        server.shared.MAP = server.market_map.MarketMap(
-            os.path.join(self.dir, "none.sqlite")
-        )
+        server.shared.MAP = market_map.MarketMap(os.path.join(self.dir, "none.sqlite"))
         status, body = self.get("coin=BTC&tf=1h&from=0&to=10000")
         self.assertEqual((status, body["available"], body["events"]), (200, False, []))
