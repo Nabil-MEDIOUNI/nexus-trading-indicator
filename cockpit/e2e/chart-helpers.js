@@ -5,8 +5,8 @@ const { openApp } = require("./fixtures");
 // The e2e Kraken only has ALGO candles, so the chart starts on ALGO.
 // Each chart test file runs this before every test: test.beforeEach(chartStart)
 const chartStart = async ({ page }) => {
-  // 2026-11-08: the rail shows its names from 1280px wide. These tests click candles at places measured for the chart's room
-  // beside the icon rail, so the rail is folded to its icons, as the trader can fold it
+  // These tests click candles at places measured for the chart's room beside the icon rail. Since 2026-11-18 that is the
+  // rail's default: set here as well, so a test stays right whatever the default becomes
   await page.addInitScript(() => { try { localStorage.setItem("nexusRail", "mini"); } catch (e) { /* storage blocked */ } });
   await page.addInitScript(() => { try { if (!localStorage.getItem("nexusChartView")) localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "15m" })); } catch (e) { /* storage blocked */ } });
 };

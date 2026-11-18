@@ -78,7 +78,7 @@ percent of the balance that day started with. Live starts paused.
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView bridge (`tradingview.js`, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
-| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay), `page`, `journal`, `app`, `alerts`, `panel`, `speed`, `dev-reload`. Helpers are in `fixtures.js` and the `*-helpers.js` files. Each test has its own server on a free port with a temporary journal. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
+| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay, speed, edge cases, stress), `page`, `journal`, `app`, `alerts`, `panel`, `speed`, `dev-reload`. Helpers are in `fixtures.js`, the `*-helpers.js` files and `fake-coins.js` (made up coins that break indicators, for the chart's edge case and stress files). Each test has its own server on a free port with a temporary journal. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 
@@ -119,6 +119,14 @@ percent of the balance that day started with. Live starts paused.
   the Reviews list's answer (`reviews_api.reviews_trades_answer`) and the backtest trades are kept this way.
 - Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`
   and `html.top-wait`). `page.spec.js` fails on a layout shift of 0.001 or more.
+- The rail has two states from 768px wide: its icons only (`html.rail-icons`, the default) or open with the names. Only the
+  fold button switches it, remembered as `nexusRail` (`"full"` open, anything else the icons). `index.html` sets it before
+  the first paint. No page and no width may fold or open it (`desk-shell.spec.js`).
+- The Nexus table says whose it is: `#cvTable` carries `data-for` (coin, the chart's timeframe, the moment or `live`) and
+  `aria-busy` while its rows come, and the chart keeps `state.full` once its drawings use every higher timeframe. The speed
+  tests wait on them (`chart-speed.spec.js`, `chart-stress.spec.js`). `CandleClient` keeps an answer 5 s and lets go of
+  older ones at the next request. A replay asks windows of the past wider so its steps share them
+  (`tests/candle-client.test.js`).
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
 - Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
 - Long jobs (history downloads, stress runs) run detached and write their log to a file.
