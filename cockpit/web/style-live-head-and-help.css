@@ -1,3 +1,6 @@
+/* Stylesheet 6 of 7 (style.css names them all): the account in the top bar, Live's head, the rail, Help and the layouts of a phone and a tablet.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* ---- The top bar: the account beside the killzone, Pause beside Live ---- */
 .dot.off { background: var(--ink3); }
 .top-acct { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }

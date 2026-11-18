@@ -1,3 +1,6 @@
+/* Stylesheet 2 of 7 (style.css names them all): the trade tables and their menus, the chart's tools, coin picker, legend and replay bar, the trade panel and the settings dialogs.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* ===== The trade tables: every column as wide as its content, nothing is ever cut off ------------------------------ */
 table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .trades th, .trades td { padding: 0 8px; white-space: nowrap; vertical-align: middle; }

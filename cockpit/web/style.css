@@ -1,3 +1,8 @@
+/* Stylesheet 1 of 7: the colours, the fonts, the shared controls (.btn, .pill, .tabs, the global input and select), the top
+   bar, the tables, the trade panel, the dialogs and the first screen sizes. index.html links the seven in this order and
+   the build joins them into one: style.css, style-tables-and-chart.css, style-reviews.css, style-settings-and-shell.css,
+   style-live.css, style-live-head-and-help.css, style-screens.css. The rules were written in passes and a later rule
+   overrides an earlier one, so the order is never changed and a new rule goes after the ones it must win over. */
 /* Nexus Scanner. Light only. One accent (deep blue). Green and red appear only as text.
    Type: Geist for text, Geist Mono for prices and numbers. Spacing: a 4px scale (4, 8, 12, 16, 24, 32, 48).
    Layout: flat tables on the page, cards only for the three killzones, the trade detail in a frosted side panel. */

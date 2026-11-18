@@ -1,3 +1,6 @@
+/* Stylesheet 4 of 7 (style.css names them all): Settings, the watchlist, Statistics, the top bar and the rail, price alerts, the talk's messages, How it works and the skeletons.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* Settings: a list of its parts on the left, the part on the right; text no wider than it reads well */
 .settings-page { padding: 24px 0 48px; }
 .set-wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; max-width: 980px; margin: 0 auto; }

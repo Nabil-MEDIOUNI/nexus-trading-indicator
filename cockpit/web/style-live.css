@@ -1,3 +1,6 @@
+/* Stylesheet 5 of 7 (style.css names them all): Live: its card, its rows and its footer, the date menu, Statistics in its compact form, the settings pages and today's log.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* Live is one card the height of the window: the killzone cards and the bar stay at the top, the table scrolls inside it,
    its header row sticks, and each family's row sticks under the header until the next family pushes it on */
 #liveTab:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--topbar-h, 49px) - 24px); min-height: 420px; }

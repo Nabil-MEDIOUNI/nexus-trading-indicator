@@ -1,3 +1,6 @@
+/* Stylesheet 7 of 7 (style.css names them all): the empty lists, the tiles of Statistics and Accounts, Improve, every dialog and the Journal on each screen size.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* Forward, Live and Backtest with no trade: why the list is empty and what fills it, in the middle of the frame. From 1280 the
    list and the trade's place sit side by side: the list keeps the title, the trade's place says the rest */
 .review-items > .review-empty:has(> .review-empty-state), .review-empty-big { padding: 0; }

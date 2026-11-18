@@ -1,3 +1,6 @@
+/* Stylesheet 3 of 7 (style.css names them all): Reviews: the list, the trade's page, the story, the talk's window, the verdict and the versions.
+   The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
+   page's rules are found in more than one of them. */
 /* Reviews (reviews-view.js): the list, the trade and its review, the chart it borrows. It fills the
    window below the header by layout, from the first frame (no height measured by script, so nothing shifts) */
 html.review-on body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
