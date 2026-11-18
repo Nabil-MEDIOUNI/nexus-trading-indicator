@@ -100,3 +100,26 @@ test("a coin switch while the last coin's candles are still coming: the slow ans
   }
   expect(errors, errors.join("\n")).toEqual([]);
 });
+
+test("older candles asked while another coin's candles are coming join only that coin's candles, in order", async ({ page }) => {
+  // the stress run on the real history: DOGE's weekly chart got ETH's older weekly candles in front of its own, out of order, and
+  // Lightweight Charts threw "Value is null" on every frame. The older candles were asked while the chart still showed the coin
+  // before, and added to the new coin's candles when they came.
+  const errors = errorsOf(page);
+  await fakeCoins(page);
+  await page.goto(`/chart?asof=${ASOF}`);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.full);
+  await show(page, "ZRO", "1w");
+  // PEPE's weekly candles in 600 ms, its older ones (asked up to a candle's open minus 1 ms) in 1200 ms
+  await page.route(/\/api\/candles\?.*coin=PEPE/, async (route) => { const to = Number(new URL(route.request().url()).searchParams.get("to")); await new Promise((r) => setTimeout(r, to % 60000 ? 1200 : 600)); return route.fallback(); });
+  await page.evaluate(() => {
+    const el = document.querySelector("#cvCoin"); el.value = "PEPE"; el.dispatchEvent(new Event("change"));
+    ChartView.chart.chart.timeScale().setVisibleLogicalRange({ from: -100, to: 20 }); // the trader drags ZRO's chart to the left meanwhile
+  });
+  await show(page, "PEPE", "1w");
+  await page.waitForTimeout(1500); // the older candles' answer is in
+  const bars = await page.evaluate(() => ChartView.chart.bars.map((b) => [b.time, b.close]));
+  expect(bars.every((b, i) => i === 0 || b[0] > bars[i - 1][0]), "the candles in order").toBe(true);
+  expect(bars.every((b) => b[1] < 1), "PEPE's candles only").toBe(true);
+  expect(errors, errors.join("\n")).toEqual([]);
+});

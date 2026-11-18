@@ -417,6 +417,7 @@
         if (!(o.around && !live)) placeView(keep && !keep.live && bars.length && keep.time >= bars[0].time ? keep : keep ? { live: true, width: keep.width } : null, bars, 0);
         setBars(bars, false);
         state.onChart = { coin, tf }; // whose candles are on the chart now: the legend names these, not the ones still loading
+        state.barsSeq = seq; // the load whose candles these are (loadOlder adds only to them)
         if (o.around && !live) self.scrollToTime(o.around);
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
@@ -476,12 +477,14 @@
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => shot.remove())));
     }
     async function loadOlder() {
-      if (state.loadingOlder || state.done || !state.bars.length) return;
+      // 2026-11-18: only to the candles of the load in progress. While a load swaps the candles, the ones on the chart are the
+      // coin's before (the stress run: DOGE's weekly candles got ETH's older ones in front, out of order)
+      if (state.loadingOlder || state.done || !state.bars.length || state.barsSeq !== state.seq) return;
       state.loadingOlder = true;
       const seq = state.seq, ms = TF_MS[state.tf], first = state.bars[0].time;
       try {
         const { bars } = await fetchCandles(state.coin, state.tf, first - Math.min(PAGE, 4900) * ms, first - 1, false);
-        if (seq !== state.seq) return;
+        if (seq !== state.seq || state.barsSeq !== seq || !state.bars.length || state.bars[0].time !== first) return; // another load, or other candles meanwhile
         // the start of the coin's history: like TradingView, the chart stops at its oldest candle instead of scrolling into nothing
         if (!bars.length) { state.done = true; chart.timeScale().applyOptions({ fixLeftEdge: true }); return; }
         const older = bars.filter((b) => b.time < first);
