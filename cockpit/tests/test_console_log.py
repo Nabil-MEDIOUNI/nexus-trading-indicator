@@ -183,7 +183,7 @@ class Detector(unittest.TestCase):
     def test_the_first_run_is_said_then_once_every_15_minutes(self):
         with (
             mock.patch.object(server, "setups_count", return_value=0),
-            mock.patch.object(server, "NOTIFIER", None),
+            mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="DEBUG") as got:
                 server.after_detection([])
@@ -205,7 +205,7 @@ class Detector(unittest.TestCase):
         ]
         with (
             mock.patch.object(server, "setups_count", return_value=3),
-            mock.patch.object(server, "NOTIFIER", None),
+            mock.patch.object(server.shared, "NOTIFIER", None),
         ):
             with self.assertLogs("nexus.detector", level="INFO") as got:
                 server.after_detection(rows)
@@ -220,7 +220,7 @@ class Heartbeat(unittest.TestCase):
         end = int(datetime(2026, 11, 6, 20, 35, tzinfo=timezone.utc).timestamp() * 1000)
         with (
             mock.patch.object(server, "history_progress", return_value=end),
-            mock.patch.object(server, "DETECTOR", object()),
+            mock.patch.object(server.shared, "DETECTOR", object()),
             mock.patch.object(server, "load_settings", return_value={"paused": True}),
         ):
             self.assertEqual(
@@ -230,7 +230,7 @@ class Heartbeat(unittest.TestCase):
             self.assertIn("(10 min behind)", server.heartbeat_line(end + 600000))
         with (
             mock.patch.object(server, "history_progress", return_value=None),
-            mock.patch.object(server, "DETECTOR", None),
+            mock.patch.object(server.shared, "DETECTOR", None),
         ):
             self.assertEqual(server.heartbeat_line(), "no history, detector off")
 

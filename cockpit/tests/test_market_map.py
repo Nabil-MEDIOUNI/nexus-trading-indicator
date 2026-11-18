@@ -36,13 +36,13 @@ class MapEndpoint(base.ServerCase):
         db.execute("INSERT INTO built VALUES ('BTC','1h','v1',3000)")
         db.commit()
         db.close()
-        self.old = server.MAP
-        server.MAP = server.market_map.MarketMap(path)
+        self.old = server.shared.MAP
+        server.shared.MAP = server.market_map.MarketMap(path)
 
     def tearDown(self):
-        if server.MAP.db is not None:
-            server.MAP.db.close()
-        server.MAP = self.old
+        if server.shared.MAP.db is not None:
+            server.shared.MAP.db.close()
+        server.shared.MAP = self.old
         shutil.rmtree(self.dir, ignore_errors=True)
         super().tearDown()
 
@@ -71,7 +71,7 @@ class MapEndpoint(base.ServerCase):
 
     def test_fvgs_are_answered_only_when_asked_for(self):
         # the map holds every FVG; the Review asks for them, the default answer stays as it was
-        db = sqlite3.connect(server.MAP.path)
+        db = sqlite3.connect(server.shared.MAP.path)
         db.execute(
             "INSERT INTO events VALUES ('BTC','1h','fvg|1h|2000|-1','fvg','fvg',2000,4000,?)",
             (json.dumps({"dir": -1, "lo": 9, "hi": 10}),),
@@ -86,7 +86,7 @@ class MapEndpoint(base.ServerCase):
 
     def test_a_map_whose_layer_column_has_another_name_still_answers(self):
         # a map built before the builder named the column "layer" keeps its old name until the builder next opens it
-        db = sqlite3.connect(server.MAP.path)
+        db = sqlite3.connect(server.shared.MAP.path)
         db.execute("ALTER TABLE events RENAME COLUMN layer TO old_name")
         db.commit()
         db.close()
@@ -107,6 +107,8 @@ class MapEndpoint(base.ServerCase):
             self.assertEqual(status, 400, q)
 
     def test_no_map_yet_answers_empty_and_says_so(self):
-        server.MAP = server.market_map.MarketMap(os.path.join(self.dir, "none.sqlite"))
+        server.shared.MAP = server.market_map.MarketMap(
+            os.path.join(self.dir, "none.sqlite")
+        )
         status, body = self.get("coin=BTC&tf=1h&from=0&to=10000")
         self.assertEqual((status, body["available"], body["events"]), (200, False, []))

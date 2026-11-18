@@ -187,22 +187,27 @@ class TheDataMove(unittest.TestCase):
 class TheServerMovesItAtItsStart(unittest.TestCase):
     def test_the_server_reads_the_folder_the_move_gives_and_says_it_in_its_log(self):
         tmp = tempfile.mkdtemp(prefix="nexus-move-test-")
-        was = (server.JOURNAL_DIR, server.REVIEWS_DIR, server.EYES_DIR)
+        was = (
+            server.shared.JOURNAL_DIR,
+            server.shared.REVIEWS_DIR,
+            server.shared.EYES_DIR,
+        )
         try:
             os.makedirs(os.path.join(tmp, "lab"))
             with open(
                 os.path.join(tmp, "lab", "trades.json"), "w", encoding="utf-8"
             ) as f:
                 json.dump([TRADE], f)
-            server.JOURNAL_DIR = tmp
-            server.REVIEWS_DIR = os.path.join(tmp, "reviews")
-            server.EYES_DIR = os.path.join(tmp, "reviews", "eyes")
+            server.shared.JOURNAL_DIR = tmp
+            server.shared.REVIEWS_DIR = os.path.join(tmp, "reviews")
+            server.shared.EYES_DIR = os.path.join(tmp, "reviews", "eyes")
             with self.assertLogs("nexus", level="INFO") as logs:
                 server.move_old_data()
             self.assertTrue(any("moved once" in line for line in logs.output))
-            self.assertEqual(server.REVIEWS_DIR, os.path.join(tmp, "reviews"))
+            self.assertEqual(server.shared.REVIEWS_DIR, os.path.join(tmp, "reviews"))
             self.assertEqual(
-                [t["id"] for t in reviews_store.load(server.REVIEWS_DIR)], [TRADE["id"]]
+                [t["id"] for t in reviews_store.load(server.shared.REVIEWS_DIR)],
+                [TRADE["id"]],
             )
             # a folder that cannot be moved: the server reads it where it is
             os.rename(os.path.join(tmp, "reviews"), os.path.join(tmp, "lab"))
@@ -214,10 +219,14 @@ class TheServerMovesItAtItsStart(unittest.TestCase):
                 self.assertLogs("nexus", level="WARNING"),
             ):
                 server.move_old_data()
-            self.assertEqual(server.REVIEWS_DIR, os.path.join(tmp, "lab"))
-            self.assertEqual(server.EYES_DIR, os.path.join(tmp, "lab", "eyes"))
+            self.assertEqual(server.shared.REVIEWS_DIR, os.path.join(tmp, "lab"))
+            self.assertEqual(server.shared.EYES_DIR, os.path.join(tmp, "lab", "eyes"))
         finally:
-            server.JOURNAL_DIR, server.REVIEWS_DIR, server.EYES_DIR = was
+            (
+                server.shared.JOURNAL_DIR,
+                server.shared.REVIEWS_DIR,
+                server.shared.EYES_DIR,
+            ) = was
             reviews_files._file_now.clear()
             shutil.rmtree(tmp, ignore_errors=True)
 

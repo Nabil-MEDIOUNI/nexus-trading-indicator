@@ -43,7 +43,7 @@ class PerformanceTests(base.ServerCase):
         self.assertEqual(res.getheader("Content-Encoding"), "gzip")
         self.assertEqual(res.getheader("Vary"), "Accept-Encoding")
         self.assertEqual(res.getheader("Content-Type"), "text/css; charset=utf-8")
-        with open(os.path.join(server.WEB_DIR, "style.css"), "rb") as f:
+        with open(os.path.join(server.shared.WEB_DIR, "style.css"), "rb") as f:
             self.assertEqual(gzip.decompress(body), f.read())
 
     def test_the_lists_backtest_rows_come_lean_and_whole_one_by_one_and_large_answers_compressed(
@@ -51,8 +51,8 @@ class PerformanceTests(base.ServerCase):
     ):
         # the lists' load was 21 MB, nine tenths the backtest's facts and study text: a backtest row comes without them,
         # its whole record by /api/backtest/trades/one, a large answer gzipped when the browser takes it
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        path = os.path.join(server.shared.REVIEWS_DIR, "backtest-trades.json")
         facts = [{"t": 1, "text": "x" * 200}] * 8
         rows = [
             {
@@ -147,7 +147,7 @@ class PerformanceTests(base.ServerCase):
         api = self.raw()
         res, _ = api.get("/main.js")
         self.assertEqual(res.getheader("Cache-Control"), "no-cache")
-        fonts = os.path.join(server.WEB_DIR, "fonts")
+        fonts = os.path.join(server.shared.WEB_DIR, "fonts")
         font = next(f for f in os.listdir(fonts) if f.endswith(".woff2"))
         res2, _ = api.get("/fonts/" + font)
         self.assertEqual(

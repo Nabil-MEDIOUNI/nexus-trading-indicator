@@ -18,8 +18,8 @@ HttpError = server.HttpError
 
 class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
     def setUp(self):
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        self.path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        self.path = os.path.join(server.shared.REVIEWS_DIR, "backtest-trades.json")
         rows = [
             {"id": f"live|BTC|a|{i}|1", "source": "live", "orderAt": i, "coin": "BTC"}
             for i in range(50)
@@ -44,18 +44,21 @@ class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
             "_read_json",
             lambda p, d: None if p == self.path else real(p, d),
         ):
-            self.assertEqual(backtest_store.backtest_trades(server.REVIEWS_DIR), [])
+            self.assertEqual(
+                backtest_store.backtest_trades(server.shared.REVIEWS_DIR), []
+            )
             with self.assertRaises(reviews_files.StoreUnavailable):
                 backtest_store._write_backtest_trades(
-                    server.REVIEWS_DIR, [{"id": "only-the-run"}]
+                    server.shared.REVIEWS_DIR, [{"id": "only-the-run"}]
                 )
         with open(self.path, encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)), 50, "the forward record is whole")
         self.assertEqual(
-            len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 50
+            len(backtest_store.backtest_trades(server.shared.REVIEWS_DIR)), 50
         )  # read again: writes are allowed again
         backtest_store._write_backtest_trades(
-            server.REVIEWS_DIR, backtest_store.backtest_trades(server.REVIEWS_DIR)
+            server.shared.REVIEWS_DIR,
+            backtest_store.backtest_trades(server.shared.REVIEWS_DIR),
         )
 
     def test_unreadable_settings_are_never_replaced_by_the_defaults(self):
@@ -109,7 +112,7 @@ class OnlyRealImages(unittest.TestCase):
         with self.assertRaises(HttpError):
             h._save_screenshot("t1", "entry", html)
         for name in ("t1-entry.png", "t1-exit.jpg"):
-            os.remove(os.path.join(server.SCREENSHOT_DIR, name))
+            os.remove(os.path.join(server.shared.SCREENSHOT_DIR, name))
 
 
 if __name__ == "__main__":

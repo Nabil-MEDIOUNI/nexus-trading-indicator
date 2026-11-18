@@ -45,13 +45,13 @@ MINE = {
 class Trades(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in ("trades.json", "trades-log.jsonl", "labels.json"):
-            p = os.path.join(server.REVIEWS_DIR, f)
+            p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         with open(
-            os.path.join(server.REVIEWS_DIR, "review-sample.json"),
+            os.path.join(server.shared.REVIEWS_DIR, "review-sample.json"),
             "w",
             encoding="utf-8",
         ) as f:
@@ -67,13 +67,16 @@ class Trades(base.ServerCase):
 
     def log(self):
         with open(
-            os.path.join(server.REVIEWS_DIR, "trades-log.jsonl"), encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "trades-log.jsonl"),
+            encoding="utf-8",
         ) as f:
             return [json.loads(x) for x in f if x.strip()]
 
     def test_the_review_sample_and_the_labels_move_in_once(self):
         with open(
-            os.path.join(server.REVIEWS_DIR, "labels.json"), "w", encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "labels.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump(
                 {
@@ -198,7 +201,7 @@ class Trades(base.ServerCase):
         self.assertEqual(got["side"], -1)
         # a locked position stays; so does a rules setup's
         reviews_store.set_result(
-            server.REVIEWS_DIR, t["id"], True, None
+            server.shared.REVIEWS_DIR, t["id"], True, None
         )  # locked (without asking the candles for its result)
         self.assertEqual(upd(positionOff=True)[0], 400)
         self.assertEqual(
@@ -378,17 +381,17 @@ print("DONE: I have what the script needs." if "that is all" in prompt else "not
 class Conversation(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
             "review-sample.json",
             "common-ground.json",
         ):
-            p = os.path.join(server.REVIEWS_DIR, f)
+            p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
+        fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.CLAUDE_CMD = fake
@@ -574,7 +577,7 @@ class Conversation(base.ServerCase):
         # a sentence kept before the script existed is a step that must hold
         import reviews_ground
 
-        old = reviews_ground.ground(server.REVIEWS_DIR) + [
+        old = reviews_ground.ground(server.shared.REVIEWS_DIR) + [
             {
                 "id": "g-old",
                 "text": "An old rule",
@@ -583,7 +586,7 @@ class Conversation(base.ServerCase):
                 "at": 1,
             }
         ]
-        reviews_ground._ground_write(server.REVIEWS_DIR, old)
+        reviews_ground._ground_write(server.shared.REVIEWS_DIR, old)
         got = self.api.call("GET", "/api/reviews/ground")[1]["ground"][-1]
         self.assertEqual((got["kind"], got["must"]), ("step", True))
 
@@ -869,7 +872,7 @@ class Conversation(base.ServerCase):
             row("10:45", "exit", "Target hit, +1.5R"),
         ]
         reviews_store.set_result(
-            server.REVIEWS_DIR,
+            server.shared.REVIEWS_DIR,
             self.trade["id"],
             True,
             {"exit": "target", "R": 1.5, "at": line[2]["t"], "mins": 70},
@@ -949,7 +952,7 @@ class Import(base.ServerCase):
     ):
         import reviews_store
 
-        d = server.REVIEWS_DIR
+        d = server.shared.REVIEWS_DIR
         for f in ("trades.json", "trades-log.jsonl"):
             p = os.path.join(d, f)
             if os.path.exists(p):
@@ -1378,14 +1381,14 @@ class MarketAround(unittest.TestCase):
             def state(self, coin, at=None):
                 return {"rows": [{"tf": "1d", "swing": 1}], "at": at}
 
-        real = server.MAP
-        server.MAP = Map()
+        real = server.shared.MAP
+        server.shared.MAP = Map()
         try:
             got = server.market_around(
                 {"coin": "SOL", "tf": "5m"}, 10**12, 10**12 + 3600000
             )
         finally:
-            server.MAP = real
+            server.shared.MAP = real
         tfs = {c[0] for c in calls}
         self.assertEqual(tfs, {"5m", "15m", "1h", "4h", "1d", "1w"})
         self.assertTrue(all("fvg" in c[4] and "period" in c[4] for c in calls))
@@ -1932,12 +1935,14 @@ class Version(base.ServerCase):
         self.assertEqual(status, 200, v)
         self.assertFalse(v["stale"])
         self.assertGreater(v["changed"], 0)
-        was = server.STARTED
+        was = server.shared.STARTED
         try:
-            server.STARTED = 1.0  # started long before the files were last changed
+            server.shared.STARTED = (
+                1.0  # started long before the files were last changed
+            )
             self.assertTrue(self.api.call("GET", "/api/version")[1]["stale"])
         finally:
-            server.STARTED = was
+            server.shared.STARTED = was
 
 
 class Saving(unittest.TestCase):
@@ -1986,7 +1991,7 @@ class GoFirst(base.ServerCase):
         # lock in the position")
         import reviews_store
 
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         t = self.api.call("POST", "/api/reviews/trades", dict(MINE))[1]["trade"]
         self.assertIs(t["ready"], False)
         self.assertIsNone(t["entryChart"])  # no snapshot before Go
@@ -2018,9 +2023,9 @@ class GoFirst(base.ServerCase):
         self.assertIs(t["ready"], True)
         self.assertEqual(t["entryChart"]["moment"], "2026-10-08T07:30Z")
         reviews_store.set_result(
-            server.REVIEWS_DIR, t["id"], True, None
+            server.shared.REVIEWS_DIR, t["id"], True, None
         )  # locked (the candles' result is not asked for here)
-        self.assertTrue(reviews_store.get(server.REVIEWS_DIR, t["id"])["locked"])
+        self.assertTrue(reviews_store.get(server.shared.REVIEWS_DIR, t["id"])["locked"])
 
 
 class Redo(base.ServerCase):
@@ -2028,7 +2033,7 @@ class Redo(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
@@ -2036,10 +2041,10 @@ class Redo(base.ServerCase):
             "common-ground.json",
             "system-notes.json",
         ):
-            p = os.path.join(server.REVIEWS_DIR, f)
+            p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
-        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
+        fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(FAKE)
         server.CLAUDE_CMD = fake
@@ -2099,7 +2104,8 @@ class Redo(base.ServerCase):
             (t["grade"], t["name"], t.get("story") or []), (None, "", [])
         )  # nothing of the trader's is touched
         with open(
-            os.path.join(server.REVIEWS_DIR, "system-notes.json"), encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "system-notes.json"),
+            encoding="utf-8",
         ) as f:
             notes = json.load(f)
         self.assertEqual(
@@ -2311,9 +2317,9 @@ class NoFees(unittest.TestCase):
 class LockPurgeNames(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in ("trades.json", "trades-log.jsonl", "review-sample.json"):
-            p = os.path.join(server.REVIEWS_DIR, f)
+            p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         self.played = {"exit": "target", "R": 3.0, "at": 9, "mins": 30}
@@ -2373,7 +2379,7 @@ class LockPurgeNames(base.ServerCase):
         import reviews_store
 
         with open(
-            os.path.join(server.REVIEWS_DIR, "review-sample.json"),
+            os.path.join(server.shared.REVIEWS_DIR, "review-sample.json"),
             "w",
             encoding="utf-8",
         ) as f:
@@ -2385,7 +2391,7 @@ class LockPurgeNames(base.ServerCase):
                 },
                 f,
             )
-        os.remove(os.path.join(server.REVIEWS_DIR, "trades.json"))
+        os.remove(os.path.join(server.shared.REVIEWS_DIR, "trades.json"))
         played = []
         server.play_position = lambda coin, p, market=False: (
             played.append((coin, market))
@@ -2406,7 +2412,9 @@ class LockPurgeNames(base.ServerCase):
             self.assertEqual(played, [("SOL", True)])  # at market, as the rules enter
             self.api.call("GET", "/api/reviews/trades")
             self.assertEqual(len(played), 1)  # once
-            self.assertIsNone(reviews_store.load(server.REVIEWS_DIR)[0].get("locked"))
+            self.assertIsNone(
+                reviews_store.load(server.shared.REVIEWS_DIR)[0].get("locked")
+            )
         finally:
             server.has_history = real
 
@@ -2426,13 +2434,14 @@ class LockPurgeNames(base.ServerCase):
             [t["id"] for t in self.api.call("GET", "/api/reviews/trades")[1]["trades"]],
         )
         with open(
-            os.path.join(server.REVIEWS_DIR, "trades-log.jsonl"), encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "trades-log.jsonl"),
+            encoding="utf-8",
         ) as f:
             last = json.loads(f.read().strip().splitlines()[-1])
         self.assertEqual((last["what"], last["trade"]["id"]), ("deleted for good", tid))
 
     def test_claude_suggests_three_names(self):
-        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
+        fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(
                 "import sys\nsys.stdin.read()\nprint('1. London Asia sweep')\nprint('2. NY AM retrace')\nprint('121.27 swept')\nprint('4. extra')\n"
@@ -2483,18 +2492,20 @@ class Leads(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in (
             "trades.json",
             "trades-log.jsonl",
             "review-sample.json",
             "common-ground.json",
         ):
-            p = os.path.join(server.REVIEWS_DIR, f)
+            p = os.path.join(server.shared.REVIEWS_DIR, f)
             if os.path.exists(p):
                 os.remove(p)
         with open(
-            os.path.join(server.REVIEWS_DIR, "system-notes.json"), "w", encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "system-notes.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump(
                 [
@@ -2517,7 +2528,7 @@ class Leads(base.ServerCase):
                 ],
                 f,
             )
-        fake = os.path.join(server.REVIEWS_DIR, "fake_claude.py")
+        fake = os.path.join(server.shared.REVIEWS_DIR, "fake_claude.py")
         with open(fake, "w", encoding="utf-8") as f:
             f.write(LEADS_FAKE)
         server.CLAUDE_CMD = fake
@@ -2538,7 +2549,8 @@ class Leads(base.ServerCase):
 
     def notes(self):
         with open(
-            os.path.join(server.REVIEWS_DIR, "system-notes.json"), encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "system-notes.json"),
+            encoding="utf-8",
         ) as f:
             return json.load(f)
 
@@ -2554,7 +2566,7 @@ class Leads(base.ServerCase):
         import reviews_flags
 
         self.assertEqual(
-            [n["text"] for n in reviews_flags.system_notes(server.REVIEWS_DIR)],
+            [n["text"] for n in reviews_flags.system_notes(server.shared.REVIEWS_DIR)],
             ["The line reads only wicks beyond the level"],
         )
 

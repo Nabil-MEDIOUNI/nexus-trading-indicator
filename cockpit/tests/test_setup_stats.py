@@ -232,7 +232,7 @@ class Cache(base.ServerCase):
         # the parsed trades are kept until the file changes; a caller's list is its own
         import backtest_store
 
-        reviews_dir = base.server.REVIEWS_DIR
+        reviews_dir = base.server.shared.REVIEWS_DIR
         row = {
             "id": "found|ALGO|1|1",
             "coin": "ALGO",

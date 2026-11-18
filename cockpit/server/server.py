@@ -31,7 +31,6 @@ import datetime
 import gzip
 import json
 import logging
-import math
 import os
 import queue
 import re
@@ -71,6 +70,7 @@ import reviews_reviewer
 import market_map
 import trade_watch
 import http_utils
+import shared
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -80,37 +80,18 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
-STARTED = time.time()
 KRAKEN = http_utils.KrakenProxy()
-JOURNAL_LOCK = threading.RLock()  # one journal write at a time
-SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
-COCKPIT_DIR = os.path.dirname(SERVER_DIR)
-WEB_DIR = os.path.join(COCKPIT_DIR, "web")
-ENGINE_DIR = os.path.join(COCKPIT_DIR, "engine")
-DIST_DIR = os.path.join(COCKPIT_DIR, "dist")
-# The setups the detector runs and the files beside them (their trades, their records, the scripts that change a
-# setup). The clean start holds {"setups": []} only: every page and API says so in a sentence, never an error.
-SETUPS_DIR = os.path.join(COCKPIT_DIR, "setups")
-JOURNAL_DIR = os.path.abspath(
-    os.environ.get("NEXUS_JOURNAL_DIR") or os.path.join(COCKPIT_DIR, "data")
-)
-SCREENSHOT_DIR = os.path.join(JOURNAL_DIR, "screenshots")
-JOURNAL_FILE = os.path.join(JOURNAL_DIR, "journal.json")
-TV_DRAWINGS_FILE = os.path.join(JOURNAL_DIR, "tv-drawings.json")
-MAP = market_map.MarketMap()  # read only; tools/build-map.js writes it
+TV_DRAWINGS_FILE = os.path.join(shared.JOURNAL_DIR, "tv-drawings.json")
 TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
-    COCKPIT_DIR, "tools", "tradingview.js"
+    shared.COCKPIT_DIR, "tools", "tradingview.js"
 )
+
 
 # Hot reload: the browser listens on /api/dev/reload and is told when a page or engine file changes.
 # Set NEXUS_DEV_RELOAD=0 to turn it off (the test servers do). WATCH_DIRS can be changed by tests.
-WATCH_DIRS = [WEB_DIR, ENGINE_DIR]
+WATCH_DIRS = [shared.WEB_DIR, shared.ENGINE_DIR]
 WATCH_EXT = (".html", ".css", ".js")
 WATCH_SKIP = {"fonts", "node_modules"}
-
-
-def prod_enabled():
-    return os.environ.get("NEXUS_PROD") == "1"
 
 
 # Every closed Kraken candle is kept in cockpit/data/candles.sqlite (see candle_store.py), so a trade's chart never depends on
@@ -142,12 +123,12 @@ def candles():
             ):
                 local = kraken_history.History()
             _candles["store"] = candle_store.CandleStore(
-                os.path.join(JOURNAL_DIR, "candles.sqlite"), local=local
+                os.path.join(shared.JOURNAL_DIR, "candles.sqlite"), local=local
             )
         return _candles["store"]
 
 
-DRAWINGS_DIR = os.path.join(JOURNAL_DIR, "drawings")
+DRAWINGS_DIR = os.path.join(shared.JOURNAL_DIR, "drawings")
 MAX_DRAWINGS = 2000
 DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short", "measure"}
 
@@ -160,7 +141,7 @@ def _drawings_file(coin):
 
 def load_drawings(coin):
     """The trader's own drawings on one coin (they belong to the coin, not the timeframe, like on TradingView)."""
-    return read_json_file(_drawings_file(coin), [])
+    return shared.read_json_file(_drawings_file(coin), [])
 
 
 def save_drawings(coin, drawings):
@@ -178,8 +159,8 @@ def save_drawings(coin, drawings):
             or not 1 <= len(pts) <= 200
             or not all(
                 isinstance(p, dict)
-                and _is_number(p.get("t"))
-                and _is_number(p.get("p"))
+                and shared._is_number(p.get("t"))
+                and shared._is_number(p.get("p"))
                 for p in pts
             )
         ):
@@ -206,7 +187,7 @@ _drawings_lock = threading.Lock()
 # shown in Settings. The account holds the firm's numbers only: its size, the gain that passes it, its static floor and
 # its daily loss limit.
 # A key the file still has from before (a day stop, a cap) is ignored, never an error.
-SETTINGS_FILE = os.path.join(JOURNAL_DIR, "settings.json")
+SETTINGS_FILE = os.path.join(shared.JOURNAL_DIR, "settings.json")
 SETTINGS_DEFAULTS = {
     "sounds": True,
     "account": {
@@ -229,7 +210,7 @@ def load_settings(strict=False):
     got = (
         reviews_files.read_strict(SETTINGS_FILE, {})
         if strict
-        else read_json_file(SETTINGS_FILE, {})
+        else shared.read_json_file(SETTINGS_FILE, {})
     )
     out = json.loads(json.dumps(SETTINGS_DEFAULTS))
     if isinstance(got, dict):
@@ -257,7 +238,7 @@ def set_settings(body):
             cur["paused"] = bool(body["paused"])
         if "riskPct" in body:
             r = body["riskPct"]
-            if not _is_number(r) or not 0.1 <= float(r) <= 5:
+            if not shared._is_number(r) or not 0.1 <= float(r) <= 5:
                 raise HttpError(400, "bad_request", "Risk per trade: 0.1 to 5 percent.")
             cur["riskPct"] = float(r)
         if "account" in body:
@@ -270,7 +251,7 @@ def set_settings(body):
             }
             for k, (lo, hi) in lim.items():
                 if k in a:
-                    if not _is_number(a[k]) or not lo <= float(a[k]) <= hi:
+                    if not shared._is_number(a[k]) or not lo <= float(a[k]) <= hi:
                         raise HttpError(
                             400, "bad_request", f"Account {k}: {lo} to {hi}."
                         )
@@ -286,7 +267,7 @@ def set_settings(body):
                         .timestamp()
                         * 1000
                     )
-                if not _is_number(v) or not 1.5e12 <= float(v) <= 4e12:
+                if not shared._is_number(v) or not 1.5e12 <= float(v) <= 4e12:
                     raise HttpError(
                         400, "bad_request", "Account startAt: a day written YYYY-MM-DD."
                     )
@@ -318,11 +299,6 @@ def set_settings(body):
 
 
 # ---- the open forward trades ended by the server itself, from the stored minutes
-DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
-REVIEWER = (
-    None  # Claude's reviews of the forward losses, on the server that keeps the data
-)
-PORT = 1111  # this server's port (main sets it): the refresh posts its list here
 _settled = {"at": 0}
 _settle_lock = threading.Lock()
 
@@ -352,7 +328,8 @@ class Minutes(list):
 
 # the trader: "keep ... closes today (improved)": one of Live's columns, read only (server/trade_watch.py)
 HOLDS = trade_watch.Holds(
-    os.environ.get("NEXUS_HOLDS") or os.path.join(SETUPS_DIR, "found-system.json")
+    os.environ.get("NEXUS_HOLDS")
+    or os.path.join(shared.SETUPS_DIR, "found-system.json")
 )  # the browser tests point it at a small file of their own (found-system.json is not in git)
 
 
@@ -372,11 +349,11 @@ def settle_live():
     try:
         _settled["at"] = time.time()
         backtest_store.place_exits(
-            REVIEWS_DIR, minutes_of
+            shared.REVIEWS_DIR, minutes_of
         )  # every exit on its minute, no time exit
-        got = backtest_store.settle_live(REVIEWS_DIR, minutes_of)
-        if got and REVIEWER is not None:
-            REVIEWER.poke()  # a loss may have gone to review
+        got = backtest_store.settle_live(shared.REVIEWS_DIR, minutes_of)
+        if got and shared.REVIEWER is not None:
+            shared.REVIEWER.poke()  # a loss may have gone to review
         return got
     finally:
         _settle_lock.release()
@@ -441,14 +418,14 @@ def settle_mine():
     if not coins or not _settle_lock.acquire(blocking=False):
         return []
     try:
-        got = backtest_store.settle_live(REVIEWS_DIR, tail_minutes(coins))
+        got = backtest_store.settle_live(shared.REVIEWS_DIR, tail_minutes(coins))
     finally:
         _settle_lock.release()
     if got:
-        if NOTIFIER is not None:
-            NOTIFIER.after_book(*book_now())
-        if REVIEWER is not None:
-            REVIEWER.poke()
+        if shared.NOTIFIER is not None:
+            shared.NOTIFIER.after_book(*book_now())
+        if shared.REVIEWER is not None:
+            shared.REVIEWER.poke()
     return got
 
 
@@ -461,7 +438,7 @@ def check_alerts(minutes=None, now=None, toast=None):
     armed = [
         a
         for a in load_alerts()
-        if not a.get("firedAt") and _is_number(a.get("price")) and a.get("coin")
+        if not a.get("firedAt") and shared._is_number(a.get("price")) and a.get("coin")
     ]
     if not armed:
         return []
@@ -549,7 +526,7 @@ def heartbeat_line(now_ms=None):
             f"history to {dt.datetime.fromtimestamp(end / 1000, console_log.BERLIN):%H:%M} on all {len(candle_store.PAIRS)} markets"
             + (f" ({round(late)} min behind)" if late > 3 else "")
         )
-    if DETECTOR is None:
+    if shared.DETECTOR is None:
         det = "detector off"
     elif load_settings().get("paused"):
         det = "detector paused"
@@ -630,7 +607,7 @@ def day_log(day=None):
     inside = lambda t: isinstance(t, (int, float)) and t0 <= t < t1  # noqa: E731
     runs = [
         r
-        for r in _jsonl(os.path.join(REVIEWS_DIR, "detector-runs.jsonl"))
+        for r in _jsonl(os.path.join(shared.REVIEWS_DIR, "detector-runs.jsonl"))
         if inside(r.get("at"))
     ]
     events = []
@@ -651,7 +628,7 @@ def day_log(day=None):
                     "text": f"A check found {r['added']} new {'row' if r['added'] == 1 else 'rows'}",
                 }
             )
-    for m in _jsonl(os.path.join(REVIEWS_DIR, "live-moments.jsonl")):
+    for m in _jsonl(os.path.join(shared.REVIEWS_DIR, "live-moments.jsonl")):
         if inside(m.get("t")):
             events.append(m)
     # which rows were the trader's own (the book took them), so the log can show them apart
@@ -748,8 +725,8 @@ def live_status():
     so the top bar says when the system found a fault in itself."""
     out = (
         {"lastRunAt": None, "catchingUp": False, "detector": False}
-        if DETECTOR is None
-        else dict(DETECTOR.status(), detector=True)
+        if shared.DETECTOR is None
+        else dict(shared.DETECTOR.status(), detector=True)
     )
     out["paused"] = bool(load_settings().get("paused"))
     try:
@@ -765,7 +742,11 @@ def check_backtest_trade(fid):
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
     reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
     f = next(
-        (x for x in backtest_store.backtest_trades(REVIEWS_DIR) if x.get("id") == fid),
+        (
+            x
+            for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)
+            if x.get("id") == fid
+        ),
         None,
     )
     if f is None:
@@ -823,15 +804,12 @@ def setup_family(setup):
     return s.split(", ")[0]
 
 
-SETUPS_FILE = (
-    os.environ.get("NEXUS_SETUPS_FILE") or os.path.join(SETUPS_DIR, "setups.json")
-)  # the detector reads the same (tools/detect-live.js); the tests point it at an empty place
 _active = {"key": None, "keys": frozenset()}
 
 
 def running_setups():
     """The setups the detector runs (setups.json), an empty list when there are none yet or no file."""
-    data = read_json_file(SETUPS_FILE, {}) or {}
+    data = shared.read_json_file(shared.SETUPS_FILE, {}) or {}
     got = data.get("setups") if isinstance(data, dict) else data
     return got if isinstance(got, list) else []
 
@@ -842,13 +820,13 @@ NO_SETUPS = "No setup runs yet. A setup runs once the trader adds it."  # one se
 def active_setup_keys():
     """The keys of the setups the detector runs now (setups.json), read again when the file changes."""
     try:
-        st = os.stat(SETUPS_FILE)
+        st = os.stat(shared.SETUPS_FILE)
         key = (st.st_mtime_ns, st.st_size)
     except OSError:
         _active["key"] = None  # no file: no setup is known to have left
         return frozenset()
     if _active["key"] != key:
-        data = read_json_file(SETUPS_FILE, {}) or {}
+        data = shared.read_json_file(shared.SETUPS_FILE, {}) or {}
         _active["keys"] = frozenset(
             str(s.get("key") or "").lower() for s in data.get("setups") or []
         )
@@ -966,12 +944,12 @@ def start_fresh(body):
     ):
         raise HttpError(400, "bad_request", "Type START FRESH to start fresh.")
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    backup = os.path.join(JOURNAL_DIR, "backups", f"fresh-{stamp}")
+    backup = os.path.join(shared.JOURNAL_DIR, "backups", f"fresh-{stamp}")
     os.makedirs(backup, exist_ok=True)
     if os.path.exists(SETTINGS_FILE):
         shutil.copy2(SETTINGS_FILE, os.path.join(backup, "settings.json"))
     try:
-        reviews = len(reviews_store.load(REVIEWS_DIR))
+        reviews = len(reviews_store.load(shared.REVIEWS_DIR))
     except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
         reviews = 0
     got = reviews_call(backtest_store.start_fresh, backup)
@@ -993,9 +971,6 @@ def start_fresh(body):
     }
 
 
-NOTIFIER = None  # set where the detector starts (notify.Notifier on REVIEWS_DIR)
-
-
 def visible_backtest_trades():
     """The backtest trades the pages read: the archived forward trades left out."""
     return [f for f in reviews_call(backtest_store.backtest_trades) if not archived(f)]
@@ -1014,7 +989,7 @@ def trades_for_records():
 # ordered before it never enters.
 def _since_path():
     return os.path.join(
-        REVIEWS_DIR, "setup-since.json"
+        shared.REVIEWS_DIR, "setup-since.json"
     )  # REVIEWS_DIR is set further down (and by the tests)
 
 
@@ -1023,7 +998,7 @@ def setup_since(now=None):
     made, the setups running then count from the start (0)."""
     keys = active_setup_keys()
     path = _since_path()
-    have = read_json_file(path, None)
+    have = shared.read_json_file(path, None)
     first = not isinstance(have, dict)
     have = {} if first else dict(have)
     t = int(time.time() * 1000) if now is None else int(now)
@@ -1049,7 +1024,7 @@ def _since_cached():
     except OSError:
         return {}
     if _since["key"] != key:
-        _since["map"] = read_json_file(_since_path(), {}) or {}
+        _since["map"] = shared.read_json_file(_since_path(), {}) or {}
         _since["key"] = key
     return _since["map"]
 
@@ -1065,7 +1040,8 @@ def drop_before_live(items):
         if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
             if have is None:
                 have = {
-                    f.get("id") for f in backtest_store.backtest_trades(REVIEWS_DIR)
+                    f.get("id")
+                    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR)
                 }
             if x.get("id") not in have:
                 continue
@@ -1085,7 +1061,7 @@ def drop_retired(items):
     retired = set(load_settings().get("retired") or [])
     if not retired:
         return items
-    have = {x.get("id") for x in backtest_store.backtest_trades(REVIEWS_DIR)}
+    have = {x.get("id") for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)}
     return [
         x
         for x in items
@@ -1114,13 +1090,13 @@ def _stem(name):
 
 def setup_records():
     backtest, mine = {}, {}
-    for f in backtest_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
         name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
         if not name:
             continue
         r = (f.get("result") or {}).get("R")
         backtest.setdefault(name, []).append(r if isinstance(r, (int, float)) else None)
-    for t in reviews_store.load(REVIEWS_DIR):
+    for t in reviews_store.load(shared.REVIEWS_DIR):
         if t.get("deletedAt") or t.get("source") != "mine" or not t.get("name"):
             continue
         r = (t.get("result") or {}).get("R")
@@ -1144,7 +1120,7 @@ def setup_records():
 def similar_trades(trade_id):
     """The trades that carry the same name as this one: the trader's own (each listed) and Backtest's record under the name,
     exact or by its stem (the name before ", target")."""
-    trades = reviews_store.load(REVIEWS_DIR)
+    trades = reviews_store.load(shared.REVIEWS_DIR)
     t = next((x for x in trades if x.get("id") == trade_id), None)
     if t is None:
         raise HttpError(404, "not_found", "No such trade.")
@@ -1186,7 +1162,7 @@ def similar_trades(trade_id):
 
 
 # ---- price alerts: one file, every coin, set by the trader on the chart or in the list
-ALERTS_FILE = os.path.join(JOURNAL_DIR, "alerts.json")
+ALERTS_FILE = os.path.join(shared.JOURNAL_DIR, "alerts.json")
 MAX_ALERTS = 200
 _alerts_lock = threading.Lock()
 
@@ -1195,7 +1171,7 @@ def load_alerts(strict=False):
     items = (
         reviews_files.read_strict(ALERTS_FILE, [])
         if strict
-        else read_json_file(ALERTS_FILE, [])
+        else shared.read_json_file(ALERTS_FILE, [])
     )
     return items if isinstance(items, list) else []
 
@@ -1215,7 +1191,7 @@ def set_alert(body):
     coin, price = body.get("coin"), body.get("price")
     if coin not in candle_store.PAIRS:
         raise HttpError(400, "bad_request", "Unknown coin.")
-    if not _is_number(price) or not price > 0:
+    if not shared._is_number(price) or not price > 0:
         raise HttpError(400, "bad_request", "An alert needs a price above zero.")
     name = reviews_replies.plain_text(
         reviews_files._text(body.get("name") or "", 60)
@@ -1251,10 +1227,12 @@ def alert_fired(body):
         if a is None:
             raise HttpError(404, "not_found", "Unknown alert.")
         a["firedAt"] = (
-            body.get("at") if _is_number(body.get("at")) else int(time.time() * 1000)
+            body.get("at")
+            if shared._is_number(body.get("at"))
+            else int(time.time() * 1000)
         )
         a["firedPrice"] = (
-            float(body["price"]) if _is_number(body.get("price")) else None
+            float(body["price"]) if shared._is_number(body.get("price")) else None
         )
         _write_alerts(items)
     return a
@@ -1343,13 +1321,15 @@ def long_candles(coin, tf, frm, to, now=None):
 
 def static_root():
     """The folder the page is served from: the built bundle in production, the sources otherwise."""
-    if prod_enabled() and os.path.isfile(os.path.join(DIST_DIR, "index.html")):
-        return DIST_DIR
-    return WEB_DIR
+    if shared.prod_enabled() and os.path.isfile(
+        os.path.join(shared.DIST_DIR, "index.html")
+    ):
+        return shared.DIST_DIR
+    return shared.WEB_DIR
 
 
 def dev_reload_enabled():
-    return os.environ.get("NEXUS_DEV_RELOAD", "1") != "0" and not prod_enabled()
+    return os.environ.get("NEXUS_DEV_RELOAD", "1") != "0" and not shared.prod_enabled()
 
 
 _snap_cache = {"dir": None, "at": 0.0, "snap": {}}
@@ -1400,46 +1380,38 @@ def _read_journal_file(path):
 
 def _set_aside(path, name):
     """Keep a broken file for the trader instead of deleting it."""
-    dest = os.path.join(JOURNAL_DIR, f"{name}-{time.time_ns()}")
+    dest = os.path.join(shared.JOURNAL_DIR, f"{name}-{time.time_ns()}")
     os.replace(path, dest)
     log.error("kept the unreadable file as %s", dest)
 
 
 def _recover_journal():
     """journal.json cannot be read: keep it aside, restore the one step back backup when it is readable, else start empty."""
-    _set_aside(JOURNAL_FILE, "journal.corrupt")
+    _set_aside(shared.JOURNAL_FILE, "journal.corrupt")
     recovered = []
-    backup = JOURNAL_FILE + ".bak"
+    backup = shared.JOURNAL_FILE + ".bak"
     if os.path.exists(backup):
         try:
             recovered = _read_journal_file(backup)
         except (ValueError, OSError):
             _set_aside(backup, "journal.json.bak.corrupt")
-    tmp = JOURNAL_FILE + ".tmp"
+    tmp = shared.JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(recovered, f, indent=2)
-    reviews_files.replace_file(tmp, JOURNAL_FILE)
+    reviews_files.replace_file(tmp, shared.JOURNAL_FILE)
     log.warning("journal.json was unreadable, restored %d trades", len(recovered))
     return recovered
 
 
 def load_journal():
-    with JOURNAL_LOCK:
-        if not os.path.exists(JOURNAL_FILE):
+    with shared.JOURNAL_LOCK:
+        if not os.path.exists(shared.JOURNAL_FILE):
             return []
         try:
-            return _read_journal_file(JOURNAL_FILE)
+            return _read_journal_file(shared.JOURNAL_FILE)
         except (ValueError, OSError) as err:
             log.error("journal.json cannot be read: %s", err)
             return _recover_journal()
-
-
-def read_json_file(path, default):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
 
 
 # ---- the trader's data (Settings): everything personal exported as one file, or deleted for good on a typed word. The
@@ -1457,8 +1429,8 @@ PERSONAL_REVIEWS_FILES = (
 def export_data():
     reviews = {}
     for name in ("trades.json", "common-ground.json", "system-notes.json"):
-        reviews[name.rsplit(".", 1)[0]] = read_json_file(
-            os.path.join(REVIEWS_DIR, name), []
+        reviews[name.rsplit(".", 1)[0]] = shared.read_json_file(
+            os.path.join(shared.REVIEWS_DIR, name), []
         )
     return {
         "exportedAt": int(time.time() * 1000),
@@ -1485,17 +1457,20 @@ def delete_data(body):
             log.warning("%s could not be deleted: %s", name, e)
             kept.append(name)
 
-    with JOURNAL_LOCK:
-        for path in (JOURNAL_FILE, JOURNAL_FILE + ".bak"):
+    with shared.JOURNAL_LOCK:
+        for path in (shared.JOURNAL_FILE, shared.JOURNAL_FILE + ".bak"):
             remove(path, os.path.basename(path))
-        for folder in (SCREENSHOT_DIR, os.path.join(JOURNAL_DIR, "backups")):
+        for folder in (
+            shared.SCREENSHOT_DIR,
+            os.path.join(shared.JOURNAL_DIR, "backups"),
+        ):
             if os.path.isdir(folder):
                 shutil.rmtree(folder, ignore_errors=True)
                 (kept if os.path.isdir(folder) else gone).append(
                     os.path.basename(folder)
                 )
         for name in PERSONAL_REVIEWS_FILES:
-            remove(os.path.join(REVIEWS_DIR, name), "reviews/" + name)
+            remove(os.path.join(shared.REVIEWS_DIR, name), "reviews/" + name)
     log.warning(
         "the trader deleted everything personal: %s%s",
         ", ".join(gone) or "nothing was there",
@@ -1509,7 +1484,7 @@ _MEMO = {}
 
 def memo(name, build):
     """An answer computed from the backtest trades, kept until the backtest trades file changes (Live and the pages poll it)."""
-    key = backtest_store.backtest_trades_key(REVIEWS_DIR)
+    key = backtest_store.backtest_trades_key(shared.REVIEWS_DIR)
     hit = _MEMO.get(name)
     if key is not None and hit and hit[0] == key:
         return hit[1]
@@ -1522,7 +1497,7 @@ def statistics_trades():
     """The trader's own trades with a result, for Statistics: the reviewed trades whose position is locked (their result
     is in R without fees) and the journal's closed trades (their R after fees, as the Journal shows it)."""
     out = []
-    for t in reviews_store.load(REVIEWS_DIR):
+    for t in reviews_store.load(shared.REVIEWS_DIR):
         r = t.get("result") or {}
         if (
             t.get("source") == "mine"
@@ -1645,20 +1620,17 @@ def sess_of(ms):
 
 
 def save_journal(entries):
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
-    tmp = JOURNAL_FILE + ".tmp"
+    os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
+    tmp = shared.JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(entries, f, indent=2)
-    if os.path.exists(JOURNAL_FILE):
+    if os.path.exists(shared.JOURNAL_FILE):
         shutil.copyfile(
-            JOURNAL_FILE, JOURNAL_FILE + ".bak"
+            shared.JOURNAL_FILE, shared.JOURNAL_FILE + ".bak"
         )  # one step back if an edit or delete was a mistake
-    reviews_files.replace_file(tmp, JOURNAL_FILE)
+    reviews_files.replace_file(tmp, shared.JOURNAL_FILE)
 
 
-# ---- Reviews (): every trade the trader reviews, the rules' setups and the trader's own (server/reviews_store.py),
-# and the conversation with Claude about each one (server/reviews_claude.py builds what Claude reads).
-REVIEWS_DIR = os.path.join(JOURNAL_DIR, "reviews")
 CLAUDE_CMD = os.environ.get("NEXUS_CLAUDE_CMD", "claude")  # tests set a stand-in
 CLAUDE_MODEL = "claude-opus-5-5"  # Reviews' Claude: Opus 5.5, named, never the CLI's default (the trader, 2026-10-04)
 CLAUDE_EFFORT = (
@@ -1738,7 +1710,7 @@ def ask_claude(prompt, look_in=None, effort=None):
             stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            cwd=look_in or REVIEWS_DIR,
+            cwd=look_in or shared.REVIEWS_DIR,
         )
     except (OSError, subprocess.SubprocessError) as e:
         raise HttpError(
@@ -1786,10 +1758,12 @@ def ask_claude(prompt, look_in=None, effort=None):
     return reviews_replies.plain_text(text)
 
 
+# ---- Reviews (): every trade the trader reviews, the rules' setups and the trader's own (server/reviews_store.py),
+# and the conversation with Claude about each one (server/reviews_claude.py builds what Claude reads).
 def reviews_call(fn, *args):
     """A Reviews store call; its refusals become 400 (404 for a trade that does not exist), in the trader's words."""
     try:
-        return fn(REVIEWS_DIR, *args)
+        return fn(shared.REVIEWS_DIR, *args)
     except (
         reviews_files.StoreUnavailable
     ) as e:  # the server's trouble, not the request's
@@ -1981,15 +1955,13 @@ def lock_trade(body):
 
 
 _work_lock = None  # the open lock file: this server does the computer's background work while it lives
-
-
 DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the first run, then once every 15 minutes
 _tally = {"runs": 0, "since": None, "states": {}, "first": True}
 
 
 def setups_count():
     try:
-        with open(SETUPS_FILE, encoding="utf-8") as f:
+        with open(shared.SETUPS_FILE, encoding="utf-8") as f:
             return len(json.load(f).get("setups") or [])
     except (OSError, ValueError):
         return 0
@@ -1999,8 +1971,8 @@ def after_detection(rows):
     """After each detector run: the alerts, then the log. Each run is a debug line in the file. The terminal hears from
     the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
     looked dead, a line every five minutes would be noise)."""
-    if NOTIFIER is not None:
-        NOTIFIER.after_book(*book_now())
+    if shared.NOTIFIER is not None:
+        shared.NOTIFIER.after_book(*book_now())
     say, rows = console_log.job("detector"), rows or []
     states = {}
     for f in rows:
@@ -2034,13 +2006,13 @@ def after_detection(rows):
     t.update(runs=0, since=now, states={}, first=False)
 
 
-TRAY_SCRIPT = os.path.join(COCKPIT_DIR, "tools", "tray.ps1")
+TRAY_SCRIPT = os.path.join(shared.COCKPIT_DIR, "tools", "tray.ps1")
 
 
 def tray_command(port=None, python=None):
     """The command that starts the icon beside the Windows clock (tools/tray.ps1). A short lived PowerShell starts it with
     Start-Process, so the icon is not in the server's process tree: it outlives a restart or a stop and turns red then."""
-    port = int(port or PORT)
+    port = int(port or shared.PORT)
     python = python or sys.executable
     inner = (
         f'-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "{TRAY_SCRIPT}" '
@@ -2105,18 +2077,17 @@ def background_work(retry=60.0, started=None):
     if candles().local is not None:
         history_keeper.Keeper(candles().local, log=console_log.job("history")).start()
     # Keeps the market map current (once it exists: npm run map builds it the first time).
-    if MAP.available():
-        market_map.Refresher(COCKPIT_DIR, log=console_log.job("map")).start()
+    if shared.MAP.available():
+        market_map.Refresher(shared.COCKPIT_DIR, log=console_log.job("map")).start()
     HOLDS.ready()  # the backtest's holds read in the background before Live asks
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
     # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.
     if candles().local is not None and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0":
-        global DETECTOR, NOTIFIER
-        NOTIFIER = notify.Notifier(REVIEWS_DIR)
-        DETECTOR = live_detect.Detector(
-            COCKPIT_DIR,
-            REVIEWS_DIR,
+        shared.NOTIFIER = notify.Notifier(shared.REVIEWS_DIR)
+        shared.DETECTOR = live_detect.Detector(
+            shared.COCKPIT_DIR,
+            shared.REVIEWS_DIR,
             log=console_log.job("detector"),
             settle=settle_live,
             fresh=history_fresh,
@@ -2126,15 +2097,14 @@ def background_work(retry=60.0, started=None):
             paused=lambda: bool(load_settings().get("paused")),
             ready=history_ready,
         )
-        DETECTOR.start()
+        shared.DETECTOR.start()
         FastSettle(
             log=console_log.job("settle")
         ).start()  # the trader's own trade ends the moment a wick touches
     # every forward loss in review is reviewed by Claude by itself, a few at a time
     # the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
     if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
-        global REVIEWER
-        REVIEWER = reviews_reviewer.Reviewer(
+        shared.REVIEWER = reviews_reviewer.Reviewer(
             pending_reviews,
             claude_review,
             workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
@@ -2184,17 +2154,19 @@ def market_around(trade, at, end):
     """The market map around a trade: the trade's timeframe, 15m, 1H, 4H, Daily and Weekly, each with its structure,
     session levels, equal highs and lows, previous-period levels and FVGs, known by `end`; and the swing bias of every
     timeframe as known at the entry (`state`). None when there is no map."""
-    if not MAP.available():
+    if not shared.MAP.available():
         return None
     tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h", "4h", "1d", "1w"} & set(
         market_map.TFS
     )
     asked = list(market_map.LAYERS + market_map.ASKED_ONLY)
     out = {
-        k: MAP.query(trade["coin"], k, at - MAP_BACK[k], end, at=end, layers=asked)
+        k: shared.MAP.query(
+            trade["coin"], k, at - MAP_BACK[k], end, at=end, layers=asked
+        )
         for k in tfs
     }
-    out["state"] = MAP.state(trade["coin"], at)
+    out["state"] = shared.MAP.state(trade["coin"], at)
     # the 1H candles of the 30 days before the entry, for a level taken before the minutes read (reviews_eyes.level_names)
     try:
         if (
@@ -2262,9 +2234,6 @@ def trade_surroundings(trade, see=None):
     return (see or reviews_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
 
 
-EYES_DIR = os.path.join(REVIEWS_DIR, "eyes")
-
-
 def save_picture(trade_id, picture):
     """The chart as the trader sees it, sent with the message as a PNG data address: kept as one file a trade (the newest),
     for Claude to look at. Returns its file name."""
@@ -2278,9 +2247,9 @@ def save_picture(trade_id, picture):
         raise HttpError(
             400, "bad_request", "The picture must be a PNG of at most 6 MB."
         )
-    os.makedirs(EYES_DIR, exist_ok=True)
+    os.makedirs(shared.EYES_DIR, exist_ok=True)
     name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
-    with open(os.path.join(EYES_DIR, name), "wb") as f:
+    with open(os.path.join(shared.EYES_DIR, name), "wb") as f:
         f.write(raw)
     return name
 
@@ -2289,10 +2258,7 @@ def picture_of(trade_id):
     """The chart picture kept for a trade (the newest the talk sent), when there is one: its file name, for every prompt that
     looks at the chart (the story, the verdict and the redo see it too)."""
     name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
-    return name if os.path.exists(os.path.join(EYES_DIR, name)) else None
-
-
-STARTED = time.time()  # when this server's code was read
+    return name if os.path.exists(os.path.join(shared.EYES_DIR, name)) else None
 
 
 def code_version():
@@ -2305,15 +2271,15 @@ def code_version():
         if f.endswith(".py")
     )
     return {
-        "started": int(STARTED * 1000),
+        "started": int(shared.STARTED * 1000),
         "changed": int(changed * 1000),
-        "stale": changed > STARTED + 1,
+        "stale": changed > shared.STARTED + 1,
         "background": "--background"
         in sys.argv,  # npm run background:status tells the two apart
     }
 
 
-ENTRY_STATE = os.path.join(COCKPIT_DIR, "tools", "entry-state.js")
+ENTRY_STATE = os.path.join(shared.COCKPIT_DIR, "tools", "entry-state.js")
 
 
 def entry_state(trade):
@@ -2325,10 +2291,10 @@ def entry_state(trade):
     # when the order was set
     key = f"v7|{trade['coin']}|{reviews_clock.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
-        EYES_DIR,
+        shared.EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
     )
-    got = read_json_file(path, None)
+    got = shared.read_json_file(path, None)
     if isinstance(got, dict) and got.get("key") == key:
         return got.get("state")
     try:
@@ -2364,7 +2330,7 @@ def entry_state(trade):
                         x["price"],
                         x.get("side") or "low",
                     )
-        os.makedirs(EYES_DIR, exist_ok=True)
+        os.makedirs(shared.EYES_DIR, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"key": key, "state": state}, f)
     return state
@@ -2377,10 +2343,10 @@ def claude_picture(trade):
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, reviews_moments.moments),
-        "ground": reviews_ground.ground(REVIEWS_DIR),
+        "ground": reviews_ground.ground(shared.REVIEWS_DIR),
         "others": [
             t
-            for t in reviews_store.load(REVIEWS_DIR)
+            for t in reviews_store.load(shared.REVIEWS_DIR)
             if t["id"] != trade["id"] and not t.get("deletedAt")
         ],
     }
@@ -2399,7 +2365,7 @@ def suggest(body, what):
     names = sorted(
         {
             t.get("name")
-            for t in reviews_store.load(REVIEWS_DIR)
+            for t in reviews_store.load(shared.REVIEWS_DIR)
             if t.get("name") and not t.get("deletedAt")
         }
     )
@@ -2451,10 +2417,10 @@ def ask_about_trade(body):
             picture=name,
             candles=trade_surroundings(trade, reviews_eyes.candles_text)
             or "(no candles)",
-            notes=reviews_flags.system_notes(REVIEWS_DIR),
+            notes=reviews_flags.system_notes(shared.REVIEWS_DIR),
             **claude_picture(trade),
         ),
-        look_in=EYES_DIR if name else None,
+        look_in=shared.EYES_DIR if name else None,
     )
     got = reviews_replies.parse_reply(reply, int(trade["entryTime"]))
     # the trader's Finish finishes the talk even when Claude forgets its DONE line
@@ -2494,9 +2460,9 @@ def ask_about_trade(body):
 
 def flags_api(body=None):
     """The flags of Claude's: each with its trade's coin, side and moment, for the page's System fixes."""
-    trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
+    trades = {t["id"]: t for t in reviews_store.load(shared.REVIEWS_DIR)}
     out = []
-    for x in reviews_flags.flags(REVIEWS_DIR):
+    for x in reviews_flags.flags(shared.REVIEWS_DIR):
         t = trades.get(x.get("trade")) or {}
         out.append(
             dict(
@@ -2514,7 +2480,9 @@ def flags_api(body=None):
 def check_flag(body):
     """Check a flag again: the trade read with the code of now, and Claude says whether the flag still holds."""
     fid = (body or {}).get("id") if isinstance(body, dict) else None
-    flag = next((x for x in reviews_flags.flags(REVIEWS_DIR) if x["id"] == fid), None)
+    flag = next(
+        (x for x in reviews_flags.flags(shared.REVIEWS_DIR) if x["id"] == fid), None
+    )
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
     trade = reviews_call(reviews_store.get, flag["trade"])
@@ -2608,7 +2576,7 @@ def check_order(trade_id, changes):
 def ground_api(method, body, query):
     """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
     if method == "GET":
-        return {"ground": reviews_ground.ground(REVIEWS_DIR)}
+        return {"ground": reviews_ground.ground(shared.REVIEWS_DIR)}
     if method == "DELETE":
         return {
             "ground": reviews_call(
@@ -2645,7 +2613,7 @@ def tell_story(body):
         trade, candles_, story_=trade_story(trade), picture=pic, **picture
     )
     at = int(trade["entryTime"])
-    look = EYES_DIR if pic else None
+    look = shared.EYES_DIR if pic else None
     story = reviews_replies.parse_story(ask_claude(text, look_in=look), at)
     # a line that contradicts the outcome goes back to Claude once, with why; what is still wrong is dropped
     wrong = reviews_replies.check_story(story, trade, picture["line"])
@@ -2674,7 +2642,7 @@ def redo_review(body, setup=None):
         trade, candles_, story_=trade_story(trade), picture=pic, setup=setup, **picture
     )
     at = int(trade["entryTime"])
-    look = EYES_DIR if pic else None
+    look = shared.EYES_DIR if pic else None
     redo = reviews_replies.parse_redo(ask_claude(text, look_in=look), at)
     wrong = reviews_replies.check_story(redo["story"], trade, picture["line"])
     if wrong:
@@ -2704,7 +2672,7 @@ def propose_verdict(body):
     labels = sorted(
         {
             q
-            for t in reviews_store.load(REVIEWS_DIR)
+            for t in reviews_store.load(shared.REVIEWS_DIR)
             if not t.get("deletedAt")
             for q in t.get("tags") or []
         }
@@ -2732,7 +2700,7 @@ def propose_verdict(body):
         reviews_store.set_proposal,
         trade["id"],
         reviews_replies.parse_verdict(
-            ask_claude(text, look_in=EYES_DIR if pic else None)
+            ask_claude(text, look_in=shared.EYES_DIR if pic else None)
         ),
     )
     lesson = (got.get("proposal") or {}).get("lesson")
@@ -2744,11 +2712,14 @@ def propose_verdict(body):
 def pending_reviews():
     """The forward losses in review Claude has not reviewed yet, the oldest first: not submitted, not deleted."""
     trades = {
-        t["id"]: t for t in reviews_store.load(REVIEWS_DIR) if not t.get("deletedAt")
+        t["id"]: t
+        for t in reviews_store.load(shared.REVIEWS_DIR)
+        if not t.get("deletedAt")
     }
     out, seen = [], set()
     for f in sorted(
-        backtest_store.backtest_trades(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
+        backtest_store.backtest_trades(shared.REVIEWS_DIR),
+        key=lambda x: x.get("orderAt") or 0,
     ):
         t = trades.get(f.get("tradeId"))
         r = (f.get("result") or {}).get("R")
@@ -2852,7 +2823,7 @@ def claude_fill(trade_id):
         got = reviews_call(reviews_store.update, trade_id, ch)
     name = (got.get("name") or "").strip()
     if name:
-        ground = reviews_ground.ground(REVIEWS_DIR)
+        ground = reviews_ground.ground(shared.REVIEWS_DIR)
         same = lambda a, b: (a or "").strip().lower() == (b or "").strip().lower()  # noqa: E731
         have = {
             g.get("text", "").strip().lower()
@@ -2943,7 +2914,7 @@ def claude_review(trade_id):
     # the same position raised by the family's other variants: the same review, said as such
     if f:
         k = position_key(f)
-        for g in backtest_store.backtest_trades(REVIEWS_DIR):
+        for g in backtest_store.backtest_trades(shared.REVIEWS_DIR):
             tid = g.get("tradeId")
             if (
                 not tid
@@ -2953,7 +2924,8 @@ def claude_review(trade_id):
             ):
                 continue
             twin = next(
-                (t for t in reviews_store.load(REVIEWS_DIR) if t["id"] == tid), None
+                (t for t in reviews_store.load(shared.REVIEWS_DIR) if t["id"] == tid),
+                None,
             )
             if not twin or twin.get("deletedAt") or twin.get("submitted"):
                 continue
@@ -2985,9 +2957,9 @@ def reset_claude_reviews():
     """The trader: "manually delete all the review trades and review again": every review copy Claude made or that went
     to Reviews by itself is purged, its backtest trade is new again (not kept out), so the next detector run takes the losses back to
     Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
-    trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
+    trades = {t["id"]: t for t in reviews_store.load(shared.REVIEWS_DIR)}
     gone, reset = 0, 0
-    for f in backtest_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
         tid = f.get("tradeId")
         t = trades.get(tid) if tid else None
         if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
@@ -3003,7 +2975,7 @@ def reset_claude_reviews():
         reviews_call(reviews_store.purge, tid)
         gone += 1
         backtest_store._set_backtest_trade(  # noqa: SLF001 - the store's own setter
-            REVIEWS_DIR,
+            shared.REVIEWS_DIR,
             f["id"],
             lambda x: dict(
                 {
@@ -3015,22 +2987,22 @@ def reset_claude_reviews():
             ),
         )
         reset += 1
-    if REVIEWER is not None:
-        REVIEWER.failed.clear()
+    if shared.REVIEWER is not None:
+        shared.REVIEWER.failed.clear()
     return {"purged": gone, "reset": reset}
 
 
 def reviewer_status():
     """What Claude's reviewer is doing: the trades waiting, the ones it reviews now, the ones that failed."""
     waiting = pending_reviews()
-    if REVIEWER is None:
+    if shared.REVIEWER is None:
         return {"on": False, "waiting": len(waiting)}
-    return dict(REVIEWER.status(), on=True, waiting=len(waiting))
+    return dict(shared.REVIEWER.status(), on=True, waiting=len(waiting))
 
 
 def backtest_trade_of_review(trade_id):
     """The system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
-    for f in backtest_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
         if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
@@ -3103,6 +3075,7 @@ EDITABLE_NUMERIC_FIELDS = [
     "prevWeekLow",
 ]
 
+
 # What a journal save may carry. Anything else in the body is ignored, wrong types are refused.
 JOURNAL_TEXT = [
     "coin",
@@ -3126,15 +3099,13 @@ JOURNAL_NUMBERS = [
     "resolvedTime",
     "exitPrice",
 ]
+
+
 # Objects that trades journaled before the 2026-09-28 reset may carry; checked so a restored old record still saves.
 JOURNAL_OBJECTS = ["context", "afterExit", "exitContext"]
 MAX_OBJECT = 200_000
 MAX_TEXT = 5000
 MAX_SHOT = 10 * 1024 * 1024
-
-
-def _is_number(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def check_journal_payload(data):
@@ -3156,7 +3127,7 @@ def check_journal_payload(data):
             bad(f"{k} must be text of at most {MAX_TEXT} characters.")
     for k in JOURNAL_NUMBERS:
         v = data.get(k)
-        if v is not None and not _is_number(v):
+        if v is not None and not shared._is_number(v):
             bad(f"{k} must be a number.")
     if data.get("dir") not in (None, 1, -1):
         bad("dir must be 1 (long) or -1 (short).")
@@ -3187,7 +3158,7 @@ def check_journal_payload(data):
     if candles is not None and not (isinstance(candles, list) and len(candles) <= 5000):
         bad("entryCandles must be a list of at most 5000 candles.")
     for k in EDITABLE_NUMERIC_FIELDS:
-        if data.get(k) is not None and not _is_number(data[k]):
+        if data.get(k) is not None and not shared._is_number(data[k]):
             bad(f"{k} must be a number.")
     for k in ("entryScreenshot", "exitScreenshot"):
         v = data.get(k)
@@ -3202,10 +3173,10 @@ def remove_screenshot(rel_path):
     name = os.path.basename(str(rel_path).replace("\\", "/"))
     if not name or name in (".", ".."):
         return
-    full = os.path.abspath(os.path.join(SCREENSHOT_DIR, name))
-    if full.startswith(os.path.abspath(SCREENSHOT_DIR) + os.sep) and os.path.isfile(
-        full
-    ):
+    full = os.path.abspath(os.path.join(shared.SCREENSHOT_DIR, name))
+    if full.startswith(
+        os.path.abspath(shared.SCREENSHOT_DIR) + os.sep
+    ) and os.path.isfile(full):
         os.remove(full)
 
 
@@ -3219,7 +3190,7 @@ def load_tv_drawings():
 
 
 def save_tv_drawings(data):
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
+    os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
     tmp = TV_DRAWINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
@@ -3256,7 +3227,7 @@ class TvBridge:
             stderr=subprocess.DEVNULL,
             text=True,
             bufsize=1,
-            cwd=COCKPIT_DIR,
+            cwd=shared.COCKPIT_DIR,
         )
         threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
 
@@ -3346,6 +3317,8 @@ class TvBridge:
 
 
 TV_BRIDGE_PROC = TvBridge()
+
+
 atexit.register(TV_BRIDGE_PROC.stop)
 
 
@@ -3560,9 +3533,9 @@ class AppHandler(BaseHTTPRequestHandler):
             # the families' four year records, written with the system (each with its rank); the file's time in
             # the cache key, so a system just applied ranks by its own records at once
             fb_path = os.path.join(
-                os.path.dirname(SETUPS_FILE), "family-backtest.json"
+                os.path.dirname(shared.SETUPS_FILE), "family-backtest.json"
             )  # beside the setups the detector runs (the tests point both at their own folder)
-            fb = (read_json_file(fb_path, {}) or {}).get("families") or None
+            fb = (shared.read_json_file(fb_path, {}) or {}).get("families") or None
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
                 f"families:{fbt}",
@@ -3598,8 +3571,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "ok": True,
-                    "uptime": round(time.time() - STARTED, 1),
-                    "prod": prod_enabled(),
+                    "uptime": round(time.time() - shared.STARTED, 1),
+                    "prod": shared.prod_enabled(),
                 },
             )
         elif parsed.path == "/api/journal":
@@ -3650,7 +3623,11 @@ class AppHandler(BaseHTTPRequestHandler):
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
             if live and "brief=1" in (parsed.query or ""):
                 notify.page_seen()  # a page is open, it rings itself (alerts.js), the server stays quiet
-            if live and DETECTOR is not None and time.time() - _settled["at"] > 20:
+            if (
+                live
+                and shared.DETECTOR is not None
+                and time.time() - _settled["at"] > 20
+            ):
                 settle_live()  # what the page reads is ended where the stored minutes ended it
             q = urllib.parse.parse_qs(parsed.query)
             if (q.get("archived") or [""])[
@@ -4046,8 +4023,8 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def serve_static(self, url_path):
         root = static_root()
-        if root == WEB_DIR and url_path.startswith("/engine/"):
-            root, url_path = ENGINE_DIR, url_path[len("/engine") :]
+        if root == shared.WEB_DIR and url_path.startswith("/engine/"):
+            root, url_path = shared.ENGINE_DIR, url_path[len("/engine") :]
         full = http_utils.resolve_static(root, url_path)
         if full is None:
             self._json(404, {"error": "not found", "code": "not_found"})
@@ -4066,7 +4043,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 400, "bad_request", "from, to and at must be milliseconds."
             ) from None
         layers = [c for c in one("events").split(",") if c] or None
-        self._json(200, MAP.query(one("coin"), one("tf"), frm, to, at, layers))
+        self._json(200, shared.MAP.query(one("coin"), one("tf"), frm, to, at, layers))
 
     def serve_candles(self, parsed):
         """Candles of one coin and timeframe with open time in [from, to] (ms), plus the forming one when the range reaches now.
@@ -4099,10 +4076,10 @@ class AppHandler(BaseHTTPRequestHandler):
     def serve_screenshot(self, url_path):
         """Screenshots live in the journal folder, which can sit outside the app folder (tests use a temp one)."""
         name = os.path.basename(urllib.parse.unquote(url_path))
-        full = os.path.abspath(os.path.join(SCREENSHOT_DIR, name))
+        full = os.path.abspath(os.path.join(shared.SCREENSHOT_DIR, name))
         if (
             not name
-            or not full.startswith(os.path.abspath(SCREENSHOT_DIR) + os.sep)
+            or not full.startswith(os.path.abspath(shared.SCREENSHOT_DIR) + os.sep)
             or not os.path.isfile(full)
             or os.path.splitext(name)[1].lower() not in (".png", ".jpg", ".jpeg")
         ):
@@ -4230,7 +4207,7 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         if result.get("ok"):
             with (
-                JOURNAL_LOCK
+                shared.JOURNAL_LOCK
             ):  # the bridge took a while, read the record again before changing it
                 drawings = load_tv_drawings()
                 drawings[key] = {
@@ -4283,7 +4260,7 @@ class AppHandler(BaseHTTPRequestHandler):
             "remove", {"entity_id": rec.get("id"), "symbol": rec.get("symbol")}
         )
         if result.get("ok") or result.get("code") == "gone":
-            with JOURNAL_LOCK:
+            with shared.JOURNAL_LOCK:
                 drawings = load_tv_drawings()
                 drawings.pop(key, None)
                 save_tv_drawings(drawings)
@@ -4315,7 +4292,7 @@ class AppHandler(BaseHTTPRequestHandler):
             )
             return
         check_journal_payload(data)
-        with JOURNAL_LOCK:
+        with shared.JOURNAL_LOCK:
             self._journal_write_locked(data)
 
     def _journal_write_locked(self, data):
@@ -4465,7 +4442,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 "The stop loss and the take profit must sit on the correct sides of the entry.",
             )
         t = merged.get("time")
-        if _is_number(t) and t > time.time() * 1000 + 5 * 60 * 1000:
+        if shared._is_number(t) and t > time.time() * 1000 + 5 * 60 * 1000:
             raise HttpError(400, "bad_request", "The entry time is in the future.")
 
     def _save_screenshot(self, entry_id, tag, image_b64):
@@ -4473,7 +4450,7 @@ class AppHandler(BaseHTTPRequestHandler):
         or None if no image was given (leaves any existing one untouched)."""
         if not image_b64:
             return None
-        os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+        os.makedirs(shared.SCREENSHOT_DIR, exist_ok=True)
         header, _, b64data = image_b64.partition(",")
         if not b64data:
             b64data = header
@@ -4495,7 +4472,7 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(entry_id))
         filename = f"{safe_id}-{tag}.{ext}"
-        filepath = os.path.join(SCREENSHOT_DIR, filename)
+        filepath = os.path.join(shared.SCREENSHOT_DIR, filename)
         tmp = filepath + ".tmp"
         with open(tmp, "wb") as f:
             f.write(raw)
@@ -4606,7 +4583,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self._json(200, {"ok": True, "entry": entry})
 
     def handle_journal_delete(self):
-        with JOURNAL_LOCK:
+        with shared.JOURNAL_LOCK:
             self._journal_delete_locked()
 
     def _journal_delete_locked(self):
@@ -4657,10 +4634,6 @@ def serve_ipv6_loopback(port, handler):
         return None
     threading.Thread(target=httpd6.serve_forever, daemon=True).start()
     return httpd6
-
-
-# ---- the server restarts itself when its own code changes: a supervisor runs it as a child and watches cockpit/server
-SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def supervise_enabled():
@@ -4775,7 +4748,7 @@ class Supervisor:
 def short_path(p):
     """A path as the trader reads it: under the repo from the repo, under the local app data from %LOCALAPPDATA%."""
     p = os.path.normpath(p)
-    repo = os.path.normpath(os.path.join(COCKPIT_DIR, ".."))
+    repo = os.path.normpath(os.path.join(shared.COCKPIT_DIR, ".."))
     local = os.environ.get("LOCALAPPDATA")
     if p.lower().startswith(repo.lower() + os.sep):
         return os.path.relpath(p, repo)
@@ -4863,7 +4836,7 @@ def start_rows(port, mode, warm, color, awake=False):
         ("Mode", f"{mode}, {restarts}"),
         ("Detector", detector),
         ("Alerts", alerts),
-        ("Journal", short_path(JOURNAL_FILE)),
+        ("Journal", short_path(shared.JOURNAL_FILE)),
         ("History", short_path(history) + size),
         ("Log file", short_path(console_log.log_file()) + ", one a day, 14 days kept"),
         (
@@ -4891,11 +4864,11 @@ def move_old_data():
     """The data folder's names of before (data/lab, findings.json) moved to today's, once, at the start. A move that
     fails leaves the data where it is: this run reads it there and the next start tries again."""
     use = reviews_files.move_old_data(
-        JOURNAL_DIR, lambda text, level="info": getattr(log, level)(text)
+        shared.JOURNAL_DIR, lambda text, level="info": getattr(log, level)(text)
     )
-    if use != REVIEWS_DIR:
-        globals()["REVIEWS_DIR"] = use
-        globals()["EYES_DIR"] = os.path.join(use, "eyes")
+    if use != shared.REVIEWS_DIR:
+        shared.REVIEWS_DIR = use
+        shared.EYES_DIR = os.path.join(use, "eyes")
 
 
 def main(argv=None):
@@ -4919,7 +4892,7 @@ def main(argv=None):
         "cockpit/server changes, once the files are quiet for 5 seconds",
     )
     args = parser.parse_args(argv)
-    globals()["PORT"] = args.port
+    shared.PORT = args.port
     os.environ["NEXUS_PORT"] = str(args.port)  # the alerts open this port's page
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
@@ -4934,11 +4907,11 @@ def main(argv=None):
         return Supervisor(
             [sys.executable, os.path.abspath(__file__)]
             + list(sys.argv[1:] if argv is None else argv),
-            [SERVER_DIR],
+            [shared.SERVER_DIR],
             settle=5.0 if args.background else 0.3,
         ).run()
     color = console_log.setup()
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
+    os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
     move_old_data()
     try:
         httpd = NexusServer(("127.0.0.1", args.port), AppHandler)
@@ -4950,8 +4923,8 @@ def main(argv=None):
         return 1
     awake = keep_awake()
     serve_ipv6_loopback(args.port, AppHandler)
-    mode = "production bundle" if static_root() == DIST_DIR else "source files"
-    if prod_enabled() and static_root() != DIST_DIR:
+    mode = "production bundle" if static_root() == shared.DIST_DIR else "source files"
+    if shared.prod_enabled() and static_root() != shared.DIST_DIR:
         log.warning(
             "dist/ is missing, so the source files are served. Run npm run build first"
         )
@@ -4970,7 +4943,7 @@ def main(argv=None):
     )  # the file's own record of the start
     console_log.banner(
         rows,
-        took=time.time() - STARTED,
+        took=time.time() - shared.STARTED,
         color=color,
     )
 

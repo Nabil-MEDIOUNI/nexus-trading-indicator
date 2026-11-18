@@ -141,7 +141,7 @@ class Lesson(unittest.TestCase):
 
     def test_the_result_is_kept_with_the_lesson(self):
         t = reviews_store.create(
-            base.server.REVIEWS_DIR,
+            base.server.shared.REVIEWS_DIR,
             {
                 "coin": "SOL",
                 "tf": "5m",
@@ -152,7 +152,7 @@ class Lesson(unittest.TestCase):
                 "target": 98.5,
             },
         )
-        d = base.server.REVIEWS_DIR
+        d = base.server.shared.REVIEWS_DIR
         reviews_store.set_proposal(
             d, t["id"], {"lesson": {"cause": "stop", "stop": 101.5}}
         )
@@ -188,10 +188,10 @@ class Reviewer(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
-        os.makedirs(base.server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(base.server.REVIEWS_DIR):
+        os.makedirs(base.server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(base.server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(base.server.REVIEWS_DIR, f))
+                os.remove(os.path.join(base.server.shared.REVIEWS_DIR, f))
         self.was = base.server.ask_claude
         base.server.ask_claude = lambda text, look_in=None, **kw: VERDICT
         # the test server holds no 1m history, and a lock is never worked out on missing minutes (2026-10-31, lock_trade
@@ -261,7 +261,7 @@ class Reviewer(base.ServerCase):
         self.assertTrue(
             any("RAISED BY THE SYSTEM" in x for x in prompts)
         )  # the verdict, after the talk
-        t = reviews_store.get(base.server.REVIEWS_DIR, tid)
+        t = reviews_store.get(base.server.shared.REVIEWS_DIR, tid)
         self.assertEqual(
             (t["submitted"], t["reviewedBy"], t["grade"]), (True, "claude", "A")
         )
@@ -305,7 +305,7 @@ class Reviewer(base.ServerCase):
                 log=print,
             )
             self.assertEqual(r.run_once(), 1, r.status())
-            t = reviews_store.get(base.server.REVIEWS_DIR, tid)
+            t = reviews_store.get(base.server.shared.REVIEWS_DIR, tid)
             self.assertEqual(
                 t["name"], "After London: London high or low reversal"
             )  # the family, not the rule
@@ -332,7 +332,7 @@ class Reviewer(base.ServerCase):
             self.assertEqual(t["proposal"]["lesson"]["cause"], "stop")
             lines = [
                 g
-                for g in reviews_ground.ground(base.server.REVIEWS_DIR)
+                for g in reviews_ground.ground(base.server.shared.REVIEWS_DIR)
                 if g.get("setup") == t["name"]
             ]
             self.assertTrue(
@@ -372,7 +372,7 @@ class Reviewer(base.ServerCase):
         self.assertEqual(r.run_once(), 1)
         ts = [
             t
-            for t in reviews_store.load(base.server.REVIEWS_DIR)
+            for t in reviews_store.load(base.server.shared.REVIEWS_DIR)
             if not t.get("deletedAt")
         ]
         self.assertEqual(len(ts), 2)
@@ -419,10 +419,10 @@ class LockOnMissingMinutes(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        os.makedirs(base.server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(base.server.REVIEWS_DIR):
+        os.makedirs(base.server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(base.server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(base.server.REVIEWS_DIR, f))
+                os.remove(os.path.join(base.server.shared.REVIEWS_DIR, f))
         self.was_play, self.was_history = (
             base.server.play_position,
             base.server.has_history,
@@ -458,7 +458,7 @@ class LockOnMissingMinutes(base.ServerCase):
         self.api.call("POST", "/api/backtest/trades/take", {"id": lost["id"]})
         return next(
             t["id"]
-            for t in reviews_store.load(base.server.REVIEWS_DIR)
+            for t in reviews_store.load(base.server.shared.REVIEWS_DIR)
             if not t.get("deletedAt")
             and base.server.backtest_trade_of_review(t["id"])
             and base.server.backtest_trade_of_review(t["id"])["id"] == lost["id"]
@@ -466,9 +466,9 @@ class LockOnMissingMinutes(base.ServerCase):
 
     def test_the_system_position_keeps_the_scouts_result_and_a_moved_one_waits(self):
         tid = self.take(1)
-        if reviews_store.get(base.server.REVIEWS_DIR, tid).get("locked"):
+        if reviews_store.get(base.server.shared.REVIEWS_DIR, tid).get("locked"):
             base.server.lock_trade({"id": tid, "locked": False})
-        reviews_store.update(base.server.REVIEWS_DIR, tid, {"ready": True})
+        reviews_store.update(base.server.shared.REVIEWS_DIR, tid, {"ready": True})
         got = base.server.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])
         self.assertEqual(
@@ -476,10 +476,10 @@ class LockOnMissingMinutes(base.ServerCase):
         )  # the scout's own
         base.server.lock_trade({"id": tid, "locked": False})
         reviews_store.update(
-            base.server.REVIEWS_DIR, tid, {"stop": 101.4}
+            base.server.shared.REVIEWS_DIR, tid, {"stop": 101.4}
         )  # the trader moved it
         reviews_store.update(
-            base.server.REVIEWS_DIR, tid, {"ready": True}
+            base.server.shared.REVIEWS_DIR, tid, {"ready": True}
         )  # and read it again
         with self.assertRaises(base.server.HttpError) as e:
             base.server.lock_trade({"id": tid, "locked": True})
@@ -491,10 +491,10 @@ class LockOnMissingMinutes(base.ServerCase):
         )  # a test or probe server: nothing can be known
         tid = self.take(2)
         reviews_store.update(
-            base.server.REVIEWS_DIR, tid, {"stop": 101.4}
+            base.server.shared.REVIEWS_DIR, tid, {"stop": 101.4}
         )  # not the system's position any more
-        reviews_store.update(base.server.REVIEWS_DIR, tid, {"ready": True})
-        if reviews_store.get(base.server.REVIEWS_DIR, tid).get("locked"):
+        reviews_store.update(base.server.shared.REVIEWS_DIR, tid, {"ready": True})
+        if reviews_store.get(base.server.shared.REVIEWS_DIR, tid).get("locked"):
             base.server.lock_trade({"id": tid, "locked": False})
         got = base.server.lock_trade({"id": tid, "locked": True})
         self.assertTrue(got["locked"])

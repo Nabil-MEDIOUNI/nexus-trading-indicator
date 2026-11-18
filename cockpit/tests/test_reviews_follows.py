@@ -65,11 +65,11 @@ def SNAP(t):
 class Follows(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(server.REVIEWS_DIR):
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl", ".txt", ".py")):
-                os.remove(os.path.join(server.REVIEWS_DIR, f))
-        self.fake_dir = os.path.join(server.REVIEWS_DIR, "fake")
+                os.remove(os.path.join(server.shared.REVIEWS_DIR, f))
+        self.fake_dir = os.path.join(server.shared.REVIEWS_DIR, "fake")
         os.makedirs(self.fake_dir, exist_ok=True)
         for f in os.listdir(self.fake_dir):
             os.remove(os.path.join(self.fake_dir, f))
@@ -144,7 +144,7 @@ class Follows(base.ServerCase):
         return self.call("/api/reviews/trades/lock", {"locked": on})
 
     def notes(self):
-        p = os.path.join(server.REVIEWS_DIR, "system-notes.json")
+        p = os.path.join(server.shared.REVIEWS_DIR, "system-notes.json")
         return (
             json.loads(pathlib.Path(p).read_text(encoding="utf-8"))
             if os.path.exists(p)

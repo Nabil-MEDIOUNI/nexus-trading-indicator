@@ -32,8 +32,8 @@ sys.path.insert(
 import server  # noqa: E402  (must load after the environment variable is set)
 
 # If another test module imported server.py before this one, it kept the real cockpit/data: stop before any test writes there.
-assert os.path.realpath(server.JOURNAL_DIR) == os.path.realpath(TMP), (
-    f"server.py points at {server.JOURNAL_DIR}, not the test folder: import test_server before server"
+assert os.path.realpath(server.shared.JOURNAL_DIR) == os.path.realpath(TMP), (
+    f"server.py points at {server.shared.JOURNAL_DIR}, not the test folder: import test_server before server"
 )
 
 PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()

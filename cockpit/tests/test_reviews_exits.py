@@ -108,7 +108,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
 
 class Exits(unittest.TestCase):
     def setUp(self):
-        self.dir = base.server.REVIEWS_DIR
+        self.dir = base.server.shared.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):

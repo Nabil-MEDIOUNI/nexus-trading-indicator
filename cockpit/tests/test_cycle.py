@@ -30,18 +30,18 @@ M = 60000
 class Routes(base.ServerCase):
     def setUp(self):
         super().setUp()
-        self.saved = (server.DETECTOR, server.minutes_of)
-        self.dir = server.REVIEWS_DIR
+        self.saved = (server.shared.DETECTOR, server.minutes_of)
+        self.dir = server.shared.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):
                 os.remove(os.path.join(self.dir, f))
 
     def tearDown(self):
-        server.DETECTOR, server.minutes_of = self.saved
+        server.shared.DETECTOR, server.minutes_of = self.saved
 
     def test_the_detectors_status_is_what_the_top_bar_reads(self):
-        server.DETECTOR = None
+        server.shared.DETECTOR = None
         code, got = self.api.call("GET", "/api/live/status")
         self.assertEqual((code, got["detector"]), (200, False))
 
@@ -54,7 +54,7 @@ class Routes(base.ServerCase):
                     "behind": False,
                 }
 
-        server.DETECTOR = Det()
+        server.shared.DETECTOR = Det()
         code, got = self.api.call("GET", "/api/live/status")
         self.assertEqual(
             (got["detector"], got["lastRunAt"], got["lastError"]),
@@ -103,7 +103,7 @@ class ReviewHistory(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        self.dir = server.REVIEWS_DIR
+        self.dir = server.shared.REVIEWS_DIR
 
     def test_a_version_is_deleted_and_a_redo_dismissed_the_review_as_it_stands_untouched(
         self,
@@ -197,10 +197,11 @@ if __name__ == "__main__":
 class NoBash(unittest.TestCase):
     def test_what_the_server_runs_never_calls_bash(self):
         # in the server, `bash` is Windows' WSL, not Git Bash: a script it runs must never call it
-        with open(
-            os.path.join(HERE, "..", "server", "server.py"), encoding="utf-8"
-        ) as f:
-            self.assertNotIn('"bash"', f.read())
+        folder = os.path.join(HERE, "..", "server")
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(".py"):
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    self.assertNotIn('"bash"', f.read(), name)
 
 
 class SetupSinceLive(base.ServerCase):
@@ -210,12 +211,12 @@ class SetupSinceLive(base.ServerCase):
 
     def setUp(self):
         super().setUp()
-        self.dir = server.REVIEWS_DIR
+        self.dir = server.shared.REVIEWS_DIR
         os.makedirs(self.dir, exist_ok=True)
         for f in os.listdir(self.dir):
             if f.endswith((".json", ".jsonl")):
                 os.remove(os.path.join(self.dir, f))
-        self.setups = server.SETUPS_FILE
+        self.setups = server.shared.SETUPS_FILE
         self.write_setups(["L1"])
         self.saved_settings = server.load_settings
 

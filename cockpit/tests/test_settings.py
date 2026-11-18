@@ -31,7 +31,7 @@ class Settings(base.ServerCase):
     def setUp(self):
         super().setUp()
         for name in ("settings.json",):
-            p = os.path.join(server.JOURNAL_DIR, name)
+            p = os.path.join(server.shared.JOURNAL_DIR, name)
             if os.path.exists(p):
                 os.remove(p)
 
@@ -53,7 +53,7 @@ class Settings(base.ServerCase):
                 "startAt": 1792000000000,
             },
         }
-        path = os.path.join(server.JOURNAL_DIR, "settings.json")
+        path = os.path.join(server.shared.JOURNAL_DIR, "settings.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(old, f)
         status, got = self.api.call("GET", "/api/settings")
@@ -166,10 +166,10 @@ class SetupRecords(base.ServerCase):
         )
         self.assertEqual(status, 200, got)
         tid = got["trade"]["id"]
-        reviews_store.update(server.REVIEWS_DIR, tid, {"name": name})
+        reviews_store.update(server.shared.REVIEWS_DIR, tid, {"name": name})
         if R is not None:
             reviews_store.set_result(
-                server.REVIEWS_DIR,
+                server.shared.REVIEWS_DIR,
                 tid,
                 True,
                 {"exit": "target" if R > 0 else "stop", "R": R, "at": t + 3600000},
@@ -178,7 +178,7 @@ class SetupRecords(base.ServerCase):
 
     def test_records_and_similar(self):
         backtest_store.import_backtest_trades(
-            server.REVIEWS_DIR,
+            server.shared.REVIEWS_DIR,
             [
                 {
                     "id": f"x|{k}",

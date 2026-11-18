@@ -26,7 +26,7 @@ class TheSetupsHome(base.ServerCase):
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"setups": []})
         self.assertEqual(
-            os.path.normpath(server.SETUPS_DIR), os.path.join(COCKPIT, "setups")
+            os.path.normpath(server.shared.SETUPS_DIR), os.path.join(COCKPIT, "setups")
         )
         with open(
             os.path.join(COCKPIT, "tools", "detect-live.js"), encoding="utf-8"
@@ -34,12 +34,14 @@ class TheSetupsHome(base.ServerCase):
             self.assertIn(
                 'path.join(__dirname, "..", "setups", "setups.json")', f.read()
             )
-        for rel in ("server/server.py", "tools/detect-live.js"):
+        folder = os.path.join(COCKPIT, "server")
+        modules = sorted("server/" + n for n in os.listdir(folder) if n.endswith(".py"))
+        for rel in (*modules, "tools/detect-live.js"):
             with open(os.path.join(COCKPIT, rel), encoding="utf-8") as f:
                 self.assertNotIn("04_setups", f.read(), rel)
 
     def test_no_setups_is_an_empty_list_and_a_sentence(self):
-        with open(server.SETUPS_FILE, "w", encoding="utf-8") as f:
+        with open(server.shared.SETUPS_FILE, "w", encoding="utf-8") as f:
             json.dump({"setups": []}, f)
         code, got = self.api.call("GET", "/api/backtest/setups")
         self.assertEqual((code, got["setups"]), (200, []))
@@ -50,8 +52,8 @@ class TheSetupsHome(base.ServerCase):
         self.assertEqual((got["families"], got["setups"]), ([], []))
 
     def test_no_setups_file_at_all_is_the_same(self):
-        if os.path.exists(server.SETUPS_FILE):
-            os.remove(server.SETUPS_FILE)
+        if os.path.exists(server.shared.SETUPS_FILE):
+            os.remove(server.shared.SETUPS_FILE)
         code, got = self.api.call("GET", "/api/backtest/setups")
         self.assertEqual((code, got["setups"]), (200, []))
 

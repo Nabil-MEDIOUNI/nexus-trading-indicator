@@ -200,10 +200,10 @@ MINE = {
 class Store(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(server.REVIEWS_DIR):
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(server.REVIEWS_DIR, f))
+                os.remove(os.path.join(server.shared.REVIEWS_DIR, f))
         self.t = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
 
     def update(self, **changes):

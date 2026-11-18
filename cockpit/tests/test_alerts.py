@@ -13,7 +13,7 @@ server = base.server
 class Alerts(base.ServerCase):
     def setUp(self):
         super().setUp()
-        path = os.path.join(server.JOURNAL_DIR, "alerts.json")
+        path = os.path.join(server.shared.JOURNAL_DIR, "alerts.json")
         if os.path.exists(path):
             os.remove(path)
 

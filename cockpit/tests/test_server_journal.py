@@ -164,13 +164,13 @@ class JournalGuards(base.ServerCase):
         self.open_trade(
             "k-2", source="manual"
         )  # the second save makes the backup hold k-1
-        self._corrupt(server.JOURNAL_FILE)
+        self._corrupt(server.shared.JOURNAL_FILE)
         status, body = self.api.call("GET", "/api/journal")
         self.assertEqual(status, 200)
         self.assertEqual([e["id"] for e in body["entries"]], ["k-1"])
         kept = [
             n
-            for n in os.listdir(server.JOURNAL_DIR)
+            for n in os.listdir(server.shared.JOURNAL_DIR)
             if n.startswith("journal.corrupt-")
         ]
         self.assertEqual(len(kept), 1)
@@ -180,19 +180,19 @@ class JournalGuards(base.ServerCase):
     def test_an_empty_journal_file_with_a_backup_is_restored(self):
         self.open_trade("z-1", source="manual")
         self.open_trade("z-2", source="manual")
-        self._corrupt(server.JOURNAL_FILE, "")
+        self._corrupt(server.shared.JOURNAL_FILE, "")
         self.assertEqual([e["id"] for e in entries(self.api)], ["z-1"])
 
     def test_both_files_unreadable_starts_empty_and_keeps_both_broken_files(self):
         self.open_trade("y-1", source="manual")
         self.open_trade("y-2", source="manual")
-        self._corrupt(server.JOURNAL_FILE)
-        self._corrupt(server.JOURNAL_FILE + ".bak")
+        self._corrupt(server.shared.JOURNAL_FILE)
+        self._corrupt(server.shared.JOURNAL_FILE + ".bak")
         status, body = self.api.call("GET", "/api/journal")
         self.assertEqual((status, body["entries"]), (200, []))
         kept = [
             n
-            for n in os.listdir(server.JOURNAL_DIR)
+            for n in os.listdir(server.shared.JOURNAL_DIR)
             if n.startswith("journal.corrupt-")
             or n.startswith("journal.json.bak.corrupt-")
         ]
@@ -202,7 +202,7 @@ class JournalGuards(base.ServerCase):
     def test_a_journal_that_is_not_a_list_is_treated_as_corrupt(self):
         self.open_trade("l-1", source="manual")
         self.open_trade("l-2", source="manual")
-        self._corrupt(server.JOURNAL_FILE, json.dumps({"entries": []}))
+        self._corrupt(server.shared.JOURNAL_FILE, json.dumps({"entries": []}))
         self.assertEqual([e["id"] for e in entries(self.api)], ["l-1"])
 
     # ---- bad input
@@ -304,23 +304,25 @@ class YourData(base.ServerCase):
         import json as j
 
         self.open_trade("mine-1", source="manual")
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         with open(
-            os.path.join(server.REVIEWS_DIR, "trades.json"), "w", encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "trades.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             j.dump([{"id": "r1", "source": "mine"}], f)
         with open(
-            os.path.join(server.REVIEWS_DIR, "common-ground.json"),
+            os.path.join(server.shared.REVIEWS_DIR, "common-ground.json"),
             "w",
             encoding="utf-8",
         ) as f:
             j.dump([{"id": "g1", "text": "a step"}], f)
-        os.makedirs(server.SCREENSHOT_DIR, exist_ok=True)
-        with open(os.path.join(server.SCREENSHOT_DIR, "a.png"), "wb") as f:
+        os.makedirs(server.shared.SCREENSHOT_DIR, exist_ok=True)
+        with open(os.path.join(server.shared.SCREENSHOT_DIR, "a.png"), "wb") as f:
             f.write(b"x")
-        os.makedirs(os.path.join(server.JOURNAL_DIR, "backups"), exist_ok=True)
+        os.makedirs(os.path.join(server.shared.JOURNAL_DIR, "backups"), exist_ok=True)
         market = os.path.join(
-            server.JOURNAL_DIR, "candles-market.sqlite"
+            server.shared.JOURNAL_DIR, "candles-market.sqlite"
         )  # stands for the market data, which stays
         with open(market, "wb") as f:
             f.write(b"x")
@@ -336,15 +338,15 @@ class YourData(base.ServerCase):
         self.assertEqual(
             self.api.call("POST", "/api/data/delete", {"confirm": "delete"})[0], 400
         )
-        self.assertTrue(os.path.exists(server.JOURNAL_FILE))
+        self.assertTrue(os.path.exists(server.shared.JOURNAL_FILE))
         status, body = self.api.call("POST", "/api/data/delete", {"confirm": "DELETE"})
         self.assertEqual(status, 200, body)
         for path in (
-            server.JOURNAL_FILE,
-            server.SCREENSHOT_DIR,
-            os.path.join(server.JOURNAL_DIR, "backups"),
-            os.path.join(server.REVIEWS_DIR, "trades.json"),
-            os.path.join(server.REVIEWS_DIR, "common-ground.json"),
+            server.shared.JOURNAL_FILE,
+            server.shared.SCREENSHOT_DIR,
+            os.path.join(server.shared.JOURNAL_DIR, "backups"),
+            os.path.join(server.shared.REVIEWS_DIR, "trades.json"),
+            os.path.join(server.shared.REVIEWS_DIR, "common-ground.json"),
         ):
             self.assertFalse(os.path.exists(path), path)
         self.assertTrue(os.path.exists(market))  # public market data stays

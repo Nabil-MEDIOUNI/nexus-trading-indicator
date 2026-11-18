@@ -34,10 +34,10 @@ class BacktestTrades(base.ServerCase):
     def setUp(self):
         super().setUp()
         os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(server.REVIEWS_DIR):
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(server.REVIEWS_DIR, f))
+                os.remove(os.path.join(server.shared.REVIEWS_DIR, f))
 
     def post(self, path, body):
         return self.api.call("POST", path, body)
@@ -184,18 +184,20 @@ class BacktestTrades(base.ServerCase):
         import backtest_store
 
         self.post("/api/backtest/trades/import", {"trades": [ONE]})
-        self.assertEqual(len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 1)
-        path = backtest_store._backtest_trades_path(server.REVIEWS_DIR)  # noqa: SLF001
+        self.assertEqual(
+            len(backtest_store.backtest_trades(server.shared.REVIEWS_DIR)), 1
+        )
+        path = backtest_store._backtest_trades_path(server.shared.REVIEWS_DIR)  # noqa: SLF001
         good = pathlib.Path(path).read_text(encoding="utf-8")
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good[: len(good) // 2])  # half written, as a reader may see it
-        self.assertEqual(backtest_store.backtest_trades(server.REVIEWS_DIR), [])
+        self.assertEqual(backtest_store.backtest_trades(server.shared.REVIEWS_DIR), [])
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good)
         self.assertEqual(
-            len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 1
+            len(backtest_store.backtest_trades(server.shared.REVIEWS_DIR)), 1
         )  # read again, not the cached empty list
 
     def test_a_backtest_trade_is_listed_apart_without_its_outcome_and_never_among_the_trades(
@@ -302,7 +304,9 @@ class BacktestTrades(base.ServerCase):
     def test_each_source_replaces_only_its_own_untouched_backtest_trades(self):
         # the detector's rows beside the posted books, neither wiping the other
         live = dict(ONE, id="live|SOL|s1|1|1", live={"state": "active", "since": AT})
-        server.backtest_store.import_backtest_trades(server.REVIEWS_DIR, [live], "live")
+        server.backtest_store.import_backtest_trades(
+            server.shared.REVIEWS_DIR, [live], "live"
+        )
         books = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(3)]
         status, got = self.post(
             "/api/backtest/trades/import", {"trades": books, "source": "backtest"}
@@ -586,8 +590,8 @@ class BacktestTrades(base.ServerCase):
         import live_detect
 
         d = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda: {"trades": [entry], "errors": []},
         )
         counts = d.once()
@@ -634,7 +638,7 @@ class BacktestTrades(base.ServerCase):
             [AT + 2 * m, 121.2, 121.29, 121.1, 121.25, 1],
         ]
         ended = backtest_store.settle_live(
-            server.REVIEWS_DIR, lambda coin, a, b: rows, now=AT + 3 * m
+            server.shared.REVIEWS_DIR, lambda coin, a, b: rows, now=AT + 3 * m
         )
         by = {f["id"]: f for f in self.listed()}
         self.assertEqual(set(ended), {sell["id"], waiting["id"]})
@@ -662,8 +666,8 @@ class BacktestTrades(base.ServerCase):
 
         calls, t = [], [1_000_000.0]
         d = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: calls.append(since) or {"trades": [], "errors": []},
             settle=lambda: calls.append("settle"),
             tick=0.01,
@@ -773,8 +777,8 @@ class BacktestTrades(base.ServerCase):
             calls, t = [], [3_000_000.0]
             ready = {"at": None}
             d = live_detect.Detector(
-                server.COCKPIT_DIR,
-                server.REVIEWS_DIR,
+                server.shared.COCKPIT_DIR,
+                server.shared.REVIEWS_DIR,
                 run=lambda since=None: (
                     calls.append(since) or {"trades": [], "errors": []}
                 ),
@@ -826,8 +830,8 @@ class BacktestTrades(base.ServerCase):
             return stored["to"] >= at
 
         d = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
@@ -837,8 +841,8 @@ class BacktestTrades(base.ServerCase):
         self.assertEqual(set(asked), {999_900_000}, "the 5m close the run reads")
         self.assertGreater(len(asked), 2, "it waited for the minute")
         stuck = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
@@ -878,8 +882,8 @@ class BacktestTrades(base.ServerCase):
 
         t = [2_000_000.0]
         mk = lambda: live_detect.Detector(  # noqa: E731
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: {"trades": [], "errors": []},
             tick=0.01,
             clock=lambda: t[0],
@@ -895,8 +899,8 @@ class BacktestTrades(base.ServerCase):
         self.assertTrue(c.needs_catch_up())
         # a failure is said, not hidden
         bad = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: (_ for _ in ()).throw(RuntimeError("node broke")),
             tick=0.01,
             clock=lambda: t[0],

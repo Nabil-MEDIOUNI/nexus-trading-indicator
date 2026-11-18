@@ -42,11 +42,11 @@ MINE = {
 class Flags(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        for f in os.listdir(server.REVIEWS_DIR):
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        for f in os.listdir(server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
-                os.remove(os.path.join(server.REVIEWS_DIR, f))
-        self.fake_dir = os.path.join(server.REVIEWS_DIR, "fake")
+                os.remove(os.path.join(server.shared.REVIEWS_DIR, f))
+        self.fake_dir = os.path.join(server.shared.REVIEWS_DIR, "fake")
         os.makedirs(self.fake_dir, exist_ok=True)
         for f in os.listdir(self.fake_dir):
             os.remove(os.path.join(self.fake_dir, f))
@@ -56,7 +56,7 @@ class Flags(base.ServerCase):
         server.CLAUDE_CMD = fake
         self.trade = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
         reviews_flags.add_system_notes(
-            server.REVIEWS_DIR,
+            server.shared.REVIEWS_DIR,
             self.trade["id"],
             [
                 {
@@ -116,7 +116,7 @@ class Flags(base.ServerCase):
         self.assertEqual(status, 200, got)
         self.assertEqual([f["status"] for f in got["flags"]], ["fixed", "fixed"])
         self.assertEqual(
-            len(reviews_flags.system_notes(server.REVIEWS_DIR)), 1
+            len(reviews_flags.system_notes(server.shared.REVIEWS_DIR)), 1
         )  # fixed flags are no longer fed as known misses
 
         status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[0]})
@@ -126,7 +126,9 @@ class Flags(base.ServerCase):
         status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[1]})
         self.assertEqual(got["flags"][0]["status"], "still there")
         self.assertEqual(
-            [n["text"] for n in reviews_flags.system_notes(server.REVIEWS_DIR)][0],
+            [n["text"] for n in reviews_flags.system_notes(server.shared.REVIEWS_DIR)][
+                0
+            ],
             "The trigger check misses the 5m CHoCH up at 08:45",
         )  # a fix that did not hold is fed to Claude again
 
@@ -161,12 +163,12 @@ class Flags(base.ServerCase):
         )
         self.assertEqual(status, 200, got)
         self.assertEqual(got["flags"][0]["reason"], "The 1H internal was read right")
-        self.assertEqual(len(reviews_flags.system_notes(server.REVIEWS_DIR)), 2)
+        self.assertEqual(len(reviews_flags.system_notes(server.shared.REVIEWS_DIR)), 2)
         status, got = self.api.call(
             "POST", "/api/reviews/flags/open", {"ids": [f["id"]]}
         )
         self.assertEqual(got["flags"][0]["status"], "open")  # opened again
-        self.assertEqual(len(reviews_flags.system_notes(server.REVIEWS_DIR)), 3)
+        self.assertEqual(len(reviews_flags.system_notes(server.shared.REVIEWS_DIR)), 3)
 
     def test_a_flag_is_grouped_by_the_check_it_names_first(self):
         # Claude's own words on the trader's trades, 2026-10-04 to 10-13

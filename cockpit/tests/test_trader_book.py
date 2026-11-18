@@ -242,7 +242,7 @@ class TheScoutIsNeverWritten(unittest.TestCase):
 
         import server
 
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         now = int(time.time() * 1000)
         rows = [
             dict(
@@ -263,19 +263,19 @@ class TheScoutIsNeverWritten(unittest.TestCase):
                 touchAt=now - 10 * M,
             ),
         ]
-        path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
+        path = os.path.join(server.shared.REVIEWS_DIR, "backtest-trades.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(rows, f)
-        sdir = os.path.dirname(server.SETUPS_FILE)
+        sdir = os.path.dirname(server.shared.SETUPS_FILE)
         os.makedirs(sdir, exist_ok=True)
-        if not os.path.exists(server.SETUPS_FILE):
-            with open(server.SETUPS_FILE, "w", encoding="utf-8") as f:
+        if not os.path.exists(server.shared.SETUPS_FILE):
+            with open(server.shared.SETUPS_FILE, "w", encoding="utf-8") as f:
                 json.dump({"setups": []}, f)
         fb = os.path.join(sdir, "family-backtest.json")
         if not os.path.exists(fb):
             with open(fb, "w", encoding="utf-8") as f:
                 json.dump({"families": []}, f)
-        files = [path, server.SETUPS_FILE, fb]
+        files = [path, server.shared.SETUPS_FILE, fb]
 
         def digest():
             out = []
@@ -310,8 +310,8 @@ class PauseAndStartFresh(unittest.TestCase):
 
         calls, t = [], [2_000_000.0]
         d = live_detect.Detector(
-            server.COCKPIT_DIR,
-            server.REVIEWS_DIR,
+            server.shared.COCKPIT_DIR,
+            server.shared.REVIEWS_DIR,
             run=lambda since=None: calls.append("run") or {"trades": [], "errors": []},
             settle=lambda: calls.append("settle"),
             tick=0.01,
@@ -348,7 +348,7 @@ class PauseAndStartFresh(unittest.TestCase):
 
         import server
 
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         rows = [
             {
                 "id": "live|ALGO|a|1|1",
@@ -366,17 +366,19 @@ class PauseAndStartFresh(unittest.TestCase):
             },
         ]
         with open(
-            os.path.join(server.REVIEWS_DIR, "backtest-trades.json"),
+            os.path.join(server.shared.REVIEWS_DIR, "backtest-trades.json"),
             "w",
             encoding="utf-8",
         ) as f:
             json.dump(rows, f)
         with open(
-            os.path.join(server.REVIEWS_DIR, "trades.json"), "w", encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "trades.json"),
+            "w",
+            encoding="utf-8",
         ) as f:
             json.dump([{"id": "TRADE|ALGO|x", "name": "a review"}], f)
         with open(
-            os.path.join(server.REVIEWS_DIR, "live-moments.jsonl"),
+            os.path.join(server.shared.REVIEWS_DIR, "live-moments.jsonl"),
             "w",
             encoding="utf-8",
         ) as f:
@@ -388,16 +390,20 @@ class PauseAndStartFresh(unittest.TestCase):
         self.assertEqual(
             [
                 x["id"]
-                for x in server.backtest_store.backtest_trades(server.REVIEWS_DIR)
+                for x in server.backtest_store.backtest_trades(
+                    server.shared.REVIEWS_DIR
+                )
             ],
             ["found|ALGO|1|1"],
         )
         with open(
-            os.path.join(server.REVIEWS_DIR, "trades.json"), encoding="utf-8"
+            os.path.join(server.shared.REVIEWS_DIR, "trades.json"), encoding="utf-8"
         ) as f:
             self.assertEqual(json.load(f), [])
         self.assertFalse(
-            os.path.exists(os.path.join(server.REVIEWS_DIR, "live-moments.jsonl"))
+            os.path.exists(
+                os.path.join(server.shared.REVIEWS_DIR, "live-moments.jsonl")
+            )
         )
         for name in ("backtest-trades.json", "trades.json", "live-moments.jsonl"):
             self.assertTrue(os.path.exists(os.path.join(got["backup"], name)), name)

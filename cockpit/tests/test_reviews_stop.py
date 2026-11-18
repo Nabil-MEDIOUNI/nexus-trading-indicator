@@ -22,8 +22,8 @@ print("too late")
 class Stop(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.makedirs(server.REVIEWS_DIR, exist_ok=True)
-        self.fake = os.path.join(server.REVIEWS_DIR, "slow_claude.py")
+        os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
+        self.fake = os.path.join(server.shared.REVIEWS_DIR, "slow_claude.py")
         with open(self.fake, "w", encoding="utf-8") as f:
             f.write(SLOW)
         server.CLAUDE_CMD = self.fake
