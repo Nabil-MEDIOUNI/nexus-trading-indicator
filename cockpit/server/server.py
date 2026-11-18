@@ -25,14 +25,12 @@ Environment:
 """
 
 import argparse
-import atexit
 import base64
 import datetime
 import gzip
 import json
 import logging
 import os
-import queue
 import re
 import shutil
 import signal
@@ -76,6 +74,8 @@ import journal_api
 import settings_store
 import chart_drawings
 import price_alerts
+import tv_bridge
+import static_files
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -85,17 +85,6 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
-TV_DRAWINGS_FILE = os.path.join(shared.JOURNAL_DIR, "tv-drawings.json")
-TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
-    shared.COCKPIT_DIR, "tools", "tradingview.js"
-)
-
-
-# Hot reload: the browser listens on /api/dev/reload and is told when a page or engine file changes.
-# Set NEXUS_DEV_RELOAD=0 to turn it off (the test servers do). WATCH_DIRS can be changed by tests.
-WATCH_DIRS = [shared.WEB_DIR, shared.ENGINE_DIR]
-WATCH_EXT = (".html", ".css", ".js")
-WATCH_SKIP = {"fonts", "node_modules"}
 
 
 # ---- the open forward trades ended by the server itself, from the stored minutes
@@ -817,57 +806,6 @@ def similar_trades(trade_id):
         if hit and hit["backtest"]["n"]
         else None,
     }
-
-
-def static_root():
-    """The folder the page is served from: the built bundle in production, the sources otherwise."""
-    if shared.prod_enabled() and os.path.isfile(
-        os.path.join(shared.DIST_DIR, "index.html")
-    ):
-        return shared.DIST_DIR
-    return shared.WEB_DIR
-
-
-def dev_reload_enabled():
-    return os.environ.get("NEXUS_DEV_RELOAD", "1") != "0" and not shared.prod_enabled()
-
-
-_snap_cache = {"dir": None, "at": 0.0, "snap": {}}
-_snap_lock = threading.Lock()
-
-
-def shared_snapshot():
-    """watch_snapshot, but at most twice a second however many browser tabs are listening."""
-    with _snap_lock:
-        now = time.monotonic()
-        key = tuple(WATCH_DIRS)
-        if _snap_cache["dir"] != key or now - _snap_cache["at"] > 0.4:
-            _snap_cache.update(dir=key, at=now, snap=watch_snapshot())
-        return _snap_cache["snap"]
-
-
-def watch_snapshot():
-    """Modification time of every page and engine file, keyed by path."""
-    snap = {}
-    for base in WATCH_DIRS:
-        for root, dirs, files in os.walk(base):
-            dirs[:] = [d for d in dirs if d not in WATCH_SKIP and not d.startswith(".")]
-            for name in files:
-                if name.endswith(WATCH_EXT):
-                    full = os.path.join(root, name)
-                    try:
-                        snap[full] = os.stat(full).st_mtime_ns
-                    except OSError:
-                        pass  # the file was replaced while saving
-    return snap
-
-
-def changed_kind(old, new):
-    """'css' when only stylesheets changed, 'reload' when anything else did, None when nothing did."""
-    diff = [k for k in set(old) | set(new) if old.get(k) != new.get(k)]
-    if not diff:
-        return None
-    return "css" if all(k.endswith(".css") for k in diff) else "reload"
 
 
 _MEMO = {}
@@ -1632,24 +1570,6 @@ def picture_of(trade_id):
     looks at the chart (the story, the verdict and the redo see it too)."""
     name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
     return name if os.path.exists(os.path.join(shared.EYES_DIR, name)) else None
-
-
-def code_version():
-    """Whether the server's code on disk is newer than the code running: a change of cockpit/server needs a restart, and the
-    page says so instead of quietly showing old behaviour (2026-10-06)."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    changed = max(
-        os.path.getmtime(os.path.join(here, f))
-        for f in os.listdir(here)
-        if f.endswith(".py")
-    )
-    return {
-        "started": int(shared.STARTED * 1000),
-        "changed": int(changed * 1000),
-        "stale": changed > shared.STARTED + 1,
-        "background": "--background"
-        in sys.argv,  # npm run background:status tells the two apart
-    }
 
 
 ENTRY_STATE = os.path.join(shared.COCKPIT_DIR, "tools", "entry-state.js")
@@ -2418,191 +2338,6 @@ def draft_script(body):
     }
 
 
-def load_tv_drawings():
-    try:
-        with open(TV_DRAWINGS_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def save_tv_drawings(data):
-    os.makedirs(shared.JOURNAL_DIR, exist_ok=True)
-    tmp = TV_DRAWINGS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-    reviews_files.replace_file(tmp, TV_DRAWINGS_FILE)
-
-
-class TvBridge:
-    """One long-lived `node tradingview.js serve` process for every TradingView request.
-
-    Starting a Node process per call loaded the MCP modules and reconnected to TradingView each time (about half a second, a second and
-    a half when cold). The long-lived process keeps the modules and the connection: a call costs a few milliseconds plus the chart work
-    itself. One request at a time, in arrival order (the chart is one shared resource). A process that died, hung or answered nonsense
-    is replaced on the next call."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.proc = None
-        self.lines = queue.Queue()
-        self.next_id = 1
-
-    def _reader(self, proc):
-        try:
-            for line in proc.stdout:
-                self.lines.put((proc, line))
-        except (OSError, ValueError):
-            pass  # its pipe closed by stop(): the process is gone
-        self.lines.put((proc, None))  # the process ended
-
-    def _start(self):
-        self.proc = subprocess.Popen(
-            ["node", TV_BRIDGE, "serve"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            bufsize=1,
-            cwd=shared.COCKPIT_DIR,
-        )
-        threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
-
-    def stop(self):
-        proc, self.proc = self.proc, None
-        self._drop(proc)
-
-    @staticmethod
-    def _drop(proc):
-        """A bridge process ended for good: killed, waited for and its pipes closed (each restart left them open)."""
-        if proc is None:
-            return
-        try:
-            proc.kill()
-        except OSError:
-            pass
-        try:
-            proc.wait(timeout=2)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-        for pipe in (proc.stdin, proc.stdout):
-            try:
-                if pipe:
-                    pipe.close()
-            except OSError:
-                pass
-
-    def call(self, action, payload, timeout=60):
-        with self.lock:
-            for attempt in (0, 1):
-                if self.proc is None or self.proc.poll() is not None:
-                    self.stop()  # a process that ended: its pipes closed before the next
-                    try:
-                        self._start()
-                    except FileNotFoundError:
-                        return {
-                            "ok": False,
-                            "code": "no_node",
-                            "message": "Node.js was not found.",
-                            "fix": "Install Node.js 18 or newer and restart the server.",
-                        }
-                rid = self.next_id
-                self.next_id += 1
-                proc = self.proc
-                try:
-                    proc.stdin.write(
-                        json.dumps({"id": rid, "action": action, "payload": payload})
-                        + "\n"
-                    )
-                    proc.stdin.flush()
-                except (OSError, ValueError):
-                    self.stop()
-                    continue  # a dead process: start a new one and ask again
-                deadline = time.monotonic() + timeout
-                while True:
-                    try:
-                        who, line = self.lines.get(
-                            timeout=max(0.05, deadline - time.monotonic())
-                        )
-                    except queue.Empty:
-                        self.stop()
-                        return {
-                            "ok": False,
-                            "code": "timeout",
-                            "message": "TradingView did not answer in time.",
-                            "fix": "Check that TradingView is open and not frozen, then try again.",
-                        }
-                    if who is not proc:
-                        continue  # an old process
-                    if line is None:
-                        self.stop()
-                        break  # ended while we waited: try once more with a new one
-                    try:
-                        answer = json.loads(line)
-                    except ValueError:
-                        continue
-                    if answer.get("id") != rid:
-                        continue  # a late answer to an earlier call
-                    answer.pop("id", None)
-                    return answer
-            return {
-                "ok": False,
-                "code": "bridge_error",
-                "message": "The TradingView bridge stopped. Run node cockpit/tools/tradingview.js health in a terminal to see why.",
-                "fix": "Run node cockpit/tools/tradingview.js health in a terminal to see the error.",
-            }
-
-
-TV_BRIDGE_PROC = TvBridge()
-
-
-atexit.register(TV_BRIDGE_PROC.stop)
-
-
-def run_tv_bridge(action, payload):
-    """Call tradingview.js. It prints one JSON line: {ok: true, ...} or {ok: false, code, message, fix}."""
-    mock = os.environ.get("NEXUS_TV_BRIDGE_MOCK", "")
-    if mock:
-        if mock == "notrunning":
-            return {
-                "ok": False,
-                "code": "not_running",
-                "message": "TradingView is not running with the debug port open.",
-                "fix": "Start TradingView Desktop with --remote-debugging-port=9222, or run the tv_launch tool of the TradingView MCP.",
-            }
-        if mock == "chart":
-            return {
-                "ok": False,
-                "code": "chart_error",
-                "message": "TradingView answered, but the chart did not accept the drawing.",
-                "fix": "Open a chart tab in TradingView and try again.",
-            }
-        if action == "draw":
-            risk = abs(payload["entry"] - payload["stop"])
-            return {
-                "ok": True,
-                "entity_id": "MOCK" + str(abs(hash(payload.get("key", ""))) % 100000),
-                "symbol": "KRAKEN:" + str(payload.get("coin", "")) + "USD",
-                "timeframe": payload.get("tf"),
-                "switched_symbol": False,
-                "risk_reward": round(
-                    abs(payload["target"] - payload["entry"]) / risk, 2
-                )
-                if risk
-                else None,
-            }
-        if action == "health":
-            return {"ok": True, "symbol": "KRAKEN:ALGOUSD", "resolution": "15"}
-        if action == "open":
-            return {
-                "ok": True,
-                "symbol": "KRAKEN:" + str(payload.get("coin", "")) + "USD",
-            }
-        return {"ok": True, "removed": True}
-    return TV_BRIDGE_PROC.call(action, payload)
-
-
 # the page addresses of before: each forwards to the address that carries the page's name
 OLD_PAGES = {
     "/stats": "/statistics",
@@ -2612,7 +2347,11 @@ OLD_PAGES = {
 
 
 class AppHandler(
-    market_candles.MarketRoutes, journal_api.JournalRoutes, BaseHTTPRequestHandler
+    static_files.StaticRoutes,
+    market_candles.MarketRoutes,
+    journal_api.JournalRoutes,
+    tv_bridge.TvRoutes,
+    BaseHTTPRequestHandler,
 ):
     # HTTP/1.1 keeps the connection open, so the page's 15 or so files do not each pay for a new one.
     # Every answer therefore carries a Content-Length (the event stream closes its connection on purpose).
@@ -2834,7 +2573,7 @@ class AppHandler(
                 return
             self._json(200, {"entries": entries})
         elif parsed.path == "/api/version":
-            self._json(200, code_version())
+            self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
             self._json(200, {"trades": reviews_trades()})
         elif parsed.path == "/api/reviews/ground":
@@ -2962,7 +2701,7 @@ class AppHandler(
                 },
             )
         elif parsed.path == "/api/tradingview/drawings":
-            self._json(200, {"drawings": load_tv_drawings()})
+            self._json(200, {"drawings": tv_bridge.load_tv_drawings()})
         elif parsed.path == "/api/statistics/trades":
             self._json(200, statistics_trades())
         elif parsed.path == "/api/data/export":
@@ -2979,7 +2718,7 @@ class AppHandler(
         elif parsed.path == "/api/dev/reload":
             self.serve_dev_reload()
         elif parsed.path == "/api/tradingview/health":
-            self._json(200, run_tv_bridge("health", {}))
+            self._json(200, tv_bridge.run_tv_bridge("health", {}))
         elif parsed.path.startswith("/screenshots/"):
             self.serve_screenshot(parsed.path)
         elif parsed.path.startswith("/api/"):
@@ -3262,205 +3001,6 @@ class AppHandler(
         else:
             self._json(404, {"error": "not found", "code": "not_found"})
 
-    # ---- files
-
-    def _send_file(self, full, cache=None):
-        status, headers, body = http_utils.file_response(
-            full, self.headers, self.command, cache
-        )
-        self._send(status, headers, body)
-
-    def serve_static(self, url_path):
-        root = static_root()
-        if root == shared.WEB_DIR and url_path.startswith("/engine/"):
-            root, url_path = shared.ENGINE_DIR, url_path[len("/engine") :]
-        full = http_utils.resolve_static(root, url_path)
-        if full is None:
-            self._json(404, {"error": "not found", "code": "not_found"})
-            return
-        self._send_file(full)
-
-    def serve_dev_reload(self):
-        """Server-sent events: one 'reload' or 'css' event whenever an app file changes. Ends when the browser leaves."""
-        if not dev_reload_enabled():
-            self._json(404, {"error": "hot reload is off", "code": "not_found"})
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.close_connection = True
-        seen, quiet = watch_snapshot(), 0
-        try:
-            self.wfile.write(b": connected\n\n")
-            self.wfile.flush()
-            while True:
-                time.sleep(0.5)
-                now = shared_snapshot()
-                kind = changed_kind(seen, now)
-                if kind:
-                    seen, quiet = now, 0
-                    self.wfile.write(
-                        f"event: {kind}\ndata: {int(time.time() * 1000)}\n\n".encode()
-                    )
-                    self.wfile.flush()
-                else:
-                    quiet += 1
-                    if (
-                        quiet % 30 == 0
-                    ):  # a comment every 15 seconds keeps the connection alive
-                        self.wfile.write(b": ping\n\n")
-                        self.wfile.flush()
-        except OSError:
-            pass  # the browser closed the page
-
-    def handle_tv_position(self):
-        """Draw a long or short position (entry, stop, target) on the TradingView chart and remember the drawing id."""
-        d = self.read_json_body()
-        if d is None:
-            self._json(
-                400,
-                {
-                    "ok": False,
-                    "code": "bad_request",
-                    "message": "The request body is not valid JSON.",
-                },
-            )
-            return
-        try:
-            key, coin, tf = (
-                str(d["key"]),
-                str(d["coin"]).upper(),
-                str(d.get("tf") or "15m"),
-            )
-            direction = "long" if int(d["dir"]) == 1 else "short"
-            entry, stop, target, when = (
-                float(d["entry"]),
-                float(d["stop"]),
-                float(d["target"]),
-                float(d["time"]),
-            )
-        except (KeyError, ValueError, TypeError) as err:
-            self._json(
-                400,
-                {
-                    "ok": False,
-                    "code": "bad_request",
-                    "message": f"Missing or invalid field: {err}",
-                },
-            )
-            return
-        if not re.fullmatch(r"[A-Z0-9]{2,10}", coin) or tf not in (
-            "5m",
-            "15m",
-            "1h",
-            "4h",
-            "1d",
-        ):
-            self._json(
-                400,
-                {
-                    "ok": False,
-                    "code": "bad_request",
-                    "message": "Unknown coin or timeframe.",
-                },
-            )
-            return
-        ok_sides = (
-            (stop < entry < target) if direction == "long" else (target < entry < stop)
-        )
-        if not ok_sides:
-            self._json(
-                400,
-                {
-                    "ok": False,
-                    "code": "bad_request",
-                    "message": f"For a {direction} the stop and take profit must sit on the correct sides of the entry.",
-                },
-            )
-            return
-        drawings = load_tv_drawings()
-        old = drawings.get(key)
-        payload = {
-            "key": key,
-            "coin": coin,
-            "tf": tf,
-            "direction": direction,
-            "entry": entry,
-            "stop": stop,
-            "target": target,
-            "time": when,
-        }
-        result = run_tv_bridge("draw", payload)
-        if old and result.get("ok"):
-            # Drawing the same trade again replaces our own earlier drawing, never anyone else's.
-            run_tv_bridge(
-                "remove", {"entity_id": old.get("id"), "symbol": old.get("symbol")}
-            )
-        if result.get("ok"):
-            with (
-                shared.JOURNAL_LOCK
-            ):  # the bridge took a while, read the record again before changing it
-                drawings = load_tv_drawings()
-                drawings[key] = {
-                    "id": result.get("entity_id"),
-                    "symbol": result.get("symbol"),
-                    "tf": tf,
-                    "drawnAt": time.time(),
-                }
-                save_tv_drawings(drawings)
-        self._json(200 if result.get("ok") else 502, result)
-
-    def handle_tv_open(self):
-        """Show the drawn trade in TradingView: right symbol and timeframe, scrolled to the trade, window in front."""
-        d = self.read_json_body() or {}
-        rec = load_tv_drawings().get(str(d.get("key") or ""))
-        if not rec:
-            self._json(
-                404,
-                {
-                    "ok": False,
-                    "code": "not_ours",
-                    "message": "This trade has not been drawn on TradingView yet.",
-                },
-            )
-            return
-        symbol = str(rec.get("symbol") or "")
-        coin = re.sub(r"^.*:|USD$", "", symbol)
-        result = run_tv_bridge(
-            "open", {"coin": coin, "tf": rec.get("tf") or "15m", "time": d.get("time")}
-        )
-        self._json(200 if result.get("ok") else 502, result)
-
-    def handle_tv_remove(self):
-        """Remove a drawing this app made. Drawings that are not in our own record are never touched."""
-        d = self.read_json_body()
-        key = str((d or {}).get("key") or "")
-        drawings = load_tv_drawings()
-        rec = drawings.get(key)
-        if not rec:
-            self._json(
-                404,
-                {
-                    "ok": False,
-                    "code": "not_ours",
-                    "message": "This app has no drawing recorded for that trade.",
-                },
-            )
-            return
-        result = run_tv_bridge(
-            "remove", {"entity_id": rec.get("id"), "symbol": rec.get("symbol")}
-        )
-        if result.get("ok") or result.get("code") == "gone":
-            with shared.JOURNAL_LOCK:
-                drawings = load_tv_drawings()
-                drawings.pop(key, None)
-                save_tv_drawings(drawings)
-            self._json(200, {"ok": True, "removed": bool(result.get("removed", True))})
-        else:
-            self._json(502, result)
-
 
 class NexusServer(ThreadingHTTPServer):
     """One server per port. On Windows the default lets a second copy share a port silently and answer some requests
@@ -3497,7 +3037,7 @@ def supervise_enabled():
     """The supervisor runs around a server started by hand in development: not in production, not when hot reload is off (the
     tests), not when asked not to (NEXUS_SUPERVISE=0), and never inside the child it started (NEXUS_CHILD)."""
     return (
-        dev_reload_enabled()
+        static_files.dev_reload_enabled()
         and os.environ.get("NEXUS_SUPERVISE", "1") != "0"
         and not os.environ.get("NEXUS_CHILD")
     )
@@ -3780,8 +3320,12 @@ def main(argv=None):
         return 1
     awake = keep_awake()
     serve_ipv6_loopback(args.port, AppHandler)
-    mode = "production bundle" if static_root() == shared.DIST_DIR else "source files"
-    if shared.prod_enabled() and static_root() != shared.DIST_DIR:
+    mode = (
+        "production bundle"
+        if static_files.static_root() == shared.DIST_DIR
+        else "source files"
+    )
+    if shared.prod_enabled() and static_files.static_root() != shared.DIST_DIR:
         log.warning(
             "dist/ is missing, so the source files are served. Run npm run build first"
         )

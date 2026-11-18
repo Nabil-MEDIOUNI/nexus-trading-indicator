@@ -12,13 +12,13 @@ FAKE = os.path.join(os.path.dirname(__file__), "fixtures", "fake-tv-bridge.js")
 
 class TvBridgeTests(unittest.TestCase):
     def setUp(self):
-        self.saved = server.TV_BRIDGE
-        server.TV_BRIDGE = FAKE
-        self.bridge = server.TvBridge()
+        self.saved = server.tv_bridge.TV_BRIDGE
+        server.tv_bridge.TV_BRIDGE = FAKE
+        self.bridge = server.tv_bridge.TvBridge()
 
     def tearDown(self):
         self.bridge.stop()
-        server.TV_BRIDGE = self.saved
+        server.tv_bridge.TV_BRIDGE = self.saved
 
     def test_many_calls_share_one_process(self):
         a = self.bridge.call("echo", {"n": 1})
@@ -52,10 +52,10 @@ class TvBridgeTests(unittest.TestCase):
         self.assertNotIn("stale", answer)
 
     def test_a_missing_node_script_answers_with_an_error(self):
-        server.TV_BRIDGE = os.path.join(
+        server.tv_bridge.TV_BRIDGE = os.path.join(
             os.path.dirname(__file__), "fixtures", "nope.js"
         )
-        answer = server.TvBridge().call("echo", {}, timeout=3)
+        answer = server.tv_bridge.TvBridge().call("echo", {}, timeout=3)
         self.assertFalse(answer["ok"])
 
 

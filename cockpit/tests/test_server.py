@@ -372,11 +372,11 @@ class DevReloadTests(ServerCase):
         for name in ("main.js", "style.css"):
             with open(os.path.join(self.watch, name), "w") as f:
                 f.write("x")
-        self.old_dirs = server.WATCH_DIRS
-        server.WATCH_DIRS = [self.watch]
+        self.old_dirs = server.static_files.WATCH_DIRS
+        server.static_files.WATCH_DIRS = [self.watch]
 
     def tearDown(self):
-        server.WATCH_DIRS = self.old_dirs
+        server.static_files.WATCH_DIRS = self.old_dirs
         os.environ.pop("NEXUS_DEV_RELOAD", None)
         shutil.rmtree(self.watch, ignore_errors=True)
 
@@ -405,13 +405,19 @@ class DevReloadTests(ServerCase):
         return stream
 
     def test_changed_kind(self):
-        self.assertIsNone(server.changed_kind({"a.js": 1}, {"a.js": 1}))
-        self.assertEqual(server.changed_kind({"a.css": 1}, {"a.css": 2}), "css")
+        self.assertIsNone(server.static_files.changed_kind({"a.js": 1}, {"a.js": 1}))
         self.assertEqual(
-            server.changed_kind({"a.css": 1, "a.js": 1}, {"a.css": 2, "a.js": 2}),
+            server.static_files.changed_kind({"a.css": 1}, {"a.css": 2}), "css"
+        )
+        self.assertEqual(
+            server.static_files.changed_kind(
+                {"a.css": 1, "a.js": 1}, {"a.css": 2, "a.js": 2}
+            ),
             "reload",
         )
-        self.assertEqual(server.changed_kind({}, {"new.html": 1}), "reload")
+        self.assertEqual(
+            server.static_files.changed_kind({}, {"new.html": 1}), "reload"
+        )
 
     def test_a_changed_script_sends_reload(self):
         stream = self.open_stream()
