@@ -515,7 +515,7 @@ const DrawTools = (function () {
       const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: defaultOf(t), template: null };
       if (t === "long" || t === "short") {
         const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
-        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // 1.5 R:R by default (the trader)
+        d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // the tool's default: 1.5 R:R
       }
       return d;
     }

@@ -1,5 +1,5 @@
-// Statistics' numbers (engine/statistics.js): the evaluation meter in R, the equity curve and its drawdown, the spread of
-// results, the setups' records; every one says how many trades it rests on. Run: node --test cockpit/tests/statistics.test.js
+// Statistics' numbers (engine/statistics.js): the equity curve in R and its drawdown, the spread of results, the
+// breakdowns; every one says how many trades it rests on. Run: node --test cockpit/tests/statistics.test.js
 const test = require("node:test");
 const assert = require("node:assert");
 const R = require("../engine/statistics.js");
@@ -28,25 +28,6 @@ test("the spread of results in 0.5R steps from -1.5R to +5R, the ends taking wha
   assert.strictEqual(h[0].label, "-1.5R or less");
   assert.strictEqual(h[h.length - 1].label, "4.5R or more");
   assert.strictEqual(at(0), 1);
-});
-
-test("each setup's record: trades, win rate, average R, total R, most trades first; no name is its own row", () => {
-  const s = R.bySetup([trade(1, 1.5, "A"), trade(2, -1, "A"), trade(3, 2, "B"), trade(4, -1, "")]);
-  assert.deepStrictEqual(s.map((x) => [x.name, x.n, x.winRate, x.avgR, x.totalR]), [["A", 2, 0.5, 0.25, 0.5], ["B", 1, 1, 2, 2], ["No name", 1, 0, -1, -1]]);
-});
-
-test("the evaluation meter: +10R to pass, the static -6R floor, today against the 1R stop", () => {
-  const now = t0 + 10 * H;
-  const m = R.evaluation([trade(1, 1.5, "A", t0 - DAY), trade(2, -1, "A", t0 + H), trade(3, 0.5, "A", t0 + 2 * H)], now);
-  assert.strictEqual(m.totalR, 1);
-  assert.strictEqual(m.toPass, 9);
-  assert.strictEqual(m.aboveFloor, 7);
-  assert.strictEqual(m.progress, 0.1);
-  assert.strictEqual(m.todayR, -0.5); // the two closed today, Berlin time
-  assert.strictEqual(m.todayLeft, 0.5); // what is left of the day's 1R
-  assert.strictEqual(m.dayStopped, false);
-  assert.strictEqual(R.evaluation([trade(1, -1, "A", t0 + H)], now).dayStopped, true);
-  assert.strictEqual(R.evaluation([trade(1, -7, "A", t0 - DAY)], now).failed, true); // below the floor
 });
 
 test("every summary says how many trades it rests on, and under 30 that it is too few", () => {

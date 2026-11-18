@@ -1,11 +1,11 @@
 // Statistics' numbers: pure functions over the trader's own trades with a result, each
-// { id, R, exitAt, name, ... }. Everything in R (1R is 1 percent of the account: the evaluation's +10% is +10R, its static floor
-// -6R, the trader's daily stop 1R). Every summary says how many trades it rests on; under SAMPLE_MIN it is too few to judge.
+// { id, R, exitAt, name, ... }. Everything in R. Every summary says how many trades it rests on; under SAMPLE_MIN it is too
+// few to judge.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.NexusStatistics = factory();
 })(typeof self !== "undefined" ? self : this, function () {
-  const SAMPLE_MIN = 30, PASS = 10, FLOOR = -6, DAY_STOP = 1;
+  const SAMPLE_MIN = 30;
   const r2 = (x) => Math.round(x * 100) / 100;
   const byExit = (trades) => [...(trades || [])].filter((t) => Number.isFinite(t.R)).sort((a, b) => (a.exitAt || 0) - (b.exitAt || 0));
 
@@ -37,14 +37,6 @@
     return { n, wins, winRate: n ? r2(wins / n) : null, expectancy: n ? r2(total / n) : null, totalR: total, enough: n >= SAMPLE_MIN };
   }
 
-  // each setup's record, the most trades first; a trade with no name is a row of its own
-  function bySetup(trades) {
-    const groups = new Map();
-    for (const t of byExit(trades)) { const k = (t.name || "").trim() || "No name"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t); }
-    return [...groups.entries()].map(([name, list]) => { const s = summary(list); return { name, n: s.n, winRate: s.winRate, avgR: s.expectancy, totalR: s.totalR, enough: s.enough }; })
-      .sort((a, b) => b.n - a.n || b.totalR - a.totalR);
-  }
-
   // the record by any key of the trade (the coin, the killzone, the timeframe, the weekday), the most trades first
   function byKey(trades, keyOf, none = "None") {
     const groups = new Map();
@@ -63,32 +55,12 @@
   const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const dayRank = (name) => (DAYS.includes(name) ? DAYS.indexOf(name) : DAYS.length);
   const byWeekday = (trades) => byKey(trades, (t) => weekday(t.entryTime || t.exitAt), "No day").sort((a, b) => dayRank(a.name) - dayRank(b.name));
-  // what each kind of mistake cost: the trades tagged with it, their total and average R (the Journal's mistakes tags)
-  function byMistake(trades) {
-    const groups = new Map();
-    for (const t of byExit(trades)) for (const m of t.mistakes || []) { if (!groups.has(m)) groups.set(m, []); groups.get(m).push(t); }
-    return [...groups.entries()].map(([name, list]) => { const s = summary(list); return { name, n: s.n, winRate: s.winRate, avgR: s.expectancy, totalR: s.totalR, enough: s.enough }; })
-      .sort((a, b) => a.totalR - b.totalR || b.n - a.n);
-  }
   // after a loss: how the next trade went
   function afterLoss(trades) {
     const list = byExit(trades), next = [];
     for (let k = 1; k < list.length; k++) if (list[k - 1].R < 0) next.push(list[k]);
     return summary(next);
   }
-  const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
-  const berlinDay = (ms) => DAY.format(new Date(ms));
-
-  // the evaluation meter: progress to +10R, the distance to the static -6R floor, today's R against the 1R daily stop
-  function evaluation(trades, now) {
-    const list = byExit(trades), totalR = r2(list.reduce((s, t) => s + t.R, 0)), today = berlinDay(now == null ? Date.now() : now);
-    const todayR = r2(list.filter((t) => t.exitAt && berlinDay(t.exitAt) === today).reduce((s, t) => s + t.R, 0));
-    return {
-      totalR, pass: PASS, floor: FLOOR, toPass: r2(PASS - totalR), aboveFloor: r2(totalR - FLOOR), progress: r2(Math.max(0, Math.min(1, totalR / PASS))),
-      passed: totalR >= PASS, failed: totalR <= FLOOR, todayR, dayStop: DAY_STOP, todayLeft: r2(Math.max(0, DAY_STOP + Math.min(0, todayR))), dayStopped: todayR <= -DAY_STOP,
-    };
-  }
-
   // Van Tharp's System Quality Number: the mean R over its standard deviation, times the square root of the count, the
   // count capped at 100 so a long record does not outscore a better one. Null under 2 trades or with no spread. With the words
   // of Tharp's bands.
@@ -115,5 +87,5 @@
   const YEAR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric" });
   const year = (ms) => (ms ? YEAR.format(new Date(ms)) : null);
   const byYear = (trades) => byKey(trades, (t) => year(t.entryTime || t.exitAt), "No year").sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return { SAMPLE_MIN, PASS, FLOOR, DAY_STOP, sqn, profitFactor, longestLosingRun, byYear, equity, maxDrawdown, histogram, summary, bySetup, byKey, byCoin, byKillzone, byTimeframe, byWeekday, byMistake, afterLoss, evaluation };
+  return { SAMPLE_MIN, sqn, profitFactor, longestLosingRun, byYear, equity, maxDrawdown, histogram, summary, byKey, byCoin, byKillzone, byTimeframe, byWeekday, afterLoss };
 });
