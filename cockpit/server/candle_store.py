@@ -358,6 +358,13 @@ class CandleStore:
                 ]
                 for r in rows
             ]
+            # its closed minutes are stored as every 1m answer of Kraken is, so a full 1m answer near now needs no second call
+            # for the minutes past the history (2026-11-18: two calls one after the other, 1 to 5 s each on the trader's network)
+            if out:
+                limit_open = self.last_closed_open("1m", now)
+                self._insert(coin, "1m", rows, limit_open)
+                newest = out[-1][0] if out[-1][0] <= limit_open else out[-1][0] - 60000
+                self._add_coverage(coin, "1m", out[0][0], newest, False)
             self._forming_cache[key] = (time.monotonic(), out)
             return out
 
@@ -500,6 +507,16 @@ class CandleStore:
         # Kraken unreachable (2026-10-04: a company proxy's certificate) must never cost the candles already stored: they are
         # answered, marked missing, with the reason, and the page says the newest candles are not there
         upstream_error = None
+        if (
+            allow_fetch
+            and tf == "1m"
+            and with_forming
+            and end >= frm_a >= now - 700 * 60000
+            and self._missing(coin, tf, frm_a, end)
+        ):
+            self._recent_minutes(
+                coin, now
+            )  # the newest minutes and the forming one in one call
         if end >= frm_a:
             if allow_fetch:
                 try:

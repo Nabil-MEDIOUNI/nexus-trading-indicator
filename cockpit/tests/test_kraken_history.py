@@ -403,6 +403,57 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_a_full_1m_answer_near_now_asks_kraken_once_for_its_newest_minutes_and_its_forming_one(
+        self,
+    ):
+        """2026-11-18: a full 1m answer near now made two Kraken calls one after the other, the minutes past the history
+        keeper (ensure) and the coin's last 720 minutes (the forming candle), each 1 to 5 s on the trader's network. The last
+        720 minutes hold both: one call, its closed minutes stored as every 1m answer of Kraken is."""
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-one-call-")
+        try:
+            h = K.History(os.path.join(d, "h.sqlite"))
+            day = utc(2026, 11, 2)
+            now = day + 600 * MIN + 30 * 1000  # 10:00:30, the keeper reached 09:50
+            h.insert_m1(
+                "ALGO",
+                [(day + i * MIN, 1.0, 1.1, 0.9, 1.05, 2.0, 1) for i in range(590)],
+            )
+            h.add_span("ALGO", "trades", day, day + 590 * MIN)
+            h.rebuild_agg("ALGO")
+            calls = []
+
+            def fake(pair, interval, since):
+                calls.append((interval, since))
+                t0 = int(since) // 60 * 60 + 60
+                # Kraken's minutes since `since`, the last one forming
+                return [
+                    [t, "1.1", "1.2", "1.0", "1.15", "1.15", "3", 1]
+                    for t in range(t0, now // 1000 // 60 * 60 + 1, 60)
+                ]
+
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"),
+                fetch=fake,
+                clock=lambda: now // 1000,
+                min_gap=0,
+                local=h,
+            )
+            got = store.get("ALGO", "1m", now - 999 * MIN, now + MIN, with_forming=True)
+            self.assertEqual(len(calls), 1, calls)
+            times = [c[0] for c in got["candles"]]
+            # every closed minute to the last one, the history's and Kraken's, then the forming one
+            self.assertEqual(times[-1], day + 599 * MIN)
+            self.assertEqual(times[-11:], [day + (589 + k) * MIN for k in range(11)])
+            self.assertEqual(got["forming"][0], day + 600 * MIN)
+            self.assertFalse(got["missing"])
+            self.assertEqual(got["holes"], [])
+            store.close()
+            h.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_stored_only_answers_at_once_without_asking_kraken(self):
         import candle_store
 
