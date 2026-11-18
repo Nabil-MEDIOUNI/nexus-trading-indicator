@@ -836,8 +836,12 @@ const ChartView = (function () {
       $("rpStep").disabled = !!s.atEnd;
       $("rpTime").textContent = s.on && s.moment ? berlin(s.moment) : "";
       // the table follows the replay moment (at most every half second while playing, and the last moment always)
+      // 2026-11-18: a step by hand paints it at once (it waited up to half a second before), the play keeps the half second.
+      // A moment whose table is on screen already is not read again (the replay says its state again when it fetches ahead)
       clearTimeout(tableLater);
-      if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
+      const el = $("cvTable"), same = s.on && el.dataset.for === `${view.coin}|${view.tf}|${s.moment}` && el.getAttribute("aria-busy") === "false" && el.querySelector("table");
+      if (same && !s.playing) return;
+      if (!s.on || !s.playing || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
     }
     return { paint };
   })();
