@@ -643,7 +643,9 @@ const ChartView = (function () {
       }
     }
     // the tags follow the price scale (a scroll, a zoom, a new candle): one check a frame while the Chart page shows
-    const loop = () => { raf = requestAnimationFrame(loop); if (chartObj && visible()) paint(); };
+    // (2026-11-18: with no tag shown and no alert armed on the coin the frame asks nothing of the page: reading offsetParent every
+    // frame made the browser lay the page out again, 77 ms of 3 s of timeframe switches)
+    const loop = () => { raf = requestAnimationFrame(loop); if (!chartObj || (host.hidden && !(window.NexusAlerts && NexusAlerts.armed(view.coin).length))) return; if (visible()) paint(); };
     raf = requestAnimationFrame(loop);
     host.addEventListener("pointerdown", (e) => {
       const tag = e.target.closest(".cv-alert-row"); if (!tag || e.target.closest(".cv-alert-bin") || e.button !== 0) return;

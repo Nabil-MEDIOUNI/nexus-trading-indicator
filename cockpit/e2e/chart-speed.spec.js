@@ -74,3 +74,17 @@ test("the table asks for its candles with the chart's, so it is filled when the 
   expect(t.a).toBeGreaterThan(550);
   expect(t.c - t.a, "the table after the candles").toBeLessThan(200);
 });
+
+test("with no price alert on the coin the chart's frames ask nothing of the page's layout", async ({ page }) => {
+  // the alert tags followed the price scale with a read of offsetParent on every frame, which lays the page out again
+  await page.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    window.__layoutReads = 0;
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { if (this.id === "cvRoot") window.__layoutReads++; return d.get.call(this); } });
+  });
+  await open(page);
+  await page.waitForTimeout(300);
+  const n0 = await page.evaluate(() => window.__layoutReads);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.__layoutReads) - n0, "reads in a second of frames").toBeLessThan(5);
+});
