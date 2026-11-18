@@ -9,7 +9,8 @@ from unittest import mock
 
 import test_server as base  # the shared server setup first, never the real cockpit/data
 
-import reviews_store
+import backtest_store
+import reviews_files
 import server
 
 HttpError = server.HttpError
@@ -25,36 +26,36 @@ class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
         ]
         with open(self.path, "w", encoding="utf-8") as f:
             json.dump(rows, f)
-        reviews_store._backtest_trades_cache.clear()
-        reviews_store._backtest_trades_bad.clear()
+        backtest_store._backtest_trades_cache.clear()
+        backtest_store._backtest_trades_bad.clear()
 
     def tearDown(self):
-        reviews_store._backtest_trades_bad.clear()
-        reviews_store._backtest_trades_cache.clear()
+        backtest_store._backtest_trades_bad.clear()
+        backtest_store._backtest_trades_cache.clear()
         if os.path.exists(self.path):
             os.remove(self.path)
 
     def test_an_unreadable_backtest_trades_file_answers_empty_and_refuses_the_write_until_it_reads_again(
         self,
     ):
-        real = reviews_store._read_json
+        real = reviews_files._read_json
         with mock.patch.object(
-            reviews_store,
+            reviews_files,
             "_read_json",
             lambda p, d: None if p == self.path else real(p, d),
         ):
-            self.assertEqual(reviews_store.backtest_trades(server.REVIEWS_DIR), [])
-            with self.assertRaises(reviews_store.StoreUnavailable):
-                reviews_store._write_backtest_trades(
+            self.assertEqual(backtest_store.backtest_trades(server.REVIEWS_DIR), [])
+            with self.assertRaises(reviews_files.StoreUnavailable):
+                backtest_store._write_backtest_trades(
                     server.REVIEWS_DIR, [{"id": "only-the-run"}]
                 )
         with open(self.path, encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)), 50, "the forward record is whole")
         self.assertEqual(
-            len(reviews_store.backtest_trades(server.REVIEWS_DIR)), 50
+            len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 50
         )  # read again: writes are allowed again
-        reviews_store._write_backtest_trades(
-            server.REVIEWS_DIR, reviews_store.backtest_trades(server.REVIEWS_DIR)
+        backtest_store._write_backtest_trades(
+            server.REVIEWS_DIR, backtest_store.backtest_trades(server.REVIEWS_DIR)
         )
 
     def test_unreadable_settings_are_never_replaced_by_the_defaults(self):
@@ -62,7 +63,7 @@ class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
         with open(server.SETTINGS_FILE, "w", encoding="utf-8") as f:
             f.write('{"paused": true, "retired": ["A: x"], ')  # half written
         try:
-            with self.assertRaises(reviews_store.StoreUnavailable):
+            with self.assertRaises(reviews_files.StoreUnavailable):
                 server.set_settings({"sounds": False})
             with open(server.SETTINGS_FILE, encoding="utf-8") as f:
                 self.assertIn('"paused": true', f.read())
@@ -75,7 +76,7 @@ class PlainErrors(base.ServerCase):
         with mock.patch.object(
             server,
             "set_settings",
-            side_effect=reviews_store.StoreUnavailable(
+            side_effect=reviews_files.StoreUnavailable(
                 "settings.json could not be read just now, so nothing was changed. Try again in a moment."
             ),
         ):

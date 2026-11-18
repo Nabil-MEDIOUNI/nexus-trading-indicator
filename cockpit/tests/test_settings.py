@@ -10,6 +10,7 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 
 server = base.server
 reviews_store = server.reviews_store
+backtest_store = server.backtest_store
 
 # the names of the trader's old limits, as a settings file from before still holds them. Written in two halves so a search
 # of the code for a limit's name finds nothing.
@@ -176,7 +177,7 @@ class SetupRecords(base.ServerCase):
         return tid
 
     def test_records_and_similar(self):
-        reviews_store.import_backtest_trades(
+        backtest_store.import_backtest_trades(
             server.REVIEWS_DIR,
             [
                 {

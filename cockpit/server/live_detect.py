@@ -1,11 +1,11 @@
 """Live detection of the validated setups: the server that keeps the data runs `tools/detect-live.js`
 every five minutes, 40 seconds after the 5m close so the keeper has the candle, and imports what it prints into the backtest trades
-under the source "live" (reviews_store.import_backtest_trades replaces the untouched live trades each time, a taken one keeps its state).
+under the source "live" (backtest_store.import_backtest_trades replaces the untouched live trades each time, a taken one keeps its state).
 One run at a time, four minutes at most., the trader: "I closed my laptop and when I reopened it it shows trades that already closed as still in trade ... I can't
 have the system miss the trades it could have detected". The loop ticks every 15 seconds on the wall clock: a jump of the wall
 clock is a wake, and then the detector waits for the keeper to bring every coin's minutes up to date (two minutes at most) and
 runs at once, reading back to its last run (14 days at most). Every minute, and after each run, the server ends the open trades
-itself from the stored minutes (settle, reviews_store.settle_live). `status()` says when it last ran and whether it is catching up."""
+itself from the stored minutes (settle, backtest_store.settle_live). `status()` says when it last ran and whether it is catching up."""
 
 import json
 import os
@@ -13,7 +13,8 @@ import subprocess
 import threading
 import time
 
-import reviews_store
+import backtest_store
+import reviews_files
 
 
 class Detector(threading.Thread):
@@ -120,7 +121,7 @@ class Detector(threading.Thread):
             tmp = self._mark + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"lastRunAt": self.last_ok}, f)
-            reviews_store.replace_file(tmp, self._mark)
+            reviews_files.replace_file(tmp, self._mark)
         except OSError:
             pass  # the next run writes it again
 
@@ -166,7 +167,7 @@ class Detector(threading.Thread):
             self.log(f"live detection skipped a coin: {e}")
         if self.keep:
             trades = self.keep(trades)
-        counts = reviews_store.import_backtest_trades(self.reviews_dir, trades, "live")
+        counts = backtest_store.import_backtest_trades(self.reviews_dir, trades, "live")
         if self.after:
             try:
                 self.after(trades)

@@ -386,7 +386,10 @@ class PauseAndStartFresh(unittest.TestCase):
         got = server.start_fresh({"confirm": "start fresh"})
         self.assertEqual((got["forward"], got["reviews"]), (1, 1))
         self.assertEqual(
-            [x["id"] for x in server.reviews_store.backtest_trades(server.REVIEWS_DIR)],
+            [
+                x["id"]
+                for x in server.backtest_store.backtest_trades(server.REVIEWS_DIR)
+            ],
             ["found|ALGO|1|1"],
         )
         with open(

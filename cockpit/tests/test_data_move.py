@@ -12,6 +12,9 @@ from unittest import mock
 import test_server  # noqa: F401 - the shared server setup first, never the real cockpit/data
 
 import reviews_store
+import backtest_store
+import reviews_files
+import reviews_ground
 import server
 
 TRADE = {
@@ -55,12 +58,12 @@ class TheDataMove(unittest.TestCase):
         self.old = os.path.join(self.dir, "lab")
         self.new = os.path.join(self.dir, "reviews")
         self.said = []
-        reviews_store._backtest_trades_cache.clear()
-        reviews_store._backtest_trades_bad.clear()
+        backtest_store._backtest_trades_cache.clear()
+        backtest_store._backtest_trades_bad.clear()
 
     def tearDown(self):
-        reviews_store._file_now.clear()
-        reviews_store._backtest_trades_cache.clear()
+        reviews_files._file_now.clear()
+        backtest_store._backtest_trades_cache.clear()
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def say(self, text, level="info"):
@@ -94,7 +97,7 @@ class TheDataMove(unittest.TestCase):
     def test_the_old_folder_moves_once_and_every_file_keeps_its_bytes(self):
         self.seed(self.old)
         before = self.whole(self.old)
-        use = reviews_store.move_old_data(self.dir, self.say)
+        use = reviews_files.move_old_data(self.dir, self.say)
         self.assertEqual(use, self.new)
         self.assertFalse(os.path.exists(self.old))
         after = self.whole(self.new)
@@ -107,15 +110,15 @@ class TheDataMove(unittest.TestCase):
         self.assertIn("the backtest trades moved once", self.said[1][1])
         # the next start finds nothing to move and says nothing
         self.said.clear()
-        self.assertEqual(reviews_store.move_old_data(self.dir, self.say), self.new)
+        self.assertEqual(reviews_files.move_old_data(self.dir, self.say), self.new)
         self.assertEqual(self.said, [])
         self.assertEqual(self.whole(self.new), before)
 
     def test_the_trades_read_the_same_after_the_move(self):
         self.seed(self.old)
         mine = reviews_store.load(self.old)
-        reviews_store._backtest_trades_cache.clear()
-        use = reviews_store.move_old_data(self.dir, self.say)
+        backtest_store._backtest_trades_cache.clear()
+        use = reviews_files.move_old_data(self.dir, self.say)
         self.assertEqual(reviews_store.load(use), mine)
         t = reviews_store.get(use, TRADE["id"])
         self.assertEqual(
@@ -129,14 +132,14 @@ class TheDataMove(unittest.TestCase):
                 TRADE["target"],
             ),
         )
-        self.assertEqual(reviews_store.backtest_trades(use), [BACKTEST_TRADE])
-        self.assertEqual(reviews_store.ground(use)[0]["text"], "the sweep comes first")
+        self.assertEqual(backtest_store.backtest_trades(use), [BACKTEST_TRADE])
+        self.assertEqual(reviews_ground.ground(use)[0]["text"], "the sweep comes first")
 
     def test_a_new_folder_that_exists_is_never_written_over(self):
         self.seed(self.old)
         self.seed(self.new, {"trades.json": [], "backtest-trades.json": []})
         old, new = self.whole(self.old), self.whole(self.new)
-        self.assertEqual(reviews_store.move_old_data(self.dir, self.say), self.new)
+        self.assertEqual(reviews_files.move_old_data(self.dir, self.say), self.new)
         self.assertEqual(self.whole(self.old), old)
         self.assertEqual(self.whole(self.new), new)
         self.assertEqual([level for level, _ in self.said], ["warning"])
@@ -147,13 +150,13 @@ class TheDataMove(unittest.TestCase):
             self.new, {"findings.json": [BACKTEST_TRADE], "backtest-trades.json": []}
         )
         new = self.whole(self.new)
-        self.assertEqual(reviews_store.move_old_data(self.dir, self.say), self.new)
+        self.assertEqual(reviews_files.move_old_data(self.dir, self.say), self.new)
         self.assertEqual(self.whole(self.new), new)
         self.assertEqual([level for level, _ in self.said], ["warning"])
-        self.assertEqual(reviews_store.backtest_trades(self.new), [])
+        self.assertEqual(backtest_store.backtest_trades(self.new), [])
 
     def test_a_clean_folder_stays_clean(self):
-        self.assertEqual(reviews_store.move_old_data(self.dir, self.say), self.new)
+        self.assertEqual(reviews_files.move_old_data(self.dir, self.say), self.new)
         self.assertEqual(os.listdir(self.dir), [])
         self.assertEqual(self.said, [])
 
@@ -162,22 +165,22 @@ class TheDataMove(unittest.TestCase):
         old = self.whole(self.old)
         with (
             mock.patch.object(
-                reviews_store.os, "rename", side_effect=PermissionError("held")
+                reviews_files.os, "rename", side_effect=PermissionError("held")
             ),
-            mock.patch.object(reviews_store.time, "sleep"),
+            mock.patch.object(reviews_files.time, "sleep"),
         ):
-            use = reviews_store.move_old_data(self.dir, self.say)
+            use = reviews_files.move_old_data(self.dir, self.say)
         self.assertEqual(use, self.old)
         self.assertFalse(os.path.exists(self.new))
         self.assertEqual(self.whole(self.old), old)
         self.assertEqual([level for level, _ in self.said], ["warning", "warning"])
         # the store reads the trades and the backtest trades under their names of before for this run
         self.assertEqual(reviews_store.load(use)[0]["id"], TRADE["id"])
-        self.assertEqual(reviews_store.backtest_trades(use), [BACKTEST_TRADE])
+        self.assertEqual(backtest_store.backtest_trades(use), [BACKTEST_TRADE])
         # the next start moves both
         self.said.clear()
-        self.assertEqual(reviews_store.move_old_data(self.dir, self.say), self.new)
-        self.assertEqual(reviews_store.backtest_trades(self.new), [BACKTEST_TRADE])
+        self.assertEqual(reviews_files.move_old_data(self.dir, self.say), self.new)
+        self.assertEqual(backtest_store.backtest_trades(self.new), [BACKTEST_TRADE])
         self.assertIn("backtest-trades.json", os.listdir(self.new))
 
 
@@ -205,9 +208,9 @@ class TheServerMovesItAtItsStart(unittest.TestCase):
             os.rename(os.path.join(tmp, "reviews"), os.path.join(tmp, "lab"))
             with (
                 mock.patch.object(
-                    reviews_store.os, "rename", side_effect=PermissionError("held")
+                    reviews_files.os, "rename", side_effect=PermissionError("held")
                 ),
-                mock.patch.object(reviews_store.time, "sleep"),
+                mock.patch.object(reviews_files.time, "sleep"),
                 self.assertLogs("nexus", level="WARNING"),
             ):
                 server.move_old_data()
@@ -215,7 +218,7 @@ class TheServerMovesItAtItsStart(unittest.TestCase):
             self.assertEqual(server.EYES_DIR, os.path.join(tmp, "lab", "eyes"))
         finally:
             server.JOURNAL_DIR, server.REVIEWS_DIR, server.EYES_DIR = was
-            reviews_store._file_now.clear()
+            reviews_files._file_now.clear()
             shutil.rmtree(tmp, ignore_errors=True)
 
 

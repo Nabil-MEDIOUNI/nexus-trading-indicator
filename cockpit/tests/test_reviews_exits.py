@@ -10,7 +10,7 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-reviews_store = base.server.reviews_store
+backtest_store = base.server.backtest_store
 position_result = base.server.position_result
 AT = 1791099300000
 M = 60000
@@ -68,7 +68,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
                     "orderAt": base_ms + int(round(tr["entryTime"] * M)),
                     "live": {"state": "active" if tr.get("market") else "entry"},
                 }
-                got = reviews_store.outcome_from_minutes(
+                got = backtest_store.outcome_from_minutes(
                     f, rows, rows[-1][0], data["tick"], holes
                 )
                 want = case["expect"]
@@ -101,7 +101,7 @@ class TheForwardSettleIsTheStrictPlayer(unittest.TestCase):
             [AT + M, 100, 100.2, 98.5, 100.1, 1],
         ]  # touches 98.5, never trades through
         self.assertEqual(
-            reviews_store.outcome_from_minutes(SHORT, rows, AT + 2 * M, 0.01)["exit"],
+            backtest_store.outcome_from_minutes(SHORT, rows, AT + 2 * M, 0.01)["exit"],
             None,
         )
 
@@ -117,7 +117,7 @@ class Exits(unittest.TestCase):
     def test_no_time_exit_a_trade_runs_until_a_wick_reaches_its_stop_or_target(self):
         rows = [flat(i) for i in range(0, 60 * 60)]  # 60 hours inside the range
         self.assertEqual(
-            reviews_store.outcome_from_minutes(
+            backtest_store.outcome_from_minutes(
                 SHORT, rows, AT + 60 * 3600 * 1000, 0.01
             )["exit"],
             None,
@@ -125,7 +125,7 @@ class Exits(unittest.TestCase):
         rows.append(
             [AT + 3600 * M, 100, 100.2, 98.49, 100.1, 1]
         )  # a wick reaches the target 60 hours in, the close does not
-        got = reviews_store.outcome_from_minutes(
+        got = backtest_store.outcome_from_minutes(
             SHORT, rows, AT + 61 * 3600 * 1000, 0.01
         )
         self.assertEqual(
@@ -138,28 +138,28 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "target", "R": 1.5, "at": AT},
         )  # stamped at 16:00
-        reviews_store.import_backtest_trades(self.dir, [five], source="live")
+        backtest_store.import_backtest_trades(self.dir, [five], source="live")
         rows = [flat(0), flat(1), [AT + 2 * M, 100, 100.1, 98.4, 98.6, 1]]
         self.assertEqual(
-            reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
+            backtest_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
             [five["id"]],
         )
         (f,) = [
-            x for x in reviews_store.backtest_trades(self.dir) if x["id"] == five["id"]
+            x for x in backtest_store.backtest_trades(self.dir) if x["id"] == five["id"]
         ]
         self.assertEqual(
             (f["result"]["at"], f["result"]["at5"], f["result"]["minute"]),
             (AT + 2 * M, AT, True),
         )
-        reviews_store.import_backtest_trades(
+        backtest_store.import_backtest_trades(
             self.dir, [five], source="live"
         )  # the detector says 16:00 again
         (f,) = [
-            x for x in reviews_store.backtest_trades(self.dir) if x["id"] == five["id"]
+            x for x in backtest_store.backtest_trades(self.dir) if x["id"] == five["id"]
         ]
         self.assertEqual(f["result"]["at"], AT + 2 * M)
         self.assertEqual(
-            reviews_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
+            backtest_store.place_exits(self.dir, lambda c, a, b: rows, now=AT + 10 * M),
             [],
         )  # once
 
@@ -169,8 +169,8 @@ class Exits(unittest.TestCase):
             live={"state": "closed", "since": AT},
             result={"exit": "time", "R": 0.4, "at": AT + 36 * 3600 * 1000},
         )
-        reviews_store.import_backtest_trades(self.dir, [timed], source="live")
-        (f,) = reviews_store.backtest_trades(self.dir)
+        backtest_store.import_backtest_trades(self.dir, [timed], source="live")
+        (f,) = backtest_store.backtest_trades(self.dir)
         self.assertEqual((f["result"], f["live"]["state"]), (None, "active"))
 
 

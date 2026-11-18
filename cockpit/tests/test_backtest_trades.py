@@ -181,21 +181,21 @@ class BacktestTrades(base.ServerCase):
         # on the page stood empty for minutes
         import time
 
-        import reviews_store as LS
+        import backtest_store
 
         self.post("/api/backtest/trades/import", {"trades": [ONE]})
-        self.assertEqual(len(LS.backtest_trades(server.REVIEWS_DIR)), 1)
-        path = LS._backtest_trades_path(server.REVIEWS_DIR)  # noqa: SLF001
+        self.assertEqual(len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 1)
+        path = backtest_store._backtest_trades_path(server.REVIEWS_DIR)  # noqa: SLF001
         good = pathlib.Path(path).read_text(encoding="utf-8")
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good[: len(good) // 2])  # half written, as a reader may see it
-        self.assertEqual(LS.backtest_trades(server.REVIEWS_DIR), [])
+        self.assertEqual(backtest_store.backtest_trades(server.REVIEWS_DIR), [])
         time.sleep(0.02)
         with open(path, "w", encoding="utf-8") as f:
             f.write(good)
         self.assertEqual(
-            len(LS.backtest_trades(server.REVIEWS_DIR)), 1
+            len(backtest_store.backtest_trades(server.REVIEWS_DIR)), 1
         )  # read again, not the cached empty list
 
     def test_a_backtest_trade_is_listed_apart_without_its_outcome_and_never_among_the_trades(
@@ -302,7 +302,7 @@ class BacktestTrades(base.ServerCase):
     def test_each_source_replaces_only_its_own_untouched_backtest_trades(self):
         # the detector's rows beside the posted books, neither wiping the other
         live = dict(ONE, id="live|SOL|s1|1|1", live={"state": "active", "since": AT})
-        server.reviews_store.import_backtest_trades(server.REVIEWS_DIR, [live], "live")
+        server.backtest_store.import_backtest_trades(server.REVIEWS_DIR, [live], "live")
         books = [dict(ONE, id=f"found|SOL|{k}|1|s1") for k in range(3)]
         status, got = self.post(
             "/api/backtest/trades/import", {"trades": books, "source": "backtest"}
@@ -532,14 +532,14 @@ class BacktestTrades(base.ServerCase):
         # still there a run later, gone once two hours passed
         self.post("/api/backtest/trades/import", {"trades": [traded], "source": "live"})
         self.assertIn(other["id"], {f["id"] for f in self.listed()})
-        real = server.reviews_store._now
+        real = server.reviews_files._now
         try:
-            server.reviews_store._now = lambda: real() + 2 * 3600 * 1000 + 1000
+            server.reviews_files._now = lambda: real() + 2 * 3600 * 1000 + 1000
             self.post(
                 "/api/backtest/trades/import", {"trades": [traded], "source": "live"}
             )
         finally:
-            server.reviews_store._now = real
+            server.reviews_files._now = real
         self.assertNotIn(other["id"], {f["id"] for f in self.listed()})
 
     def test_live_backtest_trades_forming_without_a_position_and_the_live_filter(self):
@@ -608,7 +608,7 @@ class BacktestTrades(base.ServerCase):
         self,
     ):
         # the trader: "it shows trades that already closed as still in trade" after the laptop slept
-        import reviews_store
+        import backtest_store
 
         sell = dict(
             ONE,
@@ -633,7 +633,7 @@ class BacktestTrades(base.ServerCase):
             [AT + m, 121.1, 121.21, 121.0, 121.2, 1],
             [AT + 2 * m, 121.2, 121.29, 121.1, 121.25, 1],
         ]
-        ended = reviews_store.settle_live(
+        ended = backtest_store.settle_live(
             server.REVIEWS_DIR, lambda coin, a, b: rows, now=AT + 3 * m
         )
         by = {f["id"]: f for f in self.listed()}

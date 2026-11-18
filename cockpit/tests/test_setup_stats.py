@@ -230,7 +230,7 @@ class Statistics(base.ServerCase):
 class Cache(base.ServerCase):
     def test_the_backtest_trades_cache_follows_the_file(self):
         # the parsed trades are kept until the file changes; a caller's list is its own
-        import reviews_store
+        import backtest_store
 
         reviews_dir = base.server.REVIEWS_DIR
         row = {
@@ -247,15 +247,15 @@ class Cache(base.ServerCase):
             "target": 1.15,
             "facts": [],
         }
-        reviews_store.import_backtest_trades(reviews_dir, [row], "backtest")
-        a = reviews_store.backtest_trades(reviews_dir)
+        backtest_store.import_backtest_trades(reviews_dir, [row], "backtest")
+        a = backtest_store.backtest_trades(reviews_dir)
         a.append({"id": "mine"})  # the caller's own list
-        self.assertEqual(len(reviews_store.backtest_trades(reviews_dir)), 1)
-        reviews_store.import_backtest_trades(
+        self.assertEqual(len(backtest_store.backtest_trades(reviews_dir)), 1)
+        backtest_store.import_backtest_trades(
             reviews_dir, [row, dict(row, id="found|ALGO|2|1", orderAt=2)], "backtest"
         )
         self.assertEqual(
-            [x["id"] for x in reviews_store.backtest_trades(reviews_dir)],
+            [x["id"] for x in backtest_store.backtest_trades(reviews_dir)],
             ["found|ALGO|2|1", "found|ALGO|1|1"],
         )
 

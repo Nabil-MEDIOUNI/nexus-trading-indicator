@@ -572,9 +572,9 @@ class Conversation(base.ServerCase):
         self.assertEqual(upd("nope", text="x")[0], 400)
         self.assertEqual(upd(g[0]["id"], text=" ")[0], 400)
         # a sentence kept before the script existed is a step that must hold
-        import reviews_store
+        import reviews_ground
 
-        old = reviews_store.ground(server.REVIEWS_DIR) + [
+        old = reviews_ground.ground(server.REVIEWS_DIR) + [
             {
                 "id": "g-old",
                 "text": "An old rule",
@@ -583,7 +583,7 @@ class Conversation(base.ServerCase):
                 "at": 1,
             }
         ]
-        reviews_store._ground_write(server.REVIEWS_DIR, old)
+        reviews_ground._ground_write(server.REVIEWS_DIR, old)
         got = self.api.call("GET", "/api/reviews/ground")[1]["ground"][-1]
         self.assertEqual((got["kind"], got["must"]), ("step", True))
 
@@ -1947,6 +1947,7 @@ class Saving(unittest.TestCase):
         import tempfile
 
         import reviews_store
+        import reviews_files
 
         d, real, calls = tempfile.mkdtemp(), os.replace, []
 
@@ -1956,27 +1957,27 @@ class Saving(unittest.TestCase):
                 raise PermissionError(5, "Access is denied")
             return real(a, b)
 
-        reviews_store.os.replace = held
+        reviews_files.os.replace = held
         try:
             reviews_store._write(d, [{"id": "x"}], {"what": "test"})
         finally:
-            reviews_store.os.replace = real
+            reviews_files.os.replace = real
         self.assertEqual(len(calls), 3)
         self.assertEqual(reviews_store._read(d), [{"id": "x"}])
 
         def never(a, b):
             raise PermissionError(5, "Access is denied")
 
-        reviews_store.os.replace = never
+        reviews_files.os.replace = never
         try:
             with self.assertRaises(
                 PermissionError
             ):  # held for good: the error is not hidden
-                reviews_store.replace_file(
+                reviews_files.replace_file(
                     os.path.join(d, "a.tmp"), os.path.join(d, "a"), tries=3, wait=0.001
                 )
         finally:
-            reviews_store.os.replace = real
+            reviews_files.os.replace = real
 
 
 class GoFirst(base.ServerCase):
@@ -2550,10 +2551,10 @@ class Leads(base.ServerCase):
         for want in ("candles seen", "notes seen", "record seen", "nine seen"):
             self.assertIn(want, text)
         # only the open notes go back to Claude
-        import reviews_store
+        import reviews_flags
 
         self.assertEqual(
-            [n["text"] for n in reviews_store.system_notes(server.REVIEWS_DIR)],
+            [n["text"] for n in reviews_flags.system_notes(server.REVIEWS_DIR)],
             ["The line reads only wicks beyond the level"],
         )
 

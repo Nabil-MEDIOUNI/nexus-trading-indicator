@@ -268,8 +268,9 @@ class Store(base.ServerCase):
     def test_a_rules_setup_keeps_its_own_moment(self):
         rules = reviews_claude  # noqa: F841 (the store refuses before any reading)
         import reviews_store
+        import reviews_files
 
-        with self.assertRaises(reviews_store.StoreError):
+        with self.assertRaises(reviews_files.StoreError):
             reviews_store._apply(
                 dict(self.t, source="rules"), {"orderAt": MINE["entryTime"]}
             )

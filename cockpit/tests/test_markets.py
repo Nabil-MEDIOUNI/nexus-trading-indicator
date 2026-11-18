@@ -17,7 +17,7 @@ import test_server as base  # noqa: F401 - imported first so no test ever touche
 
 import candle_store
 import kraken_history as K
-import reviews_store
+import reviews_files
 import market_map
 import markets
 
@@ -58,7 +58,7 @@ class OneList(unittest.TestCase):
         self.assertEqual(set(K.PAIRS), set(markets.COINS))
         self.assertEqual(set(candle_store.PAIRS), set(markets.COINS))
         self.assertEqual(set(market_map.COINS), set(markets.COINS))
-        self.assertEqual(set(reviews_store.COINS), set(markets.COINS))
+        self.assertEqual(set(reviews_files.COINS), set(markets.COINS))
         js = subprocess.run(
             [
                 "node",

@@ -59,6 +59,10 @@ import position_result
 import setup_stats
 import trader_book
 import reviews_store
+import backtest_store
+import reviews_files
+import reviews_flags
+import reviews_ground
 import live_detect
 import notify
 import console_log
@@ -190,7 +194,7 @@ def save_drawings(coin, drawings):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(drawings, f)
-        reviews_store.replace_file(tmp, path)
+        reviews_files.replace_file(tmp, path)
     return len(drawings)
 
 
@@ -222,7 +226,7 @@ _settings_lock = threading.Lock()
 
 def load_settings(strict=False):
     got = (
-        reviews_store.read_strict(SETTINGS_FILE, {})
+        reviews_files.read_strict(SETTINGS_FILE, {})
         if strict
         else read_json_file(SETTINGS_FILE, {})
     )
@@ -299,7 +303,7 @@ def set_settings(body):
                 raise HttpError(400, "bad_request", "Retired: a list of setup names.")
             cur["retired"] = sorted(
                 {
-                    reviews_replies.plain_text(reviews_store._text(x, 120)).strip()
+                    reviews_replies.plain_text(reviews_files._text(x, 120)).strip()
                     for x in s
                 }
                 - {""}
@@ -308,7 +312,7 @@ def set_settings(body):
         tmp = SETTINGS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(cur, f, indent=1)
-        reviews_store.replace_file(tmp, SETTINGS_FILE)
+        reviews_files.replace_file(tmp, SETTINGS_FILE)
     return cur
 
 
@@ -361,15 +365,15 @@ def watch_items(items):
 
 
 def settle_live():
-    """Ends every open forward trade the stored minutes have ended (reviews_store.settle_live). One at a time."""
+    """Ends every open forward trade the stored minutes have ended (backtest_store.settle_live). One at a time."""
     if not _settle_lock.acquire(blocking=False):
         return []
     try:
         _settled["at"] = time.time()
-        reviews_store.place_exits(
+        backtest_store.place_exits(
             REVIEWS_DIR, minutes_of
         )  # every exit on its minute, no time exit
-        got = reviews_store.settle_live(REVIEWS_DIR, minutes_of)
+        got = backtest_store.settle_live(REVIEWS_DIR, minutes_of)
         if got and REVIEWER is not None:
             REVIEWER.poke()  # a loss may have gone to review
         return got
@@ -381,12 +385,12 @@ def settle_live():
 # everywhere, and a touch of wick is well enough": the stored minutes come once a minute and the page asks every 30 seconds, so a
 # close showed 1 to 3 minutes late. While the trader's book holds an open trade, its coin's newest minutes, the one still forming
 # included (a wick that touched is a touch), are read from Kraken every 10 seconds and the trade ends at once; the stored minutes
-# stay the record and the check (reviews_store.place_exits puts every exit on its minute).
+# stay the record and the check (backtest_store.place_exits puts every exit on its minute).
 FAST_SETTLE_S = 10
 
 
 def tail_minutes(coins, now=None):
-    """minutes(coin, frm, to) for reviews_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
+    """minutes(coin, frm, to) for backtest_store.settle_live: the stored minutes, and for `coins` the last 10 minutes from Kraken with
     the one still forming."""
 
     def minutes(coin, frm, to):
@@ -436,7 +440,7 @@ def settle_mine():
     if not coins or not _settle_lock.acquire(blocking=False):
         return []
     try:
-        got = reviews_store.settle_live(REVIEWS_DIR, tail_minutes(coins))
+        got = backtest_store.settle_live(REVIEWS_DIR, tail_minutes(coins))
     finally:
         _settle_lock.release()
     if got:
@@ -760,7 +764,7 @@ def check_backtest_trade(fid):
     market entry at the confirmation's close) the first minute that reaches the stop or the target ends it; a minute that
     reaches both counts the stop (the journal's rule). The answer says what the candles say and whether the record agrees."""
     f = next(
-        (x for x in reviews_store.backtest_trades(REVIEWS_DIR) if x.get("id") == fid),
+        (x for x in backtest_store.backtest_trades(REVIEWS_DIR) if x.get("id") == fid),
         None,
     )
     if f is None:
@@ -782,8 +786,8 @@ def check_backtest_trade(fid):
     if not rows:
         return {"checked": False, "why": "no 1m candles"}
     got = (
-        reviews_store.outcome_from_minutes(
-            f, rows, now, reviews_store.coin_tick(f["coin"], minutes_of, start)
+        backtest_store.outcome_from_minutes(
+            f, rows, now, backtest_store.coin_tick(f["coin"], minutes_of, start)
         )
         or {}
     )
@@ -969,7 +973,7 @@ def start_fresh(body):
         reviews = len(reviews_store.load(REVIEWS_DIR))
     except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
         reviews = 0
-    got = reviews_call(reviews_store.start_fresh, backup)
+    got = reviews_call(backtest_store.start_fresh, backup)
     now_ms = int(time.time() * 1000)
     set_settings({"account": {"startAt": now_ms}})
     _MEMO.clear()
@@ -993,7 +997,7 @@ NOTIFIER = None  # set where the detector starts (notify.Notifier on REVIEWS_DIR
 
 def visible_backtest_trades():
     """The backtest trades the pages read: the archived forward trades left out."""
-    return [f for f in reviews_call(reviews_store.backtest_trades) if not archived(f)]
+    return [f for f in reviews_call(backtest_store.backtest_trades) if not archived(f)]
 
 
 def trades_for_records():
@@ -1029,7 +1033,7 @@ def setup_since(now=None):
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(have, fh, indent=1, sort_keys=True)
-        reviews_store.replace_file(tmp, path)
+        reviews_files.replace_file(tmp, path)
     return have
 
 
@@ -1059,7 +1063,9 @@ def drop_before_live(items):
         k = backtest_trade_key(x) if isinstance(x, dict) else None
         if k and x.get("entry") and (x.get("orderAt") or 0) < since.get(k, 0):
             if have is None:
-                have = {f.get("id") for f in reviews_store.backtest_trades(REVIEWS_DIR)}
+                have = {
+                    f.get("id") for f in backtest_store.backtest_trades(REVIEWS_DIR)
+                }
             if x.get("id") not in have:
                 continue
         out.append(x)
@@ -1078,7 +1084,7 @@ def drop_retired(items):
     retired = set(load_settings().get("retired") or [])
     if not retired:
         return items
-    have = {x.get("id") for x in reviews_store.backtest_trades(REVIEWS_DIR)}
+    have = {x.get("id") for x in backtest_store.backtest_trades(REVIEWS_DIR)}
     return [
         x
         for x in items
@@ -1107,7 +1113,7 @@ def _stem(name):
 
 def setup_records():
     backtest, mine = {}, {}
-    for f in reviews_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(REVIEWS_DIR):
         name = (f.get("setup") or "").replace(" (forming)", "").replace(" (near)", "")
         if not name:
             continue
@@ -1186,7 +1192,7 @@ _alerts_lock = threading.Lock()
 
 def load_alerts(strict=False):
     items = (
-        reviews_store.read_strict(ALERTS_FILE, [])
+        reviews_files.read_strict(ALERTS_FILE, [])
         if strict
         else read_json_file(ALERTS_FILE, [])
     )
@@ -1198,7 +1204,7 @@ def _write_alerts(items):
     tmp = ALERTS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f)
-    reviews_store.replace_file(tmp, ALERTS_FILE)
+    reviews_files.replace_file(tmp, ALERTS_FILE)
 
 
 def set_alert(body):
@@ -1211,7 +1217,7 @@ def set_alert(body):
     if not _is_number(price) or not price > 0:
         raise HttpError(400, "bad_request", "An alert needs a price above zero.")
     name = reviews_replies.plain_text(
-        reviews_store._text(body.get("name") or "", 60)
+        reviews_files._text(body.get("name") or "", 60)
     ).strip()
     with _alerts_lock:
         items = load_alerts(strict=True)
@@ -1411,7 +1417,7 @@ def _recover_journal():
     tmp = JOURNAL_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(recovered, f, indent=2)
-    reviews_store.replace_file(tmp, JOURNAL_FILE)
+    reviews_files.replace_file(tmp, JOURNAL_FILE)
     log.warning("journal.json was unreadable, restored %d trades", len(recovered))
     return recovered
 
@@ -1502,7 +1508,7 @@ _MEMO = {}
 
 def memo(name, build):
     """An answer computed from the backtest trades, kept until the backtest trades file changes (Live and the pages poll it)."""
-    key = reviews_store.backtest_trades_key(REVIEWS_DIR)
+    key = backtest_store.backtest_trades_key(REVIEWS_DIR)
     hit = _MEMO.get(name)
     if key is not None and hit and hit[0] == key:
         return hit[1]
@@ -1646,7 +1652,7 @@ def save_journal(entries):
         shutil.copyfile(
             JOURNAL_FILE, JOURNAL_FILE + ".bak"
         )  # one step back if an edit or delete was a mistake
-    reviews_store.replace_file(tmp, JOURNAL_FILE)
+    reviews_files.replace_file(tmp, JOURNAL_FILE)
 
 
 # ---- Reviews (): every trade the trader reviews, the rules' setups and the trader's own (server/reviews_store.py),
@@ -1784,10 +1790,10 @@ def reviews_call(fn, *args):
     try:
         return fn(REVIEWS_DIR, *args)
     except (
-        reviews_store.StoreUnavailable
+        reviews_files.StoreUnavailable
     ) as e:  # the server's trouble, not the request's
         raise HttpError(503, "store_unavailable", str(e)) from None
-    except reviews_store.StoreError as e:
+    except reviews_files.StoreError as e:
         raise HttpError(
             404 if str(e) == "unknown trade" else 400, "bad_request", str(e)
         ) from None
@@ -2370,7 +2376,7 @@ def claude_picture(trade):
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, reviews_moments.moments),
-        "ground": reviews_store.ground(REVIEWS_DIR),
+        "ground": reviews_ground.ground(REVIEWS_DIR),
         "others": [
             t
             for t in reviews_store.load(REVIEWS_DIR)
@@ -2444,7 +2450,7 @@ def ask_about_trade(body):
             picture=name,
             candles=trade_surroundings(trade, reviews_eyes.candles_text)
             or "(no candles)",
-            notes=reviews_store.system_notes(REVIEWS_DIR),
+            notes=reviews_flags.system_notes(REVIEWS_DIR),
             **claude_picture(trade),
         ),
         look_in=EYES_DIR if name else None,
@@ -2478,7 +2484,7 @@ def ask_about_trade(body):
         answer["wrapped"] = True
     if got["system"]:
         reviews_call(
-            reviews_store.add_system_notes, trade["id"], got["system"], answer["id"]
+            reviews_flags.add_system_notes, trade["id"], got["system"], answer["id"]
         )
     return reviews_call(
         reviews_store.update, trade["id"], {"dialog": dialog + [answer]}
@@ -2489,7 +2495,7 @@ def flags_api(body=None):
     """The flags of Claude's: each with its trade's coin, side and moment, for the page's System fixes."""
     trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
     out = []
-    for x in reviews_store.flags(REVIEWS_DIR):
+    for x in reviews_flags.flags(REVIEWS_DIR):
         t = trades.get(x.get("trade")) or {}
         out.append(
             dict(
@@ -2507,7 +2513,7 @@ def flags_api(body=None):
 def check_flag(body):
     """Check a flag again: the trade read with the code of now, and Claude says whether the flag still holds."""
     fid = (body or {}).get("id") if isinstance(body, dict) else None
-    flag = next((x for x in reviews_store.flags(REVIEWS_DIR) if x["id"] == fid), None)
+    flag = next((x for x in reviews_flags.flags(REVIEWS_DIR) if x["id"] == fid), None)
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
     trade = reviews_call(reviews_store.get, flag["trade"])
@@ -2528,7 +2534,7 @@ def check_flag(body):
     status, why = got
     return {
         "flags": reviews_call(
-            lambda d: reviews_store.set_flags(d, [fid], status, checked=why)
+            lambda d: reviews_flags.set_flags(d, [fid], status, checked=why)
         )
     }
 
@@ -2548,7 +2554,7 @@ def set_flags_api(body, status):
         raise HttpError(400, "bad_request", "Say why it is not a bug.")
     return {
         "flags": reviews_call(
-            lambda d: reviews_store.set_flags(
+            lambda d: reviews_flags.set_flags(
                 d, ids, status, fix=b.get("fix"), reason=b.get("reason")
             )
         )
@@ -2601,23 +2607,23 @@ def check_order(trade_id, changes):
 def ground_api(method, body, query):
     """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
     if method == "GET":
-        return {"ground": reviews_store.ground(REVIEWS_DIR)}
+        return {"ground": reviews_ground.ground(REVIEWS_DIR)}
     if method == "DELETE":
         return {
             "ground": reviews_call(
-                reviews_store.ground_remove, (query.get("id") or [""])[0]
+                reviews_ground.ground_remove, (query.get("id") or [""])[0]
             )
         }
     body = body if isinstance(body, dict) else {}
     if method == "UPDATE":
         return {
             "ground": reviews_call(
-                reviews_store.ground_update, body.get("id"), body.get("changes")
+                reviews_ground.ground_update, body.get("id"), body.get("changes")
             )
         }
     return {
         "ground": reviews_call(
-            reviews_store.ground_add,
+            reviews_ground.ground_add,
             body.get("text"),
             body.get("setup") or "",
             body.get("trade"),
@@ -2686,7 +2692,7 @@ def redo_review(body, setup=None):
         ]
         redo["story"] = [x for x in redo["story"] if x not in bad]
     got = reviews_call(reviews_store.set_redo, trade["id"], redo)
-    reviews_call(reviews_store.add_system_notes, trade["id"], got["redo"]["system"])
+    reviews_call(reviews_flags.add_system_notes, trade["id"], got["redo"]["system"])
     return {"trade": got}
 
 
@@ -2741,7 +2747,7 @@ def pending_reviews():
     }
     out, seen = [], set()
     for f in sorted(
-        reviews_store.backtest_trades(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
+        backtest_store.backtest_trades(REVIEWS_DIR), key=lambda x: x.get("orderAt") or 0
     ):
         t = trades.get(f.get("tradeId"))
         r = (f.get("result") or {}).get("R")
@@ -2845,7 +2851,7 @@ def claude_fill(trade_id):
         got = reviews_call(reviews_store.update, trade_id, ch)
     name = (got.get("name") or "").strip()
     if name:
-        ground = reviews_store.ground(REVIEWS_DIR)
+        ground = reviews_ground.ground(REVIEWS_DIR)
         same = lambda a, b: (a or "").strip().lower() == (b or "").strip().lower()  # noqa: E731
         have = {
             g.get("text", "").strip().lower()
@@ -2868,7 +2874,7 @@ def claude_fill(trade_id):
         def add_line(text, kind, must, on):
             try:  # a full script never fails the review (the store's cap)
                 reviews_call(
-                    reviews_store.ground_add, text, name, trade_id, kind, must, on
+                    reviews_ground.ground_add, text, name, trade_id, kind, must, on
                 )
             except HttpError as e:
                 log.warning("a script line of %s was not kept: %s", name, e)
@@ -2936,7 +2942,7 @@ def claude_review(trade_id):
     # the same position raised by the family's other variants: the same review, said as such
     if f:
         k = position_key(f)
-        for g in reviews_store.backtest_trades(REVIEWS_DIR):
+        for g in backtest_store.backtest_trades(REVIEWS_DIR):
             tid = g.get("tradeId")
             if (
                 not tid
@@ -2980,7 +2986,7 @@ def reset_claude_reviews():
     Reviews and the reviewer reviews them the page's way. The trader's own reviews are not touched."""
     trades = {t["id"]: t for t in reviews_store.load(REVIEWS_DIR)}
     gone, reset = 0, 0
-    for f in reviews_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(REVIEWS_DIR):
         tid = f.get("tradeId")
         t = trades.get(tid) if tid else None
         if not t or not (t.get("reviewedBy") == "claude" or f.get("autoTaken")):
@@ -2995,7 +3001,7 @@ def reset_claude_reviews():
             reviews_call(reviews_store.delete, tid)
         reviews_call(reviews_store.purge, tid)
         gone += 1
-        reviews_store._set_backtest_trade(  # noqa: SLF001 - the store's own setter
+        backtest_store._set_backtest_trade(  # noqa: SLF001 - the store's own setter
             REVIEWS_DIR,
             f["id"],
             lambda x: dict(
@@ -3023,7 +3029,7 @@ def reviewer_status():
 
 def backtest_trade_of_review(trade_id):
     """The system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
-    for f in reviews_store.backtest_trades(REVIEWS_DIR):
+    for f in backtest_store.backtest_trades(REVIEWS_DIR):
         if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
@@ -3032,16 +3038,16 @@ def backtest_trade_of_review(trade_id):
 def check_trade_lesson(trade, f):
     """The lesson's position read on the 1m candles from the system's order, the same rule as the system's own check."""
     lesson = (trade.get("proposal") or {}).get("lesson")
-    if not lesson or not reviews_store.lesson_position(lesson, f):
+    if not lesson or not backtest_store.lesson_position(lesson, f):
         return None
     frm = int(f.get("orderAt") or 0)
     rows = minutes_of(f["coin"], frm, int(time.time() * 1000))
-    res = reviews_store.check_lesson(
+    res = backtest_store.check_lesson(
         lesson,
         f,
         rows,
         int(time.time() * 1000),
-        reviews_store.coin_tick(f["coin"], minutes_of, frm),
+        backtest_store.coin_tick(f["coin"], minutes_of, frm),
     )
     return (
         reviews_call(reviews_store.set_lesson_result, trade["id"], res) if res else None
@@ -3216,7 +3222,7 @@ def save_tv_drawings(data):
     tmp = TV_DRAWINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    reviews_store.replace_file(tmp, TV_DRAWINGS_FILE)
+    reviews_files.replace_file(tmp, TV_DRAWINGS_FILE)
 
 
 class TvBridge:
@@ -3475,9 +3481,9 @@ class AppHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             self.close_connection = True  # the browser left, nothing to answer
         except (
-            reviews_store.StoreError
+            reviews_files.StoreError
         ) as e:  # a store refusal outside reviews_call, in the same words and shape
-            unavailable = isinstance(e, reviews_store.StoreUnavailable)
+            unavailable = isinstance(e, reviews_files.StoreUnavailable)
             try:
                 self._error(
                     HttpError(
@@ -3631,7 +3637,7 @@ class AppHandler(BaseHTTPRequestHandler):
             got = next(
                 (
                     f
-                    for f in reviews_call(reviews_store.backtest_trades)
+                    for f in reviews_call(backtest_store.backtest_trades)
                     if f.get("id") == fid
                 ),
                 None,
@@ -3651,7 +3657,7 @@ class AppHandler(BaseHTTPRequestHandler):
             ] == "1":  # the archived forward trades too, each marked (the Reviews page)
                 items = [
                     dict(f, archived=True) if archived(f) else f
-                    for f in reviews_call(reviews_store.backtest_trades)
+                    for f in reviews_call(backtest_store.backtest_trades)
                 ]
             else:
                 items = visible_backtest_trades()
@@ -3861,7 +3867,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json(
                 200,
                 reviews_call(
-                    reviews_store.import_backtest_trades,
+                    backtest_store.import_backtest_trades,
                     items,
                     body.get("source") or "backtest",
                 ),
@@ -3869,7 +3875,7 @@ class AppHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/backtest/trades/take":
             body = self.read_json_body() or {}
             backtest_trade, trade = reviews_call(
-                reviews_store.take_backtest_trade, body.get("id")
+                backtest_store.take_backtest_trade, body.get("id")
             )
             self._json(200, {"trade": backtest_trade, "review": trade})
         elif (
@@ -3884,7 +3890,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "trade": reviews_call(
-                        reviews_store.untake_backtest_trade, body.get("id")
+                        backtest_store.untake_backtest_trade, body.get("id")
                     )
                 },
             )
@@ -3894,7 +3900,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "trade": reviews_call(
-                        reviews_store.dismiss_backtest_trade,
+                        backtest_store.dismiss_backtest_trade,
                         body.get("id"),
                         body.get("why"),
                     )
@@ -3906,7 +3912,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "trade": reviews_call(
-                        reviews_store.reopen_backtest_trade, body.get("id")
+                        backtest_store.reopen_backtest_trade, body.get("id")
                     )
                 },
             )
@@ -4492,7 +4498,7 @@ class AppHandler(BaseHTTPRequestHandler):
         tmp = filepath + ".tmp"
         with open(tmp, "wb") as f:
             f.write(raw)
-        reviews_store.replace_file(tmp, filepath)
+        reviews_files.replace_file(tmp, filepath)
         return f"screenshots/{filename}"
 
     def handle_journal_edit(self, data):
@@ -4883,7 +4889,7 @@ def start_rows(port, mode, warm, color, awake=False):
 def move_old_data():
     """The data folder's names of before (data/lab, findings.json) moved to today's, once, at the start. A move that
     fails leaves the data where it is: this run reads it there and the next start tries again."""
-    use = reviews_store.move_old_data(
+    use = reviews_files.move_old_data(
         JOURNAL_DIR, lambda text, level="info": getattr(log, level)(text)
     )
     if use != REVIEWS_DIR:

@@ -12,6 +12,8 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 reviews_claude = base.server.reviews_claude
 reviews_replies = base.server.reviews_replies
 reviews_store = base.server.reviews_store
+backtest_store = base.server.backtest_store
+reviews_ground = base.server.reviews_ground
 reviews_reviewer = base.server.reviews_reviewer
 
 AT = 1791099300000
@@ -90,7 +92,7 @@ class Lesson(unittest.TestCase):
             "CAUSE: variance | the rules held\nLESSON: 1 | 2 | 3 | no"
         )
         self.assertEqual((got["entry"], got["stop"], got["target"]), (None, None, None))
-        self.assertIsNone(reviews_store.lesson_position(got, SHORT))
+        self.assertIsNone(backtest_store.lesson_position(got, SHORT))
 
     def test_the_lesson_is_kept_clean(self):
         self.assertIsNone(reviews_store.clean_lesson({"cause": "luck"}))
@@ -110,9 +112,9 @@ class Lesson(unittest.TestCase):
             minute(3, 101, 101.1, 99, 99.2),
             minute(4, 99.2, 99.3, 98.2, 98.4),
         ]
-        own = reviews_store.outcome_from_minutes(SHORT, rows, AT + 10 * 60000)
+        own = backtest_store.outcome_from_minutes(SHORT, rows, AT + 10 * 60000)
         self.assertEqual(own["exit"], "stop")
-        got = reviews_store.check_lesson(
+        got = backtest_store.check_lesson(
             {"cause": "stop", "entry": None, "stop": 101.5, "target": None},
             SHORT,
             rows,
@@ -124,10 +126,12 @@ class Lesson(unittest.TestCase):
         )  # the same target over a wider stop is less reward a risk
         # a stop on the wrong side is no position
         self.assertIsNone(
-            reviews_store.check_lesson({"cause": "stop", "stop": 99.0}, SHORT, rows, AT)
+            backtest_store.check_lesson(
+                {"cause": "stop", "stop": 99.0}, SHORT, rows, AT
+            )
         )
         # a moved entry waits for its touch, and one never reached is not filled
-        got = reviews_store.check_lesson(
+        got = backtest_store.check_lesson(
             {"cause": "entry", "entry": 102.0, "stop": 103.0, "target": None},
             SHORT,
             rows,
@@ -328,7 +332,7 @@ class Reviewer(base.ServerCase):
             self.assertEqual(t["proposal"]["lesson"]["cause"], "stop")
             lines = [
                 g
-                for g in reviews_store.ground(base.server.REVIEWS_DIR)
+                for g in reviews_ground.ground(base.server.REVIEWS_DIR)
                 if g.get("setup") == t["name"]
             ]
             self.assertTrue(

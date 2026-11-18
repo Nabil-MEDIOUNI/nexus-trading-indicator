@@ -974,7 +974,7 @@ this review; a line that fits only its own setup does not bind this trade)
 
 
 def script_of(name, ground):
-    """A setup's script from what is kept (reviews_store.ground): its steps in order, and when it still counts and when not."""
+    """A setup's script from what is kept (reviews_ground.ground): its steps in order, and when it still counts and when not."""
     name = (name or "").strip().lower()
     mine = [
         g

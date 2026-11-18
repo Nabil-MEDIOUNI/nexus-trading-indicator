@@ -9,7 +9,7 @@ import unittest
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
 server = base.server
-reviews_store = server.reviews_store
+reviews_flags = server.reviews_flags
 
 FAKE = r"""import sys, os
 prompt = sys.stdin.read()
@@ -55,7 +55,7 @@ class Flags(base.ServerCase):
             f.write(FAKE)
         server.CLAUDE_CMD = fake
         self.trade = self.api.call("POST", "/api/reviews/trades", MINE)[1]["trade"]
-        reviews_store.add_system_notes(
+        reviews_flags.add_system_notes(
             server.REVIEWS_DIR,
             self.trade["id"],
             [
@@ -116,7 +116,7 @@ class Flags(base.ServerCase):
         self.assertEqual(status, 200, got)
         self.assertEqual([f["status"] for f in got["flags"]], ["fixed", "fixed"])
         self.assertEqual(
-            len(reviews_store.system_notes(server.REVIEWS_DIR)), 1
+            len(reviews_flags.system_notes(server.REVIEWS_DIR)), 1
         )  # fixed flags are no longer fed as known misses
 
         status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[0]})
@@ -126,7 +126,7 @@ class Flags(base.ServerCase):
         status, got = self.api.call("POST", "/api/reviews/flags/check", {"id": ids[1]})
         self.assertEqual(got["flags"][0]["status"], "still there")
         self.assertEqual(
-            [n["text"] for n in reviews_store.system_notes(server.REVIEWS_DIR)][0],
+            [n["text"] for n in reviews_flags.system_notes(server.REVIEWS_DIR)][0],
             "The trigger check misses the 5m CHoCH up at 08:45",
         )  # a fix that did not hold is fed to Claude again
 
@@ -161,12 +161,12 @@ class Flags(base.ServerCase):
         )
         self.assertEqual(status, 200, got)
         self.assertEqual(got["flags"][0]["reason"], "The 1H internal was read right")
-        self.assertEqual(len(reviews_store.system_notes(server.REVIEWS_DIR)), 2)
+        self.assertEqual(len(reviews_flags.system_notes(server.REVIEWS_DIR)), 2)
         status, got = self.api.call(
             "POST", "/api/reviews/flags/open", {"ids": [f["id"]]}
         )
         self.assertEqual(got["flags"][0]["status"], "open")  # opened again
-        self.assertEqual(len(reviews_store.system_notes(server.REVIEWS_DIR)), 3)
+        self.assertEqual(len(reviews_flags.system_notes(server.REVIEWS_DIR)), 3)
 
     def test_a_flag_is_grouped_by_the_check_it_names_first(self):
         # Claude's own words on the trader's trades, 2026-10-04 to 10-13
@@ -198,7 +198,7 @@ class Flags(base.ServerCase):
             ("The line of moments read the 4H and 1H internal as up", "structure"),
             ("Something else entirely", "other"),
         ):
-            self.assertEqual(reviews_store.flag_group(text), want, text)
+            self.assertEqual(reviews_flags.flag_group(text), want, text)
 
     def test_unknown_flags_are_refused(self):
         self.assertEqual(

@@ -9,7 +9,7 @@ import unittest
 
 import test_server as base  # noqa: F401  (the shared server setup first, never the real cockpit/data)
 
-import reviews_store
+import backtest_store
 import notify
 import server
 
@@ -46,13 +46,13 @@ class FastClose(unittest.TestCase):
         os.makedirs(server.REVIEWS_DIR, exist_ok=True)
         self.path = os.path.join(server.REVIEWS_DIR, "backtest-trades.json")
         self.saved = (server.minutes_of, server.candles)
-        reviews_store._TICKS["ETH"] = (
+        backtest_store._TICKS["ETH"] = (
             0.01  # the coin's tick (task 2.10), never read from the few minutes here
         )
 
     def tearDown(self):
         server.minutes_of, server.candles = self.saved
-        reviews_store._TICKS.pop("ETH", None)
+        backtest_store._TICKS.pop("ETH", None)
         if os.path.exists(self.path):
             os.remove(self.path)
 
@@ -78,11 +78,11 @@ class FastClose(unittest.TestCase):
         self.kraken([bar(T0 + 10 * M, 2360, 2307.5)])
         self.stores([trade()])
         now = T0 + 10 * M + 20000
-        got = reviews_store.settle_live(
+        got = backtest_store.settle_live(
             server.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
         )
         self.assertEqual(got, ["live|ETH|N16|1|-1"])
-        f = reviews_store.backtest_trades(server.REVIEWS_DIR)[0]
+        f = backtest_store.backtest_trades(server.REVIEWS_DIR)[0]
         self.assertEqual(f["result"]["exit"], "target")
         self.assertEqual(
             f["result"]["at"], T0 + 10 * M
@@ -98,13 +98,13 @@ class FastClose(unittest.TestCase):
         self.stores([trade()])
         now = T0 + 10 * M + 20000
         self.assertEqual(
-            reviews_store.settle_live(
+            backtest_store.settle_live(
                 server.REVIEWS_DIR, server.tail_minutes({"ETH"}, now=now), now=now
             ),
             [],
         )
         self.assertIsNone(
-            reviews_store.backtest_trades(server.REVIEWS_DIR)[0].get("result")
+            backtest_store.backtest_trades(server.REVIEWS_DIR)[0].get("result")
         )
 
     def test_only_the_coins_asked_read_kraken(self):

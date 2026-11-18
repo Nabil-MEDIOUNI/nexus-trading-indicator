@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-import reviews_store
+import reviews_files
 
 PAGE_QUIET_MS = 90000
 _page = {"t": 0}
@@ -147,7 +147,7 @@ class Notifier:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(sorted(ids)[-5000:], fh)
-        reviews_store.replace_file(tmp, self.path)
+        reviews_files.replace_file(tmp, self.path)
 
     def after_book(self, items, bk=None):
         """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
