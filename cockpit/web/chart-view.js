@@ -472,7 +472,7 @@ const ChartView = (function () {
     clearTimeout(tableTimer);
     paintAlerts();
     const el = $("cvTable"), seq = ++tableSeq;
-    if (!chartObj || !chartObj.shown().table) { el.innerHTML = ""; delete el.dataset.for; el.removeAttribute("aria-busy"); return; } // off: no table, and it names no coin
+    if (!chartObj || !chartObj.shown().table) { el.replaceChildren(); delete el.dataset.for; el.removeAttribute("aria-busy"); return; } // off: no table, and it names no coin
     if (chartObj.state.ready !== `${view.coin}|${view.tf}`) return; // loading: the moment is not known yet (painted when ready)
     const coin = view.coin, moment = chartObj.moment(), rows = TABLE_TFS.map((tf) => ({ tf, internal: null, swing: null, ema: null }));
     // KZ like the indicator: every session running at the moment, by name, joined with " / " (nexus.pine mdt_session_join), "-" when none
