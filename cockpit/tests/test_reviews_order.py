@@ -10,6 +10,8 @@ import test_server as base  # the shared server setup (never the real cockpit/da
 
 import reviews_claude
 import reviews_eyes as E
+import reviews_clock
+import reviews_moments
 from test_reviews_eyes import MIN, flat, utc, with_bar
 
 server = base.server
@@ -89,13 +91,16 @@ class Reading(unittest.TestCase):
         }
 
     def test_unset_it_is_the_positions_start(self):
-        self.assertEqual(E.order_at(self.trade), self.at)
-        self.assertEqual(E.order_at(dict(self.trade, orderAt=None)), self.at)
+        self.assertEqual(reviews_clock.order_at(self.trade), self.at)
         self.assertEqual(
-            E.order_at(dict(self.trade, orderAt=True)), self.at
+            reviews_clock.order_at(dict(self.trade, orderAt=None)), self.at
+        )
+        self.assertEqual(
+            reviews_clock.order_at(dict(self.trade, orderAt=True)), self.at
         )  # never a flag taken for a minute
         self.assertEqual(
-            E.order_at(dict(self.trade, orderAt=self.at - 10 * MIN)), self.at - 10 * MIN
+            reviews_clock.order_at(dict(self.trade, orderAt=self.at - 10 * MIN)),
+            self.at - 10 * MIN,
         )
 
     def test_the_fill_is_the_first_touch_from_the_order(self):
@@ -112,7 +117,7 @@ class Reading(unittest.TestCase):
         self,
     ):
         trade = dict(self.trade, orderAt=self.at - 10 * MIN)
-        line = E.moments(trade, {}, self.rows, {}, self.market)
+        line = reviews_moments.moments(trade, {}, self.rows, {}, self.market)
         mine = [
             (m["clock"], m["text"])
             for m in line
@@ -123,7 +128,12 @@ class Reading(unittest.TestCase):
         # unset: no line of its own
         self.assertNotIn(
             "You set the order",
-            [m["text"] for m in E.moments(self.trade, {}, self.rows, {}, self.market)],
+            [
+                m["text"]
+                for m in reviews_moments.moments(
+                    self.trade, {}, self.rows, {}, self.market
+                )
+            ],
         )
         # the facts for Claude name both
         facts = E.surroundings(trade, {}, self.rows, {}, self.market)
@@ -140,7 +150,9 @@ class Reading(unittest.TestCase):
                 r[0] == self.at - 15 * MIN
             ):  # 09:20, between the order and the position's start
                 r[5] = 500
-        line = E.moments(dict(self.trade, orderAt=order), {}, rows, {}, self.market)
+        line = reviews_moments.moments(
+            dict(self.trade, orderAt=order), {}, rows, {}, self.market
+        )
         loud = [m for m in line if m["kind"] == "volume"]
         self.assertTrue(loud)  # the candle is said
         self.assertTrue(
@@ -158,7 +170,7 @@ class Reading(unittest.TestCase):
                 {
                     "do": "order",
                     "label": "after the 08:31 low",
-                    "time": E.moment_of("08:32", self.at),
+                    "time": reviews_clock.moment_of("08:32", self.at),
                 }
             ],
         )

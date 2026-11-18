@@ -13,10 +13,10 @@ const BAD = /[A-Za-z][^;]*?; [a-zA-Z]|[\u2012-\u2015]|[a-z] - [a-zA-Z]/;
 const CODE = /(rgba|var\(|px|font|\$\{|=>|function|return |const |\.js|http|SELECT|stroke|margin|padding|border|display)/;
 
 // The texts the application shows: in the page's code its strings and HTML text; on the server the messages it refuses with
-// (StoreError, HttpError: the page shows them as "Not saved: ...") and the facts of the line (reviews_eyes). Claude's prompts are not shown (Claude's answers are cleaned, server.ask_claude); docstrings and comments are not
+// (StoreError, HttpError: the page shows them as "Not saved: ...") and the facts of the line (reviews_eyes, reviews_moments, reviews_clock). Claude's prompts are not shown (Claude's answers are cleaned, server.ask_claude); docstrings and comments are not
 // text; a template's expressions are code.
 const SHOWN_PY = /(StoreError|HttpError)\(/;
-const FACTS_PY = /reviews_eyes\.py$/;
+const FACTS_PY = /reviews_(eyes|moments|clock)\.py$/;
 const NOT_TEXT = /\)\)|\(\)|\btypeof\b|history\.|\bif \(|\belse\b|=== |\/\*/;
 function fixedTexts(file) {
   const out = [], py = file.endsWith(".py");

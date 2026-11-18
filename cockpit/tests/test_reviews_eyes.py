@@ -10,6 +10,8 @@ import unittest
 import test_server as base  # noqa: F401 - imported first so no test ever touches the real cockpit/data
 
 import reviews_eyes as E
+import reviews_clock
+import reviews_moments
 
 MIN = 60000
 
@@ -30,31 +32,35 @@ def with_bar(rows, t, o, h, low, c):
 class Clock(unittest.TestCase):
     def test_berlin_time_summer_and_winter_and_the_days_the_clock_changes(self):
         self.assertEqual(
-            E.berlin(utc(2026, 10, 4, 7, 25)), "Sun 4 Oct 09:25"
+            reviews_clock.berlin(utc(2026, 10, 4, 7, 25)), "Sun 4 Oct 09:25"
         )  # summer time, UTC+2
         self.assertEqual(
-            E.berlin(utc(2026, 12, 1, 7, 25)), "Tue 1 Dec 08:25"
+            reviews_clock.berlin(utc(2026, 12, 1, 7, 25)), "Tue 1 Dec 08:25"
         )  # winter time, UTC+1
         self.assertEqual(
-            E.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59"
+            reviews_clock.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59"
         )  # the last summer minute
         self.assertEqual(
-            E.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00"
+            reviews_clock.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00"
         )  # the clock goes back
         self.assertEqual(
-            E.berlin(utc(2026, 3, 29, 1, 0), day=False), "03:00"
+            reviews_clock.berlin(utc(2026, 3, 29, 1, 0), day=False), "03:00"
         )  # and forward in March
-        self.assertEqual(E.berlin_offset_hours(utc(2026, 10, 4)), 2)
+        self.assertEqual(reviews_clock.berlin_offset_hours(utc(2026, 10, 4)), 2)
 
     def test_a_berlin_clock_time_claude_names_is_a_moment_near_the_entry(self):
         entry = utc(2026, 10, 4, 7, 35)
-        self.assertEqual(E.moment_of("09:25", entry), utc(2026, 10, 4, 7, 25))
-        self.assertEqual(E.moment_of("5:40", entry), utc(2026, 10, 4, 3, 40))
         self.assertEqual(
-            E.moment_of("23:50", entry), utc(2026, 10, 3, 21, 50)
+            reviews_clock.moment_of("09:25", entry), utc(2026, 10, 4, 7, 25)
+        )
+        self.assertEqual(
+            reviews_clock.moment_of("5:40", entry), utc(2026, 10, 4, 3, 40)
+        )
+        self.assertEqual(
+            reviews_clock.moment_of("23:50", entry), utc(2026, 10, 3, 21, 50)
         )  # the evening before, not 14 hours ahead
-        self.assertIsNone(E.moment_of("25:00", entry))
-        self.assertIsNone(E.moment_of("soon", entry))
+        self.assertIsNone(reviews_clock.moment_of("25:00", entry))
+        self.assertIsNone(reviews_clock.moment_of("soon", entry))
 
 
 class Sessions(unittest.TestCase):
@@ -79,7 +85,7 @@ class Sessions(unittest.TestCase):
     def test_the_sessions_before_the_entry_with_their_highs_and_lows_in_berlin_time(
         self,
     ):
-        s = {x["name"]: x for x in E.sessions(self.rows, self.entry)}
+        s = {x["name"]: x for x in reviews_clock.sessions(self.rows, self.entry)}
         self.assertEqual(
             {
                 k: s["Asia"][k]
@@ -119,7 +125,9 @@ class Sessions(unittest.TestCase):
         # nothing after the entry is in it
         late = with_bar(self.rows, utc(2026, 10, 4, 8, 0), 121.2, 125.0, 121.2, 121.3)
         self.assertEqual(
-            {x["name"]: x for x in E.sessions(late, self.entry)}["London"]["high"],
+            {x["name"]: x for x in reviews_clock.sessions(late, self.entry)}["London"][
+                "high"
+            ],
             121.27,
         )
 
@@ -134,7 +142,7 @@ class Sessions(unittest.TestCase):
                 {"tool": "fib", "points": [{"price": 121.27}, {"price": 120.94}]}
             ],
         }
-        names = E.level_names(chart, E.sessions(self.rows, self.entry))
+        names = E.level_names(chart, reviews_clock.sessions(self.rows, self.entry))
         top = next(x for x in names if x["price"] == 121.27)
         self.assertEqual(
             top["names"][:2], ["Asia high", "London high so far"]
@@ -150,7 +158,7 @@ class Sessions(unittest.TestCase):
         )
 
     def test_what_a_timeframe_did_at_the_levels_a_tap_to_the_tick_is_said_as_that(self):
-        names = E.level_names({}, E.sessions(self.rows, self.entry))
+        names = E.level_names({}, reviews_clock.sessions(self.rows, self.entry))
         m5 = []  # 5m candles from the 1m ones
         for k in range(0, len(self.rows) - 4, 5):
             c = self.rows[k : k + 5]
@@ -449,7 +457,7 @@ class AcrossTimeframes(unittest.TestCase):
         ]
         line = [
             m["text"]
-            for m in E.moments(trade, chart, rows, {}, None)
+            for m in reviews_moments.moments(trade, chart, rows, {}, None)
             if m["part"] == "context" and m["text"].startswith("Below")
         ]
         self.assertTrue(
@@ -638,7 +646,7 @@ class Moments(unittest.TestCase):
     def test_the_trade_as_a_line_from_the_levels_before_it_to_the_hour_after_its_exit(
         self,
     ):
-        got = E.moments(self.trade, self.chart, self.rows, {})
+        got = reviews_moments.moments(self.trade, self.chart, self.rows, {})
         at = self.at
         line = [(m["part"], m["clock"], m["kind"], m["text"]) for m in got]
         self.assertEqual(
@@ -714,7 +722,7 @@ class Moments(unittest.TestCase):
         }
         got = [
             m
-            for m in E.moments(
+            for m in reviews_moments.moments(
                 dict(self.trade, tf="5m"), self.chart, rows, {}, market
             )  # a 5m trade: the break and the fill in one candle
             if m["part"] in ("entry", "during", "exit")
@@ -736,7 +744,7 @@ class Moments(unittest.TestCase):
         )  # up to yesterday's New York lunch high
         said = [
             m["text"]
-            for m in E.moments(
+            for m in reviews_moments.moments(
                 trade,
                 {"moment": "2026-10-05T07:35Z"},
                 [r[:5] + [100] for r in rows],
@@ -747,14 +755,16 @@ class Moments(unittest.TestCase):
         self.assertIn("Price reached yesterday's New York lunch high", said)
 
     def test_a_position_whose_price_never_traded_and_a_stopped_one(self):
-        never = E.moments(
+        never = reviews_moments.moments(
             dict(self.trade, entry=130.0, stop=131.0, target=128.0),
             self.chart,
             self.rows,
             {},
         )
         self.assertEqual(never[-1]["text"], "Entry never filled")
-        stopped = E.moments(dict(self.trade, stop=121.22), self.chart, self.rows, {})
+        stopped = reviews_moments.moments(
+            dict(self.trade, stop=121.22), self.chart, self.rows, {}
+        )
         texts = [m["text"] for m in stopped]
         self.assertEqual(texts[-1], "Stop hit, -1R")
         self.assertFalse(
@@ -771,7 +781,7 @@ class Moments(unittest.TestCase):
             E._weight("S/R (15min) bottom"), 1
         )  # the edges are in, after the sessions
         self.assertEqual(E._weight("yesterday's New York lunch low"), 2)
-        self.assertTrue(E.moments(self.trade, chart, self.rows, {}))
+        self.assertTrue(reviews_moments.moments(self.trade, chart, self.rows, {}))
 
 
 class Accuracy(unittest.TestCase):
@@ -814,7 +824,9 @@ class Accuracy(unittest.TestCase):
         }
 
     def line(self, chart=None, market=None, rows=None):
-        return E.moments(self.trade, chart or {}, rows or self.rows, {}, market)
+        return reviews_moments.moments(
+            self.trade, chart or {}, rows or self.rows, {}, market
+        )
 
     def test_a_level_is_read_only_from_when_it_exists_and_made_when_its_session_made_it(
         self,
@@ -842,7 +854,9 @@ class Accuracy(unittest.TestCase):
         }
         names = E.level_names(
             chart,
-            E.sessions([r for r in self.rows if r[0] < self.at], self.at, raw=True),
+            reviews_clock.sessions(
+                [r for r in self.rows if r[0] < self.at], self.at, raw=True
+            ),
         )
         since = {n: x.get("since") for x in names for n in x["names"]}
         self.assertEqual(since["swing HL"], utc(2026, 10, 4, 6, 25) + MIN)
@@ -1042,7 +1056,7 @@ class Fifteen(Accuracy):
             "knownAt": at - 15 * MIN,
             "dir": 1,
         }
-        got = E.moments(
+        got = reviews_moments.moments(
             dict(self.trade, tf="15m"),
             {},
             self.rows,
@@ -1053,7 +1067,7 @@ class Fifteen(Accuracy):
             [m["text"] for m in got if m["kind"] == "structure"],
             ["15m break of structure up", "15m swing bias turned up"],
         )
-        got = E.moments(
+        got = reviews_moments.moments(
             dict(self.trade, tf="1h"),
             {},
             self.rows,
@@ -1162,7 +1176,7 @@ class Fifteen(Accuracy):
             for k in range(15)
         ]
         self.assertEqual(
-            E._wick_minute(
+            reviews_moments._wick_minute(
                 rows,
                 t,
                 15 * MIN,
@@ -1171,7 +1185,7 @@ class Fifteen(Accuracy):
             ", the low at 09:14",
         )
         self.assertEqual(
-            E._wick_minute(
+            reviews_moments._wick_minute(
                 rows,
                 t,
                 15 * MIN,
@@ -1180,11 +1194,15 @@ class Fifteen(Accuracy):
             ", the high at 09:07",
         )
         self.assertEqual(
-            E._wick_minute(rows, t, 15 * MIN, "touched it to the tick and turned up"),
+            reviews_moments._wick_minute(
+                rows, t, 15 * MIN, "touched it to the tick and turned up"
+            ),
             ", the low at 09:14",
         )
         self.assertEqual(
-            E._wick_minute(rows, t, 15 * MIN, "touched it to the tick and turned down"),
+            reviews_moments._wick_minute(
+                rows, t, 15 * MIN, "touched it to the tick and turned down"
+            ),
             ", the high at 09:07",
         )
 
@@ -1212,7 +1230,7 @@ class Fifteen(Accuracy):
             "price": 121.105 - 3 * 0.161,
             "sessionStart": at - 2 * 60 * MIN,
         }
-        got = E.moments(
+        got = reviews_moments.moments(
             self.trade,
             chart,
             [r[:5] + [100] for r in rows],
@@ -1266,7 +1284,7 @@ class Fifteen(Accuracy):
         ]
         got = [
             m["kind"]
-            for m in E.moments(self.trade, {}, rows, {}, market)
+            for m in reviews_moments.moments(self.trade, {}, rows, {}, market)
             if m["part"] == "before" and m["clock"] == "09:25"
         ]
         self.assertEqual(got, ["level", "structure", "ema", "volume"])
@@ -1332,7 +1350,9 @@ class EveryTimeframe(Accuracy):
             "after": 4,
         }
         for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):
-            got = E.moments(dict(self.trade, tf=tf), chart, self.rows, {}, market)
+            got = reviews_moments.moments(
+                dict(self.trade, tf=tf), chart, self.rows, {}, market
+            )
             said = [(m["part"], m["clock"], m["text"]) for m in got]
             self.assertEqual(len(said), len(set(said)), (tf, said))
             self.assertEqual(
@@ -1411,7 +1431,9 @@ class TopDown(unittest.TestCase):
         }
 
     def line(self, chart=None, market=None, rows=None):
-        return E.moments(self.trade, chart or {}, rows or self.rows, {}, market)
+        return reviews_moments.moments(
+            self.trade, chart or {}, rows or self.rows, {}, market
+        )
 
     def test_todays_asia_and_the_levels_of_the_chart_come_before_yesterdays_new_york(
         self,
@@ -1515,7 +1537,7 @@ class TopDown(unittest.TestCase):
         )
         said = [
             m["text"]
-            for m in E.moments(
+            for m in reviews_moments.moments(
                 trade,
                 {"moment": "2026-10-05T15:35Z"},
                 [r[:5] + [100] for r in rows],
@@ -1682,11 +1704,13 @@ class FromTheMap(unittest.TestCase):
         self.at = at
 
     def names(self, chart=None):
-        boxes = E.sessions([r for r in self.rows if r[0] < self.at], self.at, raw=True)
+        boxes = reviews_clock.sessions(
+            [r for r in self.rows if r[0] < self.at], self.at, raw=True
+        )
         return E.level_names(
             chart if chart is not None else {},
             boxes,
-            today=E.berlin(self.at)[:-6],
+            today=reviews_clock.berlin(self.at)[:-6],
             market=self.market,
             at=self.at,
         )
@@ -1724,7 +1748,7 @@ class FromTheMap(unittest.TestCase):
         self.assertIn("previous day's high (PDH)", got[121.266])
 
     def test_the_line_names_the_tap_with_the_maps_previous_day(self):
-        got = E.moments(self.trade, {}, self.rows, {}, self.market)
+        got = reviews_moments.moments(self.trade, {}, self.rows, {}, self.market)
         before = [m["text"] for m in got if m["part"] == "before"]
         self.assertIn(
             "Price touched the Asia high (also previous day's high) to the tick and turned down",
@@ -1755,7 +1779,9 @@ class FromTheMap(unittest.TestCase):
         def entry_rows(market, chart=None):
             return [
                 m["text"]
-                for m in E.moments(self.trade, chart or {}, self.rows, {}, market)
+                for m in reviews_moments.moments(
+                    self.trade, chart or {}, self.rows, {}, market
+                )
                 if m["part"] == "entry" and m["kind"] == "fvg"
             ]
 
@@ -1867,12 +1893,12 @@ class FromTheMap(unittest.TestCase):
         self.assertEqual(sorted(z["name"] for z in gaps), ["FVG (D)", "FVG (W)"])
         rows = [
             m["text"]
-            for m in E.moments(self.trade, {}, self.rows, {}, market)
+            for m in reviews_moments.moments(self.trade, {}, self.rows, {}, market)
             if m["part"] == "entry" and m["kind"] == "fvg"
         ]
         self.assertEqual(len(rows), 1, rows)
         self.assertTrue(
             rows[0].startswith("Entry inside the bearish Daily FVG of "), rows[0]
         )
-        self.assertEqual(E._zone("FVG (W)"), "Weekly FVG")
-        self.assertEqual(E._zone("FVG (4H)"), "4H FVG")
+        self.assertEqual(reviews_moments._zone("FVG (W)"), "Weekly FVG")
+        self.assertEqual(reviews_moments._zone("FVG (4H)"), "4H FVG")

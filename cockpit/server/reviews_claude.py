@@ -96,14 +96,14 @@ def story(trade, chart, rows):
     the entry (rows: [t, o, h, l, c, v]) and the levels the chart had at the entry. Facts in minutes before the entry, no
     judgement: the structure leading in, what happened at each level (a sweep, a close through, a retest), the trigger
     candle, the recent range, where the stop and the target sit against it, and the timeframes with or against the trade."""
-    import reviews_eyes
+    import reviews_clock
 
     e, s, t, side, at = (
         trade["entry"],
         trade["stop"],
         trade["target"],
         trade["side"],
-        reviews_eyes.order_at(trade),  # to when the order was set
+        reviews_clock.order_at(trade),  # to when the order was set
     )
     rows = [r for r in rows or [] if r[0] < at][-60:]
     if len(rows) < 3 or e == s:
@@ -550,9 +550,9 @@ def with_moves(talk, trade):
 
 
 def reviews_eyes_berlin(ms):
-    import reviews_eyes
+    import reviews_clock
 
-    return reviews_eyes.berlin(ms) if ms else "an earlier time"
+    return reviews_clock.berlin(ms) if ms else "an earlier time"
 
 
 def with_trade_position(chart, trade):
@@ -718,15 +718,15 @@ def record_text(trade, others):
 def state_text(state, trade):
     """Every indicator on every timeframe at the entry (cockpit/tools/entry-state.js): computed from the candles that
     closed by the entry with the chart's own ports, whatever the chart showed. One block per timeframe, Berlin time."""
-    import reviews_eyes
+    import reviews_clock
 
     if not state:
         return "EVERY TIMEFRAME AT THE ENTRY: (not worked out: no candle history here)"
-    at = reviews_eyes.order_at(trade)  # the state is worked out to the order
+    at = reviews_clock.order_at(trade)  # the state is worked out to the order
 
     def when(ms):
-        return reviews_eyes.berlin(
-            ms, day=reviews_eyes.berlin(ms)[:-6] != reviews_eyes.berlin(at)[:-6]
+        return reviews_clock.berlin(
+            ms, day=reviews_clock.berlin(ms)[:-6] != reviews_clock.berlin(at)[:-6]
         )
 
     say = {
@@ -871,7 +871,7 @@ def others_text(trade, others):
     timeframe), each with what its review taught: the grade and the why, the result, the quick answers, what was settled there
     and which steps of the script it kept and broke. A trade can look like another and not be the same: Claude says which one
     it resembles and what differs."""
-    import reviews_eyes
+    import reviews_clock
 
     low = lambda x: (x or "").strip().lower()  # noqa: E731
 
@@ -918,7 +918,7 @@ def others_text(trade, others):
             [],
         )
         bits = [
-            f"- {t['coin']} {'buy' if t.get('side') == 1 else 'sell'} {t.get('tf')}, {reviews_eyes.berlin(t['entryTime'])}, "
+            f"- {t['coin']} {'buy' if t.get('side') == 1 else 'sell'} {t.get('tf')}, {reviews_clock.berlin(t['entryTime'])}, "
             + (
                 f'"{t["name"].strip()}"'
                 if (t.get("name") or "").strip()
@@ -1289,7 +1289,7 @@ line so that it holds for a sell and a buy alike.
 def parse_system(text, entry_ms):
     """The SYSTEM lines of Claude's new review: what the system's reading missed, each at its minute. A line whose time
     cannot be read is dropped."""
-    import reviews_eyes
+    import reviews_clock
 
     out = []
     for raw in (text or "").splitlines():
@@ -1297,12 +1297,12 @@ def parse_system(text, entry_ms):
         if not line.lower().startswith("system:"):
             continue
         parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
-        t = reviews_eyes.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
+        t = reviews_clock.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
         if t is not None and parts[1]:
             out.append(
                 {
                     "t": t,
-                    "clock": reviews_eyes.berlin(t, day=False),
+                    "clock": reviews_clock.berlin(t, day=False),
                     "text": parts[1][:300],
                 }
             )
@@ -1323,7 +1323,7 @@ def parse_redo(text, entry_ms):
 def parse_story(text, entry_ms):
     """Claude's story told apart: [{t, clock, text}], each line at its moment (Berlin time near the entry). A line whose time
     cannot be read is dropped."""
-    import reviews_eyes
+    import reviews_clock
 
     out = []
     for raw in (text or "").splitlines():
@@ -1331,15 +1331,15 @@ def parse_story(text, entry_ms):
         if not line.lower().startswith("story:"):
             continue
         parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
-        t = reviews_eyes.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
+        t = reviews_clock.moment_of(parts[0], entry_ms) if len(parts) == 2 else None
         if t is not None and parts[1]:
             out.append(
                 {
                     "t": t,
-                    "clock": reviews_eyes.berlin(
+                    "clock": reviews_clock.berlin(
                         t,
-                        day=reviews_eyes.berlin(t)[:-6]
-                        != reviews_eyes.berlin(entry_ms)[:-6],
+                        day=reviews_clock.berlin(t)[:-6]
+                        != reviews_clock.berlin(entry_ms)[:-6],
                     ),
                     "text": parts[1][:300],
                 }
@@ -1421,11 +1421,11 @@ def trader_turn_prompt(trade, backtest_trade, dialog, line):
     "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
     first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
     the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
-    import reviews_eyes
+    import reviews_clock
 
     facts = (
         "\n".join(
-            f"  {reviews_eyes.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
+            f"  {reviews_clock.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
             for x in (backtest_trade or {}).get("facts") or []
         )
         or "  (none)"
@@ -1446,7 +1446,7 @@ trader's own system (the setup below), it ran by the system's rules and it {"los
 reviews it with the Cockpit's Claude to learn why: they are honest about the loss, never defensive, never inventing a feeling or
 a fact that is not below.
 
-THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {reviews_eyes.berlin(trade.get("orderAt") or trade.get("entryTime"), day=False)} Berlin.
+THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {reviews_clock.berlin(trade.get("orderAt") or trade.get("entryTime"), day=False)} Berlin.
 THE SETUP: {(backtest_trade or {}).get("setup") or trade.get("name") or "(unnamed)"}
 THE FACTS THE SYSTEM RECORDED AT THE ORDER (the only facts you may use):
 {facts}
@@ -1673,7 +1673,7 @@ Quick answers: <label>; <label>"""
 def _agreed(trade, ground, others=None):
     """What the trader and Claude agreed, for the prompt: the sentences kept with Remember this, each with the trade it was
     kept on, and the rules of this trade's setup (by its name)."""
-    import reviews_eyes
+    import reviews_clock
 
     ground = ground or []
     name = (trade.get("name") or "").strip()
@@ -1688,7 +1688,7 @@ def _agreed(trade, ground, others=None):
         if not o:
             return " (kept on a trade since deleted)"
         nm = (o.get("name") or "").strip()
-        return f" (kept on the {o['coin']} {'buy' if o.get('side') == 1 else 'sell'} of {reviews_eyes.berlin(o['entryTime'])}{f', "{nm}"' if nm else ''})"
+        return f" (kept on the {o['coin']} {'buy' if o.get('side') == 1 else 'sell'} of {reviews_clock.berlin(o['entryTime'])}{f', "{nm}"' if nm else ''})"
 
     general = [
         g["text"] + src(g) for g in ground if not (g.get("setup") or "").strip()
@@ -1774,7 +1774,7 @@ left nothing open. No em dashes.
 def parse_script(text, entry_ms):
     """Claude's draft told apart: the steps (must or nice, the moment on this trade, what each rests on), when the setup still
     counts, when not, and its question. A line written wrongly is dropped."""
-    import reviews_eyes
+    import reviews_clock
 
     steps, valid, invalid, ask = [], [], [], ""
     for raw in (text or "").splitlines():
@@ -1788,7 +1788,7 @@ def parse_script(text, entry_ms):
                     {
                         "text": parts[1][:400],
                         "must": parts[0].lower() == "must",
-                        "time": reviews_eyes.moment_of(parts[2], entry_ms),
+                        "time": reviews_clock.moment_of(parts[2], entry_ms),
                         "on": parts[3][:40],
                     }
                 )
@@ -1835,7 +1835,7 @@ def prompt(
     """The prompt for one answer. around: reviews_eyes.surroundings, the sessions, the names of every level, each timeframe
     and how the trade went, in Berlin time. picture: the file name of the chart as the trader sees it now, which Claude looks
     at. ground: what the two agreed and the rules of the trade's setup. first: the first answer of this conversation. line:
-    reviews_eyes.moments, the line of moments the page shows beside the chart. others: the trader's other trades."""
+    reviews_moments.moments, the line of moments the page shows beside the chart. others: the trader's other trades."""
     eyes = (
         f"""THE CHART AS THE TRADER SEES IT NOW is the picture {picture} in this folder. Look at it first, with the Read tool: the
 candles, the Nexus session boxes and levels, the trader's own lines and the position. What you see there is what the trader is
@@ -1934,7 +1934,7 @@ def plain_text(text):
 def parse_reply(text, entry_ms):
     """Claude's answer told apart: its words for the trader, the short labels, what it offers to do (each a thing the trader
     can click) and the check of the setup's rules. A line Claude wrote wrongly is dropped, never shown."""
-    import reviews_eyes
+    import reviews_clock
 
     words, actions, checks, quick, replies = [], [], [], [], []
     settled, still, done = [], [], ""
@@ -1973,7 +1973,7 @@ def parse_reply(text, entry_ms):
             ):
                 check = {"ok": parts[0].lower(), "rule": parts[1][:200]}
                 at = (
-                    reviews_eyes.moment_of(parts[2], entry_ms)
+                    reviews_clock.moment_of(parts[2], entry_ms)
                     if len(parts) > 2
                     else None
                 )
@@ -1984,19 +1984,19 @@ def parse_reply(text, entry_ms):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
             kind, a = parts[0].lower(), parts[1:] + ["", "", "", "", ""]
             if kind == "show":
-                price, at = _price(a[1]), reviews_eyes.moment_of(a[2], entry_ms)
+                price, at = _price(a[1]), reviews_clock.moment_of(a[2], entry_ms)
                 if a[0] and (price is not None or at is not None):
                     actions.append(
                         {"do": "show", "label": a[0][:80], "price": price, "time": at}
                     )
             elif kind == "order":  # when the order was set, the trader's click sets it
-                at = reviews_eyes.moment_of(a[0], entry_ms)
+                at = reviews_clock.moment_of(a[0], entry_ms)
                 if at is not None:
                     actions.append(
                         {"do": "order", "label": (a[1] or a[0])[:80], "time": at}
                     )
             elif kind == "goto":
-                at = reviews_eyes.moment_of(a[0], entry_ms)
+                at = reviews_clock.moment_of(a[0], entry_ms)
                 if at is not None:
                     actions.append(
                         {"do": "goto", "label": (a[1] or a[0])[:80], "time": at}
@@ -2016,7 +2016,7 @@ def parse_reply(text, entry_ms):
                 top, bottom, t1 = (
                     _price(a[1]),
                     _price(a[2]),
-                    reviews_eyes.moment_of(a[3], entry_ms),
+                    reviews_clock.moment_of(a[3], entry_ms),
                 )
                 if a[0] and top is not None and bottom is not None and t1 is not None:
                     actions.append(
@@ -2026,15 +2026,15 @@ def parse_reply(text, entry_ms):
                             "top": max(top, bottom),
                             "bottom": min(top, bottom),
                             "time": t1,
-                            "until": reviews_eyes.moment_of(
+                            "until": reviews_clock.moment_of(
                                 a[4] if len(a) > 4 else "", entry_ms
                             ),
                         }
                     )
             elif kind in ("leg", "fib"):
-                t1, p1 = reviews_eyes.moment_of(a[1], entry_ms), _price(a[2])
+                t1, p1 = reviews_clock.moment_of(a[1], entry_ms), _price(a[2])
                 t2, p2 = (
-                    reviews_eyes.moment_of(a[3] if len(a) > 3 else "", entry_ms),
+                    reviews_clock.moment_of(a[3] if len(a) > 3 else "", entry_ms),
                     _price(a[4] if len(a) > 4 else ""),
                 )
                 if a[0] and None not in (t1, p1, t2, p2):

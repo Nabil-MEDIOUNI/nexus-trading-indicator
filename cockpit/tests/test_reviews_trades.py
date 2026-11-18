@@ -846,14 +846,14 @@ class Conversation(base.ServerCase):
     ):
         # the fake tells "through the stop, -1R" on a trade that hit its target; asked again it puts that right but
         # places the target at 10:30 when it was hit at 10:45: that line is dropped
-        import reviews_eyes
+        import reviews_clock
         import reviews_store
 
         at = self.trade["entryTime"]
 
         def row(clock, part, text):
             return {
-                "t": reviews_eyes.moment_of(clock, at),
+                "t": reviews_clock.moment_of(clock, at),
                 "clock": clock,
                 "part": part,
                 "kind": "trade",
@@ -1255,7 +1255,7 @@ class Outcome(unittest.TestCase):
 
     def setUp(self):
         import reviews_claude
-        import reviews_eyes
+        import reviews_clock
 
         self.C = reviews_claude
         at = 1791185400000  # Mon 5 Oct 2026 09:30 Berlin
@@ -1276,7 +1276,7 @@ class Outcome(unittest.TestCase):
         def row(t, part, text):
             return {
                 "t": at + t * m,
-                "clock": reviews_eyes.berlin(at + t * m, day=False),
+                "clock": reviews_clock.berlin(at + t * m, day=False),
                 "part": part,
                 "kind": "trade",
                 "text": text,

@@ -51,6 +51,8 @@ import candle_store
 import kraken_history
 import reviews_claude
 import reviews_eyes
+import reviews_clock
+import reviews_moments
 import position_result
 import setup_stats
 import trader_book
@@ -1904,7 +1906,7 @@ def read_trade(body):
             trade_surroundings(
                 trade,
                 lambda *a: {
-                    "moments": reviews_eyes.moments(*a),
+                    "moments": reviews_moments.moments(*a),
                     "fill": reviews_eyes.fill_at(a[0], a[2]),  # where the order filled
                 },
             )
@@ -1918,7 +1920,7 @@ def read_trade(body):
         "lessons": out[1:],
         "moments": both.get("moments") or [],
         "fill": both.get("fill"),
-        "orderAt": reviews_eyes.order_at(trade),
+        "orderAt": reviews_clock.order_at(trade),
     }
 
 
@@ -1960,7 +1962,7 @@ def lock_trade(body):
             409,
             "not_ready",
             "The 1m candles from "
-            + reviews_eyes.berlin(result["from"])
+            + reviews_clock.berlin(result["from"])
             + " Berlin"
             + " are not in the history yet, so the result cannot be known. Lock it again once they are in.",
         )
@@ -2246,7 +2248,7 @@ def trade_surroundings(trade, see=None):
         market = market_around(trade, at, end)
     except Exception as e:  # noqa: BLE001 (no map: the line is read from the candles and the chart alone)
         log.warning("no market map for %s: %s", trade.get("id"), e)
-    # see: another view of the same candles (reviews_eyes.moments, the line of moments the page shows)
+    # see: another view of the same candles (reviews_moments.moments, the line of moments the page shows)
     # the line of moments and the facts read the fresh chart, never the frozen snapshot
     return (see or reviews_eyes.surroundings)(trade, trade_chart(trade), m1, by, market)
 
@@ -2312,7 +2314,7 @@ def entry_state(trade):
         return None
     # the version first: a state kept by an older engine is worked out again (v7: no RSI and no S/R channel), worked out to
     # when the order was set
-    key = f"v7|{trade['coin']}|{reviews_eyes.order_at(trade)}|{float(trade['entry']):.10g}"
+    key = f"v7|{trade['coin']}|{reviews_clock.order_at(trade)}|{float(trade['entry']):.10g}"
     path = os.path.join(
         EYES_DIR,
         "state-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade["id"]))[:80] + ".json",
@@ -2327,7 +2329,7 @@ def entry_state(trade):
                 "--no-warnings",
                 ENTRY_STATE,
                 trade["coin"],
-                str(reviews_eyes.order_at(trade)),
+                str(reviews_clock.order_at(trade)),
                 str(trade["entry"]),
             ],
             capture_output=True,
@@ -2365,7 +2367,7 @@ def claude_picture(trade):
     return {
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
-        "line": trade_surroundings(trade, reviews_eyes.moments),
+        "line": trade_surroundings(trade, reviews_moments.moments),
         "ground": reviews_store.ground(REVIEWS_DIR),
         "others": [
             t
@@ -2507,7 +2509,7 @@ def check_flag(body):
     if not flag:
         raise HttpError(404, "not_found", "No such flag.")
     trade = reviews_call(reviews_store.get, flag["trade"])
-    line = trade_surroundings(trade, reviews_eyes.moments)
+    line = trade_surroundings(trade, reviews_moments.moments)
     got = reviews_claude.parse_flag_check(
         ask_claude(
             reviews_claude.flag_check_prompt(
@@ -2582,7 +2584,7 @@ def check_order(trade_id, changes):
         return
     a, b = reviews_eyes.fill_at(t, m1, order), reviews_eyes.fill_at(t, m1, start)
     if a != b:
-        clock = lambda ms: reviews_eyes.berlin(ms, day=False)  # noqa: E731
+        clock = lambda ms: reviews_clock.berlin(ms, day=False)  # noqa: E731
         if a is not None and a < start:
             msg = f"An order set at {clock(order)} fills at {clock(a)}, before the position starts. Move the position's start to it first."
         else:
@@ -2780,7 +2782,7 @@ def claude_talk(trade_id, backtest_trade):
     the app's Claude through ask_about_trade, until the app's Claude says it is done, then wrapped up like the page's Finish."""
     line = (
         trade_surroundings(
-            reviews_call(reviews_store.get, trade_id), reviews_eyes.moments
+            reviews_call(reviews_store.get, trade_id), reviews_moments.moments
         )
         or []
     )

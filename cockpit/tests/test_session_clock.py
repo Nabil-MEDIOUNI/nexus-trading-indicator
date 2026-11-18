@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import test_server as base  # noqa: F401  (the shared server setup first, never the real cockpit/data)
 
-import reviews_eyes as E
+import reviews_clock
 import server
 import trader_book as TB
 
@@ -45,8 +45,8 @@ class FourRegimes(unittest.TestCase):
         for day, what, ny, berlin, _ in REGIMES:
             with self.subTest(what):
                 noon = utc(*day, 12)
-                self.assertEqual(E.ny_offset_hours(noon), ny)
-                self.assertEqual(E.berlin_offset_hours(noon), berlin)
+                self.assertEqual(reviews_clock.ny_offset_hours(noon), ny)
+                self.assertEqual(reviews_clock.berlin_offset_hours(noon), berlin)
 
     def test_the_session_boxes_say_the_berlin_hours_of_that_day(self):
         for day, what, _, berlin, want in REGIMES:
@@ -54,8 +54,8 @@ class FourRegimes(unittest.TestCase):
                 # 1m candles from the evening before to the end of the day
                 t0 = utc(*day) - 6 * HOUR
                 rows = [[t0 + k * MIN, 1, 1.01, 0.99, 1, 1] for k in range(30 * 60)]
-                boxes = E.sessions(rows, rows[-1][0] + MIN, keep=20)
-                today = E.berlin(utc(*day, 12))[:-6]
+                boxes = reviews_clock.sessions(rows, rows[-1][0] + MIN, keep=20)
+                today = reviews_clock.berlin(utc(*day, 12))[:-6]
                 said = {
                     b["name"]: (b["from"], b["to"])
                     for b in boxes
@@ -91,7 +91,10 @@ class TheTimeZoneDatabase(unittest.TestCase):
             at = dt.datetime.fromtimestamp(t / 1000, dt.timezone.utc)
             want_ny = -int(at.astimezone(NY).utcoffset().total_seconds() // 3600)
             want_be = int(at.astimezone(BERLIN).utcoffset().total_seconds() // 3600)
-            got_ny, got_be = E.ny_offset_hours(t), E.berlin_offset_hours(t)
+            got_ny, got_be = (
+                reviews_clock.ny_offset_hours(t),
+                reviews_clock.berlin_offset_hours(t),
+            )
             self.assertEqual(got_ny, want_ny, at.isoformat())
             self.assertEqual(got_be, want_be, at.isoformat())
             for k, v in (("ny", got_ny), ("berlin", got_be)):
@@ -103,11 +106,19 @@ class TheTimeZoneDatabase(unittest.TestCase):
 
     def test_the_clock_the_trader_reads_is_berlins_on_both_sides_of_a_change(self):
         # Europe's change of 29 March 2026: 01:59 winter time, then 03:00 summer time
-        self.assertEqual(E.berlin(utc(2026, 3, 29, 0, 59), day=False), "01:59")
-        self.assertEqual(E.berlin(utc(2026, 3, 29, 1, 0), day=False), "03:00")
+        self.assertEqual(
+            reviews_clock.berlin(utc(2026, 3, 29, 0, 59), day=False), "01:59"
+        )
+        self.assertEqual(
+            reviews_clock.berlin(utc(2026, 3, 29, 1, 0), day=False), "03:00"
+        )
         # and of 25 October 2026: 02:59 summer time, then 02:00 winter time
-        self.assertEqual(E.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59")
-        self.assertEqual(E.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00")
+        self.assertEqual(
+            reviews_clock.berlin(utc(2026, 10, 25, 0, 59), day=False), "02:59"
+        )
+        self.assertEqual(
+            reviews_clock.berlin(utc(2026, 10, 25, 1, 0), day=False), "02:00"
+        )
 
     def test_the_times_claude_is_given_as_berlin_are_berlin(self):
         # the order's minute and the facts' minutes of the trader's turn were UTC clock times, one of them said to be Berlin
