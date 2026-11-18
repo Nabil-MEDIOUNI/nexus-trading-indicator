@@ -134,6 +134,30 @@ class TheReviewTradesAreNeverTheOldOnes(base.ServerCase):
         reviews_store.purge(self.dir, second["id"])
         self.assertEqual([x["id"] for x in self.listed()], [t["id"]])
 
+    def test_two_saves_on_one_tick_of_the_file_clock_are_both_read(self):
+        # Windows can give two quick saves the same file time: with the time frozen and the size the same, the version
+        # the caches go by must still change on a save by this server
+        t = reviews_store.create(self.dir, MINE)
+        path = os.path.join(self.dir, "trades.json")
+        frozen = os.stat(path).st_mtime_ns
+        real_replace = reviews_store.reviews_files.replace_file
+
+        def replace_on_one_tick(tmp, dst):
+            real_replace(tmp, dst)
+            os.utime(dst, ns=(frozen, frozen))
+
+        with mock.patch.object(
+            reviews_store.reviews_files, "replace_file", replace_on_one_tick
+        ):
+            for name in ("aa", "bb", "cc"):  # the same size each time
+                self.api.call(
+                    "POST",
+                    "/api/reviews/trades/update",
+                    {"id": t["id"], "changes": {"name": name}},
+                )
+                self.assertEqual(os.stat(path).st_mtime_ns, frozen)
+                self.assertEqual(self.listed()[0]["name"], name)
+
     def test_a_file_another_program_wrote_is_read_at_once(self):
         t = reviews_store.create(self.dir, MINE)
         self.assertEqual(self.listed()[0]["name"], "")

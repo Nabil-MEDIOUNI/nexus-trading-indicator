@@ -53,6 +53,9 @@ def _paths(reviews_dir):
 # parsed once and read again only when the file changes (its time and size). The parsed trades are kept as one pickle and
 # every caller gets its own copy, so nothing a caller changes reaches the next one. A save drops it.
 _trades_cache = {}
+# bumped on every save by this server: a save inside one tick of the file clock (Windows can give two quick saves the
+# same time) with the same size still changes the version, so nothing built on the trades serves the list before it
+_saves = [0]
 
 
 def trades_key(reviews_dir):
@@ -62,7 +65,7 @@ def trades_key(reviews_dir):
         st = os.stat(path)
     except OSError:
         return None
-    return (path, st.st_mtime_ns, st.st_size)
+    return (path, st.st_mtime_ns, st.st_size, _saves[0])
 
 
 def _read(reviews_dir):
@@ -91,6 +94,7 @@ def _write(reviews_dir, trades, change):
     os.makedirs(reviews_dir, exist_ok=True)
     path, log = _paths(reviews_dir)
     _trades_cache.pop(path, None)
+    _saves[0] += 1
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         # the text made in one piece, then one write: json.dump writes it in pieces, three times slower on 1 MB
