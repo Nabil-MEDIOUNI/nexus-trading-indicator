@@ -894,7 +894,9 @@ const ChartView = (function () {
     dlg.addEventListener("cancel", () => { Indicators.set(key, before); }); // Escape is Cancel
     return { open };
   })();
-  Indicators.onChange(() => { Legend.paint(); });
+  // 2026-11-18: Nexus added again from the Indicators menu, or its table switched on or off another way than the settings
+  // dialog: the table comes or goes at once (it waited for the next switch or its 30 s timer)
+  Indicators.onChange(() => { Legend.paint(); const on = !!(chartObj && chartObj.shown().table), has = !!$("cvTable").querySelector("table"); if (on !== has) paintTable(); });
 
   return { show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

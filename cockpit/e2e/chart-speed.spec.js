@@ -98,3 +98,12 @@ test("the table switched off names no coin, and switched on is filled again for 
   await page.evaluate(() => { const v = Indicators.values("nexus"); Indicators.set("nexus", Object.assign({}, v, { table: true })); document.querySelector('#cvTfs [data-tf="15m"]').click(); });
   await expect.poll(() => tableFor(page)).toEqual({ for: "ALGO|15m|live", busy: "false", rows: 8 });
 });
+
+test("Nexus removed and added again from the Indicators menu: its table is back at once, not at the next switch", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => Indicators.remove("nexus"));
+  await expect.poll(() => tableFor(page)).toEqual({ for: "", busy: null, rows: 0 });
+  await page.locator("#cvLayersBtn").click();
+  await page.locator('#cvLayersPanel button[data-ind="nexus"]').click();
+  await expect.poll(() => tableFor(page), { timeout: 3000 }).toEqual({ for: "ALGO|15m|live", busy: "false", rows: 8 });
+});
