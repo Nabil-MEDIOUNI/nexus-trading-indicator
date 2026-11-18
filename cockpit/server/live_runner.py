@@ -1,4 +1,4 @@
-"""Live and the detector's runner: the server's background work (the history keeper, the detector, the reviewer,
+"""Live and the detector's runner: the server's background work (the history keeper, the detector,
 the heartbeat), the open forward trades ended from the stored minutes and from Kraken's newest ones, the day's log and
 the Live page's status."""
 
@@ -17,7 +17,6 @@ import backtest_store
 import live_detect
 import notify
 import console_log
-import reviews_reviewer
 import market_map
 import trade_watch
 import shared
@@ -25,7 +24,6 @@ import market_candles
 import settings_store
 import price_alerts
 import setup_trades
-import reviews_auto
 import accounts_api
 import tray
 
@@ -62,10 +60,7 @@ def settle_live():
         backtest_store.place_exits(
             shared.REVIEWS_DIR, market_candles.minutes_of
         )  # every exit on its minute, no time exit
-        got = backtest_store.settle_live(shared.REVIEWS_DIR, market_candles.minutes_of)
-        if got and shared.REVIEWER is not None:
-            shared.REVIEWER.poke()  # a loss may have gone to review
-        return got
+        return backtest_store.settle_live(shared.REVIEWS_DIR, market_candles.minutes_of)
     finally:
         _settle_lock.release()
 
@@ -105,8 +100,6 @@ def settle_mine():
     if got:
         if shared.NOTIFIER is not None:
             shared.NOTIFIER.after_book(*accounts_api.book_now())
-        if shared.REVIEWER is not None:
-            shared.REVIEWER.poke()
     return got
 
 
@@ -426,14 +419,5 @@ def background_work(retry=60.0, started=None):
         FastSettle(
             log=console_log.job("settle")
         ).start()  # the trader's own trade ends the moment a wick touches
-    # every forward loss in review is reviewed by Claude by itself, a few at a time
-    # the trader (2026-10-20): "automatic review with Claude, that should be removed": off; NEXUS_AUTO_REVIEW=1 brings it back
-    if os.environ.get("NEXUS_AUTO_REVIEW") == "1":
-        shared.REVIEWER = reviews_reviewer.Reviewer(
-            reviews_auto.pending_reviews,
-            reviews_auto.claude_review,
-            workers=int(os.environ.get("NEXUS_REVIEW_WORKERS", "2")),
-            log=console_log.job("review"),
-        ).start()
     if started:
         started()

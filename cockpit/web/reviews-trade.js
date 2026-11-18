@@ -37,7 +37,7 @@
   RV.backtestLoading = null;
   // the trader: "in review we need to know where the trade comes from, my own or from the forward or the backtest"
   const originOf = (t) => { const f = systemOf(t); return f ? (f.source === "live" ? ["Forward", "pulse", "From the forward test"] : ["Backtest", "backtest", "From the backtest"]) : ["Yours", "pencil", "Your own trade"]; };
-  const originHtml = (t) => { const [w, i, tip] = originOf(t), by = t.reviewedBy === "claude"; return `<span class="review-origin${by ? " by-claude" : ""}" data-tip="${tip}${by ? ", reviewed by Claude" : ""}">${ICN(i)}${w}</span>`; }; // one chip, no mark (the trader: a check mark next to the text looked like a bug)
+  const originHtml = (t) => { const [w, i, tip] = originOf(t); return `<span class="review-origin" data-tip="${tip}">${ICN(i)}${w}</span>`; }; // one chip, no mark (the trader: a check mark next to the text looked like a bug)
   const systemOf = (t) => (RV.backtestTrades || []).find((f) => f.tradeId === t.id) || null;
   const famOf = (setup) => String(setup || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
   // the trader, 2026-10-19: "the setup after this trade, I don't know what that is, its design is awful": three choice cards, each

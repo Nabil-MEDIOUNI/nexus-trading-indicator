@@ -378,8 +378,7 @@
     const res = l.result, said = !res ? "" : res.exit === "target" ? `would have won +${Number(res.rr || res.R || 0).toFixed(1)}R` : res.exit === "stop" ? "would have lost 1R too, so this change does not explain the loss" : res.exit === "not filled" ? "would not have filled" : "would still be running";
     const tone = res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : "";
     const drawn = lessonMoves(l) && (t.drawings || []).some((d) => d.id === lessonId(t));
-    const by = (t.reviewedBy === "claude" ? `<p class="k">Claude reviewed this trade by itself and submitted it. Change anything and it is yours to submit again.</p>` : "")
-      + (t.proposal && t.proposal.samePositionAs ? `<p class="k">The same position as another variant of this setup: one review for both.</p>` : "");
+    const by = (t.proposal && t.proposal.samePositionAs ? `<p class="k">The same position as another variant of this setup: one review for both.</p>` : "");
     return `<div class="review-lesson-card" data-cause="${esc(l.cause)}">${by}<p class="review-lesson-h"><span class="pill">${esc(CAUSE_WORD[l.cause] || l.cause)}</span><span class="k">Claude, ${esc(l.confidence)} confidence</span></p>
       ${l.evidence ? `<p>${esc(l.evidence)}</p>` : ""}
       ${lessonMoves(l) ? `<p class="review-lesson-pos">${p("entry", "Entry")}${p("stop", "Stop")}${p("target", "Target")}</p>${l.why ? `<p class="k">${esc(l.why)}</p>` : ""}${said ? `<p class="review-lesson-res ${tone}">On the same minutes this position ${said}.</p>` : ""}

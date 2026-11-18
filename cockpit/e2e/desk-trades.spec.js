@@ -387,7 +387,7 @@ test.describe("the desk", () => {
     // the trader: "Losing trades, going directly to review, that should also be removed. I will choose what I review."
     await home(page); await seed(page);
     const lost = live({ id: "live|ALGO|l|8|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "stop", R: -1, at: AT - 3600000 }, live: { state: "closed", since: AT - 7200000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { trades: [...Object.values(SEED), lost], source: "live" })).toMatchObject({ toReview: 0 });
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { trades: [...Object.values(SEED), lost], source: "live" })).not.toHaveProperty("toReview");
     await page.goto(`/forward/trade/${encodeURIComponent(lost.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewBacktestTake")).toHaveText("Add to review");
     expect(await page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((d) => d.trades.filter((t) => !t.deletedAt).length))).toBe(0);

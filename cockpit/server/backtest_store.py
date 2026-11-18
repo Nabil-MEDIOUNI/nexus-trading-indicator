@@ -4,7 +4,6 @@ trader's reason or reopened. The open forward trades are ended from the stored 1
 (position_result.play_strict). Pure file storage, no HTTP: server.py maps the routes onto these functions."""
 
 import json
-import logging
 import os
 import time
 
@@ -655,24 +654,7 @@ def import_backtest_trades(reviews_dir, items, source="backtest"):
         _write_backtest_trades(reviews_dir, out)
         if source == "live":
             _log_moments(reviews_dir, old, out, guards)
-    # the trader (2026-10-20): "losing trades going directly to review, that should be removed, I will choose what I
-    # review": nothing goes to Reviews by itself; NEXUS_AUTO_TAKE=1 brings it back
-    auto = 0
-    if source == "live" and os.environ.get("NEXUS_AUTO_TAKE") == "1":
-        for x in out:
-            r = (x.get("result") or {}).get("R")
-            if (
-                x.get("source")
-                == "live"  # the forward test only: a backtest loss waits for the trader's button
-                and x.get("status") == "new"
-                and not x.get("keptOut")
-                and x.get("entry")
-                and isinstance(r, (int, float))
-                and r < 0
-            ):
-                if _take_quietly(reviews_dir, x["id"]):
-                    auto += 1
-    return {"trades": len(out), "added": added, "kept": len(kept), "toReview": auto}
+    return {"trades": len(out), "added": added, "kept": len(kept)}
 
 
 def _set_backtest_trade(reviews_dir, fid, fn):
@@ -700,7 +682,6 @@ _TRADER_KEYS = (
     "status",
     "tradeId",
     "takenAt",
-    "autoTaken",
     "why",
     "dismissedAt",
     "keptOut",
@@ -952,18 +933,6 @@ def settle_live(reviews_dir, minutes, now=None):
                     live=dict(x.get("live") or {}, state="active", since=g["filledAt"]),
                 )
         _write_backtest_trades(reviews_dir, items)
-    for fid, g in ended.items():
-        x = next((f for f in backtest_trades(reviews_dir) if f["id"] == fid), None)
-        if (
-            g["exit"]
-            and x
-            and x.get("status") == "new"
-            and not x.get("keptOut")
-            and g["R"] is not None
-            and g["R"] < 0
-            and os.environ.get("NEXUS_AUTO_TAKE") == "1"  # off, the trader chooses
-        ):
-            _take_quietly(reviews_dir, fid)
     return [fid for fid, g in ended.items() if g["exit"]]
 
 
@@ -973,18 +942,6 @@ def _review_name(setup, n=120):
         return s
     cut = s[:n].rsplit(", ", 1)[0]
     return cut if len(cut) >= 20 else s[:n]
-
-
-def _take_quietly(reviews_dir, fid):
-    """A forward loss to review; one that cannot be taken never stops the import or the settling."""
-    try:
-        take_backtest_trade(reviews_dir, fid, auto=True)
-        return True
-    except Exception as e:  # noqa: BLE001 - logged by the caller's next run, the trade stays in Forward
-        logging.getLogger("nexus").warning(
-            f"a forward loss could not go to review: {str(e)[:200]}"
-        )
-        return False
 
 
 def untake_backtest_trade(reviews_dir, fid):
@@ -1003,18 +960,14 @@ def untake_backtest_trade(reviews_dir, fid):
         reviews_dir,
         fid,
         lambda f: dict(
-            {
-                k: v
-                for k, v in f.items()
-                if k not in ("tradeId", "takenAt", "autoTaken")
-            },
+            {k: v for k, v in f.items() if k not in ("tradeId", "takenAt")},
             status="new",
             keptOut=True,
         ),
     )
 
 
-def take_backtest_trade(reviews_dir, fid, auto=False):
+def take_backtest_trade(reviews_dir, fid):
     """The trader takes a backtest trade to the review: a new trade of their own at its position, named as its setup, waiting for Go. The backtest trade remembers the trade."""
     x = next((f for f in backtest_trades(reviews_dir) if f.get("id") == fid), None)
     if x is None:
@@ -1047,7 +1000,6 @@ def take_backtest_trade(reviews_dir, fid, auto=False):
             status="taken",
             tradeId=trade["id"],
             takenAt=reviews_files._now(),
-            **({"autoTaken": True} if auto else {}),
         ),
     )
     return done, trade

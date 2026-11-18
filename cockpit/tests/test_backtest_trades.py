@@ -33,7 +33,6 @@ ONE = {
 class BacktestTrades(base.ServerCase):
     def setUp(self):
         super().setUp()
-        os.environ["NEXUS_AUTO_TAKE"] = "1"  # the optional auto take, off by default
         os.makedirs(server.shared.REVIEWS_DIR, exist_ok=True)
         for f in os.listdir(server.shared.REVIEWS_DIR):
             if f.endswith((".json", ".jsonl")):
@@ -154,15 +153,11 @@ class BacktestTrades(base.ServerCase):
             self.assertEqual(
                 [f["family"] for f in fams if f["forward"]["n"]], ["London Asia Sweep"]
             )
-            self.assertEqual(
-                len(server.reviews_auto.pending_reviews()), 1
-            )  # the archived loss gets no review
         finally:
             os.remove(os.environ["NEXUS_SETUPS_FILE"])
 
     def test_by_default_no_loss_goes_to_review_by_itself(self):
         # the trader: "losing trades going directly to review, that should be removed, I will choose what I review"
-        os.environ.pop("NEXUS_AUTO_TAKE", None)
         lost = dict(
             ONE,
             id="live|SOL|L1|1|-1",
@@ -172,7 +167,8 @@ class BacktestTrades(base.ServerCase):
         status, got = self.post(
             "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
-        self.assertEqual((status, got["toReview"]), (200, 0))
+        self.assertEqual(status, 200)
+        self.assertNotIn("toReview", got)
         self.assertEqual(self.api.call("GET", "/api/reviews/trades")[1]["trades"], [])
         self.assertEqual(self.listed()[0]["status"], "new")
 
@@ -388,10 +384,10 @@ class BacktestTrades(base.ServerCase):
         fwd = [t for t in got["trades"] if t["source"] == "forward"]
         self.assertEqual([(t["id"], t["R"]) for t in fwd], [(closed["id"], 1.5)])
 
-    def test_a_forward_loss_goes_to_review_by_itself_and_a_taken_trade_still_gets_its_result(
+    def test_no_forward_loss_goes_to_review_by_itself_and_a_taken_trade_still_gets_its_result(
         self,
     ):
-        # the trader: "the losing trades should go to review by default ... the winning ones, my choice"
+        # the trader: "Losing trades, going directly to review, that should also be removed. I will choose what I review."
         lost = dict(
             ONE,
             id="live|SOL|L1|1|-1",
@@ -420,18 +416,12 @@ class BacktestTrades(base.ServerCase):
             "/api/backtest/trades/import",
             {"trades": [lost, won, running], "source": "live"},
         )
-        self.assertEqual((status, got["toReview"]), (200, 1))
+        self.assertEqual(status, 200)
         by = {f["id"]: f for f in self.listed()}
-        self.assertEqual(
-            (by[lost["id"]]["status"], by[lost["id"]].get("autoTaken")),
-            ("taken", True),
-        )
+        self.assertEqual(by[lost["id"]]["status"], "new")  # a loss waits for the button
         self.assertEqual(by[won["id"]]["status"], "new")
-        self.assertEqual(
-            by[backtest_loss["id"]]["status"], "new"
-        )  # a backtest loss waits for the button
-        trades = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
-        self.assertEqual([t["id"] for t in trades], [by[lost["id"]]["tradeId"]])
+        self.assertEqual(by[backtest_loss["id"]]["status"], "new")
+        self.assertEqual(self.api.call("GET", "/api/reviews/trades")[1]["trades"], [])
         # the trader adds the running one; the detector's next run brings its result and it keeps its review
         self.post("/api/backtest/trades/take", {"id": running["id"]})
         ended = dict(
@@ -443,11 +433,10 @@ class BacktestTrades(base.ServerCase):
             "/api/backtest/trades/import",
             {"trades": [lost, won, ended], "source": "live"},
         )
-        self.assertEqual(got["toReview"], 0)  # taken once, never twice
         f = next(x for x in self.listed() if x["id"] == running["id"])
         self.assertEqual((f["status"], f["result"]["R"]), ("taken", 1.5))
         self.assertEqual(
-            len(self.api.call("GET", "/api/reviews/trades")[1]["trades"]), 2
+            len(self.api.call("GET", "/api/reviews/trades")[1]["trades"]), 1
         )
 
     def test_a_retired_setup_raises_no_new_trade_and_its_open_one_runs_on(self):
@@ -647,8 +636,8 @@ class BacktestTrades(base.ServerCase):
             ("closed", {"exit": "stop", "R": -1.0, "at": AT + 2 * m}),
         )
         self.assertEqual(
-            by[sell["id"]]["status"], "taken"
-        )  # a forward loss goes to review
+            by[sell["id"]]["status"], "new"
+        )  # a forward loss waits for the trader's pick
         # the detector's next run read stale candles and still says active: the trade stays ended
         self.post(
             "/api/backtest/trades/import",
@@ -688,7 +677,7 @@ class BacktestTrades(base.ServerCase):
         self.assertFalse(d.status()["catchingUp"])
         self.assertIn("settle", calls)
 
-    def test_a_forward_loss_with_a_long_setup_name_goes_to_review_and_the_import_goes_through(
+    def test_a_forward_loss_with_a_long_setup_name_is_taken_to_review_and_the_import_goes_through(
         self,
     ):
         # from 2026-10-18 22:06 every detection failed ("a text is longer than 120 characters"): a review's name holds
@@ -707,7 +696,8 @@ class BacktestTrades(base.ServerCase):
         status, got = self.post(
             "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
-        self.assertEqual((status, got["toReview"]), (200, 1))
+        self.assertEqual(status, 200)
+        self.post("/api/backtest/trades/take", {"id": lost["id"]})
         (t,) = self.api.call("GET", "/api/reviews/trades")[1]["trades"]
         self.assertTrue(t["name"].startswith("After NY PM: NY AM high or low reversal"))
         self.assertLessEqual(len(t["name"]), 120)
@@ -721,6 +711,7 @@ class BacktestTrades(base.ServerCase):
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         self.post("/api/backtest/trades/import", {"trades": [lost], "source": "live"})
+        self.post("/api/backtest/trades/take", {"id": lost["id"]})
         f = next(x for x in self.listed() if x["id"] == lost["id"])
         self.assertEqual(f["status"], "taken")
         status, got = self.post("/api/backtest/trades/untake", {"id": lost["id"]})
@@ -734,7 +725,6 @@ class BacktestTrades(base.ServerCase):
         _, got = self.post(
             "/api/backtest/trades/import", {"trades": [lost], "source": "live"}
         )
-        self.assertEqual(got["toReview"], 0)
         f = next(x for x in self.listed() if x["id"] == lost["id"])
         self.assertEqual((f["status"], f["result"]["R"]), ("new", -1.0))
 
@@ -933,6 +923,7 @@ class BacktestTrades(base.ServerCase):
             result={"exit": "stop", "R": -1.0, "at": AT + 3600000},
         )
         self.post("/api/backtest/trades/import", {"trades": [lost], "source": "live"})
+        self.post("/api/backtest/trades/take", {"id": lost["id"]})
         tid = self.listed()[0]["tradeId"]
         status, got = self.post(
             "/api/reviews/trades/update",

@@ -16,13 +16,13 @@ Without dist/ it falls back to the source files.
 
 This file is the entry point: the handler with its route table, and the start. Each area lives in its own module,
 and none of them imports this one:
-  shared.py          the paths, the detector, the reviewer, the notifier, the map, the port
+  shared.py          the paths, the detector, the notifier, the map, the port
   market_candles.py  the candle store and its reads
   settings_store.py  the settings, the trader's data         chart_drawings.py  the Chart page's drawings
   price_alerts.py    the price alerts                        tv_bridge.py       the TradingView bridge and its routes
   static_files.py    the page's files, hot reload            claude_runner.py   one call of Claude
   trade_picture.py   what Claude is shown of a trade         reviews_api.py     the Reviews page's trades
-  reviews_ask.py     the trader's questions to Claude        reviews_auto.py    Claude's own reviews
+  reviews_ask.py     the trader's questions to Claude
   setup_trades.py    the backtest and forward trades         statistics_api.py  the Statistics page's trades
   accounts_api.py    the Accounts page, the book             live_runner.py     Live, the detector's runner
   tray.py            the tray icon
@@ -69,7 +69,6 @@ import claude_runner
 import reviews_api
 import reviews_ask
 import setup_trades
-import reviews_auto
 import statistics_api
 import accounts_api
 import live_runner
@@ -249,10 +248,6 @@ class AppHandler(
         ):  # when the detector last ran, whether it is catching up
             self._json(200, live_runner.live_status())
         elif (
-            parsed.path == "/api/reviews/reviewer"
-        ):  # Claude's reviews of the forward losses
-            self._json(200, reviews_auto.reviewer_status())
-        elif (
             parsed.path == "/api/backtest/setups"
         ):  # the setups the detector runs, for the Backtest's diagrams
             setups = setup_trades.running_setups()
@@ -399,7 +394,6 @@ class AppHandler(
                     "live",
                     "plan",  # a forming trade's level and planned position
                     "tradeId",
-                    "autoTaken",
                     "keptOut",
                     "formingSince",  # when its forming row first showed
                     "archived",
@@ -575,10 +569,6 @@ class AppHandler(
                 backtest_store.take_backtest_trade, body.get("id")
             )
             self._json(200, {"trade": backtest_trade, "review": trade})
-        elif (
-            parsed.path == "/api/reviews/reviewer/reset"
-        ):  # the reviews deleted and done again
-            self._json(200, reviews_auto.reset_claude_reviews())
         elif (
             parsed.path == "/api/backtest/trades/untake"
         ):  # out of review, the system's trade stays

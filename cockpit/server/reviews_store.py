@@ -382,7 +382,6 @@ EDITABLE = (
     "orderAt",  # when the trader set the order (None: the position's start)
     "filledAt",  # when Claude filled the review from the talk; the page then shows only what is in it
     "outcome",  # how the review of a system trade ends: keep, improve (with what to change) or retire
-    "reviewedBy",  # "claude" when Claude reviewed and submitted it by itself (the trader may work on it again)
 )
 OUTCOMES = ("keep", "improve", "retire")
 
@@ -434,10 +433,6 @@ def _apply(trade, changes):
             t[k] = _check_dialog(v)
         elif k == "submitted":
             t[k] = bool(v)
-        elif k == "reviewedBy":
-            if v not in (None, "claude"):
-                raise StoreError("reviewedBy is claude or nothing")
-            t[k] = v
         elif k == "positionOff":
             # the trader took the position off their own trade: the trade and its review stay, with no position until
             # a new one is drawn. Never a rules setup's (it is what the rules did), never a locked one.
@@ -535,12 +530,6 @@ def _apply(trade, changes):
     }
     if trade.get("submitted") and "submitted" not in changes and review & set(changes):
         t["submitted"] = False
-    if (
-        trade.get("reviewedBy")
-        and "reviewedBy" not in changes
-        and review & set(changes)
-    ):
-        t["reviewedBy"] = None  # the trader worked on Claude's review: it is theirs now
     if t.get("submitted") and not trade.get("submitted"):
         t["submittedAt"] = reviews_files._now()
     if not t.get("submitted"):

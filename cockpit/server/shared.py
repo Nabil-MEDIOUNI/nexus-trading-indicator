@@ -1,5 +1,5 @@
 """What every part of the server shares: where the files are, and the few things one running
-server holds (the detector, the reviewer, the notifier, the market map, its port). The areas import this module and read
+server holds (the detector, the notifier, the market map, its port). The areas import this module and read
 its names at the moment they need them, so a test that points a name somewhere else reaches all of them. It imports no
 area."""
 
@@ -32,9 +32,6 @@ REVIEWS_DIR = os.path.join(JOURNAL_DIR, "reviews")
 EYES_DIR = os.path.join(REVIEWS_DIR, "eyes")
 MAP = market_map.MarketMap()  # read only; tools/build-map.js writes it
 DETECTOR = None  # the live detector of the server that keeps the data (None in the tests and on a second server)
-REVIEWER = (
-    None  # Claude's reviews of the forward losses, on the server that keeps the data
-)
 NOTIFIER = None  # set where the detector starts (notify.Notifier on REVIEWS_DIR)
 PORT = 1111  # this server's port (main sets it): the refresh posts its list here
 

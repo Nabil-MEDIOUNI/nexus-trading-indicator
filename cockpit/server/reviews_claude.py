@@ -758,54 +758,6 @@ LESSON position on the same minutes: name a cause only when changing that part w
 """
 
 
-def trader_turn_prompt(trade, backtest_trade, dialog, line):
-    """The trader's next message in the talk, written by Claude from the facts of a system trade (the trader, 2026-10-19:
-    "review as if I'm the one reviewing it ... start, talk it through, wait for the Claude that exists in the application"). The
-    first turn tells what the trader saw before the entry; later turns answer what the app's Claude asked, from the facts; when
-    the app's Claude says it is done, or nothing is open, the answer is the single word FINISH."""
-    import reviews_clock
-
-    facts = (
-        "\n".join(
-            f"  {reviews_clock.berlin(x['t'], day=False) if isinstance(x.get('t'), (int, float)) else ''}  {x.get('text')}"
-            for x in (backtest_trade or {}).get("facts") or []
-        )
-        or "  (none)"
-    )
-    talk = (
-        "\n".join(
-            f"{'CLAUDE' if m.get('from') == 'claude' else 'TRADER'}: {m.get('text')}"
-            + (f"\n  (open: {'; '.join(m['open'])})" if m.get("open") else "")
-            + ("\n  (Claude says it is done)" if m.get("done") else "")
-            for m in dialog or []
-        )
-        or "(the talk has not started)"
-    )
-    r = (backtest_trade or {}).get("result") or {}
-    return f"""You write the trader's side of a trade review in the Nexus Cockpit. The trader is a day trader who speaks plainly, in
-short sentences, in the first person, and names levels, sessions and timeframes by their names. The trade was raised by the
-trader's own system (the setup below), it ran by the system's rules and it {"lost" if r.get("R", 0) <= 0 else "won"}. The trader
-reviews it with the Cockpit's Claude to learn why: they are honest about the loss, never defensive, never inventing a feeling or
-a fact that is not below.
-
-THE TRADE: {trade.get("coin")} {"buy" if trade.get("side") == 1 else "sell"} on the {trade.get("tf")}, entry {trade.get("entry")}, stop {trade.get("stop")}, target {trade.get("target")}, the order at {reviews_clock.berlin(trade.get("orderAt") or trade.get("entryTime"), day=False)} Berlin.
-THE SETUP: {(backtest_trade or {}).get("setup") or trade.get("name") or "(unnamed)"}
-THE FACTS THE SYSTEM RECORDED AT THE ORDER (the only facts you may use):
-{facts}
-THE LINE OF MOMENTS (what the chart showed, in Berlin time):
-{moments_text(line)[:3000]}
-
-THE TALK SO FAR:
-{talk}
-
-Write the trader's next message only, nothing else: two to four sentences. The first message tells what the trader saw before
-the entry and why the system took it, then asks Claude what it sees. A later message answers every open point of Claude's last
-message from the facts above (when the facts do not say, say so in one clause and move on), and adds one honest doubt about the
-trade when there is one. Never repeat a point already made in the talk: when Claude's open points are ones the trader already
-answered, write exactly FINISH. When Claude says it is done, or its last message has nothing open and the trader has answered
-twice or more, write exactly FINISH. No em dashes, no semicolons, no lists."""
-
-
 def phrase_prompt(
     trade,
     text,

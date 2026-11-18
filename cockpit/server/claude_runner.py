@@ -79,8 +79,7 @@ def ask_claude(prompt, look_in=None, effort=None):
                 "--model",
                 CLAUDE_MODEL,
                 "--effort",
-                effort
-                or CLAUDE_EFFORT,  # the trader's side of the reviewer's talk at low effort (its words, not its judgement)
+                effort or CLAUDE_EFFORT,
                 "--output-format",
                 "text",
             ]
