@@ -17,6 +17,7 @@ import test_server as base  # noqa: F401 - imported first so no test ever touche
 
 import candle_store
 import kraken_history as K
+import history_keeper
 import reviews_files
 import market_map
 import markets
@@ -343,7 +344,7 @@ class KeeperRounds(unittest.TestCase):
                 filled.append(pair)
                 return [], str(since_ns)  # nothing to read: the slice ends at once
 
-            k = K.Keeper(
+            k = history_keeper.Keeper(
                 h,
                 coins=["BTC", "ADA", "AAVE", "APT"],
                 fill=trades,
@@ -438,7 +439,7 @@ class KeeperNeverDiesSilently(unittest.TestCase):
                     for i in range(4)
                 ]
 
-            k = K.Keeper(h, coins=["BTC"], ohlc=ohlc)
+            k = history_keeper.Keeper(h, coins=["BTC"], ohlc=ohlc)
             k.audit = None
             k._halt.wait = lambda s=None: None  # no real pauses in a test
             real = time.time
@@ -453,7 +454,9 @@ class KeeperNeverDiesSilently(unittest.TestCase):
 
     def test_a_round_that_fails_is_logged_and_the_keeper_goes_on(self):
         said, calls = [], []
-        k = K.Keeper(K.History.__new__(K.History), coins=["BTC"], log=said.append)
+        k = history_keeper.Keeper(
+            K.History.__new__(K.History), coins=["BTC"], log=said.append
+        )
 
         def boom():
             calls.append(1)
@@ -484,7 +487,9 @@ class NewFuturesMarket(unittest.TestCase):
                 b = to_s * 1000 if to_s else now
                 return futures_rows(a, max(0, min(K.FUTURES_PAGE, (b - a) // MIN)))
 
-            k = K.Keeper(h, coins=["XYZ100"], fill=fetch, pause=0, pause_between=0)
+            k = history_keeper.Keeper(
+                h, coins=["XYZ100"], fill=fetch, pause=0, pause_between=0
+            )
             self.assertIsNone(
                 h.top_up("XYZ100", now_ms=now, fetch=lambda *a: self.fail("asked"))
             )
@@ -611,7 +616,7 @@ class FuturesFeedEdges(unittest.TestCase):
 
     def test_the_keeper_says_once_that_a_spot_market_has_no_history(self):
         said = []
-        k = K.Keeper(
+        k = history_keeper.Keeper(
             self.h,
             coins=["HYPE"],
             log=said.append,

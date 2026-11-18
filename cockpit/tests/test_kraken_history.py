@@ -14,6 +14,7 @@ import zipfile
 import test_server as base  # noqa: F401 - imported first so no test ever touches the real cockpit/data
 
 import kraken_history as K
+import history_keeper
 
 MIN = 60000
 
@@ -659,7 +660,7 @@ class KeeperFillsTheGap(unittest.TestCase):
                     for i in range(30)
                 ]
 
-            k = K.Keeper(
+            k = history_keeper.Keeper(
                 h, coins=["JTO"], slice_calls=2, fill=trades, pause=0, ohlc=ohlc
             )
             real_now = time.time
@@ -692,11 +693,13 @@ class OneKeeper(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="nexus-lock-")
         try:
             path = os.path.join(d, "kraken-history.sqlite.keeper.lock")
-            first = K.take_lock(path)
+            first = history_keeper.take_lock(path)
             self.assertIsNotNone(first)
-            self.assertIsNone(K.take_lock(path))  # a second server: it only reads
+            self.assertIsNone(
+                history_keeper.take_lock(path)
+            )  # a second server: it only reads
             first.close()  # the first server stops (the system frees the lock however it ends)
-            again = K.take_lock(path)
+            again = history_keeper.take_lock(path)
             self.assertIsNotNone(again)  # and the other takes over
             again.close()
         finally:
@@ -756,7 +759,7 @@ class OneKeeper(unittest.TestCase):
         h = K.History(os.path.join(d, "h.sqlite"))
         try:
             said = []
-            k = K.Keeper(h, coins=["ALGO", "BTC"], log=said.append)
+            k = history_keeper.Keeper(h, coins=["ALGO", "BTC"], log=said.append)
             limited = K.RateLimited("Kraken: EGeneral:Too many requests")
             self.assertEqual(
                 k.failed("ALGO", limited), 30
@@ -1024,7 +1027,7 @@ class KeeperChecks(unittest.TestCase):
         self.dir = tempfile.mkdtemp(prefix="nexus-kc-")
         self.h = K.History(os.path.join(self.dir, "h.sqlite"))
         self.asked, self.said = [], []
-        self.k = K.Keeper(
+        self.k = history_keeper.Keeper(
             self.h,
             coins=["BTC", "ETH", "SOL"],
             log=self.said.append,

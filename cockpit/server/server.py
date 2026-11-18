@@ -49,6 +49,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import candle_store
 import kraken_history
+import history_keeper
 import reviews_claude
 import reviews_entry
 import reviews_replies
@@ -2084,7 +2085,7 @@ def background_work(retry=60.0, started=None):
     path = kraken_history.default_db() + ".keeper.lock"
     said = False
     while True:
-        _work_lock = kraken_history.take_lock(path)
+        _work_lock = history_keeper.take_lock(path)
         if _work_lock is not None:
             break
         if not said:
@@ -2102,7 +2103,7 @@ def background_work(retry=60.0, started=None):
     candle_store.Warmer(candles()).start()
     # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
     if candles().local is not None:
-        kraken_history.Keeper(candles().local, log=console_log.job("history")).start()
+        history_keeper.Keeper(candles().local, log=console_log.job("history")).start()
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if MAP.available():
         market_map.Refresher(COCKPIT_DIR, log=console_log.job("map")).start()
