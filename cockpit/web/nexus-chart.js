@@ -322,6 +322,9 @@
     }
 
     // ---- loading
+    // replays asked while a load is on the way (startAt): woken when its candles are in, it failed, or a newer load began
+    const readyWait = [];
+    const wakeReplays = () => { for (const r of readyWait.splice(0)) r(); };
     const PAGE = 1500;
     // o.around: open centred on that moment (an old trade's entry); o.until: the chart ends there (a closed trade, no live candles)
     // Where the trader is looking, to keep it across a timeframe switch like TradingView: the time at the right edge and how many
@@ -395,6 +398,7 @@
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
       const seq = ++state.seq;
+      wakeReplays(); // a replay waiting for the load before sees the newer one and gives way
       rp.centre = !!o.centre;
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null, full: null }); // full: the drawings are made with every higher timeframe (the quick paint has the stored ones only)
       chart.timeScale().applyOptions({ fixLeftEdge: false });
@@ -445,6 +449,7 @@
         if (o.fresh && !o.view) chart.priceScale("right").applyOptions({ autoScale: true });
         status({ loading: false, text: bars.length ? "" : `No ${tf} candles for ${coin}.` });
         state.ready = `${coin}|${tf}`;
+        wakeReplays();
         if (!quick) state.full = state.ready;
         if (opts.onReady) opts.onReady();
         requestAnimationFrame(() => requestAnimationFrame(healView)); // never an empty chart (the range lands a frame late)
@@ -453,6 +458,7 @@
         if (quick) fetchCandles(coin, tf, from, to, ownForming).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full, ownForming); }, () => {});
       } catch (err) {
         if (seq !== state.seq) return;
+        wakeReplays();
         // the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the
         // chart is empty, says which candles did not come, and offers to try again
         freeze(); clearSeries(); setBars([], false); state.ctx = {}; state.onChart = { coin, tf }; render(); uncover(); if (opts.onRender) opts.onRender(); // the legend names what is there: nothing
@@ -606,7 +612,7 @@
       state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
-        if (!state.bars.length) return false;
+        if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
         if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
         let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time <= t) i = k;
         place(i, rp.all[Math.max(1, i)].time + TF_MS[state.tf], null);
@@ -615,6 +621,14 @@
       // startAt(moment): everything that had happened by that moment, the candle forming then included
       // (the forming candle is fetched first, then everything is drawn once)
       async startAt(moment) {
+        // 2026-11-18: a replay asked while a load is on the way waits for its candles. It took the candles of the coin before,
+        // still on the chart, and the new coin's came in under it (another coin's prices in the replay, then "Cannot update
+        // oldest data" at the next step)
+        if (state.ready !== `${state.coin}|${state.tf}`) {
+          const seq0 = state.seq;
+          await new Promise((r) => readyWait.push(r));
+          if (seq0 !== state.seq || state.ready !== `${state.coin}|${state.tf}`) return false;
+        }
         if (!state.bars.length) return false;
         const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok, open = all[Math.max(1, lastClosed(all, moment))].time + ms;
         const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;

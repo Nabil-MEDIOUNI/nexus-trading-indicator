@@ -205,3 +205,25 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
     for (const [k, t] of Object.entries(ctx)) if (t !== null) expect(t, k).toBeLessThanOrEqual(until);
   });
 });
+
+test("a replay started while another coin's candles are on the way replays that coin, never the one before", async ({ page }) => {
+  // 2026-11-18, the stress run at the live moment with a slow Kraken: a replay started right after a coin switch took the
+  // candles of the coin before (still on the chart), then the new coin's candles came in under it, and the next step threw
+  // "Cannot update oldest data" (Lightweight Charts). The replay now waits for the load in progress
+  const { fakeCoins, inRange, errorsOf } = require("./fake-coins");
+  const errors = errorsOf(page);
+  await fakeCoins(page);
+  await openChart(page);
+  await page.evaluate(() => { const s = document.querySelector("#cvCoin"); s.value = "PEPE"; s.dispatchEvent(new Event("change")); });
+  await page.waitForFunction(() => ChartView.chart.state.full === "PEPE|15m");
+  // BONK's stored candles (the chart's quick paint) take 800 ms, the replay's window of the past comes at once, and the replay
+  // is asked at a moment of PEPE's candles still on the chart
+  await page.route(/\/api\/candles\?/, async (route) => { const q = new URL(route.request().url()).searchParams; if (q.get("coin") === "BONK" && q.get("fetch") === "0") await new Promise((r) => setTimeout(r, 800)); return route.fallback(); });
+  const moment = await page.evaluate(() => { const b = ChartView.chart.bars, m = b[Math.floor(b.length / 2)].time + 60000; const s = document.querySelector("#cvCoin"); s.value = "BONK"; s.dispatchEvent(new Event("change")); ChartView.chart.replay.startAt(m); return m; });
+  await page.waitForFunction((m) => ChartView.chart.replay.on && ChartView.chart.onChart.coin === "BONK" && ChartView.chart.replay.state().moment === m, moment, { timeout: 10000 });
+  for (let i = 0; i < 5; i++) await page.locator("#rpStep").click();
+  const got = await page.evaluate(() => ({ coin: ChartView.chart.onChart.coin, closes: ChartView.chart.bars.slice(-30).map((b) => b.close), series: ChartView.chart.series.data().slice(-30).map((b) => b.close), table: document.querySelector("#cvTable").dataset.for }));
+  expect(got.coin).toBe("BONK");
+  for (const c of got.closes.concat(got.series)) expect(inRange("BONK", c), `a BONK price, not PEPE's (${c})`).toBe(true);
+  expect(errors).toEqual([]);
+});
