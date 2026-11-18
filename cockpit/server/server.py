@@ -74,6 +74,8 @@ import shared
 import market_candles
 import journal_api
 import settings_store
+import chart_drawings
+import price_alerts
 from http_utils import HttpError
 
 log = logging.getLogger("nexus")
@@ -94,59 +96,6 @@ TV_BRIDGE = os.environ.get("NEXUS_TV_BRIDGE_SCRIPT") or os.path.join(
 WATCH_DIRS = [shared.WEB_DIR, shared.ENGINE_DIR]
 WATCH_EXT = (".html", ".css", ".js")
 WATCH_SKIP = {"fonts", "node_modules"}
-DRAWINGS_DIR = os.path.join(shared.JOURNAL_DIR, "drawings")
-MAX_DRAWINGS = 2000
-DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short", "measure"}
-
-
-def _drawings_file(coin):
-    if coin not in candle_store.PAIRS:
-        raise HttpError(400, "bad_request", "Unknown coin.")
-    return os.path.join(DRAWINGS_DIR, f"{coin}.json")
-
-
-def load_drawings(coin):
-    """The trader's own drawings on one coin (they belong to the coin, not the timeframe, like on TradingView)."""
-    return shared.read_json_file(_drawings_file(coin), [])
-
-
-def save_drawings(coin, drawings):
-    path = _drawings_file(coin)
-    if not isinstance(drawings, list) or len(drawings) > MAX_DRAWINGS:
-        raise HttpError(
-            400, "bad_request", f"drawings must be a list of at most {MAX_DRAWINGS}."
-        )
-    for d in drawings:
-        pts = d.get("points") if isinstance(d, dict) else None
-        if (
-            not isinstance(d, dict)
-            or d.get("tool") not in DRAWING_TOOLS
-            or not isinstance(pts, list)
-            or not 1 <= len(pts) <= 200
-            or not all(
-                isinstance(p, dict)
-                and shared._is_number(p.get("t"))
-                and shared._is_number(p.get("p"))
-                for p in pts
-            )
-        ):
-            raise HttpError(
-                400,
-                "bad_request",
-                "A drawing needs a known tool and its points (time and price).",
-            )
-    if len(json.dumps(drawings)) > 2_000_000:
-        raise HttpError(400, "bad_request", "The drawings are too large.")
-    os.makedirs(DRAWINGS_DIR, exist_ok=True)
-    with _drawings_lock:  # two saves of one coin at once (the debounce and the page's leave) never mix in one temp file
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(drawings, f)
-        reviews_files.replace_file(tmp, path)
-    return len(drawings)
-
-
-_drawings_lock = threading.Lock()
 
 
 # ---- the open forward trades ended by the server itself, from the stored minutes
@@ -227,55 +176,6 @@ def settle_mine():
     return got
 
 
-def check_alerts(minutes=None, now=None, toast=None):
-    """The trader: "the application should be able to function fully without the browser": the price alerts are checked
-    by the server too, every 10 seconds on each coin's newest minutes (the one forming included): the first minute after the
-    alert was set whose range reaches its price fires it (a wick touch, as a trade's close). With no page open, a Windows
-    notification says it; the page reads it fired and never fires it again. Returns the alerts fired."""
-    now = int(time.time() * 1000) if now is None else now
-    armed = [
-        a
-        for a in load_alerts()
-        if not a.get("firedAt") and shared._is_number(a.get("price")) and a.get("coin")
-    ]
-    if not armed:
-        return []
-    minutes = minutes or market_candles.tail_minutes(
-        {a["coin"] for a in armed}, now=now
-    )
-    hits = {}
-    for a in armed:
-        start = int(a.get("createdAt") or now)
-        start = (
-            start - (start % 60000) + 60000
-        )  # the minutes after the one it was set in
-        for r in minutes(a["coin"], start, now + 60000):
-            if int(r[0]) >= start and float(r[3]) <= float(a["price"]) <= float(r[2]):
-                hits[a["id"]] = int(r[0])
-                break
-    if not hits:
-        return []
-    fired = []
-    with _alerts_lock:
-        items = load_alerts(strict=True)
-        for a in items:
-            if a.get("id") in hits and not a.get("firedAt"):
-                a["firedAt"], a["firedPrice"], a["firedBy"] = (
-                    hits[a["id"]],
-                    float(a["price"]),
-                    "server",
-                )
-                fired.append(a)
-        if fired:
-            _write_alerts(items)
-    if fired and not notify.page_open(now):
-        for a in fired:
-            (toast or notify.deliver)(
-                f"{a['coin']} reached {a['price']:g}", a.get("name") or "Price alert"
-            )
-    return fired
-
-
 class FastSettle(threading.Thread):
     def __init__(self, every=FAST_SETTLE_S, log=None):
         super().__init__(daemon=True, name="fast-settle")
@@ -292,7 +192,7 @@ class FastSettle(threading.Thread):
                 if self.log:
                     self.log("fast settle: %s", e)
             try:
-                check_alerts()
+                price_alerts.check_alerts()
             except Exception as e:  # noqa: BLE001 - the next round tries again; an open page checks them too
                 if self.log:
                     self.log("price alerts: %s", e)
@@ -917,94 +817,6 @@ def similar_trades(trade_id):
         if hit and hit["backtest"]["n"]
         else None,
     }
-
-
-# ---- price alerts: one file, every coin, set by the trader on the chart or in the list
-ALERTS_FILE = os.path.join(shared.JOURNAL_DIR, "alerts.json")
-MAX_ALERTS = 200
-_alerts_lock = threading.Lock()
-
-
-def load_alerts(strict=False):
-    items = (
-        reviews_files.read_strict(ALERTS_FILE, [])
-        if strict
-        else shared.read_json_file(ALERTS_FILE, [])
-    )
-    return items if isinstance(items, list) else []
-
-
-def _write_alerts(items):
-    os.makedirs(os.path.dirname(ALERTS_FILE), exist_ok=True)
-    tmp = ALERTS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(items, f)
-    reviews_files.replace_file(tmp, ALERTS_FILE)
-
-
-def set_alert(body):
-    """A new alert, or an edit of one by its id: the coin, the price, a short plain name."""
-    if not isinstance(body, dict):
-        raise HttpError(400, "bad_request", "An alert is an object.")
-    coin, price = body.get("coin"), body.get("price")
-    if coin not in candle_store.PAIRS:
-        raise HttpError(400, "bad_request", "Unknown coin.")
-    if not shared._is_number(price) or not price > 0:
-        raise HttpError(400, "bad_request", "An alert needs a price above zero.")
-    name = reviews_replies.plain_text(
-        reviews_files._text(body.get("name") or "", 60)
-    ).strip()
-    with _alerts_lock:
-        items = load_alerts(strict=True)
-        aid = body.get("id") if isinstance(body.get("id"), str) else None
-        old = next((a for a in items if a.get("id") == aid), None) if aid else None
-        if old is None and len(items) >= MAX_ALERTS:
-            raise HttpError(400, "bad_request", f"At most {MAX_ALERTS} alerts.")
-        now = int(time.time() * 1000)
-        alert = {
-            "id": old["id"] if old else f"alert|{now}|{len(items)}",
-            "coin": coin,
-            "price": float(price),
-            "name": name,
-            "createdAt": old["createdAt"] if old else now,
-            "firedAt": None,
-            "firedPrice": None,
-        }
-        items = [a for a in items if a.get("id") != alert["id"]]
-        items.insert(0, alert)
-        _write_alerts(items)
-    return alert
-
-
-def alert_fired(body):
-    if not isinstance(body, dict):
-        raise HttpError(400, "bad_request", "An alert is an object.")
-    with _alerts_lock:
-        items = load_alerts(strict=True)
-        a = next((x for x in items if x.get("id") == body.get("id")), None)
-        if a is None:
-            raise HttpError(404, "not_found", "Unknown alert.")
-        a["firedAt"] = (
-            body.get("at")
-            if shared._is_number(body.get("at"))
-            else int(time.time() * 1000)
-        )
-        a["firedPrice"] = (
-            float(body["price"]) if shared._is_number(body.get("price")) else None
-        )
-        _write_alerts(items)
-    return a
-
-
-def delete_alert(body):
-    with _alerts_lock:
-        items = load_alerts(strict=True)
-        if not isinstance(body, dict) or not any(
-            a.get("id") == body.get("id") for a in items
-        ):
-            raise HttpError(404, "not_found", "Unknown alert.")
-        _write_alerts([a for a in items if a.get("id") != body["id"]])
-    return {"ok": True}
 
 
 def static_root():
@@ -2927,7 +2739,7 @@ class AppHandler(
         elif parsed.path == "/api/map":
             self.serve_map(parsed)
         elif parsed.path == "/api/alerts":
-            self._json(200, {"alerts": load_alerts()})
+            self._json(200, {"alerts": price_alerts.load_alerts()})
         elif parsed.path == "/api/settings":
             self._json(200, {"settings": settings_store.load_settings()})
         elif parsed.path == "/api/accounts":  # every account the book played
@@ -2993,7 +2805,9 @@ class AppHandler(
             )
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
-            self._json(200, {"coin": coin, "drawings": load_drawings(coin)})
+            self._json(
+                200, {"coin": coin, "drawings": chart_drawings.load_drawings(coin)}
+            )
         elif parsed.path == "/api/health":
             self._json(
                 200,
@@ -3232,20 +3046,25 @@ class AppHandler(
                     },
                 )
         elif parsed.path == "/api/alerts":
-            self._json(200, {"alert": set_alert(self.read_json_body())})
+            self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
             self._json(
                 200, {"settings": settings_store.set_settings(self.read_json_body())}
             )
         elif parsed.path == "/api/alerts/fired":
-            self._json(200, {"alert": alert_fired(self.read_json_body())})
+            self._json(200, {"alert": price_alerts.alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
-            self._json(200, delete_alert(self.read_json_body()))
+            self._json(200, price_alerts.delete_alert(self.read_json_body()))
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
             self._json(
                 200,
-                {"ok": True, "saved": save_drawings(d.get("coin"), d.get("drawings"))},
+                {
+                    "ok": True,
+                    "saved": chart_drawings.save_drawings(
+                        d.get("coin"), d.get("drawings")
+                    ),
+                },
             )
         elif parsed.path == "/api/reviews/trades":
             self._json(
