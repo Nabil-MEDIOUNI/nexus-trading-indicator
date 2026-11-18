@@ -281,7 +281,7 @@ class JournalGuards(base.ServerCase):
                     "snapshot": {"style": "x", "confluences": ["a", "b", "c"]},
                 }
             )
-        server.save_journal(big)
+        server.journal_api.save_journal(big)
         t0 = time.time()
         self.open_trade("big-new", source="manual")
         save_s = time.time() - t0

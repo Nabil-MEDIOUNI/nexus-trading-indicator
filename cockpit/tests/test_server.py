@@ -254,10 +254,10 @@ class PathSafetyTests(ServerCase):
         with open(outside, "w") as f:
             f.write("keep me")
         self.open_trade()
-        entries = server.load_journal()
+        entries = server.journal_api.load_journal()
         entries[0]["entryScreenshot"] = "screenshots/../precious.txt"
         entries[0]["exitScreenshot"] = "../../precious.txt"
-        server.save_journal(entries)
+        server.journal_api.save_journal(entries)
         status, _ = self.api.call("DELETE", "/api/journal?id=zz-1")
         self.assertEqual(status, 200)
         self.assertTrue(os.path.isfile(outside))
@@ -269,9 +269,9 @@ class PathSafetyTests(ServerCase):
         for path in (inside, outside):
             with open(path, "wb") as f:
                 f.write(b"x")
-        server.remove_screenshot("screenshots/../b.png")
+        server.journal_api.remove_screenshot("screenshots/../b.png")
         self.assertTrue(os.path.isfile(outside))
-        server.remove_screenshot("screenshots/a.png")
+        server.journal_api.remove_screenshot("screenshots/a.png")
         self.assertFalse(os.path.exists(inside))
 
     def test_bad_json_is_a_400_not_a_crash(self):
