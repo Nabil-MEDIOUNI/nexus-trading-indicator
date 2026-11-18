@@ -44,17 +44,26 @@ const CandleClient = (function () {
   const BASE = { "5m": "1m", "15m": "1m", "1h": "1m", "4h": "5m", "1d": "15m", "1w": "1h", "1M": "1h" };
   const DAY = 1440 * MIN;
   const openAt = (tf, t) => (tf === "1w" ? Math.floor((t - 4 * DAY) / TF_MS[tf]) * TF_MS[tf] + 4 * DAY : Math.floor(t / TF_MS[tf]) * TF_MS[tf]); // weeks open on Monday
+  // 2026-11-18: a replay steps through the past, and each step asked new windows of seven timeframes (the minutes up to the
+  // moment, the last 1000 candles before it). A window whose every candle closed a minute ago or more is final, so a wider one
+  // is asked, the same for the steps that follow: the whole period of a forming candle, the last 1000 candles in pieces of
+  // CHUNK. The candles are then cut to the moment exactly as before, so the answer is the same and nothing after the moment
+  // is ever used. A window that reaches the last minute is asked as it is.
+  const CHUNK = 96;
+  const closedBy = (lastOpen, ms) => lastOpen + ms + MIN <= Date.now();
   async function formingAt(coin, tf, open, moment) {
     const b = BASE[tf]; if (!b || moment <= open) return null;
-    const bms = TF_MS[b], { bars } = await get(coin, b, open, moment, false); // then only the candles closed by the moment
+    const bms = TF_MS[b], end = open + TF_MS[tf] - bms, whole = tf !== "1w" && tf !== "1M" && closedBy(end, bms);
+    const { bars } = await get(coin, b, open, whole ? end : moment, false); // then only the candles closed by the moment
     const l = bars.filter((x) => x.time >= open && x.time + bms <= moment);
     if (!l.length) return null;
     return { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) };
   }
   async function at(coin, tf, moment) {
-    const ms = TF_MS[tf], open = openAt(tf, moment);
-    const [{ bars }, forming] = await Promise.all([get(coin, tf, open - RECENT * ms, open, false), formingAt(coin, tf, open, moment).catch(() => null)]);
-    const closed = bars.filter((b) => b.time < open && b.time + ms <= moment);
+    const ms = TF_MS[tf], open = openAt(tf, moment), from = open - RECENT * ms;
+    const end = (Math.floor(open / (CHUNK * ms)) + 1) * CHUNK * ms, wide = tf !== "1w" && tf !== "1M" && closedBy(end, ms);
+    const [{ bars }, forming] = await Promise.all([wide ? get(coin, tf, end - (RECENT + CHUNK) * ms, end, false) : get(coin, tf, from, open, false), formingAt(coin, tf, open, moment).catch(() => null)]);
+    const closed = bars.filter((b) => b.time >= from && b.time < open && b.time + ms <= moment);
     if (forming) closed.push(forming);
     return { bars: closed };
   }
