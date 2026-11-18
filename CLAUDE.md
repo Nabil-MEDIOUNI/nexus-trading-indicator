@@ -127,6 +127,13 @@ percent of the balance that day started with. Live starts paused.
   tests wait on them (`chart-speed.spec.js`, `chart-stress.spec.js`). `CandleClient` keeps an answer 5 s and lets go of
   older ones at the next request. A replay asks windows of the past wider so its steps share them
   (`tests/candle-client.test.js`).
+- A live answer that reaches now waits on Kraken (seconds on a slow network). Nothing on a live switch waits for it before
+  its first paint: the chart and the live table paint from `fetch=0` (the stored candles, at once, its forming candle built
+  from the stored minutes, never a Kraken call), then the full answers fill in. The table's `data-stage` is `stored`, then
+  `full` (and `aria-busy` false). `CandleClient` sends at most three full answers at a time, so a stored one always finds
+  one of the browser's six lines free (`chart-speed.spec.js` delays every full answer 3 s).
+- A watchlist row opens its coin wherever it is clicked (`chart-watchlist.spec.js` clicks every cell). Test a click on a
+  cell with the mouse and with `element.click()`: an element laid over a row takes the mouse but not a click on the cell.
 - Commit headers are 100 characters at most (commitlint). Husky runs the hooks, never skip them.
 - Never check out or restore a file with uncommitted edits. Move data you cannot rebuild instead of deleting it.
 - Long jobs (history downloads, stress runs) run detached and write their log to a file.
