@@ -320,7 +320,6 @@ table.trades { width: 100%; border-collapse: collapse; table-layout: auto; }
 .side { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
 .side.long { color: var(--pos); }
 .side.short { color: var(--neg); }
-.grade { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; padding: 0 8px; border: 1.5px solid var(--field); border-radius: 6px; font-size: var(--text-xs); font-weight: 600; color: var(--ink2); background: var(--surface); }
 .win { color: var(--pos); font-weight: 500; }
 .loss { color: var(--neg); font-weight: 500; }
 .taken { color: var(--accent); font-weight: 500; }

@@ -2,8 +2,7 @@
 replaced safely, the clock of the records, the small checks of a value, and the move of the data folder from its name of
 before (data/lab to data/reviews, once, when the server starts). Pure file storage, no HTTP.
 
-The stores built on it: reviews_store.py (the reviews' trades), reviews_ground.py (what the trader and Claude agreed),
-reviews_flags.py (what the system missed) and backtest_store.py (the Backtest and Forward lists)."""
+The stores built on it: reviews_store.py (the reviews' trades), reviews_flags.py (what the system missed) and backtest_store.py (the Backtest and Forward lists)."""
 
 import json
 import os

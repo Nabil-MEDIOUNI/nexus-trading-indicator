@@ -14,7 +14,6 @@ import test_server  # noqa: F401 - the shared server setup first, never the real
 import reviews_store
 import backtest_store
 import reviews_files
-import reviews_ground
 import server
 
 TRADE = {
@@ -133,7 +132,10 @@ class TheDataMove(unittest.TestCase):
             ),
         )
         self.assertEqual(backtest_store.backtest_trades(use), [BACKTEST_TRADE])
-        self.assertEqual(reviews_ground.ground(use)[0]["text"], "the sweep comes first")
+        with open(os.path.join(use, "common-ground.json"), encoding="utf-8") as f:
+            self.assertEqual(
+                json.load(f)[0]["text"], "the sweep comes first"
+            )  # every file moves
 
     def test_a_new_folder_that_exists_is_never_written_over(self):
         self.seed(self.old)

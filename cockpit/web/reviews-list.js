@@ -16,8 +16,8 @@
     for (const b of document.querySelectorAll("#reviewsTab [data-lock]")) b.setAttribute("aria-pressed", String(b.dataset.lock === filter.lock));
     $("reviewBacktestRow").hidden = !isBacktest() || !!filter.kind; // Forward and Backtest need no New, Taken or Not mine
     $("reviewStateRow").hidden = isBacktest(); $("reviewNewBtn").hidden = isBacktest(); $("reviewLockRow").hidden = isBacktest() || filter.state !== "todo"; // the Lock row belongs to To review
-    $("reviewGrade").hidden = isBacktest(); for (const el of document.querySelectorAll("#reviewsTab [data-backtest-only]")) el.hidden = !isBacktest(); if (!isBacktest()) $("reviewCountSum").hidden = true; for (const o of $("reviewSort").options) o.hidden = isBacktest() && o.value === "grade";
-    const n = ["reviewGrade", "reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"].filter((id) => $(id).value && !$(id).hidden).length + ($("reviewSort").value !== "new" ? 1 : 0);
+    for (const el of document.querySelectorAll("#reviewsTab [data-backtest-only]")) el.hidden = !isBacktest(); if (!isBacktest()) $("reviewCountSum").hidden = true;
+    const n = ["reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"].filter((id) => $(id).value && !$(id).hidden).length + ($("reviewSort").value !== "new" ? 1 : 0);
     $("reviewFiltersOn").textContent = n ? String(n) : "";
   }
   // every list reads by day, the newest first: a day row between the days with the day's won, lost and R (its trades
@@ -81,15 +81,14 @@
     const live = RV.trades.filter((t) => !t.deletedAt), list = filtered(false);
     paintWhen(live.map((t) => t.entryTime));
     const pg = pageOf(list, (t) => t.id);
-    const sub = live.filter((t) => t.submitted).length, top = live.filter((t) => t.grade === "A+" || t.grade === "A").length;
-    $("reviewCount").innerHTML = `<span>${ICN("list")}${list.length === live.length ? `${list.length} trade${list.length === 1 ? "" : "s"}` : `${list.length} of ${live.length} trades`}</span><span class="sep">, </span><span>${ICN("review")}${sub} submitted</span><span class="sep">, </span><span>${ICN("check")}${top} A+ or A</span>`; // the reviews' figures with icons
+    const sub = live.filter((t) => t.submitted).length;
+    $("reviewCount").innerHTML = `<span>${ICN("list")}${list.length === live.length ? `${list.length} trade${list.length === 1 ? "" : "s"}` : `${list.length} of ${live.length} trades`}</span><span class="sep">, </span><span>${ICN("review")}${sub} submitted</span>`; // the reviews' figures with icons
     $("reviewItems").innerHTML = withDays(pg.rows, (t) => t.entryTime, (t) => rOf(t), (t) => {
       const r = rOf(t);
-      const grade = t.grade ? `<span class="review-grade g-${t.grade === "A+" ? "ap" : t.grade === "A" ? "a" : "skip"}">${esc(t.grade)}</span>` : "";
-      const state = t.submitted ? '<span class="review-state done">Submitted</span>' : (t.dialog || []).length || t.grade || (t.drawings || []).length ? '<span class="review-state">Draft</span>' : "";
+      const state = t.submitted ? '<span class="review-state done">Submitted</span>' : (t.dialog || []).length || (t.drawings || []).length ? '<span class="review-state">Draft</span>' : "";
       return `<li><button type="button" data-trade="${esc(t.id)}" aria-current="${t.id === RV.cur}">` +
         `<span class="row1"><strong>${esc(t.coin)}</strong>${t.side === 1 || t.side === -1 ? `<span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span>` : ""}<span class="tf">${esc(t.tf)}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
-        `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span>${grade}</span>` +
+        `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span></span>` +
         `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${RV.originHtml(t)}${state}</span></button></li>`;
     }) + pg.pager || `<li class="review-empty">${filter.source === "bin" ? "No deleted trades." : filter.source === "mine" ? "No trades of your own yet. New trade starts one." : "No trade matches these filters."}</li>`;
   }

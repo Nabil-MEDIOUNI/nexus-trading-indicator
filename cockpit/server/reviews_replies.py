@@ -1,11 +1,9 @@
 """What Reviews' Claude answered, read back: each kind of answer parsed into what the store keeps (a reply of the talk, a
-story, a verdict and its lesson, a script, a flag check), a story checked against the trade's outcome, and plain_text, the
+story, Claude's new review, a flag check), a story checked against the trade's outcome, and plain_text, the
 cleaner every text the application shows goes through. Pure: no files, no HTTP, no Claude call. The words an answer may
 carry are the prompts' own (reviews_claude.py)."""
 
 import re
-
-from reviews_claude import CAUSES, SAID
 
 
 def parse_flag_check(text):
@@ -98,11 +96,8 @@ def parse_system(text, entry_ms):
 
 def parse_redo(text, entry_ms):
     """Claude's whole new review told apart."""
-    sc = parse_script(text, entry_ms)
     return {
         "story": parse_story(text, entry_ms),
-        "verdict": parse_verdict(text),
-        "script": {k: sc[k] for k in ("steps", "valid", "invalid")},
         "system": parse_system(text, entry_ms),
     }
 
@@ -134,107 +129,6 @@ def parse_story(text, entry_ms):
     return sorted(out, key=lambda x: x["t"])[:10]
 
 
-def parse_lesson(text):
-    """A system trade's lesson told apart: {cause, evidence, entry, stop, target, why, confidence, unsure}. None without
-    a known cause. A price written as same stays None (the system's own)."""
-    out = {}
-    for raw in (text or "").splitlines():
-        line = raw.strip().strip("*").strip()
-        low = line.lower()
-        body = line.split(":", 1)[1].strip(" *") if ":" in line else ""
-        parts = [x.strip() for x in body.split("|")]
-        if low.startswith("cause:") and "cause" not in out:
-            word = parts[0].lower().strip(" .")
-            if word in CAUSES:
-                out["cause"], out["evidence"] = (
-                    word,
-                    plain_text(parts[1] if len(parts) > 1 else "")[:300],
-                )
-        elif low.startswith("lesson:") and "why" not in out and len(parts) >= 3:
-            for k, v in zip(("entry", "stop", "target"), parts[:3]):
-                out[k] = (
-                    None if v.lower().strip(" .") in ("same", "none", "") else _price(v)
-                )
-            out["why"] = plain_text(parts[3] if len(parts) > 3 else "")[:300]
-        elif low.startswith("confidence:") and "confidence" not in out:
-            word = parts[0].lower().strip(" .")
-            if word in ("low", "medium", "high"):
-                out["confidence"], out["unsure"] = (
-                    word,
-                    plain_text(parts[1] if len(parts) > 1 else "")[:300],
-                )
-    if "cause" not in out:
-        return None
-    if out["cause"] in (
-        "variance",
-        "invalid",
-    ):  # nothing to move: the rule held, or the setup should not exist
-        out.update(entry=None, stop=None, target=None)
-    out.setdefault("why", "")
-    out.setdefault("confidence", "low")
-    out.setdefault("unsure", "")
-    for k in ("entry", "stop", "target"):
-        out.setdefault(k, None)
-    return out
-
-
-def parse_verdict(text):
-    """Claude's proposal told apart: what was right, what to do better, the grade and its reason. A wrong line is dropped."""
-    right, better, grade, why, names = [], [], None, "", []
-    for raw in (text or "").splitlines():
-        line = raw.strip().strip("*").strip()
-        low = line.lower()
-        body = line.split(":", 1)[1].strip(" .*") if ":" in line else ""
-        if low.startswith("right:") and body and body not in right:
-            right.append(body[:80])
-        elif low.startswith("better:") and body and body not in better:
-            better.append(body[:80])
-        elif low.startswith("name:") and body and body not in names:
-            names.append(body[:60])
-        elif low.startswith("grade:") and grade is None:
-            parts = [x.strip() for x in body.split("|", 1)]
-            if parts[0] in ("A+", "A", "Skip"):
-                grade, why = parts[0], (parts[1] if len(parts) > 1 else "")[:300]
-    return {
-        "right": right[:6],
-        "better": [x for x in better if x not in right][:4],
-        "grade": grade,
-        "why": why,
-        "names": names[:3],
-        "lesson": parse_lesson(text),
-    }
-
-
-def parse_script(text, entry_ms):
-    """Claude's draft told apart: the steps (must or nice, the moment on this trade, what each rests on), when the setup still
-    counts, when not, and its question. A line written wrongly is dropped."""
-    import reviews_clock
-
-    steps, valid, invalid, ask = [], [], [], ""
-    for raw in (text or "").splitlines():
-        line = raw.strip().strip("*").strip()
-        low = line.lower()
-        body = line.split(":", 1)[1].strip() if ":" in line else ""
-        if low.startswith("step:"):
-            parts = [x.strip() for x in body.split("|")] + ["", "", ""]
-            if parts[0].lower() in ("must", "nice") and parts[1]:
-                steps.append(
-                    {
-                        "text": parts[1][:400],
-                        "must": parts[0].lower() == "must",
-                        "time": reviews_clock.moment_of(parts[2], entry_ms),
-                        "on": parts[3][:40],
-                    }
-                )
-        elif low.startswith("valid:") and body:
-            valid.append(body[:400])
-        elif low.startswith("invalid:") and body:
-            invalid.append(body[:400])
-        elif low.startswith("ask:") and body:
-            ask = body[:300]
-    return {"steps": steps[:10], "valid": valid[:6], "invalid": invalid[:6], "ask": ask}
-
-
 def _price(x):
     try:
         v = float(str(x).replace(",", "").strip())
@@ -264,31 +158,21 @@ def plain_text(text):
 
 
 def parse_reply(text, entry_ms):
-    """Claude's answer told apart: its words for the trader, the short labels, what it offers to do (each a thing the trader
-    can click) and the check of the setup's rules. A line Claude wrote wrongly is dropped, never shown."""
+    """Claude's answer told apart: its words for the trader, what it offers to do (each a thing the trader can click),
+    what is still open and its word that it is done. A line Claude wrote wrongly is dropped, never shown."""
     import reviews_clock
 
-    words, actions, checks, quick, replies = [], [], [], [], []
-    settled, still, done = [], [], ""
+    words, actions, replies = [], [], []
+    still, done = [], ""
     for raw in (text or "").splitlines():
         line = raw.strip().strip("*").strip()
         low = line.lower()
-        if low.startswith("quick answers:"):
-            quick = [
-                x.strip(" .*")
-                for x in line.split(":", 1)[1].split(";")
-                if x.strip(" .*")
-            ][:6]
-        elif low.startswith("reply:"):
+        if low.startswith("reply:"):
             replies = [
                 x.strip(" .*")
                 for x in line.split(":", 1)[1].split(";")
                 if x.strip(" .*")
             ][:4]
-        elif low.startswith("settled:"):
-            parts = [x.strip() for x in line.split(":", 1)[1].split("|", 1)]
-            if len(parts) == 2 and parts[0].lower() in SAID and parts[1]:
-                settled.append({"kind": parts[0].lower(), "text": parts[1][:400]})
         elif low.startswith("open:"):
             if line.split(":", 1)[1].strip(" .*"):
                 still.append(line.split(":", 1)[1].strip(" .*")[:120])
@@ -296,22 +180,8 @@ def parse_reply(text, entry_ms):
             done = line.split(":", 1)[1].strip()[:300]
         elif low.startswith("system:"):
             pass  # read whole below (parse_system), kept off the words
-        elif low.startswith("check:"):
-            parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
-            if (
-                len(parts) >= 2
-                and parts[0].lower() in ("yes", "no", "unsure")
-                and parts[1]
-            ):
-                check = {"ok": parts[0].lower(), "rule": parts[1][:200]}
-                at = (
-                    reviews_clock.moment_of(parts[2], entry_ms)
-                    if len(parts) > 2
-                    else None
-                )
-                if at is not None:
-                    check["time"] = at  # where that step happened on this trade
-                checks.append(check)
+        elif low.startswith(("settled:", "check:", "quick answers:")):
+            pass  # lines the prompts asked for before: kept off the words, never shown
         elif low.startswith("do:"):
             parts = [x.strip() for x in line.split(":", 1)[1].split("|")]
             kind, a = parts[0].lower(), parts[1:] + ["", "", "", "", ""]
@@ -380,21 +250,15 @@ def parse_reply(text, entry_ms):
                             "price2": p2,
                         }
                     )
-            elif (
-                kind in ("why", "name", "remember", "rule", "nice", "valid", "invalid")
-                and a[0]
-            ):
+            elif kind == "name" and a[0]:
                 actions.append({"do": kind, "text": a[0][:400]})
         else:
             words.append(raw.rstrip())
     return {
         "text": "\n".join(words).strip(),
-        "quick": quick,
         "replies": [x[:200] for x in replies],
         "actions": actions[:8],
-        "checks": checks[:30],
-        # Claude's running list of what the review settled, what it still calls open, and its word that it is done
-        "settled": settled[:30],
+        # what Claude still calls open, and its word that it is done
         "open": still[:8],
         "done": done,
         # what the system's own reading missed, as Claude saw it in this answer

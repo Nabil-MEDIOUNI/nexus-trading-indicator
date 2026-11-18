@@ -1,5 +1,5 @@
 """The Reviews page's trades: a call of the reviews store with its refusals as HTTP errors, a position played on the
-stored minutes, a trade read and locked, its flags, its order and its ground."""
+stored minutes, a trade read and locked, its flags and its order."""
 
 import logging
 import time
@@ -14,7 +14,6 @@ import reviews_store
 import backtest_store
 import reviews_files
 import reviews_flags
-import reviews_ground
 import shared
 import market_candles
 import trade_picture
@@ -267,58 +266,9 @@ def check_order(trade_id, changes):
         raise HttpError(400, "bad_request", msg)
 
 
-def ground_api(method, body, query):
-    """What the trader and Claude agreed: the list, one more sentence (a rule when it names a setup), one removed."""
-    if method == "GET":
-        return {"ground": reviews_ground.ground(shared.REVIEWS_DIR)}
-    if method == "DELETE":
-        return {
-            "ground": reviews_call(
-                reviews_ground.ground_remove, (query.get("id") or [""])[0]
-            )
-        }
-    body = body if isinstance(body, dict) else {}
-    if method == "UPDATE":
-        return {
-            "ground": reviews_call(
-                reviews_ground.ground_update, body.get("id"), body.get("changes")
-            )
-        }
-    return {
-        "ground": reviews_call(
-            reviews_ground.ground_add,
-            body.get("text"),
-            body.get("setup") or "",
-            body.get("trade"),
-            body.get("kind"),
-            body.get("must"),
-            body.get("on") or "",
-        )
-    }
-
-
 def backtest_trade_of_review(trade_id):
     """The system trade a review was made from (a forward or a backtest trade), or None for the trader's own."""
     for f in backtest_store.backtest_trades(shared.REVIEWS_DIR):
         if f.get("tradeId") == trade_id and f.get("source") in ("live", "backtest"):
             return f
     return None
-
-
-def check_trade_lesson(trade, f):
-    """The lesson's position read on the 1m candles from the system's order, the same rule as the system's own check."""
-    lesson = (trade.get("proposal") or {}).get("lesson")
-    if not lesson or not backtest_store.lesson_position(lesson, f):
-        return None
-    frm = int(f.get("orderAt") or 0)
-    rows = market_candles.minutes_of(f["coin"], frm, int(time.time() * 1000))
-    res = backtest_store.check_lesson(
-        lesson,
-        f,
-        rows,
-        int(time.time() * 1000),
-        backtest_store.coin_tick(f["coin"], market_candles.minutes_of, frm),
-    )
-    return (
-        reviews_call(reviews_store.set_lesson_result, trade["id"], res) if res else None
-    )

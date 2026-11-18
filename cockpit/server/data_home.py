@@ -1,7 +1,7 @@
 """Where this Cockpit keeps what it builds, outside OneDrive and outside git.
 
 One home for every derived output: %LOCALAPPDATA%/nexus-trading-indicator/ (the home folder when LOCALAPPDATA is not set).
-The market map, the detector's zone cache, the refresh records and the logs go under it.
+The market map and the logs go under it.
 
 The one thing shared with the trader's first Cockpit is the raw Kraken 1m history: %LOCALAPPDATA%/nexus-cockpit/
 kraken-history.sqlite (NEXUS_KRAKEN_DB moves it). It is read there, and only the history keeper writes it (its lock stops two

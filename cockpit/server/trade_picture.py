@@ -15,7 +15,6 @@ import reviews_eyes
 import reviews_clock
 import reviews_moments
 import reviews_store
-import reviews_ground
 import market_map
 import shared
 import market_candles
@@ -162,7 +161,7 @@ def save_picture(trade_id, picture):
 
 def picture_of(trade_id):
     """The chart picture kept for a trade (the newest the talk sent), when there is one: its file name, for every prompt that
-    looks at the chart (the story, the verdict and the redo see it too)."""
+    looks at the chart (the story and the redo see it too)."""
     name = "eyes-" + re.sub(r"[^A-Za-z0-9]+", "_", str(trade_id))[:80] + ".png"
     return name if os.path.exists(os.path.join(shared.EYES_DIR, name)) else None
 
@@ -225,13 +224,12 @@ def entry_state(trade):
 
 
 def claude_picture(trade):
-    """What every question to Claude about a trade is given: the candles around it, the line of moments, what the two
-    agreed with the setups' scripts, the trader's other trades, and every indicator on every timeframe at the entry."""
+    """What every question to Claude about a trade is given: the candles around it, the line of moments, the trader's
+    other trades, and every indicator on every timeframe at the entry."""
     return {
         "state": entry_state(trade),
         "around": trade_surroundings(trade),
         "line": trade_surroundings(trade, reviews_moments.moments),
-        "ground": reviews_ground.ground(shared.REVIEWS_DIR),
         "others": [
             t
             for t in reviews_store.load(shared.REVIEWS_DIR)

@@ -296,8 +296,6 @@
             <details class="review-more">
               <summary aria-label="Filters"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>Filters</span><span class="review-on-count" id="reviewFiltersOn"></span><svg class="ic sm review-chev" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></summary>
               <div class="review-filters">
-                <label class="sr" for="reviewGrade">Grade</label>
-                <select id="reviewGrade"><option value="">Any grade</option><option>A+</option><option>A</option><option>Skip</option><option value="none">Not graded</option></select>
                 <label class="sr" for="reviewSetup">Setup</label>
                 <select id="reviewSetup" hidden data-backtest-only><option value="">Any setup</option></select>
                 <label class="sr" for="reviewResult">Result</label>
@@ -317,7 +315,7 @@
                 <label class="sr" for="reviewTf">Timeframe</label>
                 <select id="reviewTf"><option value="">Any TF</option><option>1m</option><option>5m</option><option>15m</option><option value="1h">1H</option><option value="4h">4H</option></select>
                 <label class="sr" for="reviewSort">Order</label>
-                <select id="reviewSort" class="review-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="grade">Best grade first</option><option value="r">Best result first</option></select>
+                <select id="reviewSort" class="review-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="r">Best result first</option></select>
                 <button type="button" class="btn sm plain review-clear" id="reviewClear"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Clear the filters</button>
               </div>
             </details>
@@ -338,7 +336,7 @@
         <section class="review-talk" id="reviewTalk" role="dialog" aria-labelledby="reviewTalkTitle" hidden>
           <header class="review-talk-head">
             <div><h3 id="reviewTalkTitle">The talk with Claude</h3><p class="k" id="reviewTalkSub"></p></div>
-            <div class="review-talk-head-acts"><div class="review-talk-agreed" id="reviewTalkAgreed"></div><button type="button" class="btn ghost sm" id="reviewTalkRestart" hidden>Start the talk over</button>
+            <div class="review-talk-head-acts"><button type="button" class="btn ghost sm" id="reviewTalkRestart" hidden>Start the talk over</button>
             <button type="button" class="review-icon" id="reviewTalkClose" aria-label="Close the talk" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
           </header>
           <div class="review-talk-body" id="reviewTalkBody"></div>
@@ -549,12 +547,11 @@
           <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Jump to the oldest or the newest candle</td></tr>
           <tr><td><span class="kbd">Ctrl</span> held while drawing</td><td>The magnet lets go: the point goes exactly where the pointer is</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">In Review</th></tr>
-          <tr><td><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span></td><td>Grade A+, A or Skip (again to clear)</td></tr>
           <tr><td><span class="kbd">j</span> / <span class="kbd">k</span></td><td>Next or previous trade</td></tr>
           <tr><td><span class="kbd">Space</span></td><td>Play or pause the replay</td></tr>
           <tr><td><span class="kbd">Shift</span> <span class="kbd">→</span></td><td>One candle forward</td></tr>
           <tr><td><span class="kbd">e</span></td><td>Back to the entry</td></tr>
-          <tr><td><span class="kbd">n</span> <span class="kbd">w</span> <span class="kbd">m</span></td><td>Go to the name, the why or your message to Claude</td></tr>
+          <tr><td><span class="kbd">n</span> <span class="kbd">m</span></td><td>Go to the name or your message to Claude</td></tr>
           <tr><td><span class="kbd">/</span></td><td>Search the trades</td></tr>
           <tr><td><span class="kbd">Esc</span> in a field</td><td>Leave the field</td></tr>
         </tbody>

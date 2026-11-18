@@ -3,17 +3,15 @@
 // state lives on it, and each part puts on it what the other parts use.
 (function (RV) {
   const {
-    GRADES, berlin, clock, esc, price, api, reads, freshRead, shownRest, cachedReads, keepRead, showRest, filter, phrasing, compose, byId,
+    berlin, clock, esc, price, api, reads, freshRead, shownRest, cachedReads, keepRead, showRest, filter, phrasing, compose, byId,
     current, kzOf, exitOf, endOf, titleOf, rText, filtered, isBacktest, backtestTradeById, loadBacktestTrades, ICN, recordWords, recordTip,
-    knownFamily, emptyState, filteredBacktestTrades, selectBacktestTrade, backtestHtml, paintCheck, showCur, paintList, quickVocabulary, message,
+    knownFamily, emptyState, filteredBacktestTrades, selectBacktestTrade, backtestHtml, paintCheck, showCur, paintList, message,
     phraseBox, numsHtml, readLines, resultText, resultClass, outcomeHtml, formHtml, draftOnChart, pickHtml, sec, pathHtml, talkSummary, talkMore,
-    paintTalk, talkState, icon, scriptHtml, isReady, goHtml, goAgainHtml, redoBarHtml, redoBtn, redoHtml, cleanable, historyHtml, momentsOf,
-    missedHtml, momentsHtml, afterTalkShown, filling, filledIn, fillBarHtml, paintMoments, quickPicked, quickHtml, lessonMoves, lessonCardHtml,
-    drawLesson, gradeSay
+    paintTalk, talkState, icon, isReady, goHtml, goAgainHtml, redoBarHtml, redoBtn, redoHtml, cleanable, historyHtml, momentsOf,
+    missedHtml, momentsHtml, afterTalkShown, filling, filledIn, fillBarHtml, paintMoments
   } = RV;
-  // The trade's page reads as its story, top to bottom (2026-10-05: "we answer why A/A+ and give a name before even doing the
-  // review with claude makes no sense"): the trade and its result, what happened, the talk with Claude, and the verdict
-  // last: quick answers, the grade, the name and the why.
+  // The trade's page reads as its story, top to bottom: the trade and its result, the talk with Claude, what happened, and
+  // the setup's name last.
   // the trades that carry this trade's name, the trader's own and Backtest's record (`/api/reviews/similar`), under the
   // position. Read once per trade and name, again when the name changes.
   const similar = {}; // trade id -> { name, data }
@@ -28,7 +26,7 @@
     const avg = done.length ? done.reduce((a, x) => a + x.R, 0) / done.length : null;
     const yours = mine.length ? `Your other trades of this setup: ${mine.length}${done.length ? `, ${won} of ${done.length} won, ${rText(avg)} a trade` : ""}.` : "No other trade of yours carries this name yet.";
     const inBacktest = f ? ` In Backtest: ${f.n} trades, ${Math.round((f.won / f.n) * 100)} percent won, ${rText(f.avgR)} a trade${f.name !== d.name ? ` (${esc(f.name)})` : ""}.` : " Not in Backtest under this name.";
-    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inBacktest}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}${x.grade ? ` <span class="k">${esc(x.grade)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Backtest</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
+    $("reviewSimilar").innerHTML = `<section class="review-sec review-similar" aria-label="Similar trades"><h4 class="review-sec-h">Similar trades</h4><p class="k">${esc(yours)}${inBacktest}</p>${mine.length ? `<ul class="review-sim">${mine.slice(0, 8).map((x) => `<li><a class="review-link" href="/trade/${encodeURIComponent(x.id)}">${esc(x.coin)} ${x.side === 1 ? "buy" : "sell"}, ${esc(berlin.format(new Date(x.entryTime)))}</a>${Number.isFinite(x.R) ? ` <span class="res ${x.R > 0 ? "win" : "loss"}">${rText(x.R)}</span>` : ""}</li>`).join("")}</ul>` : ""}<p class="k"><a class="review-link" href="/backtest?setup=${encodeURIComponent(d.name)}">Every trade of this setup in Backtest</a>, <a class="review-link" href="/backtest">the Backtest page</a></p></section>`;
   }
   // the trader: "review it, make sure it's accurate, see how to improve it if it's losing ... and remove the losing from
   // detection": a review of a system trade ends with the setup's fate. Keep (a normal loss, the record holds), Improve (what to
@@ -96,31 +94,22 @@
       paintBar(); return;
     }
     if (!t) { el.innerHTML = '<p class="review-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
-    const chip = (q) => `<button type="button" data-tag="${esc(q)}" aria-pressed="${(t.tags || []).includes(q)}">${esc(q)}</button>`;
     if (!reads[t.id] && cachedReads[t.id]) reads[t.id] = cachedReads[t.id];
-    const kz = kzOf(t), d = t.dialog || [], voc = quickVocabulary(t), rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
+    const kz = kzOf(t), d = t.dialog || [], rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
     const wait = !rd && !t.deletedAt && !shownRest.has(t.id) && lessonsOfTrade(t).length > 0; // only a lesson's read arrives later
     if (wait) setTimeout(() => { shownRest.add(t.id); if (RV.cur === t.id) showRest(); }, 2500);
-    const talkHtml = `<div id="reviewChecks">${RV.checksHtml(t)}</div>
-        <div class="review-conv" id="reviewConv" aria-live="polite">${d.map(message).join("")}${RV.thinking ? '<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div><button type="button" class="btn ghost sm review-stop" data-stop="talk" id="reviewStop" aria-label="Stop Claude">Stop</button></div>' : ""}</div>
+    const talkHtml = `<div class="review-conv" id="reviewConv" aria-live="polite">${d.map(message).join("")}${RV.thinking ? '<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading the trade, the chart at the entry and your words. Up to a minute at high effort.</div><button type="button" class="btn ghost sm review-stop" data-stop="talk" id="reviewStop" aria-label="Stop Claude">Stop</button></div>' : ""}</div>
         ${talkState(t, true)}<label class="sr" for="reviewAsk">${d.length ? "Your message to Claude" : "The story in your words"}</label>
         <textarea id="reviewAsk" placeholder="${d.length ? "Answer Claude or ask it. It sees the chart as you see it now." : "Tell the story in your words: what did you see before the entry? Or let Claude start."}">${esc(compose[t.id] || "")}</textarea>
         <div class="review-compose"><div class="review-phrase" data-for="reviewAsk">${phraseBox("reviewAsk")}</div>${d.length || RV.thinking ? "" : '<button type="button" class="btn ghost" id="reviewStart">Let Claude start</button>'}${talkMore(t)}<button type="button" class="btn" id="reviewSend" ${RV.thinking || filling[t.id] ? "disabled" : ""}${filling[t.id] ? ' title="Claude is filling the review from this talk"' : ""}>Send to Claude</button></div>`;
-    const verdictHtml = `${quickHtml(t, chip)}
-        <div class="review-chips review-own">${filledIn(t) ? (t.tags || []).filter((q) => !quickPicked(t).includes(q)).map(chip).join("") : voc.own.map(chip).join("") + voc.suggested.map((q) => `<button type="button" class="sugg" data-tag="${esc(q)}" aria-pressed="false" title="Suggested by Claude">${esc(q)}</button>`).join("")}
-          <span class="review-addtag"><label class="sr" for="reviewTagNew">Your own quick answer</label><input id="reviewTagNew" placeholder="Add your own" maxlength="80" autocomplete="off" list="reviewTagList"><datalist id="reviewTagList">${[...new Set([...(voc.all || []), ...voc.own, ...voc.suggested, ...((t.proposal || {}).right || []), ...((t.proposal || {}).better || [])])].filter((q) => !(t.tags || []).includes(q)).map((q) => `<option value="${esc(q)}"></option>`).join("")}</datalist></span></div>
-        <div class="review-grade-row"><span class="review-grade-k" id="reviewGradeK">Grade</span><div class="review-verdict" role="group" aria-labelledby="reviewGradeK">${GRADES.map((g) => `<button type="button" data-grade="${g}" aria-pressed="${t.grade === g}">${g}</button>`).join("")}</div></div>
-        ${gradeSay(t)}${lessonCardHtml(t)}
-        ${formHtml(t)}`;
     const waiting = !t.deletedAt && !isReady(t);
     if (t.source === "mine" && t.name && !t.deletedAt) setTimeout(() => paintSimilar(t), 0); // after the markup below stands
     if (systemOf(t)) setTimeout(() => autoGo(t), 0);
-    if (systemOf(t) && t.proposal && lessonMoves(t.proposal.lesson)) setTimeout(() => { if (current() && current().id === t.id && drawLesson(t)) paintLessons(t); }, 400); // the lesson on the chart
     el.innerHTML = `
       <header class="review-top">
         <div class="review-id"><h3><span class="coin">${esc(t.coin)}</span>${t.side === 1 || t.side === -1 ? `<span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span>` : ""}<span class="tf">${esc(t.tf)}</span></h3>
 </div>
-        <div class="review-top-acts"${filling[t.id] ? " inert" : ""}>${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm review-clean-btn" id="reviewClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened, the verdict and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
+        <div class="review-top-acts"${filling[t.id] ? " inert" : ""}>${t.deletedAt || !isReady(t) ? "" : redoBtn(t)}${!t.deletedAt && t.source === "mine" && cleanable(t) ? '<button type="button" class="btn ghost sm review-clean-btn" id="reviewClean" aria-label="Clean the review" data-tip="Clean the review: keep the trade and its position, clear the talk, what happened and the lock" data-tip-align="left"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.25M3.5 2.5v2.75h2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : ""}</div>
         <p class="review-sub">${esc(berlin.format(new Date(t.entryTime)))}${kz ? `, ${esc(kz)}` : ""}${t.source === "mine" ? `, ${systemOf(t) ? originOf(t)[2].toLowerCase() : "your trade"}` : ""}</p>
       </header>
       ${t.deletedAt || waiting ? "" : redoBarHtml(t)}
@@ -137,8 +126,7 @@
       ${lessonsOfTrade(t).length ? `<section class="review-sec" id="reviewLessons">${lessonsHtml(t)}</section>` : ""}
       <section class="review-sec review-story-sec" id="reviewStory" data-part="story"${afterTalkShown(t) && (momentsOf(t).length || (t.story || []).length) ? "" : " hidden"}>${momentsHtml(t)}</section>
       <section class="review-sec" id="reviewMissed" data-part="missed"${afterTalkShown(t) && missedHtml(t) ? "" : " hidden"}>${missedHtml(t)}</section>
-      <section class="review-sec review-verdict-sec" data-part="verdict"${afterTalkShown(t) ? "" : " hidden"}>${sec("verdict", "Your verdict", verdictHtml)}</section>
-      <section class="review-sec review-script-sec" id="reviewScript" data-part="script"${afterTalkShown(t) ? "" : " hidden"}>${scriptHtml(t)}</section>
+      <section class="review-sec review-name-sec" data-part="name">${sec("name", "The setup's name", formHtml(t))}</section>
       ${historyHtml(t)}
       ${setupOutcomeHtml(t)}
       <p class="review-foot">${systemOf(t) ? '<button type="button" class="review-link danger-text" id="reviewUntake">Remove from review</button>' : '<button type="button" class="review-link danger-text" id="reviewDelete">Delete this trade</button>'}</p>
@@ -160,8 +148,8 @@
   function paintLessons(t) { const el = $("reviewLessons"); if (el && current() === t) el.innerHTML = lessonsHtml(t); }
   function paintBar() {
     const t = isBacktest() ? null : current();
-    const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="reviewSubmit" ${t.submitted || !t.grade || t.positionOff ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
-    const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.positionOff ? "Draw the trade's position to submit." : t.grade ? "" : "Grade it A+, A or Skip to submit.") : "";
+    const submit = t && !t.deletedAt ? `<button type="button" class="btn primary" id="reviewSubmit" ${t.submitted || t.positionOff ? "disabled" : ""}>${t.submitted ? "Submitted" : "Submit review"}</button>` : "";
+    const note = t && !t.deletedAt ? (t.submitted ? `Submitted ${clock.format(new Date(t.submittedAt))}. A change makes it a draft again.` : t.positionOff ? "Draw the trade's position to submit." : "") : "";
     const list = icon("list", RV.listHidden ? "Show the list of trades" : "Hide the list of trades", `id="reviewListToggle" aria-expanded="${!RV.listHidden}"`);
     $("reviewBar").innerHTML = list + (t ? `<button type="button" class="btn ghost" id="reviewPrev">Previous</button><button type="button" class="btn ghost" id="reviewNext">Next</button><span class="sp"></span>${submit}` : "") + `<span class="review-hint" id="reviewHint" role="status">${esc(note)}</span>`;
   }
@@ -196,7 +184,7 @@
   }
 
   // ---- saving: every change at once (the store logs each one)
-  // the trade as the server answered it; an answer older than the one already here never replaces it (2026-10-13: a grade's
+  // the trade as the server answered it; an answer older than the one already here never replaces it (2026-10-13: an older
   // answer that came back after the name's took the name off the page, the server had both)
   function replace(t) { const i = RV.trades.findIndex((x) => x.id === t.id); if (i >= 0) { const old = RV.trades[i]; if (Number.isFinite(old.updatedAt) && Number.isFinite(t.updatedAt) && t.updatedAt < old.updatedAt) return; RV.trades[i] = t; } else RV.trades.push(t); }
   async function change(changes, quiet) {
@@ -324,7 +312,7 @@
   function select(id, how) {
     const t = byId(id); if (!t) return;
     RV.pageFor = id;
-    RV.cur = id; RV.draft = null; RV.picking = null; RV.editing = null; RV.thinking = false; RV.naming = null; RV.whying = null;
+    RV.cur = id; RV.draft = null; RV.picking = null; RV.editing = null; RV.thinking = false; RV.naming = null;
     for (const k of Object.keys(phrasing)) delete phrasing[k];
     paintList(); paintDetail();
     const det = $("reviewDetail"); if (det) det.scrollTop = 0;

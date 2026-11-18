@@ -396,15 +396,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 /* one size on the replay bar: its buttons and its speed take the bar's 13px and 28px like its time and result */
 #cvReplayBar .btn { font-size: 13px; min-height: 28px; height: 28px; }
 #cvReplayBar select#rpSpeed { height: 28px; min-height: 28px; font-size: 13px; }
-
-/* a system trade's lesson under the verdict: its cause, the evidence, the better position and how it went */
-.review-lesson-card { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: grid; gap: 6px; }
-.review-lesson-card p { margin: 0; }
-.review-lesson-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.review-lesson-pos { display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
-.review-lesson-res { font-weight: 600; }
-.review-lesson-res.win { color: var(--pos); }
-.review-lesson-res.loss { color: var(--neg); }
 /* the other setups on a take, on the trade's page: one line each, its rank, its side and its name */
 .review-same-take ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .review-same-take li { min-width: 0; } /* never flex on an li that holds text: its parts are blocks */

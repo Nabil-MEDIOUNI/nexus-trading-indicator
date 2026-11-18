@@ -257,7 +257,6 @@ def similar_trades(trade_id):
             "side": x.get("side"),
             "entryTime": x.get("entryTime"),
             "R": (x.get("result") or {}).get("R"),
-            "grade": x.get("grade"),
             "submitted": bool(x.get("submitted")),
         }
         for x in trades

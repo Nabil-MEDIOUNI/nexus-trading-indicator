@@ -97,9 +97,6 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .trades tbody tr.grp .grp-row { background: none; }
 .trades tbody tr.grp .grp-name { font-weight: 700; }
 
-  /* The optional AI opinion: its own outlined badge, so it never looks like the Nexus grade or trust */
-/* Evidence chips (replace the old Take / Maybe / Skip words) */
-.evidence { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
 /* The post-trade AI review inside the trade panel */
 /* What if: the alternatives of a closed trade and the backtest of each change */
 .btn.small { min-height: 30px; padding: 0 10px; font-size: var(--text-sm); }

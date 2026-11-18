@@ -284,8 +284,6 @@ class AppHandler(
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
             self._json_ready(200, *reviews_api.reviews_trades_answer())
-        elif parsed.path == "/api/reviews/ground":
-            self._json(200, reviews_api.ground_api("GET", None, {}))
         elif parsed.path == "/api/reviews/flags":
             self._json(200, reviews_api.flags_api())
         elif (
@@ -496,18 +494,12 @@ class AppHandler(
                     )
                 },
             )
-        elif parsed.path == "/api/reviews/ground":
-            self._json(200, reviews_api.ground_api("POST", self.read_json_body(), {}))
-        elif parsed.path == "/api/reviews/ground/update":
-            self._json(200, reviews_api.ground_api("UPDATE", self.read_json_body(), {}))
         elif parsed.path == "/api/data/delete":
             self._json(200, settings_store.delete_data(self.read_json_body()))
         elif parsed.path == "/api/data/fresh":  # Start fresh
             self._json(200, accounts_api.start_fresh(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/story":
             self._json(200, reviews_ask.tell_story(self.read_json_body()))
-        elif parsed.path == "/api/reviews/trades/verdict":
-            self._json(200, reviews_ask.propose_verdict(self.read_json_body()))
         elif (
             parsed.path == "/api/backtest/trades/import"
         ):  # the backtest's trades in one go, or the detector's run
@@ -618,8 +610,6 @@ class AppHandler(
                     )(self.read_json_body() or {})
                 },
             )
-        elif parsed.path == "/api/reviews/trades/script":
-            self._json(200, reviews_ask.draft_script(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/read":
             self._json(200, reviews_api.read_trade(self.read_json_body()))
         elif parsed.path == "/api/reviews/trades/lock":
@@ -631,9 +621,8 @@ class AppHandler(
                     reviews_store.purge, (self.read_json_body() or {}).get("id")
                 ),
             )
-        elif parsed.path in ("/api/reviews/trades/names", "/api/reviews/trades/why"):
-            what = "names" if parsed.path.endswith("names") else "why"
-            self._json(200, reviews_ask.suggest(self.read_json_body(), what))
+        elif parsed.path == "/api/reviews/trades/names":
+            self._json(200, reviews_ask.suggest(self.read_json_body()))
         elif parsed.path in (
             "/api/reviews/trades/update",
             "/api/reviews/trades/restore",
@@ -680,13 +669,6 @@ class AppHandler(
                         reviews_store.delete, (q.get("id") or [""])[0]
                     )
                 },
-            )
-        elif parsed.path == "/api/reviews/ground":
-            self._json(
-                200,
-                reviews_api.ground_api(
-                    "DELETE", None, urllib.parse.parse_qs(parsed.query)
-                ),
             )
         else:
             self._json(404, {"error": "not found", "code": "not_found"})

@@ -27,10 +27,6 @@ open(os.path.join(d, f"prompt-{n:04d}.txt"), "w", encoding="utf-8").write(prompt
 if "WRITE WHAT HAPPENED" in prompt:
     print("STORY: 05:00 | Price took the Asia high")
     sys.exit(0)
-if "PROPOSE THE VERDICT" in prompt:
-    print("RIGHT: Clean sweep")
-    print("GRADE: A | A clean sweep")
-    sys.exit(0)
 tok = re.findall(r"TRADER: [^\n]*?(tok\d+)", prompt)
 print("I read " + (tok[-1] if tok else "nothing"))
 print("SYSTEM: 05:00 | flag for " + (tok[-1] if tok else "nothing"))
@@ -197,7 +193,7 @@ class Follows(base.ServerCase):
         )
         self.assertIn('"entry":50.5', p.replace(" ", ""))
 
-    def test_the_story_and_the_proposal_know_what_they_were_written_from(self):
+    def test_the_story_knows_what_it_was_written_from(self):
         self.go()
         (st, body), tok1 = self.ask()
         t = self.call("/api/reviews/trades/story")[1]["trade"]
@@ -205,10 +201,6 @@ class Follows(base.ServerCase):
         self.assertEqual(
             (t["storyIds"], t["storyPos"]),
             (ids, [1, MINE["entryTime"], 50.0, 49.0, 53.0]),
-        )
-        t = self.call("/api/reviews/trades/verdict")[1]["trade"]
-        self.assertEqual(
-            (t["proposal"]["ids"], t["proposal"]["pos"]), (ids, t["storyPos"])
         )
         # a message deleted and the talk going on: the stored ids tell the story's talk from the one now
         self.delete([ids[0]])
@@ -221,31 +213,30 @@ class Follows(base.ServerCase):
         self.ask()
         self.call(
             "/api/reviews/trades/update",
-            {"changes": {"name": "London sweep", "grade": "A", "gradeWhy": "clean"}},
+            {"changes": {"name": "London sweep"}},
         )
         self.call("/api/reviews/trades/story")
         self.lock(True)
         t = self.call("/api/reviews/trades/restart", {"kind": "talk"})[1]["trade"]
         self.assertEqual(
-            (t["dialog"], t["story"], t.get("proposal"), t.get("redo")),
-            ([], [], None, None),
+            (t["dialog"], t["story"], t.get("redo")),
+            ([], [], None),
         )
         self.assertEqual(
-            (t["name"], t["grade"], t["gradeWhy"], t["locked"], t["ready"]),
-            ("London sweep", "A", "clean", True, True),
+            (t["name"], t["locked"], t["ready"]),
+            ("London sweep", True, True),
         )
         self.assertEqual(t["versions"][-1]["why"], "started the talk over")
         t = self.call("/api/reviews/trades/restart", {"kind": "review"})[1]["trade"]
         self.assertEqual(
             (
                 t["name"],
-                t["grade"],
                 t["locked"],
                 t["ready"],
                 t.get("entryChart"),
                 t.get("result"),
             ),
-            ("", None, False, False, None, None),
+            ("", False, False, None, None),
         )
         self.assertEqual((t["entry"], t["stop"], t["target"]), (50.0, 49.0, 53.0))
         self.assertEqual(
@@ -272,7 +263,6 @@ class Follows(base.ServerCase):
                     "lock",
                     "unlock",
                     "story",
-                    "verdict",
                     "talk-over",
                     "clean",
                 ]
@@ -341,14 +331,10 @@ class Follows(base.ServerCase):
                 if st == 200:
                     now = self.trade()
                     self.assertEqual(now["storyIds"], [m["id"] for m in now["dialog"]])
-            elif act == "verdict":
-                st = self.call("/api/reviews/trades/verdict")[0]
             elif act == "talk-over":
                 st = self.call("/api/reviews/trades/restart", {"kind": "talk"})[0]
                 now = self.trade()
-                self.assertEqual(
-                    (now["dialog"], now["story"], now.get("proposal")), ([], [], None)
-                )
+                self.assertEqual((now["dialog"], now["story"]), ([], []))
                 deleted.update(
                     m["text"].split()[0]
                     for m in t["dialog"]

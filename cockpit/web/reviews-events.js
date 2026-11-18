@@ -3,11 +3,11 @@
 // state lives on it, and each part puts on it what the other parts use.
 (function (RV) {
   const {
-    GRADES, TFS_NEW, berlin, api, claude, stopClaude, STOP_KINDS, filter, phrasing, compose, byId, current, rewardOf, filtered, isBacktest,
+    TFS_NEW, berlin, api, claude, stopClaude, STOP_KINDS, filter, phrasing, compose, byId, current, rewardOf, filtered, isBacktest,
     backtestTradeById, loadBacktestTrades, bDay, backtestChart, backtestHandlers, selectBacktestTrade, backtestAction, folded, paintList,
-    paintNameMatches, localOf, stored, store, folds, setFold, goTo, applyList, paintPath, openSettled, FINISH, openTalk, closeTalk, drafts, same,
-    draftLines, paintScript, groundCall, addLine, doneDraft, askDraft, openVersion, askRedo, lastClaude, askStory, filling, afterTalk, nowAt,
-    paintMoments, askVerdict, drawLesson, systemOf, setOutcome, paintDetail, lessonsOfTrade, paintBar, hintBox, hint, fit, fitAll, replace,
+    paintNameMatches, localOf, stored, store, folds, setFold, goTo, applyList, paintPath, FINISH, openTalk, closeTalk,
+    openVersion, askRedo, lastClaude, askStory, filling, afterTalk, nowAt,
+    paintMoments, systemOf, setOutcome, paintDetail, lessonsOfTrade, paintBar, hintBox, hint, fit, fitAll, replace,
     change, changeSoon, goTrade, chartTrade, handlers, select, step, confirmDelete, askDelete, lessonText, hhmm, doAct, send, startOver,
     askPhrase, paintPhrase, saveDialog
   } = RV;
@@ -73,7 +73,7 @@
   });
   const source = () => ({ source: filter.source, backtest: filter.backtest, kind: filter.kind });
   // each list keeps its own filters (the forward test, the backtest, the reviews); a list opens with any result, all trades
-  const FILTER_IDS = ["reviewGrade", "reviewKz", "reviewTf", "reviewSort", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle", "reviewWhen", "reviewFrom", "reviewTo"];
+  const FILTER_IDS = ["reviewKz", "reviewTf", "reviewSort", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle", "reviewWhen", "reviewFrom", "reviewTo"];
   const listFilters = {};
   function swapFilters(from, to) {
     listFilters[from || "reviews"] = Object.fromEntries(FILTER_IDS.map((id) => [id, $(id).value]));
@@ -105,13 +105,13 @@
     if (!(e.target.closest && e.target.closest("[data-review-clear-all]"))) return;
     $("reviewSearch").value = ""; $("reviewWhen").value = ""; $("reviewRange").hidden = true; $("reviewClear").click();
   });
-  $("reviewClear").addEventListener("click", () => { for (const id of ["reviewGrade", "reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"]) $(id).value = ""; $("reviewSort").value = "new"; refilter(); });
+  $("reviewClear").addEventListener("click", () => { for (const id of ["reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"]) $(id).value = ""; $("reviewSort").value = "new"; refilter(); });
   document.addEventListener("click", (e) => { const d = document.querySelector("#reviewsTab .review-more"); if (d && d.open && !d.contains(e.target)) d.open = false; });
   document.addEventListener("keydown", (e) => { const d = document.querySelector("#reviewsTab .review-more"); if (e.key === "Escape" && d && d.open) { d.open = false; d.querySelector("summary").focus(); } });
   // the date menu and its range
   $("reviewWhen").addEventListener("change", () => { $("reviewRange").hidden = $("reviewWhen").value !== "range"; if ($("reviewWhen").value === "range" && !$("reviewFrom").value) { const d = bDay.format(new Date()); $("reviewFrom").value = d; $("reviewTo").value = d; } refilter(); });
   for (const id of ["reviewFrom", "reviewTo"]) $(id).addEventListener("change", refilter);
-  for (const id of ["reviewGrade", "reviewKz", "reviewTf", "reviewSort", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"]) $(id).addEventListener("change", refilter);
+  for (const id of ["reviewKz", "reviewTf", "reviewSort", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"]) $(id).addEventListener("change", refilter);
   $("reviewSearch").addEventListener("input", refilter);
   $("reviewNewBtn").addEventListener("click", openNew);
   $("reviewBinLink").addEventListener("click", () => { filter.source = filter.source === "bin" ? "all" : "bin"; paintList(); const first = filtered(false)[0]; if (first) select(first.id); });
@@ -127,11 +127,9 @@
     else if (k === "k") step(-1);
     else if (k === "/") focus("reviewSearch");
     else if (!t || t.deletedAt) return;
-    else if (k === "1" || k === "2" || k === "3") press(`#reviewDetail [data-grade="${GRADES[+k - 1]}"]`);
     else if (e.key === " " && !(el && el.closest && el.closest("button, a, summary"))) press("#rpPlay");
     else if (k === "e") press("#rpEntry");
     else if (k === "n") focus("reviewName");
-    else if (k === "w") focus("reviewWhy");
     else if (k === "m") openTalk();
     else return;
     e.preventDefault();
@@ -145,9 +143,8 @@
     const t = current();
     if (e.target.id === "reviewAsk" && t) compose[t.id] = e.target.value;
     if (e.target.id === "reviewEditBox" && RV.editing) RV.editing.text = e.target.value;
-    if ((e.target.id === "reviewName" || e.target.id === "reviewWhy") && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " "); // pasted lines: one line of words
-    if (e.target.id === "reviewName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); paintNameMatches(e.target.value); paintScript(t); paintPath(t); }
-    if (e.target.id === "reviewWhy" && t) { t.gradeWhy = e.target.value; changeSoon("why", { gradeWhy: e.target.value.trim() }, 700); }
+    if (e.target.id === "reviewName" && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " "); // pasted lines: one line of words
+    if (e.target.id === "reviewName" && t) { t.name = e.target.value; changeSoon("name", { name: e.target.value.trim() }, 700); paintNameMatches(e.target.value); paintPath(t); }
     if (e.target.id === "reviewNewAt" && RV.picking) RV.picking.at = e.target.value;
     fit(e.target);
   });
@@ -158,24 +155,8 @@
     if (inside || !at || at === document.body) { e.preventDefault(); e.stopPropagation(); closeTalk(); }
   }, true);
   onPanel("keydown", (e) => {
-    if ((e.target.id === "reviewName" || e.target.id === "reviewWhy") && e.key === "Enter") { e.preventDefault(); e.target.blur(); return; } // a name and a why are one line of words: Enter leaves the field
+    if (e.target.id === "reviewName" && e.key === "Enter") { e.preventDefault(); e.target.blur(); return; } // a name is one line of words: Enter leaves the field
     if (e.target.id === "reviewAsk" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
-    // the script: Enter adds the line typed, or saves the one being changed; Escape leaves it as it was
-    if (e.target.dataset.addKind && e.key === "Enter") {
-      e.preventDefault(); const t = current(), text = e.target.value.trim();
-      if (t && text) addLine(t, { kind: e.target.dataset.addKind, text }, e.target.id);
-      return;
-    }
-    if (e.target.id === "reviewRuleEdit" && (e.key === "Enter" || e.key === "Escape")) {
-      e.preventDefault(); const id = e.target.dataset.rule, text = e.target.value.trim(), was = RV.ground.find((g) => g.id === id);
-      RV.ruleEdit = null;
-      if (e.key === "Enter" && text && was && text !== was.text) groundCall("POST", "/api/reviews/ground/update", { id, changes: { text } }); else paintScript(current());
-      return;
-    }
-    if (e.target.id === "reviewTagNew" && e.key === "Enter") {
-      e.preventDefault(); const t = current(), v = e.target.value.trim(); if (!t || !v) return;
-      if (!(t.tags || []).includes(v)) change({ tags: (t.tags || []).concat([v]) });
-    }
   });
   onPanel("click", async (e) => {
     const b = e.target.closest("button"); if (!b || b.disabled) return;
@@ -198,17 +179,9 @@
       catch (err) { RV.naming = null; paintDetail(); hint(err.message); }
       return;
     }
-    if (b.id === "reviewSuggestWhy") {
-      RV.whying = "asking"; paintDetail();
-      try { const got = await claude("why", "/api/reviews/trades/why", { id: t.id }); if (RV.cur === t.id) { RV.whying = got.whys; paintDetail(); } }
-      catch (err) { RV.whying = null; paintDetail(); hint(err.message); }
-      return;
-    }
     if (b.dataset.reply) { const [mid, k] = b.dataset.reply.split(":"), m = (t.dialog || []).find((x) => x.id === mid); if (m && m.replies && m.replies[+k]) send(m.replies[+k]); return; }
     if (b.dataset.act) { const [mid, k] = b.dataset.act.split(":"), m = (t.dialog || []).find((x) => x.id === mid); if (m && m.actions && m.actions[+k]) await doAct(t, m.actions[+k], b); return; }
-    if (b.dataset.groundDel) { const gl = RV.ground.find((x) => x.id === b.dataset.groundDel); if (!(await confirmDelete("Delete this agreed line?", gl ? `"${gl.text}"` : "The line leaves what was agreed.", "Delete line"))) return; try { RV.ground = (await api("DELETE", `/api/reviews/ground?id=${encodeURIComponent(b.dataset.groundDel)}`)).ground; } catch (err) { hint(err.message); } const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; const g = document.querySelector(".review-ground"); if (g) g.open = true; return; }
-    if (b.dataset.dismiss) { if (!(await confirmDelete(b.dataset.dismiss === "names" ? "Dismiss Claude's names?" : "Dismiss Claude's lines of why?", "They are gone. Claude can suggest again.", "Dismiss", "Keep them"))) return; if (b.dataset.dismiss === "names") RV.naming = null; else RV.whying = null; const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; return; }
-    if (b.dataset.useWhy) { RV.whying = null; t.gradeWhy = b.dataset.useWhy; return change({ gradeWhy: b.dataset.useWhy }); }
+    if (b.dataset.dismiss) { if (!(await confirmDelete("Dismiss Claude's names?", "They are gone. Claude can suggest again.", "Dismiss", "Keep them"))) return; RV.naming = null; const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; return; }
     if (b.dataset.useName) {
       RV.naming = null; t.name = b.dataset.useName; const got = await change({ name: b.dataset.useName });
       return got;
@@ -237,20 +210,17 @@
       }).catch((e) => hint("Not removed: " + e.message));
       return;
     }
-    if (b.dataset.grade) return change({ grade: t.grade === b.dataset.grade ? null : b.dataset.grade }); // the chosen grade clicked again clears it
-    if (b.dataset.tag) { const q = b.dataset.tag, has = (t.tags || []).includes(q); return change({ tags: has ? t.tags.filter((x) => x !== q) : (t.tags || []).concat([q]) }); }
     if (b.id === "reviewSend") return send();
     if (b.dataset.fold) return setFold(b.dataset.fold, !folds[b.dataset.fold]);
     if (b.id === "reviewStoryAsk") { if ((t.story || []).length && (!(await confirmDelete("Write what happened again?", "Claude writes it again from the talk and everything the system saw. The lines there now are replaced.", "Write it again", "Cancel")))) return; return askStory(t); }
     if (b.id === "reviewFill") return afterTalk(t);
-    if (b.id === "reviewPropose") { if (t.proposal && (!(await confirmDelete("Ask Claude again?", "Claude proposes the verdict again. Its proposal there now is replaced. Your own answers stay.", "Ask again", "Cancel")))) return; return askVerdict(t); }
     if (b.id === "reviewRedo") { if (!(await confirmDelete("Redo the review with Claude?", "Claude writes a whole new review from the talk, the chart, every indicator and your other trades. About two minutes. Yours stays as it is until you take parts of it.", "Redo with Claude", "Cancel"))) return; return askRedo(t); }
     if (b.id === "reviewRedoDismiss") { if (!(await confirmDelete("Dismiss Claude's new review?", "It is gone for good. Your review stays as it is.", "Dismiss"))) return; try { replace((await api("POST", "/api/reviews/trades/redo/dismiss", { id: t.id })).trade); } catch (err) { hint(err.message); } const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; return; }
     if (b.dataset.redoUse) {
-      const parts = b.dataset.redoUse === "all" ? ["story", "verdict", "script"] : [b.dataset.redoUse];
-      const WORD = { story: "what happened", verdict: "the verdict", script: "the script" };
+      const parts = b.dataset.redoUse === "all" ? ["story"] : [b.dataset.redoUse];
+      const WORD = { story: "what happened" };
       if (!(await confirmDelete("Use Claude's new review?", `It replaces ${parts.map((x) => WORD[x] || x).join(", ")} of your review. Yours is kept in the history first.`, "Use it", "Cancel"))) return;
-      try { const got = (await api("POST", "/api/reviews/trades/redo/use", { id: t.id, parts })).trade; replace(got); RV.ground = (await api("GET", "/api/reviews/ground")).ground; hint("Claude's review is in. The one before is kept in the history."); } catch (err) { hint(err.message); }
+      try { const got = (await api("POST", "/api/reviews/trades/redo/use", { id: t.id, parts })).trade; replace(got); hint("Claude's review is in. The one before is kept in the history."); } catch (err) { hint(err.message); }
       const sc = $("reviewDetail").scrollTop; paintDetail(); paintList(); $("reviewDetail").scrollTop = sc; return;
     }
     if (b.dataset.versionDel) { // a version leaves the history, asked first
@@ -268,8 +238,6 @@
       box.value = `About ${String(x.clock).slice(-5)} ("${x.text}"): `; compose[t.id] = box.value; fit(box); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
       return;
     }
-    if (b.hasAttribute("data-lesson-draw")) { if (drawLesson(t)) { b.disabled = true; b.textContent = "Drawn on the chart"; } else hint("The chart is not ready yet. Try again in a moment."); return; }
-    if (b.id === "reviewGradeUse") { const pr = t.proposal || {}; return change({ grade: pr.grade, gradeWhy: (t.gradeWhy || "").trim() || pr.why || "" }); }
     if (b.id === "reviewTalkOpen" || b.dataset.go === "talk") return openTalk();
     if (b.id === "reviewTalkClose") return closeTalk();
     if (b.id === "reviewTalkRestart") { const t2 = current(); if (t2) return startOver(t2, "talk"); }
@@ -281,22 +249,7 @@
       return;
     }
     if (b.dataset.go) return goTo(b.dataset.go);
-    if (b.id === "reviewToScript") { closeTalk(); return goTo("script"); }
     if (b.dataset.openTrade) return select(b.dataset.openTrade);
-    if (b.dataset.settledAdd) { const x = openSettled(t)[Number(b.dataset.settledAdd)]; if (x) await addLine(t, x); return; }
-    if (b.id === "reviewSettledAll") { for (const x of openSettled(t)) await addLine(current(), x); return; }
-    if (b.id === "reviewSettledHide") return change({ settledHidden: true });
-    // the setup's script
-    if (b.dataset.ruleEdit) { RV.ruleEdit = b.dataset.ruleEdit; return paintScript(t, "reviewRuleEdit"); }
-    if (b.dataset.ruleMust) { const g = RV.ground.find((x) => x.id === b.dataset.ruleMust); if (g) groundCall("POST", "/api/reviews/ground/update", { id: g.id, changes: { must: !g.must } }); return; }
-    if (b.dataset.ruleMove) { const [id, dir] = b.dataset.ruleMove.split(":"); groundCall("POST", "/api/reviews/ground/update", { id, changes: { move: Number(dir) } }); return; }
-    if (b.dataset.ruleDel) { const g = RV.ground.find((x) => x.id === b.dataset.ruleDel); if (!(await confirmDelete("Remove this line from the script?", g ? `"${g.text}"` : "The line leaves the script.", "Remove line"))) return; groundCall("DELETE", `/api/reviews/ground?id=${encodeURIComponent(b.dataset.ruleDel)}`); return; }
-    if (b.id === "reviewDraft") return askDraft(t);
-    if (b.id === "reviewDraftDrop") { if (!(await confirmDelete("Dismiss Claude's draft?", "The lines you did not take are gone. The script stays as it is.", "Dismiss draft"))) return; delete drafts[t.id]; return paintScript(t); }
-    if (b.dataset.draftAdd) { const x = draftLines(drafts[t.id])[Number(b.dataset.draftAdd)]; if (x) await addLine(t, x); return doneDraft(t); }
-    if (b.id === "reviewDraftAll") { for (const x of draftLines(drafts[t.id])) if (!RV.ground.some((g) => same(g.setup, t.name) && same(g.text, x.text))) await addLine(t, x); return doneDraft(t); }
-    if (b.id === "reviewDraftAnswer") { openTalk(); const box = $("reviewAsk"), d = drafts[t.id]; if (box && d && d.ask) { box.value = `You asked: ${d.ask}\n`; compose[t.id] = box.value; fit(box); box.scrollIntoView({ block: "center" }); box.focus(); } return; }
-    if (b.id === "reviewCheck") { hint("Claude is checking this trade against the script. About a minute."); await send("Check this trade against the script, step by step, with the time of each step. Then say which step is weakest on this trade.", true); if (current() === byId(t.id)) hint("Checked: each step says how it held on this trade."); return; }
     if (b.id === "reviewStart") return send("Tell me the story of this trade as you see it on the chart, then ask me what you need to know.");
     if (b.dataset.moment) { // a moment of the story: the replay goes there
       const at = Number(b.dataset.moment);

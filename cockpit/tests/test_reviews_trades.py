@@ -58,17 +58,16 @@ class Trades(base.ServerCase):
         t = body["trade"]
         self.assertEqual(t["source"], "mine")
         tid = t["id"]
-        # submit needs a grade
-        self.assertEqual(self.upd(tid, {"submitted": True})[0], 400)
+        # a grade or quick answers are no field of a review any more
+        self.assertEqual(self.upd(tid, {"grade": "A+"})[0], 400)
+        self.assertEqual(self.upd(tid, {"tags": ["Asia low"]})[0], 400)
         dialog = [{"id": "a", "from": "trader", "text": "clean sweep of the Asia low"}]
         self.assertEqual(
             self.upd(
                 tid,
                 {
                     "name": "Asia sweep",
-                    "grade": "A+",
                     "dialog": dialog,
-                    "tags": ["Asia low"],
                 },
             )[0],
             200,
@@ -78,7 +77,7 @@ class Trades(base.ServerCase):
         self.assertIsNotNone(got["submittedAt"])
         # a change after the submit makes it a draft again
         self.assertFalse(
-            self.upd(tid, {"tags": ["Asia low", "4H with"]})[1]["trade"]["submitted"]
+            self.upd(tid, {"name": "Asia low sweep"})[1]["trade"]["submitted"]
         )
         # the trader moves the position: checked (the stop below a buy)
         self.assertEqual(self.upd(tid, {"stop": 51.0})[0], 400)
@@ -91,11 +90,50 @@ class Trades(base.ServerCase):
         self.api.call("POST", "/api/reviews/trades/restore", {"id": t["id"]})
         mine = [x for x in self.trades() if x["id"] == t["id"]][0]
         self.assertIsNone(mine["deletedAt"])
-        self.assertEqual(mine["name"], "Asia sweep")
+        self.assertEqual(mine["name"], "Asia low sweep")
         # every move is in the log
         whats = [x["what"] for x in self.log()]
         self.assertEqual(whats[-2:], ["deleted", "restored"])
         self.assertIn("created", whats)
+
+    def test_a_trades_file_from_before_with_grades_and_verdicts_still_loads(self):
+        # trades.json from before the grade, the verdict, the script and the Journal link went: the fields stay as data,
+        # nothing refuses the file, and the trade can still be named, submitted and read
+        old = dict(
+            MINE,
+            id="mine|1|old",
+            source="mine",
+            name="London sweep",
+            grade="A+",
+            gradeWhy="took the Asia high",
+            tags=["Clean CHoCH"],
+            verdict={"right": ["Clean CHoCH"]},
+            proposal={"grade": "A", "lesson": {"cause": "stop"}},
+            script=[{"kind": "step", "text": "London takes the Asia high"}],
+            journalId="trade-123",
+            dialog=[],
+            submitted=False,
+            submittedAt=None,
+            drawings=[],
+            entryChart=None,
+            createdAt=1,
+            updatedAt=1,
+            deletedAt=None,
+        )
+        with open(
+            os.path.join(server.shared.REVIEWS_DIR, "trades.json"),
+            "w",
+            encoding="utf-8",
+        ) as f:
+            json.dump([old], f)
+        (t,) = self.trades()
+        self.assertEqual(
+            (t["id"], t["grade"], t["journalId"]), (old["id"], "A+", "trade-123")
+        )
+        status, body = self.upd(old["id"], {"name": "London Asia sweep"})
+        self.assertEqual(status, 200, body)
+        status, body = self.upd(old["id"], {"submitted": True})
+        self.assertEqual((status, body["trade"]["submitted"]), (200, True))
 
     def test_a_trade_can_lose_its_position_and_keep_its_review(self):
         import reviews_store
@@ -109,22 +147,25 @@ class Trades(base.ServerCase):
                 "POST", "/api/reviews/trades/update", {"id": t["id"], "changes": kw}
             )
 
-        upd(grade="A", name="London sweep", tags=["late"])
+        upd(
+            name="London sweep",
+            dialog=[{"id": "a", "from": "trader", "text": "late into the level"}],
+        )
         status, body = upd(positionOff=True)
         self.assertEqual(status, 200, body)
         got = body["trade"]
         self.assertTrue(got["positionOff"])
         # 2026-11-07: the review goes with the position (kept as a version), the name and the trade stay
         self.assertEqual(
-            (got["grade"], got["tags"], got["name"], got["deletedAt"]),
-            (None, [], "London sweep", None),
+            (got["dialog"], got["name"], got["deletedAt"]),
+            ([], "London sweep", None),
         )
         self.assertEqual(
             (got["side"], got["entry"], got["stop"], got["target"]),
             (None, None, None, None),
         )
         self.assertEqual(
-            [(v["n"], v["review"]["grade"]) for v in got["versions"]], [(1, "A")]
+            [(v["n"], len(v["review"]["dialog"])) for v in got["versions"]], [(1, 1)]
         )
         # nothing to wipe: a bare trade removed again keeps no new version
         self.assertEqual(len(upd(positionOff=True)[1]["trade"]["versions"]), 1)
@@ -235,34 +276,11 @@ if "WRITE WHAT HAPPENED" in prompt:
         print("STORY: 09:50 | Price runs over the London high, the worst point")
         print("STORY: 10:30 | Price reaches the target, +1.5R")  # still wrong: the target was hit at 10:38
     sys.exit(0)
-if "PROPOSE THE VERDICT" in prompt:
-    print("RIGHT: Clean CHoCH")
-    print("RIGHT: Sweep to the tick")
-    print("BETTER: Entry before the 0.5")
-    print("GRADE: A | The turn was clean, the entry early")
-    print("GRADE: B | not a grade")
-    print("NAME: Asia High Touch, 5m CHoCH")
-    print("NAME: London Asia sweep")
-    print("NAME: London Asia sweep")
-    print("RIGHT: labels seen" if "LABELS ALREADY IN USE: Stop beyond the swing" in prompt else "RIGHT: no labels")
-    sys.exit(0)
-if "WRITE THE SCRIPT" in prompt:
-    print("Some words Claude should not have written.")
-    print("STEP: must | London takes the Asia high | 09:25 | session level")
-    print("STEP: must | The 5m changes character against the sweep | 09:25 | structure")
-    print("STEP: nice | Price comes back to the 0.5 of the leg | | the trader's fib")
-    print("STEP: maybe | not a step | |")
-    print("VALID: Against the 4H swing, when the 1H has already turned")
-    print("INVALID: The sweep closes above the session high on 5m")
-    print("ASK: Does the entry have to be on 1m?")
-    print("script seen" if "1. [must] Entry at the 0.5 of the 5m leg" in prompt else "no script yet")
-    sys.exit(0)
 print("model " + sys.argv[sys.argv.index("--model") + 1] + " effort " + sys.argv[sys.argv.index("--effort") + 1])
 print("first" if first else "follow-up")
 print("deleted words seen" if "DELETE ME" in prompt else "deleted words gone")
 print("entry read seen" if "nearestBeyondStop" in prompt else "no entry read")
 print("picture seen" if "eyes-" in prompt and "--allowedTools" in args else "no picture")
-print("agreed seen" if "A tap of a session high to the tick counts as a sweep" in prompt else "nothing agreed")
 print("berlin seen" if '"clock":"Berlin time' in prompt else "no clock")
 print("DO: show | the Asia high | 52.9 | 09:25")
 print("DO: goto | 09:25 | the tap")
@@ -279,7 +297,7 @@ print("SETTLED: invalid | Price trades beyond the sweep before the fill")
 print("SETTLED: dance | not a line")
 print("OPEN: the target")
 print("others seen" if "ETH buy" in prompt else "no other trade")
-print("DONE: I have what the script needs." if "that is all" in prompt else "not done")
+print("DONE: I have what I need." if "that is all" in prompt else "not done")
 """
 
 
@@ -329,44 +347,24 @@ class Conversation(base.ServerCase):
         self.assertIn("model claude-opus-5-5 effort high", reply)
         self.assertIn("first", reply)
         self.assertIn("entry read seen", reply)
-        self.assertEqual(d[1]["quick"], ["stop inside liquidity", "1H against"])
+        self.assertNotIn("quick", d[1])
         # what Claude can do is taken out of its words and kept as things the trader can click: a level or a moment to
-        # show, a position to try, a why, something to remember, a rule of the setup; an unknown one is dropped
+        # show, a position to try; a why, something to remember, a rule of a setup or an unknown one is dropped
         self.assertNotIn("DO:", reply)
         self.assertNotIn("CHECK:", reply)
         self.assertNotIn("Quick answers:", reply)
         acts = d[1]["actions"]
-        self.assertEqual(
-            [a["do"] for a in acts], ["show", "goto", "try", "why", "remember", "rule"]
-        )
+        self.assertEqual([a["do"] for a in acts], ["show", "goto", "try"])
         self.assertEqual((acts[0]["label"], acts[0]["price"]), ("the Asia high", 52.9))
         self.assertIsInstance(acts[0]["time"], int)
         self.assertEqual(
             (acts[2]["stop"], acts[2]["target"], acts[2]["label"]),
             (48.5, 54.0, "stop under the low"),
         )
-        self.assertEqual(
-            d[1]["checks"],
-            [
-                {"ok": "yes", "rule": "Entry at the 0.5 of the 5m leg"},
-                {"ok": "no", "rule": "Stop beyond the sweep"},
-            ],
-        )
-        self.assertIn("nothing agreed", reply)
-        # Claude's running list of what is settled, what is still open, and whether it is done: kept with the answer
-        self.assertEqual(
-            d[1]["settled"],
-            [
-                {
-                    "kind": "must",
-                    "text": "London takes the Asia high, a touch is enough",
-                },
-                {
-                    "kind": "invalid",
-                    "text": "Price trades beyond the sweep before the fill",
-                },
-            ],
-        )
+        # lines the prompts asked for before (checks, settled lines) are dropped, never shown or kept
+        self.assertNotIn("checks", d[1])
+        self.assertNotIn("settled", d[1])
+        # what is still open and whether Claude is done: kept with the answer
         self.assertEqual(d[1]["open"], ["the target"])
         self.assertNotIn("done", d[1])
         self.assertNotIn("SETTLED:", reply)
@@ -379,31 +377,6 @@ class Conversation(base.ServerCase):
             "/api/reviews/trades/update",
             {"id": self.trade["id"], "changes": {"dialog": d}},
         )
-        # what the two agreed is kept and given to Claude with every trade from then on; a rule belongs to the setup's name
-        self.assertEqual(self.api.call("GET", "/api/reviews/ground")[1]["ground"], [])
-        g = self.api.call(
-            "POST",
-            "/api/reviews/ground",
-            {
-                "text": "A tap of a session high to the tick counts as a sweep",
-                "trade": self.trade["id"],
-            },
-        )[1]["ground"]
-        self.assertEqual((len(g), g[0]["setup"]), (1, ""))
-        self.assertEqual(
-            self.api.call(
-                "POST",
-                "/api/reviews/ground",
-                {
-                    "text": "Entry at the 0.5 of the 5m leg",
-                    "setup": "London Asia sweep",
-                },
-            )[1]["ground"][1]["setup"],
-            "London Asia sweep",
-        )
-        self.assertEqual(
-            self.api.call("POST", "/api/reviews/ground", {"text": " "})[0], 400
-        )
         # the picture of the chart as the trader sees it goes with the message (a PNG), and Claude is told to look at it
         png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         reply = self.ask(message="and the 1H?", picture=png)[1]["trade"]["dialog"][-1][
@@ -411,236 +384,10 @@ class Conversation(base.ServerCase):
         ]
         self.assertIn("follow-up", reply)
         self.assertIn("deleted words gone", reply)
-        self.assertIn("agreed seen", reply)
         self.assertIn("picture seen", reply)
         self.assertEqual(
             self.ask(message="x", picture="data:text/html;base64,AAAA")[0], 400
         )  # only a picture
-        gid = g[0]["id"]
-        left = self.api.call("DELETE", "/api/reviews/ground?id=" + gid)[1]["ground"]
-        self.assertEqual([x["text"] for x in left], ["Entry at the 0.5 of the 5m leg"])
-
-    def test_a_setup_has_a_script_steps_in_order_must_or_nice_and_when_it_still_counts(
-        self,
-    ):
-        # what the trader says about a setup becomes its script: steps in order, each a must or a nice to have, the
-        # cases where it still counts and the ones where it does not
-        def add(**kw):
-            return self.api.call(
-                "POST",
-                "/api/reviews/ground",
-                dict({"setup": "London Asia sweep"}, **kw),
-            )
-
-        add(text="London takes the Asia high", on="session level")
-        add(text="The 5m changes character", must=False)
-        add(text="Against the 4H swing when the 1H has turned", kind="valid")
-        status, body = add(text="The sweep closes above the high", kind="invalid")
-        self.assertEqual(status, 200, body)
-        g = body["ground"]
-        self.assertEqual(
-            [(x["kind"], x["must"]) for x in g],
-            [("step", True), ("step", False), ("valid", True), ("invalid", True)],
-        )
-        self.assertEqual(g[0]["on"], "session level")
-        self.assertEqual(add(text="x", kind="dance")[0], 400)
-        self.assertEqual(
-            self.api.call(
-                "POST", "/api/reviews/ground", {"text": "no setup", "kind": "valid"}
-            )[0],
-            400,
-        )  # belongs to a setup
-
-        # changed in place: the words, must or nice, and its place among the steps
-        def upd(gid, **kw):
-            return self.api.call(
-                "POST", "/api/reviews/ground/update", {"id": gid, "changes": kw}
-            )
-
-        g = upd(
-            g[1]["id"], text="The 5m changes character against the sweep", must=True
-        )[1]["ground"]
-        self.assertEqual(
-            (g[1]["text"], g[1]["must"]),
-            ("The 5m changes character against the sweep", True),
-        )
-        g = upd(g[1]["id"], move=-1)[1]["ground"]
-        self.assertEqual(
-            [x["text"] for x in g][:2],
-            [
-                "The 5m changes character against the sweep",
-                "London takes the Asia high",
-            ],
-        )
-        self.assertEqual(
-            [x["text"] for x in upd(g[0]["id"], move=-1)[1]["ground"]][0],
-            "The 5m changes character against the sweep",
-        )  # already first
-        self.assertEqual(upd("nope", text="x")[0], 400)
-        self.assertEqual(upd(g[0]["id"], text=" ")[0], 400)
-        # a sentence kept before the script existed is a step that must hold
-        import reviews_ground
-
-        old = reviews_ground.ground(server.shared.REVIEWS_DIR) + [
-            {
-                "id": "g-old",
-                "text": "An old rule",
-                "setup": "London Asia sweep",
-                "trade": None,
-                "at": 1,
-            }
-        ]
-        reviews_ground._ground_write(server.shared.REVIEWS_DIR, old)
-        got = self.api.call("GET", "/api/reviews/ground")[1]["ground"][-1]
-        self.assertEqual((got["kind"], got["must"]), ("step", True))
-
-    def test_a_setup_renamed_keeps_its_script(self):
-        def name(n):
-            return self.api.call(
-                "POST",
-                "/api/reviews/trades/update",
-                {"id": self.trade["id"], "changes": {"name": n}},
-            )
-
-        def setups():
-            return sorted(
-                {
-                    g["setup"]
-                    for g in self.api.call("GET", "/api/reviews/ground")[1]["ground"]
-                }
-            )
-
-        name("London Asia sweep")
-        self.api.call(
-            "POST",
-            "/api/reviews/ground",
-            {"text": "London takes the Asia high", "setup": "London Asia sweep"},
-        )
-        self.api.call("POST", "/api/reviews/ground", {"text": "Holds for every trade"})
-        name("London Asia sweep, 5m turn")
-        self.assertEqual(
-            setups(), ["", "London Asia sweep, 5m turn"]
-        )  # the script went along, the general sentence stayed
-        # a name that has a script already keeps its own: the two are not mixed
-        self.api.call(
-            "POST",
-            "/api/reviews/ground",
-            {"text": "Another setup's step", "setup": "NY reversal"},
-        )
-        name("NY reversal")
-        self.assertEqual(setups(), ["", "London Asia sweep, 5m turn", "NY reversal"])
-        # another trade still carries the name: the script stays with it
-        other = self.api.call(
-            "POST",
-            "/api/reviews/trades",
-            dict(MINE, entryTime=MINE["entryTime"] + 3600000),
-        )[1]["trade"]
-        self.api.call(
-            "POST",
-            "/api/reviews/trades/update",
-            {"id": other["id"], "changes": {"name": "NY reversal"}},
-        )
-        name("Something new")
-        self.assertEqual(setups(), ["", "London Asia sweep, 5m turn", "NY reversal"])
-
-    def test_claude_drafts_the_script_of_a_named_setup_and_saves_nothing(self):
-        self.assertEqual(
-            self.api.call(
-                "POST", "/api/reviews/trades/script", {"id": self.trade["id"]}
-            )[0],
-            400,
-        )  # name it first
-        self.api.call(
-            "POST",
-            "/api/reviews/trades/update",
-            {"id": self.trade["id"], "changes": {"name": "London Asia sweep"}},
-        )
-        self.api.call(
-            "POST",
-            "/api/reviews/ground",
-            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
-        )
-        status, body = self.api.call(
-            "POST", "/api/reviews/trades/script", {"id": self.trade["id"]}
-        )
-        self.assertEqual(status, 200, body)
-        d = body["draft"]
-        self.assertEqual(
-            [(x["text"], x["must"], x["on"]) for x in d["steps"]],
-            [
-                ("London takes the Asia high", True, "session level"),
-                ("The 5m changes character against the sweep", True, "structure"),
-                ("Price comes back to the 0.5 of the leg", False, "the trader's fib"),
-            ],
-        )
-        self.assertIsInstance(d["steps"][0]["time"], int)
-        self.assertIsNone(d["steps"][2]["time"])
-        self.assertEqual(
-            d["valid"], ["Against the 4H swing, when the 1H has already turned"]
-        )
-        self.assertEqual(
-            d["invalid"], ["The sweep closes above the session high on 5m"]
-        )
-        self.assertEqual(d["ask"], "Does the entry have to be on 1m?")
-        self.assertEqual(
-            len(self.api.call("GET", "/api/reviews/ground")[1]["ground"]), 1
-        )  # nothing saved: the trader accepts each line
-
-    def test_the_script_goes_to_claude_in_its_order_and_claude_writes_into_it(self):
-        import reviews_claude
-        import reviews_replies
-
-        ground = [
-            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
-            {
-                "text": "A 1H FVG behind the entry",
-                "setup": "London Asia sweep",
-                "kind": "step",
-                "must": False,
-            },
-            {
-                "text": "Against the 4H when the 1H has turned",
-                "setup": "London Asia sweep",
-                "kind": "valid",
-            },
-            {
-                "text": "The sweep closes beyond the level",
-                "setup": "London Asia sweep",
-                "kind": "invalid",
-            },
-        ]
-        trade = dict(
-            MINE,
-            id="mine|1|1",
-            source="mine",
-            name="London Asia sweep",
-            dialog=[],
-            entryChart=None,
-            drawings=[],
-        )
-        p = reviews_claude.prompt(trade, None, False, None, ground=ground)
-        self.assertIn("1. [must] Entry at the 0.5 of the 5m leg", p)
-        self.assertIn("2. [nice to have] A 1H FVG behind the entry", p)
-        self.assertIn("STILL COUNTS WHEN\n- Against the 4H when the 1H has turned", p)
-        self.assertIn("DOES NOT COUNT WHEN\n- The sweep closes beyond the level", p)
-        at = 1791099300000
-        got = reviews_replies.parse_reply(
-            "Words.\nDO: rule | A must step\nDO: nice | A nice step\nDO: valid | Still counts\nDO: invalid | Does not count\n"
-            "CHECK: yes | Entry at the 0.5 of the 5m leg | 09:25\nCHECK: no | Another | \n",
-            at,
-        )
-        self.assertEqual(
-            [a["do"] for a in got["actions"]], ["rule", "nice", "valid", "invalid"]
-        )
-        self.assertEqual(
-            got["checks"][0],
-            {
-                "ok": "yes",
-                "rule": "Entry at the 0.5 of the 5m leg",
-                "time": at - 10 * 60000,
-            },
-        )
-        self.assertEqual(got["checks"][1], {"ok": "no", "rule": "Another"})
 
     def test_claude_says_when_it_is_done_and_sees_the_other_trades(self):
         other = self.api.call(
@@ -651,10 +398,10 @@ class Conversation(base.ServerCase):
         self.api.call(
             "POST",
             "/api/reviews/trades/update",
-            {"id": other["id"], "changes": {"name": "London Asia sweep", "grade": "A"}},
+            {"id": other["id"], "changes": {"name": "London Asia sweep"}},
         )
         d = self.ask(message="that is all")[1]["trade"]["dialog"]
-        self.assertEqual(d[1]["done"], "I have what the script needs.")
+        self.assertEqual(d[1]["done"], "I have what I need.")
         self.assertIn("others seen", d[1]["text"])
         self.assertNotIn("DONE:", d[1]["text"])
         # a trade in the bin teaches nothing
@@ -663,43 +410,6 @@ class Conversation(base.ServerCase):
             "no other trade",
             self.ask(message="and now")[1]["trade"]["dialog"][-1]["text"],
         )
-
-    def test_claude_proposes_the_verdict_and_it_is_kept_with_the_trade(self):
-        # the quick answers and the grade are Claude's proposal from the whole review and the other trades; the trader picks
-        other = self.api.call(
-            "POST",
-            "/api/reviews/trades",
-            dict(MINE, coin="ETH", entryTime=MINE["entryTime"] + 86400000),
-        )[1]["trade"]
-        self.api.call(
-            "POST",
-            "/api/reviews/trades/update",
-            {"id": other["id"], "changes": {"tags": ["Stop beyond the swing"]}},
-        )
-        status, body = self.api.call(
-            "POST", "/api/reviews/trades/verdict", {"id": self.trade["id"]}
-        )
-        self.assertEqual(status, 200, body)
-        pr = body["trade"]["proposal"]
-        self.assertEqual(
-            pr["right"], ["Clean CHoCH", "Sweep to the tick", "labels seen"]
-        )  # the labels of the other trades went along
-        self.assertEqual(pr["better"], ["Entry before the 0.5"])
-        self.assertEqual(
-            (pr["grade"], pr["why"]), ("A", "The turn was clean, the entry early")
-        )
-        # the names for the setup come with the verdict, once each, kept for the trader to pick
-        self.assertEqual(
-            pr["names"], ["Asia High Touch, 5m CHoCH", "London Asia sweep"]
-        )
-        kept = [
-            t
-            for t in self.api.call("GET", "/api/reviews/trades")[1]["trades"]
-            if t["id"] == self.trade["id"]
-        ][0]
-        self.assertEqual(kept["proposal"]["right"], pr["right"])
-        self.assertEqual(kept["tags"], [])  # nothing is chosen for the trader
-        self.assertIsNone(kept["grade"])
 
     def test_claude_writes_what_happened_and_it_is_kept_with_the_trade(self):
         # what happened is told by Claude from the facts and the candles, each line at its moment; kept with the trade
@@ -1041,16 +751,13 @@ class Story(unittest.TestCase):
             "tf": "1m",
             "source": "mine",
             "dialog": [],
-            "grade": "A+",
             **trade,
         }
         for text in (
-            reviews_claude.suggest_prompt(t, "why", st, []),
-            reviews_claude.suggest_prompt(t, "names", st, []),
+            reviews_claude.suggest_prompt(t, st, []),
             reviews_claude.prompt(t, None, True, st),
         ):
             self.assertIn('"atTheLevels"', text)
-        self.assertIn("why it is A+", reviews_claude.suggest_prompt(t, "why", st, []))
 
     def test_the_facts_in_plain_lines_and_what_the_trader_sees_differently(self):
         # 2026-10-05: "helping me and the system understand each other": the system says what it understood, the trader marks
@@ -1272,7 +979,7 @@ class Voice(unittest.TestCase):
     """2026-10-05, the trader on Claude's review of the SOL sell: "the way it talks about price with numbers, this is all non
     human review friendly ... less text, more tools, drawing, faster call to action"."""
 
-    def test_the_prompt_gives_claude_the_surroundings_what_was_agreed_the_picture_and_how_to_talk(
+    def test_the_prompt_gives_claude_the_surroundings_the_picture_and_how_to_talk(
         self,
     ):
         import reviews_claude
@@ -1288,21 +995,12 @@ class Voice(unittest.TestCase):
             "stop": 121.266,
             "target": 120.864,
             "name": "London Asia sweep",
-            "grade": "A+",
             "dialog": [{"from": "trader", "text": "london swept asia high at 9:25"}],
         }
         around = {
             "clock": "Berlin time (UTC+2 on this day)",
             "sessions": [{"name": "Asia", "high": 121.27, "highAt": "05:40"}],
         }
-        ground = [
-            {
-                "text": "A tap of a session high to the tick counts as a sweep",
-                "setup": "",
-            },
-            {"text": "Entry at the 0.5 of the 5m leg", "setup": "London Asia sweep"},
-            {"text": "Only in New York", "setup": "Another setup"},
-        ]
         p = reviews_claude.prompt(
             trade,
             None,
@@ -1310,24 +1008,19 @@ class Voice(unittest.TestCase):
             None,
             around=around,
             picture="eyes-mine_1.png",
-            ground=ground,
         )
         self.assertIn("THIS IS THE FIRST ANSWER", p)
         self.assertIn('"highAt":"05:40"', p)
         self.assertIn("eyes-mine_1.png", p)
-        self.assertIn("- A tap of a session high to the tick counts as a sweep", p)
-        self.assertIn("THE RULES OF THIS SETUP (London Asia sweep)", p)
-        self.assertIn(
-            "1. [must] Entry at the 0.5 of the 5m leg", p
-        )  # the setup's script, its steps numbered
-        self.assertNotIn("Only in New York", p)  # another setup's rule
+        self.assertNotIn("THE RULES OF THIS SETUP", p)  # no script of a setup
+        self.assertNotIn("WHAT YOU AGREED", p)
         self.assertIn("At most 70 words", p)
         self.assertIn("Berlin clock times", p)
-        self.assertIn("CHECK: yes | <the rule>", p)
+        self.assertNotIn("CHECK:", p)
         later = reviews_claude.prompt(trade, None, False, None, around=around)
         self.assertNotIn("THIS IS THE FIRST ANSWER", later)
         self.assertIn("(no picture this time)", later)
-        self.assertIn("(nothing yet)", later)
+        self.assertIn("(none yet)", later)
         # the line of moments the page shows goes along, so both speak of the same moments
         line = [
             {
@@ -1354,14 +1047,14 @@ class Voice(unittest.TestCase):
             at,
         )
         self.assertEqual(got["text"], "Yes, London tapped the Asia high and turned.")
-        self.assertEqual(got["quick"], ["clean tap", "tight stop"])
+        self.assertNotIn("quick", got)
         self.assertEqual(
             got["replies"], ["A tag is enough", "It needs a wick through"]
         )  # answers to its question, one click each
         self.assertEqual(
             [a["do"] for a in got["actions"]],
-            ["show", "goto", "remember", "try", "name"],
-        )  # a show with nothing to show is dropped
+            ["show", "goto", "try", "name"],
+        )  # a show with nothing to show is dropped, and so is a remember
         self.assertEqual(
             got["actions"][0],
             {
@@ -1376,7 +1069,7 @@ class Voice(unittest.TestCase):
             {"do": "goto", "label": "the tap", "time": at - 10 * 60000},
         )
         self.assertEqual(
-            got["actions"][3],
+            got["actions"][2],
             {
                 "do": "try",
                 "label": "stop above the Asia high",
@@ -1384,18 +1077,13 @@ class Voice(unittest.TestCase):
                 "target": None,
             },
         )
-        self.assertEqual(
-            got["checks"], [{"ok": "unsure", "rule": "Stop beyond the sweep"}]
-        )
+        self.assertNotIn("checks", got)
         self.assertEqual(
             reviews_replies.parse_reply("Just words.", at),
             {
                 "text": "Just words.",
-                "quick": [],
                 "replies": [],
                 "actions": [],
-                "checks": [],
-                "settled": [],
                 "open": [],
                 "done": "",
                 "system": [],
@@ -1454,9 +1142,6 @@ class Memory(unittest.TestCase):
             id="mine|1|1",
             source="mine",
             name="London Asia sweep",
-            grade="A",
-            gradeWhy="Swept and turned",
-            tags=["Clean CHoCH"],
             dialog=talk,
             entryChart=None,
             drawings=[],
@@ -1472,10 +1157,6 @@ class Memory(unittest.TestCase):
                     "text": "Price touched the Asia high to the tick and turned down",
                 }
             ],
-            "ground": [
-                {"text": "A touch counts as a sweep", "setup": ""},
-                {"text": "Entry at the 0.5 of the leg", "setup": "London Asia sweep"},
-            ],
             "others": [
                 dict(
                     MINE,
@@ -1484,9 +1165,6 @@ class Memory(unittest.TestCase):
                     coin="ETH",
                     side=1,
                     name="London Asia sweep",
-                    grade="A+",
-                    gradeWhy="Took the Asia low and turned",
-                    tags=["Clean CHoCH"],
                     result={"exit": "stop", "R": -1.0},
                     dialog=[
                         {
@@ -1507,9 +1185,6 @@ class Memory(unittest.TestCase):
                     coin="BTC",
                     side=-1,
                     name="NY reversal",
-                    grade="Skip",
-                    gradeWhy="",
-                    tags=[],
                     dialog=[],
                 ),
                 dict(
@@ -1519,9 +1194,6 @@ class Memory(unittest.TestCase):
                     coin="XRP",
                     side=1,
                     name="",
-                    grade=None,
-                    gradeWhy="",
-                    tags=[],
                     dialog=[],
                 ),  # not reviewed: says nothing
             ],
@@ -1532,20 +1204,16 @@ class Memory(unittest.TestCase):
             "09:25  Price touched the Asia high to the tick and turned down", p
         )  # what happened
         self.assertIn('"highAt":"05:40"', p)  # around the trade
-        self.assertIn("1. [must] Entry at the 0.5 of the leg", p)  # the script
-        self.assertIn("- A touch counts as a sweep", p)  # what the two agreed
         self.assertIn(
             "TRADER: London swept the Asia high, then a 5m CHoCH.", p
         )  # the whole conversation, from its first word
         self.assertIn("TRADER: Yes for point 19", p)
-        self.assertIn(
-            "- [must] The fib 0 is the low of the change of character candle", p
-        )  # what is settled
         self.assertIn("ETH buy", p)  # the other trades
-        # no list of checks against rules, and no rule of Claude's own: the facts and the trader's words only
-        self.assertNotIn("CHECKLIST", p.upper())
+        # no list of checks against rules, no script, no grade: the facts and the trader's words only
+        for word in ("CHECKLIST", "SCRIPT", "GRADE", "SETTLED"):
+            self.assertNotIn(word, p.upper())
 
-    def test_the_conversation_is_read_whole_with_what_is_settled_and_what_was_asked(
+    def test_the_conversation_is_read_whole_with_what_is_open_and_what_was_asked(
         self,
     ):
         p = self.C.prompt(self.trade, None, False, None, **self.ctx)
@@ -1554,7 +1222,6 @@ class Memory(unittest.TestCase):
             "Q: Which low sets the 0 of the leg: the change of character candle, or the lowest low?\n  A: The low of the change of character candle",
             p,
         )
-        self.assertIn("- [still counts when] Against the higher timeframes", p)
         self.assertIn("STILL OPEN, AS YOU SAID LAST: the target", p)
         # what Claude offered to draw is in the conversation it reads back: a drawing the trader moved shows as a correction
         drew = dict(
@@ -1583,19 +1250,16 @@ class Memory(unittest.TestCase):
             self.C.prompt(drew, None, False, None, **self.ctx),
         )
         for word in (
-            "SETTLED: must |",
             "OPEN:",
             "DONE:",
             "Never ask again",
             "DO: box |",
             "DO: leg |",
             "tells you to finish the talk",
-            "begins with",
         ):
             self.assertIn(word, p)
-        self.assertNotIn(
-            "DO: rule |", p
-        )  # a script line is offered once, in the settled list, not with every answer
+        for word in ("DO: rule |", "DO: why |", "DO: remember |", "CHECK:"):
+            self.assertNotIn(word, p)
 
     def test_the_talk_starts_from_the_facts_and_what_happened_is_told_along_the_talk(
         self,
@@ -1605,28 +1269,17 @@ class Memory(unittest.TestCase):
         # follows the talk
         p = self.C.prompt(self.trade, None, True, None, **self.ctx)
         self.assertIn("The trader's first message is their why", p)
-        self.assertIn("You bring no rule\nof your own", p)
+        self.assertIn("You bring no rule of your own", p)
         self.assertIn("only the trader can answer", p)
         s = self.C.story_prompt(
             self.trade, "09:25 121.0 121.27 121.0 121.1 500", story_=None, **self.ctx
         )
         self.assertIn("THE TALK IS THE TRADER'S OWN ACCOUNT", s)
-        v = self.C.verdict_prompt(self.trade, [], story_=None, **self.ctx)
-        self.assertIn("NAME:", v)
-        self.assertIn(
-            "WHAT HAPPENED, AS YOU TOLD IT", v
-        )  # the verdict reads the story it follows
 
     def test_every_claude_button_has_the_same_picture(self):
         self.has_the_picture(
-            self.C.suggest_prompt(
-                self.trade, "names", None, ["London Asia sweep"], **self.ctx
-            )
+            self.C.suggest_prompt(self.trade, None, ["London Asia sweep"], **self.ctx)
         )
-        self.has_the_picture(
-            self.C.suggest_prompt(self.trade, "why", None, [], **self.ctx)
-        )
-        self.has_the_picture(self.C.script_prompt(self.trade, story_=None, **self.ctx))
         told = dict(
             self.trade,
             story=[{"t": 1, "clock": "09:25", "text": "London ran the Asia high"}],
@@ -1642,9 +1295,6 @@ class Memory(unittest.TestCase):
             "09:25  London ran the Asia high",
             self.C.prompt(told, None, False, None, **self.ctx),
         )  # the talk knows the story the trader reads
-        self.has_the_picture(
-            self.C.verdict_prompt(self.trade, ["Clean CHoCH"], story_=None, **self.ctx)
-        )
         p = self.C.phrase_prompt(
             self.trade, "london swept asia hi then choch", **self.ctx
         )
@@ -1658,10 +1308,9 @@ class Memory(unittest.TestCase):
         self.assertTrue(
             rows[0].startswith("- ETH buy 5m, "), rows[0]
         )  # the same setup's name first
-        self.assertIn('"London Asia sweep", graded A+, stop hit -1.0R', rows[0])
-        self.assertIn("Why: Took the Asia low and turned", rows[0])
-        self.assertIn("Settled there: Entry on the 1m", rows[0])
-        self.assertIn("Broken there: Entry at the 0.5 of the leg", rows[0])
+        self.assertIn('"London Asia sweep", stop hit -1.0R', rows[0])
+        self.assertNotIn("Settled there", rows[0])
+        self.assertNotIn("Broken there", rows[0])
         self.assertTrue(rows[1].startswith("- BTC sell 5m, "), rows[1])
         self.assertEqual(
             self.C.others_text(self.trade, []), "(no other reviewed trade yet)"
@@ -1758,9 +1407,7 @@ class Memory(unittest.TestCase):
             at,
         )
         self.assertEqual(got["text"], "Agreed.")
-        self.assertEqual(
-            [x["kind"] for x in got["settled"]], ["must", "nice", "valid", "invalid"]
-        )
+        self.assertNotIn("settled", got)  # settled lines of before are dropped
         self.assertEqual(got["open"], ["the target"])
         self.assertEqual(got["done"], "")
         self.assertEqual(
@@ -1787,10 +1434,10 @@ class Memory(unittest.TestCase):
         )
         self.assertEqual(len(got["actions"]), 2)
         self.assertEqual(
-            reviews_replies.parse_reply(
-                "All there.\nDONE: I have what the script needs.", at
-            )["done"],
-            "I have what the script needs.",
+            reviews_replies.parse_reply("All there.\nDONE: I have what I need.", at)[
+                "done"
+            ],
+            "I have what I need.",
         )
 
 
@@ -1948,25 +1595,14 @@ class Redo(base.ServerCase):
                 "You sold the 0.5 of the leg",
             ],
         )
-        self.assertEqual(
-            (r["verdict"]["grade"], r["verdict"]["names"]),
-            ("A+", ["London Asia sweep"]),
-        )
-        self.assertEqual(
-            [x["text"] for x in r["script"]["steps"]],
-            [
-                "London touches the Asia high to the tick",
-                "The 5m changes character down within six candles",
-            ],
-        )
-        self.assertEqual(r["script"]["invalid"], ["The 5m closes above the Asia high"])
+        self.assertEqual(set(r), {"at", "story", "system"})  # no verdict, no script
         self.assertEqual(
             [x["text"] for x in r["system"]],
             ["The line missed the touch: it reads only wicks beyond the level"],
         )  # a line with no real time is dropped
         t = body["trade"]
         self.assertEqual(
-            (t["grade"], t["name"], t.get("story") or []), (None, "", [])
+            (t["name"], t.get("story") or []), ("", [])
         )  # nothing of the trader's is touched
         with open(
             os.path.join(server.shared.REVIEWS_DIR, "system-notes.json"),
@@ -1984,54 +1620,19 @@ class Redo(base.ServerCase):
             ],
         )
 
-    def test_the_proposal_is_used_whole_or_in_parts_and_the_review_before_it_is_kept(
-        self,
-    ):
-        self.call(
-            "/api/reviews/trades/update",
-            {"changes": {"name": "", "grade": "A", "gradeWhy": "mine"}},
-        )
+    def test_the_proposal_is_used_and_the_review_before_it_is_kept(self):
         self.call("/api/reviews/trades/redo", {})
-        # the verdict only: the trader's story and script stay as they are
-        t = self.call("/api/reviews/trades/redo/use", {"parts": ["verdict"]})[1][
-            "trade"
-        ]
         self.assertEqual(
-            (t["grade"], t["gradeWhy"], t["name"]),
-            ("A+", "The touch and the turn as the script says", "London Asia sweep"),
-        )
-        self.assertEqual(t["tags"], ["Sweep to the tick", "Entry before the 0.5"])
-        self.assertEqual(t.get("story") or [], [])
-        self.assertEqual(
-            t["redo"]["used"], ["verdict"]
-        )  # the rest stays to be used later
-        # the script next, from the same proposal: no second version for it
-        t = self.call("/api/reviews/trades/redo/use", {"parts": ["script"]})[1]["trade"]
-        self.assertEqual(len(t["versions"]), 1)
-        self.assertEqual(t["redo"]["used"], ["script", "verdict"])
-        self.assertEqual(
-            [
-                (v["n"], v["why"], v["review"]["grade"], v["review"]["gradeWhy"])
-                for v in t["versions"]
-            ],
-            [(1, "before Claude's new review was used", "A", "mine")],
-        )
-        # again, whole: what happened and the script lines of the setup too
-        self.call("/api/reviews/trades/redo", {})
-        t = self.call(
-            "/api/reviews/trades/redo/use", {"parts": ["story", "verdict", "script"]}
-        )[1]["trade"]
+            self.call("/api/reviews/trades/redo/use", {"parts": ["verdict"]})[0], 400
+        )  # only what happened can be used
+        t = self.call("/api/reviews/trades/redo/use", {"parts": ["story"]})[1]["trade"]
         self.assertEqual(len(t["story"]), 2)
         self.assertEqual(t["storyTalk"], len(t["dialog"]))
-        ground = self.api.call("GET", "/api/reviews/ground")[1]["ground"]
-        mine = [
-            (g["kind"], g["text"], g["must"])
-            for g in ground
-            if g["setup"] == "London Asia sweep"
-        ]
-        self.assertIn(("step", "London touches the Asia high to the tick", True), mine)
-        self.assertIn(("invalid", "The 5m closes above the Asia high", True), mine)
-        self.assertEqual(len(t["versions"]), 2)
+        self.assertEqual(
+            [(v["n"], v["why"]) for v in t["versions"]],
+            [(1, "before Claude's new review was used")],
+        )
+        self.assertIsNone(t["redo"])  # used whole
         self.assertEqual(
             self.call("/api/reviews/trades/redo/use", {"parts": ["story"]})[0], 400
         )  # no proposal left
@@ -2044,8 +1645,6 @@ class Redo(base.ServerCase):
             {
                 "changes": {
                     "name": "London Asia sweep",
-                    "grade": "A+",
-                    "gradeWhy": "clean",
                 }
             },
         )
@@ -2065,13 +1664,10 @@ class Redo(base.ServerCase):
             (
                 t["dialog"],
                 t.get("story") or [],
-                t["grade"],
-                t["gradeWhy"],
                 t["name"],
-                t["tags"],
                 t["submitted"],
             ),
-            ([], [], None, "", "", [], False),
+            ([], [], "", False),
         )
         self.assertEqual(
             (
@@ -2177,7 +1773,7 @@ class LockPurgeNames(base.ServerCase):
             self.api.call(
                 "POST",
                 "/api/reviews/trades/update",
-                {"id": self.mine["id"], "changes": {"gradeWhy": "clean"}},
+                {"id": self.mine["id"], "changes": {"name": "clean"}},
             )[0],
             200,
         )
@@ -2235,23 +1831,12 @@ class LockPurgeNames(base.ServerCase):
         self.assertEqual(
             got["names"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
         )
-        # the why of the grade, the same way; only once the trade is graded
+        # the why of a grade is gone with the grade
         self.assertEqual(
             self.api.call("POST", "/api/reviews/trades/why", {"id": self.mine["id"]})[
                 0
             ],
-            400,
-        )
-        self.api.call(
-            "POST",
-            "/api/reviews/trades/update",
-            {"id": self.mine["id"], "changes": {"grade": "A"}},
-        )
-        got = self.api.call("POST", "/api/reviews/trades/why", {"id": self.mine["id"]})[
-            1
-        ]
-        self.assertEqual(
-            got["whys"], ["London Asia sweep", "NY AM retrace", "121.27 swept"]
+            404,
         )
 
 
@@ -2260,7 +1845,7 @@ prompt = sys.stdin.read()
 print("candles seen" if "THE CANDLES (Berlin time" in prompt else "no candles section")
 print("notes seen" if "KNOWN SYSTEM NOTES" in prompt and "reads only wicks" in prompt else "no known notes")
 print("record seen" if "THE SETUP'S RECORD" in prompt else "no record")
-print("nine seen" if "THE SCRIPT IS THE GOAL" in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
+print("nine seen" if "THE GOAL." in prompt and "YOUR EYES ARE THE SYSTEM'S TEST" in prompt and "Family / Variant" in prompt else "no nine")
 if "flag it" in prompt:
     print("SYSTEM: 05:00 | The line read the 5m swing where this setup trades the 5m internal")
     print("SYSTEM: no time | dropped")
@@ -2413,7 +1998,6 @@ class Family(unittest.TestCase):
                 "side": -1,
                 "entryTime": 1791099300000 + k * 3600000,
                 "name": name,
-                "grade": "A",
                 "result": {"exit": "target" if R > 0 else "stop", "R": R},
                 "dialog": [
                     {
@@ -2443,7 +2027,7 @@ class Family(unittest.TestCase):
             '("asia high touch", this trade apart): 2 reviewed trades, 1 won, 1 lost, +0.25R a trade',
             rec,
         )
-        self.assertIn("Steps broken there: Stop beyond the sweep (1).", rec)
+        self.assertNotIn("broken", rec)  # no step of a script is counted
         self.assertEqual(
             reviews_claude.record_text(dict(trade, name=""), others),
             "THE SETUP'S RECORD: (the trade has no name yet, so no record)",
@@ -2576,9 +2160,8 @@ class EveryTimeframe(unittest.TestCase):
         self.assertIn("EVERY TIMEFRAME AT THE ENTRY (each indicator", p)
         self.assertIn("is the whole chart, Weekly down to 1m", p)
         self.assertIn(daily, p)
-        # and in the story's and the verdict's
+        # and in the story's
         self.assertIn(daily, reviews_claude.story_prompt(trade, "x", state=self.STATE))
-        self.assertIn(daily, reviews_claude.verdict_prompt(trade, [], state=self.STATE))
 
 
 class FrozenSnapshot(unittest.TestCase):
@@ -2685,7 +2268,7 @@ class TalkConverges(unittest.TestCase):
         )
         last = L.pace_text({"dialog": self.talk(L.TALK_BUDGET)})
         self.assertIn("This is the last answer of this talk: no question", last)
-        self.assertIn('"Assumed:"', last)
+        self.assertIn("best assumption for each point still open", last)
         self.assertNotIn(
             "last answer",
             L.pace_text({"dialog": self.talk(L.TALK_BUDGET, done="All there.")}),
@@ -2693,7 +2276,7 @@ class TalkConverges(unittest.TestCase):
         self.assertIn("THE TALK CONVERGES", L.VOICE)
         self.assertIn("never a new topic", L.VOICE)
         # the system finds setups, it never judges the trader: no question about the trader's day, no such step
-        self.assertIn("The script describes the chart, never the trader", L.VOICE)
+        self.assertIn("The review describes the chart, never the trader", L.VOICE)
         self.assertIn("never ask about the trader before the entry", L.VOICE)
 
 
@@ -2828,51 +2411,6 @@ class FreshForEveryReader(unittest.TestCase):
             ),
             {"levels": []},
         )
-
-
-class KeptElsewhere(unittest.TestCase):
-    """(2026-10-11): a line kept with Remember this on one trade reached every later trade's prompt as "the trader taught
-    you these; they hold for every trade", with no word of the trade it came from. It says its trade now, and Claude is told
-    it was not said in this review."""
-
-    def test_a_kept_line_says_the_trade_it_came_from(self):
-        import reviews_claude
-
-        sol = {
-            "id": "mine|1",
-            "coin": "SOL",
-            "side": -1,
-            "tf": "5m",
-            "entryTime": 1791099300000,
-            "name": "Asia High Touch",
-        }
-        new = {
-            "id": "mine|2",
-            "coin": "SOL",
-            "side": -1,
-            "tf": "5m",
-            "entryTime": 1791186900000,
-            "name": "",
-        }
-        ground = [
-            {
-                "id": "g1",
-                "text": "A touch to the tick counts as a sweep",
-                "setup": "",
-                "trade": "mine|1",
-            },
-            {"id": "g2", "text": "Mine here", "setup": "", "trade": "mine|2"},
-            {"id": "g3", "text": "No source", "setup": "", "trade": ""},
-        ]
-        text = reviews_claude._agreed(new, ground, [sol, new])
-        self.assertIn("WHAT YOU AGREED ON OTHER TRADES", text)
-        self.assertIn(
-            '- A touch to the tick counts as a sweep (kept on the SOL sell of Sun 4 Oct 09:35, "Asia High Touch")',
-            text,
-        )
-        self.assertIn("- Mine here (kept in this review)", text)
-        self.assertIn("- No source", text)
-        self.assertIn("never as something the trader said in", text)
 
 
 class PlainText(unittest.TestCase):

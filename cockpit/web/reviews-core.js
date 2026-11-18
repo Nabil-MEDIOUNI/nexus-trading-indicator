@@ -3,7 +3,6 @@
 // state lives on it, and each part puts on it what the other parts use.
 const ReviewsParts = {};
 (function (RV) {
-  const GRADES = ["A+", "A", "Skip"], GRADE_RANK = { "A+": 0, A: 1, Skip: 2 };
   // quick answers both ways (the trader, 2026-10-05: "why the Quick answers are all related to losses?"): each right one mirrors a wrong one
   const KILLZONES = ["London", "New York AM", "New York PM"];
   const TFS_NEW = [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1H"], ["4h", "4H"]];
@@ -41,7 +40,7 @@ const ReviewsParts = {};
       fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: id }), cache: "no-store" }).catch(() => {});
     }
   }
-  const STOP_KINDS = { fill: ["story", "verdict", "script"] };
+  const STOP_KINDS = { fill: ["story"] };
   // a wait on Claude: what it does, and Stop beside it
   const waitLine = (text, kind) => `<div class="review-wait-row"><p class="k review-wait">${text}</p><button type="button" class="btn ghost sm review-stop" data-stop="${kind}" aria-label="Stop Claude">Stop</button></div>`;
 
@@ -55,9 +54,7 @@ const ReviewsParts = {};
   const cachedReads = (() => { try { return JSON.parse(localStorage.getItem(READS_KEY) || "{}") || {}; } catch (e) { return {}; } })();
   function keepRead(id, got) { cachedReads[id] = got; try { localStorage.setItem(READS_KEY, JSON.stringify(cachedReads)); } catch (e) { /* storage blocked or full: the read is asked again */ } }
   const showRest = () => { const r = $("reviewRest"); if (r) r.classList.remove("review-pending"); };
-  RV.ground = []; // what the trader and Claude agreed, kept for every trade; a rule names its setup (/api/reviews/ground)
   RV.naming = null; // the names Claude suggested for the open trade, or "asking"
-  RV.whying = null; // the lines of why Claude suggested for the open trade's grade, or "asking"
   const filter = { source: "all", state: "", backtest: "new", kind: "", lock: "open" }; // lock (2026-11-07): under To review, "open" the trades whose position is not locked yet, "locked" the locked ones, "" both // kind: "forward" the detector's trades, "backtest" the found ones, "" both // "all": every trade of the list (the rules setups left the data)
   const phrasing = {}; // box id -> "asking" or { text }
   const compose = {}; // trade id -> the message being written
@@ -81,24 +78,23 @@ const ReviewsParts = {};
 
   // ---- the list
   function filtered(all) {
-    const q = $("reviewSearch").value.trim().toLowerCase(), src = filter.source, st = filter.state, g = $("reviewGrade").value, kz = $("reviewKz").value, tf = $("reviewTf").value, rng = all ? null : RV.whenRange();
+    const q = $("reviewSearch").value.trim().toLowerCase(), src = filter.source, st = filter.state, kz = $("reviewKz").value, tf = $("reviewTf").value, rng = all ? null : RV.whenRange();
     const list = (RV.trades || []).filter((t) => {
       if (src === "bin" ? !t.deletedAt : t.deletedAt) return false;
       if (all) return true;
       if (src === "mine" && t.source !== "mine") return false;
-      if (g && (g === "none" ? t.grade : t.grade !== g)) return false;
       if (st === "done" ? !t.submitted : st === "todo" ? t.submitted || (filter.lock === "open" ? !!t.locked : filter.lock === "locked" ? !t.locked : false) : false) return false; // To review: not submitted, split by the Lock row (To draw, Ready, Both)
       if (kz && (kz === "none" ? kzOf(t) : kzOf(t) !== kz)) return false;
       if (tf && t.tf !== tf) return false;
       if (rng && !(t.entryTime >= rng[0] && t.entryTime < rng[1])) return false;
-      if (q && ![t.coin, t.name, t.tf, kzOf(t), ...(t.tags || []), ...(t.dialog || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)) return false;
+      if (q && ![t.coin, t.name, t.tf, kzOf(t), ...(t.dialog || []).map((m) => m.text)].join(" ").toLowerCase().includes(q)) return false;
       return true;
     });
-    const key = { new: (t) => -t.entryTime, old: (t) => t.entryTime, grade: (t) => (t.grade in GRADE_RANK ? GRADE_RANK[t.grade] : 9), r: (t) => -(rOf(t) == null ? -99 : rOf(t)) }[$("reviewSort").value];
+    const key = { new: (t) => -t.entryTime, old: (t) => t.entryTime, r: (t) => -(rOf(t) == null ? -99 : rOf(t)) }[$("reviewSort").value];
     return list.sort((a, b) => key(a) - key(b) || b.entryTime - a.entryTime);
   }
   Object.assign(RV, {
-    GRADES, KILLZONES, TFS_NEW, berlin, clock, esc, price, pct, api, claude, stopClaude, STOP_KINDS, waitLine, reads, freshRead, shownRest,
+    KILLZONES, TFS_NEW, berlin, clock, esc, price, pct, api, claude, stopClaude, STOP_KINDS, waitLine, reads, freshRead, shownRest,
     cachedReads, keepRead, showRest, filter, phrasing, compose, byId, current, kzOf, ranOf, rOf, rewardOf, exitOf, endOf, titleOf, rText,
     filtered
   });

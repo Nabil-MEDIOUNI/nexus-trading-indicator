@@ -9,8 +9,6 @@ A trade:
   side          1 buy, -1 sell
   entryTime     ms, the entry (the close of the trigger candle)
   entry, stop, target   prices
-  grade         None, "A+", "A" or "Skip"
-  tags          the quick answers picked, a list of short strings
   dialog        the conversation: [{id, from: "trader" or "claude", text, at, edited?}]; the trader's first message is the why
   submitted, submittedAt   the review is done only when submitted
   drawings      the trader's drawings on this trade (lines, boxes, fibs), kept with it
@@ -35,10 +33,6 @@ from reviews_files import (
     _num,
     _text,
 )
-import reviews_ground
-from reviews_ground import _ground_path, _ground_write
-
-GRADES = (None, "A+", "A", "Skip")
 
 
 def _paths(reviews_dir):
@@ -250,11 +244,8 @@ def _check_dialog(dialog):
 
 
 EDITABLE = (
-    "gradeWhy",
     "drawings",
     "name",
-    "grade",
-    "tags",
     "dialog",
     "submitted",
     "entryChart",
@@ -285,9 +276,6 @@ def _apply(trade, changes):
             "locked"
         ):
             raise StoreError("the position is locked. Unlock it to move it")
-        if k == "gradeWhy":
-            t[k] = _text(v, 600).strip()
-            continue
         if k == "outcome":
             if v is None:
                 t.pop(k, None)
@@ -302,14 +290,6 @@ def _apply(trade, changes):
             continue
         if k == "name":
             t[k] = _text(v, 120).strip()
-        elif k == "grade":
-            if v not in GRADES:
-                raise StoreError("grade must be A+, A or Skip")
-            t[k] = v
-        elif k == "tags":
-            if not isinstance(v, list) or len(v) > 40:
-                raise StoreError("tags must be a list of at most 40")
-            t[k] = [_text(x, 80) for x in v]
         elif k == "dialog":
             t[k] = _check_dialog(v)
         elif k == "submitted":
@@ -391,13 +371,8 @@ def _apply(trade, changes):
             t["positionLog"] = log[-20:]
     if t.get("submitted") and t.get("positionOff"):
         raise StoreError("Draw the trade's position before you submit.")
-    if t.get("submitted") and not t.get("grade"):
-        raise StoreError("Grade it A+, A or Skip before you submit.")
     review = {
         "name",
-        "grade",
-        "gradeWhy",
-        "tags",
         "dialog",
         "entryTime",
         "entry",
@@ -435,8 +410,6 @@ def create(reviews_dir, body):
         "entry": body.get("entry"),
         "stop": body.get("stop"),
         "target": body.get("target"),
-        "grade": None,
-        "tags": [],
         "dialog": [],
         "submitted": False,
         "submittedAt": None,
@@ -487,19 +460,16 @@ def update(reviews_dir, trade_id, changes):
     if not isinstance(changes, dict) or not changes:
         raise StoreError("nothing to change")
     before = get(reviews_dir, trade_id)
-    old = before.get("name") if "name" in changes else None
     if changes.get("positionOff") is True and before.get("source") == "mine":
         # 2026-11-07, the trader: "make sure the trade review reflects when I delete the drawn position and delete
         # everything with it so it is clean for a new review": the side and the prices go, and the review with them (kept
         # as a version when there was one). The name stays, it was there before the position.
-        items = reviews_ground.ground(reviews_dir) if _reviewed(before) else None
+        reviewed = _reviewed(before)
 
         def fn(t):
             t = _apply(t, changes)
             t.update(side=None, entry=None, stop=None, target=None)
-            return (
-                _wiped(t, "review", items, keep_name=True) if items is not None else t
-            )
+            return _wiped(t, "review", keep_name=True) if reviewed else t
 
         trade = _change(
             reviews_dir, trade_id, fn, "the position removed with its review"
@@ -530,8 +500,6 @@ def update(reviews_dir, trade_id, changes):
                 [x.get("text") for m in back for x in m["system"]],
                 reopen=True,
             )
-    if "name" in changes:
-        _script_follows(reviews_dir, old, trade.get("name"))
     if trade.get("submitted") and not before.get("submitted"):
         trade = add_version(
             reviews_dir, trade_id, "submitted"
@@ -543,24 +511,14 @@ def update(reviews_dir, trade_id, changes):
 # when the trader starts over
 REVIEW_FIELDS = (
     "name",
-    "grade",
-    "gradeWhy",
-    "tags",
     "dialog",
     "story",
     "storyTalk",
-    "proposal",
 )
 MAX_VERSIONS = 20
 
 
-def _versioned(t, why, ground_items):
-    name = (t.get("name") or "").strip().lower()
-    script = [
-        {k: x.get(k) for k in ("text", "kind", "must", "on")}
-        for x in ground_items
-        if name and (x.get("setup") or "").strip().lower() == name
-    ]
+def _versioned(t, why):
     versions = list(t.get("versions") or [])
     versions.append(
         {
@@ -568,28 +526,24 @@ def _versioned(t, why, ground_items):
             "at": reviews_files._now(),
             "why": why,
             "review": {k: t.get(k) for k in REVIEW_FIELDS},
-            "script": script,
         }
     )
     return dict(t, versions=versions[-MAX_VERSIONS:])
 
 
 def add_version(reviews_dir, trade_id, why):
-    items = reviews_ground.ground(reviews_dir)
     return _change(
         reviews_dir,
         trade_id,
-        lambda t: _versioned(t, why, items),
+        lambda t: _versioned(t, why),
         f"a version of the review: {why}",
     )
 
 
 def set_redo(reviews_dir, trade_id, redo):
-    """Claude's whole new review, kept beside the trader's as a proposal: what happened, the verdict, the setup's script
-    lines and what the system's own reading missed. The trader's review is not touched."""
+    """Claude's whole new review, kept beside the trader's as a proposal: what happened and what the system's own reading
+    missed. The trader's review is not touched."""
     r = redo if isinstance(redo, dict) else {}
-    v = r.get("verdict") or {}
-    sc = r.get("script") or {}
     clean = {
         "at": reviews_files._now(),
         "story": [
@@ -604,40 +558,6 @@ def set_redo(reviews_dir, trade_id, redo):
             and isinstance(x.get("text"), str)
             and x["text"].strip()
         ],
-        "verdict": {
-            "right": [
-                _text(x, 80) for x in (v.get("right") or [])[:6] if isinstance(x, str)
-            ],
-            "better": [
-                _text(x, 80) for x in (v.get("better") or [])[:4] if isinstance(x, str)
-            ],
-            "grade": v.get("grade") if v.get("grade") in ("A+", "A", "Skip") else None,
-            "why": _text(v.get("why") if isinstance(v.get("why"), str) else "", 300),
-            "names": [
-                _text(x, 60) for x in (v.get("names") or [])[:3] if isinstance(x, str)
-            ],
-        },
-        "script": {
-            "steps": [
-                {
-                    "text": _text(x["text"], 400),
-                    "must": x.get("must") is not False,
-                    "on": _text(str(x.get("on") or ""), 40),
-                }
-                for x in (sc.get("steps") or [])[:10]
-                if isinstance(x, dict)
-                and isinstance(x.get("text"), str)
-                and x["text"].strip()
-            ],
-            "valid": [
-                _text(x, 400) for x in (sc.get("valid") or [])[:6] if isinstance(x, str)
-            ],
-            "invalid": [
-                _text(x, 400)
-                for x in (sc.get("invalid") or [])[:6]
-                if isinstance(x, str)
-            ],
-        },
         "system": [
             {
                 "t": int(x["t"]),
@@ -682,13 +602,12 @@ def drop_redo(reviews_dir, trade_id):
     )
 
 
-PARTS = ("story", "verdict", "script")
+PARTS = ("story",)
 
 
 def use_redo(reviews_dir, trade_id, parts):
-    """Claude's new review used, whole or in parts: the review before it becomes a version first. The verdict's labels
-    become the quick answers, its grade and why the trader's, its first name the setup's name when the trade has none; the
-    script's lines go into that setup's script; the review is a draft again until it is submitted."""
+    """Claude's new review used: the review before it becomes a version first, Claude's story becomes the trade's; the
+    review is a draft again until it is submitted."""
     parts = [p for p in (parts or []) if p in PARTS]
     if not parts:
         raise StoreError("say which part of Claude's review to use")
@@ -696,33 +615,15 @@ def use_redo(reviews_dir, trade_id, parts):
     r = t0.get("redo")
     if not r:
         raise StoreError("Claude has no new review for this trade: ask for one first")
-    items = reviews_ground.ground(reviews_dir)
-
     used = list(r.get("used") or [])
 
     def fn(t):
         if not used:  # the first part used of this proposal: the review before it becomes a version
-            t = _versioned(t, "before Claude's new review was used", items)
+            t = _versioned(t, "before Claude's new review was used")
         else:
             t = dict(t)
         if "story" in parts and r.get("story"):
             t["story"], t["storyTalk"] = r["story"], len(t.get("dialog") or [])
-        if "verdict" in parts:
-            v = r.get("verdict") or {}
-            t["proposal"] = {
-                k: v.get(k) for k in ("right", "better", "grade", "why", "names")
-            }
-            t["proposal"]["at"] = reviews_files._now()
-            t["tags"] = list(
-                dict.fromkeys((v.get("right") or []) + (v.get("better") or []))
-            )
-            if v.get("grade"):
-                t["grade"], t["gradeWhy"] = (
-                    v["grade"],
-                    v.get("why") or t.get("gradeWhy") or "",
-                )
-            if v.get("names") and not (t.get("name") or "").strip():
-                t["name"] = v["names"][0]
         done = sorted(
             set(used) | set(parts)
         )  # the parts used: the proposal stays until each is used or it is dismissed
@@ -737,67 +638,39 @@ def use_redo(reviews_dir, trade_id, parts):
     trade = _change(
         reviews_dir, trade_id, fn, f"Claude's new review used: {', '.join(parts)}"
     )
-    name = (trade.get("name") or "").strip()
-    if "script" in parts and name:
-        sc = r.get("script") or {}
-        lines = [
-            (x["text"], "step", x.get("must") is not False, x.get("on") or "")
-            for x in sc.get("steps") or []
-        ]
-        lines += [(x, "valid", True, "") for x in sc.get("valid") or []] + [
-            (x, "invalid", True, "") for x in sc.get("invalid") or []
-        ]
-        for text, kind, must, on in lines:
-            try:
-                reviews_ground.ground_add(
-                    reviews_dir,
-                    text,
-                    setup=name,
-                    trade=trade_id,
-                    kind=kind,
-                    must=must,
-                    on=on,
-                )
-            except StoreError:
-                pass  # the 200 lines kept at most: the rest is in the version and in Claude's answer
     return trade
 
 
 def restart(reviews_dir, trade_id, kind="review"):
     """Start over, the review so far kept as a version first. kind "talk": the talk and everything written from it
-    (what happened, Claude's proposal, its new review) start empty; the trader's own verdict, name and the position stay.
-    kind "review": the trade as if just opened to look at a position: the talk, what happened, the verdict, the name, the lock,
-    the result and the system's read all go (Go again); only the position and the trade itself stay."""
+    (what happened, Claude's new review) start empty; the name and the position stay. kind "review": the trade as if just
+    opened to look at a position: the talk, what happened, the name, the lock, the result and the system's read all go (Go
+    again); only the position and the trade itself stay."""
     if kind not in ("talk", "review"):
         raise StoreError("start over the talk or the review")
-    items = reviews_ground.ground(reviews_dir)
-
     return _change(
         reviews_dir,
         trade_id,
-        lambda t: _wiped(t, kind, items),
+        lambda t: _wiped(t, kind),
         "the talk started over" if kind == "talk" else "the review cleaned",
     )
 
 
-def _wiped(t, kind, items, keep_name=False):
+def _wiped(t, kind, keep_name=False):
     """The review wiped, kept as a version first. kind "talk": the talk and what was written from it. kind "review": the
     trade as if just opened. keep_name: the trade's name stays (a position removed, 2026-11-07, the name was there before)."""
-    t = _versioned(t, "started the talk over" if kind == "talk" else "cleaned", items)
+    t = _versioned(t, "started the talk over" if kind == "talk" else "cleaned")
     t.update(
         dialog=[],
         story=[],
         storyTalk=0,
         storyIds=[],
         storyPos=None,
-        proposal=None,
         redo=None,
         filledAt=None,
     )
-    if kind == "review":
-        t.update(tags=[], grade=None, gradeWhy="")
-        if not keep_name:
-            t["name"] = ""
+    if kind == "review" and not keep_name:
+        t["name"] = ""
     if kind == "review" and t["source"] == "mine":
         t.update(
             locked=False,
@@ -811,16 +684,12 @@ def _wiped(t, kind, items, keep_name=False):
 
 
 def _reviewed(t):
-    """Whether anything of a review was written on the trade: the talk, the story, a verdict, a read, a lock."""
+    """Whether anything of a review was written on the trade: the talk, the story, a read, a lock."""
     return any(
         t.get(k)
         for k in (
             "dialog",
             "story",
-            "grade",
-            "gradeWhy",
-            "tags",
-            "proposal",
             "redo",
             "ready",
             "entryChart",
@@ -829,33 +698,6 @@ def _reviewed(t):
             "submitted",
         )
     )
-
-
-def _script_follows(reviews_dir, old, new):
-    """A setup renamed keeps its script: when the last trade with the old name gets a new one, the old name's lines move
-    to the new name, unless that name has a script already."""
-    low = lambda x: (x or "").strip().lower()  # noqa: E731
-    if not low(old) or not low(new) or low(old) == low(new):
-        return
-    with _lock:
-        if any(
-            low(t.get("name")) == low(old) and not t.get("deletedAt")
-            for t in _read(reviews_dir) or []
-        ):
-            return
-        items = reviews_files._read_json(_ground_path(reviews_dir), [])
-        if not isinstance(items, list) or any(
-            low(x.get("setup")) == low(new) for x in items
-        ):
-            return
-        if any(low(x.get("setup")) == low(old) for x in items):
-            _ground_write(
-                reviews_dir,
-                [
-                    dict(x, setup=new.strip()) if low(x.get("setup")) == low(old) else x
-                    for x in items
-                ],
-            )
 
 
 def delete(reviews_dir, trade_id):
@@ -901,7 +743,7 @@ def talk_ids(t):
 
 
 def position_of(t):
-    """The position as it stands: what a story or a proposal was written for."""
+    """The position as it stands: what a story was written for."""
     return [t.get(k) for k in ("side", "entryTime", "entry", "stop", "target")]
 
 
@@ -934,100 +776,6 @@ def set_story(reviews_dir, trade_id, story):
             updatedAt=reviews_files._now(),
         ),
         "what happened, told by Claude",
-    )
-
-
-LESSON_CAUSES = (
-    "variance",
-    "detector",
-    "entry",
-    "stop",
-    "target",
-    "context",
-    "invalid",
-)
-
-
-def clean_lesson(x):
-    """A system trade's lesson as it is kept: the cause, its evidence, the lesson's prices (None is the system's own), why,
-    how sure, and its result on the minutes when it was checked."""
-    if not isinstance(x, dict) or x.get("cause") not in LESSON_CAUSES:
-        return None
-
-    def num(v):
-        return (
-            float(v)
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
-            else None
-        )
-
-    out = {
-        "cause": x["cause"],
-        "evidence": _text(
-            x.get("evidence") if isinstance(x.get("evidence"), str) else "", 300
-        ),
-        "entry": num(x.get("entry")),
-        "stop": num(x.get("stop")),
-        "target": num(x.get("target")),
-        "why": _text(x.get("why") if isinstance(x.get("why"), str) else "", 300),
-        "confidence": x.get("confidence")
-        if x.get("confidence") in ("low", "medium", "high")
-        else "low",
-        "unsure": _text(
-            x.get("unsure") if isinstance(x.get("unsure"), str) else "", 300
-        ),
-    }
-    if isinstance(x.get("result"), dict):
-        out["result"] = x["result"]
-    return out
-
-
-def set_lesson_result(reviews_dir, trade_id, result):
-    """The lesson's check kept with it."""
-
-    def go(t):
-        p = dict(t.get("proposal") or {})
-        if not p.get("lesson"):
-            return t
-        p["lesson"] = dict(p["lesson"], result=result)
-        return dict(t, proposal=p, updatedAt=reviews_files._now())
-
-    return _change(reviews_dir, trade_id, go, "the lesson checked on the minutes")
-
-
-def set_proposal(reviews_dir, trade_id, proposal):
-    """Claude's proposal for the verdict, kept with the trade for the trader to pick from: what was right, what to do
-    better, the grade it would give and why. The trader's own answers (tags, grade, gradeWhy) are not touched."""
-    p = proposal if isinstance(proposal, dict) else {}
-    clean = {
-        "right": [
-            _text(x, 80) for x in (p.get("right") or [])[:6] if isinstance(x, str)
-        ],
-        "better": [
-            _text(x, 80) for x in (p.get("better") or [])[:4] if isinstance(x, str)
-        ],
-        "grade": p.get("grade") if p.get("grade") in ("A+", "A", "Skip") else None,
-        "why": _text(p.get("why") if isinstance(p.get("why"), str) else "", 300),
-        "names": [
-            _text(x, 60) for x in (p.get("names") or [])[:3] if isinstance(x, str)
-        ],  # the setup's name, proposed with the verdict
-        "lesson": clean_lesson(
-            p.get("lesson")
-        ),  # a system trade's cause and the position it should have been
-        "at": reviews_files._now(),
-    }
-    if isinstance(p.get("samePositionAs"), str):
-        clean["samePositionAs"] = p["samePositionAs"][:80]
-    return _change(
-        reviews_dir,
-        trade_id,
-        # the talk and the position it was proposed from
-        lambda t: dict(
-            t,
-            proposal=dict(clean, ids=talk_ids(t), pos=position_of(t)),
-            updatedAt=reviews_files._now(),
-        ),
-        "Claude's proposal for the verdict",
     )
 
 

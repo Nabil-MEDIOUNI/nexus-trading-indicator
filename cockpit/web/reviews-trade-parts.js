@@ -4,20 +4,6 @@
 (function (RV) {
   const { KILLZONES, TFS_NEW, esc, price, pct, waitLine, phrasing, current, ranOf, rewardOf, rText } = RV;
   // ---- the trade
-  function quickVocabulary(t) {
-    // the answers Claude proposed for this trade stand in their groups; here: the trader's answers on every trade (one label
-    // means one thing everywhere) and this trade's picks that are in no group
-    const pr = t.proposal || {}, fixed = new Set((pr.right || []).concat(pr.better || [])), own = new Set();
-    // the trader: "the verdict is so awfully long": the twelve labels used most on the other trades stand as chips, every
-    // other one is reached through the field (its list offers them all); this trade's own picks always stand
-    const count = new Map();
-    for (const x of RV.trades || []) if (!x.deletedAt && x.id !== t.id) for (const q of x.tags || []) if (!fixed.has(q)) count.set(q, (count.get(q) || 0) + 1);
-    const top = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([q]) => q);
-    for (const q of top) own.add(q);
-    for (const q of t.tags || []) if (!fixed.has(q)) own.add(q);
-    const lastClaude = [...(t.dialog || [])].reverse().find((m) => m.from === "claude" && m.quick);
-    return { own: [...own], all: [...count.keys()], suggested: lastClaude ? lastClaude.quick.filter((q) => !fixed.has(q) && !own.has(q)) : [] };
-  }
   function message(m, i) {
     const who = m.from === "claude" ? "Claude" : "You";
     if (RV.editing && RV.editing.id === m.id) {
@@ -56,27 +42,20 @@
     if (t.locked && t.result) return `<p class="review-outcome"><span class="review-res ${resultClass(t.result)}">${resultText(t.result)}</span><span class="k"> ${minsText(t.result.mins)}</span>${typeof RV.systemOf === "function" && RV.systemOf(t) ? "" : '<button type="button" class="review-link" id="reviewUnlock">Unlock to move it</button>'}</p>`; // a system trade's position is the system's
     return `<div class="review-lock"><button type="button" class="btn" id="reviewLock">Lock the position</button><span class="k">Fixes it and shows how it did.</span></div>`;
   }
-  // the name and the why of the grade: two matching rows (label, input, Suggest), Claude's suggestions under each
+  // the name: its row (label, input, Suggest), Claude's suggestions under it
   function formHtml(t) {
     const DISMISS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
     const dismiss = (what) => `<button type="button" class="review-dismiss" data-dismiss="${what}" aria-label="Dismiss the suggested ${what}" title="Dismiss">${DISMISS}</button>`;
-    const proposed = !RV.naming && !(t.name || "").trim() ? ((t.proposal || {}).names || []) : [];
-    const nameSugg = RV.naming === "asking" ? waitLine("Claude is thinking of names. About 20 seconds.", "names") : Array.isArray(RV.naming) ? RV.naming.map((n) => `<button type="button" class="review-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") + dismiss("names")
-      : proposed.length ? proposed.map((n) => `<button type="button" class="review-chipbtn" data-use-name="${esc(n)}" title="Proposed by Claude with the verdict">${esc(n)}</button>`).join("") : "";
-    const whySugg = RV.whying === "asking" ? waitLine("Claude is reading what the price did before the entry. About 20 seconds.", "why")
-      : Array.isArray(RV.whying) ? RV.whying.map((w) => `<button type="button" data-use-why="${esc(w)}">${esc(w)}</button>`).join("") + dismiss("whys") : "";
+    const nameSugg = RV.naming === "asking" ? waitLine("Claude is thinking of names. About 20 seconds.", "names") : Array.isArray(RV.naming) ? RV.naming.map((n) => `<button type="button" class="review-chipbtn" data-use-name="${esc(n)}">${esc(n)}</button>`).join("") + dismiss("names") : "";
     const gone = t.deletedAt ? " disabled" : "";
-    // the name and the why are fields that grow with what is written (fit): all of it is visible, one line while it is short.
-    // Each has the panel's full width, its label and Suggest on the line above (beside the label and a button a paragraph
+    // the name is a field that grows with what is written (fit): all of it is visible, one line while it is short.
+    // It has the panel's full width, its label and Suggest on the line above (beside the label and a button a paragraph
     // stood in a narrow column: the trader, 2026-10-05, "don't look that great")
     return `<div class="review-form">
       <div class="review-form-row"><div class="review-field-head"><label for="reviewName">Name</label><button type="button" class="review-link" id="reviewSuggest" aria-label="Suggest names"${gone}>Suggest</button></div>
         <textarea id="reviewName" class="review-name" rows="1" placeholder="Name this setup" maxlength="120" autocomplete="off" spellcheck="false"${gone}>${esc(t.name)}</textarea></div>
       <div class="review-names" id="reviewNameMatches" hidden></div>
       ${nameSugg ? `<div class="review-names review-sugg-row">${nameSugg}</div>` : ""}
-      ${t.grade && !t.deletedAt ? `<div class="review-form-row"><div class="review-field-head"><label for="reviewWhy">Why ${esc(t.grade)}</label><button type="button" class="review-link" id="reviewSuggestWhy" aria-label="Suggest a why">Suggest</button></div>
-        <textarea id="reviewWhy" rows="1" placeholder="What makes it ${esc(t.grade)}" maxlength="600" autocomplete="off">${esc(t.gradeWhy || "")}</textarea></div>
-      ${whySugg ? `<div class="review-whys review-sugg-row">${whySugg}</div>` : ""}` : ""}
     </div>`;
   }
   // the names already in use that hold what is being typed: one click uses one (a setup of the same kind keeps one name)
@@ -144,39 +123,20 @@
   }
   function goTo(part) { setFold(part, false); const el = document.querySelector(`#reviewDetail [data-part="${part}"]`); if (el) el.scrollIntoView({ block: "start" }); }
   const applyList = () => { const el = document.querySelector(".review"); if (el) el.classList.toggle("no-list", RV.listHidden); if (typeof RV.setPanel === "function") RV.setPanel(RV.panelW); };
-  // The path: the four parts of a review in their order, each saying where it stands, each one click away.
+  // The path: the parts of a review in their order, each saying where it stands, each one click away.
   function pathHtml(t) {
-    const d = t.dialog || [], lastC = [...d].reverse().find((m) => m.from === "claude"), steps = RV.scriptOf(t).steps.length, ms = RV.momentsOf(t).filter((m) => m.part !== "context").length, named = !!(t.name || "").trim();
+    const d = t.dialog || [], ms = RV.momentsOf(t).filter((m) => m.part !== "context").length;
     const parts = [
       ["talk", "Talk", RV.talkDone(t), RV.talkDone(t) ? "done" : d.length ? "started" : "not yet"], // the count is in the talk's card
       ["story", "Story", (t.story || []).length > 0 && !RV.storyOld(t), (t.story || []).length ? (RV.storyOld(t) ? "old" : `${t.story.length} lines`) : ms ? "not yet" : "no candles"],
-      ["verdict", "Verdict", !!(t.grade && named), t.grade ? (named ? t.grade : `${t.grade}, no name`) : "no grade"],
-      ["script", "Script", steps > 0, steps ? `${steps} step${steps === 1 ? "" : "s"}` : "empty"],
     ];
     // before the talk is done only the talk can be walked to: the rest says it comes after it and gives nothing away
     const open = RV.afterTalkShown(t);
     return parts.map(([part, name, done, st0], k) => { const shut = !open && part !== "talk", st = shut ? "later" : st0; done = done && !shut; return `<button type="button" data-go="${part}" data-done="${done}"${shut ? ' disabled title="After the talk"' : ""}><span class="n" aria-hidden="true">${done ? IC.check : ""}</span><span class="nm">${name}</span><span class="st">${esc(st)}</span></button>`; }).join("");
   }
   function paintPath(t) { const el = $("reviewPath"); if (el && t && current() === t) el.innerHTML = pathHtml(t); }
-  // what the talk settled (Claude's running list with its last answer), as lines of the script not taken yet
-  const kindSay = (x) => (x.kind === "step" ? (x.must ? "Step, must" : "Step, nice to have") : RV.KIND_WORDS[x.kind]);
-  function openSettled(t) {
-    const m = [...(t.dialog || [])].reverse().find((x) => x.from === "claude" && (x.settled || []).length), named = !!(t.name || "").trim();
-    const all = m ? m.settled.map((x) => ({ kind: x.kind === "valid" || x.kind === "invalid" ? x.kind : "step", must: x.kind !== "nice", text: x.text })) : [];
-    return all.filter((x) => !(named && RV.ground.some((g) => RV.same(g.setup, t.name) && RV.same(g.text, x.text))));
-  }
-  // the lines leave once Claude's redo wrote the script (it read the whole talk; its wording differs from the talk's lines, so
-  // they would stand as "not taken" forever), or when the trader hides them (2026-10-10: "why this still exist after i did
-  // the re-do with claude")
-  const redoWroteScript = (t) => (t.versions || []).some((v) => v.why === "before Claude's new review was used") && RV.scriptOf(t).steps.length > 0;
-  function settledHtml(t) {
-    const lines = openSettled(t), named = !!(t.name || "").trim(); if (!lines.length || t.settledHidden || redoWroteScript(t) || RV.filledIn(t)) return "";
-    return `<div class="review-settled"><h5>From your talk with Claude <button type="button" class="review-link" id="reviewSettledHide" aria-label="Hide what the talk settled">Hide</button></h5><p class="k">${named ? "What you two settled. Take the lines that are right into the script." : "What you two settled. Name the setup to take these into its script."}</p>
-      <ul>${lines.map((x, k) => `<li><span class="kind">${kindSay(x)}</span><span class="txt">${esc(x.text)}</span>${named ? `<button type="button" class="review-act" data-settled-add="${k}">Add</button>` : ""}</li>`).join("")}</ul>
-      ${named && lines.length > 1 ? '<div class="review-btns"><button type="button" class="btn sm" id="reviewSettledAll">Add all</button></div>' : ""}</div>`;
-  }
   Object.assign(RV, {
-    quickVocabulary, message, phraseBox, numsHtml, readLines, resultText, resultClass, outcomeHtml, formHtml, paintNameMatches, localOf,
-    draftOnChart, pickHtml, IC, stored, store, folds, sec, setFold, goTo, applyList, pathHtml, paintPath, openSettled, settledHtml
+    message, phraseBox, numsHtml, readLines, resultText, resultClass, outcomeHtml, formHtml, paintNameMatches, localOf,
+    draftOnChart, pickHtml, IC, stored, store, folds, sec, setFold, goTo, applyList, pathHtml, paintPath
   });
 })(ReviewsParts);

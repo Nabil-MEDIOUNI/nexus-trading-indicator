@@ -47,7 +47,6 @@ def statistics_trades():
                     "exitAt": r.get("at") or t.get("entryTime"),
                     "R": r["R"],
                     "name": t.get("name") or "",
-                    "grade": t.get("grade"),
                     "sess": sess_of(t.get("entryTime")),
                 }
             )
@@ -102,7 +101,6 @@ def _statistics_backtest_trades():
                     "exitAt": r.get("at") or f.get("orderAt"),
                     "R": r["R"],
                     "name": fam,
-                    "grade": None,
                     "sess": sess_of(f.get("orderAt")),
                 }
             )

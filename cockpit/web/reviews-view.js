@@ -1,6 +1,6 @@
 // Reviews (ReviewsView in the code): the center of observations. Every trade the trader reviews, in one list (/api/reviews/trades, server/reviews_store.py); one trade at a time beside the chart,
-// which Reviews borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the grade (A+, A,
-// Skip), quick answers, the trader's lessons (their own positions on the trade) and the conversation with Claude: the trader's
+// which Reviews borrows from the Chart tab (chart-view.js openTrade), replayed from its entry. The review is the setup's name,
+// the trader's lessons (their own positions on the trade) and the conversation with Claude: the trader's
 // first message is the why, every message can be edited or deleted, Claude (Opus 5.5, high effort) reads the trade, the entry read
 // and the chart as the trader sees it (server/reviews_claude.py). Submit closes the review. New trade: pick the coin, the timeframe and
 // the moment, draw a long or a short, and the trade is the trader's own. Deleting always asks; a trade goes to the bin.
@@ -18,7 +18,6 @@ const ReviewsView = (function (RV) {
   // ---- data, showing and hiding, the address
   async function loadTrades() {
     loadFlags();
-    api("GET", "/api/reviews/ground").then((d) => { RV.ground = d.ground || []; if (current()) { const sc = $("reviewDetail").scrollTop; paintDetail(); $("reviewDetail").scrollTop = sc; } }, () => { /* an older server: nothing agreed yet */ });
     try { RV.trades = (await api("GET", "/api/reviews/trades")).trades; }
     catch (e) { RV.trades = []; $("reviewCount").textContent = "The trades could not be loaded: " + e.message; }
     paintList();

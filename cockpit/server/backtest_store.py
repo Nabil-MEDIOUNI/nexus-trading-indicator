@@ -759,57 +759,6 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     return None
 
 
-def lesson_position(lesson, f):
-    """The position a lesson proposes, the system's own prices where it keeps them; None when it moves nothing or it does
-    not stand (the stop on the wrong side, under 1R of room)."""
-    if (
-        not lesson
-        or not f
-        or not any(lesson.get(k) for k in ("entry", "stop", "target"))
-    ):
-        return None
-    side = f.get("side")
-    e, s, t = (lesson.get(k) or f.get(k) for k in ("entry", "stop", "target"))
-    if (
-        not (e and s and t)
-        or side not in (1, -1)
-        or (e - s) * side <= 0
-        or (t - e) * side <= 0
-    ):
-        return None
-    return {
-        "side": side,
-        "entry": e,
-        "stop": s,
-        "target": t,
-        "rr": round((t - e) * side / ((e - s) * side), 2),
-    }
-
-
-def check_lesson(lesson, f, rows, now, tick=None):
-    """How the lesson's position would have gone from the same order, on the same minutes as the system's own check: an
-    entry the lesson moves waits for its first touch. {exit, R, at, filledAt, rr} or None."""
-    pos = lesson_position(lesson, f)
-    if not pos:
-        return None
-    moved = (
-        lesson.get("entry") is not None
-        and abs(lesson["entry"] - (f.get("entry") or 0)) > 1e-12
-    )
-    g = dict(
-        f,
-        entry=pos["entry"],
-        stop=pos["stop"],
-        target=pos["target"],
-        live=dict(f.get("live") or {}, state="entry" if moved else "active"),
-    )
-    got = outcome_from_minutes(g, rows, now, tick)
-    if got is None:
-        return {"exit": "not filled", "R": 0, "rr": pos["rr"], "holds": False}
-    # the second reader: a lesson whose own position also loses does not explain the loss
-    return dict(got, rr=pos["rr"], holds=got.get("exit") == "target")
-
-
 def place_exits(reviews_dir, minutes, now=None, limit=50):
     """A forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
     at 16:02): the exit is put on its 1m minute, once, when the minutes agree on the exit. A trade a time exit closed (the
@@ -1032,7 +981,7 @@ def reopen_backtest_trade(reviews_dir, fid):
 # the trader: "a reset button in settings where it deletes all forward tests and reviews and the deleted trades ... and
 # delete accounts ... So it only keeps the system with its setups and families": the forward test (the live rows), every review
 # and the bin, the day's logs and what was notified go, each file copied whole into `backup_dir` first. The backtest rows,
-# the setups, the families, the common ground stay.
+# the setups and the families stay.
 FRESH_FILES = (
     "backtest-trades.json",
     "trades.json",

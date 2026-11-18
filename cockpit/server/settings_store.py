@@ -140,20 +140,19 @@ def set_settings(body):
 PERSONAL_REVIEWS_FILES = (
     "trades.json",
     "trades-log.jsonl",
-    "common-ground.json",
     "system-notes.json",
 )
 
 
 def export_data():
     reviews = {}
-    for name in ("trades.json", "common-ground.json", "system-notes.json"):
+    for name in ("trades.json", "system-notes.json"):
         reviews[name.rsplit(".", 1)[0]] = shared.read_json_file(
             os.path.join(shared.REVIEWS_DIR, name), []
         )
     return {
         "exportedAt": int(time.time() * 1000),
-        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, the setups' scripts and what the system missed. The market data is public and not in it.",
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions and what the system missed. The market data is public and not in it.",
         "review": reviews,
     }
 

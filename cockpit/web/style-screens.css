@@ -275,7 +275,7 @@
   .review-flags-filters :is(.review-seg, #reviewFlagsSearch) { grid-column: 1 / -1; }
   #reviewFlagsSearch { min-height: 44px; }
   .review-flags-body .review-link { display: inline-flex; align-items: center; min-height: 44px; }
-  .review-talk :is(#reviewTalkRestart, #reviewToScript, #reviewSend, .review-act) { min-height: 44px; }
+  .review-talk :is(#reviewTalkRestart, #reviewSend, .review-act) { min-height: 44px; }
   .review-talk .review-link { display: inline-flex; align-items: center; min-height: 44px; }
   .review-talk .review-icon, .review-talk-body .review-msg-acts .review-icon { width: 44px; height: 44px; }
 }

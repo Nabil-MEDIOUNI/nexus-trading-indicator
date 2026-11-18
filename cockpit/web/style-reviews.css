@@ -46,10 +46,6 @@ html.review-on .foot { display: none; }
 .review .res, .review b.win, .review b.loss { font-weight: 600; font-variant-numeric: tabular-nums; }
 .review .win { color: var(--pos); }
 .review .loss { color: var(--neg); }
-.review-grade { margin-left: auto; font-size: var(--text-xs); font-weight: 700; padding: 0 6px; border-radius: 4px; }
-.review-grade.g-ap { background: rgba(23, 107, 61, 0.14); color: var(--pos); }
-.review-grade.g-a { background: var(--accent-soft); color: var(--accent); }
-.review-grade.g-skip { background: var(--hover); color: var(--ink3); }
 .review-state { margin-left: auto; }
 .review-state.done { color: var(--pos); font-weight: 600; }
 
@@ -66,14 +62,6 @@ html.review-on .foot { display: none; }
 .review-id .coin { font-weight: 700; letter-spacing: -0.01em; }
 .review-id .side { font-size: var(--text-sm); }
 .review-sub { margin: 2px 0 0; color: var(--ink3); font-size: var(--text-sm); }
-.review-verdict { display: flex; flex: none; border: 1px solid var(--field); border-radius: 8px; overflow: hidden; }
-.review-verdict button { font: inherit; font-size: var(--text-base); font-weight: 700; min-width: 48px; height: 36px; padding: 0 10px; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--ink2); cursor: pointer; }
-.review-verdict button:first-child { border-left: 0; }
-.review-verdict button:hover { background: var(--hover); }
-.review-verdict button[aria-pressed="true"][data-grade="A+"] { background: var(--pos); color: #fff; }
-.review-verdict button[aria-pressed="true"][data-grade="A"] { background: var(--accent); color: #fff; }
-.review-verdict button[aria-pressed="true"][data-grade="Skip"] { background: var(--ink2); color: #fff; }
-.review-verdict button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .review-name { width: 100%; box-sizing: border-box; margin: 10px 0 0 -6px; padding: 3px 6px; font: inherit; font-size: var(--text-base); font-weight: 500; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); }
 .review-name:hover { border-color: var(--line); }
 .review-name:focus { border-color: var(--accent); outline: none; }
@@ -88,14 +76,8 @@ html.review-on .foot { display: none; }
 .review-nums + .review-sec, .review-nums + .review-outcome + .review-sec { border-top: 0; } /* the numbers end with their own line (a Backtest setup): never two lines a few pixels apart */
 .review-sec h4 { margin: 0 0 8px; font-size: var(--text-sm); font-weight: 600; }
 .review-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 16px; }
-.review-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.review-quick-group + .review-quick-group, .review-quick-group + .review-own { margin-top: 10px; }
-.review-quick-group h5 { margin: 0 0 6px; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
-.review-chips button, .review-chipbtn { font: inherit; font-size: var(--text-xs); padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink2); cursor: pointer; }
-.review-chips button:hover, .review-chipbtn:hover { border-color: var(--field); }
-.review-chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.review-chips button.sugg { border-style: dashed; }
-.review-addtag input { width: 140px; font: inherit; font-size: var(--text-xs); padding: 4px 10px; border: 1px dashed var(--line); border-radius: 14px; background: transparent; color: var(--ink); }
+.review-chipbtn { font: inherit; font-size: var(--text-xs); padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink2); cursor: pointer; }
+.review-chipbtn:hover { border-color: var(--field); }
 .review-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .review-lessons li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .review-conv { display: grid; gap: 8px; margin-bottom: 10px; }
@@ -143,7 +125,7 @@ html.review-on .foot { display: none; }
 .review-filters select, #reviewWhen { -webkit-appearance: none; appearance: none; padding-right: 22px; cursor: pointer; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6474' stroke-width='1.3'/%3E%3C/svg%3E") no-repeat right 8px center; }
 .review-filters select:hover { border-color: var(--field); }
 .review-filters select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.review .btn, .review-seg button, .review-chips button, .review-chipbtn, .review-link, .review-verdict button, .review-nums .k, .review-nums b, .review-res, .review-items .row1, .review-items .row3 { white-space: nowrap; }
+.review .btn, .review-seg button, .review-chipbtn, .review-link, .review-nums .k, .review-nums b, .review-res, .review-items .row1, .review-items .row3 { white-space: nowrap; }
 .review-binlink { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 9px 12px; border-top: 1px solid var(--line); font-size: var(--text-xs); color: var(--ink3); cursor: pointer; }
 .review-binlink:hover { color: var(--ink); background: var(--hover); }
 .review-binlink:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -152,10 +134,6 @@ html.review-on .foot { display: none; }
 .review-sidelinks .review-binlink + .review-binlink { text-align: right; }
 .review-in-bin .review-switch, .review-in-bin .review-more { display: none; }
 .review-items .nm.none { color: var(--ink3); }
-
-.review-whys { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.review-whys button { font: inherit; font-size: var(--text-xs); text-align: left; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink2); cursor: pointer; }
-.review-whys button:hover { border-color: var(--field); color: var(--ink); }
 
 .review-names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .review-read { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: var(--text-xs); color: var(--ink2); }
@@ -211,8 +189,6 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-switch > span { font-size: var(--text-xs); color: var(--ink3); }
 .review-seg { box-sizing: border-box; height: var(--ctl); padding: 2px; border-radius: var(--ctl-r); }
 .review-seg button { flex: 1 1 auto; padding: 0 8px; border-radius: 4px; } /* by its words: "Submitted" needs more than "All" */
-.review-verdict { box-sizing: border-box; height: var(--ctl); border-radius: var(--ctl-r); }
-.review-verdict button { height: 100%; min-width: 44px; font-size: var(--text-sm); }
 .review-more summary { display: flex; align-items: center; gap: 6px; height: 24px; }
 .review-more summary::before, .review-more[open] summary::before { content: none; }
 .review-more summary::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 auto; border-right: 1.5px solid var(--ink3); border-bottom: 1.5px solid var(--ink3); transform: rotate(45deg); }
@@ -221,12 +197,11 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-side > .review-count { box-sizing: border-box; min-height: 30px; padding: 6px 12px; border-bottom: 1px solid var(--line); line-height: 18px; }
 .review-items button { padding: 10px 12px; gap: 3px; }
 .review-items .row1 .res { margin-left: auto; }
-.review-items .row2 .review-grade { margin-left: 8px; flex: none; }
 
 .review-form { display: grid; gap: 8px; margin-top: 14px; }
 .review-form-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .review-form-row label { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); white-space: nowrap; }
-.review-form > .review-names, .review-form > .review-whys, .review-form > .review-wait { margin: -2px 0 2px 72px; }
+.review-form > .review-names, .review-form > .review-wait { margin: -2px 0 2px 72px; }
 .review-bar { min-height: 76px; padding: 10px 18px; }
 @media (max-width: 767px) { .topbar-in { padding: 4px 16px; } }
 /* no text is cut off (the trader, 2026-10-05): the date line has its own row under the coin and the grade, a long name, a read
@@ -255,7 +230,7 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-form-row textarea:hover { border-color: var(--ink2); }
 .review-form-row textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 .review-form-row textarea:disabled { background-color: var(--bg); color: var(--ink3); }
-.review-form > .review-names, .review-form > .review-whys, .review-form > .review-wait, .review-form > #reviewNameMatches { margin: -6px 0 0; }
+.review-form > .review-names, .review-form > .review-wait, .review-form > #reviewNameMatches { margin: -6px 0 0; }
 /* Claude's suggestions, with a way to send them off */
 .review-sugg-row { position: relative; padding-right: 28px; }
 .review-dismiss { all: unset; box-sizing: border-box; position: absolute; top: 0; right: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--ink3); cursor: pointer; }
@@ -273,17 +248,6 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-act:hover:not(:disabled) { background: var(--hover); }
 .review-act:disabled { color: var(--pos); border-color: var(--line); background: var(--bg); cursor: default; }
 .review-replies button:focus-visible, .review-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.review-checks { list-style: none; margin: 0 0 10px; padding: 8px 10px; display: grid; gap: 4px; border-radius: 8px; background: var(--bg); font-size: var(--text-xs); }
-.review-checks li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.review-checks b { font-weight: 600; }
-.review-checks .yes b { color: var(--pos); }
-.review-checks .no b { color: var(--neg); }
-.review-checks .unsure b { color: var(--ink3); }
-.review-ground { margin: 0 0 10px; font-size: var(--text-xs); }
-.review-ground summary { cursor: pointer; color: var(--ink2); }
-.review-ground ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
-.review-ground li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.review-ground li > span:first-child { flex: 1 1 200px; overflow-wrap: anywhere; color: var(--ink); }
 /* the Chart tab fills the window like Review: no narrow column, no page scroll; a narrow window keeps the scrolling page */
 @media (min-width: 768px) {
   html[data-tab="chart"] body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
@@ -297,7 +261,6 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 
 /* The review as a story: what happened as a line of moments, the talk, the verdict last. */
 .review-story-note { margin: -4px 0 0; }
-.review-part { margin: 12px 0 4px; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
 .review-moments { list-style: none; margin: 0 0 0 5px; padding: 0; border-left: 2px solid var(--line); }
 .review-moment { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; width: 100%; box-sizing: border-box; padding: 5px 8px 5px 14px; border: 0; border-radius: 0 6px 6px 0; background: none; color: var(--ink); font: inherit; font-size: var(--text-sm); line-height: 1.4; text-align: left; cursor: pointer; }
 .review-moment::before { content: ""; position: absolute; left: -6px; top: 10px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink3); }
@@ -313,12 +276,6 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-moment.win .what { color: var(--pos); }
 .review-moment.loss::before { background: var(--neg); border-color: var(--neg); }
 .review-moment.loss .what { color: var(--neg); }
-details.review-quick-group > summary { font-size: var(--text-xs); font-weight: 600; color: var(--ink3); cursor: pointer; }
-details.review-quick-group[open] > summary { margin-bottom: 6px; }
-.review-quick-group h5.review-quick-h { margin: 0 0 6px; }
-.review-grade-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-.review-grade-k { font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
-.review-verdict-sec .review-form { margin-top: 12px; }
 .review-moment .clock { width: 5ch; }
 .review-moment .what .k { white-space: nowrap; }
 
@@ -335,46 +292,6 @@ details.review-quick-group[open] > summary { margin-bottom: 6px; }
 .review-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .review-icon:disabled { opacity: 0.3; cursor: default; }
 .review-icon[data-rule-del]:hover, .review-icon[data-msg-del]:hover { color: var(--neg); }
-.review-script-note { margin: 4px 0 0; line-height: 1.45; }
-.review-steps, .review-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.review-step, .review-rules li { display: grid; align-items: start; gap: 10px; padding: 8px 6px 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.review-step { grid-template-columns: 22px minmax(0, 1fr) auto; }
-.review-rules li { grid-template-columns: minmax(0, 1fr) auto; }
-.review-step .num { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
-.review-step.nice .num { background: var(--surface); color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--field); }
-.review-step .body { min-width: 0; }
-.review-rule-text { all: unset; display: block; width: 100%; box-sizing: border-box; font-size: var(--text-sm); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; cursor: text; border-radius: 4px; }
-.review-rule-text:hover { background: var(--hover); }
-.review-rule-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#reviewRuleEdit { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: var(--text-sm); line-height: 1.45; padding: 4px 6px; border: 1px solid var(--accent); border-radius: 6px; resize: none; overflow: hidden; background: var(--surface); color: var(--ink); }
-.review-step .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
-.review-must { font: inherit; font-size: var(--text-xs); font-weight: 600; padding: 2px 9px; border-radius: 10px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
-.review-must[aria-pressed="false"] { background: var(--surface); color: var(--ink2); border-color: var(--field); font-weight: 500; }
-.review-must:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.review-step .on { font-size: var(--text-xs); color: var(--ink3); }
-.review-step-check { font: inherit; font-size: var(--text-xs); font-weight: 600; padding: 2px 8px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink3); }
-button.review-step-check { cursor: pointer; }
-button.review-step-check:hover { text-decoration: underline; }
-.review-step-check.yes { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
-.review-step-check.no { background: rgba(179, 38, 30, 0.1); color: var(--neg); }
-.review-step .tools, .review-rules .tools { display: flex; gap: 0; }
-.review-rule-add { margin-top: 6px; }
-.review-rule-add input { width: 100%; box-sizing: border-box; height: var(--ctl, 34px); padding: 0 10px; font: inherit; font-size: var(--text-sm); border: 1px dashed var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); }
-.review-rule-add input::placeholder { color: var(--ink3); }
-.review-rule-add input:hover { border-color: var(--ink2); }
-.review-rule-add input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-style: solid; border-color: var(--accent); }
-.review-script-acts { margin-top: 16px; }
-.review-draft { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg); }
-.review-draft h5 { margin: 0 0 2px; font-size: var(--text-sm); font-weight: 600; }
-.review-draft > .k { margin: 0 0 8px; }
-.review-draft ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
-.review-draft li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; }
-.review-draft li .kind { grid-column: 1 / -1; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
-.review-draft li .txt { font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
-.review-draft li .review-act { grid-column: 3; }
-.review-draft-ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; font-size: var(--text-sm); line-height: 1.45; }
-.review-step { grid-template-columns: 22px minmax(0, 1fr); padding-right: 8px; }
-.review-step .meta .tools { margin-left: auto; }
 
 /* The line of moments, exact: every dot is the same (the trader could not tell filled from empty), the word at the right
    says what the moment is read from; the moment the replay stands at is the highlighted row. */
@@ -410,16 +327,6 @@ button.review-step-check:hover { text-decoration: underline; }
 .review-open { margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--bg); font-size: var(--text-xs); color: var(--ink2); line-height: 1.45; }
 .review-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: rgba(23, 107, 61, 0.08); }
 .review-done > p { margin: 0; flex: 1 1 200px; font-size: var(--text-sm); line-height: 1.45; }
-.review-settled { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--bg); }
-.review-settled h5 { margin: 0 0 2px; font-size: var(--text-sm); font-weight: 600; }
-.review-settled > .k { margin: 0 0 8px; }
-.review-settled ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
-.review-settled li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
-.review-settled li .kind { grid-column: 1 / -1; font-size: var(--text-xs); font-weight: 600; color: var(--ink3); }
-.review-settled li .txt { font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
-.review-script-count { margin: 4px 0 0; }
-.review-alike { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--text-xs); }
-.review-alike li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 
 /* The server runs older code than the files: one line under the top bar, until it is restarted. */
 .stale-note { margin: 0; padding: 8px 16px; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #ecd9a0; font-size: var(--text-sm); line-height: 1.45; text-align: center; }
@@ -441,7 +348,6 @@ button.review-step-check:hover { text-decoration: underline; }
 .review-talk-head p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .review-talk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 14px; }
 .review-talk-body > .review-conv { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; margin: 0 -6px 10px; padding: 0 6px; scroll-behavior: auto; }
-.review-talk-body > #reviewChecks:empty { display: none; }
 .review-talk-body > textarea { flex: none; max-height: 30vh; overflow-y: auto; }
 .review-talk-body .review-msg { max-width: 60ch; }
 .review-talk-body .review-msg.trader { justify-self: end; }
@@ -474,8 +380,6 @@ body.review-resizing { cursor: col-resize; user-select: none; }
 /* The verdict is Claude's proposal: the way to ask, and the grade it would give. */
 .review-propose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
 .review-propose .k { flex: 1 1 180px; line-height: 1.45; }
-.review-grade-say { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: var(--text-sm); line-height: 1.45; }
-.review-grade-say span { flex: 1 1 200px; }
 
 /* Room to breathe (the trader, 2026-10-06: "make sure elements are breathing and not cluttered ... less duplications and use
    easy english"): more air between the parts and the rows, what stood at the entry as three short rows. */
@@ -485,22 +389,10 @@ body.review-resizing { cursor: col-resize; user-select: none; }
 .review-path { margin-top: 14px; gap: 8px; }
 .review-nums { margin-top: 14px; padding: 12px 14px; }
 .review-outcome { margin-top: 12px; }
-
-.review-part { margin: 18px 0 6px; }
 .review-moment { padding-top: 7px; padding-bottom: 7px; }
 .review-moment::before, .review-moment.entry::before, .review-moment[aria-current="true"]::before { top: 13px; }
-.review-steps, .review-rules { gap: 8px; }
-.review-step, .review-rules li { padding: 10px 8px 10px 12px; }
-.review-rule-add { margin-top: 8px; }
-.review-quick-group + .review-quick-group, .review-quick-group + .review-own, .review-quick-group + .review-propose { margin-top: 14px; }
-.review-chips { gap: 8px; }
-.review-grade-row { margin-top: 20px; }
-.review-verdict-sec .review-form { margin-top: 16px; gap: 14px; }
-.review-script-acts { margin-top: 20px; }
 .review-foot { margin-top: 24px; }
-.review-propose + .review-own { margin-top: 14px; }
 .review-propose { margin-top: 0; }
-.review-quick-group + .review-propose { margin-top: 14px; }
 
 /* What happened, told by Claude, and everything the system saw folded under it. */
 .review-told { margin-top: 4px; }
@@ -543,13 +435,6 @@ body.review-resizing { cursor: col-resize; user-select: none; }
 .review-redo-lines { list-style: none; margin: 0; padding: 0; }
 .review-redo-lines li { padding-left: 6ch; text-indent: -6ch; margin: 0 0 4px; font-size: var(--text-sm); line-height: 1.45; }
 .review-redo-lines .clock { display: inline-block; width: 6ch; text-indent: 0; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.review-redo-grade { margin: 0 0 6px; font-size: var(--text-sm); line-height: 1.45; }
-.review-redo-grade b { margin-right: 6px; }
-.review-redo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
-.review-redo-chips span { padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--text-xs); background: var(--surface); }
-.review-redo-chips .better { border-style: dashed; }
-.review-redo-steps { margin: 0 0 6px; padding-left: 20px; font-size: var(--text-sm); line-height: 1.45; }
-.review-redo-steps .k { font-size: var(--text-xs); }
 .review-vers { list-style: none; margin: 0 0 12px; padding: 0; }
 .review-vers li + li { margin-top: 8px; }
 /* a version as a card: the version and its time on one line, the grade badge with the setup's name, then why it was kept */
@@ -560,7 +445,6 @@ body.review-resizing { cursor: col-resize; user-select: none; }
 .review-ver .t { color: var(--ink3); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .review-ver .g { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .review-ver .g .nm { overflow-wrap: anywhere; }
-.review-ver .g .review-grade { margin-left: 0; line-height: 18px; }
 .review-flags { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--ink3); background: var(--bg); border-radius: 0 6px 6px 0; font-size: var(--text-xs); }
 .review-flags ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .review-flags .clock { color: var(--ink3); font-variant-numeric: tabular-nums; }
