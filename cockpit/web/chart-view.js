@@ -435,9 +435,10 @@ const ChartView = (function () {
     const liveTable = !review && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
     chartObj.load(view.coin, view.tf, o);
     // 2026-11-18: the Chart tab's live table asks for its candles right after the chart's own (those go first: the browser holds
-    // six requests at a time), instead of after the chart is in. CandleClient shares the answers, so the table painted at
-    // onReady finds them there or on the way
-    if (liveTable) for (const tf of TABLE_TFS) CandleClient.recent(view.coin, tf).catch(() => {});
+    // six requests at a time), instead of after the chart is in. Stored answers first (2026-11-18: the full ones wait on Kraken
+    // for seconds, and held the browser's six while the next coin's candles queued behind them): the full ones follow in
+    // paintTable
+    if (liveTable) for (const tf of TABLE_TFS) CandleClient.recent(view.coin, tf, true).catch(() => {});
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
   }
 
@@ -449,9 +450,10 @@ const ChartView = (function () {
   // (CandleClient.at, the same for every chart timeframe: 2026-10-04 the table read today's candles at load and the chart's own
   // candles in a replay, so one moment showed different rows on 5m and 1h). null: the live chart.
   // stale (optional): true once a newer table was asked, so a row nobody will see is not computed (held step keys)
-  async function liveRow(coin, tf, moment, stale) {
+  // stored: the live row from the stored candles only (the first paint, never waiting on Kraken)
+  async function liveRow(coin, tf, moment, stale, stored) {
     try {
-      const { bars } = moment != null ? await CandleClient.at(coin, tf, moment) : await CandleClient.recent(coin, tf); // the same window the chart's higher timeframes use: asked once
+      const { bars } = moment != null ? await CandleClient.at(coin, tf, moment) : await CandleClient.recent(coin, tf, stored); // the same window the chart's higher timeframes use: asked once
       if (bars.length < 3 || (stale && stale())) return { tf, internal: null, swing: null, ema: null };
       const m = NexusMapEvents.mapAt(NexusMapEvents.events(bars, tf, ["swing", "internal"]), NexusMapEvents.series(bars, tf), Infinity);
       return { tf, internal: m.internal, swing: m.swingBias, ema: m.ema };
@@ -460,7 +462,7 @@ const ChartView = (function () {
   const arrow = (v) => (v === 1 ? '<span class="up">▲</span>' : v === -1 ? '<span class="down">▼</span>' : v === 0 ? '<span class="flat">◆</span>' : '<span class="none">-</span>');
   const NAME = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "15m": "15m", "5m": "5m", "1m": "1m" };
   // the rows appear as each timeframe's candles arrive (a slow one never holds the others back); "Int" like TradingView's "Internal"
-  let tableSeq = 0, lastTable = null; // lastTable: { key: the coin and moment it was read at, table }
+  let tableSeq = 0, lastTable = null; // lastTable: { key: the coin and moment it was read at, table, rows: the full rows of it }
   const dir = (v) => (v === 1 ? "up" : v === -1 ? "down" : v === 0 ? "flat" : null);
   const tableKey = (coin, moment) => `${coin}|${moment == null ? "live" : moment}`;
   const kzAt = (moment) => NexusOverlay.SETTINGS.sessions.filter((x) => NexusOverlay.inSession(moment != null ? moment : Date.now(), x)).map((x) => x.name).join(" / ") || "-";
@@ -480,16 +482,30 @@ const ChartView = (function () {
     const kzName = kzAt(moment);
     // data-for and aria-busy: whose table this is (the coin, the chart's timeframe it was asked for and the moment) and whether
     // its rows are still coming. Screen readers and the speed tests read them (cockpit/e2e/chart-speed.spec.js)
-    el.dataset.for = `${coin}|${view.tf}|${moment == null ? "live" : moment}`; el.dataset.at = String(Date.now()); el.setAttribute("aria-busy", "true");
+    // data-stage: "stored" while a live table shows the rows of the stored candles (at once), "full" once the newest minutes
+    // from Kraken are in (2026-11-18: every live row waited on Kraken, 1.4 to 9 s on the trader's desk)
+    el.dataset.for = `${coin}|${view.tf}|${moment == null ? "live" : moment}`; el.dataset.at = String(Date.now()); el.setAttribute("aria-busy", "true"); delete el.dataset.stage;
     const draw = () => {
       if (seq !== tableSeq || coin !== view.coin) return;
       el.innerHTML = `<table><thead><tr><th scope="col">TF</th><th scope="col">Internal</th><th scope="col">Swing</th><th scope="col">EMA</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="tf">${NAME[r.tf]}</td><td>${arrow(r.internal)}</td><td>${arrow(r.swing)}</td><td>${arrow(r.ema)}</td></tr>`).join("")}<tr><td class="tf">KZ</td><td class="nx-kz" colspan="3">${kzName}</td></tr></tbody></table>`;
     };
     if (!el.querySelector("table")) draw(); // the first time: the empty table at once
-    await Promise.all(TABLE_TFS.map((tf, k) => liveRow(coin, tf, moment, () => seq !== tableSeq).then((r) => { rows[k] = r; })));
-    if (seq === tableSeq) lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName) };
+    const stale = () => seq !== tableSeq;
+    // the stored rows first only for a coin whose full table is not on screen yet: a timeframe switch and the refresh every 30 s
+    // keep the full rows until the new full ones are in (the rows are the coin's, whatever the chart's timeframe)
+    if (moment == null && lastTable && lastTable.key === tableKey(coin, null)) { lastTable.rows.forEach((r, k) => { rows[k] = r; }); draw(); el.dataset.stage = "full"; } // the coin's full rows stay
+    else if (moment == null) {
+      const first = await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf, null, stale, true)));
+      if (stale()) return;
+      first.forEach((r, k) => { rows[k] = r; });
+      draw(); el.dataset.stage = "stored";
+    }
+    const got = await Promise.all(TABLE_TFS.map((tf) => liveRow(coin, tf, moment, stale)));
+    if (stale()) return;
+    got.forEach((r, k) => { rows[k] = r; });
+    lastTable = { key: tableKey(coin, moment), table: tableOf(rows, kzName), rows: rows.slice() };
     draw();
-    if (seq === tableSeq) el.setAttribute("aria-busy", "false");
+    el.dataset.stage = "full"; el.setAttribute("aria-busy", "false");
     if (seq === tableSeq) tableTimer = setTimeout(paintTable, 30000);
   }
 

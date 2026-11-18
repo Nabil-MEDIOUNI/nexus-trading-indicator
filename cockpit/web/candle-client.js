@@ -3,12 +3,26 @@
 // (recent(): the last 1000 candles with the forming one), so a coin switch asks for each timeframe once, not two or three times.
 //
 //   CandleClient.get(coin, tf, from, to, forming, stored) -> Promise<{ bars, gone, holes, upstreamError }>   bars: { time, open, high, low, close, volume }; stored: no wait on Kraken
-//   CandleClient.recent(coin, tf)                 -> the last 1000 candles of tf, the forming one included
+//   CandleClient.recent(coin, tf, stored)         -> the last 1000 candles of tf, the forming one included (stored: as far as the
+//                                                    server's history reaches, at once, never waiting on Kraken)
 //   CandleClient.at(coin, tf, moment)             -> the 1000 candles of tf closed by a past moment, plus the one forming then
 //   window event "nexus:upstream": detail { coin, tf, message } when Kraken could not be reached, null when a full answer came
 const CandleClient = (function () {
   const MIN = 60000, TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1M": 43200 * MIN };
   const KEEP_MS = 5000, RECENT = 1000;
+  // 2026-11-18: a full answer near now waits on Kraken (1 to 15 s on the trader's desk), and the browser sends six requests to
+  // one server at a time. Seven full answers of the table held all six, so the next coin's stored candles waited behind them
+  // for up to 11 s and the chart kept showing the coin before. At most FULL_AT_ONCE full answers are on the way: the stored
+  // ones (fetch=0, answered at once) always find a free line. The newest asked goes first (the coin on screen now)
+  const FULL_AT_ONCE = 3, waiting = [];
+  let running = 0;
+  function nextFull() { while (running < FULL_AT_ONCE && waiting.length) waiting.pop()(); }
+  function inTurn(go) {
+    return new Promise((resolve, reject) => {
+      waiting.push(() => { running++; go().then(resolve, reject).finally(() => { running--; nextFull(); }); });
+      nextFull();
+    });
+  }
   const cache = new Map(); // key -> { at, promise }
   const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
   // stored: answer at once from what the server has stored (no wait on Kraken); the newest candles come with the socket
@@ -17,8 +31,8 @@ const CandleClient = (function () {
     const hit = cache.get(key);
     if (hit && now - hit.at < KEEP_MS) return hit.promise;
     const promise = (async () => {
-      const res = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" });
-      const d = await res.json().catch(() => ({}));
+      const ask = async () => { const r = await fetch(`/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
+      const [res, d] = await (stored ? ask() : inTurn(ask));
       if (!res.ok) throw new Error(d.message || d.error || `The server answered ${res.status}`);
       const bars = (d.candles || []).map(toBar);
       if (d.forming) bars.push(toBar(d.forming));
@@ -36,9 +50,9 @@ const CandleClient = (function () {
     return promise;
   }
   // the window shared by the chart's higher timeframes and the table: bounds on candle edges, so the same within one candle
-  function recent(coin, tf) {
+  function recent(coin, tf, stored) {
     const ms = TF_MS[tf], open = Math.floor(Date.now() / ms) * ms;
-    return get(coin, tf, open - RECENT * ms, open + ms, true);
+    return get(coin, tf, open - RECENT * ms, open + ms, true, stored);
   }
   // a moment in the past (the replay, the review): what each timeframe looked like then. Its candles closed by the moment, and
   // the one still forming then built from a lower timeframe up to the moment, like TradingView's replay. The chart and the
@@ -69,5 +83,5 @@ const CandleClient = (function () {
     if (forming) closed.push(forming);
     return { bars: closed };
   }
-  return { get, recent, at, formingAt, openAt, TF_MS, held: () => cache.size }; // held: how many answers are kept (the tests read it)
+  return { get, recent, at, formingAt, openAt, TF_MS, held: () => cache.size, onTheWay: () => ({ full: running, waiting: waiting.length }) }; // held: how many answers are kept, onTheWay: the full answers asked and waiting (the tests read them)
 })();

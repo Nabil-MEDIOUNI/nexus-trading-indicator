@@ -350,9 +350,18 @@
     // slots are the candles' indexes at once and the view lands right in the same frame (no frame on the old slots)
     function clearSeries() { future.setData([]); futureTo = 0; emaFast.setData([]); emaSlow.setData([]); volume.setData([]); if (rsi) for (const x of rsi.all) x.setData([]); }
     // merge newer candles quietly (the full answer after a quick paint, or after the page comes back), the view stays put
-    function mergeBars(more) {
+    // forming: more ends with the full answer's forming candle, which takes the place of the one on the chart (a week, a month
+    // or a futures market: the quick paint's forming candle is built from the stored minutes only). The prices seen on the
+    // chart since stay in its high and low
+    function mergeBars(more, forming) {
+      const n = state.bars.length, cur = n ? state.bars[n - 1] : null, f = forming && cur ? more.find((x) => x.time === cur.time) : null;
+      let swapped = false;
+      if (f && (f.open !== cur.open || f.high !== cur.high || f.low !== cur.low || f.close !== cur.close || f.volume !== cur.volume)) {
+        const c = Object.assign({}, f, { high: Math.max(f.high, cur.high), low: Math.min(f.low, cur.low) });
+        state.bars[n - 1] = c; series.update(lw(c)); swapped = true;
+      }
       const have = new Set(state.bars.map((x) => x.time)), add = more.filter((x) => !have.has(x.time));
-      if (!add.length) return false;
+      if (!add.length) { if (swapped) { setVolume(); render(); } return swapped; }
       const view = viewNow(), last = state.bars[state.bars.length - 1].time, merged = state.bars.concat(add).sort((a, z) => a.time - z.time);
       if (add.every((x) => x.time > last)) {
         // only newer candles: every slot on screen stays where it is, so the view is not touched (no frame where a click lands on
@@ -401,11 +410,13 @@
         // without a socket, week and month, asks for it here)
         // candles (stored ones at once, no wait on Kraken) and the higher timeframes are prepared together and swapped in one frame:
         // the old coin's or timeframe's drawings never show on the new candles, and nothing appears in pieces
-        const to = Math.min(end + ms, from + 4900 * ms), quick = live && !!WS_TF[tf];
+        // 2026-11-18: every live chart takes the quick path. A week, a month and a futures market have no candles on the socket:
+        // their forming candle comes in the stored answer (built from the stored minutes, at once) and again, whole, in the full one
+        const to = Math.min(end + ms, from + 4900 * ms), quick = live, ownForming = live && (!WS_TF[tf] || (typeof NexusMarkets !== "undefined" && NexusMarkets.isFutures(coin)));
         // a replay's forming candle comes with them: the first drawing is already the one at the moment (2026-10-04: it came ~50 ms
         // later, so every switch drew the Nexus layers twice and they moved under the trader's eyes)
         const open = was ? CandleClient.openAt(tf, was.t) : 0;
-        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, live && (!WS_TF[tf] || (typeof NexusMarkets !== "undefined" && NexusMarkets.isFutures(coin))), quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
+        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, ownForming, quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
         // the library shows new data at once but applies a new visible range one frame later: a picture of the chart as it was
@@ -439,7 +450,7 @@
         requestAnimationFrame(() => requestAnimationFrame(healView)); // never an empty chart (the range lands a frame late)
         if (quick) loadContext(); // the forming higher-timeframe candles (the live leg), a moment later
         // the full answer (Kraken asked for what the stored history has not reached yet) merges in quietly
-        if (quick) fetchCandles(coin, tf, from, to, false).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full); }, () => {});
+        if (quick) fetchCandles(coin, tf, from, to, ownForming).then(({ bars: full }) => { if (seq === state.seq && !rp.on && full.length) mergeBars(full, ownForming); }, () => {});
       } catch (err) {
         if (seq !== state.seq) return;
         // the last coin's candles never stay under the new name (2026-10-13: ETHUSD on the button, JTO's candles drawn); the

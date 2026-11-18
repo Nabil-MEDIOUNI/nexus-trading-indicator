@@ -19,16 +19,20 @@ function candleOf(coin, tf, t) {
 }
 const weekOpen = (t) => Math.floor((t - 4 * DAY) / TF_MS["1w"]) * TF_MS["1w"] + 4 * DAY;
 
+const globalThisFetch = {};
 function load(now) {
   const asked = [];
   const ctx = { console, setTimeout, clearTimeout, Date: class extends Date { static now() { return now.value; } }, JSON, Math, Number, Object, Map, Array, String, Promise, URL };
   ctx.globalThis = ctx; ctx.window = ctx;
   ctx.dispatchEvent = () => {}; ctx.CustomEvent = function () {};
   // the server: candles with open time in [from, to] that closed by the server's now
+  let swap = null;
+  globalThisFetch.set = (f) => { swap = f; };
   ctx.fetch = async (url) => {
+    if (swap) return swap(url);
     const u = new URL(url, "http://x"), coin = u.searchParams.get("coin"), tf = u.searchParams.get("tf"), ms = TF_MS[tf];
     const from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
-    asked.push({ coin, tf, from, to });
+    asked.push({ coin, tf, from, to, stored: u.searchParams.get("fetch") === "0", forming: u.searchParams.get("forming") === "1" });
     const rows = [];
     for (let t = tf === "1w" ? weekOpen(from) + (weekOpen(from) < from ? TF_MS["1w"] : 0) : Math.ceil(from / ms) * ms; t <= to; t += ms) if (t + ms <= now.value) rows.push(candleOf(coin, tf, t));
     return { ok: true, json: async () => ({ candles: rows, forming: null, holes: [] }) };
@@ -105,4 +109,36 @@ test("an answer older than the client keeps it is let go at the next request, no
   now.value += 6000;
   await CC.get("BTC", "1h", Date.UTC(2026, 9, 1), Date.UTC(2026, 9, 2), false);
   assert.strictEqual(CC.held(), 1, "the 50 old answers are gone");
+});
+
+test("the table's stored window asks the server's stored candles only, with the forming one, apart from the full window", async () => {
+  // 2026-11-18: the live table waited on Kraken for its first paint. Its stored window is the same 1000 candles, asked with
+  // fetch=0 (answered at once from the history), and never stands in for the full answer that follows
+  const now = { value: Date.UTC(2026, 10, 18, 12, 7, 30) };
+  const { CC, asked } = load(now);
+  await CC.recent("BTC", "1m", true);
+  await CC.recent("BTC", "1m");
+  assert.strictEqual(asked.length, 2, "two answers, the stored one is not the full one's cache");
+  assert.deepStrictEqual(asked.map((x) => [x.stored, x.forming]), [[true, true], [false, true]]);
+  assert.deepStrictEqual([asked[0].from, asked[0].to], [asked[1].from, asked[1].to], "the same window");
+});
+
+test("full answers that wait on Kraken never hold every line: a stored answer is asked at once beside them", async () => {
+  // 2026-11-18: seven full answers of the table held the browser's six lines to the server for seconds, and the next coin's
+  // stored candles waited up to 11 s behind them, the chart still showing the coin before
+  const now = { value: Date.UTC(2026, 10, 18, 12, 7, 30) };
+  const { CC } = load(now);
+  const ctx = CC; // the fetch of load() answers at once: hold the full answers by hand
+  const held = [], sent = [];
+  const vmFetch = (url) => { const u = new URL(url, "http://x"); sent.push(u.searchParams.get("fetch") === "0" ? "stored" : "full"); if (u.searchParams.get("fetch") === "0") return Promise.resolve({ ok: true, json: async () => ({ candles: [], forming: null, holes: [] }) }); return new Promise((r) => held.push(() => r({ ok: true, json: async () => ({ candles: [], forming: null, holes: [] }) }))); };
+  globalThisFetch.set(vmFetch);
+  const full = ["1w", "1d", "4h", "1h", "15m", "5m", "1m"].map((tf) => ctx.recent("ETH", tf));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 3, waiting: 4 }, "three full answers on the way, four wait their turn");
+  await ctx.recent("SOL", "4h", true); // answered while the full ones still wait
+  assert.strictEqual(sent.filter((s) => s === "stored").length, 1);
+  while (held.length) { held.shift()(); await new Promise((r) => setTimeout(r, 0)); }
+  await Promise.all(full);
+  assert.deepStrictEqual({ ...ctx.onTheWay() }, { full: 0, waiting: 0 });
+  assert.strictEqual(sent.filter((s) => s === "full").length, 7);
 });

@@ -65,7 +65,8 @@ test("the table asks for its candles with the chart's, so it is filled when the 
     document.querySelector('#cvTfs [data-tf="1h"]').click();
     while (performance.now() - t0 < 10000 && (out.a == null || out.c == null)) {
       if (out.a == null && ChartView.chart.state.ready === "ALGO|1h") out.a = performance.now() - t0;
-      if (out.c == null && out.a != null && el.getAttribute("aria-busy") === "false" && (el.dataset.for || "").startsWith("ALGO|1h|")) out.c = performance.now() - t0;
+      // the table is filled at its first rows (2026-11-18: the stored candles' rows, the full ones follow: data-stage)
+      if (out.c == null && out.a != null && el.dataset.stage && (el.dataset.for || "").startsWith("ALGO|1h|")) out.c = performance.now() - t0;
       await new Promise((r) => requestAnimationFrame(r));
     }
     return out;
@@ -126,4 +127,42 @@ test("steps held by hand compute the table once a frame, not seven rows for ever
   });
   expect(got.settled).toBe(true); // the table is the last step's
   expect(got.reads).toBeLessThanOrEqual(14); // at most two tables of seven rows, not twenty
+});
+
+test("a live switch paints from the stored candles at once while Kraken takes 3 s, and the newest minutes fill in after", async ({ page }) => {
+  // 2026-11-18, the trader's desk: every answer that holds Kraken's newest minutes took 1.5 to 4.6 s (the server asks Kraken for
+  // the minutes past the history keeper), and the Nexus table, the weekly chart and a futures market's chart waited for them.
+  // Here every full answer comes 3 s late and the stored ones (fetch=0) at once: the candles, the legend and the table of the new
+  // coin are there long before the 3 s, then the full answers arrive
+  const { fakeCoins } = require("./fake-coins");
+  await fakeCoins(page);
+  await open(page);
+  const SLOW = 3000;
+  await page.route(/\/api\/candles\?/, async (route) => {
+    if (new URL(route.request().url()).searchParams.get("fetch") !== "0") await new Promise((r) => setTimeout(r, SLOW));
+    return route.fallback();
+  });
+  const measure = (coin, tf, act) => page.evaluate(async ([coin, tf, act]) => {
+    const el = document.querySelector("#cvTable"), ch = ChartView.chart, out = {}, t0 = performance.now();
+    if (act === "tf") document.querySelector(`#cvTfs [data-tf="${tf}"]`).click(); else document.querySelector(`#wlTable .wl-coin[data-coin="${coin}"]`).click();
+    while (performance.now() - t0 < 15000 && out.full == null) {
+      const ms = performance.now() - t0, sym = (document.querySelector("#cvLegend .lg-sym b") || {}).textContent || "", mine = (el.dataset.for || "").startsWith(`${coin}|${tf}|live`);
+      if (out.candles == null && ch.state.ready === `${coin}|${tf}` && ch.onChart.coin === coin && ch.bars.length) out.candles = ms;
+      if (out.legend == null && sym.includes(`${coin} / U.S. Dollar`)) out.legend = ms;
+      if (out.table == null && mine && el.dataset.stage) out.table = ms;
+      if (mine && el.dataset.stage && !(el.dataset.stage === "stored" || el.dataset.stage === "full")) out.badStage = el.dataset.stage;
+      if (out.full == null && mine && el.dataset.stage === "full" && el.getAttribute("aria-busy") === "false" && ch.state.full === `${coin}|${tf}`) out.full = ms;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return out;
+  }, [coin, tf, act]);
+  // a spot coin and a futures market on 15m, then the weekly chart (no socket: its forming candle comes from the server)
+  for (const [coin, tf, act] of [["PEPE", "15m", "coin"], ["GOLD", "15m", "coin"], ["GOLD", "1w", "tf"]]) {
+    const t = await measure(coin, tf, act);
+    console.log(`${coin} ${tf} with Kraken ${SLOW} ms late (ms):`, JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)]))));
+    expect(t.badStage).toBeUndefined();
+    for (const k of ["candles", "legend"]) expect(t[k], `${coin} ${tf}: ${k}`).toBeLessThan(1000);
+    if (act === "coin") expect(t.table, `${coin} ${tf}: the table`).toBeLessThan(1000);
+    expect(t.full, `${coin} ${tf}: the full answers`).toBeGreaterThan(SLOW - 200);
+  }
 });
