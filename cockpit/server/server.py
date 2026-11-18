@@ -52,7 +52,7 @@ import kraken_history
 import reviews_claude
 import reviews_eyes
 import position_result
-import edge_stats
+import setup_stats
 import trader_book
 import reviews_store
 import live_detect
@@ -1507,8 +1507,8 @@ def memo(name, build):
     return value
 
 
-def report_trades():
-    """The trader's own trades with a result, for the Reports: the reviewed trades whose position is locked (their result
+def statistics_trades():
+    """The trader's own trades with a result, for Statistics: the reviewed trades whose position is locked (their result
     is in R without fees) and the journal's closed trades (their R after fees, as the Journal shows it)."""
     out = []
     for t in reviews_store.load(REVIEWS_DIR):
@@ -1556,13 +1556,13 @@ def report_trades():
                 }
             )
     # the forward test (the detector's trades, source live) and the backtest (the posted books' trades, source backtest),
-    # each with its result; the variants of a family that saw the same entry are one trade (edge_stats.families counts them the
+    # each with its result; the variants of a family that saw the same entry are one trade (setup_stats.families counts them the
     # same way), a stop moved in hindsight never counts
-    out.extend(memo("report_backtest_trades", _report_backtest_trades))
+    out.extend(memo("statistics_backtest_trades", _statistics_backtest_trades))
     return {"trades": out}
 
 
-def _report_backtest_trades():
+def _statistics_backtest_trades():
     # the trader: "statistics show so much more forward tests than the actual forward tests ... things are not connected":
     # the trades Forward, Backtest and the families' records read (visible_backtest_trades: a forward trade of a setup the detector no
     # longer runs is archived), never every row ever recorded
@@ -3535,7 +3535,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 {"setups": setups} if setups else {"setups": [], "say": NO_SETUPS},
             )
         elif (
-            parsed.path == "/api/edge/families"
+            parsed.path == "/api/setups/records"
         ):  # each family's backtest and forward record, ranked by trust
             setups = running_setups()
             # the families' four year records, written with the system (each with its rank); the file's time in
@@ -3547,7 +3547,7 @@ class AppHandler(BaseHTTPRequestHandler):
             fbt = os.path.getmtime(fb_path) if os.path.exists(fb_path) else 0
             fams = memo(
                 f"families:{fbt}",
-                lambda: edge_stats.families(trades_for_records(), setups, fb),
+                lambda: setup_stats.families(trades_for_records(), setups, fb),
             )
             self._json(
                 200,
@@ -3556,7 +3556,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     # every running setup numbered by the same trust, with its family's number
                     "setups": memo(
                         f"setups-ranked:{fbt}",
-                        lambda: edge_stats.setups_ranked(
+                        lambda: setup_stats.setups_ranked(
                             trades_for_records(), setups, fams, own=bool(fb)
                         ),
                     ),
@@ -3725,8 +3725,8 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         elif parsed.path == "/api/tradingview/drawings":
             self._json(200, {"drawings": load_tv_drawings()})
-        elif parsed.path == "/api/reports/trades":
-            self._json(200, report_trades())
+        elif parsed.path == "/api/statistics/trades":
+            self._json(200, statistics_trades())
         elif parsed.path == "/api/data/export":
             body = json.dumps(export_data(), indent=1).encode("utf-8")
             self._send(
@@ -3754,7 +3754,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 "/journal/closed",
                 "/forward",
                 "/reviews",
-                "/stats",
+                "/statistics",
                 "/improve",
                 "/accounts",
                 "/help",

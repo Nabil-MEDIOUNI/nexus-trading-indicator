@@ -4,7 +4,7 @@
 // starts to wait on something.
 const { test, expect, openApp } = require("./fixtures");
 
-const PAGES = ["railChart", "railReviews", "railBacktest", "railForward", "railAccounts", "railStats", "railImprove", "railToday"];
+const PAGES = ["railChart", "railReviews", "railBacktest", "railForward", "railAccounts", "railStatistics", "railImprove", "railLive"];
 const FIRST_MS = 1500, AGAIN_MS = 600, TF_MS = 2500, LAYER_MS = 600;
 
 // the e2e Kraken only has ALGO candles, so the chart starts on ALGO

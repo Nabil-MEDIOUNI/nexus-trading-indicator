@@ -164,8 +164,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 #main > .wrap { max-width: none; }
 .foot.foot { display: none; } /* less text; How it works is the top bar's help button */
 a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
-/* Today: the old Journal's killzone cards and table, the status in words */
-#dayTab .tbl-wrap { min-height: 160px; }
+/* Live: the old Journal's killzone cards and table, the status in words */
+#liveTab .tbl-wrap { min-height: 160px; }
 .day-table .side.buy { color: var(--pos); } .day-table .side.sell { color: var(--neg); }
 .day-table .pos { color: var(--pos); font-weight: 600; } .day-table .neg { color: var(--neg); font-weight: 600; }
 /* the trader: "when there are no trades the line in the table is hoverable and clickable for no reason": only a trade's
@@ -1891,8 +1891,8 @@ body.review-resizing { cursor: col-resize; user-select: none; }
 .review-path .nm { font-size: 12.5px; }
 .review-path .st { text-align: center; white-space: normal; line-height: 1.25; font-size: 11px; }
 
-/* Reports: a head with the choice of trades and the count, four tiles, the charts in cards, the trades as the table view */
-.reports-page { padding: 20px 0 48px; }
+/* Statistics: a head with the choice of trades and the count, four tiles, the charts in cards, the trades as the table view */
+.statistics-page { padding: 20px 0 48px; }
 .rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
 .rp-head h2 { margin: 0; font-size: var(--text-xl); }
 .rp-n { margin: 0 0 0 auto; color: var(--ink2); font-size: var(--text-sm); }
@@ -2047,7 +2047,7 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 /* ---- The Journal in the same frame: the three killzones as one strip parted by thin lines (the name in small capitals,
    the hours, the state at the right, the progress line under each), then the frame's own tab row (Open, History) with the count
    and the actions, then the table flush, its first and last cells on the frame's 16px edge. */
-#journalTab, #dayTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Today in the Journal's card */
+#journalTab, #liveTab { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; } /* Live in the Journal's card */
 .kz-cards { gap: 0; margin: 0; border-bottom: 1px solid var(--line); }
 .kz { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 12px 16px 12px; row-gap: 3px; }
 .kz:first-child { border-left: 0; }
@@ -2246,14 +2246,14 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 /* Try again in the chart's status line: a word in the line, clear of the buttons beside it */
 .cv-status .cv-retry { min-height: 0; height: auto; padding: 0; margin: 0 10px 0 4px; border: 0; background: none; color: var(--accent); font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; vertical-align: baseline; }
 /* the system's two lists (the forward test, the backtest) carry no review links under them */
-html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-sidelinks, html[data-area="today"] .review-sidelinks { display: none; } /* the Reviews' own links show in Reviews only */
+html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-sidelinks, html[data-area="live"] .review-sidelinks { display: none; } /* the Reviews' own links show in Reviews only */
 /* the top bar stays put while the page scrolls (the rail beside it is fixed), and its logo sits over the rail's icons:
    the logo sits over the rail's icons (the rail block at the end of this file) */
 .topbar { position: sticky; top: 0; z-index: 30; }
 .topbar-in { padding-left: 20px; }
-/* the edge table spans the page above the cards */
-.rp-edge { margin-top: 16px; }
-.rp-edge .rp-table th[scope="row"] { font-weight: 500; }
+/* the records table spans the page above the cards */
+.rp-records { margin-top: 16px; }
+.rp-records .rp-table th[scope="row"] { font-weight: 500; }
 /* five tiles in one row on a wide screen, two on a narrow one */
 /* How it works, a vertical loop of five steps and two short lists, one icon each, everything on one left edge */
 .help-lead { margin: 0 0 16px; color: var(--ink2); }
@@ -2273,9 +2273,9 @@ html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-
 }
 @media (max-width: 1279px) { .day-table { min-width: 600px; } .day-table col.c-mkt { width: 26%; } .day-table col.c-side { width: 14%; } .day-table col.c-px { width: 15%; } .day-table col.c-r { width: 12%; } .day-table col.c-st { width: 18%; } }
 /* the Live bar's switch and menu are one height; the family rows are white, a line above, no grey band */
-#dayTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
-#dayTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
-#dayTab .day-bar .day-coin { height: 36px; margin-left: auto; }
+#liveTab .day-bar .day-seg { height: 36px; box-sizing: border-box; border-radius: 8px; padding: 3px; }
+#liveTab .day-bar .day-seg button { border-radius: 6px; font-size: var(--text-sm); }
+#liveTab .day-bar .day-coin { height: 36px; margin-left: auto; }
 :is(#dayTable, #dayMine) tr.grp td { background: var(--surface); height: 44px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 :is(#dayTable, #dayMine) tr.grp .grp-row { background: transparent; }
 :is(#dayTable, #dayMine) tbody tr.grp:first-child td { border-top: 0; }
@@ -2331,10 +2331,10 @@ html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-
 @media (prefers-reduced-motion: reduce) { .skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c { animation: none; } }
 /* Live is one card the height of the window: the killzone cards and the bar stay at the top, the table scrolls inside it,
    its header row sticks, and each family's row sticks under the header until the next family pushes it on */
-#dayTab:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--topbar-h, 49px) - 24px); min-height: 420px; }
-#dayTab .kz-cards, #dayTab .day-bar { flex: none; }
-#dayTab .views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#dayTab .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
+#liveTab:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--topbar-h, 49px) - 24px); min-height: 420px; }
+#liveTab .kz-cards, #liveTab .day-bar { flex: none; }
+#liveTab .views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#liveTab .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
 :is(#dayTable, #dayMine) thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 :is(#dayTable, #dayMine) tr.grp td { position: sticky; top: 40px; z-index: 2; }
 /* a Live trades card is one button over its whole area (the chart opens on its coin), the Review link sits above it */
@@ -2521,8 +2521,8 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
    box near the right edge used to shrink to the room left and wrap); a long one wraps only past 320px, at word breaks */
 .tip-layer { width: max-content; max-width: min(320px, calc(100vw - 16px)); overflow-wrap: normal; text-wrap: pretty; }
 /* Live's footer, a slim line of live facts under the table */
-#dayTab .day-foot { flex: none; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink2); font-size: var(--text-xs); }
-#dayTab .day-foot:empty { display: none; }
+#liveTab .day-foot { flex: none; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink2); font-size: var(--text-xs); }
+#liveTab .day-foot:empty { display: none; }
 .day-foot-i { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; } /* the icon and the words on one middle line (the trader, 2026-10-19) */
 .day-foot-i > span { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
 .day-foot-i .ic { flex: none; }
@@ -2617,22 +2617,22 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .review-check .bad { color: var(--neg); }
 /* the windows between the killzones on Live's card row, in the day's order: slimmer and quieter than a killzone, the
    same facts (the time, the status, the trades open in it) */
-#dayTab .kz-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* one row whatever the number of cards (the day from midnight adds the after midnight part) */ /* Asia first, a killzone like the others; every card one width, the windows between hold trades too */
-#dayTab .kz.gap { background: var(--bg); }
-#dayTab .kz.gap h3 { color: var(--ink3); }
-#dayTab .kz.gap .t { color: var(--ink2); }
-#dayTab .kz.gap .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); }
-#dayTab .kz.gap.active .s { color: var(--accent); }
-#dayTab .kz .tz { display: none; }
-@media (max-width: 1279px) { #dayTab .kz .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); } }
+#liveTab .kz-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* one row whatever the number of cards (the day from midnight adds the after midnight part) */ /* Asia first, a killzone like the others; every card one width, the windows between hold trades too */
+#liveTab .kz.gap { background: var(--bg); }
+#liveTab .kz.gap h3 { color: var(--ink3); }
+#liveTab .kz.gap .t { color: var(--ink2); }
+#liveTab .kz.gap .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); }
+#liveTab .kz.gap.active .s { color: var(--accent); }
+#liveTab .kz .tz { display: none; }
+@media (max-width: 1279px) { #liveTab .kz .s { grid-column: 1 / -1; grid-row: auto; text-align: left; font-size: var(--text-xs); } }
 /* the cards of Live in one shape: the name, the time, now or when it starts, the trades open, the bar, all left aligned */
-#dayTab .kz { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-#dayTab .kz h3 { margin-bottom: 2px; } #dayTab .kz .c { margin-top: 0; } #dayTab .kz .bar { margin-top: 4px; }
-#dayTab .kz .s { grid-column: auto; grid-row: auto; text-align: left; font-size: var(--text-xs); color: var(--ink2); min-height: 1.4em; }
-#dayTab .kz.active .s { color: var(--accent); font-weight: 600; }
-#dayTab .kz .c { margin-top: 2px; }
-#dayTab .kz .bar { align-self: stretch; margin-top: auto; }
-#dayTab .kz.finished h3, #dayTab .kz.finished .t { opacity: .7; }
+#liveTab .kz { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+#liveTab .kz h3 { margin-bottom: 2px; } #liveTab .kz .c { margin-top: 0; } #liveTab .kz .bar { margin-top: 4px; }
+#liveTab .kz .s { grid-column: auto; grid-row: auto; text-align: left; font-size: var(--text-xs); color: var(--ink2); min-height: 1.4em; }
+#liveTab .kz.active .s { color: var(--accent); font-weight: 600; }
+#liveTab .kz .c { margin-top: 2px; }
+#liveTab .kz .bar { align-self: stretch; margin-top: auto; }
+#liveTab .kz.finished h3, #liveTab .kz.finished .t { opacity: .7; }
 /* the account fields breathe: room under the label and above the help line (the 6px audit) */
 .set-num label { display: block; margin-bottom: 6px; }
 .set-num .set-help { margin-top: 6px; }
@@ -2657,13 +2657,13 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .day-behind { color: var(--neg); } .day-behind .ic { color: var(--neg); }
 /* the trader: "I don't get the font colours ... just have the active one have the colour, the rest not": every card the same
    neutral words, the running window's name and time in the accent */
-#dayTab .kz h3, #dayTab .kz.gap h3 { color: var(--ink3); }
-#dayTab .kz .t, #dayTab .kz.gap .t { color: var(--ink); }
-#dayTab .kz .c { color: var(--ink2); }
-#dayTab .kz.gap { background: var(--surface); }
-#dayTab .kz.finished h3, #dayTab .kz.finished .t { opacity: 1; }
-#dayTab .kz.active h3, #dayTab .kz.active .t { color: var(--accent); }
-#dayTab .kz .c .info-i { margin-left: 4px; vertical-align: -2px; }
+#liveTab .kz h3, #liveTab .kz.gap h3 { color: var(--ink3); }
+#liveTab .kz .t, #liveTab .kz.gap .t { color: var(--ink); }
+#liveTab .kz .c { color: var(--ink2); }
+#liveTab .kz.gap { background: var(--surface); }
+#liveTab .kz.finished h3, #liveTab .kz.finished .t { opacity: 1; }
+#liveTab .kz.active h3, #liveTab .kz.active .t { color: var(--accent); }
+#liveTab .kz .c .info-i { margin-left: 4px; vertical-align: -2px; }
 /* the trader: "the forming at the bottom, the open trades on top": a quiet titled row opens each section of Live's table */
 :is(#dayTable, #dayMine) tr.sec td { padding: 0px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 :is(#dayTable, #dayMine) tr.sec .sec-name { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
@@ -2678,8 +2678,8 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .nx-table { border: 0; } /* the table's own merged cell borders draw its frame */
 /* the frame draws the outer lines: the first card has no left line of its own, no card a top line; the last trade of a list no
    bottom line on the panel's own */
-#dayTab .kz-cards .kz { border-top: 0; }
-#dayTab .kz-cards .kz:first-child { border-left: 0; }
+#liveTab .kz-cards .kz { border-top: 0; }
+#liveTab .kz-cards .kz:first-child { border-left: 0; }
 .review-items > li:last-child > button { border-bottom: 0; }
 .day-checking { color: var(--ink2); } .day-checking .ic, .day-behind .ic[href] { animation: spin 1s linear infinite; }
 /* the trader: "the In trade and Forming rows should not be clickable, they are just separations" */
@@ -2786,10 +2786,10 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-tiles-vs .rp-v { font-size: 18px; }
 .rp-tiles-vs .rp-of { display: block; margin-top: 2px; font-size: var(--text-xs); }
 /* the families table: grouped columns, a line before each group, the numbers narrow, the name takes the rest */
-.rp-edge-t .grp { border-left: 1px solid var(--line); }
-.rp-edge-t .rp-groups th.grp { text-align: center; }
-.rp-edge-t td.num, .rp-edge-t thead tr:last-child th { width: 64px; white-space: nowrap; }
-.rp-edge-t th[scope="row"] { white-space: nowrap; }
+.rp-records-t .grp { border-left: 1px solid var(--line); }
+.rp-records-t .rp-groups th.grp { text-align: center; }
+.rp-records-t td.num, .rp-records-t thead tr:last-child th { width: 64px; white-space: nowrap; }
+.rp-records-t th[scope="row"] { white-space: nowrap; }
 .rp-more { display: flex; justify-content: center; padding-top: 8px; }
 
 /* What to do as a picture: the lanes of who does what, then each step a sentence and a real part of the page */
@@ -2857,16 +2857,16 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .rp-flow { columns: 3 352px; column-gap: 12px; } /* 2026-11-08: 352, the wider rail left the short tables wider than their cards at 1280 */
 .rp-flow > .rp-card { overflow-x: auto; }
 .rp-flow > .rp-card { display: block; break-inside: avoid; margin: 0 0 12px; }
-.rp-edge-t thead th { white-space: nowrap; }
+.rp-records-t thead th { white-space: nowrap; }
  /* once used, the one system that runs */
 /* the layout the trader chose: the strip (two blocks in the killzone cards' type), then one scroll for Your trades, the
    filters and the detections (the detections' header sticks at its top), Forming shut, one word a row */
 .day-acct { flex: none; margin: 0; } /* the account in tiles, then Your trade and Next in the table's look */
-#dayTab .views { overflow: auto; } /* one scroller: the panel and the table move together */
-#dayTab .views > .tbl-wrap, #dayTab .day-acct .tbl-wrap { flex: none; min-height: 0; overflow: visible; }
+#liveTab .views { overflow: auto; } /* one scroller: the panel and the table move together */
+#liveTab .views > .tbl-wrap, #liveTab .day-acct .tbl-wrap { flex: none; min-height: 0; overflow: visible; }
 /* the trader (2026-10-22): "a clear separation between the top section and the bottom section": a band of the page's own
    grey between the account and all the detections, its lines the tables' own */
-#dayTab .day-split { flex: none; height: 24px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#liveTab .day-split { flex: none; height: 24px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .acct-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
 .acct-s { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; }
 .acct-s + .acct-s { border-left: 1px solid var(--line); }
@@ -2943,7 +2943,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr); }
   .acct-dash .acct-s:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
 }
-html[data-tab="day"] .top-acct { display: none; } /* Live shows the account in its own head */
+html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in its own head */
 .acct-dash .acct-line .k { white-space: normal; overflow: visible; text-overflow: clip; }
 /* on a phone the top bar is one row: the brand's mark and name, the account, Live, Pause and the bell */
 @media (max-width: 767px) { .topbar-in { flex-wrap: nowrap; gap: 8px; } .top-right { width: auto; flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 4px; } .live-status { flex: none; margin-right: 0; } }
@@ -2975,7 +2975,7 @@ html[data-tab="day"] .top-acct { display: none; } /* Live shows the account in i
 /* a request that failed, said where its data would be (the last answer stays on screen) */
 .load-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid rgba(179, 38, 30, .3); border-radius: var(--radius); background: rgba(179, 38, 30, .05); color: var(--neg); font-size: var(--text-sm); }
 .load-fail[hidden] { display: none; }
-#dayTab > .load-fail { margin: 8px 0 0; }
+#liveTab > .load-fail { margin: 8px 0 0; }
 /* narrower than 1280px a list with no trade picked is one column: the list takes the width and the height, the "pick a
    trade" note leaves (it was squeezed into a strip beside the list on a phone) */
 @media (max-width: 1279px) {
@@ -3054,7 +3054,7 @@ html[data-tab="day"] .top-acct { display: none; } /* Live shows the account in i
 /* the trader: "there's an extra scrolling behavior in the page": a hidden label (.sr, absolute) inside Live's scrolling area
    escaped it (the area was not its positioning box) and stretched the page below a short window. The scrolling areas hold
    what they scroll. */
-#dayTab .views, .tbl-wrap, .review-side, .review-detail { position: relative; }
+#liveTab .views, .tbl-wrap, .review-side, .review-detail { position: relative; }
 
 /* the trader, 2026-10-24: "responsive layout is terrible and broken and sidebar is so terrible". Narrower than 1280px (round 3,
    was 1100px) a list page is a list, then a trade: the list takes the page until a trade is picked; a picked trade puts its
@@ -3352,52 +3352,52 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .rail .rail-btn { display: none; }
   .rail .rail-btn::before { display: none; }
   .rail-long { display: inline; } .rail-short { display: none; }
-  #railToday, #railChart, #railReviews, #railBacktest, .rail #railMore { display: flex; grid-row: 3; grid-column: span 6; min-width: 0; height: 48px; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 0 2px; font-size: 11px; font-weight: 500; }
+  #railLive, #railChart, #railReviews, #railBacktest, .rail #railMore { display: flex; grid-row: 3; grid-column: span 6; min-width: 0; height: 48px; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 0 2px; font-size: 11px; font-weight: 500; }
   .rail.more-open { border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); padding-top: 10px; }
-  .rail.more-open #railForward, .rail.more-open #railAccounts, .rail.more-open #railStats, .rail.more-open #railImprove, .rail.more-open #helpBtn, .rail.more-open #settingsBtn { display: flex; grid-column: span 10; min-width: 0; height: 48px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
+  .rail.more-open #railForward, .rail.more-open #railAccounts, .rail.more-open #railStatistics, .rail.more-open #railImprove, .rail.more-open #helpBtn, .rail.more-open #settingsBtn { display: flex; grid-column: span 10; min-width: 0; height: 48px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
   .rail.more-open #settingsBtn { margin-bottom: 6px; }
   .rail .rail-btn[aria-current="page"], .rail #railMore[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .rail:has(#railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStats[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"]) #railMore { color: var(--accent); font-weight: 600; }
+  .rail:has(#railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStatistics[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"]) #railMore { color: var(--accent); font-weight: 600; }
 }
 
 /* 2026-11-08, round 2: Live on a phone is one column that scrolls with the page, no box of its own scrolls up and down. The
    account and today first, then Your trade and Next, then the killzones two to a row, then all the detections and the foot */
 @media (max-width: 767px) {
-  #dayTab:not([hidden]) { height: auto; min-height: 0; }
-  #dayTab .views { display: contents; }
-  #dayTab > .load-fail { order: 0; }
-  #dayTab .day-acct { order: 1; }
-  #dayTab .kz-cards { order: 2; }
-  #dayTab .day-split { order: 3; border-top: 0; }
-  #dayTab .day-bar { order: 4; }
-  #dayTab .views > .tbl-wrap { order: 5; }
-  #dayTab .day-foot { order: 6; }
-  #dayTab .kz-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; border-bottom: 0; border-top: 1px solid var(--line); }
-  #dayTab .kz-cards .kz, #dayTab .kz-cards .kz:first-child { border: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
-  #dayTab .kz-cards .kz:nth-child(odd) { border-right: 1px solid var(--line); }
-  #dayTab .kz-cards .kz:nth-child(odd):last-child { grid-column: 1 / -1; border-right: 0; }
-  #dayTab .views > .tbl-wrap, #dayTab .day-acct .tbl-wrap { overflow-x: auto; overflow-y: hidden; }
-  #dayTab .day-bar { padding: 12px 16px; gap: 8px; }
-  #dayTab .day-bar .day-all-h { flex: 1 1 100%; }
-  #dayTab .day-bar .day-seg { flex: 1 1 100%; overflow-x: auto; }
-  #dayTab .day-bar .day-coin { margin-left: 0; flex: 1 1 100%; }
+  #liveTab:not([hidden]) { height: auto; min-height: 0; }
+  #liveTab .views { display: contents; }
+  #liveTab > .load-fail { order: 0; }
+  #liveTab .day-acct { order: 1; }
+  #liveTab .kz-cards { order: 2; }
+  #liveTab .day-split { order: 3; border-top: 0; }
+  #liveTab .day-bar { order: 4; }
+  #liveTab .views > .tbl-wrap { order: 5; }
+  #liveTab .day-foot { order: 6; }
+  #liveTab .kz-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; border-bottom: 0; border-top: 1px solid var(--line); }
+  #liveTab .kz-cards .kz, #liveTab .kz-cards .kz:first-child { border: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  #liveTab .kz-cards .kz:nth-child(odd) { border-right: 1px solid var(--line); }
+  #liveTab .kz-cards .kz:nth-child(odd):last-child { grid-column: 1 / -1; border-right: 0; }
+  #liveTab .views > .tbl-wrap, #liveTab .day-acct .tbl-wrap { overflow-x: auto; overflow-y: hidden; }
+  #liveTab .day-bar { padding: 12px 16px; gap: 8px; }
+  #liveTab .day-bar .day-all-h { flex: 1 1 100%; }
+  #liveTab .day-bar .day-seg { flex: 1 1 100%; overflow-x: auto; }
+  #liveTab .day-bar .day-coin { margin-left: 0; flex: 1 1 100%; }
   /* the account's three figures: two to a row, the risk on its own row. The skeleton has the
      same three, so nothing moves when the numbers come */
   .acct-dash .dash-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acct-dash .dash-figs > div:nth-child(3) { grid-column: 1 / -1; }
   /* an empty line of Your trade and Next holds two lines of text, its skeleton as tall */
-  #dayTab #dayMine td.mine-empty { height: 64px; box-sizing: border-box; }
+  #liveTab #dayMine td.mine-empty { height: 64px; box-sizing: border-box; }
   /* an empty table's line stays on screen and wraps while the table itself is wider than the phone */
-  #dayTab :is(.day-empty, .mine-empty) { text-align: left; }
-  #dayTab :is(.day-empty, .mine-empty) > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
+  #liveTab :is(.day-empty, .mine-empty) { text-align: left; }
+  #liveTab :is(.day-empty, .mine-empty) > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
 }
 /* round 2: Live on a tablet and a small laptop (768 to 1279px): the killzones four to a row, so each time stays on one line.
    From 1280px the account, today and the forward test share one row, the account a little wider */
 @media (min-width: 768px) and (max-width: 1279px) {
-  #dayTab .kz-cards { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #dayTab .kz-cards .kz { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 16px; }
-  #dayTab .kz-cards .kz:nth-child(4n + 1) { border-left: 0; }
-  #dayTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1), #dayTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1) ~ .kz { border-bottom: 0; }
+  #liveTab .kz-cards { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #liveTab .kz-cards .kz { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  #liveTab .kz-cards .kz:nth-child(4n + 1) { border-left: 0; }
+  #liveTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1), #liveTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1) ~ .kz { border-bottom: 0; }
 }
 @media (min-width: 1280px) {
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr); }
@@ -3407,8 +3407,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 }
 /* a large screen: the killzones in one row, each time on one line where the width allows */
 @media (min-width: 1280px) and (max-width: 1599px) {
-  #dayTab .kz-cards .kz { padding-left: 12px; padding-right: 12px; }
-  #dayTab .kz .t { font-size: 13px; }
+  #liveTab .kz-cards .kz { padding-left: 12px; padding-right: 12px; }
+  #liveTab .kz .t { font-size: 13px; }
 }
 
 /* round 2 (2026-11-08): the Chart on every device. The drawing button and the sheet's bar are for a phone only */
@@ -3622,59 +3622,59 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 
 /* Statistics: the seven tiles in full rows. Total, the headline, takes two places: 8 in one row on a wide page, 4 and 4, then
    Total alone and 3 and 3 on a tablet, then Total alone and 2, 2, 2 */
-#reportsBody { container: rpbody / inline-size; }
-#reportsBody > .rp-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
-#reportsBody > .rp-tiles > .rp-tile { min-width: 0; }
-#reportsBody > .rp-tiles > .rp-tile:first-child { grid-column: span 2; }
-#reportsBody > .rp-tiles > .rp-tile:first-child .rp-vs > span { flex: 0 0 auto; min-width: 120px; } /* the two values close, never at both ends */
-@container rpbody (max-width: 1399px) { #reportsBody > .rp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+#statisticsBody { container: rpbody / inline-size; }
+#statisticsBody > .rp-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+#statisticsBody > .rp-tiles > .rp-tile { min-width: 0; }
+#statisticsBody > .rp-tiles > .rp-tile:first-child { grid-column: span 2; }
+#statisticsBody > .rp-tiles > .rp-tile:first-child .rp-vs > span { flex: 0 0 auto; min-width: 120px; } /* the two values close, never at both ends */
+@container rpbody (max-width: 1399px) { #statisticsBody > .rp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
 @container rpbody (max-width: 799px) {
-  #reportsBody > .rp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  #reportsBody > .rp-tiles > .rp-tile:first-child { grid-column: 1 / -1; }
+  #statisticsBody > .rp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  #statisticsBody > .rp-tiles > .rp-tile:first-child { grid-column: 1 / -1; }
 }
-@container rpbody (max-width: 479px) { #reportsBody > .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@container rpbody (max-width: 479px) { #statisticsBody > .rp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 /* the tables use the whole width of their card (the phone rule made them blocks as wide as their words) */
-#reportsBody .rp-card > .rp-table { display: table; width: 100%; max-width: none; overflow: visible; }
+#statisticsBody .rp-card > .rp-table { display: table; width: 100%; max-width: none; overflow: visible; }
 /* each family on a phone and a tablet: its name and the difference, then the backtest and the forward under one heading
    (a family's name runs long, the eight columns did not fit a 708px card) */
 @container rpbody (max-width: 799px) {
-  #reportsBody .rp-edge .tbl-wrap { overflow: visible; }
-  #reportsBody .rp-edge-t, #reportsBody .rp-edge-t > :is(thead, tbody) { display: block; }
-  #reportsBody .rp-edge-t tr.rp-groups { display: none; }
-  #reportsBody .rp-edge-t tr { display: grid; grid-template-columns: 5.5em repeat(3, minmax(0, 1fr)); align-items: baseline; column-gap: 8px; }
-  #reportsBody .rp-edge-t tr > * { padding: 0; border: 0; }
-  #reportsBody .rp-edge-t thead tr { padding: 0 0 6px; border-bottom: 1px solid var(--line); }
-  #reportsBody .rp-edge-t thead th:nth-child(1) { grid-column: 2; } #reportsBody .rp-edge-t thead th:nth-child(2) { grid-column: 3; } #reportsBody .rp-edge-t thead th:nth-child(3) { grid-column: 4; }
-  #reportsBody .rp-edge-t thead th:nth-child(n + 4) { display: none; }
-  #reportsBody .rp-edge-t tbody tr { row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  #reportsBody .rp-edge-t tbody th[scope="row"] { grid-column: 1 / 4; grid-row: 1; font-weight: 600; }
-  #reportsBody .rp-edge-t tbody td { grid-row: 2; }
-  #reportsBody .rp-edge-t tbody td:nth-of-type(n + 4) { grid-row: 3; }
-  #reportsBody .rp-edge-t tbody td:nth-of-type(3n + 1) { grid-column: 2; } #reportsBody .rp-edge-t tbody td:nth-of-type(3n + 2) { grid-column: 3; } #reportsBody .rp-edge-t tbody td:nth-of-type(3n) { grid-column: 4; }
-  #reportsBody .rp-edge-t tbody td:last-child { grid-column: 4; grid-row: 1; }
-  #reportsBody .rp-edge-t tbody td:last-child::before { content: "Difference "; color: var(--ink3); font-family: var(--font); font-size: var(--text-xs); }
-  #reportsBody .rp-edge-t tbody tr::before { content: "Backtest"; grid-column: 1; grid-row: 2; }
-  #reportsBody .rp-edge-t tbody tr::after { content: "Forward"; grid-column: 1; grid-row: 3; }
-  #reportsBody .rp-edge-t tbody tr::before, #reportsBody .rp-edge-t tbody tr::after { color: var(--ink2); font-size: var(--text-xs); }
+  #statisticsBody .rp-records .tbl-wrap { overflow: visible; }
+  #statisticsBody .rp-records-t, #statisticsBody .rp-records-t > :is(thead, tbody) { display: block; }
+  #statisticsBody .rp-records-t tr.rp-groups { display: none; }
+  #statisticsBody .rp-records-t tr { display: grid; grid-template-columns: 5.5em repeat(3, minmax(0, 1fr)); align-items: baseline; column-gap: 8px; }
+  #statisticsBody .rp-records-t tr > * { padding: 0; border: 0; }
+  #statisticsBody .rp-records-t thead tr { padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+  #statisticsBody .rp-records-t thead th:nth-child(1) { grid-column: 2; } #statisticsBody .rp-records-t thead th:nth-child(2) { grid-column: 3; } #statisticsBody .rp-records-t thead th:nth-child(3) { grid-column: 4; }
+  #statisticsBody .rp-records-t thead th:nth-child(n + 4) { display: none; }
+  #statisticsBody .rp-records-t tbody tr { row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #statisticsBody .rp-records-t tbody th[scope="row"] { grid-column: 1 / 4; grid-row: 1; font-weight: 600; }
+  #statisticsBody .rp-records-t tbody td { grid-row: 2; }
+  #statisticsBody .rp-records-t tbody td:nth-of-type(n + 4) { grid-row: 3; }
+  #statisticsBody .rp-records-t tbody td:nth-of-type(3n + 1) { grid-column: 2; } #statisticsBody .rp-records-t tbody td:nth-of-type(3n + 2) { grid-column: 3; } #statisticsBody .rp-records-t tbody td:nth-of-type(3n) { grid-column: 4; }
+  #statisticsBody .rp-records-t tbody td:last-child { grid-column: 4; grid-row: 1; }
+  #statisticsBody .rp-records-t tbody td:last-child::before { content: "Difference "; color: var(--ink3); font-family: var(--font); font-size: var(--text-xs); }
+  #statisticsBody .rp-records-t tbody tr::before { content: "Backtest"; grid-column: 1; grid-row: 2; }
+  #statisticsBody .rp-records-t tbody tr::after { content: "Forward"; grid-column: 1; grid-row: 3; }
+  #statisticsBody .rp-records-t tbody tr::before, #statisticsBody .rp-records-t tbody tr::after { color: var(--ink2); font-size: var(--text-xs); }
 }
 /* the short tables on a phone: each row's name on its own line, its numbers under the column names */
 @container rpbody (max-width: 479px) {
-  #reportsBody .rp-key, #reportsBody .rp-key > :is(thead, tbody) { display: block; }
-  #reportsBody .rp-key tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; }
-  #reportsBody .rp-key.rp-key3 tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  #reportsBody .rp-key tr { border-bottom: 1px solid var(--line); }
-  #reportsBody .rp-key tr > * { padding: 6px 0; border-bottom: 0; }
-  #reportsBody .rp-key thead th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  #reportsBody .rp-key tbody th[scope="row"] { grid-column: 1 / -1; padding: 10px 0 0; }
-  #reportsBody .rp-key tbody td { padding-top: 2px; padding-bottom: 10px; }
+  #statisticsBody .rp-key, #statisticsBody .rp-key > :is(thead, tbody) { display: block; }
+  #statisticsBody .rp-key tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; }
+  #statisticsBody .rp-key.rp-key3 tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #statisticsBody .rp-key tr { border-bottom: 1px solid var(--line); }
+  #statisticsBody .rp-key tr > * { padding: 6px 0; border-bottom: 0; }
+  #statisticsBody .rp-key thead th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #statisticsBody .rp-key tbody th[scope="row"] { grid-column: 1 / -1; padding: 10px 0 0; }
+  #statisticsBody .rp-key tbody td { padding-top: 2px; padding-bottom: 10px; }
 }
 @media (max-width: 767px) {
-  #reportsBody .rp-card { padding: 16px; }
-  #reportsBody .rp-head { gap: 8px 12px; }
-  #reportsBody .rp-src button { min-height: 44px; }
+  #statisticsBody .rp-card { padding: 16px; }
+  #statisticsBody .rp-head { gap: 8px 12px; }
+  #statisticsBody .rp-src button { min-height: 44px; }
   /* the count on a row of its own under the source and the style menu: its words never move the row above them */
-  #reportsBody .rp-n { flex: 1 1 100%; margin-left: 0; }
-  #reportsBody .rp-style { min-height: 44px; }
+  #statisticsBody .rp-n { flex: 1 1 100%; margin-left: 0; }
+  #statisticsBody .rp-style { min-height: 44px; }
 }
 
 /* Accounts: the five tiles in full rows (one row wide, 3 and 2 on a tablet, the account alone then 2 and 2 on a phone) */

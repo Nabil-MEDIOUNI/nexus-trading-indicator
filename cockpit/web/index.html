@@ -28,17 +28,17 @@
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab");
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
-    var pages = { "/": "day", "/live": "day", "/forward": "reviews", "/journal": "journal", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews" };
+    var pages = { "/": "live", "/live": "live", "/forward": "reviews", "/journal": "journal", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews" };
     var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
-    d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(today|chart|journal|reports|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
-    var areas = { day: "today", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", today: "chart", reports: "stats", improve: "improve", accounts: "accounts", settings: "settings" };
+    d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(plan|chart|journal|statistics|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
+    var areas = { live: "live", forward: "forward", journal: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", plan: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
-    d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "today" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
+    d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "reviews") d.classList.add("review-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
     /* the rail's icons only (shell.js keeps it): from 768 to 1279px, folded by the trader, or a page that needs the width below 1680px */
     var railPref = ""; try { railPref = localStorage.getItem("nexusRail") || ""; } catch (e) { /* storage blocked: the default */ }
-    var vw = window.innerWidth, bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
+    var vw = window.innerWidth, bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "statistics";
     if (vw >= 768 && (vw < 1280 || railPref === "mini" || (railPref !== "full" && bigChart && vw < 1680))) d.classList.add("rail-icons");
   } catch (e) { /* the app still starts on the journal */ }
 })();
@@ -133,7 +133,7 @@
          On a phone it is a bar at the bottom: Live, Chart, Reviews, Backtest and More, the other areas in a sheet that More opens. -->
     <div class="rail-group" role="group" aria-labelledby="railHTrade">
       <p class="rail-h" id="railHTrade">Trade</p>
-      <a class="rail-btn" id="railToday" aria-label="Live" href="/" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-live"/></svg><span>Live</span></a>
+      <a class="rail-btn" id="railLive" aria-label="Live" href="/" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-live"/></svg><span>Live</span></a>
       <a class="rail-btn" id="railChart" aria-label="Chart" href="/chart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span>Chart</span></a>
       <a class="rail-btn" id="railReviews" aria-label="Reviews" href="/reviews"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-review"/></svg><span>Reviews</span></a>
     </div>
@@ -145,7 +145,7 @@
     <div class="rail-group" role="group" aria-labelledby="railHAccount">
       <p class="rail-h" id="railHAccount">Account</p>
       <a class="rail-btn" id="railAccounts" aria-label="Accounts" href="/accounts"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span>Accounts</span></a>
-      <a class="rail-btn" id="railStats" aria-label="Statistics" href="/stats"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span class="rail-long">Statistics</span><span class="rail-short">Stats</span></a>
+      <a class="rail-btn" id="railStatistics" aria-label="Statistics" href="/statistics"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span class="rail-long">Statistics</span><span class="rail-short">Stats</span></a>
       <a class="rail-btn" id="railImprove" aria-label="Improve" href="/improve"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-improve"/></svg><span>Improve</span></a>
     </div>
     <div class="rail-foot">
@@ -365,7 +365,7 @@
       </dialog>
     </section>
 
-    <section id="dayTab" role="tabpanel" aria-label="Live" hidden>
+    <section id="liveTab" role="tabpanel" aria-label="Live" hidden>
       <dialog class="review-dlg day-log-dlg" id="dayLog" aria-labelledby="dayLogTitle">
         <div class="day-log-head"><h3 id="dayLogTitle">Today's log</h3><div class="day-log-nav"><button type="button" class="icon-btn sm" id="dayLogPrev" aria-label="The day before" data-tip="The day before"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><span id="dayLogDay" class="mono"></span><button type="button" class="icon-btn sm" id="dayLogNext" aria-label="The day after" data-tip="The day after"><svg class="ic sm flip" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button></div></div>
         <p class="k" id="dayLogSum" role="status"></p>
@@ -406,20 +406,20 @@
       </div>
     </section>
 
-    <section id="todayTab" class="soon-page plan-page" role="tabpanel" aria-label="Plan" hidden>
+    <section id="planTab" class="soon-page plan-page" role="tabpanel" aria-label="Plan" hidden>
       <div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div>
     </section>
 
-    <section id="improveTab" class="reports-page improve-page" role="tabpanel" aria-label="Improve" hidden>
+    <section id="improveTab" class="statistics-page improve-page" role="tabpanel" aria-label="Improve" hidden>
       <div id="improveBody"></div>
     </section>
 
-    <section id="accountsTab" class="reports-page accounts-page" role="tabpanel" aria-label="Accounts" hidden>
+    <section id="accountsTab" class="statistics-page accounts-page" role="tabpanel" aria-label="Accounts" hidden>
       <div id="accountsBody"></div>
     </section>
 
-    <section id="reportsTab" class="reports-page" role="tabpanel" aria-label="Statistics" hidden>
-      <div id="reportsBody"></div>
+    <section id="statisticsTab" class="statistics-page" role="tabpanel" aria-label="Statistics" hidden>
+      <div id="statisticsBody"></div>
       <div class="rp-tip" id="rpTip" role="status" aria-live="polite" hidden></div>
     </section>
 
@@ -836,13 +836,13 @@
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "journal", v = d.dataset.view || "open";
         /* the panels by the tab, the rail by the area */
-        var ids = { day: "dayTab", today: "todayTab", chart: "chartTab", journal: "journalTab", review: "reviewsTab", reports: "reportsTab", improve: "improveTab" };
+        var ids = { live: "liveTab", plan: "planTab", chart: "chartTab", journal: "journalTab", reviews: "reviewsTab", statistics: "statisticsTab", improve: "improveTab" };
         Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
         var area = d.dataset.area || "forward";
-        [["today", "railToday"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["stats", "railStats"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
+        [["live", "railLive"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["statistics", "railStatistics"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
         $("settingsTab").hidden = t !== "settings"; if (t === "settings") $("settingsBtn").setAttribute("aria-current", "page");
         /* the trade panel of the Backtest shows the Backtest filters from the first frame */
-        if (t === "reviews" && (area === "backtest" || area === "forward" || area === "today")) { $("reviewStateRow").hidden = true; $("reviewNewBtn").hidden = true; } /* the two lists of the system, no review state row */
+        if (t === "reviews" && (area === "backtest" || area === "forward" || area === "live")) { $("reviewStateRow").hidden = true; $("reviewNewBtn").hidden = true; } /* the two lists of the system, no review state row */
       } catch (e) { /* the app fills everything in when it starts */ }
     })();
   </script>
@@ -870,14 +870,14 @@
   <script src="/indicators.js"></script>
   <script src="/nexus-chart.js"></script>
   <script src="/journal-view.js"></script>
-  <script src="/today-view.js"></script>
+  <script src="/live-view.js"></script>
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
   <script src="/chart-desk.js"></script>
 <script src="/reviews-view.js"></script>
   <script src="/shell.js"></script>
-  <script src="/engine/reports.js"></script>
-  <script src="/reports-view.js"></script>
+  <script src="/engine/statistics.js"></script>
+  <script src="/statistics-view.js"></script>
   <script src="/account-chart.js"></script>
   <script src="/accounts-view.js"></script>
   <script src="/improve-view.js"></script>

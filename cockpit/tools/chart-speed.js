@@ -52,9 +52,9 @@ async function main() {
     }
     // the trader: "changing coins, changing pages, changing timeframes, opening a trade, the replay, everything
     // should be faster": the desk's pages, a trade opened from each list, and a replay step, measured on the same server
-    const pages = {}, pageOf = { Live: "/", Forward: "/forward", Backtest: "/backtest", Reviews: "/reviews", Chart: "/chart", Statistics: "/stats" };
+    const pages = {}, pageOf = { Live: "/", Forward: "/forward", Backtest: "/backtest", Reviews: "/reviews", Chart: "/chart", Statistics: "/statistics" };
     const settled = (sel) => page.waitForFunction((q) => { const el = document.querySelector(q); return el && el.offsetParent !== null; }, sel, { timeout: 20000 });
-    const marks = { Live: "#dayTable", Forward: "#reviewItems", Backtest: "#reviewItems", Reviews: "#reviewItems", Chart: "#cvChart", Statistics: "#reportsTab" };
+    const marks = { Live: "#dayTable", Forward: "#reviewItems", Backtest: "#reviewItems", Reviews: "#reviewItems", Chart: "#cvChart", Statistics: "#statisticsTab" };
     for (const [name, href] of Object.entries(pageOf)) {
       pages[name] = [];
       for (let i = 0; i < rounds; i++) {

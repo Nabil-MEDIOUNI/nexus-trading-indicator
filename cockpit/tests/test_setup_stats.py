@@ -1,4 +1,4 @@
-"""The record of each setup family (server/edge_stats.py): one trade counted once per family, the backtest from the
+"""The record of each setup family (server/setup_stats.py): one trade counted once per family, the backtest from the
 program's trades, the forward test from the detector's, hindsight stops left out, the rank by the evidence. Run with:
 npm run test:server"""
 
@@ -6,7 +6,7 @@ import unittest
 
 import test_server as base  # the shared server setup (never the real cockpit/data)
 
-import edge_stats
+import setup_stats
 
 
 def f(src, setup, R, coin="BTC", at=1, entry=100.0, **kw):
@@ -43,7 +43,7 @@ class Families(unittest.TestCase):
             f("backtest", "A: x, 5m entry", 1.5, at=6, result=None),  # not closed
         ]
         rows[-1]["result"] = None
-        (a,) = edge_stats.families(rows, S)
+        (a,) = setup_stats.families(rows, S)
         self.assertEqual(a["family"], "A: x")
         self.assertEqual(
             (a["backtest"]["n"], a["backtest"]["won"], a["backtest"]["R"]), (2, 1, 0.5)
@@ -56,9 +56,11 @@ class Families(unittest.TestCase):
         rows += [
             f("backtest", "Big: z", 1.5 if i % 10 < 7 else -1, at=i) for i in range(300)
         ]
-        ranked = edge_stats.families(rows, [])
+        ranked = setup_stats.families(rows, [])
         self.assertEqual([r["family"] for r in ranked], ["Big: z", "Small: y"])
-        self.assertLess(edge_stats.lower_bound(3, 3), edge_stats.lower_bound(210, 300))
+        self.assertLess(
+            setup_stats.lower_bound(3, 3), setup_stats.lower_bound(210, 300)
+        )
 
 
 class FourYearRecords(unittest.TestCase):
@@ -72,19 +74,21 @@ class FourYearRecords(unittest.TestCase):
             f("live", "A, x", -1, at=99)
         ]
         written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
-        fam = edge_stats.families(rows, [], written)[0]
+        fam = setup_stats.families(rows, [], written)[0]
         self.assertEqual(
             fam["backtest"]["n"], 400, "the written four years, not the 3 rows held"
         )
         self.assertEqual(fam["forward"]["n"], 1)
         self.assertEqual(
-            edge_stats.families(rows, [])[0]["backtest"]["n"], 3, "without it, the rows"
+            setup_stats.families(rows, [])[0]["backtest"]["n"],
+            3,
+            "without it, the rows",
         )
 
     def test_a_family_the_records_do_not_list_reads_its_rows(self):
         rows = [f("backtest", "C, x", 1.5, at=i) for i in range(4)]
         written = [{"family": "A", "n": 400, "won": 260, "R": 250.0}]
-        got = {x["family"]: x for x in edge_stats.families(rows, [], written)}
+        got = {x["family"]: x for x in setup_stats.families(rows, [], written)}
         self.assertEqual(got["C"]["backtest"]["n"], 4)
         self.assertEqual(got["A"]["backtest"]["n"], 400)
 
@@ -94,7 +98,7 @@ class FourYearRecords(unittest.TestCase):
             {"family": "A", "n": 900, "won": 600, "R": 500.0},
             {"family": "B", "n": 50, "won": 33, "R": 40.0},
         ]
-        ranked = edge_stats.families(rows, [], written)
+        ranked = setup_stats.families(rows, [], written)
         self.assertEqual([x["family"] for x in ranked], ["A", "B"])
 
     def test_the_record_shown_is_the_systems_and_the_rank_reads_the_gates(self):
@@ -114,7 +118,7 @@ class FourYearRecords(unittest.TestCase):
                 "rank": {"n": 300, "won": 190},
             },
         ]
-        ranked = edge_stats.families([], [], written)
+        ranked = setup_stats.families([], [], written)
         self.assertEqual(
             [x["family"] for x in ranked],
             ["A", "B"],
@@ -130,7 +134,7 @@ class FourYearRecords(unittest.TestCase):
             {"key": "N1", "name": "A, x", "n": 500, "win": 0.64, "avgR": 0.6},
             {"key": "N2", "name": "A, y", "n": 150, "win": 0.64, "avgR": 0.6},
         ]
-        got = {x["key"]: x for x in edge_stats.setups_ranked([], setups, own=True)}
+        got = {x["key"]: x for x in setup_stats.setups_ranked([], setups, own=True)}
         self.assertEqual(got["N1"]["backtest"]["n"], 500)
         self.assertEqual(got["N1"]["backtest"]["won"], 320)
         self.assertLess(got["N1"]["rank"], got["N2"]["rank"], "more evidence first")
@@ -138,7 +142,7 @@ class FourYearRecords(unittest.TestCase):
 
 class Route(base.ServerCase):
     def test_the_route_answers_with_a_list(self):
-        status, got = self.api.call("GET", "/api/edge/families")
+        status, got = self.api.call("GET", "/api/setups/records")
         self.assertEqual(status, 200)
         self.assertIsInstance(got["families"], list)
 
@@ -162,14 +166,14 @@ class Pages(base.ServerCase):
             "/reviews",
             "/trade/x",
             "/chart",
-            "/stats",
+            "/statistics",
         ):
             status, body = self.api.call("GET", p)
             self.assertEqual(status, 200, p)
             self.assertIn(b"<html", body[:400].lower(), p)
 
 
-class Reports(base.ServerCase):
+class Statistics(base.ServerCase):
     def test_statistics_gets_the_backtest_once_per_family_and_never_a_hindsight_stop(
         self,
     ):
@@ -215,7 +219,7 @@ class Reports(base.ServerCase):
             {"trades": rows, "source": "backtest"},
         )
         self.assertEqual(status, 200)
-        status, got = self.api.call("GET", "/api/reports/trades")
+        status, got = self.api.call("GET", "/api/statistics/trades")
         bt = [t for t in got["trades"] if t["source"] == "backtest"]
         self.assertEqual(
             sorted((t["name"], t["R"]) for t in bt),
@@ -262,20 +266,20 @@ class Fading(unittest.TestCase):
 
     def test_thirty_trades_clearly_under_the_backtest_are_flagged(self):
         bad = [1.5] * 9 + [-1] * 21  # 30 percent won against 64
-        got = edge_stats.fading(bad, 0.64)
+        got = setup_stats.fading(bad, 0.64)
         self.assertTrue(got["fading"])
         self.assertLess(got["chance"], 0.05)
 
     def test_a_small_dip_or_too_few_trades_is_not_a_reason(self):
-        self.assertIsNone(edge_stats.fading([-1] * 29, 0.64))
+        self.assertIsNone(setup_stats.fading([-1] * 29, 0.64))
         self.assertFalse(
-            edge_stats.fading([1.5] * 17 + [-1] * 13, 0.64)["fading"]
+            setup_stats.fading([1.5] * 17 + [-1] * 13, 0.64)["fading"]
         )  # 57 percent: a dip, not a fade
 
     def test_only_the_last_thirty_count(self):
         old_bad = [-1] * 40
         recent = [1.5] * 19 + [-1] * 11
-        self.assertFalse(edge_stats.fading(old_bad + recent, 0.64)["fading"])
+        self.assertFalse(setup_stats.fading(old_bad + recent, 0.64)["fading"])
 
     def test_the_families_carry_the_flag(self):
         setups = [{"name": "F, a", "family": "F"}]
@@ -293,7 +297,7 @@ class Fading(unittest.TestCase):
             }
             for i in range(30)
         ]
-        fams = edge_stats.families(
+        fams = setup_stats.families(
             rows, setups, backtest=[{"family": "F", "n": 900, "won": 576, "R": 400.0}]
         )
         self.assertTrue(fams[0]["fade"]["fading"])

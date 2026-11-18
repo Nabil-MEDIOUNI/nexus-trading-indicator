@@ -1,6 +1,6 @@
-// Live (the home page at /; the code keeps its first name, TodayView): the old Journal's killzone cards on top,
+// Live (the home page at /; the code keeps its first name, LiveView): the old Journal's killzone cards on top,
 // under them every trade of the detector that is still open, whatever day it started, from the setups the program knows. The
-// trades are grouped by their setup family, the families ranked by their record (/api/edge/families, the forward test first,
+// trades are grouped by their setup family, the families ranked by their record (/api/setups/records, the forward test first,
 // the backtest for the rest). Each row: the market, the side, the window, since when, the position, the live price, the open
 // result in R, where price sits between the stop and the target, and its step with an icon: Forming (the level was taken, the
 // turn has not closed, no position yet), Waiting for entry (the setup confirmed, the entry order waits for price), In trade. A closed trade leaves for Forward.
@@ -186,7 +186,7 @@
     try {
       const [a, b] = await Promise.all([
         fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()),
-        fams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
+        fams.size ? null : fetch("/api/setups/records", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
       ]);
       if (b && b.families) fams = new Map(b.families.map((x) => [x.family, x]));
       status = a.status || null;
@@ -526,5 +526,5 @@
   // the skeleton at once, not after the first answer
   function show() { shown = true; ticking(true); if (!loaded) skeleton(); load(); clearInterval(timer); let n = 0; timer = setInterval(() => { n++; if (!document.hidden && (openMine().length || n % 3 === 0)) load(); }, 10000); } // every 10 seconds while your trade is open (its close shows at once), else every 30
   function hide() { shown = false; clearInterval(timer); ticking(false); watch(); }
-  root.TodayView = { show, hide, paint, fold, get rows() { return rows; }, _price(c, p) { prices.set(c, p); paintPrices(c); } }; // _price: the tests set a live price
+  root.LiveView = { show, hide, paint, fold, get rows() { return rows; }, _price(c, p) { prices.set(c, p); paintPrices(c); } }; // _price: the tests set a live price
 })(window);

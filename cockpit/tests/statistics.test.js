@@ -1,8 +1,8 @@
-// The Reports' numbers (engine/reports.js): the evaluation meter in R, the equity curve and its drawdown, the spread of
-// results, the setups' records; every one says how many trades it rests on. Run: node --test cockpit/tests/reports.test.js
+// Statistics' numbers (engine/statistics.js): the evaluation meter in R, the equity curve and its drawdown, the spread of
+// results, the setups' records; every one says how many trades it rests on. Run: node --test cockpit/tests/statistics.test.js
 const test = require("node:test");
 const assert = require("node:assert");
-const R = require("../engine/reports.js");
+const R = require("../engine/statistics.js");
 
 const H = 3600000, DAY = 24 * H;
 const t0 = Date.UTC(2026, 9, 5, 8); // Mon 5 Oct 2026 10:00 Berlin

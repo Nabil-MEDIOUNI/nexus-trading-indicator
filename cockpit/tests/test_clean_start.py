@@ -45,7 +45,7 @@ class TheSetupsHome(base.ServerCase):
         self.assertEqual((code, got["setups"]), (200, []))
         self.assertEqual(got["say"], server.NO_SETUPS)
         self.assertNotIn(";", got["say"])
-        code, got = self.api.call("GET", "/api/edge/families")
+        code, got = self.api.call("GET", "/api/setups/records")
         self.assertEqual(code, 200)
         self.assertEqual((got["families"], got["setups"]), ([], []))
 
@@ -59,7 +59,7 @@ class TheSetupsHome(base.ServerCase):
         for path in (
             "/api/backtest/trades",
             "/api/live/status",
-            "/api/edge/families",
+            "/api/setups/records",
         ):
             code, _ = self.api.call("GET", path)
             self.assertEqual(code, 200, path)

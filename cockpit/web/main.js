@@ -4,22 +4,22 @@
 // detector's trades), Backtest (the families and the found trades), Reviews (the trader's own trades), Chart and
 // Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "reviews"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>. The Journal of hand logged trades keeps its address, out of the rail.
-const MAIN_TABS = [["day", "railToday", "dayTab"], ["today", "railChart", "todayTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["reviews", "railReviews", "reviewsTab"], ["reports", "railStats", "reportsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
+const MAIN_TABS = [["live", "railLive", "liveTab"], ["plan", "railChart", "planTab"], ["chart", "railChart", "chartTab"], ["journal", "railForward", "journalTab"], ["reviews", "railReviews", "reviewsTab"], ["statistics", "railStatistics", "statisticsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
-  today: { btn: "railToday", views: [["day", "/"], ["reviews:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
+  live: { btn: "railLive", views: [["live", "/"], ["reviews:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"], ["journal", "/journal"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
   reviews: { btn: "railReviews", views: [["reviews:all", "/reviews"]] },
-  chart: { btn: "railChart", views: [["chart", "/chart"], ["today", "/chart"]] },
-  stats: { btn: "railStats", views: [["reports", "/stats"]] },
+  chart: { btn: "railChart", views: [["chart", "/chart"], ["plan", "/chart"]] },
+  statistics: { btn: "railStatistics", views: [["statistics", "/statistics"]] },
   improve: { btn: "railImprove", views: [["improve", "/improve"]] }, // the trader improves the system by buttons
   accounts: { btn: "railAccounts", views: [["accounts", "/accounts"]] }, // every account the book played
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/": "day", "/live": "day", "/forward": "reviews:forward", "/journal": "journal", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/stats": "reports", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
+const PATH_VIEW = { "/": "live", "/live": "live", "/forward": "reviews:forward", "/journal": "journal", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings" };
 // the one address of before that the page itself still links to (Settings, Help): the families page, now the trade list
 const PAGE_ALIAS = { "/backtest/setups": "reviews:backtest" };
 const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[2])[0];
@@ -32,7 +32,7 @@ function viewNow() {
 }
 const areaOf = (view) => {
   if (view === "reviews:forward") return "forward";
-  if (view === "reviews:live") return "today";
+  if (view === "reviews:live") return "live";
   if (view === "reviews:backtest") return "backtest";
   if (view === "reviews:all") return "reviews";
   return Object.keys(AREAS).find((k) => AREAS[k].views.some(([v]) => v === view)) || "forward";
@@ -45,13 +45,13 @@ function showView(view, push) {
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
-  if (window.TodayView) { if (name === "day") TodayView.show(); else TodayView.hide(); } // the trades of today
+  if (window.LiveView) { if (name === "live") LiveView.show(); else LiveView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
-  if (name === "reports" && window.ReportsView) ReportsView.show();
+  if (name === "statistics" && window.StatisticsView) StatisticsView.show();
   if (window.ImproveView) { if (name === "improve") ImproveView.show(); else ImproveView.hide(); }
   if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); }
   if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); }
-  if (window.PlanView) { if (name === "today" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
+  if (window.PlanView) { if (name === "plan" || (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan")) PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
   if (name !== "journal" && detailRow) closeDetail();
   if (name === "reviews") ReviewsView.show(); else ReviewsView.hide(); // Reviews borrows the chart and gives it back (reviews-view.js)
@@ -68,19 +68,19 @@ function paintRail() {
   paintTitle();
 }
 // the browser's title follows the page on screen (setTitle in ui-kit.js): "<part> | <page> | Nexus Cockpit"
-const AREA_TITLE = { today: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", stats: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
+const AREA_TITLE = { live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
 const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
 function paintTitle() {
   const tab = tabNow();
   if (tab === "settings" || tab === "help") return; // these pages name their part themselves
   if (tab === "journal") return setTitle("Journal");
-  if (tab === "chart" || tab === "today") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
+  if (tab === "chart" || tab === "plan") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
 $("rail").addEventListener("keydown", (e) => {
-  const keys = ["today", "chart", "accounts", "forward", "reviews", "stats", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
+  const keys = ["live", "chart", "accounts", "forward", "reviews", "statistics", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
   e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();
@@ -141,7 +141,7 @@ function readHash() {
     const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "reviews:all" : /^\/forward\/trade\/.+/.test(path) ? "reviews:forward" : /^\/live\/trade\/.+/.test(path) ? "reviews:live" : /^\/backtest\/trade\/.+/.test(path) ? "reviews:backtest" : null;
     // the view from the path; /#tab=chart, /review and /backtest/setups still open their page and are written anew
     const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
-    const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "day") : "day";
+    const legacy = path === "/" && p.get("tab") ? pick("tab", MAIN_TABS.map((t) => t[0]), "live") : "live";
     const view = tradePage || byPath || legacy;
     if (view.startsWith("reviews:")) showView(view, false); else showTab(view, false);
     if (tradePage) ReviewsView.route(path); else if (view === "reviews:all") ReviewsView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade

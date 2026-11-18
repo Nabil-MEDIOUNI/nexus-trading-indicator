@@ -272,7 +272,7 @@ class JournalFields(base.ServerCase):
             },
         )
         self.assertEqual(status, 200, got)
-        status, got = self.api.call("GET", "/api/reports/trades")
+        status, got = self.api.call("GET", "/api/statistics/trades")
         row = next(t for t in got["trades"] if t["id"] == "trade-x1")
         self.assertEqual(
             (row["name"], row["sess"], row["reviewId"], row["R"]),

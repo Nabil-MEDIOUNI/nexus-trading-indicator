@@ -2072,7 +2072,7 @@ test.describe("Reviews", () => {
     expect(await post({ trades: [forming], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
     await page.goto(`/live/trade/${encodeURIComponent(forming.id)}?asof=${ASOF}`);
-    await expect(page.locator("#railToday")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(`#reviewItems button[data-backtest-id="${forming.id}"]`)).toHaveAttribute("aria-current", "true");
     await expect(page.locator("#reviewDetail .review-ticket-h")).toHaveText("Waiting for a 15m swing point to close past"); // the ticket
     await expect(page.locator("#reviewDetail .review-ticket")).toContainText("No position yet.");
@@ -2568,7 +2568,7 @@ test.describe("Reviews", () => {
     expect(Math.abs(rail.right - card.right)).toBeLessThanOrEqual(1);
     expect(Math.abs(side.bottom - card.bottom)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(false);
-    await page.locator("#railToday").click();
+    await page.locator("#railLive").click();
     expect(await bar()).toEqual(review);
   });
 
@@ -2586,7 +2586,7 @@ test.describe("Reviews", () => {
     // the top bar: the brand over the sidebar's content, the right end over the chart's right edge
     const brand = await box(".topbar .brand"), search = await box("#reviewSearch"), right = await box(".topbar .top-right"), review = await box(".review");
     const railR = await box("#rail");
-    const railIcon = await box("#railToday svg"); // 2026-11-08: the rail shows its names beside the icons, the logo sits over the icons
+    const railIcon = await box("#railLive svg"); // 2026-11-08: the rail shows its names beside the icons, the logo sits over the icons
     expect(Math.abs(brand.x + 12 - (railIcon.x + railIcon.w / 2))).toBeLessThanOrEqual(1); // the 24px logo over the rail's icons
     expect(search.x).toBeGreaterThan(railR.r); // the sidebar's content right of the rail
     expect(Math.abs(right.r - review.r)).toBeLessThanOrEqual(12);

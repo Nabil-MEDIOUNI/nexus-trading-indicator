@@ -260,7 +260,7 @@ const ReviewsView = (function () {
   const ICN = (n) => `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
   const shortSetup = (s) => String(s || "").replace(/ \(forming\)$/, "").split(", ")[0]; // the family: "After London: London high or low reversal"
   const resultOf = (f) => (!f.result ? "open" : f.result.R > 0 ? "won" : "lost");
-  // the live list shows the setups the program knows, as Live does: a family with a record (/api/edge/families), read once
+  // the live list shows the setups the program knows, as Live does: a family with a record (/api/setups/records), read once
   let famRecord = null, famAsked = false;
   // the trader: "an indication of how a setup is ranked, easily in the view": each row carries its family's rank (as Live)
   const rankOf = (f) => { if (!famAsked) knownFamily(f); const x = famRecord && famRecord.get(shortSetup(f.setup)); return x && x.rank ? x : null; };
@@ -271,12 +271,12 @@ const ReviewsView = (function () {
   // family's backtest win rate alone, the whole record in its tip
   // the trader: "ranking from 1 to 100 ... it has to be obvious": the family's number shown, not only in the tip
   const rankHtml = (f) => { const x = rankOf(f); return x ? `<span class="review-rank" data-tip="${recordTip(x)}">#${x.rank} · ${Math.round(100 * x.backtest.win)}%</span>` : ""; };
-  // the setup's own number among the running setups (/api/edge/families setups), by its key
+  // the setup's own number among the running setups (/api/setups/records setups), by its key
   let setupRank = null;
   const keyOfTrade = (f) => { const p = String(f.id || "").split("|"); if (p[0] === "live") return p.length > 3 ? p[2].toLowerCase() : null; if (p[0] === "found") return p[p.length - 1].toLowerCase(); return null; };
   const placeHtml = (f) => { const x = rankOf(f), s = setupRank && setupRank.get(keyOfTrade(f)); if (!x && !s) return ""; const nf = famRecord ? famRecord.size : 0, ns = setupRank ? setupRank.size : 0; return `<p class="review-note review-place">${x ? `Family #${x.rank} of ${nf}` : ""}${x && s ? ", " : ""}${s ? `setup ${esc(s.key)} #${s.rank} of ${ns} (${s.backtest.n} backtest trades, ${Math.round(100 * (s.backtest.win || 0))} percent won${s.forward.n ? `, forward ${s.forward.won} of ${s.forward.n}` : ""})` : ""}</p>`; };
   function knownFamily(f) {
-    if (!famAsked) { famAsked = true; fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isBacktest()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
+    if (!famAsked) { famAsked = true; fetch("/api/setups/records", { cache: "no-store" }).then((r) => r.json()).then((j) => { famRecord = new Map((j.families || []).map((x) => [x.family, x])); setupRank = new Map((j.setups || []).map((x) => [String(x.key).toLowerCase(), x])); if (isBacktest()) paintList(); else paintDetail(); }).catch(() => { famRecord = null; }); }
     return !famRecord || !famRecord.size || famRecord.has(shortSetup(f.setup));
   }
   // 2026-11-08, device round 4: an empty Forward, Live or Backtest list says why it is empty and what fills it, centred in
@@ -299,8 +299,8 @@ const ReviewsView = (function () {
     const q = $("reviewSearch").value.trim().toLowerCase(), kz = $("reviewKz").value, tf = $("reviewTf").value, st = filter.backtest, su = $("reviewSetup").value;
     const rng = anyDate ? null : whenRange(), res = anyResult ? "" : $("reviewResult").value, yr = $("reviewYear").value, coin = $("reviewCoin").value, side = $("reviewSide").value, days = $("reviewDays").value, sty = filter.kind === "live" ? "" : $("reviewStyle").value;
     // the live list holds exactly the rows Live's table shows (the same fold: a family's variants once, one reading a take)
-    const liveShown = filter.kind === "live" && typeof TodayView !== "undefined" && TodayView.fold
-      ? new Set(TodayView.fold((backtestTrades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
+    const liveShown = filter.kind === "live" && typeof LiveView !== "undefined" && LiveView.fold
+      ? new Set(LiveView.fold((backtestTrades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
       : null;
     const list = (backtestTrades || []).filter((f) => {
       // the rail decides the list: the forward test is the detector's closed trades (won or lost), the backtest the found ones

@@ -164,7 +164,7 @@
   const phone = window.matchMedia("(max-width: 767px)");
   const pref = () => { try { return localStorage.getItem("nexusRail") || ""; } catch (e) { return ""; } };
   function wanted() {
-    const w = window.innerWidth, p = pref(), bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "reports";
+    const w = window.innerWidth, p = pref(), bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "statistics";
     return w >= 768 && (w < 1280 || p === "mini" || (p !== "full" && bigChart && w < 1680));
   }
   function paint() {

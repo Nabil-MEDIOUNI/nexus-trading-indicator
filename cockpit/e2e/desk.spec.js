@@ -152,7 +152,7 @@ test.describe("the desk", () => {
 
   test("every rail item lights its area and writes its address", async ({ page }) => {
     await home(page);
-    for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStats", "Statistics", /^\/stats$/], ["railToday", "Live", /^\/$/]]) {
+    for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStatistics", "Statistics", /^\/statistics$/], ["railLive", "Live", /^\/$/]]) {
       await page.locator("#" + id).click();
       await expect(current(page)).toHaveAccessibleName(word); // a phone's shorter word is in the link, hidden. 2026-11-08: the icon rail shows no word, the link keeps its name
       await expect.poll(() => path(page)).toMatch(want);
@@ -162,12 +162,12 @@ test.describe("the desk", () => {
   test("the top bar stays put while the page scrolls, its logo over the rail's icons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await expect(page.locator("#rpN")).not.toHaveText("Reading the trades");
     await page.evaluate(() => window.scrollTo(0, 400));
     expect(await page.evaluate(() => Math.round(document.querySelector(".topbar").getBoundingClientRect().top))).toBe(0);
     const mid = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
-    expect(Math.abs((await mid(".brand svg")) - (await mid("#railToday svg")))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await mid(".brand svg")) - (await mid("#railLive svg")))).toBeLessThanOrEqual(1);
   });
 
   test("Chart: no Take, no date picker, Replay and Alert carry their icon, the alerts list says when it is empty, the plus at the scale sets an alert", async ({ page }) => {
@@ -221,13 +221,13 @@ test.describe("the desk", () => {
 
   test("Statistics reads the system first, then the forward test, and sets each family's forward record beside its backtest", async ({ page }) => {
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true"); // the system first
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^1 trade/); // the twin is the same trade
     // the families of the running system are ranked from their four year records too: the seed's family is among them
-    if (await page.locator(".rp-edge [data-edge-all]").count()) await page.locator(".rp-edge [data-edge-all]").click();
-    await expect(page.locator(".rp-edge")).toContainText(FAM);
+    if (await page.locator(".rp-records [data-records-all]").count()) await page.locator(".rp-records [data-records-all]").click();
+    await expect(page.locator(".rp-records")).toContainText(FAM);
     await expect(page.locator(".rp-tiles")).not.toContainText("The target is reached");
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^2 trades/);
@@ -346,7 +346,7 @@ test.describe("the desk", () => {
       page.on("pageerror", (e) => errors.push(String(e.message || e)));
       await page.setViewportSize({ width, height: 860 });
       await home(page); await seed(page);
-      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/stats", "/improve", "/settings"]) {
+      for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/statistics", "/improve", "/settings"]) {
         await page.goto(p + `?asof=${ASOF}`);
         await page.waitForTimeout(1200);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), p).toBeLessThanOrEqual(0);
@@ -393,7 +393,7 @@ test.describe("the desk", () => {
     // the trader: "the skeletons shown in the main page on loading are horribly broken and awful"
     await page.setViewportSize({ width: w, height: 900 });
     let release; const held = new Promise((r) => (release = r));
-    await page.route(/\/api\/(backtest\/trades|edge\/families|live\/status)/, async (route) => { await held; await route.continue(); });
+    await page.route(/\/api\/(backtest\/trades|setups\/records|live\/status)/, async (route) => { await held; await route.continue(); });
     await page.goto(`/?asof=${ASOF}`);
     const box = () => page.evaluate(() => Object.fromEntries(["#dayKz .kz", "#dayKz .kz .bar", "#dayFilter", "#dayCoin", "#dayTable thead", "#dayFoot"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, [Math.round(b.top), Math.round(b.height)]]; })));
     await expect(page.locator("#dayTable .skel-row")).toHaveCount(6); // the skeleton at once, before any answer
@@ -420,8 +420,8 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: w, height: 900 });
     await home(page); await seed(page);
     let release; const held = new Promise((r) => (release = r));
-    await page.route(/\/api\/(backtest\/trades|edge\/families|reviews\/trades)/, async (route) => { await held; await route.continue(); });
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.route(/\/api\/(backtest\/trades|setups\/records|reviews\/trades)/, async (route) => { await held; await route.continue(); });
+    await page.goto(`/statistics?asof=${ASOF}`);
     await expect(page.locator(".rp-tiles[aria-busy] .rp-tile")).toHaveCount(7);
     await expect(page.locator(".rp-tiles[aria-busy] .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
     const box = () => page.evaluate(() => { const b = document.querySelector(".rp-tiles").getBoundingClientRect(), t = document.querySelector(".rp-tiles .rp-tile").getBoundingClientRect(); return [Math.round(b.top), Math.round(t.height)]; });
@@ -449,7 +449,7 @@ test.describe("the desk", () => {
     await page.goto(`/improve?asof=${ASOF}`);
     await expect(page.locator("#improveBody .rp-empty")).toContainText("No setup runs yet");
     await expect(page.locator("#improveBody table")).toHaveCount(0);
-    await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+    await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
     await page.goto(`/improve?asof=${ASOF}`);
     const rows = page.locator("#improveBody tbody tr");
     await expect(rows).toHaveCount(3);
@@ -499,11 +499,11 @@ test.describe("the desk", () => {
     const mine = page.locator(`#dayMine tr[data-id="${first.id}"]`);
     await expect(mine).toContainText("0.0978");
     await expect(page.locator("#dayMine tr.sec").first()).toContainText("It runs until its stop or its target is touched.");
-    await expect(page.locator("#dayTab .day-call")).toHaveCount(0); // no Take, Wait or Skip pill: a trade shows its facts only
-    await expect(page.locator("#dayTab")).not.toContainText(/Enter now|Leave it|Take it/);
+    await expect(page.locator("#liveTab .day-call")).toHaveCount(0); // no Take, Wait or Skip pill: a trade shows its facts only
+    await expect(page.locator("#liveTab")).not.toContainText(/Enter now|Leave it|Take it/);
     await expect(page.locator("#dayMine thead th")).toHaveText(["Market", "Side", "Since", "Entry", "Stop", "Target", "Price", "Closes today", "Open R", "Progress"]);
     // the trader: "a clear separation between the top section and the bottom section": a band of the page's grey between them
-    expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("dayTab"));
+    expect(await page.evaluate(() => { const a = document.getElementById("dayAcct"), sp = a.nextElementSibling, bar = sp && sp.nextElementSibling, cs = sp && getComputedStyle(sp), tab = getComputedStyle(document.getElementById("liveTab"));
       return !!sp && sp.classList.contains("day-split") && bar.classList.contains("day-bar") && sp.getBoundingClientRect().height >= 20 && cs.backgroundColor !== tab.backgroundColor && cs.borderTopWidth === "1px" && cs.borderBottomWidth === "1px"; })).toBe(true);
     // the trader: "I'm already in it and I see it in the top section": the trade you are in is not in the detector's table again
     await expect(page.locator(`#dayTable tr[data-id="${first.id}"]`)).toHaveCount(0);
@@ -594,7 +594,7 @@ test.describe("the desk", () => {
     await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewDetail .review-note").filter({ hasText: "Not counted" })).toHaveCount(0);
     // neither gives way to the other, and both are in the records (the account's own counting: test_cycle.py)
-    const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(), t = (await (await fetch("/api/reports/trades")).json()).trades; return { book: j.trades.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
+    const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(), t = (await (await fetch("/api/statistics/trades")).json()).trades; return { book: j.trades.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
     expect(got).toEqual({ book: [true, true], stats: 2 });
   });
 
@@ -635,7 +635,7 @@ test.describe("the desk", () => {
     await expect(page.locator(".review-ticket-h")).toHaveText("Buy on a 5m close above 0.09680");
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => x.id));
     expect(d.filter((x) => x.startsWith("plan-need"))).toEqual(["plan-need5"]);
-    await expect(page.locator("html")).toHaveAttribute("data-area", "today");
+    await expect(page.locator("html")).toHaveAttribute("data-area", "live");
     await expect(page.locator(".review-sidelinks")).toBeHidden(); // no System fixes on Live
   });
 
@@ -663,13 +663,13 @@ test.describe("the desk", () => {
     // flaky ... it need bottom margin"
     await page.setViewportSize({ width: 1440, height: 900 });
     // the setups and their records as the server gives them once a setup runs
-    await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+    await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
     await page.route(/\/api\/backtest\/setups$/, (r) => r.fulfill({ json: { setups: [{ key: "s1", name: "London: Asia high reversal", what: "London takes the Asia high and turns back. A short on the 5m close back under it." }] } }));
     await home(page); await seed(page);
     await page.locator("#helpBtn").click();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help");
     await expect(page.locator('#helpNav [data-help-part="cycle"]')).toHaveAttribute("aria-current", "page");
-    const fams = await page.evaluate(() => fetch("/api/edge/families").then((r) => r.json()).then((j) => j.families.slice().sort((a, b) => a.rank - b.rank).map((f) => f.family)));
+    const fams = await page.evaluate(() => fetch("/api/setups/records").then((r) => r.json()).then((j) => j.families.slice().sort((a, b) => a.rank - b.rank).map((f) => f.family)));
     expect(fams.length).toBeGreaterThan(0);
     await expect(page.locator("#helpList a")).toHaveCount(fams.length);
     await expect(page.locator("#helpList a .help-fam").first()).toHaveText(fams[0]); // best ranked first
@@ -734,11 +734,11 @@ test.describe("the desk", () => {
     // a backtest trade on the forward test's own days (the backtest rebuilt to today holds them)
     const late = { ...BACK[0], id: `found|ALGO|${AT - 3600000}|bt9`, orderAt: AT - 3600000, touchAt: AT - 3600000, result: { exit: "target", R: 1.5, at: AT - 1800000 } };
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...BACK, late], source: "backtest" })).toBe(200);
-    const all = await page.evaluate(() => fetch("/api/reports/trades").then((r) => r.json()).then((j) => j.trades));
+    const all = await page.evaluate(() => fetch("/api/statistics/trades").then((r) => r.json()).then((j) => j.trades));
     const fw = all.filter((t) => t.source === "forward"), from = Math.min(...fw.map((t) => t.entryTime));
     const want = fw.length + all.filter((t) => t.source === "backtest" && t.entryTime < from).length;
     expect(all.filter((t) => t.source === "backtest" && t.entryTime >= from).length).toBeGreaterThan(0); // the seed has such days
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile").first()).toContainText("Backtest");
     await expect(page.locator("#rpN")).toContainText(String(want));
@@ -748,11 +748,11 @@ test.describe("the desk", () => {
   test("Statistics' System view sets the backtest beside the forward test in every tile, the families grouped", async ({ page }) => {
     // the trader: "you're not separating backtesting and forward testing efficiently for the system page"
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
     await expect(page.locator(".rp-tiles-vs .rp-tile").first().locator(".rp-vs i")).toHaveText(["Backtest", "Forward"]);
-    await expect(page.locator(".rp-edge-t .rp-groups th.grp")).toHaveText(["Backtest", "Forward", /Difference/]);
+    await expect(page.locator(".rp-records-t .rp-groups th.grp")).toHaveText(["Backtest", "Forward", /Difference/]);
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator(".rp-tiles-vs")).toHaveCount(0); // one source: one value a tile
   });
@@ -760,9 +760,9 @@ test.describe("the desk", () => {
   test("Statistics filters by the style label of a trade (how long it was held), and Help says the scout, the bodyguard and the firm's three limits", async ({ page }) => {
     // the trader, 2026-11-17: the styles as names only, worked out from the holding time. No switch in the top bar
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
-    const all = await page.evaluate(() => fetch("/api/reports/trades").then((r) => r.json()).then((j) => j.trades.map((t) => ({ source: t.source, entryTime: t.entryTime, style: NexusHoldingStyle.of(t.entryTime, t.exitAt) }))));
+    const all = await page.evaluate(() => fetch("/api/statistics/trades").then((r) => r.json()).then((j) => j.trades.map((t) => ({ source: t.source, entryTime: t.entryTime, style: NexusHoldingStyle.of(t.entryTime, t.exitAt) }))));
     const from = Math.min(...all.filter((t) => t.source === "forward").map((t) => t.entryTime));
     const counted = all.filter((t) => t.source === "forward" || !(t.entryTime >= from));
     expect(counted.length).toBeGreaterThan(0);
@@ -828,16 +828,16 @@ test.describe("the desk", () => {
   });
 
   test("the logo goes home from any page", async ({ page }) => {
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator("a.brand").click();
     await expect.poll(() => path(page)).toBe("/");
-    await expect(page.locator("#dayTab")).toBeVisible();
+    await expect(page.locator("#liveTab")).toBeVisible();
   });
 
   test("no sticky row leaves a gap a scrolled row shows through, on any page", async ({ page }) => {
     // a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
     await home(page); await seed(page);
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/chart", "/settings", "/journal"]) {
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings", "/journal"]) {
       await page.goto(p + `?asof=${ASOF}`);
       await page.waitForTimeout(1200);
       const bad = await page.evaluate(() => {
@@ -887,12 +887,12 @@ test.describe("the desk", () => {
       const run = async (label, sel) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)}, 6, 11, ".sr, .cv-now-open")`); const all = [...r.near, ...r.small.map((x) => "small " + x), ...r.cut.map((x) => "cut " + x)]; if (all.length) found[label] = [...new Set(all)]; };
       await page.setViewportSize({ width: w, height: 900 });
       await home(page); await seed(page);
-      await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#dayTab");
-      await page.goto(`/stats?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#reportsBody");
+      await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#liveTab");
+      await page.goto(`/statistics?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#statisticsBody");
       // the Improve page in its fullest state, How it works' second tab and Today's log
-      await page.route(/\/api\/edge\/families$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
+      await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
       await page.goto(`/improve?asof=${ASOF}`); await page.waitForTimeout(1200); await run("improve", "#improveBody");
-      await page.unroute(/\/api\/edge\/families$/);
+      await page.unroute(/\/api\/setups\/records$/);
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
       await page.goto(`/help/what-to-do?asof=${ASOF}`); await page.waitForTimeout(600); await run("help, what to do", "#helpPage");
       await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
@@ -912,7 +912,7 @@ test.describe("the desk", () => {
 
   test("an info tip stays a second after the icon and while the pointer is on it; Live's records carry their own icons", async ({ page }) => {
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="backtest"]').click();
     const icon = page.locator(".rp-tile .info-i").first();
     await icon.hover();
@@ -1067,7 +1067,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayTable tr[data-id]").first()).toBeVisible();
     const ids = await page.locator("#dayTable tr[data-id]").evaluateAll((r) => r.map((x) => x.dataset.id));
     expect(ids.filter((x) => x === a.id || x === b.id)).toHaveLength(1);
-    const fam = await page.evaluate(() => fetch("/api/edge/families").then((r) => r.json()).then((j) => Object.fromEntries(j.families.map((x) => [x.family, x.rank]))));
+    const fam = await page.evaluate(() => fetch("/api/setups/records").then((r) => r.json()).then((j) => Object.fromEntries(j.families.map((x) => [x.family, x.rank]))));
     const best = (fam[FAM] || 1e9) < (fam["London: Asia high or low break"] || 1e9) ? a : b, other = best === a ? b : a;
     const row = page.locator(`#dayTable tr[data-id="${best.id}"]`);
     expect(await row.locator("td").first().innerText()).toMatch(/^ALGO\s*\/USD\s*5m$/);
@@ -1138,7 +1138,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const SEL = 'button:not([disabled]):not(.info-i), a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, select:not([disabled]), input[type="checkbox"]:not([disabled]), input[type="radio"]:not([disabled]), label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), tr[data-href], tr[data-id], [data-backtest-id]';
     const bad = [];
-    for (const p of ["/", "/forward", "/backtest", "/backtest/setups", "/reviews", "/chart", "/stats", "/accounts", "/settings", "/improve"]) {
+    for (const p of ["/", "/forward", "/backtest", "/backtest/setups", "/reviews", "/chart", "/statistics", "/accounts", "/settings", "/improve"]) {
       await page.goto(`${p}?asof=${ASOF}`); await page.waitForTimeout(900);
       bad.push(...(await page.evaluate((SEL) => [...document.querySelectorAll(SEL)].filter((el) => { const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(el).cursor !== "pointer"; }).map((el) => `${el.tagName} ${el.id || el.className} ${getComputedStyle(el).cursor}`), SEL)).map((x) => `${p}: ${x}`));
     }
@@ -1220,15 +1220,15 @@ test.describe("the desk", () => {
     await expect(row.locator(".nil").first()).toHaveText("-");
     // the trade in play: short from 0.0968, price at 0.0960 is above water: green; at 0.0975 under: red
     const open = page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`);
-    await page.evaluate(() => TodayView._price("ALGO", 0.096));
+    await page.evaluate(() => LiveView._price("ALGO", 0.096));
     await expect(open).toHaveClass(/\bup\b/);
     expect(await open.locator("td").first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(34, 171, 148, 0.04)");
-    await page.evaluate(() => TodayView._price("ALGO", 0.0975));
+    await page.evaluate(() => LiveView._price("ALGO", 0.0975));
     await expect(open).toHaveClass(/\bdown\b/);
     // a hair from the entry still has its colour: 0.01R against is red, 0.01R with it green
-    await page.evaluate(() => TodayView._price("ALGO", 0.09681));
+    await page.evaluate(() => LiveView._price("ALGO", 0.09681));
     await expect(open).toHaveClass(/\bdown\b/);
-    await page.evaluate(() => TodayView._price("ALGO", 0.09679));
+    await page.evaluate(() => LiveView._price("ALGO", 0.09679));
     await expect(open).toHaveClass(/\bup\b/);
     // its page and its chart: the level taken and the close it waits for as lines, no position
     await row.click();
@@ -1361,7 +1361,7 @@ test.describe("the desk", () => {
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(1);
     // a detector that fell behind keeps the rows and says so in the footer, with its last check
     st = { detector: true, catchingUp: false, behind: true, lastRunAt: pnow - 20 * 60000 };
-    await page.evaluate(() => TodayView.show());
+    await page.evaluate(() => LiveView.show());
     await expect(page.locator("#dayFoot .day-behind")).toContainText("Last check");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.open.id}"]`)).toHaveCount(1);
   });
@@ -1399,11 +1399,11 @@ test.describe("the desk", () => {
     const bad = {};
     for (const w of [1440, 1024, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
-      for (const [url, sel] of [["/", "#dayTab"], ["/forward", "#reviewsTab"], ["/backtest", "#reviewsTab"], ["/reviews", "#reviewsTab"], ["/stats", "#reportsTab"], ["/improve", "#improveTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"]]) {
+      for (const [url, sel] of [["/", "#liveTab"], ["/forward", "#reviewsTab"], ["/backtest", "#reviewsTab"], ["/reviews", "#reviewsTab"], ["/statistics", "#statisticsTab"], ["/improve", "#improveTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"]]) {
         await page.goto(`${url}?asof=${ASOF}`); await page.waitForTimeout(700);
         const got = await run(sel); if (got.length) bad[`${url} at ${w}`] = got;
         // scrolled: the sticky rows stacked on each other
-        await page.evaluate(() => { for (const el of document.querySelectorAll("#dayTab .tbl-wrap, #reviewItems")) el.scrollTop = 400; });
+        await page.evaluate(() => { for (const el of document.querySelectorAll("#liveTab .tbl-wrap, #reviewItems")) el.scrollTop = 400; });
         await page.waitForTimeout(150);
         const sc = await run(sel); if (sc.length) bad[`${url} scrolled at ${w}`] = sc;
       }
@@ -1495,7 +1495,7 @@ test.describe("the desk", () => {
     const cards = await page.locator("#dayKz .kz").evaluateAll((ks) => ks.map((k) => [k.className, k.querySelector(".c").textContent.trim()]));
     for (const [cls, txt] of cards) if (/upcoming/.test(cls)) expect(txt).toBe("-");
     await expect(page.locator("#topAcct")).toBeHidden(); // Live says it in its own head
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await expect(page.locator("#topAcct")).toBeVisible();
     await expect(page.locator("#topAcctEq")).toHaveText(/%$/);
   });
@@ -1821,7 +1821,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const off = {};
     const run = async (label) => { await page.waitForTimeout(900); for (const x of await page.evaluate(`(${iconAudit.toString()})()`)) off[`${label}: ${x.where} ${x.icon}`] = `${x.off}px beside "${x.text}"`; };
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/stats", "/improve", "/accounts", "/settings", "/settings/data", "/chart", "/help", "/help/what-to-do"]) { await page.goto(`${p}?asof=${ASOF}`); await run(p); }
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/accounts", "/settings", "/settings/data", "/chart", "/help", "/help/what-to-do"]) { await page.goto(`${p}?asof=${ASOF}`); await run(p); }
     await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`); await run("a live trade");
     await page.goto(`/forward/trade/${encodeURIComponent(SEED.won.id)}?asof=${ASOF}`); await run("a closed trade");
     await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(800); await page.locator("#dayLogBtn").click(); await run("the log"); await page.keyboard.press("Escape");
@@ -1860,7 +1860,7 @@ test.describe("the desk", () => {
     await home(page);
     await expect(page.locator("#dayMine thead th").first()).toBeVisible();
     const g = await page.evaluate(async () => {
-      const views = document.querySelector("#dayTab .views"), th = document.querySelector("#dayMine thead th"), table = document.querySelector("#dayMine");
+      const views = document.querySelector("#liveTab .views"), th = document.querySelector("#dayMine thead th"), table = document.querySelector("#dayMine");
       views.scrollTop += th.getBoundingClientRect().top - views.getBoundingClientRect().top + 12; // 12px past the header
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return { th: th.getBoundingClientRect().top, views: views.getBoundingClientRect().top, bottom: table.getBoundingClientRect().bottom };
@@ -1945,15 +1945,15 @@ test.describe("the desk", () => {
     const hits = boxes.slice(1).map((b, i) => (b.l < boxes[i].r + 2 ? `${boxes[i].w} runs into ${b.w}` : null)).filter(Boolean);
     expect(hits).toEqual([]);
     expect(boxes[boxes.length - 1].r).toBeLessThanOrEqual(width);
-    for (const id of ["#railToday", "#railChart", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
+    for (const id of ["#railLive", "#railChart", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
     await page.locator("#railMore").click();
     await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "true");
-    for (const id of ["#railForward", "#railAccounts", "#railStats", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
+    for (const id of ["#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.locator("#railStats").click();
-    await expect.poll(() => path(page)).toBe("/stats");
+    await page.locator("#railStatistics").click();
+    await expect.poll(() => path(page)).toBe("/statistics");
     await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator("#railStats")).toBeHidden();
+    await expect(page.locator("#railStatistics")).toBeHidden();
   });
 
   test("the rail: names beside the icons in three groups when wide, icons with tips when narrow, folded on demand and remembered", async ({ page }) => {
@@ -1961,17 +1961,17 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page);
     await expect(page.locator("#rail .rail-h")).toHaveText(["Trade", "System", "Account"]);
-    const row = await page.locator("#railToday").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
+    const row = await page.locator("#railLive").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
     expect(row.side).toBe(true); // the word beside its icon, not under it
     expect(row.mid).toBeLessThanOrEqual(1.5);
     const wide = await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width);
     expect(wide).toBeGreaterThanOrEqual(200);
-    await expect(page.locator("#railToday")).not.toHaveAttribute("data-tip", /./);
+    await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
     // folded: the icons only, each name a tip, the page takes the room; a reload keeps it
     await page.locator("#railFold").click();
     await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
     expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
-    await expect(page.locator("#railStats")).toHaveAttribute("data-tip", "Statistics");
+    await expect(page.locator("#railStatistics")).toHaveAttribute("data-tip", "Statistics");
     expect(await page.locator("#main").evaluate((m) => m.getBoundingClientRect().left)).toBeLessThan(80);
     await page.reload();
     await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
@@ -1984,12 +1984,12 @@ test.describe("the desk", () => {
     await expect(page.locator("#railFold")).toBeHidden();
     await expect(page.locator("#railChart")).toHaveAttribute("data-tip", "Chart");
     const mid = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
-    expect(Math.abs((await mid(".brand svg")) - (await mid("#railToday svg")))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await mid(".brand svg")) - (await mid("#railLive svg")))).toBeLessThanOrEqual(1);
   });
 
   test("Help: a family's page is the generic setup page and fits at any width", async ({ page }) => {
     // a family the Backtest page lists gets the generic setup page, with no code of its own
-    await page.route("**/api/edge/families", (r) => r.fulfill({ json: { families: [{ family: "Setup A", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
+    await page.route("**/api/setups/records", (r) => r.fulfill({ json: { families: [{ family: "Setup A", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.goto("/help/setup/setup-a");
@@ -2030,7 +2030,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/stats?asof=${ASOF}`);
+      await page.goto(`/statistics?asof=${ASOF}`);
       await expect(page.locator(".rp-vs").first()).toBeVisible();
       // the text itself is measured (a grid cell keeps its width while its text runs out of it)
       const overlap = await page.evaluate(() => { const vs = document.querySelector(".rp-vs"), [a, b] = vs.children; a.lastChild.textContent = "+7548.88R"; b.lastChild.textContent = "+29.5R"; const box = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }; const ra = box(a.lastChild), rb = box(b.lastChild); return ra.right > rb.left + 0.5 && ra.top < rb.bottom - 0.5 && rb.top < ra.bottom - 0.5; });
@@ -2050,7 +2050,7 @@ test.describe("the desk", () => {
       const top = (q) => document.querySelector(q).getBoundingClientRect().top;
       const kz = [...document.querySelectorAll("#dayKz .kz")].map((k) => k.getBoundingClientRect());
       // a box that scrolls up and down by itself inside the page
-      const inner = [...document.querySelectorAll("#dayTab, #dayTab *")].filter((el) => { const s = getComputedStyle(el); return /auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1; }).map((el) => el.id || el.className);
+      const inner = [...document.querySelectorAll("#liveTab, #liveTab *")].filter((el) => { const s = getComputedStyle(el); return /auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1; }).map((el) => el.id || el.className);
       const cut = [...document.querySelectorAll("#dayAcct .dash-figs b, #dayKz .kz .t, #dayKz .kz h3")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
       return { acct: top("#dayAcct"), kz: top("#dayKz"), table: top("#dayTable"), pageScrolls: document.documentElement.scrollHeight > innerHeight, inner, cut, row: kz.length > 2 && Math.abs(kz[0].top - kz[1].top) < 1 && kz[2].top > kz[0].bottom - 1, kzSideways: document.querySelector("#dayKz").scrollWidth > document.querySelector("#dayKz").clientWidth };
     });
@@ -2103,23 +2103,23 @@ test.describe("the desk", () => {
     // the order of its counts, the tables as narrow as their words inside a card
     await page.setViewportSize({ width, height: 900 });
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
     await expect(page.locator("#rpEquity svg")).toBeVisible();
-    const rows = await rowsOf(page, "#reportsBody > .rp-tiles");
+    const rows = await rowsOf(page, "#statisticsBody > .rp-tiles");
     for (const r of rows) { expect(r.left, JSON.stringify(rows)).toBeLessThanOrEqual(1); expect(r.right, JSON.stringify(rows)).toBeLessThanOrEqual(1); }
     expect(rows.length).toBeLessThanOrEqual(width < 480 ? 4 : 3);
-    const cut = await cutIn(page, "#reportsBody");
+    const cut = await cutIn(page, "#statisticsBody");
     expect(cut.out).toEqual([]);
     expect(cut.sideways).toEqual([]);
     expect(cut.page).toBe(false);
     // every table as wide as its card's inside
-    const narrow = await page.evaluate(() => [...document.querySelectorAll("#reportsBody .rp-card .rp-table")].filter((t) => { const c = t.closest(".rp-card"), cs = getComputedStyle(c); return t.getBoundingClientRect().width < c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1; }).length);
+    const narrow = await page.evaluate(() => [...document.querySelectorAll("#statisticsBody .rp-card .rp-table")].filter((t) => { const c = t.closest(".rp-card"), cs = getComputedStyle(c); return t.getBoundingClientRect().width < c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 1; }).length);
     expect(narrow).toBe(0);
     // the families: every number reachable, the forward test's beside the backtest's
-    await expect(page.locator(".rp-edge-t tbody tr").first()).toBeVisible();
-    const days = await page.evaluate(() => { const card = [...document.querySelectorAll("#reportsBody .rp-card")].find((c) => c.querySelector("h3").textContent === "By weekday"); return [...card.querySelectorAll("tbody th")].map((th) => th.textContent.trim()); });
+    await expect(page.locator(".rp-records-t tbody tr").first()).toBeVisible();
+    const days = await page.evaluate(() => { const card = [...document.querySelectorAll("#statisticsBody .rp-card")].find((c) => c.querySelector("h3").textContent === "By weekday"); return [...card.querySelectorAll("tbody th")].map((th) => th.textContent.trim()); });
     const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     expect(days.length).toBeGreaterThan(0);
     expect(days).toEqual([...days].sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)));
@@ -2129,15 +2129,15 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(`/stats?asof=${ASOF}`);
+      await page.goto(`/statistics?asof=${ASOF}`);
       await page.locator('.rp-src [data-src="system"]').click();
       await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
-      const rows = await rowsOf(page, "#reportsBody > .rp-tiles");
+      const rows = await rowsOf(page, "#statisticsBody > .rp-tiles");
       for (const r of rows) { expect(r.left, `${w}: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(1); expect(r.right, `${w}: ${JSON.stringify(rows)}`).toBeLessThanOrEqual(1); }
       // each tile's backtest and forward side by side, none stacked
-      const stacked = await page.evaluate(() => [...document.querySelectorAll("#reportsBody .rp-tile .rp-vs")].filter((vs) => { const [a, b] = vs.children; return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) > 1; }).length);
+      const stacked = await page.evaluate(() => [...document.querySelectorAll("#statisticsBody .rp-tile .rp-vs")].filter((vs) => { const [a, b] = vs.children; return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) > 1; }).length);
       expect(stacked, `${w}px`).toBe(0);
-      const cut = await cutIn(page, "#reportsBody");
+      const cut = await cutIn(page, "#statisticsBody");
       expect(cut.out, `${w}px`).toEqual([]);
       expect(cut.page).toBe(false);
     }
@@ -2379,14 +2379,14 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
       const s = await page.evaluate(() => { const e = document.activeElement, cs = getComputedStyle(e); return { id: e.id, rail: !!e.closest("#rail"), ring: (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none" }; });
       if (s.rail) { ids.push(s.id); expect(s.ring, s.id).toBe(true); }
     }
-    expect(ids).toEqual(expect.arrayContaining(["railToday", "railChart", "railReviews", "railBacktest", "railMore"]));
+    expect(ids).toEqual(expect.arrayContaining(["railLive", "railChart", "railReviews", "railBacktest", "railMore"]));
   });
 
   test("Statistics on a phone: the period line starts where the words above it start", async ({ page }) => {
     // the round's finding: at 390px "7.8 years: 15 Jan 2019 to 7 Nov 2026" sat 8px right of the line above it
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
-    await page.goto(`/stats?asof=${ASOF}`);
+    await page.goto(`/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator("#rpSpan")).toBeVisible();
     await page.locator("#rpSpan").evaluate((s) => { s.textContent = "7.8 years: 15 Jan 2019 to 7 Nov 2026"; }); // the trader's period, as long as it gets

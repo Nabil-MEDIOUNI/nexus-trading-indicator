@@ -1,6 +1,6 @@
 // Improve: every setup the detector runs with its backtest and forward record, the ones whose last 30 forward trades fade
 // clearly below the backtest first. A setup is improved, retired or replaced only at the trader's word, never here: the page
-// reads (GET /api/edge/families) and says which setup to review. The pieces are the page's own (.rp-card, .rp-table, .pill).
+// reads (GET /api/setups/records) and says which setup to review. The pieces are the page's own (.rp-card, .rp-table, .pill).
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -9,7 +9,7 @@
 
   async function load() {
     try {
-      const r = await fetch("/api/edge/families", { cache: "no-store" }), j = await r.json().catch(() => ({}));
+      const r = await fetch("/api/setups/records", { cache: "no-store" }), j = await r.json().catch(() => ({}));
       if (r.ok) { fams = j.families || []; error = ""; } else error = (j && j.error && (j.error.message || j.error)) || "The setups could not be read.";
     } catch (e) { error = "The server does not answer."; }
     paint();

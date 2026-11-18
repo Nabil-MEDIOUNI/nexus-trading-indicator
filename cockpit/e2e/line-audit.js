@@ -2,7 +2,7 @@
 // borders at all, top, left, right, bottom, everywhere". Every line an element draws (its borders, an inset shadow used as a
 // line, an outline is not counted) is collected with where it lies on screen; two lines of different elements that lie on the
 // same pixel row (or column) side by side, or one pixel apart, over more than 8 pixels, are a double line. Run in the page:
-// page.evaluate(`(${lineAudit.toString()})("#dayTab")`) returns the doubles as words, empty when every line is single.
+// page.evaluate(`(${lineAudit.toString()})("#liveTab")`) returns the doubles as words, empty when every line is single.
 module.exports = function lineAudit(rootSel) {
   const root = document.querySelector(rootSel);
   if (!root) return ["no " + rootSel];

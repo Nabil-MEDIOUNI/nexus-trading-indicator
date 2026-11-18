@@ -81,7 +81,7 @@
   async function loadNow() {
     clearInterval(nowTimer); nowTimer = setInterval(() => { if (!document.hidden && panel === "now") loadNow(); }, 30000);
     try {
-      const [a, b] = await Promise.all([fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/edge/families", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
+      const [a, b] = await Promise.all([fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()), nowFams.size ? null : fetch("/api/setups/records", { cache: "no-store" }).then((r) => r.json()).catch(() => null)]);
       if (b && b.families) nowFams = new Map(b.families.map((x) => [x.family, x]));
       const seen = new Set();
       nowRows = (a.trades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && (!nowFams.size || nowFams.has(fam(f.setup))))

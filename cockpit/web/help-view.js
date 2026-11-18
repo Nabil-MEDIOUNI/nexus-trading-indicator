@@ -15,7 +15,7 @@
   async function api(url) { const r = await fetch(url, { cache: "no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; }
   function load() {
     if (fams || loading) return loading || Promise.resolve();
-    loading = Promise.all([api("/api/edge/families").catch(() => ({ families: [] })), api("/api/backtest/setups").catch(() => ({ setups: [] })), api("/api/settings").catch(() => ({ settings: {} }))])
+    loading = Promise.all([api("/api/setups/records").catch(() => ({ families: [] })), api("/api/backtest/setups").catch(() => ({ setups: [] })), api("/api/settings").catch(() => ({ settings: {} }))])
       .then(([f, s, st]) => {
         fams = (f.families || []).slice().sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9) || String(a.family).localeCompare(String(b.family)));
         vars = s.setups || []; retired = (st.settings && st.settings.retired) || [];

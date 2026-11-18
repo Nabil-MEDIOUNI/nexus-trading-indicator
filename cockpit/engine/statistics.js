@@ -1,9 +1,9 @@
-// The Reports' numbers: pure functions over the trader's own trades with a result, each
+// Statistics' numbers: pure functions over the trader's own trades with a result, each
 // { id, R, exitAt, name, ... }. Everything in R (1R is 1 percent of the account: the evaluation's +10% is +10R, its static floor
 // -6R, the trader's daily stop 1R). Every summary says how many trades it rests on; under SAMPLE_MIN it is too few to judge.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.NexusReports = factory();
+  else root.NexusStatistics = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   const SAMPLE_MIN = 30, PASS = 10, FLOOR = -6, DAY_STOP = 1;
   const r2 = (x) => Math.round(x * 100) / 100;

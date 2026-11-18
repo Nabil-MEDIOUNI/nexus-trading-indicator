@@ -214,7 +214,7 @@ const NexusAlerts = (function () {
       const j = await api("GET", "/api/backtest/trades?live=1&brief=1"), list = j.trades || [];
       const fresh = []; // the trades that formed since the last check, said together
       // one alert per take (one coin, one level at one moment): its best ranked reading; the others are said in the centre's row
-      if (!famRank) { try { famRank = new Map(((await api("GET", "/api/edge/families")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }
+      if (!famRank) { try { famRank = new Map(((await api("GET", "/api/setups/records")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }
       const best = new Map();
       for (const f of list) { if (!(f.live && f.live.state === "forming") || !watched(f)) continue; const k = `${f.coin}|${f.touchAt || f.orderAt}`, r = famRank.get(String(f.setup || "").replace(/ \(forming\)$/, "").split(", ")[0]) || 1e9, g = best.get(k); if (!g || r < g.r) best.set(k, { id: f.id, r }); }
       // the trader: "the alert system is also overwhelming. Like, to have 30 notifications in a minute, there has to be

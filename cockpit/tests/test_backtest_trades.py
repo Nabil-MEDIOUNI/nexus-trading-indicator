@@ -69,7 +69,7 @@ class BacktestTrades(base.ServerCase):
         server.set_settings({"account": {"startAt": AT - 86400000}})
         server._MEMO.clear()
         self.assertTrue(all("style" not in f for f in self.listed()))
-        got = self.api.call("GET", "/api/reports/trades")[1]["trades"]
+        got = self.api.call("GET", "/api/statistics/trades")[1]["trades"]
         self.assertTrue(got and all("style" not in t for t in got))
         taken = [
             t
@@ -77,7 +77,7 @@ class BacktestTrades(base.ServerCase):
             for t in a["trades"]
         ]
         self.assertTrue(taken and all("style" not in t for t in taken))
-        fams = self.api.call("GET", "/api/edge/families")[1]["families"]
+        fams = self.api.call("GET", "/api/setups/records")[1]["families"]
         self.assertTrue(fams and all("style" not in x for x in fams))
         self.assertEqual(self.api.call("GET", "/api/styles")[0], 404)
 
@@ -150,7 +150,7 @@ class BacktestTrades(base.ServerCase):
             by = {f["id"]: f for f in everything}
             self.assertTrue(by[gone["id"]].get("archived"))
             self.assertFalse(by[kept["id"]].get("archived"))
-            fams = self.api.call("GET", "/api/edge/families")[1]["families"]
+            fams = self.api.call("GET", "/api/setups/records")[1]["families"]
             self.assertEqual(
                 [f["family"] for f in fams if f["forward"]["n"]], ["London Asia Sweep"]
             )
@@ -380,7 +380,7 @@ class BacktestTrades(base.ServerCase):
         ids = {f["id"] for f in self.listed()}
         self.assertEqual(ids, {closed["id"], newer["id"]})
         # the forward test's closed trade is in the statistics' trades as the source forward
-        status, got = self.api.call("GET", "/api/reports/trades")
+        status, got = self.api.call("GET", "/api/statistics/trades")
         fwd = [t for t in got["trades"] if t["source"] == "forward"]
         self.assertEqual([(t["id"], t["R"]) for t in fwd], [(closed["id"], 1.5)])
 

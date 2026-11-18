@@ -69,13 +69,13 @@ test.describe("the installed app", () => {
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
     await page.goto(`/?asof=${ASOF}`);
     expect((await box(".brand")).t).toBeGreaterThanOrEqual(47);
-    expect((await box("#railToday")).b).toBeLessThanOrEqual(844 - 34);
+    expect((await box("#railLive")).b).toBeLessThanOrEqual(844 - 34);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     await page.setViewportSize({ width: 844, height: 390 });
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
     await page.goto(`/?asof=${ASOF}`);
     expect((await box(".brand")).l).toBeGreaterThanOrEqual(47);
-    expect((await box("#railToday")).l).toBeGreaterThanOrEqual(47);
+    expect((await box("#railLive")).l).toBeGreaterThanOrEqual(47);
     const main = await box("#main"), rail = await box("#rail");
     expect(main.l).toBeGreaterThanOrEqual(rail.r - 1); // nothing under the rail
     expect(main.r).toBeLessThanOrEqual(844 - 47);
@@ -103,7 +103,7 @@ test.describe("the browser's title", () => {
       ["/forward", `Forward | ${APP}`],
       ["/forward/trade/" + encodeURIComponent(fwd.id), `ALGO sell, ${day(fwd.orderAt)} | Forward | ${APP}`],
       ["/accounts", `Accounts | ${APP}`],
-      ["/stats", `Statistics | ${APP}`],
+      ["/statistics", `Statistics | ${APP}`],
       ["/improve", `Improve | ${APP}`],
       ["/help", `The cycle | Help | ${APP}`],
       ["/help/what-to-do", `What to do | Help | ${APP}`],
@@ -122,7 +122,7 @@ test.describe("the browser's title", () => {
     await expect(page).toHaveTitle(`ALGOUSD 4H | Chart | ${APP}`);
     await page.locator("#railAccounts").click();
     await expect(page).toHaveTitle(`Accounts | ${APP}`);
-    await page.locator("#railStats").click();
+    await page.locator("#railStatistics").click();
     await expect(page).toHaveTitle(`Statistics | ${APP}`);
     await page.goBack();
     await expect(page).toHaveTitle(`Accounts | ${APP}`);

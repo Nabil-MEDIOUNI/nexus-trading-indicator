@@ -46,10 +46,10 @@
   function setupsNow() {
     if (!data) return failed ? "" : `<ul class="plan-trades">${`<li>${sk(150)}</li>`.repeat(3)}</ul>`;
     const rows = (data.trades || []).filter((f) => !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state));
-    // one reading a take, as Live counts them (today-view.js fold); its own once Live's script is not there
+    // one reading a take, as Live counts them (live-view.js fold); its own once Live's script is not there
     // Live's own rows once it has read them (the same filters and counts as its table)
-    const seen = new Set(), live = root.TodayView && TodayView.rows && TodayView.rows.length ? TodayView.rows : null;
-    const uniq = live || (root.TodayView && TodayView.fold ? TodayView.fold(rows) : rows.filter((f) => { const k = `${f.coin}|${f.touchAt || f.orderAt}|${f.live.state}`; if (seen.has(k)) return false; seen.add(k); return true; }));
+    const seen = new Set(), live = root.LiveView && LiveView.rows && LiveView.rows.length ? LiveView.rows : null;
+    const uniq = live || (root.LiveView && LiveView.fold ? LiveView.fold(rows) : rows.filter((f) => { const k = `${f.coin}|${f.touchAt || f.orderAt}|${f.live.state}`; if (seen.has(k)) return false; seen.add(k); return true; }));
     const inTrade = uniq.filter((f) => f.live.state === "active"), setting = uniq.filter((f) => f.live.state !== "active");
     const list = inTrade.sort((a, b) => b.orderAt - a.orderAt).slice(0, 6);
     return kv([["In trade", String(inTrade.length)], ["Setting up", String(setting.length)]])
