@@ -454,6 +454,37 @@ class ServedByTheCandleStore(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_a_kraken_call_waiting_its_turn_holds_no_other_series(self):
+        """2026-11-18: the 0.3 s between two Kraken calls was waited out holding the lock every series takes first, so an
+        answer of another coin that needed no call at all waited too (up to 290 ms in the probe's trace). The calls stay 0.3 s
+        apart, the wait holds nothing else."""
+        import threading
+
+        import candle_store
+
+        d = tempfile.mkdtemp(prefix="nexus-turn-")
+        try:
+            store = candle_store.CandleStore(
+                os.path.join(d, "c.sqlite"), fetch=lambda *a: [], min_gap=0.6
+            )
+            store._wait_turn()  # a call just went out: the next waits 0.6 s
+            t = threading.Thread(target=store._wait_turn)
+            t.start()
+            time.sleep(0.1)
+            t0 = time.monotonic()
+            with store._key_lock(("ETH", "5m")):
+                took = time.monotonic() - t0
+            t.join()
+            self.assertLess(took, 0.2)
+            # and the calls are still spaced: two more turns take at least 0.6 s each
+            t0 = time.monotonic()
+            store._wait_turn()
+            store._wait_turn()
+            self.assertGreaterEqual(time.monotonic() - t0, 1.1)
+            store.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_stored_only_answers_at_once_without_asking_kraken(self):
         import candle_store
 

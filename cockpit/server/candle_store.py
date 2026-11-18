@@ -158,11 +158,14 @@ class CandleStore:
             return self._locks.setdefault(key, threading.Lock())
 
     def _wait_turn(self):
+        """Kraken's calls go min_gap apart. The turn is booked under the guard and waited out after it, so a series that needs
+        no call never waits behind one that does (2026-11-18: up to 290 ms in the probe's trace)."""
         with self._guard:
-            wait = self._last_call + self.min_gap - time.monotonic()
-            if wait > 0:
-                time.sleep(wait)
-            self._last_call = time.monotonic()
+            turn = max(time.monotonic(), self._last_call + self.min_gap)
+            self._last_call = turn
+        wait = turn - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
 
     def last_closed_open(self, tf, now=None):
         """Open time of the newest candle that has closed."""
