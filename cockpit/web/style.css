@@ -285,6 +285,8 @@ html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; p
 @media (max-width: 767px) { .cv-rail { flex-direction: row; border-left: 0; border-top: 1px solid var(--line); } }
 @media (max-width: 767px) { #main { padding-bottom: 64px; } }
 .toolbar { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 0 12px; }
+/* a toolbar with no search box: its parts share one row */
+.toolbar:not(:has(.searchbox)) { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; }
 
 input, select, textarea {
