@@ -260,9 +260,9 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 
 /* 2026-11-08, the trader: "the way the sidebar it looks aweful". The rail as an app sidebar: icon and word side by side, a
    small heading over each of the three groups, Help and Settings at the foot, the page on view tinted with a bar at its edge.
-   html.rail-icons (set before the first paint and kept by shell.js) shows the icons only, each name as a tip: from 768 to
-   1279px wide, when the trader folds it, and on the pages that need the width (Chart, Reviews, Backtest, Forward, Statistics)
-   below 1680px, unless the trader asked for the names. The icons sit 34px from the window's edge either way,
+   2026-11-18, the trader: two states only. html.rail-icons (the default, set before the first paint and kept by shell.js)
+   shows the icons only, each name as a tip. Open, it shows the names. Only the fold button switches it, at every width from
+   768px, and no page folds it by itself. The icons sit 34px from the window's edge either way,
    and the logo of the top bar sits over them. Under 768px it is the bar at the bottom (below). */
 :root { --rail-w: 232px; }
 html.rail-icons { --rail-w: 68px; }
@@ -283,12 +283,14 @@ html.rail-icons { --rail-w: 68px; }
 .rail .rail-fold[aria-pressed="true"] { background: none; }
 .rail .rail-more { display: none; }
 @media (min-width: 768px) { .topbar-in.topbar-in { padding-left: 22px; } }
-@media (max-width: 1279px) { .rail .rail-fold { display: none; } }
-/* icons only: each link keeps its name for screen readers (aria-label), a heading becomes a short line */
-html.rail-icons .rail .rail-btn { justify-content: center; padding: 0; gap: 0; height: 40px; }
-html.rail-icons .rail .rail-btn > span { display: none; }
-html.rail-icons .rail-h { height: 1px; margin: 0 10px 10px; padding: 0; font-size: 0; line-height: 0; background: var(--line); }
-html.rail-icons .rail-group:first-child .rail-h { display: none; }
+/* icons only: each link keeps its name for screen readers (aria-label), a heading becomes a short line. From 768px only: a
+   phone's bar at the bottom keeps its words in either state */
+@media (min-width: 768px) {
+  html.rail-icons .rail .rail-btn { justify-content: center; padding: 0; gap: 0; height: 40px; }
+  html.rail-icons .rail .rail-btn > span { display: none; }
+  html.rail-icons .rail-h { height: 1px; margin: 0 10px 10px; padding: 0; font-size: 0; line-height: 0; background: var(--line); }
+  html.rail-icons .rail-group:first-child .rail-h { display: none; }
+}
 
 /* 2026-11-08, the trader: "improve the how it work pages ... better layout and diagram ... better split of page and fill gaps".
    Help as a documentation page: the contents on the left, plain on the page's background; the part on the right in one card at

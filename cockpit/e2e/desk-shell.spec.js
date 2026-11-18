@@ -295,35 +295,99 @@ test.describe("the desk", () => {
     await expect(page.locator("#railStatistics")).toBeHidden();
   });
 
-  test("the rail: names beside the icons in three groups when wide, icons with tips when narrow, folded on demand and remembered", async ({ page }) => {
-    // 2026-11-08, the trader: "the way the sidebar it looks aweful": an app sidebar, the word beside its icon
+  // 2026-11-18, the trader: "the side bar ... it's flaky the way it is, either have it always fully opened, or collapsed, and have it
+  // collapsed by default it only shows icons". Two states only from 768px wide, his click switches them, no page or width does.
+  // These tests replace the one of 2026-11-08 that held the rail folding by itself below 1280px and on the big chart pages.
+  const railW = (page) => page.locator("#rail").evaluate((r) => Math.round(r.getBoundingClientRect().width));
+  const railPages = ["/", "/chart", "/reviews", "/backtest", "/forward", "/statistics", "/accounts", "/improve"];
+  const railWidths = [800, 1024, 1279, 1280, 1440, 1679, 1680, 1920];
+
+  test("the rail is its icons only by default, each with its tip and its name, on every page", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    for (const p of railPages) {
+      await page.goto(`${p}?asof=${ASOF}`);
+      expect(await railW(page), p).toBeLessThan(80);
+      await expect(page.locator("#railFold"), p).toBeVisible();
+      await expect(page.locator("#railFold"), p).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#railFold"), p).toHaveAccessibleName("Show the names");
+    }
+    for (const [id, word] of [["railLive", "Live"], ["railChart", "Chart"], ["railReviews", "Reviews"], ["railBacktest", "Backtest"], ["railForward", "Forward"], ["railAccounts", "Accounts"], ["railStatistics", "Statistics"], ["railImprove", "Improve"], ["helpBtn", "Help"], ["settingsBtn", "Settings"]]) {
+      await expect(page.locator("#" + id)).toHaveAttribute("data-tip", word);
+      await expect(page.locator("#" + id)).toHaveAccessibleName(word);
+      await expect(page.locator(`#${id} > span`).first()).toBeHidden(); // the icon only
+    }
+    const mid = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+    expect(Math.abs((await mid(".brand svg")) - (await mid("#railLive svg")))).toBeLessThanOrEqual(1); // the logo over the icons
+  });
+
+  test("the rail keeps its state at every desktop and tablet width, and no width folds or opens it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/chart?asof=${ASOF}`);
+    for (const w of railWidths) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await railW(page), `collapsed at ${w}`).toBeLessThan(80);
+      await expect(page.locator("#railFold"), `${w}`).toBeVisible(); // the fold button at every width
+    }
+    await page.locator("#railFold").click();
+    for (const w of railWidths) {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await railW(page), `open at ${w}`).toBeGreaterThanOrEqual(200);
+    }
+    // a phone keeps its own bar at the bottom with its words, whatever the state
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.locator("#railLive")).toHaveText("Live");
+    await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(() => railW(page)).toBeGreaterThanOrEqual(200);
+  });
+
+  test("the rail opens with names in three groups on the trader's click, and stays open on every page and after a reload", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await home(page);
+    await page.locator("#railFold").click();
+    await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#railFold")).toHaveAccessibleName("Show icons only");
+    expect(await railW(page)).toBeGreaterThanOrEqual(200);
     await expect(page.locator("#rail .rail-h")).toHaveText(["Trade", "System", "Account"]);
     const row = await page.locator("#railLive").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
     expect(row.side).toBe(true); // the word beside its icon, not under it
     expect(row.mid).toBeLessThanOrEqual(1.5);
-    const wide = await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width);
-    expect(wide).toBeGreaterThanOrEqual(200);
     await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
-    // folded: the icons only, each name a tip, the page takes the room; a reload keeps it
+    expect(await page.evaluate(() => localStorage.getItem("nexusRail"))).toBe("full");
+    // the rail's own links and the addresses: open on every page
+    for (const id of ["railChart", "railReviews", "railBacktest", "railForward", "railStatistics", "railAccounts", "railImprove", "railLive"]) {
+      await page.locator("#" + id).click();
+      expect(await railW(page), id).toBeGreaterThanOrEqual(200);
+    }
+    for (const p of railPages) {
+      await page.goto(`${p}?asof=${ASOF}`);
+      expect(await railW(page), p).toBeGreaterThanOrEqual(200);
+      await expect(page.locator("#railFold"), p).toHaveAttribute("aria-pressed", "false");
+    }
+    // folded again: icons only, remembered across a reload and on every page
     await page.locator("#railFold").click();
-    await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
-    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
-    await expect(page.locator("#railStatistics")).toHaveAttribute("data-tip", "Statistics");
-    expect(await page.locator("#main").evaluate((m) => m.getBoundingClientRect().left)).toBeLessThan(80);
+    expect(await railW(page)).toBeLessThan(80);
+    expect(await page.locator("#main").evaluate((m) => m.getBoundingClientRect().left)).toBeLessThan(80); // the page takes the room
     await page.reload();
-    await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "true");
-    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
-    await page.locator("#railFold").click();
-    expect(await page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeGreaterThanOrEqual(200);
-    // a narrow window: the icons only by itself, the fold button gone, the logo still over the icons
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await expect.poll(() => page.locator("#rail").evaluate((r) => r.getBoundingClientRect().width)).toBeLessThan(80);
-    await expect(page.locator("#railFold")).toBeHidden();
-    await expect(page.locator("#railChart")).toHaveAttribute("data-tip", "Chart");
-    const mid = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
-    expect(Math.abs((await mid(".brand svg")) - (await mid("#railLive svg")))).toBeLessThanOrEqual(1);
+    expect(await railW(page)).toBeLessThan(80);
+    await page.goto(`/chart?asof=${ASOF}`);
+    expect(await railW(page)).toBeLessThan(80);
+    expect(await page.evaluate(() => localStorage.getItem("nexusRail"))).toBe("mini");
+  });
+
+  test("the rail: a choice stored before the two states keeps its meaning, any other value is the default", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => { if (!sessionStorage.getItem("railSeeded")) { sessionStorage.setItem("railSeeded", "1"); localStorage.setItem("nexusRail", "full"); } });
+    await page.goto(`/chart?asof=${ASOF}`); // "full" was the trader asking for the names: the rail opens with them
+    expect(await railW(page)).toBeGreaterThanOrEqual(200);
+    await page.evaluate(() => localStorage.setItem("nexusRail", "mini"));
+    await page.reload();
+    expect(await railW(page)).toBeLessThan(80);
+    await page.evaluate(() => localStorage.setItem("nexusRail", "something else"));
+    await page.reload();
+    expect(await railW(page)).toBeLessThan(80); // anything else is the default
   });
 });
 

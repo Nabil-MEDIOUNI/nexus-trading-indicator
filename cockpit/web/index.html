@@ -43,10 +43,11 @@
     d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "reviews") d.classList.add("review-on"); // its full-width layout from the first frame
     d.dataset.view = h.get("view") === "history" ? "history" : "open";
-    /* the rail's icons only (shell.js keeps it): from 768 to 1279px, folded by the trader, or a page that needs the width below 1680px */
+    /* 2026-11-18, the trader: the rail has two states, its icons only (the default) or open with the names, and only his click
+       on the fold button changes it (remembered as "full" or "mini"). No page and no width folds or opens it. A phone shows its
+       own bar at the bottom, the class only counts from 768px wide (the CSS). */
     var railPref = ""; try { railPref = localStorage.getItem("nexusRail") || ""; } catch (e) { /* storage blocked: the default */ }
-    var vw = window.innerWidth, bigChart = d.classList.contains("review-on") || d.dataset.tab === "chart" || d.dataset.tab === "statistics";
-    if (vw >= 768 && (vw < 1280 || railPref === "mini" || (railPref !== "full" && bigChart && vw < 1680))) d.classList.add("rail-icons");
+    if (railPref !== "full") d.classList.add("rail-icons");
   } catch (e) { /* the app still starts on the journal */ }
 })();
 </script>
@@ -135,8 +136,8 @@
   <nav class="rail" id="rail" aria-label="Areas">
     <!-- the areas in the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the trades of the system (Backtest, Forward), the account and the numbers (Accounts, Statistics, Improve).
          2026-11-08, the trader: "the way the sidebar it looks aweful": icon and word side by side, a small heading over each group, Help and Settings at the foot.
-         From 768 to 1279px wide, when the trader folds it (remembered), or on a page that needs the width (Chart, Reviews, Backtest, Forward, Statistics) below 1680px, it shows the
-         icons only and each name as a tip (shell.js).
+         2026-11-18, the trader: two states only. Its icons only, each name as a tip (the default), or open with the names. Only the fold button at its foot switches it,
+         the choice is remembered, and no page or width changes it (shell.js).
          On a phone it is a bar at the bottom: Live, Chart, Reviews, Backtest and More, the other areas in a sheet that More opens. -->
     <div class="rail-group" role="group" aria-labelledby="railHTrade">
       <p class="rail-h" id="railHTrade">Trade</p>

@@ -5,7 +5,8 @@ const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees 
 test.describe("the desk", () => {
   test("a rail of eight areas in three groups, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
-    const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.innerText.trim()));
+    // 2026-11-18: the rail shows its icons only by default, so its words are read from each link's name
+    const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     // the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the system's trades (Backtest, Forward), the account
     // and the numbers (Accounts, Statistics, Improve)
     expect(rail).toEqual(["Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
