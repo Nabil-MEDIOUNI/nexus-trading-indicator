@@ -13,6 +13,9 @@
                                                                 the last 120 against its 4-hour candles, and repair what
                                                                 differs from Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
+  python cockpit/tools/kraken_history.py backup [FOLDER]        a checked copy of the whole history, made while the server runs
+                                                                (default: a backups folder beside the history file, the 2 newest
+                                                                kept). An outside drive keeps it safe from a lost laptop.
 COINS: comma separated (default every market of engine/markets.js). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
 """
@@ -83,6 +86,8 @@ def cmd_import(h, coins):
                 continue
             t0 = time.time()
             n, a, b = h.import_archive_member(coin, z, members[coin])
+            # its 5m to 1M, as the quarterly import and the fill build theirs (2026-11-19: a rebuild from zero had no days)
+            h.rebuild_agg(coin)
             print(
                 f"{coin}: {n} candles, {fmt(a)} to {fmt(b)} UTC, {time.time() - t0:.0f} s, {r.fetched / 1e6:.0f} MB read so far",
                 flush=True,
@@ -305,6 +310,12 @@ def cmd_status(h, coins):
 
 
 def main(argv):
+    if argv and argv[0] == "backup":
+        path = K.backup(
+            argv[1] if len(argv) > 1 else None, log=lambda m: print(m, flush=True)
+        )
+        print(f"backup done: {path}, {os.path.getsize(path) / 1e9:.1f} GB")
+        return 0
     if not argv or argv[0] not in (
         "import",
         "fill",

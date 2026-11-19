@@ -25,6 +25,8 @@ import csv
 import io
 import json
 import os
+import pathlib
+import re
 import sqlite3
 import threading
 import time
@@ -32,6 +34,7 @@ import urllib.request
 
 import data_home
 import markets
+import tls  # noqa: F401  (the company proxy's CA: the tool's commands run without the server, see tls.py)
 
 ARCHIVE_BASE = "https://assets.kraken.com/marketing/institutions"
 ARCHIVE_FULL = "Kraken_OHLCVT_Full_2026Q2.zip"
@@ -64,6 +67,88 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (nexus-cockpit history import)"}
 
 def default_db():
     return data_home.history_db()  # shared with the first Cockpit, raw candles only
+
+
+def default_backups():
+    return os.path.join(os.path.dirname(os.path.abspath(default_db())), "backups")
+
+
+def _check_copy(path):
+    """SQLite's quick check of a finished copy: "ok", or what is broken."""
+    # as_uri escapes the path: a "#" or a "%" in a folder name would otherwise change what is opened (the second review)
+    c = sqlite3.connect(
+        pathlib.Path(os.path.abspath(path)).as_uri() + "?mode=ro", uri=True
+    )
+    try:
+        return c.execute("PRAGMA quick_check").fetchone()[0]
+    finally:
+        c.close()
+
+
+BACKUP_NAME = re.compile(
+    r"^kraken-history-\d{8}-\d{4}\.sqlite$"
+)  # only these are ever let go, never a file of the trader's
+
+
+def backup(dest_dir=None, src=None, keep=2, log=print, pages=-1):
+    """A copy of the history made with SQLite's online backup while the server and its keeper keep reading and writing it.
+    One step (pages=-1): in WAL mode that is a read of one moment of the file and never blocks the keeper. In steps, SQLite
+    starts the copy again at each write of another connection, and the keeper writes about every minute, so a copy of the
+    7 GB file would never end. The source is opened read only and must hold candles: a missing or empty file makes no copy
+    (else an empty copy would pass its check and push out a real one). The copy is written as .part, removed if anything
+    fails, checked, then named kraken-history-<UTC date>-<time>.sqlite. Only the `keep` newest copies of exactly that name
+    stay, the new one always. Returns the copy's path."""
+    src = os.path.abspath(src or default_db())
+    s = sqlite3.connect(pathlib.Path(src).as_uri() + "?mode=ro", uri=True, timeout=120)
+    try:
+        try:
+            has = s.execute("SELECT 1 FROM m1 LIMIT 1").fetchone()
+        except sqlite3.DatabaseError as e:
+            raise RuntimeError(f"no backup: {src} is not a candle history ({e})") from e
+        if not has:
+            raise RuntimeError(f"no backup: {src} holds no candles")
+        dest_dir = dest_dir or default_backups()
+        os.makedirs(dest_dir, exist_ok=True)
+        name = time.strftime("kraken-history-%Y%m%d-%H%M.sqlite", time.gmtime())
+        final = os.path.join(dest_dir, name)
+        part = final + ".part"
+        if os.path.exists(part):
+            os.remove(part)
+        d = sqlite3.connect(part)
+        try:
+
+            def progress(status, remaining, total):
+                log(f"backup: {total - remaining} of {total} pages")
+
+            log("backup: copying")
+            s.backup(d, pages=pages, progress=progress, sleep=0.05)
+            # the copy is a plain file: in WAL mode (the source's) every later open would leave -wal and -shm files beside it
+            d.execute("PRAGMA journal_mode=DELETE")
+        except BaseException:
+            d.close()
+            os.remove(part)
+            raise
+        d.close()
+    finally:
+        s.close()
+    try:
+        got = _check_copy(part)
+        if got != "ok":
+            raise RuntimeError(f"the backup failed its check: {got}")
+        os.replace(
+            part, final
+        )  # can fail on Windows while an old copy of the same minute is open
+    except BaseException:
+        if os.path.exists(part):
+            os.remove(part)
+        raise
+    copies = sorted(
+        f for f in os.listdir(dest_dir) if BACKUP_NAME.match(f) and f != name
+    )
+    for old in copies[: max(0, len(copies) - (keep - 1))] if keep else []:
+        os.remove(os.path.join(dest_dir, old))
+    log(f"backup: {final}")
+    return final
 
 
 # ---------------------------------------------------------------- the archive, read remotely

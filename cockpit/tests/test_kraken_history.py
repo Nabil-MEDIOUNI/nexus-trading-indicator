@@ -1306,3 +1306,274 @@ class KeeperChecks(unittest.TestCase):
         for _ in range(4):
             self.k.after_round()  # nothing raised: the next turn tries again
         self.assertEqual(self.k.cool, 0)
+
+
+class Backup(unittest.TestCase):
+    """A copy of the history made while it is open and written, checked before it counts, the oldest ones let go."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.h = K.History(os.path.join(self.dir, "kraken-history.sqlite"))
+        t = utc(2026, 11, 19, 8)
+        self.h.insert_m1(
+            "BTC", [(t + i * MIN, 1, 2, 0.5, 1.5, 3, 4) for i in range(500)]
+        )
+        self.h.add_span("BTC", "trades", t, t + 500 * MIN)
+        self.out = os.path.join(self.dir, "backups")
+
+    def tearDown(self):
+        self.h.close()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_the_copy_holds_every_row_and_passes_its_check(self):
+        path = K.backup(self.out, src=self.h.path, log=lambda m: None)
+        self.assertTrue(os.path.basename(path).startswith("kraken-history-"))
+        b = K.History(path)
+        try:
+            self.assertEqual(b.db.execute("SELECT count(*) FROM m1").fetchone()[0], 500)
+            self.assertEqual(b.spans("BTC"), self.h.spans("BTC"))
+        finally:
+            b.close()
+        # nothing else is left beside the copy (2026-11-19: the check of a copy in WAL mode left .part-wal and .part-shm)
+        self.assertEqual(os.listdir(self.out), [os.path.basename(path)])
+
+    def test_a_copy_made_while_the_keeper_writes_is_whole(self):
+        # a write on the open connection in the middle of the copy: the copy holds either all of it or none of it
+        writes = []
+
+        def step(m):
+            if not writes:
+                t = utc(2026, 11, 20)
+                self.h.insert_m1(
+                    "ETH", [(t + i * MIN, 1, 1, 1, 1, 1, 1) for i in range(50)]
+                )
+                writes.append(1)
+
+        path = K.backup(self.out, src=self.h.path, log=step, pages=1)
+        b = K.History(path)
+        try:
+            self.assertIn(
+                b.db.execute("SELECT count(*) FROM m1 WHERE pair='ETH'").fetchone()[0],
+                (0, 50),
+            )
+            self.assertEqual(b.db.execute("PRAGMA quick_check").fetchone()[0], "ok")
+        finally:
+            b.close()
+
+    def test_a_copy_finishes_while_another_connection_keeps_writing(self):
+        # the server's keeper writes from its own connection about every minute: an online backup in steps starts again at
+        # each such write, so a copy of the real 7 GB file made in steps would never end. One step is one moment of the file,
+        # and in WAL mode the writer is never blocked by it (a thread with its own connection commits while the copy runs).
+        import threading
+
+        t = utc(2026, 1, 1)
+        self.h.insert_m1(
+            "SOL",
+            [(t + i * MIN, 1.0 + i, 2.0, 0.5, 1.5, 3.0, 4) for i in range(900000)],
+        )
+        self.assertGreater(self.h.db.execute("PRAGMA page_count").fetchone()[0], 9000)
+        stop, during, done = threading.Event(), [], []
+
+        def keeper():
+            c = __import__("sqlite3").connect(
+                self.h.path, timeout=30, isolation_level=None
+            )
+            n = 0
+            while not stop.is_set():
+                n += 1
+                c.execute("INSERT OR REPLACE INTO meta VALUES ('beat', ?)", (str(n),))
+                if not done:
+                    during.append(n)
+            c.close()
+
+        at = {}
+
+        def log(m):  # "copying" just before the one step, the page count right after it
+            at.setdefault("start" if m == "backup: copying" else "end", len(during))
+
+        w = threading.Thread(target=keeper)
+        w.start()
+        try:
+            path = K.backup(self.out, src=self.h.path, log=log)
+            done.append(1)
+        finally:
+            stop.set()
+            w.join()
+        # the other connection committed while the step ran (the second fresh review: counted around the step only)
+        self.assertGreater(at["end"], at["start"])
+        b = K.History(path)
+        try:
+            self.assertEqual(
+                b.db.execute("SELECT count(*) FROM m1 WHERE pair='SOL'").fetchone()[0],
+                900000,
+            )
+        finally:
+            b.close()
+
+    def test_only_the_newest_copies_are_kept(self):
+        os.makedirs(self.out)
+        for d in ("20261101", "20261108", "20261115"):
+            open(os.path.join(self.out, f"kraken-history-{d}-0000.sqlite"), "w").close()
+        # the trader's own files and a stranded part are never a backup to let go (the fresh review, 2026-11-19)
+        own = [
+            "kraken-history-before-repair.sqlite",
+            "kraken-history-manual.sqlite",
+            "kraken-history-20261101-0000.sqlite.part",
+        ]
+        for f in own:
+            open(os.path.join(self.out, f), "w").close()
+        path = K.backup(self.out, src=self.h.path, keep=2, log=lambda m: None)
+        left = sorted(os.listdir(self.out))
+        self.assertEqual(
+            left,
+            sorted(
+                own + ["kraken-history-20261115-0000.sqlite", os.path.basename(path)]
+            ),
+        )
+
+    def test_a_missing_source_makes_no_backup(self):
+        # run from a shell where the history lives elsewhere: no empty copy may take a backup's place
+        missing = os.path.join(self.dir, "nowhere.sqlite")
+        with self.assertRaises(Exception):
+            K.backup(self.out, src=missing, log=lambda m: None)
+        self.assertFalse(os.path.exists(missing))
+        self.assertFalse(os.path.isdir(self.out) and os.listdir(self.out))
+
+    def test_an_empty_history_makes_no_backup(self):
+        empty = K.History(os.path.join(self.dir, "empty.sqlite"))
+        empty.close()
+        with self.assertRaises(RuntimeError):
+            K.backup(self.out, src=empty.path, log=lambda m: None)
+        self.assertFalse(os.path.isdir(self.out) and os.listdir(self.out))
+
+    def test_a_file_that_is_not_a_history_makes_no_backup(self):
+        bad = os.path.join(self.dir, "bad.sqlite")
+        with open(bad, "wb") as f:
+            f.write(b"not a database" * 1000)
+        with self.assertRaises(Exception):
+            K.backup(self.out, src=bad, log=lambda m: None)
+        self.assertFalse(os.path.isdir(self.out) and os.listdir(self.out))
+
+    def test_a_copy_that_fails_midway_leaves_nothing(self):
+        def fail(m):
+            if "pages" in m:  # inside the copy step: a full disk, a drive pulled out
+                raise OSError("the drive is gone")
+
+        with self.assertRaises(OSError):
+            K.backup(self.out, src=self.h.path, log=fail)
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_a_check_that_cannot_run_leaves_nothing(self):
+        real = K._check_copy
+
+        def gone(p):
+            raise K.sqlite3.OperationalError("unable to open database file")
+
+        K._check_copy = gone
+        try:
+            with self.assertRaises(K.sqlite3.OperationalError):
+                K.backup(self.out, src=self.h.path, log=lambda m: None)
+        finally:
+            K._check_copy = real
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_a_folder_named_with_hash_or_percent_is_checked_for_real(self):
+        # the check built its address from the raw path: "#" cut it short (an empty stray file was checked instead and the
+        # unchecked copy was named final), "%41" was decoded (the check failed and left the .part behind)
+        before = set(os.listdir(self.dir))
+        for name in ("Backups #2", "y%41"):
+            out = os.path.join(self.dir, name)
+            path = K.backup(out, src=self.h.path, log=lambda m: None)
+            self.assertEqual(os.listdir(out), [os.path.basename(path)])
+        new = set(os.listdir(self.dir)) - before
+        self.assertEqual(new, {"Backups #2", "y%41"})  # no stray file beside them
+
+    def test_a_broken_copy_never_counts(self):
+        os.makedirs(self.out)
+        real = K._check_copy
+        K._check_copy = lambda p: "page 3: broken"
+        try:
+            with self.assertRaises(RuntimeError):
+                K.backup(self.out, src=self.h.path, log=lambda m: None)
+        finally:
+            K._check_copy = real
+        self.assertEqual(os.listdir(self.out), [])
+
+
+class OwnHttpsContext(unittest.TestCase):
+    """The tool's commands (import, fill, check-live, repair, backup) run without the server: the history module itself
+    installs tls.py's context, or every Kraken call fails behind the company proxy (CERTIFICATE_VERIFY_FAILED)."""
+
+    def test_importing_the_history_alone_installs_the_context(self):
+        import subprocess
+        import sys
+
+        server = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "server"
+        )
+        code = (
+            "import sys, ssl, urllib.request; sys.path.insert(0, sys.argv[1]); import kraken_history; "
+            "o = urllib.request._opener; "
+            "hs = [h for h in (o.handlers if o else []) if isinstance(h, urllib.request.HTTPSHandler)]; "
+            "strict = getattr(ssl, 'VERIFY_X509_STRICT', 0); "
+            "print(bool(hs) and all(not (h._context.verify_flags & strict) for h in hs))"
+        )
+        out = subprocess.run(
+            [sys.executable, "-I", "-c", code, server],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(out.stdout.strip(), "True", out.stderr[-500:])
+
+
+class ImportBuildsTheHigherTimeframes(unittest.TestCase):
+    """2026-11-19, a rebuild of ALGO from zero with `import` then `fill` (CLAUDE.md's two steps): its minutes equalled the
+    trader's history, but its days before October were missing (579 against Kraken's own 1d candles). The full archive's
+    import stored the minutes and never built the 5m to 1M from them, the quarterly import did."""
+
+    def test_a_coin_imported_from_the_full_archive_has_its_days(self):
+        import importlib.util
+        import contextlib
+
+        spec = importlib.util.spec_from_file_location(
+            "kraken_history_tool",
+            os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "..",
+                "tools",
+                "kraken_history.py",
+            ),
+        )
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        t0 = utc(2024, 3, 1) // 1000
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(
+                "XBTUSD_1.csv",
+                "".join(f"{t0 + 600 * i},1,2,0.5,1.5,3,4\n" for i in range(3 * 144)),
+            )
+        server = FakeServer(buf.getvalue(), 2)
+        real_parts, real_quarters = K.RemoteParts, K.QUARTERS
+        K.RemoteParts = lambda *a, **k: real_parts(
+            base="https://x", name="a.zip", parts=2, opener=server
+        )
+        K.QUARTERS = ()
+        d = tempfile.mkdtemp()
+        h = K.History(os.path.join(d, "h.sqlite"))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                tool.cmd_import(h, ["BTC"])
+            days = h.rows("BTC", "1d", utc(2024, 3, 1), utc(2024, 3, 3))
+            self.assertEqual(
+                [r[0] for r in days],
+                [utc(2024, 3, 1), utc(2024, 3, 2), utc(2024, 3, 3)],
+            )
+            self.assertEqual(
+                len(h.rows("BTC", "1h", utc(2024, 3, 1), utc(2024, 3, 3, 23))), 72
+            )
+        finally:
+            K.RemoteParts, K.QUARTERS = real_parts, real_quarters
+            h.close()
+            shutil.rmtree(d, ignore_errors=True)
