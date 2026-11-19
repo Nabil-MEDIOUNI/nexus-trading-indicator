@@ -1577,3 +1577,57 @@ class ImportBuildsTheHigherTimeframes(unittest.TestCase):
             K.RemoteParts, K.QUARTERS = real_parts, real_quarters
             h.close()
             shutil.rmtree(d, ignore_errors=True)
+
+
+class CheckLiveSurvivesTheNetwork(unittest.TestCase):
+    """2026-11-19: `check-live` over the 73 markets stopped after 24 at one "connection forcibly closed". A read that fails
+    is tried again, and one that keeps failing is counted as not read, so the other markets are still checked and the
+    result is FAIL with what was not read, never a crash."""
+
+    def _tool(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "kraken_history_tool2",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "kraken_history.py"),
+        )
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        return tool
+
+    def test_a_dropped_connection_is_tried_again_and_the_check_goes_on(self):
+        import contextlib
+        import urllib.error
+
+        tool = self._tool()
+        d = tempfile.mkdtemp()
+        h = K.History(os.path.join(d, "h.sqlite"))
+        t0 = utc(2026, 11, 19)
+        h.insert_m1("ETH", [(t0 + i * MIN, 1, 1, 1, 1, 1, 1) for i in range(10)])
+        h.add_span("ETH", "trades", t0, t0 + 10 * MIN)
+        calls = {"n": 0}
+        rows = [[t0 // 1000 + 60 * i, "1", "1", "1", "1", "1", "1", 1] for i in range(11)]
+
+        def fetch(pair, m, since=0, **k):
+            calls["n"] += 1
+            if calls["n"] in (1, 2):  # the first read drops twice, then answers
+                raise urllib.error.URLError("[WinError 10054] An existing connection was forcibly closed")
+            if pair == K.PAIRS["BTC"]:
+                raise urllib.error.URLError("down for good")
+            return rows
+
+        real_fetch, real_sleep = K.fetch_ohlc, tool.time.sleep
+        K.fetch_ohlc, tool.time.sleep = fetch, lambda s: None
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                bad = tool.cmd_check_live(h, ["ETH", "BTC"])
+        finally:
+            K.fetch_ohlc, tool.time.sleep = real_fetch, real_sleep
+            h.close()
+            shutil.rmtree(d, ignore_errors=True)
+        text = out.getvalue()
+        self.assertIn("ETH 1m: 10 Kraken candles", text)
+        self.assertIn("BTC 1m: not read", text)
+        self.assertIn("live check: FAIL", text)
+        self.assertTrue(bad)

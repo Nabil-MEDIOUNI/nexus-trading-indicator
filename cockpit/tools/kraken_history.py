@@ -238,14 +238,26 @@ def cmd_check_archive(h, coins):
 def cmd_check_live(h, coins):
     """Our candles against Kraken's OHLC API (its last 720 closed candles). Kraken's API fills a minute without trades with a
     candle of count 0 at the previous close; those are not candles in the archive or here, so they are left out."""
-    bad = 0
+    bad, unread = 0, []
     for coin in coins:
         for tf, m in {"1m": 1, **ARCHIVE_TF}.items():
             # a futures market: its last 720 candles too (its feed answers from the date asked, not from the end)
             since = int(time.time()) - 720 * m * 60 if is_futures(coin) else 0
-            rows = K.fetch_ohlc(K.PAIRS[coin], m, since)[
-                :-1
-            ]  # the last row is the open candle
+            # 2026-11-19: one "connection forcibly closed" ended the check of 73 markets after 24. A read that fails is
+            # tried again, one that keeps failing is counted as not read and the check goes on.
+            rows, err = None, None
+            for wait in (0, 10, 30):
+                if wait:
+                    time.sleep(wait)
+                try:
+                    rows = K.fetch_ohlc(K.PAIRS[coin], m, since)[:-1]  # the last row is the open candle
+                    break
+                except Exception as e:  # noqa: BLE001 - the network, Kraken's limit: counted below
+                    err = e
+            if not rows:
+                unread.append(f"{coin} {tf}")
+                print(f"{coin} {tf}: not read ({str(err or 'no candles')[:100]})", flush=True)
+                continue
             theirs = {
                 int(r[0]) * 1000: (
                     float(r[1]),
@@ -271,8 +283,13 @@ def cmd_check_live(h, coins):
                 flush=True,
             )
             time.sleep(1.1)
-    print("live check:", "PASS" if not bad else f"FAIL ({bad} differences)")
-    return bad
+    if unread:
+        print(f"not read: {', '.join(unread)}")
+    print(
+        "live check:",
+        "PASS" if not bad and not unread else f"FAIL ({bad} differences, {len(unread)} not read)",
+    )
+    return bad + len(unread)
 
 
 def cmd_repair(h, coins):
