@@ -1,26 +1,13 @@
 /* Stylesheet 7 of 7 (style.css names them all): the empty lists, the tiles of Statistics and Accounts, Improve, every dialog on each screen size.
    The rules were written in passes and a later rule overrides an earlier one, so the files load in their order and a
    page's rules are found in more than one of them. */
-/* Forward, Live and Backtest with no trade: why the list is empty and what fills it, in the middle of the frame. From 1280 the
-   list and the trade's place sit side by side: the list keeps the title, the trade's place says the rest */
-.review-items > .review-empty:has(> .review-empty-state), .review-empty-big { padding: 0; }
-.review-empty-state { display: grid; justify-items: center; gap: 8px; max-width: 380px; margin: 0 auto; padding: clamp(40px, 12vh, 120px) 24px 48px; text-align: center; }
-.review-empty-ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
-.review-empty-ic .ic { width: 22px; height: 22px; }
-.review-empty-state .t { margin: 0; color: var(--ink); font-size: var(--text-base); font-weight: 600; }
-.review-empty-state .why { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.5; }
-.review-empty-state .btn { margin-top: 8px; }
-@media (min-width: 1280px) {
-  .review-items .review-empty-state { justify-items: start; padding: 16px 12px; text-align: left; }
-  .review-items .review-empty-state :is(.review-empty-ic, .why, .btn) { display: none; }
-  .review-items .review-empty-state .t { color: var(--ink2); font-weight: 500; font-size: var(--text-sm); }
-}
-@media (max-width: 767px) { .review-empty-state .btn { min-height: 44px; } }
+/* Reviews, Backtest, Forward and Live with no trade open: one empty state (style.css .empty-state). From 1280 the list and
+   the trade's place sit side by side, the trade's place holds it and the list holds none. Narrower the list is the page and
+   holds it. While a trade is open and the list is empty, the list holds it */
+.review-items > .review-list-empty { padding: 0; }
+@media (min-width: 1280px) { .review.review-nochart .review-items > .review-list-empty { display: none; } }
 /* a tablet and a small laptop: an empty list's frame ends under its words instead of filling the screen */
-@media (min-width: 768px) and (max-width: 1279px) {
-  .review.review-is-empty { flex: none; }
-  .review.review-is-empty .review-empty-state { padding: 48px 24px 56px; }
-}
+@media (min-width: 768px) and (max-width: 1279px) { .review.review-is-empty { flex: none; } }
 
 /* Statistics: the seven tiles in full rows. Total, the headline, takes two places: 8 in one row on a wide page, 4 and 4, then
    Total alone and 3 and 3 on a tablet, then Total alone and 2, 2, 2 */
@@ -132,7 +119,6 @@
   .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(5) { grid-column: 3 / 5; grid-row: 2; }
   .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(3) { grid-column: 1 / 4; grid-row: 3; }
   .accounts-page #accountsBody .ac-trades tr.ac-trade > td:nth-child(6) { grid-column: 4; grid-row: 3; }
-  .accounts-page #accountsBody .ac-trades tr.ac-none, .accounts-page #accountsBody .ac-trades tr.ac-none > td { display: block; padding: 12px 16px; border: 0; }
 }
 @container acbody (min-width: 780px) and (max-width: 859px) {
   .accounts-page #accountsBody .ac-table tr.ac-row { grid-template-columns: repeat(8, minmax(0, 1fr)); }

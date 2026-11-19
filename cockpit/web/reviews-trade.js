@@ -5,7 +5,7 @@
   const {
     berlin, clock, esc, price, api, reads, freshRead, shownRest, cachedReads, keepRead, showRest, filter, phrasing, compose, byId,
     current, kzOf, exitOf, endOf, titleOf, rText, filtered, isBacktest, backtestTradeById, loadBacktestTrades, ICN, recordWords, recordTip,
-    knownFamily, emptyState, filteredBacktestTrades, selectBacktestTrade, backtestHtml, paintCheck, showCur, paintList, message,
+    knownFamily, emptyKey, emptyHere, filteredBacktestTrades, selectBacktestTrade, backtestHtml, paintCheck, showCur, paintList, message,
     phraseBox, numsHtml, readLines, resultText, resultClass, outcomeHtml, formHtml, draftOnChart, pickHtml, sec, pathHtml, talkSummary, talkMore,
     paintTalk, talkState, icon, isReady, goHtml, goAgainHtml, redoBarHtml, redoBtn, redoHtml, cleanable, historyHtml, momentsOf,
     missedHtml, momentsHtml, afterTalkShown, filling, filledIn, fillBarHtml, paintMoments
@@ -75,15 +75,19 @@
     const el = $("reviewDetail"), t = current();
     const had = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : ""; // a repaint never takes the focus away
     try { paintDetailNow(el, t); } finally { const f = had && $(had); if (f && document.activeElement !== f) f.focus({ preventScroll: true }); }
-    // the trader: "I cannot have an empty chart, just don't show it": no trade picked, no chart column
-    // while the list of a trade's address is still loading, its chart column stays: hiding it and bringing it back a moment
-    // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
-    const p = location.pathname, loading = (RV.trades === null && /^\/(trade|review)\/./.test(p)) || (RV.backtestTrades === null && /^\/(backtest|forward|live)\/trade\/./.test(p));
-    const box = el.closest(".review"); if (box) box.classList.toggle("review-nochart", !(t || (isBacktest() && RV.curBacktestTrade && backtestTradeById(RV.curBacktestTrade)) || RV.draft || RV.picking || loading));
+    // the trader: "I cannot have an empty chart, just don't show it", then 2026-11-19 "why is review/backtest/forward showing
+    // the chart section when there's no trade selected": no trade open, no chart column, the empty state takes its place.
+    // index.html sets the class before the first paint from the address, so the page never jumps
+    const box = el.closest(".review"); if (box) box.classList.toggle("review-nochart", !(t || (isBacktest() && RV.curBacktestTrade && backtestTradeById(RV.curBacktestTrade)) || RV.draft || RV.picking || tradeLoading()));
     if (RV.active && typeof paintTitle === "function") paintTitle(); // the open trade names the browser's title
   }
+  // while the list of a trade's address is still loading, its chart column stays: hiding it and bringing it back a moment
+  // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
+  const tradeLoading = () => { const p = location.pathname; return (RV.trades === null && /^\/(trade|review)\/./.test(p)) || (RV.backtestTrades === null && /^\/(backtest|forward|live)\/trade\/./.test(p)); };
+  // no trade open: the list's empty state when the list is empty (the list then shows none), else what opens here
+  const noTradeHtml = () => (tradeLoading() ? "" : emptyHere(emptyKey() || (isBacktest() ? "closed" : "closedReviews")));
   function paintDetailNow(el, t) {
-    if (isBacktest()) { paintTalk(null); const f = backtestTradeById(RV.curBacktestTrade); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? backtestHtml(f) : filter.kind && RV.listEmpty ? `<div class="review-empty review-empty-big">${emptyState()}</div>` : `<p class="review-empty">${filter.kind ? "Pick a trade on the left." : "Pick a found setup on the left. Each is only a position: you judge it, nothing is read before."}</p>`; paintBar(); return; }
+    if (isBacktest()) { paintTalk(null); const f = backtestTradeById(RV.curBacktestTrade); if (f) setTimeout(() => paintCheck(f), 0); el.innerHTML = f ? backtestHtml(f) : noTradeHtml(); paintBar(); return; }
     if (RV.picking || !t) paintTalk(null);
     if (RV.picking) { el.innerHTML = pickHtml(); paintBar(); return; }
     if (RV.draft && !t) {
@@ -93,7 +97,7 @@
         <div class="review-btns"><button type="button" class="btn" data-tool="long"${draftOnChart() ? "" : " disabled"}>Draw a long</button><button type="button" class="btn" data-tool="short"${draftOnChart() ? "" : " disabled"}>Draw a short</button><button type="button" class="btn ghost" id="reviewNewCancel">Cancel</button></div>${draftOnChart() ? "" : '<p class="k">The chart is loading the candles of this coin. The position is drawn on them only.</p>'}</div>`;
       paintBar(); return;
     }
-    if (!t) { el.innerHTML = '<p class="review-empty">Pick a trade on the left, or start a new one.</p>'; paintBar(); return; }
+    if (!t) { el.innerHTML = noTradeHtml(); paintBar(); return; }
     if (!reads[t.id] && cachedReads[t.id]) reads[t.id] = cachedReads[t.id];
     const kz = kzOf(t), d = t.dialog || [], rd = reads[t.id] && reads[t.id] !== "reading" ? reads[t.id] : null;
     const wait = !rd && !t.deletedAt && !shownRest.has(t.id) && lessonsOfTrade(t).length > 0; // only a lesson's read arrives later

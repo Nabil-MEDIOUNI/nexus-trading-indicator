@@ -18,6 +18,8 @@
   // the trader's settings, one file on the server (`/api/settings`), read by every page
   let settings = null;
   const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
+  // the page's empty state, written once (ui-kit.js emptyState draws it)
+  const EMPTY = { retired: { icon: "stop", title: "No retired setup", text: "A setup retired on its page in Backtest shows here, with a button to detect it again.", action: { label: "Open Backtest", href: "/backtest" } } };
   const BODY = {
     // the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
     // in one line: the sound, the account (with what its numbers mean in USD), the coins watched (chips), the setups retired.
@@ -56,7 +58,7 @@
         </section>
         <section class="set-card" aria-labelledby="stRetH">
           <div class="set-card-h">${ic("i-stop")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
-          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : `<p class="k set-none">None. A setup is retired on its page in <a class="review-link" href="/backtest/setups">Backtest</a>.</p>`}
+          ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : emptyState(EMPTY.retired)}
         </section>
         </div>
         <button type="submit" id="stSave" hidden>Save</button>

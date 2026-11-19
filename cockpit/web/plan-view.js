@@ -12,6 +12,9 @@
   const side = (f) => (f.side === 1 ? "long" : "short");
   const fam = (s) => String(s || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
   const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
+  // the panel's empty state, written once (ui-kit.js emptyState draws it). A value with nothing in it is Live's quiet hyphen
+  const EMPTY = { none: { icon: "live", title: "No setup in play", text: "The detector's setups show here while they set up, enter and run." } };
+  const NIL = '<span class="nil" aria-label="none">-</span>';
   let timer = null, shown = false, data = null, failed = false;
 
   const kv = (rows) => `<dl class="dash-kv">${rows.map(([k, v, cls]) => `<div><dt>${k}</dt><dd class="${cls || ""}">${v}</dd></div>`).join("")}</dl>`;
@@ -34,12 +37,12 @@
     const todayPct = closed.reduce((a, f) => a + f.result.R * ((f.book && f.book.risk) || B.riskPct || 1), 0);
     const open = mine.filter((f) => !(f.result && Number.isFinite(f.result.R)));
     const next = all.filter((f) => f.book && f.book.book === "next");
-    const tradeW = open.length ? open.map((f) => `<a class="review-link" href="/live/trade/${encodeURIComponent(f.id)}">${esc(f.coin)} ${side(f)}</a>`).join(", ") : "None open";
+    const tradeW = open.length ? open.map((f) => `<a class="review-link" href="/live/trade/${encodeURIComponent(f.id)}">${esc(f.coin)} ${side(f)}</a>`).join(", ") : NIL;
     return kv([
       ["Today", pct(todayPct), todayPct > 0 ? "up" : todayPct < 0 ? "down" : ""],
       ["Account", `${pct(B.equityPct)} of +${B.targetPct || 10}%`],
       ["Your trade", tradeW],
-      ["Next", next.length ? `${esc(next[0].coin)} ${side(next[0])}${next.length > 1 ? ` and ${next.length - 1} more` : ""}` : "Nothing setting up"],
+      ["Next", next.length ? `${esc(next[0].coin)} ${side(next[0])}${next.length > 1 ? ` and ${next.length - 1} more` : ""}` : NIL],
     ]);
   }
   // the setups now: in trade and setting up, the trades in play listed (each opens on the chart, as Live trades does)
@@ -52,6 +55,7 @@
     const uniq = live || (root.LiveView && LiveView.fold ? LiveView.fold(rows) : rows.filter((f) => { const k = `${f.coin}|${f.touchAt || f.orderAt}|${f.live.state}`; if (seen.has(k)) return false; seen.add(k); return true; }));
     const inTrade = uniq.filter((f) => f.live.state === "active"), setting = uniq.filter((f) => f.live.state !== "active");
     const list = inTrade.sort((a, b) => b.orderAt - a.orderAt).slice(0, 6);
+    if (!uniq.length) return emptyState(EMPTY.none);
     return kv([["In trade", String(inTrade.length)], ["Setting up", String(setting.length)]])
       + (list.length ? `<ul class="plan-trades">${list.map((f) => `<li><a class="review-link" href="/live/trade/${encodeURIComponent(f.id)}" title="${esc(fam(f.setup))}">${esc(f.coin)} <span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Long" : "Short"}</span></a><span class="k">${esc(f.tf)}, since ${hhmm.format(new Date(f.orderAt))}</span></li>`).join("")}</ul>` : "")
       + `<p class="plan-more"><a class="review-link" href="/">All on Live</a></p>`;

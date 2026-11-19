@@ -295,7 +295,7 @@ test.describe("Reviews", () => {
     await page.locator("#reviewFlagsCoin").selectOption("SOL");
     await expect(items).toHaveCount(4); // every stop flag is on SOL (odd numbers)
     await page.locator("#reviewFlagsCoin").selectOption("ALGO");
-    await expect(dlg.locator(".review-flags-none")).toHaveText("No flag matches these filters.");
+    await expect(dlg.locator(".empty-state-title")).toHaveText("No flag matches these filters");
     await page.locator("#reviewFlagsCoin").selectOption("");
     await page.locator("#reviewFlagsGroup").selectOption("");
     await page.locator("#reviewFlagsSearch").fill("number 1");

@@ -75,7 +75,7 @@ test.describe("the desk", () => {
 
   test("Improve lists every setup's record by rank, with no state of its own; with no setup a clean empty state", async ({ page }) => {
     await page.goto(`/improve?asof=${ASOF}`);
-    await expect(page.locator("#improveBody .rp-empty")).toContainText("No setup runs yet");
+    await expect(page.locator("#improveBody .empty-state-title")).toHaveText("No setup runs yet");
     await expect(page.locator("#improveBody table")).toHaveCount(0);
     await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
     await page.goto(`/improve?asof=${ASOF}`);
@@ -201,7 +201,7 @@ test.describe("the desk", () => {
     for (const k of ["scalp", "day", "swing"]) {
       const n = counted.filter((t) => t.style === k).length;
       await page.selectOption("#rpStyle", k);
-      if (n) await expect(page.locator("#rpN")).toContainText(String(n)); else await expect(page.locator(".rp-empty")).toContainText(/^No (Scalping|Day trading|Swing trading) trade here\.$/);
+      if (n) await expect(page.locator("#rpN")).toContainText(String(n)); else await expect(page.locator("#statisticsBody .empty-state-title")).toHaveText("No trade of this style");
       await expect(page.locator("#rpStyle")).toHaveValue(k); // the choice stays through the repaint
     }
     expect(counted.filter((t) => t.style).length).toBe(counted.length); // every counted trade has a label
@@ -306,8 +306,8 @@ test.describe("the desk", () => {
       await expect(page.locator("#stSize")).toBeVisible();
       const r = await page.evaluate(() => {
         const left = (el) => Math.round(el.getBoundingClientRect().left);
-        // in each card the description starts where its first control starts
-        const cards = [...document.querySelectorAll("#setTrading .set-card")].map((c) => { const p = c.querySelector(".set-card-h p"), ctl = c.querySelector(".set-toggle, .set-chips, .set-grid, .set-retired, .set-none"); return ctl ? left(p) - left(ctl) : 0; });
+        // in each card the description starts where its first control starts (an empty state is centred, not a control)
+        const cards = [...document.querySelectorAll("#setTrading .set-card")].map((c) => { const p = c.querySelector(".set-card-h p"), ctl = c.querySelector(".set-toggle, .set-chips, .set-grid, .set-retired"); return ctl ? left(p) - left(ctl) : 0; });
         // the inputs that share a row share their top
         const tops = [...document.querySelectorAll(".set-grid .set-num input")].map((i) => ({ top: Math.round(i.getBoundingClientRect().top), bottom: Math.round(i.getBoundingClientRect().bottom), left: left(i) }));
         const rows = {}; for (const t of tops) { const k = Object.keys(rows).find((y) => Math.abs(y - t.top) < 30); (rows[k || t.top] = rows[k || t.top] || []).push(t.top); }

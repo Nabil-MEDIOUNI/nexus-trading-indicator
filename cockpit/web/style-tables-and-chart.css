@@ -232,7 +232,7 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .sym-pop input { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #e0e3eb; border-radius: 4px; font: 14px var(--font); }
 .sym-pop input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .sym-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 360px; overflow-y: auto; }
-.sym-list li { display: block; line-height: 36px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #131722; white-space: nowrap; }
+.sym-list li[role="option"] { display: block; line-height: 36px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #131722; white-space: nowrap; }
 .sym-list li > span { display: inline-block; vertical-align: middle; }
 .sym-list .sym-c { width: 92px; } .sym-list .sym-n { width: 170px; } .sym-list .sym-x { float: right; }
 .sym-list li.active { background: #f0f3fa; }
@@ -240,7 +240,6 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .sym-list .sym-c { font-weight: 600; }
 .sym-list .sym-n { color: #787b86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sym-list .sym-x { color: #787b86; font-size: 12px; }
-.sym-list .sym-none { display: block; color: #787b86; cursor: default; padding: 8px 10px; }
 
 /* the Nexus table exactly like the indicator's (nexus.pine table.new): #1e222d, 1 px #363a45 borders and frame, white text at
    TradingView's small size, arrows #22ab94 / #f7525f, the neutral diamond #f19579, the killzone left aligned */
@@ -274,7 +273,6 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .ind-list .ind-state { float: right; font-size: 12px; color: #2962ff; }
 .ind-list .ind-state.on { color: #787b86; }
 .ind-list button:hover .ind-state.on::after { content: " · Remove"; color: #f23645; }
-.ind-list .ind-none { display: block; padding: 8px 14px; color: #787b86; font-size: 13px; }
 
 /* legend rows: the buttons appear on hover in their own strip, so hovering never shifts the text and never covers the chart's drag */
 .cv-legend .lg-row { gap: 6px; padding: 1px 4px 1px 2px; }

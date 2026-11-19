@@ -67,10 +67,9 @@
   function paintList() {
     paintFilters();
     paintListBody();
-    const box = $("reviewItems").closest(".review"); if (box) box.classList.toggle("review-is-empty", isBacktest() && !!filter.kind && RV.listEmpty); // the frame as tall as its words
+    const key = RV.emptyKey(), box = $("reviewItems").closest(".review"); if (box) box.classList.toggle("review-is-empty", !!key); // the frame as tall as its words
     // the trade's place says why the list is empty: painted again when that changes and no trade is open
-    const emptyKey = isBacktest() && filter.kind && RV.listEmpty ? `${filter.kind}|${filtersOn()}` : "";
-    if (emptyKey !== RV.lastEmptyKey) { RV.lastEmptyKey = emptyKey; if (isBacktest() && filter.kind && !RV.curBacktestTrade && RV.active) RV.paintDetail(); }
+    if (key !== RV.lastEmptyKey) { RV.lastEmptyKey = key; if (RV.active && !RV.cur && !RV.curBacktestTrade && !RV.draft && !RV.picking) RV.paintDetail(); }
     restackDays();
     if (RV.followCur) showCur();
   }
@@ -90,7 +89,9 @@
         `<span class="row1"><strong>${esc(t.coin)}</strong>${t.side === 1 || t.side === -1 ? `<span class="side ${t.side === 1 ? "buy" : "sell"}">${t.side === 1 ? "Buy" : "Sell"}</span>` : ""}<span class="tf">${esc(t.tf)}</span>${r == null ? "" : `<span class="res ${r > 0 ? "win" : "loss"}">${rText(r)}</span>`}</span>` +
         `<span class="row2"><span class="nm${t.name ? "" : " none"}">${esc(titleOf(t))}</span></span>` +
         `<span class="row3"><span>${esc(berlin.format(new Date(t.entryTime)))}</span>${RV.originHtml(t)}${state}</span></button></li>`;
-    }) + pg.pager || `<li class="review-empty">${filter.source === "bin" ? "No deleted trades." : filter.source === "mine" ? "No trades of your own yet. New trade starts one." : "No trade matches these filters."}</li>`;
+    }) + pg.pager;
+    RV.listEmpty = !pg.rows.length;
+    if (RV.listEmpty) $("reviewItems").innerHTML = `<li class="review-list-empty">${RV.emptyHere(RV.emptyKey())}</li>`;
   }
   Object.assign(RV, { paintFilters, folded, withDays, withStages, showCur, paintList });
 })(ReviewsParts);

@@ -102,6 +102,16 @@
   // the trader: "System first, then forward test, then backtest ... I'm not sure what statistics is doing, I don't want
   // confusion": the order, and one line that says which trades are counted
   const SOURCES = [["system", "System"], ["forward", "Forward test"], ["backtest", "Backtest"]];
+  // the page's empty texts, each written once: a view with no trade as the one empty state (ui-kit.js emptyState), a card
+  // with nothing in it as a short line (ui-kit.js emptyLine)
+  const EMPTY = {
+    system: { icon: "stats", title: "No trade yet", text: "The backtest's trades and the forward test's closed trades are measured here." },
+    forward: { icon: "stats", title: "No forward trade has closed yet", text: "Each trade the detector closes live is measured here." },
+    backtest: { icon: "stats", title: "No backtest trade yet", text: "The backtest's trades are measured here once they come in." },
+    style: { icon: "filter", title: "No trade of this style", text: "Any style shows every trade of this view." },
+    card: "No trade yet",
+    afterLoss: "No trade after a loss yet",
+  };
   const SAYS = { system: "Every trade the system took: the backtest until the forward test began, then the live forward test.", forward: "The trades the system took live since the detector started.", backtest: "The trades the setups found on the last 4 years of candles." };
   // the backtest's four years reach the forward test's days, the same trades of one engine: the System view takes the
   // backtest before the forward test's first trade and the forward test from it, so no day is counted twice
@@ -141,7 +151,7 @@
     const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (!s.n) {
-      body.innerHTML = head + `<div class="rp-empty"><p>${style ? esc(`No ${NexusHoldingStyle.name(style)} trade here.`) : source === "forward" ? "No forward trade has closed yet." : source === "backtest" ? "No backtest trade yet." : "No trade yet."}</p></div>` + edgeHtml();
+      body.innerHTML = head + emptyState(EMPTY[style ? "style" : source] || EMPTY.system) + edgeHtml();
       return;
     }
     // the System view sets the backtest and the forward test side by side in every tile, so the two can be compared
@@ -182,13 +192,13 @@
     drawEquity($("rpEquity"), eq); drawHistogram($("rpHist"), NexusStatistics.histogram(trades));
   }
   function keyTable(list, label, empty) {
-    if (!list.length) return `<p class="k">${esc(empty || "Nothing yet.")}</p>`;
+    if (!list.length) return emptyLine(empty || EMPTY.card);
     const rows = list.map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`).join("");
     return `<table class="rp-table rp-key"><thead><tr><th scope="col">${esc(label)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   function afterLossHtml(trades, whole) {
     const a = NexusStatistics.afterLoss(trades);
-    if (!a.n) return '<p class="k">No trade after a loss yet.</p>';
+    if (!a.n) return emptyLine(EMPTY.afterLoss);
     return `<table class="rp-table rp-key rp-key3"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
   }
   // each family, its forward record beside its backtest, the most trusted first: does the edge hold live?

@@ -74,6 +74,20 @@ function richText(s, opts) {
 if (typeof window !== "undefined") window.NexusText = { plainText, richText };
 const esc = (s) => escRaw(plainText(s)); // every text the page shows goes through plainText first
 
+// ---- the one empty state of every page and panel (the trader, 2026-11-19: "i like using the icon and below it the title
+// and text"): the icon from the page's sprite (#i-<icon>), the title says what is missing, the text says what fills it, at
+// most one button. Each page writes its titles and texts once, in its own EMPTY table. action: { label, attr } a button,
+// attr the data attribute its page listens to (for example "data-review-clear-all"), or { label, href } a link in the
+// button's look.
+function emptyState(o) {
+  const a = o.action;
+  const act = !a ? "" : a.href ? `<a class="btn sm" href="${escRaw(a.href)}">${esc(a.label)}</a>` : `<button type="button" class="btn sm" ${a.attr}>${esc(a.label)}</button>`;
+  return `<div class="empty-state"><span class="empty-state-ic"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${escRaw(o.icon)}"/></svg></span>`
+    + `<p class="empty-state-title">${esc(o.title)}</p>${o.text ? `<p class="empty-state-text">${esc(o.text)}</p>` : ""}${act}</div>`;
+}
+// a short "no match" line inside a search list or a menu (a coin, an indicator, a setup): one look for all of them
+const emptyLine = (text, tag = "p") => `<${tag} class="empty-line">${esc(text)}</${tag}>`;
+
 const nfCache = new Map();
 function nf(min, max, group, sign) {
   const k = [min, max, group ? 1 : 0, sign || ""].join("|"); let f = nfCache.get(k);

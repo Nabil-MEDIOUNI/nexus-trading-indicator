@@ -153,8 +153,6 @@
 .rp-table .down { color: var(--neg); }
 .rp-few { padding: 1px 5px; border-radius: 4px; background: #fdf1d6; color: #7a5200; font-size: 11px; font-weight: 600; }
 
-.rp-empty { padding: 32px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; color: var(--ink2); }
-.rp-empty p { margin: 0 0 6px; }
 .rp-tip { position: fixed; z-index: 50; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 18px rgba(19, 23, 34, 0.14); font-size: var(--text-xs); pointer-events: none; font-variant-numeric: tabular-nums; }
 .rp-tip p { margin: 0; line-height: 1.5; color: var(--ink2); }
 .rp-tip b { color: var(--ink); }
@@ -298,8 +296,6 @@ html[data-tab="chart"] .wl-head { height: 52px; } /* its line meets the strip's 
 .kz .c { min-height: 0; margin-top: 0; } /* no air for a context line that is blank (it holds one space, so :empty misses it) */
 .kz .c:not(:empty) { margin-top: 6px; } /* blank, it has no line */
 .kz .bar { margin-top: 8px; }
-/* a phone: the table scrolls sideways inside the frame; its empty line stays in view, stuck to the visible edge, and wraps */
-@media (max-width: 767px) { .trades tr.empty td { text-align: left; } .trades tr.empty td .msg { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; text-align: center; } }
 
 /* the bubbles on one grid: Claude's from the left edge, the trader's to the right edge, the same width cap; the edit and delete
    buttons sit in the bubble's own head row, never over its text */
@@ -521,6 +517,5 @@ html[data-area="forward"] .review-sidelinks, html[data-area="backtest"] .review-
 .kz.skel .t { height: 17px; padding: 2px 0; margin-top: 0; }
 .kz.skel .c { height: 19px; padding: 4px 0; }
 .day-foot-i:has(> .skel-bar) { min-height: 14px; } /* the loaded item's height (its icon), measured */
-.day-empty > span { position: sticky; left: 16px; display: inline-block; max-width: calc(100vw - 64px); } /* on a phone the table scrolls sideways, the line stays on screen */
 .skel-row td { height: 52px; } .skel-row:hover { background: none !important; } .skel-row .skel-bar { max-width: 120px; }
 @media (prefers-reduced-motion: reduce) { .skel-bar, .kz.skel h3, .kz.skel .t, .kz.skel .c { animation: none; } }

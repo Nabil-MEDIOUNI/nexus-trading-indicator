@@ -16,7 +16,7 @@ test.describe("the desk", () => {
     expect(Math.abs(ind.y + ind.height / 2 - (al.y + al.height / 2))).toBeLessThanOrEqual(1); // one baseline
     await page.locator('#cvRail [data-panel="alerts"]').click();
     await expect(page.locator("#cvPanelAlerts")).toBeVisible();
-    await expect(page.locator("#cvAlertList")).toHaveText("No alerts");
+    await expect(page.locator("#cvAlertList .empty-state-title")).toHaveText("No price alert"); // the one empty state (ui-kit.js)
     await page.locator("#cvAlertAdd").click();
     await expect(page.locator("#alertsDlg")).toBeVisible();
     await page.locator("#alertPrice").fill("0.0999");
@@ -24,7 +24,7 @@ test.describe("the desk", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("#cvAlertList .cv-alert")).toHaveCount(1);
     await page.locator("#cvAlertList [data-alert-drop]").click();
-    await expect(page.locator("#cvAlertList")).toHaveText("No alerts");
+    await expect(page.locator("#cvAlertList .empty-state-title")).toHaveText("No price alert"); // the one empty state (ui-kit.js)
     // the plus rides the crosshair on the price scale's edge
     const box = await page.locator("#cvChart").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + 120);

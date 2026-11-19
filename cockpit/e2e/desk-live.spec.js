@@ -201,10 +201,10 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayLog")).toBeHidden();
   });
 
-  test("Live's empty line is plain text: the text cursor, no hover colour", async ({ page }) => {
+  test("Live's empty state is plain text: the text cursor, no hover colour", async ({ page }) => {
     // the trader: "No trade open. The system checks the closed 5m candles every five minutes. still hoverable, why?"
     await home(page);
-    const empty = page.locator("#dayTable tbody tr").filter({ has: page.locator(".day-empty") });
+    const empty = page.locator("#dayTable tbody tr.empty-row");
     await expect(empty).toHaveCount(1);
     const before = await empty.evaluate((r) => getComputedStyle(r).backgroundColor);
     await empty.hover();

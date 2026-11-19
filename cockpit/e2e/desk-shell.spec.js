@@ -55,7 +55,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#inboxDlg")).toBeHidden();
     await page.locator("#alertsBtn").click();
     await page.locator("#inboxClear").click();
-    await expect(page.locator(".inbox-empty")).toHaveText("No notifications");
+    await expect(page.locator("#inboxList .empty-state-title")).toHaveText("No notifications");
   });
 
   for (const width of [390, 900, 1440]) {

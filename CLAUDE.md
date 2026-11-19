@@ -57,6 +57,11 @@ percent of the balance that day started with. Live starts paused.
   trade of its source. Nothing goes to the Reviews page unless the trader asks.
 - **One look for every control.** Reuse the shared classes in the stylesheets of `cockpit/web` (`style.css` and the `style-*.css` after it: `.btn`, `.pill`, `.tabs`, `.review-seg`,
   `.review-dlg`, the global `input` and `select`). Never style a control from scratch.
+- **One empty state.** A page or a panel with nothing to show draws `emptyState({ icon, title, text, action })` from
+  `cockpit/web/ui-kit.js` (an icon of the sprite, its title, one line of text, at most one button). A "no match" line in a
+  search list or a menu is `emptyLine`. Each page writes its empty texts once, in its own `EMPTY` table, and the screen
+  shows one at a time. Reviews, Backtest, Forward and Live show no chart while no trade is open
+  (`cockpit/e2e/empty-states.spec.js`).
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
   `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
 - **Done means tested.** A fix comes with a test that fails without it. Run unit, server, lint and every browser file before
@@ -76,7 +81,7 @@ percent of the balance that day started with. Live starts paused.
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView tools (`tradingview.js` draws a position, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
-| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay, speed, edge cases, stress), `page`, `app`, `alerts`, `speed`, `dev-reload`. Helpers are in `fixtures.js`, the `*-helpers.js` files and `fake-coins.js` (made up coins that break indicators, for the chart's edge case and stress files). Each test has its own server on a free port with a temporary data folder. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
+| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay, speed, edge cases, stress), `empty-states`, `page`, `app`, `alerts`, `speed`, `dev-reload`. Helpers are in `fixtures.js`, the `*-helpers.js` files and `fake-coins.js` (made up coins that break indicators, for the chart's edge case and stress files). Each test has its own server on a free port with a temporary data folder. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 

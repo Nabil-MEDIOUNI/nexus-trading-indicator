@@ -88,6 +88,13 @@ const NexusAlerts = (function () {
   }
   // the trader: "improve the alerts content and icons": each kind its own icon and colour (the row's icon carries the kind)
   const KINDS = { forming: ["setup", "i-hourglass"], expired: ["setup", "i-x"], entry: ["setup", "i-clock"], active: ["setup", "i-pulse"], won: ["trade", "i-check"], lost: ["trade", "i-x"], closed: ["trade", "i-check"], stopped: ["trade", "i-pause"], alert: ["alert", "i-bell"] };
+  // the empty states of the inbox and the price alerts, each written once (ui-kit.js emptyState draws them). The Chart's
+  // Alerts panel shows the same one (chart-desk.js reads NexusAlerts.EMPTY)
+  const EMPTY = {
+    inbox: { icon: "bell", title: "No notifications", text: "Setups that form, trades that enter or close and price alerts that fire show here." },
+    inboxFiltered: { icon: "filter", title: "No notification of this kind", text: "All shows every notification." },
+    alerts: { icon: "bell", title: "No price alert", text: "Each alert set at a price shows here. A right click on the chart sets one too." },
+  };
   const FILTERS = [["", "All"], ["unread", "Unread"], ["setup", "Setups"], ["trade", "Closed"], ["alert", "Alerts"]];
   let inboxFilter = "";
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
@@ -134,7 +141,7 @@ const NexusAlerts = (function () {
       html += `<li class="${x.read ? "" : "unread"}">${x.href ? `<a href="${esc(x.href)}" data-inbox-id="${esc(x.id)}">${inner}</a>` : `<button type="button" data-inbox-id="${esc(x.id)}">${inner}</button>`}<button type="button" class="icon-btn sm inbox-x" data-inbox-drop="${esc(x.id)}" aria-label="Remove">${icon("i-x")}</button></li>`;
     }
     if (day) html += "</ul>";
-    body.innerHTML = html || `<p class="inbox-empty">${inbox.length ? "Nothing here" : "No notifications"}</p>`;
+    body.innerHTML = html || emptyState(EMPTY[inbox.length ? "inboxFiltered" : "inbox"]);
     paintMute(); $("inboxRead").disabled = !unread; $("inboxClear").disabled = !inbox.length;
   }
   function openInbox() {
@@ -170,7 +177,7 @@ const NexusAlerts = (function () {
         <label>Name <input id="alertName" type="text" maxlength="60" placeholder="PDH, Asia high, the 0.5" value="${esc((pre && pre.name) || "")}"></label>
         <input type="hidden" id="alertId" value="${esc((pre && pre.id) || "")}">
         <button type="submit" class="btn primary" id="alertSave">${pre && pre.id ? "Save" : "Set alert"}</button></div>
-      <ul class="alert-list" id="alertList">${rows || '<li class="review-empty">No alerts yet. Right click the chart at a price, or set one here.</li>'}</ul>
+      <ul class="alert-list" id="alertList">${rows || `<li>${emptyState(EMPTY.alerts)}</li>`}</ul>
       <div class="review-dlg-btns"><button type="button" class="btn" id="alertClose">Close</button></div></form>`;
     for (const a of list) if (a.firedAt) a.seen = true;
     paintBell();
@@ -320,7 +327,7 @@ const NexusAlerts = (function () {
   function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(pollLive, ms); }
   schedule(30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLive(); }); // back to the tab, fresh at once
-  return { get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
+  return { EMPTY, get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
 })();
 
 // a window property too: a top level const is a global binding but not a property, and the pages test for window.NexusAlerts

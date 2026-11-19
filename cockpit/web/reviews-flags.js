@@ -58,7 +58,7 @@
     flagView.page = Math.min(flagView.page, pages - 1);
     const from = flagView.page * FLAG_PAGE, page = list.slice(from, from + FLAG_PAGE);
     $("reviewFlagsBody").innerHTML = page.length ? `<ul class="review-flaglist">${page.map(flagItem).join("")}</ul>`
-      : `<p class="k review-flags-none">${live.length ? "No flag matches these filters." : "No flags. Claude has not found the system reading a trade wrong."}</p>`;
+      : RV.emptyHere(live.length ? "flagsFiltered" : "flags");
     $("reviewFlagsShown").textContent = list.length ? `${from + 1} to ${from + page.length} of ${list.length}` : "";
     $("reviewFlagsPages").innerHTML = pages < 2 ? "" : `<button type="button" class="btn" data-fpage="${flagView.page - 1}" ${flagView.page ? "" : "disabled"} aria-label="Previous page">Previous</button>`
       + Array.from({ length: pages }, (_, k) => `<button type="button" class="btn" data-fpage="${k}" ${k === flagView.page ? 'aria-current="page"' : ""} aria-label="Page ${k + 1}">${k + 1}</button>`).join("")

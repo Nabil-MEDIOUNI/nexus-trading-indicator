@@ -171,7 +171,7 @@ test.describe("the desk", () => {
     // the trader: "I'm not sure on how many years are you backtesting ... it should be visible in the statistics"
     await expect(page.locator("#rpSpan")).toHaveText(/^(\d+\.\d years|1 day|\d+ days): \d+ \w+ \d{4} to \d+ \w+ \d{4}$/);
     await page.locator('.rp-src [data-src="forward"]').click();
-    await expect(page.locator(".rp-empty")).toContainText("No forward trade has closed yet");
+    await expect(page.locator("#statisticsBody .empty-state-title")).toHaveText("No forward trade has closed yet");
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpN")).toHaveText("3 trades: too few to judge (30 at least)");
     await expect(page.locator(".rp-tile .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
@@ -399,7 +399,9 @@ test.describe("the old address and the Plan", () => {
     await expect(page.locator("#planBody .plan-win li")).toHaveCount(await page.evaluate(() => NexusKillzones.day(Date.now()).length));
     await expect(page.locator("#planBody .plan-win li").first()).toContainText(/\d\d:\d\d to \d\d:\d\d/);
     await expect(page.locator('#planBody [aria-label="Your day"] dt')).toHaveText(["Today", "Account", "Your trade", "Next"]);
-    await expect(page.locator('#planBody [aria-label="Setups now"] dt')).toHaveText(["In trade", "Setting up"]);
+    // nothing in play on a fresh data folder: the part holds the one empty state (ui-kit.js emptyState), no counts of 0
+    await expect(page.locator('#planBody [aria-label="Setups now"] .empty-state-title')).toHaveText("No setup in play");
+    await expect(page.locator('#planBody [aria-label="Setups now"] dt')).toHaveCount(0);
     // every line inside the panel: no text runs past its right edge
     const spill = await page.evaluate(() => { const box = document.querySelector("#cvPanelPlan").getBoundingClientRect(); return [...document.querySelectorAll("#planBody *")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > box.right + 0.5).map((e) => e.className || e.tagName); });
     expect(spill).toEqual([]);

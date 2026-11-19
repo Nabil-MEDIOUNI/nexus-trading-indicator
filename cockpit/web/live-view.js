@@ -23,6 +23,13 @@
   // the steps: the class, the word, the order (the furthest first in a group), the icon
   const STEP = { near: ["near", "Near the level", 0, "i-search"], forming: ["forming", "Setting up", 1, "i-hourglass"], entry: ["order", "Waiting for entry", 2, "i-clock"], active: ["intrade", "In trade", 3, "i-pulse"], expired: ["ended", "Ended", -1, "i-x"] }; //; the trader: "a better name than forming": near, before the take
   const TIP = { near: "Price stands within a quarter percent of the window's reference level. Nothing is taken yet: the setup would start with the take and the turn.", forming: "The level was taken. The turn has not closed yet, so there is no position.", order: "The setup confirmed. The entry order waits for price to reach it.", intrade: "Price filled the entry. The trade runs to its stop or its target." };
+  // Live's empty states, each written once (ui-kit.js emptyState draws them)
+  const EMPTY = {
+    none: { icon: "live", title: "No detection now", text: "The detector's setups show here while they set up, enter and run. It reads the closed 5m candles every five minutes." },
+    filtered: { icon: "filter", title: "No detection matches this filter", text: "All and All coins show every detection." },
+    log: { icon: "list", title: "Nothing happened that day", text: "Each setup that forms and each trade that enters or closes is written here." },
+    logFiltered: { icon: "filter", title: "No event matches these filters", text: "All and All coins show every event of the day." },
+  };
   let loaded = false;
   const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "");
   const R = (x) => (x > 0 ? "+" : "") + x.toFixed(2) + "R";
@@ -109,7 +116,8 @@
     const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
     const head = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-since"><col class="c-trig"><col class="c-px"><col class="c-px"><col class="c-px"><col class="c-r"><col class="c-prog"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col">Progress</th></tr></thead>`;
     const sec = (name, icon, note) => `<tr class="sec"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
-    const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-empty"><span>${t}</span></td></tr>`;
+    // a section with no trade holds a quiet hyphen: the detections' table below says when nothing is detected at all
+    const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-nil"><span>${t}</span></td></tr>`;
     // the trader: "a feeling of dashboard with charts and cards ... reduce duplication", then "you can do way better and
     // optimize and make it more comprehensive": three cells in the panel's own look, each a headline number, then its facts as
     // label and value rows on one grid (every value on one right edge), and one small picture: the account's path between the
@@ -157,7 +165,7 @@
     const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
     const nextNote = !nexts.length ? "" : "Each is in the account once it enters";
     el.innerHTML = `<div class="acct-stats acct-dash">${stats}</div>
-      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty("No trade open.")}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty("Nothing is setting up yet. A setup shows here while it sets up.")}</tbody></table></div>`;
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}</tbody></table></div>`;
     if (root.NexusAccountChart) NexusAccountChart.draw($("dayAcctChart"), { start: B.start, now: Date.now(), points: B.path || [], floorPct: B.floorPct, targetPct: B.targetPct, height: 96, label: `Account ${B.account || 1}: ${pct2(eq)} since ${since}, the floor at ${B.floorPct}%, the target at +${B.targetPct}%` });
   }
   // the panel's prices and the open trade's R, live from Kraken's price
@@ -360,7 +368,7 @@
       return `<tr class="sec" data-sec="${sec}"><td colspan="${COLS}"><button type="button" class="sec-toggle" data-sec-toggle="${sec}" aria-expanded="${open}">${ic("i-down")}<span class="sec-name">${ic(icon)}${name}</span><span class="sec-n">${part.length}</span></button></td></tr>${open ? families(part, sec) : ""}`;
     };
     const gone = step && step !== "forming" ? [] : ended.filter((f) => !coin || f.coin === coin);
-    const body = section("In trade today", "i-pulse", playing, "play") + section("Carried over", "i-clock", carried, "carried") + section("Setting up", "i-hourglass", forming, "forming") + section("Ended without a trade, last 30 minutes", "i-x", gone, "ended") || `<tr><td colspan="${COLS}" class="day-empty"><span>${rows.length ? "No trade matches this filter." : "No trade open. The system checks the closed 5m candles every five minutes."}</span></td></tr>`;
+    const body = section("In trade today", "i-pulse", playing, "play") + section("Carried over", "i-clock", carried, "carried") + section("Setting up", "i-hourglass", forming, "forming") + section("Ended without a trade, last 30 minutes", "i-x", gone, "ended") || `<tr class="empty-row"><td colspan="${COLS}">${emptyState(EMPTY[rows.length ? "filtered" : "none"])}</td></tr>`;
     $("dayTable").innerHTML = cols + head + `<tbody>${body}</tbody>`;
     paintAcct();
     const th = $("dayTable").tHead; if (th) $("dayTable").style.setProperty("--day-th", th.getBoundingClientRect().height + "px"); // a family row sticks right under the header
@@ -439,7 +447,7 @@
         const href = e.id ? ((e.kind === "won" || e.kind === "lost" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(e.id)) : "";
         return `<li class="day-log-${esc(e.kind)}${e.mine ? " mine" : ""}"><time>${hhmm.format(new Date(e.t))}</time><span class="day-log-k">${ic(k[0])}${k[1]}</span><span class="day-log-t">${who}${e.family ? `<span class="day-log-fam">${href ? `<a class="review-link" href="${href}">${esc(e.family)}</a>` : esc(e.family)}</span>` : ""}<span class="day-log-x">${esc(e.text || "")}</span></span></li>`;
       }).join("")}</ol>`
-      : `<p class="k day-log-none">${ev.length ? "Nothing matches these filters." : "Nothing happened that day: no setup formed, no trade entered or closed."}</p>`;
+      : emptyState(EMPTY[ev.length ? "logFiltered" : "log"]);
   }
   async function loadLog() {
     $("dayLogBody").innerHTML = `<ol class="day-log" aria-busy="true">${'<li class="skel-row"><span class="skel-bar" style="width:40px"></span><span class="skel-bar" style="width:90px"></span><span class="skel-bar" style="width:70%"></span></li>'.repeat(6)}</ol>`;

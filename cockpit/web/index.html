@@ -171,7 +171,7 @@
         <div class="wl-head"><h3 id="wlTitle">Watchlist</h3><button type="button" class="icon-btn wl-fold" id="wlFold" aria-expanded="true" aria-controls="wlScroll" aria-label="Fold the watchlist (Alt+B)" aria-keyshortcuts="Alt+B"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></button></div>
         <div class="wl-scroll" id="wlScroll"><table class="wl-table" id="wlTable" aria-label="The coins, their last price, 24h change and 24h volume"></table></div>
         <div class="cv-panel" id="cvPanelNow" hidden><div class="cv-panel-head"><h3 id="cvNowTitle">Live trades</h3></div><div class="cv-now-bar"><label class="sr" for="cvNowStep">Step</label><select id="cvNowStep"><option value="">Any step</option><option value="intrade">In trade</option><option value="order">Waiting for entry</option><option value="forming">Setting up</option></select></div><ul class="cv-now" id="cvNowList" aria-labelledby="cvNowTitle"></ul></div>
-        <div class="cv-panel" id="cvPanelPlan" hidden><h3>Plan of the day</h3><div id="cvPlanHost"><div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div></div></div>
+        <div class="cv-panel" id="cvPanelPlan" tabindex="0" role="region" aria-labelledby="cvPlanTitle" hidden><h3 id="cvPlanTitle">Plan of the day</h3><div id="cvPlanHost"><div id="planBody" class="plan-body"><p class="k">Loading the plan…</p></div></div></div>
         <div class="cv-panel" id="cvPanelAlerts" hidden><div class="cv-panel-head"><h3 id="cvAlertsTitle">Alerts</h3><button type="button" class="icon-btn sm" id="cvAlertAdd" aria-label="Add an alert" data-tip="Add an alert" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div><ul class="cv-alerts" id="cvAlertList" aria-labelledby="cvAlertsTitle"></ul></div>
       </aside>
       <div class="cv-root" id="cvRoot">
@@ -278,7 +278,9 @@
 
     <section id="reviewsTab" role="tabpanel" aria-label="Reviews" hidden>
       <h2 class="sr">Review</h2>
-      <div class="review">
+      <div class="review review-nochart">
+        <!-- the chart column from the first frame: only a trade's address (or New trade) opens with it, a list opens without -->
+        <script>if (/^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(location.pathname)) document.currentScript.parentNode.classList.remove("review-nochart");</script>
         <aside class="review-side" aria-label="Trades">
           <div class="review-head">
             <div class="review-find">

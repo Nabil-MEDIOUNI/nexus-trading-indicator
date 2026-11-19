@@ -12,6 +12,11 @@
   const tone = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
   const ic = (id) => `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const NIL = '<span class="nil" aria-label="none">-</span>';
+  // the page's empty states, each written once (ui-kit.js emptyState draws them)
+  const EMPTY = {
+    none: { icon: "wallet", title: "No account yet", text: "The account the detector's trades play against shows here." },
+    trades: { icon: "list", title: "No trade in this account yet", text: "Each trade the detector enters plays in the running account and shows here." },
+  };
   let data = null, open = new Set(), shown = false, timer = 0, failed = "";
 
   const days = (a) => ((a.end || Date.now()) - a.start) / 86400000;
@@ -41,7 +46,7 @@
     const st = data.state || {}, list = data.accounts || [], cur = list[0];
     const passed = list.filter((a) => a.result === "passed").length, dayN = list.filter((a) => a.endedBy === "dayLoss").length, failedN = list.filter((a) => a.result === "failed").length - dayN;
     const head = `<div class="rp-head"><h2>Accounts</h2><span class="k">${list.length} account${list.length === 1 ? "" : "s"}, ${passed} passed, ${failedN} touched the floor, ${dayN} lost the daily limit. A new account starts the minute one ends.</span></div>`;
-    if (!cur) { el.innerHTML = head + `<p class="rp-empty">No account yet.</p>`; return; }
+    if (!cur) { el.innerHTML = head + emptyState(EMPTY.none); return; }
     const c = closed(cur), won = c.filter((t) => t.R > 0).length, T = st.today || {};
     // the trader: today is the trades that STARTED today, wherever they close
     const curTrades = mine(cur), startedToday = curTrades.filter((t) => T.dayStart && t.orderAt >= T.dayStart), todayPct = startedToday.reduce((a, t) => a + (Number.isFinite(t.pnlPct) ? t.pnlPct : 0), 0);
@@ -63,7 +68,8 @@
         const href = (Number.isFinite(t.R) ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(t.id);
         // the trader, 2026-10-24: "the rows should be fully clickable, remove the link style on the coins names": the row opens the trade
         return `<tr class="ac-trade" data-href="${href}" tabindex="0" aria-label="${esc(`Open ${t.coin} ${t.side === 1 ? "long" : "short"}`)}"><td><span class="ac-mkt"><b>${esc(t.coin)}</b><span class="k">${esc(t.tf || "")}</span></span></td><td><span class="side ${t.side === 1 ? "buy" : "sell"}">${ic(t.side === 1 ? "i-arr-up" : "i-arr-down")}${t.side === 1 ? "Long" : "Short"}</span></td><td class="ac-fam hide-narrow" data-l="Setup">${esc(t.family || "")}${Number.isFinite(t.R) && NexusHoldingStyle.of(t.orderAt, t.exitAt) ? ` <span class="k ac-sty">${esc(NexusHoldingStyle.name(NexusHoldingStyle.of(t.orderAt, t.exitAt)))}</span>` : ""}</td><td class="mono" data-l="Entered">${esc(dt.format(new Date(t.orderAt)))}</td><td class="mono hide-narrow" data-l="Closed">${t.exitAt ? esc(dt.format(new Date(t.exitAt))) : '<span class="pill sm">Open</span>'}</td><td class="num" data-l="Held">${esc(held(t))}</td><td class="num ${tone(t.R)}">${Number.isFinite(t.R) ? Rs(t.R) : NIL}</td><td class="num ${tone(t.pnlPct)}">${Number.isFinite(t.pnlPct) ? pc(t.pnlPct) : NIL}</td></tr>`;
-      }).join("") || `<tr class="ac-none"><td colspan="8" class="k">No trade taken in this account yet.</td></tr>`;
+      }).join("");
+      if (!trs) return row + `<tr class="ac-in"><td colspan="10">${emptyState(EMPTY.trades)}</td></tr>`;
       const inner = `<tr class="ac-in"><td colspan="10"><table class="rp-table ac-trades"><colgroup><col class="c-mkt"><col class="c-side"><col class="c-fam"><col class="c-at"><col class="c-at hide-narrow"><col class="c-held"><col class="c-r"><col class="c-r"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col" class="hide-narrow">Setup</th><th scope="col">Entered</th><th scope="col" class="hide-narrow">Closed</th><th scope="col" class="num">Held</th><th scope="col" class="num">Result</th><th scope="col" class="num">Account</th></tr></thead><tbody>${trs}</tbody></table></td></tr>`;
       return row + inner;
     }).join("");

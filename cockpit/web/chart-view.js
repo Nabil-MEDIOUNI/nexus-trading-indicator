@@ -525,7 +525,7 @@ const ChartView = (function () {
   function symItems() { const q = symFilter.value.trim().toUpperCase(); return WATCHLIST.filter((c) => !q || (c + "USD").includes(q)); }
   function paintSymList() {
     const items = symItems(); symActive = Math.min(symActive, Math.max(0, items.length - 1));
-    symList.innerHTML = items.map((c, i) => `<li role="option" id="sym-${c}" data-coin="${c}" aria-selected="${c === view.coin}" class="${i === symActive ? "active" : ""}"><span class="sym-c">${c}USD</span><span class="sym-n">${c} / U.S. Dollar</span><span class="sym-x">Kraken</span></li>`).join("") || '<li class="sym-none">No coin matches</li>';
+    symList.innerHTML = items.map((c, i) => `<li role="option" id="sym-${c}" data-coin="${c}" aria-selected="${c === view.coin}" class="${i === symActive ? "active" : ""}"><span class="sym-c">${c}USD</span><span class="sym-n">${c} / U.S. Dollar</span><span class="sym-x">Kraken</span></li>`).join("") || emptyLine("No coin matches", "li");
     const act = items[symActive]; symFilter.setAttribute("aria-activedescendant", act ? "sym-" + act : "");
   }
   function openSym(open) {
@@ -557,7 +557,7 @@ const ChartView = (function () {
   // removes it (removing keeps its settings for when it comes back)
   function paintIndMenu() {
     const q = (indQuery || "").trim().toLowerCase(), items = Object.entries(Indicators.DEFS).filter(([, d]) => !q || d.name.toLowerCase().includes(q) || d.short.toLowerCase().includes(q));
-    const list = items.map(([k, d]) => { const on = Indicators.has(k); return `<li role="none"><button type="button" role="menuitemcheckbox" data-ind="${k}" aria-checked="${on}"><span class="ind-name">${d.name}</span><span class="ind-state${on ? " on" : ""}">${on ? "On chart" : "Add"}</span></button></li>`; }).join("") || '<li class="ind-none">No indicator matches</li>';
+    const list = items.map(([k, d]) => { const on = Indicators.has(k); return `<li role="none"><button type="button" role="menuitemcheckbox" data-ind="${k}" aria-checked="${on}"><span class="ind-name">${d.name}</span><span class="ind-state${on ? " on" : ""}">${on ? "On chart" : "Add"}</span></button></li>`; }).join("") || emptyLine("No indicator matches", "li");
     const box = $("cvLayersPanel");
     if (!box.querySelector("#indSearch")) box.innerHTML = '<div class="ind-search"><label class="sr" for="indSearch">Search indicators</label><input id="indSearch" type="search" placeholder="Search" autocomplete="off" spellcheck="false"></div><ul class="ind-list" role="menu" aria-label="Indicators"></ul>';
     box.querySelector(".ind-list").innerHTML = list;

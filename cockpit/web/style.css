@@ -194,7 +194,6 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .day-st { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); white-space: nowrap; }
 .day-st .ic { width: 15px; height: 15px; color: var(--ink3); }
 .day-st.day-intrade { color: var(--ink); font-weight: 500; } .day-st.day-intrade .ic { color: var(--ink); }
-.day-empty { color: var(--ink2); text-align: center; height: 96px !important; white-space: normal !important; }
 .day-mkt { display: inline-flex; align-items: baseline; gap: 2px; } .day-mkt b { font-weight: 600; } .day-mkt .k { color: var(--ink3); font-size: var(--text-xs); }
 .day-mkt .tf { margin-left: 8px; color: var(--ink3); font-size: var(--text-xs); }
 .day-table .side .ic { width: 14px; height: 14px; }
@@ -233,7 +232,22 @@ a.btn, a.btn:hover, a.rail-btn { text-decoration: none; }
 .inbox-list li.unread::before { content: ""; position: absolute; left: 6px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); }
 .inbox-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; }
 .inbox-list li:hover .inbox-x, .inbox-x:focus-visible { opacity: 1; }
-.inbox-empty { margin: 0; padding: 32px 16px; text-align: center; color: var(--ink3); }
+/* the one empty state of every page and panel (ui-kit.js emptyState): an icon, its title under it, one line of text, centred.
+   Its parts are named under .empty-state, so a page's own rule for its paragraphs (.help p) never changes them */
+.empty-state { display: grid; justify-items: center; gap: 8px; max-width: 380px; margin: 0 auto; padding: 48px 24px; box-sizing: border-box; text-align: center; white-space: normal; }
+.empty-state > .empty-state-ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.empty-state-ic .ic { width: 22px; height: 22px; }
+.empty-state > .empty-state-title { margin: 0; color: var(--ink); font-size: var(--text-base); font-weight: 600; line-height: 1.4; }
+.empty-state > .empty-state-text { margin: 0; color: var(--ink2); font-size: var(--text-sm); font-weight: 400; line-height: 1.5; }
+.empty-state .btn { margin-top: 8px; }
+@media (max-width: 767px) { .empty-state .btn { min-height: 44px; } }
+/* in a table the state is one row: no hover, plain text, it stays in view while the table scrolls sideways on a phone */
+tr.empty-row, .trades tbody tr.empty-row:hover { background: transparent; cursor: auto; }
+tr.empty-row > td { padding: 0; border-bottom: 0; text-align: left; white-space: normal; }
+tr.empty-row .empty-state { position: sticky; left: 0; width: min(100%, 100vw - 2 * var(--gutter, 16px)); max-width: none; margin: 0; }
+tr.empty-row .empty-state > * { max-width: 380px; }
+/* a short "no match" line in a search list or a menu (ui-kit.js emptyLine) */
+.empty-line { display: block; margin: 0; padding: 8px 12px; color: var(--ink3); font-size: var(--text-sm); cursor: default; }
 /* the Chart in TradingView's anatomy: the top bar, the left tool rail (dt-bar), the right rail of panels, the bottom bar */
 /* the trade page borrows the chart: the Chart's own controls stay on the Chart */
 html.review-on #cvAlert, html.review-on #cvLayoutName, html.review-on #cvShot, html.review-on .cv-foot, html.review-on #cvPlus { display: none; }
@@ -267,7 +281,6 @@ html[data-tab="chart"] .cv-bar.chart-bar { min-height: 44px; padding-top: 6px; p
 .cv-alert-go .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); font-size: var(--text-sm); }
 .cv-alert-go .st { color: var(--ink3); font-size: var(--text-xs); }
 .cv-alert.fired .cv-alert-go { color: var(--ink3); }
-.cv-empty { padding: 24px 0; text-align: center; color: var(--ink3); }
 /* the plus at the price scale, TradingView's: it rides the crosshair on the main pane */
 .cv-plus { position: absolute; z-index: 6; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink2); cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .cv-plus:hover { color: var(--accent); border-color: var(--accent); }
@@ -312,13 +325,11 @@ table.trades { width: 100%; border-collapse: collapse; table-layout: auto; }
 .trades th.num { text-align: right; }
 .trades td { height: 52px; padding: 0 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font: 400 var(--text-base)/1.4 var(--font); }
 .trades td.num, .trades td.mono { font-family: var(--mono); }
-.trades tbody tr:not(.empty):not(.skel) { cursor: pointer; }
-.trades tbody tr:not(.empty):not(.skel) button { cursor: pointer; }
+.trades tbody tr:not(.empty-row):not(.skel) { cursor: pointer; }
+.trades tbody tr:not(.empty-row):not(.skel) button { cursor: pointer; }
 .trades td.num { text-align: right; }
 .trades tbody tr:hover { background: var(--hover); }
 .trades tbody tr.selected { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.trades tr.empty:hover { background: none; }
-.trades tr.empty td { height: 120px; white-space: normal; color: var(--ink2); text-align: center; }
 .side { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
 .side.long { color: var(--pos); }
 .side.short { color: var(--neg); }

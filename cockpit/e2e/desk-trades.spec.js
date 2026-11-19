@@ -581,14 +581,12 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: w, height: h });
     await home(page);
     await page.goto(`/forward?asof=${ASOF}`);
-    const state = w >= 1280 ? page.locator("#reviewDetail .review-empty-state") : page.locator("#reviewItems .review-empty-state");
-    await expect(state.locator(".t")).toHaveText("No forward trade yet");
-    await expect(state.locator(".why")).toContainText("detector");
-    await expect(page.locator("#reviewItems")).not.toContainText("Nothing found matches");
-    if (w >= 1280) {
-      await expect(page.locator("#reviewItems .review-empty-state .t")).toBeVisible();
-      await expect(page.locator("#reviewItems .review-empty-state .why")).toBeHidden();
-    }
+    // one empty state on screen: from 1280 in the trade's place beside the list, narrower in the list, which is the page
+    const state = w >= 1280 ? page.locator("#reviewDetail .empty-state") : page.locator("#reviewItems .empty-state");
+    await expect(state.locator(".empty-state-title")).toHaveText("No forward trade yet");
+    await expect(state.locator(".empty-state-text")).toContainText("detector");
+    await expect(page.locator(".empty-state:visible")).toHaveCount(1);
+    await expect(page.locator(".review-chart")).toBeHidden();
     if (w >= 768 && w < 1280) {
       const frame = await page.locator("#reviewsTab .review").evaluate((e) => e.getBoundingClientRect().height);
       expect(frame).toBeLessThan(h * 0.6);
@@ -596,9 +594,9 @@ test.describe("the desk", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     // with a filter on, it says so and clears it
     await page.locator("#reviewSearch").fill("nothing like this");
-    await expect(page.locator(".review-empty-state .t").first()).toHaveText("No trade matches these filters");
+    await expect(page.locator(".empty-state:visible .empty-state-title")).toHaveText("No trade matches these filters");
     await page.locator("[data-review-clear-all]:visible").first().click();
     await expect(page.locator("#reviewSearch")).toHaveValue("");
-    await expect(state.locator(".t")).toHaveText("No forward trade yet");
+    await expect(state.locator(".empty-state-title")).toHaveText("No forward trade yet");
   });
 });

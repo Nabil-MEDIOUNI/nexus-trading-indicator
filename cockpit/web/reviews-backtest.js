@@ -182,15 +182,33 @@
   // its frame on a phone and a tablet, in the trade's place from 1280 (the list keeps the title only)
   RV.listEmpty = false; RV.lastEmptyKey = "";
   const filtersOn = () => !!($("reviewSearch").value.trim() || $("reviewWhen").value || ["reviewKz", "reviewTf", "reviewSetup", "reviewResult", "reviewYear", "reviewCoin", "reviewSide", "reviewDays", "reviewStyle"].some((id) => $(id).value));
+  // every empty state of Reviews, Backtest, Forward and Live, written once (ui-kit.js emptyState draws it). The screen shows
+  // one: in the trade's place while no trade is open (the list then holds none), in the list while a trade is open
   const EMPTY = {
-    forward: ["pulse", "No forward trade yet", "Each trade the detector closes live shows here. The detector starts with the play button at the top."],
-    live: ["live", "No live trade now", "The trades the detector is forming or holding show here while it runs."],
-    backtest: ["backtest", "No backtest trade yet", "The backtest's trades come here in one import."],
+    forward: { icon: "pulse", title: "No forward trade yet", text: "Each trade the detector closes live shows here. The detector starts with the play button at the top." },
+    live: { icon: "live", title: "No live trade now", text: "The trades the detector is forming or holding show here while it runs." },
+    backtest: { icon: "backtest", title: "No backtest trade yet", text: "The backtest's trades come here in one import." },
+    found: { icon: "backtest", title: "No found position yet", text: "The positions the system finds from your setups show here." },
+    reviews: { icon: "review", title: "No trade of yours yet", text: "A trade you start with New shows here with its review." },
+    bin: { icon: "trash", title: "No deleted trade", text: "A trade you delete shows here." },
+    filtered: { icon: "filter", title: "No trade matches these filters", text: "Clearing the filters shows every trade of the list.", action: { label: "Clear the filters", attr: "data-review-clear-all" } },
+    matched: { icon: "filter", title: "No trade matches this view", text: "All, at the top of the list, shows every trade." },
+    closed: { icon: "list", title: "No trade open", text: "A trade picked in the list opens here with its chart." },
+    closedReviews: { icon: "list", title: "No trade open", text: "A trade picked in the list opens here with its chart. New starts a trade of your own." },
+    flags: { icon: "check", title: "No flags", text: "A flag shows here when Claude finds the system reading a trade wrong." },
+    flagsFiltered: { icon: "filter", title: "No flag matches these filters", text: "All, Every check and Every coin show every flag." },
   };
-  function emptyState() {
-    const [icon, title, why] = filtersOn() ? ["filter", "No trade matches these filters", "Clear the filters or pick another date."] : EMPTY[filter.kind] || EMPTY.backtest;
-    return `<div class="review-empty-state"><span class="review-empty-ic">${ICN(icon)}</span><p class="t">${esc(title)}</p><p class="why">${esc(why)}</p>${filtersOn() ? '<button type="button" class="btn sm" data-review-clear-all>Clear the filters</button>' : ""}</div>`;
+  // which empty state the list stands in now: "" while it has rows or its trades are still loading
+  function emptyKey() {
+    if (!RV.listEmpty) return "";
+    if (isBacktest()) return !RV.backtestTrades ? "" : filtersOn() ? "filtered" : filter.kind || "found";
+    if (!RV.trades) return "";
+    if (filter.source === "bin") return "bin";
+    if (!RV.trades.some((t) => !t.deletedAt)) return "reviews";
+    const own = !!($("reviewSearch").value.trim() || $("reviewWhen").value || $("reviewKz").value || $("reviewTf").value); // the filters the Reviews list reads
+    return own ? "filtered" : "matched";
   }
+  const emptyHere = (key) => emptyState(EMPTY[key]);
   // the style label of a trade with a result, from how long it was held (engine/holding-style.js). A filter of Backtest and
   // Forward, and a word beside the result
   const styleOf = (f) => (f && f.result && Number.isFinite(f.result.R) ? NexusHoldingStyle.of(f.orderAt, f.result.at) : null);
@@ -249,7 +267,7 @@
     // short, the numbers of every ended trade under these filters (whatever the result filter shows)
     // the numbers of every ended trade under these filters, each with its icon, the R in its colour
     const tone = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
-    $("reviewCountSum").innerHTML = !done.length ? (filter.kind ? "<span>No closed trade yet</span>" : "") : filter.kind ? `<span>${Math.round((100 * won) / done.length)}% won</span><span class="sep"> · </span><span class="${tone(sum)}">${ICN("pulse")}${sign(sum / done.length, 2)} a trade</span><span class="sep"> · </span><span class="${tone(sum)}">${ICN("stats")}${sign(sum, 0)}</span>` : esc(`With these filters: ${done.length} trades ended, ${won} won (${Math.round((100 * won) / done.length)}%), ${sign(sum / done.length, 2)} a trade, ${sign(sum, 0)} in all`);
+    $("reviewCountSum").innerHTML = !done.length ? (filter.kind ? "<span>0 closed</span>" : "") : filter.kind ? `<span>${Math.round((100 * won) / done.length)}% won</span><span class="sep"> · </span><span class="${tone(sum)}">${ICN("pulse")}${sign(sum / done.length, 2)} a trade</span><span class="sep"> · </span><span class="${tone(sum)}">${ICN("stats")}${sign(sum, 0)}</span>` : esc(`With these filters: ${done.length} trades ended, ${won} won (${Math.round((100 * won) / done.length)}%), ${sign(sum / done.length, 2)} a trade, ${sign(sum, 0)} in all`);
     // the record line stays where its skeleton stood, and says so when nothing has closed (nothing moves when the data comes)
     $("reviewCountSum").hidden = !done.length && !filter.kind;
     // the forward trades of the setups that left, counted and one click away
@@ -275,9 +293,9 @@
       `<span class="row1"><strong>${esc(f.coin)}</strong><span class="side ${f.side === 1 ? "buy" : "sell"}">${f.side === 1 ? "Buy" : "Sell"}</span><span class="tf">${esc(f.tf)}</span>${filter.kind && f.status === "taken" ? `<span class="review-inrev-dot" data-tip="In review" aria-label="In review">${ICN("review")}</span>` : ""}${f.result ? `<span class="res ${f.result.R > 0 ? "win" : "loss"}">${rText(f.result.R)}</span>` : ""}</span>` +
       `<span class="row2">${rankHtml(f)}<span class="nm"${filter.kind ? ` title="${esc(f.setup)}"` : ""}>${esc(filter.kind ? shortSetup(f.setup) : f.setup)}</span></span>` +
       `<span class="row3"><span>${esc(berlin.format(new Date(f.orderAt)))}</span>${setupTag(f)}${filter.kind ? "" : `${f.adjusted ? '<span class="review-state" data-tip="A loser as found: shown with the stop that would have held, in hindsight">Adjusted stop</span>' : ""}${livePill(f)}${f.busy ? `<span class="review-state" data-live="busy" data-tip="Another trade of this coin is open: ${esc(f.busy.setup)}. Your call.">Busy coin</span>` : ""}${FOUND_STATE[f.status] || ""}`}${f.archived ? '<span class="review-state" data-live="left" data-tip="Its setup left the detector when the backtest was used: kept as history, out of the records">Setup left</span>' : ""}</span></button></li>`) +
-      pg.pager ||
-      (filter.kind ? `<li class="review-empty">${emptyState()}</li>` : `<li class="review-empty">${RV.backtestTrades.length ? "Nothing found matches these filters." : "Nothing found yet. The finder runs from cockpit/tools/find-setups.js."}</li>`);
+      pg.pager;
     RV.listEmpty = !pg.rows.length;
+    if (RV.listEmpty) $("reviewItems").innerHTML = `<li class="review-list-empty">${emptyHere(emptyKey())}</li>`;
     // the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
     // an address that waits for its trade (pendingRoute, pendingBacktestRoute, or a trade page in the address bar) wins over the first trade
     const waiting = () => RV.pendingRoute || RV.pendingBacktestRoute || /^\/(live|forward|backtest)\/trade\/./.test(location.pathname);
@@ -533,7 +551,7 @@
   }
   Object.assign(RV, {
     isBacktest, backtestTradeById, loadBacktestTrades, openEarly, fromQuery, dayName, bDay, whenRange, paintWhen, pageOf, ICN, recordWords,
-    recordTip, knownFamily, filtersOn, emptyState, filteredBacktestTrades, SKEL_COUNT, paintBacktestList, backtestChart, backtestHandlers,
+    recordTip, knownFamily, filtersOn, emptyKey, emptyHere, filteredBacktestTrades, SKEL_COUNT, paintBacktestList, backtestChart, backtestHandlers,
     selectBacktestTrade, backtestHtml, paintCheck, backtestAction
   });
 })(ReviewsParts);

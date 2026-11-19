@@ -9,6 +9,13 @@
   const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
+  // Help's empty texts, each written once: the setups' list as a short line (ui-kit.js emptyLine), an unknown setup's page
+  // as the one empty state (ui-kit.js emptyState)
+  const EMPTY = {
+    none: "No setup runs yet",
+    noMatch: "No setup matches",
+    notFound: { icon: "help", title: "Setup not found", text: "Each setup the detector runs has its page here, listed on the left." },
+  };
   let fams = null, vars = [], retired = [], loading = null, shown = false;
   const find = { q: "", win: "" };
 
@@ -50,7 +57,7 @@
     if (!fams) { list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; }
     const q = find.q.trim().toLowerCase(), rows = fams.filter((x) => (!find.win || windowOf(x.family) === find.win) && (!q || x.family.toLowerCase().includes(q)));
     $("helpSetupsH").innerHTML = `Setups by rank <span class="help-n">${rows.length}</span>`;
-    list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" role="listitem" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : '<p class="k help-none">No setup matches.</p>';
+    list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" role="listitem" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : emptyLine(fams.length ? EMPTY.noMatch : EMPTY.none);
     scrollFade(nav);
   }
 
@@ -83,8 +90,9 @@
       const box = $("helpSetup");
       if (!fams) { box.innerHTML = '<div aria-busy="true">' + '<span class="skel-bar" style="width:80%;height:14px;margin:14px 0"></span>'.repeat(6) + "</div>"; await load(); if (!shown || partNow().setup !== now.setup) return; paintNav(now); }
       const f = fams.find((x) => slug(x.family) === now.setup);
-      box.innerHTML = f ? setupHtml(f) : '<h2 tabindex="-1">Setup not found</h2><p class="k">No setup the detector runs has this name. Pick one on the left.</p>';
-      setTitle(f ? said(f.family) : "Setup not found", "Help");
+      // the address names a setup the detector does not run: the one empty state, its title the page's heading
+      box.innerHTML = f ? setupHtml(f) : `<h2 class="sr" tabindex="-1">${esc(EMPTY.notFound.title)}</h2>${emptyState(EMPTY.notFound)}`;
+      setTitle(f ? said(f.family) : EMPTY.notFound.title, "Help");
     } else {
       setTitle((PARTS.find(([p]) => p === now.part) || PARTS[0])[1], "Help");
       if (!fams) load().then(() => { if (shown) paintNav(partNow()); });

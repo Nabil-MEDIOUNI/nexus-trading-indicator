@@ -26,6 +26,11 @@
   const side = $("cvSide"), tab = $("chartTab"), rail = $("cvRail");
   const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan" };
   let panel = "watchlist";
+  // the Live trades panel's empty states, each written once (ui-kit.js emptyState draws them, the Alerts panel's is NexusAlerts.EMPTY)
+  const EMPTY = {
+    now: { icon: "live", title: "No live trade now", text: "Each trade the detector is setting up or holding shows here, of every coin." },
+    nowFiltered: { icon: "filter", title: "No live trade at this step", text: "Any step shows every live trade." },
+  };
   let nowRows = [], nowFams = new Map(), nowTimer = 0, nowLoaded = false; // before the first showPanel (a narrow window calls it at once)
   function paintRail() { if (rail) rail.querySelectorAll("button[data-panel]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.panel === panel))); }
   function showPanel(name) {
@@ -103,7 +108,7 @@
       return `<li class="cv-now-item${f.id === shown ? " on" : ""}" data-id="${esc(f.id)}"><button type="button" class="cv-now-open" data-now-show="${esc(f.id)}" aria-label="Show ${esc(f.coin)} ${f.side === 1 ? "long" : "short"} on the chart"></button><div class="r1"><b>${esc(f.coin)}</b><span class="side ${f.side === 1 ? "buy" : "sell"}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-arr-${f.side === 1 ? "up" : "down"}"/></svg>${f.side === 1 ? "Long" : "Short"}</span><span class="tf">${esc(f.tf)}</span><span class="day-st day-${cls}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${icon}"/></svg>${word}</span></div>
         <p class="r2" title="${esc(f.setup)}">${esc(fam(f.setup))}</p>${pos}
         <div class="acts"><a class="btn sm plain" href="/live/trade/${encodeURIComponent(f.id)}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-review"/></svg>Review</a></div></li>`;
-    }).join("") || `<li class="cv-empty">${nowRows.length ? "No trade matches" : "No live trade"}</li>`;
+    }).join("") || `<li>${emptyState(EMPTY[nowRows.length ? "nowFiltered" : "now"])}</li>`;
   }
   const stepEl = $("cvNowStep");
   if (stepEl) stepEl.addEventListener("change", paintNow);
@@ -141,7 +146,7 @@
     const coin = coinNow(), fmt = NexusAlerts.fmtPrice;
     const list = NexusAlerts.list.slice().sort((a, b) => (!!a.firedAt - !!b.firedAt) || ((b.coin === coin) - (a.coin === coin)) || a.coin.localeCompare(b.coin) || a.price - b.price);
     ul.innerHTML = list.length ? list.map((a) => `<li class="cv-alert${a.firedAt ? " fired" : ""}" data-id="${esc(a.id)}"><button type="button" class="cv-alert-go" data-alert-open="${esc(a.id)}" aria-label="Edit the alert ${esc(a.coin)} at ${esc(fmt(a.price))}"><b>${esc(a.coin)}</b><span class="px">${esc(fmt(a.price))}</span><span class="nm">${esc(a.name || "")}</span><span class="st">${a.firedAt ? "Fired" : ""}</span></button><button type="button" class="icon-btn sm" data-alert-drop="${esc(a.id)}" aria-label="Delete the alert ${esc(a.coin)} at ${esc(fmt(a.price))}" data-tip="Delete" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg></button></li>`).join("")
-      : `<li class="cv-empty">No alerts</li>`;
+      : `<li>${emptyState(NexusAlerts.EMPTY.alerts)}</li>`;
   }
   document.addEventListener("nexus-alerts", () => { if (panel === "alerts") paintAlerts(); });
   const addBtn = $("cvAlertAdd");

@@ -73,7 +73,6 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 .day-log-fam { color: var(--ink2); overflow-wrap: anywhere; }
 .day-log-x { overflow-wrap: anywhere; }
 .day-log li.skel-row { grid-template-columns: 48px 112px minmax(0, 1fr); }
-.day-log-none { margin: 16px 0; }
 /* a trade's timeline on its page, top to bottom: the level taken, entered, closed; the time between them on a dashed line */
 .review-timeline { list-style: none; margin: 10px 0; padding: 0; font-size: var(--text-sm); color: var(--ink2); max-width: 340px; }
 .review-timeline li { display: flex; justify-content: space-between; gap: 12px; }
@@ -309,7 +308,6 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 .help .help-rank { color: var(--ink3); font-size: var(--text-xs); }
 .help .help-list a[aria-current="page"] .help-rank { color: var(--accent); }
 .help .help-n { margin-left: 6px; color: var(--ink3); font-weight: 500; }
-.help .help-none { padding: 4px 12px; }
 /* the part: one card at a reading width */
 #helpPage [data-help-pane]:not([data-help-pane="setup"]) { max-width: 820px; box-sizing: border-box; padding: 36px 40px 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 #helpPage [data-help-pane="setup"] { max-width: 1040px; }
@@ -493,10 +491,10 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .acct-dash .dash-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acct-dash .dash-figs > div:nth-child(3) { grid-column: 1 / -1; }
   /* an empty line of Your trade and Next holds two lines of text, its skeleton as tall */
-  #liveTab #dayMine td.mine-empty { height: 64px; box-sizing: border-box; }
+  #liveTab #dayMine td.mine-nil { height: 64px; box-sizing: border-box; }
   /* an empty table's line stays on screen and wraps while the table itself is wider than the phone */
-  #liveTab :is(.day-empty, .mine-empty) { text-align: left; }
-  #liveTab :is(.day-empty, .mine-empty) > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
+  #liveTab .mine-nil { text-align: left; }
+  #liveTab .mine-nil > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
 }
 /* round 2: Live on a tablet and a small laptop (768 to 1279px): the killzones four to a row, so each time stays on one line.
    From 1280px the account, today and the forward test share one row, the account a little wider */
@@ -610,7 +608,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]) { height: 100%; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
   :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]):hover { background: var(--hover); }
   :is(.review.review-nochart, .review.review-list-open) .review-day-row { position: static; margin: 0 -12px; }
-  :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-empty) { margin: 0 -12px; }
+  :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-list-empty) { margin: 0 -12px; }
   :is(.review.review-nochart, .review.review-list-open) .review-pager { position: sticky; bottom: 0; z-index: 3; margin: 0 -12px -12px; padding: 8px 12px; }
   /* the list's own button means nothing here: the list and the trade take turns. A bar with nothing else leaves */
   .review-bar #reviewListToggle { display: none; }
@@ -644,7 +642,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   :is(.review.review-nochart, .review.review-list-open) .review-items { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
   :is(.review.review-nochart, .review.review-list-open) .review-items > li > button:is([data-trade], [data-backtest-id]) { padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
   :is(.review.review-nochart, .review.review-list-open) .review-items > li > button[aria-current="true"] { background: var(--surface); }
-  :is(.review.review-nochart, .review.review-list-open) .review-day-row, :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-empty) { margin: 0; }
+  :is(.review.review-nochart, .review.review-list-open) .review-day-row, :is(.review.review-nochart, .review.review-list-open) .review-items > :is(.review-skel, .review-list-empty) { margin: 0; }
   .review-day-row { padding: 0 16px; }
   .review-day-btn { min-height: 44px; }
   :is(.review.review-nochart, .review.review-list-open) .review-pager { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 4px 16px; }
