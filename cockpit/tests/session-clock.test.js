@@ -79,3 +79,16 @@ test("the weeks the Berlin hours move: from the US change to Europe's in March, 
   assert.deepStrictEqual(["2026-03-07", "2026-03-09", "2026-03-28", "2026-03-30"].map(london), ["08:00", "07:00", "07:00", "08:00"]);
   assert.deepStrictEqual(["2026-10-24", "2026-10-26", "2026-10-31", "2026-11-02"].map(london), ["08:00", "07:00", "07:00", "08:00"]);
 });
+
+test("the top bar's badge names the window that really comes next, also after the day's last one", () => {
+  // 2026-11-18 23:50 Berlin: every window of the day is over. The badge said "London tomorrow 02:00": 02:00 is Asia's start,
+  // London starts at 08:00. It must name Asia and count down to it.
+  const late = Date.UTC(2026, 10, 18, 22, 50); // 23:50 Berlin
+  assert.deepStrictEqual(PAGE.badge(late), { active: false, text: "Asia starts in 2h 10m" });
+  // between Asia and London, inside London, and after NY PM before midnight
+  assert.deepStrictEqual(PAGE.badge(Date.UTC(2026, 10, 19, 6, 0)), { active: false, text: "London starts in 1h 00m" }); // 07:00
+  assert.deepStrictEqual(PAGE.badge(Date.UTC(2026, 10, 19, 8, 30)), { active: true, text: "London ends in 1h 30m" }); // 09:30, London ends at 11:00
+  assert.deepStrictEqual(PAGE.badge(Date.UTC(2026, 10, 19, 21, 30)), { active: false, text: "Asia starts in 3h 30m" }); // 22:30
+  // the weeks the clocks differ: Asia starts at 01:00 Berlin (18 March 2026, New York on summer time, Berlin not yet)
+  assert.deepStrictEqual(PAGE.badge(Date.UTC(2026, 2, 17, 22, 0)), { active: false, text: "Asia starts in 2h 00m" }); // 23:00
+});

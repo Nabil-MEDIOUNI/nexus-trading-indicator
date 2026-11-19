@@ -52,11 +52,10 @@
   const pill = $("kzPill");
   function tick() {
     if (!pill || !window.NexusKillzones) return;
-    const now = Date.now(), b = NexusKillzones.board(now), a = b.find((w) => w.status === "active"), n = b.find((w) => w.status === "upcoming");
-    const t = a || n;
-    pill.textContent = t ? `${t.name} ${t.countdownText}` : `London tomorrow ${NexusKillzones.board(now + 86400000)[0].startText}`;
-    pill.classList.toggle("on", !!a);
-    pill.setAttribute("aria-label", a ? `Killzone ${a.name} now, it ${a.countdownText}` : `No killzone now. ${pill.textContent}`);
+    const k = NexusKillzones.badge(Date.now());
+    pill.textContent = k.text;
+    pill.classList.toggle("on", k.active);
+    pill.setAttribute("aria-label", k.active ? `Killzone now: ${k.text}` : `No killzone now. ${k.text}`);
   }
   tick(); setInterval(tick, 20000);
 })();

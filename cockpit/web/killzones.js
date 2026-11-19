@@ -58,5 +58,13 @@
     }
     return out;
   }
-  root.NexusKillzones = { board, day, windowsFor, berlinTime };
+  // the top bar's badge: the window running and its time left, else the next one to start, today's or the next day's (after
+  // the day's last window the next is the next day's first, Asia: 2026-11-18 it said "London tomorrow 02:00", Asia's start)
+  function badge(now) {
+    const b = board(now), a = b.find((w) => w.status === "active");
+    if (a) return { active: true, text: `${a.name} ends in ${countdown(a.end - now)}` };
+    const n = b.concat(board(now + 86400000)).find((w) => w.start > now);
+    return { active: false, text: n ? `${n.name} starts in ${countdown(n.start - now)}` : "" };
+  }
+  root.NexusKillzones = { board, day, windowsFor, berlinTime, badge };
 })(typeof window !== "undefined" ? window : globalThis);
