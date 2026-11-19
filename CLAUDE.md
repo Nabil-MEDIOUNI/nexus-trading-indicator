@@ -90,7 +90,9 @@ percent of the balance that day started with. Live starts paused.
 - The raw Kraken 1m history of the 73 markets is `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (7 GB or more), every
   market from its first trade (a futures market from the day Kraken listed it). Only the history keeper inside the server
   writes it. Everything else opens it read only. A new spot market comes in with
-  `python cockpit/tools/kraken_history.py import <COIN>` then `fill`.
+  `python cockpit/tools/kraken_history.py import <COIN>` then `fill`. After any break the keeper fills the gap by itself.
+  `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy while the server runs (default beside the
+  history, the 2 newest kept). What was measured and decided about the data is in `docs/simulator.md`, The market data.
 - The firm's account numbers (`size`, `passPct`, `floorPct`, `dayLossPct`) and the risk a trade (`riskPct`) are in
   `cockpit/data/settings.json`. Never delete it. A key the file still has from before is ignored.
 - The trader's own data (reviews, accounts, the chart's candle cache) lives in `cockpit/data/`, never in git. No
