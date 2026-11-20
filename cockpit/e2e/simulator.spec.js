@@ -18,8 +18,8 @@ const units = (n, now) => Array.from({ length: n }, (_, i) => [i < now ? "done" 
 const EDGE = [
   { id: "e1", name: "Day trading London sweeps v1", level: 1, days: 0, units: units(1, 0), measures: {}, weak: 0 },
   { id: "e2", name: "Many units", level: 3, days: 140, units: units(30, 12), measures: { reading: [0.81, "on 140 days"], consistency: [0.66, "on 22 repeats"] }, weak: 7 },
-  { id: "e3", name: "Last level", level: 7, days: 900, units: units(4, 4), measures: { reading: [1, "on 900 days"], consistency: [0.94, "on 80 repeats"], discipline: [0.97, "on 412 trades"], calibration: [0.88, "on 412 trades"], results: [0.71, "on 50 accounts"] }, weak: 0 },
-  { id: "e4", name: "Career", level: 8, days: 1500, units: [], measures: {}, weak: 0 },
+  { id: "e3", name: "Last level", level: 9, days: 900, units: units(4, 4), measures: { reading: [1, "on 900 days"], consistency: [0.94, "on 80 repeats"], discipline: [0.97, "on 412 trades"], calibration: [0.88, "on 412 trades"], results: [0.71, "on 50 accounts"] }, weak: 0 },
+  { id: "e4", name: "Career", level: 10, days: 1500, units: [], measures: {}, weak: 0 },
 ];
 
 // a script error anywhere on the page fails the test (2026-11-20, a fresh review: every button threw after its message was set)
@@ -43,14 +43,14 @@ test.describe("the Simulator's home", () => {
     await expect(page.locator("#simulatorTab")).toBeVisible();
   });
 
-  test("the path holds the seven levels and the career: mastered, current, locked with what unlocks each", async ({ page }) => {
+  test("the path holds the nine levels and the career: mastered, current, locked with what unlocks each", async ({ page }) => {
     await open(page);
     const levels = page.locator(".sim-path > .sim-level");
-    await expect(levels).toHaveCount(8);
-    await expect(levels.locator("h3")).toContainText(["Level 1. The tools", "Level 2. Reading", "Level 3. Deciding", "Level 4. Concepts", "Level 5. The co-pilot", "Level 6. The proof", "Level 7. Forward", "Career"]);
+    await expect(levels).toHaveCount(10);
+    await expect(levels.locator("h3")).toContainText(["Level 1. The tools", "Level 2. Reading", "Level 3. Deciding", "Level 4. Concepts", "Level 5. The rules", "Level 6. The co-pilot", "Level 7. The backtest", "Level 8. The proof", "Level 9. Going live", "Career"]);
     await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(1);
     await expect(page.locator('.sim-level[data-state="current"]')).toHaveCount(1);
-    await expect(page.locator('.sim-level[data-state="locked"]')).toHaveCount(6);
+    await expect(page.locator('.sim-level[data-state="locked"]')).toHaveCount(8);
     for (const l of await page.locator('.sim-level[data-state="locked"]').all()) await expect(l.locator(".sim-unlock")).toContainText(/^Unlocks when: \S/);
     // level 3 unlocks by level 2's exit test
     await expect(levels.nth(2).locator(".sim-unlock")).toHaveText("Unlocks when: it predicts your read before you give it, often enough");
@@ -64,7 +64,7 @@ test.describe("the Simulator's home", () => {
   test("the picker switches the game, its path and its line", async ({ page }) => {
     await open(page);
     await page.locator("#simGame").selectOption({ label: "Scalping v1" });
-    await expect(page.locator(".rp-says")).toHaveText("Scalping v1: level 1 of 7, no day played yet.");
+    await expect(page.locator(".rp-says")).toHaveText("Scalping v1: level 1 of 9, no day played yet.");
     await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(0);
     await expect(page.locator(".sim-path > .sim-level").first()).toHaveAttribute("data-state", "current");
     await expect(page.locator("#simGame")).toBeFocused();
@@ -112,16 +112,16 @@ test.describe("the Simulator's home", () => {
     });
   }
 
-  test("the last level and the career: level 7 current shows the career locked, a game past level 7 shows the career current", async ({ page }) => {
+  test("the last level and the career: level 9 current shows the career locked, a game past level 9 shows the career current", async ({ page }) => {
     await open(page);
     await page.evaluate((g) => SimulatorView.preview(g), EDGE);
     await page.locator("#simGame").selectOption("e3");
-    await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(6);
-    await expect(page.locator(".sim-path > .sim-level").nth(6)).toHaveAttribute("data-state", "current");
-    await expect(page.locator(".sim-path > .sim-level").nth(7)).toHaveAttribute("data-state", "locked");
+    await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(8);
+    await expect(page.locator(".sim-path > .sim-level").nth(8)).toHaveAttribute("data-state", "current");
+    await expect(page.locator(".sim-path > .sim-level").nth(9)).toHaveAttribute("data-state", "locked");
     await page.locator("#simGame").selectOption("e4");
-    await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(7);
-    await expect(page.locator(".sim-path > .sim-level").nth(7)).toHaveAttribute("data-state", "current");
+    await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(9);
+    await expect(page.locator(".sim-path > .sim-level").nth(9)).toHaveAttribute("data-state", "current");
     await expect(page.locator('.sim-level[data-state="locked"]')).toHaveCount(0);
     await expect(page.locator(".rp-says")).toHaveText("Career: every level mastered, 1500 days played.");
   });
@@ -170,7 +170,7 @@ test.describe("the Simulator's home, after its review", () => {
       expect(gaps, id).toEqual([]);
     }
     // the career taller than its node: still no line below it
-    await page.evaluate(() => SimulatorView.preview([{ id: "c", name: "Career", level: 8, days: 3, units: [["now", "A unit"], ["exam", "Exam"]], measures: {}, weak: 0 }]));
+    await page.evaluate(() => SimulatorView.preview([{ id: "c", name: "Career", level: 10, days: 3, units: [["now", "A unit"], ["exam", "Exam"]], measures: {}, weak: 0 }]));
     expect(await page.evaluate(() => getComputedStyle([...document.querySelectorAll(".sim-path > .sim-level")].pop(), "::before").content)).toBe("none");
   });
 

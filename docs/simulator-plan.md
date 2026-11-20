@@ -26,7 +26,7 @@ Kraken's rules. They come with level 1 and the levels after it.
 
 ### Step 1. The home and the path, to look at
 
-A clickable page at `/simulator` with made up games: the game picker, the path with its seven levels (finished gold, the
+A clickable page at `/simulator` with made up games: the game picker, the path with its nine levels and the career (finished gold, the
 current one highlighted, the locked ones greyed with what unlocks them), the practice corner, his five measures and the
 system's stage at the side, the empty state when no game exists yet. Nothing is stored and nothing behind it is built.
 
