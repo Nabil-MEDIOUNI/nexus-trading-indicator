@@ -1589,7 +1589,12 @@ class CheckLiveSurvivesTheNetwork(unittest.TestCase):
 
         spec = importlib.util.spec_from_file_location(
             "kraken_history_tool2",
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "kraken_history.py"),
+            os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "..",
+                "tools",
+                "kraken_history.py",
+            ),
         )
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
@@ -1606,12 +1611,16 @@ class CheckLiveSurvivesTheNetwork(unittest.TestCase):
         h.insert_m1("ETH", [(t0 + i * MIN, 1, 1, 1, 1, 1, 1) for i in range(10)])
         h.add_span("ETH", "trades", t0, t0 + 10 * MIN)
         calls = {"n": 0}
-        rows = [[t0 // 1000 + 60 * i, "1", "1", "1", "1", "1", "1", 1] for i in range(11)]
+        rows = [
+            [t0 // 1000 + 60 * i, "1", "1", "1", "1", "1", "1", 1] for i in range(11)
+        ]
 
         def fetch(pair, m, since=0, **k):
             calls["n"] += 1
             if calls["n"] in (1, 2):  # the first read drops twice, then answers
-                raise urllib.error.URLError("[WinError 10054] An existing connection was forcibly closed")
+                raise urllib.error.URLError(
+                    "[WinError 10054] An existing connection was forcibly closed"
+                )
             if pair == K.PAIRS["BTC"]:
                 raise urllib.error.URLError("down for good")
             return rows
