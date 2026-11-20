@@ -287,7 +287,10 @@ test.describe("the desk", () => {
     for (const id of ["#railLive", "#railChart", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
     await page.locator("#railMore").click();
     await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "true");
-    for (const id of ["#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
+    for (const id of ["#railSimulator", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
+    // 2026-11-20, a fresh review: a seventh area pushed Settings into a row under the bar. Every area of the sheet sits above the bar.
+    const barTop = (await page.locator("#railLive").boundingBox()).y;
+    for (const id of ["#railSimulator", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) { const b = await page.locator(id).boundingBox(); expect(b.y + b.height, `${id} above the bar`).toBeLessThanOrEqual(barTop + 0.5); }
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.locator("#railStatistics").click();
     await expect.poll(() => path(page)).toBe("/statistics");
@@ -348,14 +351,14 @@ test.describe("the desk", () => {
     await expect.poll(() => railW(page)).toBeGreaterThanOrEqual(200);
   });
 
-  test("the rail opens with names in three groups on the trader's click, and stays open on every page and after a reload", async ({ page }) => {
+  test("the rail opens with names in four groups on the trader's click, and stays open on every page and after a reload", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await home(page);
     await page.locator("#railFold").click();
     await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#railFold")).toHaveAccessibleName("Show icons only");
     expect(await railW(page)).toBeGreaterThanOrEqual(200);
-    await expect(page.locator("#rail .rail-h")).toHaveText(["Trade", "System", "Account"]);
+    await expect(page.locator("#rail .rail-h")).toHaveText(["Learn", "Trade", "System", "Account"]);
     const row = await page.locator("#railLive").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
     expect(row.side).toBe(true); // the word beside its icon, not under it
     expect(row.mid).toBeLessThanOrEqual(1.5);

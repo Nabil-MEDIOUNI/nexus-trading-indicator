@@ -4,10 +4,11 @@
 // detector's trades), Backtest (the families and the found trades), Reviews (the trader's own trades), Chart and
 // Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "reviews"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>.
-const MAIN_TABS = [["live", "railLive", "liveTab"], ["chart", "railChart", "chartTab"], ["reviews", "railReviews", "reviewsTab"], ["statistics", "railStatistics", "statisticsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
+const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["live", "railLive", "liveTab"], ["chart", "railChart", "chartTab"], ["reviews", "railReviews", "reviewsTab"], ["statistics", "railStatistics", "statisticsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
+  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the game that turns the trader's way of trading into a system (docs/simulator.md)
   live: { btn: "railLive", views: [["live", "/"], ["reviews:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
@@ -19,14 +20,14 @@ const AREAS = {
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/": "live", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
+const PATH_VIEW = { "/simulator": "simulator", "/": "live", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
 // the addresses of before (the server forwards them, a link inside the page lands here): written anew as the page's own
 const OLD_PATHS = ["/review", "/stats", "/backtest/found"];
 // the tab names of before in an old /#tab= address
 const OLD_TABS = { day: "live", lab: "reviews", reports: "statistics" };
 // the one address of before that the page itself still links to (Settings, Help): the families page, now the trade list
 const PAGE_ALIAS = { "/backtest/setups": "reviews:backtest" };
-const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS[1])[0];
+const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS.find(([n]) => n === "chart"))[0]; // none shown yet: the Chart, as before the Simulator came first
 // the view on screen: the panel, for the Review's panel with its list
 function viewNow() {
   const tab = tabNow();
@@ -53,6 +54,7 @@ function showTab(name, push) {
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "statistics" && window.StatisticsView) StatisticsView.show();
   if (window.ImproveView) { if (name === "improve") ImproveView.show(); else ImproveView.hide(); }
+  if (window.SimulatorView) { if (name === "simulator") SimulatorView.show(); else SimulatorView.hide(); }
   if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); }
   if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); }
   if (window.PlanView) { if (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan") PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
@@ -71,7 +73,7 @@ function paintRail() {
   paintTitle();
 }
 // the browser's title follows the page on screen (setTitle in ui-kit.js): "<part> | <page> | Nexus Cockpit"
-const AREA_TITLE = { live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
+const AREA_TITLE = { simulator: "Simulator", live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
 const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
 function paintTitle() {
   const tab = tabNow();
@@ -82,7 +84,7 @@ function paintTitle() {
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
 $("rail").addEventListener("keydown", (e) => {
-  const keys = ["live", "chart", "accounts", "forward", "reviews", "statistics", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
+  const keys = ["simulator", "live", "chart", "accounts", "forward", "reviews", "statistics", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
   e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();

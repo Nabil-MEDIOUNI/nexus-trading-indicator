@@ -291,3 +291,71 @@
 @media (max-width: 767px) {
   .top-right { flex: 0 0 auto; }
 }
+
+/* ---------------------------------------------------------------- the Simulator's home (simulator-view.js, docs/simulator.md)
+   The path of levels in the spirit of Duolingo's: a column of nodes joined by a line, a mastered level in gold, the current
+   one in the accent with its units, a locked one grey with what unlocks it. The side holds practice, the five measures and
+   the system's stage. One column under 1024px.
+   2026-11-20, the trader (the path's line seen through the gold check, a line glued to its buttons): every fill on the path
+   is solid, never see-through (e2e/see-through-audit.js), and each card spaces its parts with one gap, never a margin of
+   its own (e2e/spacing-audit.js, 8px). */
+.simulator-page {
+  --sim-gold: #7d5600;       /* text and line on the gold fill, 7:1 on it */
+  --sim-gold-line: #c49a2c;
+  --sim-gold-fill: #f8efd9;  /* solid: the gold of before (196, 140, 0 at 14 percent) on white */
+  --sim-accent-ring: #dce8f5; /* solid: the accent's soft ring on white */
+}
+.simulator-page .k { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
+.sim-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 20px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); font-size: var(--text-sm); color: var(--ink2); }
+.sim-preview .review-seg { flex: none; }
+.sim-head { margin-bottom: 8px; }
+.sim-head .sim-pick { margin-left: auto; }
+.sim-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sim-head + .rp-says { margin: 0 0 20px; }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.sim-side { display: grid; gap: 16px; }
+.sim-side .rp-card { display: grid; gap: 12px; }
+.sim-side .rp-card-h, .sim-side .rp-card-h h3, .sim-side .rp-card-h .k { margin: 0; }
+.sim-side .rp-card-h { display: grid; gap: 4px; }
+@media (max-width: 1023px) { .sim-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .sim-head .sim-pick { margin-left: 0; flex: 1 1 100%; } .sim-head .sim-pick select { width: 100%; } }
+/* the path: a line from each node's middle to the next node's middle (the level's height and the gap of 16px), behind
+   solid nodes, none after the last (2026-11-20, a fresh review: one line for the whole path ran on below the last node) */
+.sim-path { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.sim-level:not(:last-child)::before { content: ""; position: absolute; left: 21px; top: 22px; width: 2px; height: calc(100% + 16px); background: var(--line); }
+.sim-level { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; align-items: start; position: relative; }
+.sim-node { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 2px solid var(--line); background: var(--surface); color: var(--ink3); font-weight: 600; position: relative; z-index: 1; }
+.sim-node .ic { width: 18px; height: 18px; }
+.sim-level[data-state="done"] .sim-node { border-color: var(--sim-gold-line); background: var(--sim-gold-fill); color: var(--sim-gold); }
+.sim-level[data-state="current"] .sim-node { border-color: var(--accent); background: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--sim-accent-ring); }
+.sim-level-card { min-width: 0; display: grid; gap: 10px; padding: 12px 16px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sim-level-card > * { margin: 0; }
+.sim-level[data-state="current"] .sim-level-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sim-level[data-state="locked"] .sim-level-card { background: var(--bg); }
+.sim-level[data-state="locked"] h3, .sim-level[data-state="locked"] .sim-level-text { color: var(--ink3); }
+.sim-level h3 { font-size: var(--text-base); line-height: 20px; }
+.sim-level-text { color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
+.sim-level-state { font-size: var(--text-sm); color: var(--ink2); }
+.sim-unlock { display: flex; gap: 6px; align-items: flex-start; }
+.sim-unlock .ic { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+.pill.sim-gold { justify-self: start; color: var(--sim-gold); border-color: var(--sim-gold-line); background: var(--sim-gold-fill); }
+.sim-progress { height: 8px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.sim-progress.sm { height: 6px; }
+.sim-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.sim-units { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-unit { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 18px; font-size: var(--text-sm); line-height: 1.3; color: var(--ink2); background: var(--surface); }
+.sim-unit .ic { flex: none; width: 14px; height: 14px; }
+.sim-unit[data-state="done"] { color: var(--sim-gold); border-color: var(--sim-gold-fill); background: var(--sim-gold-fill); }
+.sim-unit[data-state="now"] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.sim-unit[data-state="practice"], .sim-unit[data-state="exam"] { border-style: dashed; }
+.sim-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.sim-practice { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-measures, .sim-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.sim-measures li { display: grid; gap: 4px; }
+.sim-m-row { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: var(--text-sm); }
+.sim-m-val { font-variant-numeric: tabular-nums; }
+.sim-m-val.k { font-weight: 400; }
+.sim-stages { gap: 10px; }
+.sim-stages li { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--ink3); }
+.sim-stages li .k { margin-left: auto; }
+.sim-stages .ic { flex: none; width: 14px; height: 14px; }
