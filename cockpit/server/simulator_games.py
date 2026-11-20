@@ -1,0 +1,667 @@
+"""The Simulator's games (docs/simulator.md, A game; docs/simulator-plan.md step 3): /api/v1/games.
+
+A game is created with the first game's settings, set part by part while it is a draft, locked once, archived, never
+deleted. Everything about a game is read from its events (simulator_events.py): created (with its whole configuration, so a
+later change of the defaults never changes a game), configured (one part), locked, archived.
+
+The API (tests/test_simulator_games.py):
+  GET  /api/v1/games                         the list, light: id, name, status, level, version, times
+  POST /api/v1/games                         a new draft: {name, style}. Its id comes from the Idempotency-Key, so a double
+                                             click or a retry can only ever make one game.
+  GET  /api/v1/games/{id}                    one game with its configuration. ETag: its version (its last event's number).
+  PUT  /api/v1/games/{id}/config/{part}      one part of a draft, every value checked
+  POST /api/v1/games/{id}/lock               the lock, only with If-Match: the version the trader saw
+  POST /api/v1/games/{id}/archive            archived, still read, never changed again
+Every write carries an Idempotency-Key, kept per game: a key is unique within the game it writes to, as a key is per
+resource in most APIs. If-Match with an old version is a 412. Every refusal is RFC 9457 problem details
+(application/problem+json) with a JSON pointer (RFC 6901) to each value refused.
+"""
+
+import contextlib
+import datetime
+import hashlib
+import json
+import os
+import re
+import threading
+import unicodedata
+
+import markets
+import shared
+import simulator_events as E
+
+GAME_ID = E.GAME_ID
+ROOT = os.path.join(shared.JOURNAL_DIR, "simulator")
+LOG = E.EventLog(ROOT)
+PROBLEM_BASE = "/api/v1/problems/"
+
+COINS = list(markets.COINS)
+LEARNING = ["BTC", "ETH", "SOL", "XRP", "LTC", "DOGE", "ADA", "XLM", "SUI", "LINK"]
+WINDOWS = ["london", "after_london", "ny_am", "ny_midday", "ny_pm"]
+TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"]
+INDICATORS = [
+    "structure",
+    "choch_bos",
+    "ema",
+    "sessions",
+    "previous_levels",
+    "equal_levels",
+    "direction_table",
+    "fvg",
+    "liquidity_swings",
+    "volume",
+    "sr_channels",
+    "rsi",
+]
+DRAWING = ["ray", "path", "rectangle", "fib", "position", "measure"]
+NAME_MAX = 28  # the picker never cuts a name on a 320px phone (simulator.spec.js)
+
+# the eleven parts set before the lock, each field with what it may hold (docs/simulator.md, A game)
+PARTS = {
+    "goal": {"name": ("name",), "style": ("choice", ["day", "scalp", "swing"])},
+    "markets": {"learning": ("set", COINS, 1), "test": ("set", COINS, 0)},
+    "days": {
+        "readable_pct": ("int", 50, 100),
+        "sealed_months": ("int", 6, 24),
+        "watched_live_from": ("date",),
+        "weekends": ("bool",),
+    },
+    "windows": {"checkpoints": ("set", WINDOWS, 1), "context": ("set", ["asia"], 0)},
+    "chart": {
+        "timeframes": ("set", TIMEFRAMES, 1),
+        "indicators": ("set", INDICATORS, 0),
+        "drawing": ("set", DRAWING, 0),
+    },
+    "blindness": {
+        "coin_hidden": ("bool",),
+        "date_hidden": ("bool",),
+        "prices_as_percent": ("bool",),
+        "repeat_pct": ("int", 0, 30),
+    },
+    "account": {
+        "size": ("choice", [5000, 10000, 25000, 50000, 100000]),
+        "pass_pct": ("num", 1, 20),
+        "floor_pct": ("num", 1, 20),
+        "day_loss_pct": ("num", 0.5, 10),
+        "risk_pct": ("num", 0.1, 5),
+    },
+    "orders": {
+        "entry": ("choice", ["at_placement"]),
+        "positions_at_once": ("choice", [1]),
+    },
+    "claude": {
+        "questions_before_reveal": ("int", 0, 3),
+        "talk": ("choice", ["short", "full"]),
+        "proposals_from_level": ("int", 1, 9),
+    },
+    "mastery": {
+        "facts_pct": ("int", 90, 100),
+        "lesson_evidence_days": ("int", 10, 50),
+        "setup_min_trades": ("int", 20, 100),
+        "confidence_steps": ("choice", [2, 3, 5]),
+    },
+    "graduation": {"pass_within_days": ("int", 7, 60)},
+}
+
+
+def first_game(name, style="day"):
+    """A new game: the first game's settings of the design."""
+    return {
+        "config": {
+            "goal": {"name": name, "style": style},
+            "markets": {
+                "learning": list(LEARNING),
+                "test": [c for c in COINS if c not in LEARNING],
+            },
+            "days": {
+                "readable_pct": 80,
+                "sealed_months": 12,
+                "watched_live_from": None,
+                "weekends": False,
+            },
+            "windows": {"checkpoints": list(WINDOWS), "context": ["asia"]},
+            "chart": {
+                "timeframes": list(TIMEFRAMES),
+                "indicators": [
+                    i for i in INDICATORS if i not in ("sr_channels", "rsi")
+                ],
+                "drawing": list(DRAWING),
+            },
+            "blindness": {
+                "coin_hidden": True,
+                "date_hidden": True,
+                "prices_as_percent": True,
+                "repeat_pct": 10,
+            },
+            "account": {
+                "size": 5000,
+                "pass_pct": 10,
+                "floor_pct": 6,
+                "day_loss_pct": 3,
+                "risk_pct": 1,
+            },
+            "orders": {"entry": "at_placement", "positions_at_once": 1},
+            "claude": {
+                "questions_before_reveal": 2,
+                "talk": "full",
+                "proposals_from_level": 1,
+            },
+            "mastery": {
+                "facts_pct": 100,
+                "lesson_evidence_days": 20,
+                "setup_min_trades": 30,
+                "confidence_steps": 3,
+            },
+            "graduation": {"pass_within_days": 21},
+        }
+    }
+
+
+class Problem(Exception):
+    """A refusal, answered as RFC 9457 problem details."""
+
+    def __init__(self, status, kind, title, detail, errors=None, headers=None):
+        super().__init__(detail)
+        self.status, self.kind, self.title, self.detail = status, kind, title, detail
+        self.errors, self.headers = errors or [], headers or {}
+
+    def body(self):
+        out = {
+            "type": PROBLEM_BASE + self.kind,
+            "title": self.title,
+            "status": self.status,
+            "detail": self.detail,
+        }
+        if self.errors:
+            out["errors"] = self.errors
+        return out
+
+
+def _invalid(errors):
+    return Problem(
+        422,
+        "invalid",
+        "A value is not allowed",
+        ". ".join(e["detail"] for e in errors)[:300],
+    )
+
+
+def _ptr(field):
+    """A field's JSON pointer, escaped as RFC 6901 asks (a / is ~1, a ~ is ~0)."""
+    return "/" + str(field).replace("~", "~0").replace("/", "~1")
+
+
+# ---- checking a part's value, every field, each refusal with its JSON pointer
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _check_field(field, spec, v, errors):
+    kind, ptr = spec[0], _ptr(field)
+    bad = lambda d, p=ptr: errors.append({"pointer": p, "detail": d})  # noqa: E731
+    if kind == "name":
+        try:
+            ok = (
+                isinstance(v, str)
+                and 1 <= len(v.strip()) <= NAME_MAX
+                and bool(v.encode("utf-8"))
+            )
+            ok = ok and not any(
+                unicodedata.category(c) in ("Cc", "Cf") for c in v
+            )  # no NUL, new line, zero width or right to left mark
+        except UnicodeEncodeError:  # a lone surrogate: not text a file can hold
+            ok = False
+        if not ok:
+            bad(f"a name of 1 to {NAME_MAX} characters")
+    elif kind == "choice":
+        if not any(
+            type(v) is type(c) and v == c for c in spec[1]
+        ):  # 5000.0 is not the choice 5000
+            bad(f"one of {', '.join(map(str, spec[1]))}")
+    elif kind == "bool":
+        if not isinstance(v, bool):
+            bad("true or false")
+    elif kind == "int":
+        if not _is_int(v) or not spec[1] <= v <= spec[2]:
+            bad(f"a whole number from {spec[1]} to {spec[2]}")
+    elif kind == "num":
+        if (
+            isinstance(v, bool)
+            or not isinstance(v, (int, float))
+            or v != v
+            or not spec[1] <= v <= spec[2]
+        ):
+            bad(f"a number from {spec[1]} to {spec[2]}")
+    elif kind == "date":
+        ok = v is None
+        if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            try:
+                datetime.date.fromisoformat(v)
+                ok = True
+            except ValueError:
+                ok = False
+        if not ok:
+            bad("a date as YYYY-MM-DD, or none")
+    elif kind == "set":
+        allowed, least = spec[1], spec[2]
+        if not isinstance(v, list):
+            bad("a list")
+            return
+        if len(v) < least:
+            bad(f"at least {least}")
+            return
+        seen = set()
+        for i, x in enumerate(v):
+            if not isinstance(x, str) or x not in allowed:
+                bad(f"{str(x)[:40]!r} is not one of the choices", f"{ptr}/{i}")
+            elif x in seen:
+                bad(f"{x} is in the list twice", f"{ptr}/{i}")
+            seen.add(x) if isinstance(x, str) else None
+
+
+def check_part(part, value):
+    """The part's value as stored, or a 422 with every value refused."""
+    spec = PARTS[part]
+    if not isinstance(value, dict):
+        e = [{"pointer": "", "detail": "an object of the part's fields"}]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    errors = []
+    for field in value:
+        if field not in spec:
+            errors.append(
+                {"pointer": _ptr(field), "detail": f"{field} is not a field of {part}"}
+            )
+    for field, s in spec.items():
+        if field not in value:
+            errors.append({"pointer": _ptr(field), "detail": f"{field} is missing"})
+        else:
+            _check_field(field, s, value[field], errors)
+    if part == "markets" and not errors:
+        learn = set(value["learning"])
+        for i, c in enumerate(value["test"]):
+            if c in learn:
+                errors.append(
+                    {
+                        "pointer": f"/test/{i}",
+                        "detail": f"{c} is a learning market, and a test market stays untouched",
+                    }
+                )
+    if part == "account" and not errors and value["day_loss_pct"] >= value["floor_pct"]:
+        errors.append(
+            {
+                "pointer": "/day_loss_pct",
+                "detail": "a day's loss limit below the account's floor",
+            }
+        )
+    if errors:
+        errors = errors[
+            :20
+        ]  # a list of a million bad values is refused with its first twenty
+        p = _invalid(errors)
+        p.errors = errors
+        raise p
+    out = json.loads(json.dumps(value))
+    if part == "goal":
+        out["name"] = out["name"].strip()
+    return out
+
+
+# ---- a game, read from its events
+_FOLD = {}  # events file -> (its size and time, the game)
+_FOLD_LOCK = threading.Lock()
+_CREATE = (
+    threading.RLock()
+)  # names: a new game or a rename at a time, the name check and the write in one turn
+
+
+def _fold_one(gid, g, e):
+    """One event on the game. A value that would not pass the API today is not taken (a hand edit, an older version)."""
+    t, d = e["type"], e["data"]
+    if t == "game.created":
+        if g is not None:
+            return g  # a game is created once: a second created event never starts it over (a locked game stays locked)
+        if (
+            not _is_int(e["at"])
+            or not isinstance(d["config"], dict)
+            or set(d["config"]) != set(PARTS)
+        ):
+            raise TypeError("a created event without its configuration")
+        for part, value in d["config"].items():
+            check_part(part, value)
+        return {
+            "id": gid,
+            "status": "draft",
+            "level": 1,
+            "config": d["config"],
+            "created_at": e["berlin"],
+            "created_ms": e["at"],
+            "locked_at": None,
+            "archived_at": None,
+            "version": e["n"],
+        }
+    if g is None:
+        return g
+    if t == "game.configured":
+        if d["part"] not in PARTS:
+            raise KeyError(d["part"])
+        g["config"][d["part"]] = check_part(d["part"], d["value"])
+    elif t == "game.locked":
+        g["status"], g["locked_at"] = "locked", e["berlin"]
+    elif t == "game.archived":
+        g["status"], g["archived_at"] = "archived", e["berlin"]
+    g["version"] = e["n"]
+    return g
+
+
+def _fold(gid, events):
+    """The game from its events. An event that does not fit (from an older version, edited by hand) is passed over, never
+    breaking the game or the list (2026-11-20, a fresh review: one configured event with no part made every list a 500)."""
+    g = None
+    for e in events:
+        try:
+            g = _fold_one(gid, g, e)
+        except (KeyError, TypeError, AttributeError, Problem):
+            continue
+    if g is not None:
+        g["name"] = g["config"]["goal"]["name"]
+    return g
+
+
+def game(gid):
+    """The game as its events tell it, or None. Kept until its file changes."""
+    if not isinstance(gid, str) or not re.fullmatch(GAME_ID, gid):
+        return None
+    path = os.path.join(ROOT, gid, "events.jsonl")
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    stat = (st.st_size, st.st_mtime_ns)
+    with _FOLD_LOCK:
+        hit = _FOLD.get(path)
+        if hit and hit[0] == stat:
+            return json.loads(json.dumps(hit[1]))
+    g = _fold(gid, LOG.read(gid)["events"])
+    with _FOLD_LOCK:
+        _FOLD[path] = (stat, g)
+    return json.loads(json.dumps(g)) if g else None
+
+
+def games():
+    out = [g for g in (game(gid) for gid in LOG.games()) if g]
+    return sorted(
+        out, key=lambda g: (g["created_ms"], g["id"])
+    )  # in the order made, to the millisecond
+
+
+def _light(g):
+    return {
+        k: g[k]
+        for k in (
+            "id",
+            "name",
+            "status",
+            "level",
+            "version",
+            "created_at",
+            "locked_at",
+            "archived_at",
+        )
+    }
+
+
+def _id_of(key):
+    """A game's id from the key of the request that made it: the same key, the same game."""
+    h = int(hashlib.sha256(key.encode("utf-8")).hexdigest(), 16)
+    abc, out = "abcdefghijklmnopqrstuvwxyz0123456789", ""
+    for _ in range(10):
+        h, r = divmod(h, 36)
+        out += abc[r]
+    return "g_" + out
+
+
+# ---- the requests
+def _need_key(headers):
+    key = (headers.get("Idempotency-Key") or "").strip()
+    if not key:
+        raise Problem(
+            400,
+            "idempotency-key-missing",
+            "The request has no Idempotency-Key",
+            "Every write carries an Idempotency-Key header, so a retry is never done twice.",
+        )
+    if len(key) > 200:
+        raise Problem(
+            400,
+            "idempotency-key-too-long",
+            "The Idempotency-Key is too long",
+            "An Idempotency-Key has 200 characters at most.",
+        )
+    try:
+        key.encode("utf-8")
+    except UnicodeEncodeError as err:
+        raise Problem(
+            400,
+            "idempotency-key-not-text",
+            "The Idempotency-Key is not text",
+            "Make the key of letters and digits.",
+        ) from err
+    return key
+
+
+def _body(read_body):
+    b = read_body()
+    if not isinstance(b, dict):
+        raise Problem(
+            400,
+            "body-not-json",
+            "The body is not a JSON object",
+            "Send the request's values as a JSON object.",
+        )
+    return b
+
+
+def _etag(g):
+    return f'"{g["version"]}"'
+
+
+def _match(headers, g, required):
+    """If-Match: a list of versions matches when one of them is the game's (RFC 9110). The lock needs a real version: * never
+    stands for one the trader saw."""
+    m = (headers.get("If-Match") or "").strip()
+    tags = [t.strip() for t in m.split(",") if t.strip()]
+    if required and (not tags or tags == ["*"]):
+        raise Problem(
+            428,
+            "version-required",
+            "The version you saw is missing",
+            "Send the game's version in If-Match, so a change made in another tab is never locked unseen.",
+        )
+    if not tags or (not required and "*" in tags):
+        return
+    if _etag(g) not in tags:
+        raise Problem(
+            412,
+            "version-changed",
+            "The game changed since you saw it",
+            f"The game is at version {g['version']}. Read it again before this change.",
+        )
+
+
+def _state_allows_change(g):
+    if g["status"] == "locked":
+        raise Problem(
+            409,
+            "game-locked",
+            "The game is locked",
+            "A locked game's settings never change. Start a new game to play with other settings.",
+        )
+    if g["status"] == "archived":
+        raise Problem(
+            409,
+            "game-archived",
+            "The game is archived",
+            "An archived game is kept as it was and never changed.",
+        )
+
+
+def _name_free(name, but=None):
+    low = name.strip().lower()
+    for g in games():
+        if g["status"] != "archived" and g["id"] != but and g["name"].lower() == low:
+            raise Problem(
+                409,
+                "name-taken",
+                "Another game has this name",
+                f"{g['name']} is the name of a game you have. Pick another name.",
+                [{"pointer": "/name", "detail": "the name of another game"}],
+            )
+
+
+def _answer(status, g, replayed=False, extra=None):
+    h = {"ETag": _etag(g)}
+    if replayed:
+        h["Idempotent-Replayed"] = "true"
+    h.update(extra or {})
+    return status, h, g
+
+
+def _key_reused():
+    return Problem(
+        422,
+        "idempotency-key-reused",
+        "The Idempotency-Key was used by another request",
+        "Make a new key for a new request.",
+    )
+
+
+def _write(gid, key, type_, data):
+    try:
+        ev = LOG.append(gid, type_, data, key=key)
+    except E.KeyConflict as err:
+        raise _key_reused() from err
+    return ev.get("replayed", False)
+
+
+def _create(headers, read_body):
+    key = _need_key(headers)
+    body = _body(read_body)
+    unknown = [k for k in body if k not in ("name", "style")]
+    if (
+        unknown
+    ):  # never a field passed over without a word ({"Style": "scalp"} made a day game)
+        e = [
+            {"pointer": _ptr(k), "detail": f"{k} is not a field of a new game"}
+            for k in unknown[:20]
+        ]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    goal = check_part(
+        "goal", {"name": body.get("name"), "style": body.get("style", "day")}
+    )
+    gid = _id_of(key)
+    data = first_game(goal["name"], goal["style"])
+    with _CREATE, LOG.hold(gid):
+        same = LOG.same_request(gid, key, "game.created", data)
+        if same is False:
+            raise _key_reused()
+        if same is None:
+            _name_free(goal["name"])
+        replayed = _write(gid, key, "game.created", data)
+    return _answer(201, game(gid), replayed, {"Location": f"/api/v1/games/{gid}"})
+
+
+def _change(gid, headers, read_body, type_, part=None, match_required=False):
+    key = _need_key(headers)
+    if not game(gid):
+        read_body()
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    if part is not None and part not in PARTS:
+        read_body()
+        raise Problem(
+            404,
+            "part-not-found",
+            "No such part",
+            f"A game's parts are {', '.join(PARTS)}.",
+        )
+    if part is not None:
+        data = {"part": part, "value": check_part(part, _body(read_body))}
+    else:
+        read_body()  # read whatever came with it, so it never spoils the next request on the connection
+        data = {}
+    # a rename takes the names' lock first, in the order a new game takes it: no two games ever get one name at once
+    outer = _CREATE if part == "goal" else contextlib.nullcontext()
+    with outer, LOG.hold(gid):  # the read, the checks and the write in one turn
+        g = game(gid)
+        same = LOG.same_request(gid, key, type_, data)
+        if same:  # a retry of a change already made answers it, whatever happened to the game since
+            return _answer(200, g, True)
+        if same is False:
+            raise _key_reused()
+        _match(headers, g, match_required)
+        if type_ == "game.archived":
+            if g["status"] == "archived":
+                raise Problem(
+                    409,
+                    "game-archived",
+                    "The game is archived",
+                    "It is archived already.",
+                )
+        else:
+            _state_allows_change(g)
+        if part == "goal":
+            _name_free(data["value"]["name"], but=gid)
+        _write(gid, key, type_, data)
+    return _answer(200, game(gid))
+
+
+def handle(method, path, headers, read_body):
+    """One /api/v1/ request: (status, headers, payload). A refusal is a Problem raised inside, answered here."""
+    try:
+        if method == "HEAD":
+            method = "GET"  # the same headers, the server sends no body
+        parts = [p for p in path.split("/") if p][2:]  # after /api/v1
+        if parts[:1] != ["games"]:
+            raise Problem(404, "not-found", "Not found", "No such address in the API.")
+        rest = parts[1:]
+        if not rest:
+            if method == "GET":
+                return 200, {}, {"games": [_light(g) for g in games()]}
+            if method == "POST":
+                return _create(headers, read_body)
+            raise Problem(
+                405,
+                "method-not-allowed",
+                "Not allowed",
+                "The list of games is read or added to.",
+                headers={"Allow": "GET, POST"},
+            )
+        gid = rest[0]
+        if len(rest) == 1:
+            if method == "GET":
+                g = game(gid)
+                if not g:
+                    raise Problem(
+                        404,
+                        "game-not-found",
+                        "No such game",
+                        "There is no game with this id.",
+                    )
+                return _answer(200, g)
+            raise Problem(
+                405,
+                "method-not-allowed",
+                "Not allowed",
+                "A game is never deleted. Archive it instead.",
+                headers={"Allow": "GET"},
+            )
+        if rest[1:2] == ["config"] and len(rest) == 3 and method == "PUT":
+            return _change(gid, headers, read_body, "game.configured", part=rest[2])
+        if rest[1:] == ["lock"] and method == "POST":
+            return _change(gid, headers, read_body, "game.locked", match_required=True)
+        if rest[1:] == ["archive"] and method == "POST":
+            return _change(gid, headers, read_body, "game.archived")
+        raise Problem(404, "not-found", "Not found", "No such address in the API.")
+    except Problem as p:
+        return p.status, p.headers, p

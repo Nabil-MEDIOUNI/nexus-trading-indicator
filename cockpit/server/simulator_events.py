@@ -20,6 +20,7 @@ Rules (tests/test_simulator_events.py):
     newer than this code knows is reported, never guessed.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -53,8 +54,9 @@ _STATE = {}
 
 
 def _lock_of(path):
+    """The file's lock, re-entrant: a caller holding it (EventLog.hold) can read, check and append in one turn."""
     with _GUARD:
-        return _LOCKS.setdefault(path, threading.Lock())
+        return _LOCKS.setdefault(path, threading.RLock())
 
 
 def new_game_id():
@@ -173,8 +175,34 @@ class EventLog:
         """{"events": every whole event in order, upgraded to its current version, "problems": a line for each that is not}"""
         path = self._file(game)
         with _lock_of(path):  # never half a line being written by this process
-            events, problems, _, _ = self._parse(path)
+            st = os.stat(path) if os.path.isfile(path) else None
+            events, problems, last, keys = self._parse(path)
+            # what the read learned is kept for the next write: it never parses the file again (20,000 events took a
+            # second to read twice under load, 2026-11-20)
+            _STATE[path] = {
+                "stat": (st.st_size, st.st_mtime_ns) if st else None,
+                "n": last,
+                "keys": keys,
+            }
         return {"events": events, "problems": problems}
+
+    @contextlib.contextmanager
+    def hold(self, game):
+        """Hold the game's lock across a read, a check and an append, so nothing slips in between (the games API)."""
+        with _lock_of(self._file(game)):
+            yield
+
+    def key_used(self, game, key):
+        """The request a key wrote, as (type, data as JSON text), or None."""
+        path = self._file(game)
+        with _lock_of(path):
+            got = self._fresh(path)["keys"].get(key)
+        return (got[0], got[1]) if got else None
+
+    def same_request(self, game, key, type_, data):
+        """True when the key wrote this very request (a retry), False when it wrote another, None when it is unused."""
+        got = self.key_used(game, key)
+        return None if got is None else (got[0] == type_ and got[1] == _body(data))
 
     # ---- writing
     def _fresh(self, path):

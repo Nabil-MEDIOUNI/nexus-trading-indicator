@@ -5,6 +5,7 @@
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // nothing touching, no small text, nothing cut, room in every card
 const seeThroughAudit = require("./see-through-audit"); // nothing shows through a see-through fill
+const controlAudit = require("./control-audit"); // every control answers hover, press and keyboard focus
 
 // the two audits on the page as it stands: the trader, 2026-11-20, two pictures (the path's line through the gold check, the
 // practice card's line glued to its buttons): "make sure mistakes like these never happen again"
@@ -212,4 +213,17 @@ test.describe("the see-through audit", () => {
     await page.setContent(`${CASES}<div class="lined"><div class="box solid"></div></div><div class="far"></div><div class="box soft"></div><div class="box soft"></div>`); // the line (400px) ends inside the spacer
     expect(await run(page)).toEqual([]);
   });
+});
+
+// 2026-11-20, the trader: "clickable elements and their hover/click effects etc. and a11y"
+test.describe("every control of the Simulator answers the hand and the keyboard", () => {
+  for (const [w, h] of [[390, 844], [1440, 1000]]) {
+    test(`at ${w}px: hover, press, a keyboard focus ring, a hand pointer, 24 px at least`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await open(page);
+      expect(await controlAudit(page, "#simulatorBody"), `with games at ${w}px`).toEqual([]);
+      await page.locator('[data-preview="none"]').click();
+      expect(await controlAudit(page, "#simulatorBody"), `no game at ${w}px`).toEqual([]);
+    });
+  }
 });
