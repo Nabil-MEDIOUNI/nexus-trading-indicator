@@ -21,6 +21,12 @@ html.review-on .foot { display: none; }
 .review-seg button { flex: 1; min-width: 0; font: inherit; font-size: var(--text-xs); padding: 5px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); cursor: pointer; white-space: nowrap; }
 .review-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 .review-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 2026-11-20, the trader ("clickable elements and their hover/click effects"): a hover and a press on every option, solid
+   colours (e2e/control-audit.js) */
+.review-seg button { transition: background-color .12s, color .12s, box-shadow .12s, transform .12s; }
+.review-seg button:not([aria-pressed="true"]):hover { background: var(--line); color: var(--ink); }
+.review-seg button[aria-pressed="true"]:hover { box-shadow: 0 0 0 1px var(--field); }
+.review-seg button:active { transform: translateY(1px); }
 .review-more summary { cursor: pointer; font-size: var(--text-xs); color: var(--ink2); list-style: none; }
 .review-more summary::-webkit-details-marker { display: none; }
 .review-more summary::before { content: "+ "; color: var(--ink3); }
@@ -186,7 +192,7 @@ html.review-on #reviewsTab { padding-bottom: 12px; }
 .review-find { gap: 8px; }
 .review-switch { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; }
 .review-switch > span { font-size: var(--text-xs); color: var(--ink3); }
-.review-seg { box-sizing: border-box; height: var(--ctl); padding: 2px; border-radius: var(--ctl-r); }
+.review-seg { box-sizing: border-box; height: var(--ctl, 32px); padding: 2px; border-radius: var(--ctl-r, 6px); } /* 32px outside a page that sets its own (the Simulator's preview switch was 20px) */
 .review-seg button { flex: 1 1 auto; padding: 0 8px; border-radius: 4px; } /* by its words: "Submitted" needs more than "All" */
 .review-more summary { display: flex; align-items: center; gap: 6px; height: 24px; }
 .review-more summary::before, .review-more[open] summary::before { content: none; }

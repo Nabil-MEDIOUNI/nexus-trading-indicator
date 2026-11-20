@@ -68,6 +68,7 @@ import market_candles
 import settings_store
 import chart_drawings
 import price_alerts
+import simulator_games
 import static_files
 import claude_runner
 import reviews_api
@@ -155,6 +156,12 @@ class AppHandler(
     def _error(self, err):
         # The request body may be unread (a refused host or an oversized body), so the next bytes on this
         # connection would be read as a new request. Close it after any error answer.
+        if self._is_v1():  # the API of version 1 answers every refusal as problem details, even one made before its route
+            return self._send_problem(
+                simulator_games.Problem(
+                    err.status, err.code.replace("_", "-"), err.message, err.message
+                )
+            )
         body = json.dumps({"error": err.message, "code": err.code}).encode()
         self._send(
             err.status,
@@ -241,10 +248,89 @@ class AppHandler(
     def do_DELETE(self):
         self._dispatch(True, self._delete)
 
+    def do_PUT(self):
+        self._dispatch(True, self._put)
+
+    def do_PATCH(self):
+        self._dispatch(True, self._put)  # the API answers it: not allowed
+
+    def do_OPTIONS(self):
+        self._dispatch(False, self._put)  # the API answers it: not allowed
+
+    def send_error(self, code, message=None, explain=None):
+        """A method no handler knows (FOO): the standard library's page, but the API's own shape on /api/v1."""
+        if code == 501 and getattr(self, "path", None) and self._is_v1():
+            return self._send_problem(
+                simulator_games.Problem(
+                    501,
+                    "method-not-known",
+                    "Not a method of the API",
+                    "The API takes GET, POST and PUT.",
+                )
+            )
+        return super().send_error(code, message, explain)
+
+    # ---- the API of version 1 (the Simulator's games): answers and refusals in its own shapes (simulator_games.py)
+
+    def _is_v1(self):
+        p = urllib.parse.urlparse(self.path).path
+        return p == "/api/v1" or p.startswith("/api/v1/")
+
+    def _send_problem(self, p):
+        body = json.dumps(p.body()).encode()
+        head = dict(
+            p.headers,
+            **{
+                "Content-Type": "application/problem+json",
+                "Cache-Control": "no-store",
+                "Connection": "close",
+            },
+        )
+        self.close_connection = True  # an unread body never confuses the next request
+        self._send(p.status, head, body)
+
+    def _v1(self, parsed):
+        try:
+            status, head, payload = simulator_games.handle(
+                self.command, parsed.path, self.headers, self.read_json_body
+            )
+        except HttpError:
+            raise  # a body too large: _error answers it as a problem
+        except Exception:  # noqa: BLE001 - the last line of defence, logged, answered in the API's shape
+            log.exception("%s %s failed", self.command, self.path)
+            return self._send_problem(
+                simulator_games.Problem(
+                    500,
+                    "internal",
+                    "Something went wrong",
+                    "The server could not answer. Nothing was written.",
+                )
+            )
+        if isinstance(payload, simulator_games.Problem):
+            return self._send_problem(payload)
+        self._send(
+            status,
+            dict(
+                head,
+                **{"Content-Type": "application/json", "Cache-Control": "no-store"},
+            ),
+            json.dumps(payload).encode(),
+        )
+
+    def _put(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if self._is_v1():
+            return self._v1(parsed)
+        raise HttpError(
+            405, "method_not_allowed", "PUT is only for the API of version 1."
+        )
+
     # ---- routes
 
     def _get(self):
         parsed = urllib.parse.urlparse(self.path)
+        if self._is_v1():
+            return self._v1(parsed)
         if parsed.path == "/api/candles":
             self.serve_candles(parsed)
         elif parsed.path == "/api/alerts":
@@ -517,6 +603,8 @@ class AppHandler(
 
     def _post(self):
         parsed = urllib.parse.urlparse(self.path)
+        if self._is_v1():
+            return self._v1(parsed)
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
@@ -740,6 +828,8 @@ class AppHandler(
 
     def _delete(self):
         parsed = urllib.parse.urlparse(self.path)
+        if self._is_v1():
+            return self._v1(parsed)
         if parsed.path == "/api/reviews/trades":
             q = urllib.parse.parse_qs(parsed.query)
             self._json(
