@@ -48,7 +48,7 @@ v1"). A later game can build another (scalping, swing), and can start from an ea
 |---|---|
 | Goal | The system's name and its style |
 | Markets | The learning set, the test set kept untouched, each market's data check (it must pass to be picked) |
-| Days | The years to learn from, the sealed period, whether yesterday and today may be dealt, whether weekends are dealt |
+| Days | The readable day rule, the sealed period, the date from which he watched these markets live, whether weekends are dealt |
 | Windows | The checkpoints and the context windows |
 | Chart | The timeframes, each indicator and its parts on or off with their settings, the drawing tools allowed |
 | Blindness | Coin hidden, date hidden, prices as percent, how often a day comes back as a repeat, days watched live kept out of the edge measure |
@@ -56,22 +56,67 @@ v1"). A later game can build another (scalping, swing), and can start from an ea
 | Orders | A trade entered at the moment it is placed, one position at a time, locked once placed |
 | Claude | The questions before the reveal, the depth of the lesson talk, what it may propose at each level |
 | Mastery | Facts at 100 percent, judgement at the trader's own consistency, 20 days of evidence to confirm a lesson, 30 trades before a setup is judged, the confidence scale |
-| Graduation | The trader's five measures, the system's three stages |
+| Graduation | The trader's five measures, the system's three stages, the pace an account must pass at |
 
 **Free at any time** (they change nothing in the data): replay speed between windows, the chart's look, sounds, the rail.
 
 ### The first game's settings
 
-- **Learning markets:** BTC, ETH, SOL, XRP, LTC, DOGE, ADA, XLM, SUI, LINK. Each one checked against Kraken's own candles
-  first. About 25,900 learning days, about 129,000 trading windows.
+- **Learning markets:** BTC, ETH, SOL, XRP, LTC, DOGE, ADA, XLM, SUI, LINK, each checked against Kraken's own candles.
+  15,171 readable weekdays before the sealed year (measured 2026-11-20), 11,428 of them in the last 5 years, about 75,000
+  trading windows.
 - **Test markets, untouched until a setup exists:** HYPE (listed in 2026, its history lies in the sealed year), the other
   56 coins, and the 7 futures (gold, silver, copper, oil, Brent, natural gas, the Nasdaq 100) once a setup needs them,
   knowing their history holds months, not years. The S&P 500 is on the prop desk but not in the platform yet.
 - **Days of the week:** Monday to Friday in the first game. Every market trades on weekends on the prop desk, so whether
   weekends are dealt is a setting of each game, locked like the others.
-- **Sealed:** the last 12 months of every market, read once per system version.
+- **Sealed:** the newest 12 months of every market, opened once per system version. It moves forward with each new
+  version, so no version is judged on a period an earlier one already used.
+- **Pace:** an account counts as passed at the pace he asks for, 2 to 3 weeks (his criterion of 2026-11-16): a system that
+  passes more often than it fails, but slower, does not graduate.
 - **Checkpoints (Berlin):** London 08:00 to 11:00, After London 11:00 to 15:30, NY AM 15:30 to 17:00, NY midday 17:00 to
   19:30, NY PM 19:30 to 22:00. Asia is context only (the range London works with).
+
+### The days: what is dealt, what is seen, what each test uses
+
+Decided 2026-11-20, after measuring how full each year of each market is.
+
+**A readable day.** A day is dealt, backtested or used in a proof only when at least 80 percent of its 5 minute candles
+exist. Before 2017 the charts are nearly empty (BTC 2014: 7 percent), so the rule itself sets where the history starts:
+about 2017 for BTC, ETH and XRP, 2020 for LTC, 2021 for the others, 2025 for SUI.
+
+**All readable years, not the last 5 only.** The older readable days (3,743 weekdays, mostly 2017 to 2020) hold markets the
+last 5 years lack: the 2017 boom, the 2018 crash, the 2020 crash. A longer test is harder to fool, because every rule
+version tried raises the chance the best one is luck (Bailey and Lopez de Prado). The last 5 years still decide on their own
+(below), so a rule that has faded cannot hide behind its old years.
+
+**Seen.** What the rules have seen is not a range of years but the days he looked at. A date is seen, on every market at
+once (BTC and ETH tell the same story on the same date), when:
+
+- it was dealt to him, as a blind day, a practice day or a repeat
+- any part of it was on his screen on a timeframe of 1H or lower, while he read a dealt day's history
+- a position he held ran into it
+- he watched it live: every date from the "watched live" date of the game's settings is never dealt blind (only as
+  practice), because he may remember it
+
+A date he says he recognises ("I know this day", a button on every dealt day) still teaches, and leaves the edge measure.
+A seen date is never dealt blind again, except as a planned repeat that measures his consistency.
+
+**What each part uses.**
+
+| Part | Days |
+|---|---|
+| The game | Readable days before the sealed year, not seen, the learning markets |
+| The backtest | Every readable day before the sealed year that is not seen, every year, shown year by year. Two bars, both written before the run, both must pass: all years together, and the last 5 years alone. A random entry in the same windows beside each. |
+| The proof | The sealed newest 12 months, opened once per version, then the untouched markets on all their readable days |
+| Going live | Real time |
+
+**Known limits, written down.** The learning coins are today's survivors, so their early years can look kinder than they
+were: the year by year view shows an edge that lived in one coin's boom. The untouched markets move with BTC on the same
+dates, so they test other instruments, not other times: the sealed year tests other times. The prop desk's price feed
+differs from Kraken spot by about 0.06 percent: the proof replays the sealed year's trades on Hyperliquid's hourly candles
+where they exist (its public history holds the last 5,000 hours) and counts how often a stop or a target would fall the
+other way. The exact check is at Going live.
 
 ### A day
 
@@ -176,28 +221,40 @@ showed it. The old version stays, marked as replaced.
 
 ### The levels
 
-A campaign of seven levels, then a career that does not end. Every level has an exit test. When a level does not pass,
-the game says why (the concept, the market or the window) and never just keeps trying.
+A campaign of nine levels, then a career that does not end (decided 2026-11-20: the rules and the backtest became levels of
+their own). Every level has an exit test. When a level does not pass, the game says why (the concept, the market or the
+window) and never just keeps trying.
 
 | Level | What happens | Exit test |
 |---|---|---|
 | 1. The tools | The system learns each tool as a fact. He checks it sees each one right. | Its reading of the tools matches his on unseen days |
 | 2. Reading | At each checkpoint he gives a read. No trades. | It predicts his read before he gives it, often enough |
-| 3. Deciding | Blind days: take, skip, forming orders, locked positions | Enough days played, his results counted in R |
+| 3. Deciding | Blind days: take, skip, locked positions | Enough days played, his results counted in R |
 | 4. Concepts | Lessons become confirmed concepts | Each concept held across its days |
-| 5. The co-pilot | Before he decides, the system predicts his take or skip and his levels | It matches him on days neither has seen: the hunch is a script |
-| 6. The proof | Its setups run on the sealed year and the untouched markets, through the account rules | The accounts pass more than fail |
-| 7. Forward | Live detection alerts, he takes or skips for real, each live day is also a round | The forward record matches the backtest |
-| Career | Funded accounts, several at once, payout goals, seasons, old concepts kept sharp, a new concept starts a new campaign | Never ends: it guards against drift |
+| 5. The rules | Confirmed concepts become families and setups, worded and confirmed by him | Every blind trade he took belongs to one setup, no two setups claim the same trades, each setup's rule finds his own trades again |
+| 6. The co-pilot | Before he decides, the system predicts his take or skip and his levels | It matches him on days neither has seen: the hunch is a script |
+| 7. The backtest | The setups run on every readable day not seen, every year | Both bars pass (all years, the last 5 years), above the random entry, 30 trades or more a setup |
+| 8. The proof | The sealed year, then the untouched markets, played through Kraken's account rules | The accounts pass more than fail, at his pace |
+| 9. Going live | Live detection alerts, he takes or skips for real, each live day is also a round | The live record matches the backtest |
+| Career | Funded accounts, several at once, payout goals, seasons, old concepts kept sharp, live days feeding new lessons | Never ends: it guards against drift |
 
 ### Who graduates
 
 - **A concept,** through its stages above.
 - **The trader,** when five measures hold on days he has never seen: reading (his reads hold), consistency (the same day
   twice, the same decision), discipline (he follows what he wrote), calibration ("sure" is right more often than
-  "unsure"), results (his blind days in R, played through the Simulator's own Kraken accounts, pass more than fail).
-- **The system,** in three stages: co-pilot (it matches him), proven (its setups hold on the sealed year and the untouched
-  markets), live ready (its forward record matches its backtest). Only then does a setup leave the Simulator.
+  "unsure"), results (his blind days in R, played through the Simulator's own Kraken accounts, pass more than fail, at his
+  pace).
+- **The system,** in three stages: co-pilot (level 6, it matches him), proven (level 8, only after the proof, never on the
+  backtest alone), live ready (level 9, its live record matches its backtest). Only then does a setup leave the Simulator.
+
+### Versions, and why the game never ends
+
+A system that graduates gets an id and is frozen: its concepts and their versions, its setups. Improving it never touches
+the running system. A new version starts when the drift switch stops a live setup, when a career game finds a better rule,
+or when a new concept is confirmed. It is learned from new games, passes the same path from the rules to going live, with
+the sealed year moved to the newest 12 months, and replaces the old version only when it beats it. Never twisted, always
+replaced with proof.
 
 ## The cycle: families and setups
 
@@ -226,8 +283,8 @@ models that can be read). A learned model is used to discover, and must earn any
 2. Every try is counted, every rule variant and filter version. The more versions, the stronger the proof one must show.
 3. The bar a setup must reach is written before its test and never changed after its numbers are seen.
 4. A random entry in the same windows and situations stands beside every number.
-5. The sealed year is opened once per system version. A failure is recorded with its numbers. The next attempt is a new
-   version learned from new games, never a tweak.
+5. The sealed year is opened once per system version and moves forward with each version. A failure is recorded with its
+   numbers. The next attempt is a new version learned from new games, never a tweak.
 6. The filter must beat taking every trade of the rules on the sealed year, or it is switched off.
 7. Every level has an exit test and a diagnosis.
 8. A live setup that drifts from its proven record by more than chance explains stops and goes back to the Simulator.
@@ -287,7 +344,7 @@ Measured on 2026-11-19, read only, in the trader's own Kraken Prop account and a
   any break, because Kraken's trade history can be asked again for any minute. A recorder of the prop desk's mid prices
   would match it better but can only fill about 3.5 days after the laptop was closed, and its history would start today.
 - **The 0.06 percent is a known fact, not a defect.** Concepts are shapes of the market and rarely change with it. A
-  trade's fill at a level can. Whether it changes results is measured at level 7, with real trades, and decided then.
+  trade's fill at a level can. Whether it changes results is measured in the proof (level 8) and at going live (level 9).
 
 ### How it stays current and safe, without any AI
 
@@ -353,7 +410,7 @@ Level by level, each one playable and stress tested before the next.
 | 5 | The learning markets are the 4 majors and LTC, DOGE, ADA, XLM, SUI, LINK, each checked against Kraken first. The last 12 months are sealed. | The 4 majors only, all 73 | Every minute or nearly every minute traded on established coins, the sealed time keeps an honest test |
 | 6 | Reasons: ticks and his own words, Claude's questions before the reveal (frozen), the lesson talk after | Words only, a talk only | Reasons given after the result get rewritten. An AI that speaks first anchors him. |
 | 7 | A lesson becomes a fact by his word and 20 or more days of evidence, written once, new versions only | His word alone, evidence alone | Facts must be proven and the history of how they were learned must stay true |
-| 8 | Seven levels with exit tests, then a career | An open world, a game that ends | Every level proves something, nothing loops, the learning goes on |
+| 8 | Seven levels with exit tests, then a career (nine since decision 41) | An open world, a game that ends | Every level proves something, nothing loops, the learning goes on |
 | 9 | Every unit runs lesson, exam, repeat until mastered. The system proposes from level 1, only what the level teaches. | Proposals of trades from the start, only at level 5 | Corrections cost him less than labelling, proposals grow with the system's knowledge |
 | 10 | The checkpoints are his five windows, Asia is context | All sessions as checkpoints | The windows he trades |
 | 11 | Two exam bars: facts at 100 percent, judgement at his own consistency | Fixed numbers, 100 percent everywhere | A judgement bar of 100 percent would loop forever |
@@ -379,10 +436,19 @@ Level by level, each one playable and stress tested before the next.
 | 31 | Each position has its own conversation. A position open at 23:59 plays on to its end, no new trade, the next day becomes seen. | One talk a day, closing at 23:59 | A trade's story is its own and it ends at its stop or target |
 | 32 | No mood questions, no news hints, no early end of a day, no separate rule on Claude's length | Each of them | Only what serves systematic trading |
 | 33 | Kraken spot and Kraken Futures stay the one source of candles | Record a Hyperliquid mid feed from now, buy deeper history | Complete, free, no account, catches up after any break. A recorder cannot fill more than about 3.5 days after the laptop was closed. |
-| 34 | The 0.06 percent between Kraken spot and the prop desk is a written fact, measured again at level 7 with real trades | Treat it as a defect now | Concepts are shapes and rarely change with it, a fill at a level can |
+| 34 | The 0.06 percent between Kraken spot and the prop desk is a written fact, measured in the proof and at going live (decision 44) | Treat it as a defect now | Concepts are shapes and rarely change with it, a fill at a level can |
 | 35 | The 7 futures are test markets once a setup needs them, the S&P 500 waits until the platform carries it | Learn on them, leave them out | Their history holds months and they trade thinly on Kraken Futures |
 | 36 | The first game deals Monday to Friday, weekends are a locked setting of each game | Every day | Every prop market trades 24/7, the windows he trades are weekday sessions |
 | 37 | The history has a checked backup, the 2 newest kept, an outside drive advised | No backup | Seven years of minutes must not depend on one laptop |
+| 38 | A day is used only when 80 percent of its 5 minute candles exist | Every day, a start year per market | A day of a few dashes cannot be read. The rule sets the start by itself. |
+| 39 | The game and the backtest use all readable years. The backtest has two bars: all years, and the last 5 years alone. | The last 5 years only, all years pooled | Longer is harder to fool, the older years hold markets the last 5 lack, the 5 year bar catches an edge that faded |
+| 40 | Seen is a date on every market, and covers dealt days, days viewed on 1H or lower, days a position ran into, days watched live. A recognised day leaves the edge measure. | Seen as a market and a day, as a range of years | Markets move together on a date, and what he saw is what the rules have seen |
+| 41 | The path has nine levels and the career: the rules and the backtest became levels, Forward is called Going live | Seven levels | The setups and the in sample test were steps with no exit test. Forward clashed with the Forward page. |
+| 42 | The sealed year moves forward with each version | One fixed sealed year | A sealed year used by several versions is no longer unseen |
+| 43 | An account passes at his pace, 2 to 3 weeks, in the results measure and the proof | Passing more than failing only | A system that passes too slowly does not reach his goal |
+| 44 | The proof counts how often the prop desk's prices would turn a stop or a target, on Hyperliquid's hourly candles where they exist | Only at going live | The 0.06 percent is measured before money is at stake |
+| 45 | A new version starts on drift, a better rule from career games, or a new concept, and replaces the old one only with proof | Improving the running system | The running system is what was proven |
+| 46 | Kraken's own rules (when the prop day starts, an open position at the 3 percent daily loss, copying trades between accounts) are checked on Kraken's pages before level 3 | Assume them | The account levels play by them |
 
 ## Sources
 

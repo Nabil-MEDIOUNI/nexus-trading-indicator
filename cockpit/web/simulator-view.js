@@ -9,20 +9,23 @@
   // the page's empty state, written once (ui-kit.js emptyState draws it)
   const EMPTY = { none: { icon: "sim", title: "No game yet", text: "A game turns the way you trade into a system. You set it up once, then play real days blind.", action: { label: "New game", attr: 'data-sim="new"' } } };
 
-  // the seven levels and the career, each with what it asks and what unlocks the next (docs/simulator.md, The levels)
+  // the nine levels and the career, each with what it asks and what unlocks the next (docs/simulator.md, The levels,
+  // decision 41: the rules and the backtest are levels of their own)
   const LEVELS = [
     { n: 1, name: "The tools", text: "The system learns each tool as a fact. You check it sees each one right.", exit: "Its reading of the tools matches yours on unseen days" },
     { n: 2, name: "Reading", text: "At each checkpoint you give your read. No trades yet.", exit: "It predicts your read before you give it, often enough" },
     { n: 3, name: "Deciding", text: "Blind days: you take, skip and lock your positions.", exit: "Enough days played, your results counted in R" },
     { n: 4, name: "Concepts", text: "Your lessons become confirmed concepts.", exit: "Each concept held across its days" },
-    { n: 5, name: "The co-pilot", text: "Before you decide, the system predicts your take or skip and your levels.", exit: "It matches you on days neither of you has seen" },
-    { n: 6, name: "The proof", text: "Its setups run on the sealed year and the untouched markets, through Kraken's rules.", exit: "The accounts pass more than they fail" },
-    { n: 7, name: "Forward", text: "Live alerts, you take or skip for real, each live day is also a round.", exit: "The forward record matches the backtest" },
+    { n: 5, name: "The rules", text: "Your confirmed concepts become families and setups, in your words.", exit: "Every trade you took belongs to one setup, and each setup finds your trades again" },
+    { n: 6, name: "The co-pilot", text: "Before you decide, the system predicts your take or skip and your levels.", exit: "It matches you on days neither of you has seen" },
+    { n: 7, name: "The backtest", text: "The setups run on every readable day you have not seen, year by year.", exit: "All the years and the last five years both pass, above a random entry" },
+    { n: 8, name: "The proof", text: "The sealed newest year, then the untouched markets, through Kraken's rules.", exit: "The accounts pass more than they fail, at your pace" },
+    { n: 9, name: "Going live", text: "Live alerts, you take or skip for real, each live day is also a round.", exit: "The live record matches the backtest" },
   ];
   const CAREER = { name: "Career", text: "Funded accounts, payouts, old concepts kept sharp. It never ends." };
 
   // made up games, so the home can be looked at (step 1 stores nothing). A game's name is 28 characters at most, so the
-  // picker never cuts it on a phone (step 3's server holds it to that). level 8 is the career.
+  // picker never cuts it on a phone (step 3's server holds it to that). Level 10 is the career.
   const SAMPLE = [
     {
       id: "g1", name: "Day trading v1", level: 2, days: 18,
@@ -42,7 +45,7 @@
     ["calibration", "Calibration", "Sure is right more often than unsure"],
     ["results", "Results", "Your blind days in R pass Kraken's accounts"],
   ];
-  const STAGES = [["Co-pilot", "Level 5"], ["Proven", "Level 6"], ["Live ready", "Level 7"]];
+  const STAGES = [["Co-pilot", "Level 6"], ["Proven", "Level 8"], ["Live ready", "Level 9"]];
 
   let shown = false, preview = "games", games = SAMPLE, gameId = SAMPLE[0].id;
 
@@ -106,7 +109,7 @@
     const lvl = Math.max(1, num(g.level)), days = num(g.days); // a game is on level 1 at least
     const inCareer = lvl > LEVELS.length;
     const career = `<li class="sim-level" data-state="${inCareer ? "current" : "locked"}"><span class="sim-node" aria-hidden="true">${inCareer ? ic("sim") : ic("lock")}</span><div class="sim-level-card"><h3>${esc(CAREER.name)}<span class="sr">, ${inCareer ? "where you are" : "locked"}</span></h3><p class="sim-level-text">${esc(CAREER.text)}</p>`
-      + (inCareer ? current(LEVELS.length + 1, g) : `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Unlocks when: the forward record matches the backtest</span></p>`) + "</div></li>";
+      + (inCareer ? current(LEVELS.length + 1, g) : `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Unlocks when: the live record matches the backtest</span></p>`) + "</div></li>";
     const path = LEVELS.map((l) => level(l, { ...g, level: lvl })).join("") + career;
     const where = inCareer ? "every level mastered" : `level ${lvl} of ${LEVELS.length}`;
     body.innerHTML = note + head(g)
