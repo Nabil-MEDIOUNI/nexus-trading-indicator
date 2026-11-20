@@ -250,13 +250,18 @@ def cmd_check_live(h, coins):
                 if wait:
                     time.sleep(wait)
                 try:
-                    rows = K.fetch_ohlc(K.PAIRS[coin], m, since)[:-1]  # the last row is the open candle
+                    rows = K.fetch_ohlc(K.PAIRS[coin], m, since)[
+                        :-1
+                    ]  # the last row is the open candle
                     break
                 except Exception as e:  # noqa: BLE001 - the network, Kraken's limit: counted below
                     err = e
             if not rows:
                 unread.append(f"{coin} {tf}")
-                print(f"{coin} {tf}: not read ({str(err or 'no candles')[:100]})", flush=True)
+                print(
+                    f"{coin} {tf}: not read ({str(err or 'no candles')[:100]})",
+                    flush=True,
+                )
                 continue
             theirs = {
                 int(r[0]) * 1000: (
@@ -287,7 +292,9 @@ def cmd_check_live(h, coins):
         print(f"not read: {', '.join(unread)}")
     print(
         "live check:",
-        "PASS" if not bad and not unread else f"FAIL ({bad} differences, {len(unread)} not read)",
+        "PASS"
+        if not bad and not unread
+        else f"FAIL ({bad} differences, {len(unread)} not read)",
     )
     return bad + len(unread)
 
