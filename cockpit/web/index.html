@@ -35,10 +35,10 @@
     var tb = h.get("tab"), oldTabs = { reports: "statistics" }; /* the tab names of an old /#tab= address */
     if (oldTabs[tb]) tb = oldTabs[tb];
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
-    var pages = { "/": "live", "/live": "live", "/forward": "reviews", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews", "/stats": "statistics" };
+    var pages = { "/simulator": "simulator", "/": "live", "/live": "live", "/forward": "reviews", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews", "/stats": "statistics" };
     var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
     d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(chart|statistics|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
-    var areas = { live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings" };
+    var areas = { simulator: "simulator", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
     d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "forward";
     if (d.dataset.tab === "reviews") d.classList.add("review-on"); // its full-width layout from the first frame
@@ -101,6 +101,8 @@
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
     <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-sim" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-improve" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
     <symbol id="i-review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></symbol>
     <symbol id="i-replay" viewBox="0 0 24 24"><path d="M11 6L5 12l6 6M19 6l-6 6 6 6"/></symbol>
@@ -142,6 +144,10 @@
          2026-11-18, the trader: two states only. Its icons only, each name as a tip (the default), or open with the names. Only the fold button at its foot switches it,
          the choice is remembered, and no page or width changes it (shell.js).
          On a phone it is a bar at the bottom: Live, Chart, Reviews, Backtest and More, the other areas in a sheet that More opens. -->
+    <div class="rail-group" role="group" aria-labelledby="railHLearn">
+      <p class="rail-h" id="railHLearn">Learn</p>
+      <a class="rail-btn" id="railSimulator" aria-label="Simulator" href="/simulator"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sim"/></svg><span>Simulator</span></a>
+    </div>
     <div class="rail-group" role="group" aria-labelledby="railHTrade">
       <p class="rail-h" id="railHTrade">Trade</p>
       <a class="rail-btn" id="railLive" aria-label="Live" href="/" aria-current="page"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-live"/></svg><span>Live</span></a>
@@ -399,6 +405,10 @@
       <footer class="day-foot" id="dayFoot" aria-label="Live status"></footer>
     </section>
 
+    <section id="simulatorTab" class="statistics-page simulator-page" role="tabpanel" aria-label="Simulator" hidden>
+      <div id="simulatorBody"></div>
+    </section>
+
     <section id="improveTab" class="statistics-page improve-page" role="tabpanel" aria-label="Improve" hidden>
       <div id="improveBody"></div>
     </section>
@@ -589,10 +599,10 @@
       try {
         var d = document.documentElement, $ = function (id) { return document.getElementById(id); }, t = d.dataset.tab || "live";
         /* the panels by the tab, the rail by the area */
-        var ids = { live: "liveTab", chart: "chartTab", reviews: "reviewsTab", statistics: "statisticsTab", improve: "improveTab" };
+        var ids = { live: "liveTab", chart: "chartTab", reviews: "reviewsTab", statistics: "statisticsTab", improve: "improveTab", simulator: "simulatorTab" };
         Object.keys(ids).forEach(function (k) { $(ids[k]).hidden = k !== t; });
         var area = d.dataset.area || "forward";
-        [["live", "railLive"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["statistics", "railStatistics"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
+        [["simulator", "railSimulator"], ["live", "railLive"], ["forward", "railForward"], ["backtest", "railBacktest"], ["reviews", "railReviews"], ["chart", "railChart"], ["statistics", "railStatistics"], ["improve", "railImprove"]].forEach(function (x) { if (x[0] === area) $(x[1]).setAttribute("aria-current", "page"); else $(x[1]).removeAttribute("aria-current"); });
         $("settingsTab").hidden = t !== "settings"; if (t === "settings") $("settingsBtn").setAttribute("aria-current", "page");
         /* the trade panel of the Backtest shows the Backtest filters from the first frame */
         if (t === "reviews" && (area === "backtest" || area === "forward" || area === "live")) { $("reviewStateRow").hidden = true; $("reviewNewBtn").hidden = true; } /* the two lists of the system, no review state row */
@@ -641,6 +651,7 @@
   <script src="/account-chart.js"></script>
   <script src="/accounts-view.js"></script>
   <script src="/improve-view.js"></script>
+  <script src="/simulator-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
   <script src="/help-view.js"></script>

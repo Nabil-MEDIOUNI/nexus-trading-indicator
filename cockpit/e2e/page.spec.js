@@ -1,16 +1,17 @@
 // The page itself: the rail and its pages, the first frame, the keyboard, accessibility and every screen width.
 const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, seedReviewTrades } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
+const seeThroughAudit = require("./see-through-audit"); // nothing shows through a see-through fill
 
 test.describe("the desk", () => {
-  test("a rail of eight areas in three groups, Live is home; the tabs of before are gone", async ({ page }) => {
+  test("a rail of nine areas in four groups, Live is home; the tabs of before are gone", async ({ page }) => {
     await page.goto("/");
     // 2026-11-18: the rail shows its icons only by default, so its words are read from each link's name
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     // the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the system's trades (Backtest, Forward), the account
-    // and the numbers (Accounts, Statistics, Improve)
-    expect(rail).toEqual(["Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
-    await expect(page.locator("#rail .rail-group")).toHaveCount(3); // 2026-11-08: three groups, each under its heading (they were split by lines)
+    // and the numbers (Accounts, Statistics, Improve). 2026-11-20: the Simulator first, in its own group (docs/simulator-plan.md)
+    expect(rail).toEqual(["Simulator", "Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
+    await expect(page.locator("#rail .rail-group")).toHaveCount(4); // 2026-11-08: the groups each under its heading (they were split by lines)
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#liveTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);
@@ -21,7 +22,7 @@ test.describe("the desk", () => {
     await page.goto("/");
     const look = (sel) => page.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), font: s.fontSize + " " + s.fontWeight, radius: s.borderRadius }; });
     const one = await look("#railChart");
-    for (const id of ["#railForward", "#railBacktest", "#railReviews", "#railStatistics", "#railImprove"]) expect(await look(id)).toEqual(one);
+    for (const id of ["#railSimulator", "#railForward", "#railBacktest", "#railReviews", "#railStatistics", "#railImprove"]) expect(await look(id)).toEqual(one);
   });
 
   test("no dash used as punctuation and no semicolon in any text of any page, nor in a tooltip, a placeholder or a label", async ({ page }) => {
@@ -33,7 +34,7 @@ test.describe("the desk", () => {
       for (const el of document.querySelectorAll("[data-tip],[placeholder],[title],[aria-label]")) for (const a of ["data-tip", "placeholder", "title", "aria-label"]) { const v = el.getAttribute(a); if (v && re.test(v)) hits.add(`${a}: ${v.slice(0, 120)}`); }
       return [...hits];
     });
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings"]) {
+    for (const p of ["/", "/simulator", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings"]) {
       await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
       expect(await sweep(), p).toEqual([]);
     }
@@ -49,7 +50,8 @@ test.describe("the desk", () => {
     await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#railImprove")).toBeFocused();
     await page.keyboard.press("Home");
-    await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railSimulator")).toHaveAttribute("aria-current", "page"); // the first area of the rail
+    await expect(page.locator("#railSimulator")).toBeFocused();
   });
 
   test("an address of before forwards to the page's own: /stats, /review, /backtest/found, an old tab name and a link inside the page", async ({ page }) => {
@@ -74,7 +76,7 @@ test.describe("the desk", () => {
   });
 
   test("every place has its address, an address of a page that no longer exists is not found, and the gear opens Settings", async ({ page }) => {
-    for (const [path, area, panel] of [["/", "railLive", "#liveTab"], ["/forward", "railForward", "#reviewsTab"], ["/backtest", "railBacktest", "#reviewsTab"], ["/reviews", "railReviews", "#reviewsTab"], ["/statistics", "railStatistics", "#statisticsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#reviewsTab"]]) {
+    for (const [path, area, panel] of [["/", "railLive", "#liveTab"], ["/simulator", "railSimulator", "#simulatorTab"], ["/forward", "railForward", "#reviewsTab"], ["/backtest", "railBacktest", "#reviewsTab"], ["/reviews", "railReviews", "#reviewsTab"], ["/statistics", "railStatistics", "#statisticsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#reviewsTab"]]) {
       await page.goto(path + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
@@ -281,7 +283,7 @@ test.describe("every page loads, reloads and holds still", () => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
-    for (const u of ["/", "/#tab=chart", "/backtest/found", `/trade/${encodeURIComponent(`mine|${AT}|page`)}`, "/trade/new"]) {
+    for (const u of ["/", "/simulator", "/#tab=chart", "/backtest/found", `/trade/${encodeURIComponent(`mine|${AT}|page`)}`, "/trade/new"]) {
       for (const pass of ["load", "reload"]) {
         if (pass === "load") await page.goto(u); else await page.reload();
         await expect(page.locator("html")).not.toHaveClass(/booting/);
@@ -322,7 +324,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
     test(`every page at ${width}px: each tooltip lies whole inside the window, no visible text is clipped`, async ({ page }) => {
       // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
+      for (const path of ["/", "/simulator", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 400);
@@ -350,17 +352,19 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   }
 
   for (const width of [1440, 1280, 1024]) {
-    test(`every page breathes at ${width}px: nothing touching, no text under 11px, nothing cut or out of its box, room in every card`, async ({ page }) => {
+    test(`every page breathes at ${width}px: nothing touching, no text under 11px, nothing cut or out of its box, room in every card, nothing seen through a fill`, async ({ page }) => {
       // the trader, 2026-10-11: "look on how text is broken ... again i want the full application to never have such bugs ... no
       // spacing being applied at the bottom, no breathing space". The Review's audit (e2e/spacing-audit.js) on every page.
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
-      for (const path of ["/", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
+      for (const path of ["/", "/simulator", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
         await page.goto(path + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 500);
         const r = await page.evaluate(`(${spacingAudit.toString()})("body", 6, 11, ".tv-lightweight-charts, .sr, .nx-table")`);
         expect([...r.near, ...r.small.map((x) => "small text " + x), ...r.cut.map((x) => "cut " + x), ...r.room.map((x) => "room " + x)], `${path} at ${width}px`).toEqual([]);
+        // 2026-11-20, the trader: the path's line seen through the Simulator's gold check. No page shows anything through a fill.
+        expect(await page.evaluate(`(${seeThroughAudit.toString()})("body", ".tv-lightweight-charts, .sr, .nx-table")`), `${path} at ${width}px`).toEqual([]);
       }
     });
   }

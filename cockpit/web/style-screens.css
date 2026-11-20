@@ -293,44 +293,87 @@
   .top-right { flex: 0 0 auto; }
 }
 
-/* an account's eight numbers on a narrow card: two a row, so a date never runs into the next number (the platform sweep,
-   2026-11-24: "24 Nov 2026" over "Ended" at 390) */
-@container acbody (max-width: 380px) {
-  .accounts-page #accountsBody .ac-table tr.ac-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .accounts-page #accountsBody .ac-table tr.ac-row > td:first-child { grid-column: 1; }
-  .accounts-page #accountsBody .ac-table tr.ac-row > td:nth-child(5) { grid-column: 2; }
+/* ---------------------------------------------------------------- the Simulator's home (simulator-view.js, docs/simulator.md)
+   The path of levels in the spirit of Duolingo's: a column of nodes joined by a line, a mastered level in gold, the current
+   one in the accent with its units, a locked one grey with what unlocks it. The side holds practice, the five measures and
+   the system's stage. One column under 1024px.
+   2026-11-20, the trader (the path's line seen through the gold check, a line glued to its buttons): every fill on the path
+   is solid, never see-through (e2e/see-through-audit.js), and each card spaces its parts with one gap, never a margin of
+   its own (e2e/spacing-audit.js, 8px). */
+.simulator-page {
+  --sim-gold: #7d5600;       /* text and line on the gold fill, 7:1 on it */
+  --sim-gold-line: #c49a2c;
+  --sim-gold-fill: #f8efd9;  /* solid: the gold of before (196, 140, 0 at 14 percent) on white */
+  --sim-accent-ring: #dce8f5; /* solid: the accent's soft ring on white */
 }
-/* the account's tiles on the smallest phone: one a row, so a tile's words never run past its edge */
-@container acbody (max-width: 340px) {
-  #accountsBody > .rp-tiles { grid-template-columns: minmax(0, 1fr) !important; }
-  #accountsBody > .rp-tiles > .rp-tile, #accountsBody > .rp-tiles > .rp-tile:nth-child(n + 4) { grid-column: auto; }
-}
-/* the Live page's tables: their first and last columns on the cards' 16px edge at every width (on a phone they stood 6px
-   to the left of the account above them) */
-#liveTab table :is(th, td):first-child { padding-left: 16px; }
-#liveTab table :is(th, td):last-child { padding-right: 16px; }
-
-/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H): a loader in the top bar, never a footer and never
-   a second clock (2026-12-09, the trader). Its step and percent while the first load runs, with a thin line under the top bar
-   as long as the step's share. The check alone once every part is current. */
-:root { --status-h: 0px; }
-html .foot.foot.foot { display: none; }
-.desk-status { flex: none; display: flex; }
-.desk-status-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
-.desk-status-btn:hover { background: var(--hover); color: var(--ink); }
-.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.desk-status-btn b { color: var(--ink); font-weight: 600; }
-.desk-status-pct { font-variant-numeric: tabular-nums; }
-.desk-status-pct:empty { display: none; }
-/* all current: the check alone, an icon button the size of the others, the words kept for a screen reader */
-.desk-status-btn.quiet { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: none; }
-.desk-status-btn.quiet b, .desk-status-btn.quiet .desk-status-pct { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.top-load { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; pointer-events: none; }
-.top-load[hidden] { display: none; }
-.top-load > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .6s ease; }
-.top-load[data-paused="1"] > i { background: var(--ink3); }
-.desk-status-btn .ic, .status-row > .ic { flex: none; color: var(--ink3); }
-@media (max-width: 767px) { .desk-status-btn b, .desk-status-step { display: none; } .desk-status-btn { padding: 0 10px; gap: 6px; } } /* a phone: the shape and the percent */
+.simulator-page .k { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
+.sim-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 20px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); font-size: var(--text-sm); color: var(--ink2); }
+.sim-preview .review-seg { flex: none; }
+.sim-head { margin-bottom: 8px; }
+.sim-head .sim-pick { margin-left: auto; }
+.sim-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sim-head + .rp-says { margin: 0 0 20px; }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.sim-side { display: grid; gap: 16px; }
+.sim-side .rp-card { display: grid; gap: 12px; }
+.sim-side .rp-card-h, .sim-side .rp-card-h h3, .sim-side .rp-card-h .k { margin: 0; }
+.sim-side .rp-card-h { display: grid; gap: 4px; }
+@media (max-width: 1023px) { .sim-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .sim-head .sim-pick { margin-left: 0; flex: 1 1 100%; } .sim-head .sim-pick select { width: 100%; } }
+/* the path: a line from each node's middle to the next node's middle (the level's height and the gap of 16px), behind
+   solid nodes, none after the last (2026-11-20, a fresh review: one line for the whole path ran on below the last node) */
+.sim-path { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.sim-level:not(:last-child)::before { content: ""; position: absolute; left: 21px; top: 22px; width: 2px; height: calc(100% + 16px); background: var(--line); }
+.sim-level { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; align-items: start; position: relative; }
+.sim-node { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 2px solid var(--line); background: var(--surface); color: var(--ink3); font-weight: 600; position: relative; z-index: 1; }
+.sim-node .ic { width: 18px; height: 18px; }
+.sim-level[data-state="done"] .sim-node { border-color: var(--sim-gold-line); background: var(--sim-gold-fill); color: var(--sim-gold); }
+.sim-level[data-state="current"] .sim-node { border-color: var(--accent); background: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--sim-accent-ring); }
+.sim-level-card { min-width: 0; display: grid; gap: 10px; padding: 12px 16px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sim-level-card > * { margin: 0; }
+.sim-level[data-state="current"] .sim-level-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sim-level[data-state="locked"] .sim-level-card { background: var(--bg); }
+.sim-level[data-state="locked"] h3, .sim-level[data-state="locked"] .sim-level-text { color: var(--ink3); }
+.sim-level h3 { font-size: var(--text-base); line-height: 20px; }
+.sim-level-text { color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
+.sim-level-state { font-size: var(--text-sm); color: var(--ink2); }
+.sim-unlock { display: flex; gap: 6px; align-items: flex-start; }
+.sim-unlock .ic { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+.pill.sim-gold { justify-self: start; color: var(--sim-gold); border-color: var(--sim-gold-line); background: var(--sim-gold-fill); }
+.sim-progress { height: 8px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.sim-progress.sm { height: 6px; }
+.sim-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.sim-units { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-unit { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 18px; font-size: var(--text-sm); line-height: 1.3; color: var(--ink2); background: var(--surface); }
+.sim-unit .ic { flex: none; width: 14px; height: 14px; }
+.sim-unit[data-state="done"] { color: var(--sim-gold); border-color: var(--sim-gold-fill); background: var(--sim-gold-fill); }
+.sim-unit[data-state="now"] { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.sim-unit[data-state="practice"], .sim-unit[data-state="exam"] { border-style: dashed; }
+.sim-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.sim-practice { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-measures, .sim-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.sim-measures li { display: grid; gap: 4px; }
+.sim-m-row { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: var(--text-sm); }
+.sim-m-val { font-variant-numeric: tabular-nums; }
+.sim-m-val.k { font-weight: 400; }
+.sim-stages { gap: 10px; }
+.sim-stages li { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--ink3); }
+.sim-stages li .k { margin-left: auto; }
+.sim-stages .ic { flex: none; width: 14px; height: 14px; }
+/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
+   server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
+   so its words never move the page. The pages that fill the window leave it its room (--status-h). */
+:root { --status-h: 32px; }
+html .foot.foot.foot { display: flex; flex: none; align-items: center; flex-wrap: nowrap; gap: 0; height: var(--status-h); max-width: none; margin-top: auto; padding-top: 0; padding-bottom: 0; position: sticky; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); box-sizing: border-box; }
+.foot .foot-facts, .foot #footHelpBtn { display: none; }
+.desk-status { flex: 1; min-width: 0; }
+.desk-status-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: calc(var(--status-h) - 1px); padding: 0 4px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--text-xs); text-align: left; cursor: pointer; }
+.desk-status-btn:hover { color: var(--ink); }
+.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.desk-status-btn b { flex: none; color: var(--ink); font-weight: 600; }
+#deskStatusText { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#deskStatusAt { flex: none; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.desk-status-btn .ic, .status-row .ic { flex: none; color: var(--ink3); }
 [data-level="current"] > .ic { color: var(--pos); }
 [data-level="working"] > .ic { color: var(--accent); }
 [data-level="stopped"] > .ic { color: var(--neg); }

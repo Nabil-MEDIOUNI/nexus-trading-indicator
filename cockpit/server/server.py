@@ -489,6 +489,7 @@ class AppHandler(
                 "/reviews",
                 "/statistics",
                 "/improve",
+                "/simulator",
                 "/accounts",
                 "/help",
                 "/chart",
