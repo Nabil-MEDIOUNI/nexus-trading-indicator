@@ -296,7 +296,7 @@
 
 /* ---------------------------------------------------------------- the Simulator's home (simulator-view.js, docs/simulator.md)
    The path of levels in the spirit of Duolingo's: a column of nodes joined by a line, a mastered level in gold, the current
-   one in the accent with its units, a locked one grey with what unlocks it. The side holds practice, the five measures and
+   one in the accent with its units, a locked one grey with what opens it. The side holds practice, the five measures and
    the system's stage. One column under 1024px.
    2026-11-20, the trader (the path's line seen through the gold check, a line glued to its buttons): every fill on the path
    is solid, never see-through (e2e/see-through-audit.js), and each card spaces its parts with one gap, never a margin of
@@ -338,8 +338,8 @@
 .sim-level h3 { font-size: var(--text-base); line-height: 20px; }
 .sim-level-text { color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
 .sim-level-state { font-size: var(--text-sm); color: var(--ink2); }
-.sim-unlock { display: flex; gap: 6px; align-items: flex-start; }
-.sim-unlock .ic { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+.sim-opens { display: flex; gap: 6px; align-items: flex-start; }
+.sim-opens .ic { flex: none; width: 14px; height: 14px; margin-top: 3px; }
 .pill.sim-gold { justify-self: start; color: var(--sim-gold); border-color: var(--sim-gold-line); background: var(--sim-gold-fill); }
 .sim-progress { height: 8px; border-radius: 999px; background: var(--hover); overflow: hidden; }
 .sim-progress.sm { height: 6px; }

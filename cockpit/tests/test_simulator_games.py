@@ -1139,3 +1139,31 @@ class SpeedBudgets(GamesBase):
         self.assertLess(ms, 1500, f"a game of 20,000 events, cold: {ms:.0f} ms")
         ms, _ = self.timed(f"/api/v1/games/{big}")
         self.assertLess(ms, 60, f"a game of 20,000 events, cached: {ms:.0f} ms")
+
+
+class AfterTheSpeedReview(GamesBase):
+    """2026-11-21, a fresh review of the speed change: the cache of keys shared the created event with the fold, so a later
+    change wrote into it and a retried create was refused."""
+
+    def test_a_create_retried_after_the_game_changed_is_still_its_first_answer(self):
+        st, _, g = self.req(
+            "POST", "/api/v1/games", {"name": "Alpha", "style": "day"}, key="K1"
+        )
+        self.assertEqual(st, 201)
+        st, _, _ = self.req(
+            "PUT",
+            f"/api/v1/games/{g['id']}/config/graduation",
+            {"pass_within_days": 30},
+            key="K2",
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(
+            self.req("GET", f"/api/v1/games/{g['id']}")[2]["config"]["graduation"],
+            {"pass_within_days": 30},
+        )
+        st, h, again = self.req(
+            "POST", "/api/v1/games", {"name": "Alpha", "style": "day"}, key="K1"
+        )
+        self.assertIn(st, (200, 201), again)
+        self.assertEqual(h.get("Idempotent-Replayed"), "true")
+        self.assertEqual(again["id"], g["id"])

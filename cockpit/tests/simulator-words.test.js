@@ -47,6 +47,21 @@ test("no AI writing sign, no word of the trader's banned list, no dash, no emoji
   assert.ok(texts.length > 60, `the scan read ${texts.length} phrases: it reads the screens`);
 });
 
+// the whole of each file, code and comments too: a banned word, a dash or an emoji nowhere (the trader's rules cover comments
+// as well), and a phrase inside a nested template or a single quoted text cannot hide (a fresh review, 2026-11-21)
+test("no banned word, dash or emoji anywhere in the Simulator's files, comments included", () => {
+  const files = [...TEXT_FILES.map((f) => [f, read(f)]), ["index.html, Help, The Simulator", helpPane()], ["settings-view.js, Games", gamesPart()]];
+  const hits = [];
+  for (const [f, src] of files) {
+    src.split(/\r?\n/).forEach((line, i) => {
+      for (const re of BANNED) if (re.test(line)) hits.push(`${f}:${i + 1}: ${re}`);
+      if (DASH.test(line)) hits.push(`${f}:${i + 1}: a dash`);
+      if (EMOJI.test(line)) hits.push(`${f}:${i + 1}: an emoji`);
+    });
+  }
+  assert.deepStrictEqual(hits, []);
+});
+
 test("the Simulator's look: no decorative gradient, no glow, no purple", () => {
   const css = read("style-screens.css");
   const sim = css.split("\n").filter((l) => /\.sim-|#sim|\.sim\b/.test(l)).join("\n");
