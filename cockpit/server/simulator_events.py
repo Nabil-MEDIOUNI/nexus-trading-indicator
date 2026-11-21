@@ -42,6 +42,7 @@ VERSIONS = {
     "round.dealt": 1,  # a day dealt to a locked game (docs/simulator-level1-plan.md step 1)
     "round.moved": 1,  # a round's moment moved forward (step 2)
     "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
+    "round.viewed": 1,  # a stretch of the chart on his screen on 1H or lower: its dates are seen (level 1, step 5)
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

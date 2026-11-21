@@ -65,6 +65,7 @@
     if (chart) chart.destroy();
     chart = root.NexusChart.create($("simRoundChart"), { blind: true, onStatus });
     chart.load(market(), tf, { until: round.moment });
+    watchViews();
     paintTools();
   }
 
@@ -82,6 +83,10 @@
     const box = $("simTools"); if (!box || !R()) return;
     const my = token, moment = round.moment, onTf = tf;
     readings = {}; readAt = null;
+    if (round.moment >= round.end) { // the day is over: no more reading, the way back to the path
+      box.innerHTML = `<div class="rp-card-h"><h3 id="simToolsH">The day is over</h3><p class="k">Its marks are kept. Your path says what comes next.</p></div><div class="sim-actions"><a class="btn primary" href="/simulator/${esc(game.id)}">Back to your path</a></div>`;
+      return;
+    }
     if (!atCheckpoint()) {
       box.innerHTML = `<div class="rp-card-h"><h3 id="simToolsH">The tools</h3><p class="k">They are read at each checkpoint. Run to the next one to read them.</p></div>`;
       return;
@@ -104,9 +109,9 @@
     box.innerHTML = head(moment, onTf) + `<ul class="sim-tools-list">${R().UNITS.map((u) => {
       const w = (readings[u] = R().words(u, frame, TF_NAME[onTf] || onTf, at, price));
       const name = R().NAMES[u];
-      const done = marked.has(`${u}@${onTf}`);
+      const done = marked.has(`${u}@${onTf}`), nothing = !R().isReading(u, frame);
       return `<li data-unit="${u}"><div class="sim-tool"><b>${esc(name)}</b><p>${esc(w)}</p>`
-        + (done ? '<p class="k sim-tool-done">Marked.</p>'
+        + (nothing ? '<p class="k">Nothing to mark here yet.</p>' : done ? '<p class="k sim-tool-done">Marked.</p>'
           : `<div class="sim-actions"><button type="button" class="btn" data-mark="right" aria-label="${esc(name)}: right">Right</button><button type="button" class="btn" data-mark="wrong" aria-label="${esc(name)}: wrong" aria-expanded="false" aria-controls="simWhyBox-${u}">Wrong</button></div>`
           + `<form class="sim-tool-why" id="simWhyBox-${u}" data-unit="${u}" hidden novalidate><label class="sim-label" for="simWhy-${u}">What you read</label><input type="text" id="simWhy-${u}" maxlength="280" autocomplete="off" required><button type="submit" class="btn primary" aria-label="${esc(name)}: save what you read">Save</button></form>`)
         + "</div></li>";
@@ -130,6 +135,28 @@
     }
     if (moment === round.moment) round.marked = [...new Set([...(round.marked || []), `${unit}@${onTf}`])];
     if (li) { li.querySelectorAll(".sim-actions, .sim-tool-why").forEach((x) => x.remove()); li.insertAdjacentHTML("beforeend", '<p class="k sim-tool-done" tabindex="-1">Marked.</p>'); li.querySelector(".sim-tool-done").focus(); }
+  }
+
+  // what is on his screen on 1H or lower becomes seen (docs/simulator.md, Seen): the stretch the chart shows is sent a second
+  // after he stops scrolling, never past the moment (a review, 2026-11-21: only the dealt date was seen)
+  const VIEW_TFS = new Set(["1m", "5m", "15m", "1h"]);
+  let viewTimer = 0, lastView = "";
+  function watchViews() {
+    if (!chart || !chart.chart) return;
+    chart.chart.timeScale().subscribeVisibleTimeRangeChange((range) => {
+      clearTimeout(viewTimer);
+      const onTf = tf; // the timeframe this stretch belongs to, kept now: a switch in the second after never relabels it
+      if (!range || !VIEW_TFS.has(onTf)) return;
+      viewTimer = setTimeout(() => {
+        if (onTf !== tf) return; // another timeframe since: its own stretch comes with its own change
+        if (!chart || !round) return;
+        const to = Math.min(Math.round(range.to * 1000), round.moment), from = Math.max(Math.round(range.from * 1000), to - 59 * 86400000);
+        const key = `${round.id}|${onTf}|${from}|${to}`;
+        if (from > to || key === lastView) return;
+        lastView = key;
+        API().view(game.id, round.id, { tf: onTf, from, to }, API().newKey());
+      }, 1000);
+    });
   }
 
   // read the round again from the server: after a move that failed, the page may hold an old moment
@@ -171,6 +198,7 @@
     if (t.getAttribute("aria-disabled") === "true") return;
     if (t.dataset.tf) {
       tf = t.dataset.tf;
+      try { sessionStorage.setItem(`nexusRoundTf:${round.id}`, tf); } catch (err) { /* storage blocked: kept for this page */ }
       for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
       if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
       paintTools();
@@ -184,7 +212,7 @@
       if (t.dataset.mark === "wrong") { const why = li.querySelector(".sim-tool-why"), open = why.hidden; why.hidden = !open; t.setAttribute("aria-expanded", String(open)); if (open) why.querySelector("input").focus(); return; }
     }
     // the candle on screen closes: the moment goes to its end (from mid candle after a checkpoint, never a whole candle more)
-    if (t.id === "simRoundStep") { const ms = TF_MS[tf]; return move(Math.floor(round.moment / ms) * ms + ms); }
+    if (t.id === "simRoundStep") { const ms = TF_MS[tf]; return move(Math.min(Math.floor(round.moment / ms) * ms + ms, nextStop().at)); } // never past the next checkpoint (a review, 2026-11-21)
     if (t.id === "simRoundNext") return move(nextStop().at);
     if (t.id === "simRoundRetry") { const b = $("simRoundNote"); if (b && b._retry) b._retry(); return; }
     if (t.id === "simRoundAnother") return another();
@@ -213,6 +241,8 @@
       if (!shown || my !== token) return; // left, or another day opened meanwhile
       if (!g.ok || !r.ok) { if (body) body.innerHTML = emptyState(g.status === 404 || r.status === 404 ? NOT_FOUND : OFFLINE); return; }
       game = g.data; round = r.data;
+      // the timeframe he was reading on comes back after a reload (his marks are kept per timeframe)
+      try { const kept = sessionStorage.getItem(`nexusRoundTf:${round.id}`); if (kept && game.config.chart.timeframes.includes(kept)) tf = kept; } catch (err) { /* storage blocked */ }
       paint();
     },
     hide() { shown = false; token++; if (chart) { chart.destroy(); chart = null; } },

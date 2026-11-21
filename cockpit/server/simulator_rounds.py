@@ -29,22 +29,70 @@ def day_bounds(date):
 
 # level 1's units: one tool each, as the entry read (engine/entry-state.js) states it (docs/simulator-level1-plan.md step 4)
 UNITS = ("structure", "choch_bos", "ema", "fvg", "liquidity", "volume")
-EXAM_READS = 20  # a unit is judged on its last 20 readings on blind days
+EXAM_READS = 20  # the marks of a unit's last EXAM_DAYS days must be at least this many
 
 
 EXAM_DAYS = 5  # from at least five dealt days: the tools are learned on unseen days, never on one or two
 
 
+def exam_window(marks):
+    """Every mark ([verdict, round, tf]) of the unit's last EXAM_DAYS dealt days: what the exam judges. A day counts as a
+    whole, however many marks he made on it (the full browser run, 2026-11-21: the last 20 marks of a unit read on every
+    timeframe came from one or two days and could never pass)."""
+    days = []
+    for m in reversed(marks):  # the last EXAM_DAYS days, by their newest mark
+        if m[1] not in days:
+            days.append(m[1])
+            if len(days) == EXAM_DAYS:
+                break
+    keep = set(days)
+    # read once a request for /units: the fold keeps its own tally, constant time a mark (a review, 2026-11-21: C1)
+    return [m for m in marks if m[1] in keep]
+
+
+def tally(days, mark):
+    """A unit's marks counted by day, the newest last: [[round, marks, right], ...], the last 10 days kept. Returns the list.
+    The exam reads its last EXAM_DAYS lines: the same answer as exam_window, without walking the marks (a review, C1)."""
+    hit = next((x for x in reversed(days) if x[0] == mark[1]), None)
+    if hit is None:
+        hit = [mark[1], 0, 0]
+        days.append(hit)
+        del days[:-10]
+    elif (
+        hit is not days[-1]
+    ):  # a mark on an older day (two rounds played at once through the API): it moves to the end
+        days.remove(hit)
+        days.append(hit)
+    hit[1] += 1
+    hit[2] += 1 if mark[0] == "right" else 0
+    return days
+
+
+def day_tally_holds(days, facts_pct):
+    """The exam on a tally: the last EXAM_DAYS days, EXAM_READS marks at least, facts_pct percent right."""
+    last = days[-EXAM_DAYS:]
+    n, right = sum(x[1] for x in last), sum(x[2] for x in last)
+    return len(last) >= EXAM_DAYS and n >= EXAM_READS and right * 100 >= facts_pct * n
+
+
 def unit_passes(marks, facts_pct):
-    """True when the last EXAM_READS marks ([verdict, round]) hold at least facts_pct percent right and come from at least
-    EXAM_DAYS rounds (a fresh review, 2026-11-21: twenty marks could come from one checkpoint's timeframes)."""
-    last = marks[-EXAM_READS:]
+    """True when the marks of the unit's last EXAM_DAYS days are at least EXAM_READS, from EXAM_DAYS days, and hold at least
+    facts_pct percent right."""
+    w = exam_window(marks)
     return (
-        len(last) >= EXAM_READS
-        and len({m[1] for m in last}) >= EXAM_DAYS
-        and sum(1 for m in last if m[0] == "right") * 100 >= facts_pct * len(last)
+        len(w) >= EXAM_READS
+        and len({m[1] for m in w}) >= EXAM_DAYS
+        and sum(1 for m in w if m[0] == "right") * 100 >= facts_pct * len(w)
     )
 
+
+VIEW_TFS = (
+    "1m",
+    "5m",
+    "15m",
+    "1h",
+)  # what he sees on these is seen (docs/simulator.md, Seen)
+VIEW_MAX_MS = 60 * 86400000  # no screen holds more than this of 1H candles
 
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
