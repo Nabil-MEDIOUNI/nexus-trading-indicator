@@ -17,7 +17,9 @@ import simulator_games as G
 import simulator_rounds as S
 
 
-class Rounds(T.GamesBase):
+class RoundsBase(T.GamesBase):
+    """The helpers: a small history, its index, a locked game, a deal. No test of its own."""
+
     def setUp(self):
         super().setUp()
         self.h = History()
@@ -92,6 +94,8 @@ class Rounds(T.GamesBase):
     def deal(self, gid, key, kind="blind"):
         return self.req("POST", f"/api/v1/games/{gid}/rounds", {"kind": kind}, key=key)
 
+
+class Rounds(RoundsBase):
     def test_a_round_is_a_readable_unseen_weekday_of_a_learning_market_before_the_sealed_months(
         self,
     ):

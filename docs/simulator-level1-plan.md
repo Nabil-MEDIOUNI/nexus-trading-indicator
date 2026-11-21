@@ -35,16 +35,22 @@ five steps, each tested at its edges, reviewed by a fresh reader and committed b
 
 ## Step 2. The blind chart
 
-- The round's candles come from the server only up to the round's moment: a request past it is refused, so the page can never
-  show what comes next (the project's no lookahead rule, kept on the server, not trusted to the page).
-- What the game hides stays hidden on the wire: with `coin_hidden` the market is a round's own name, with `date_hidden` the
-  times carry no date (07:00 on day 0), with `prices_as_percent` every price is percent from the day's 07:00 open. The history
-  before the day is visible on every timeframe the game allows.
-- The moment moves forward only: `round.moved` events, a step or a run to the next checkpoint. Every timeframe the trader
-  opens at 1H or lower marks the dates on screen seen.
-- **Tests:** no candle after the moment on any timeframe or any route, nothing on the wire names the coin or the date when
-  hidden, the indicators drawn on a blind chart equal those on the same candles in the Chart (the engine is the same), a
-  reload resumes at the same moment.
+- The round's candles come from the server only up to the round's moment: a closed candle only when it closed at or before
+  the moment, the candle the moment is inside built from the 1 minute candles before it. A request past the moment gets
+  nothing past it, so the page can never show what comes next (the project's no lookahead rule, kept on the server, not
+  trusted to the page).
+- **The market is never named** in a round's answers: its candles come from the round's own address.
+- **Prices as percent:** every price is scaled so the day's 07:00 open is 100. A scale, never a shift, so every feature that
+  reads a ratio (the FVG's 0.1 percent gap, a stop in percent, the EMA's place) reads the same. The page shows the price
+  less 100 as percent from the open.
+- **The date stays true on the wire, and is never shown** (decided 2026-11-21). Moving the times to a made up date breaks
+  what level 1 checks: the monthly and weekly levels follow the calendar, and the sessions follow the European and the US
+  clock changes, which fall on other days in another year. The tools must read on the true times. What hides the date is
+  the page: no axis, title, tip or label names a day, a month or a year. Only the trader opening the browser's own tools
+  could find it, and he plays to learn, not to beat himself.
+- The moment moves forward only: `round.moved` events, a step or a run to the next checkpoint, never past 23:59 Berlin.
+- **Tests:** no candle after the moment on any timeframe, the forming candle equals the minutes before the moment, the
+  coin's name is in no answer, the scale keeps every ratio, the moment never goes back, a reload resumes at the same moment.
 
 ## Step 3. The round's screen
 

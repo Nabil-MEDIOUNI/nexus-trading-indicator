@@ -12,6 +12,19 @@ import time
 import data_home
 import readable_days
 
+H = 3600000
+M = 60000
+
+
+def day_bounds(date):
+    """A dealt day's first moment (07:00 Berlin) and last (23:59 Berlin). 07:00 takes the offset in force at that hour: the
+    clocks change at 01:00 UTC, so on the change days the night is 23 or 25 hours long (a fresh review, 2026-11-21)."""
+    y, m, d = (int(x) for x in date.split("-"))
+    seven = calendar.timegm((y, m, d, 7, 0, 0)) * 1000
+    start = seven - readable_days.reviews_clock.berlin_offset_hours(seven) * H
+    return start, readable_days.midnight(readable_days.next_date(date)) - M
+
+
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
 
@@ -77,6 +90,10 @@ def view(g, rid, r):
         "kind": r["kind"],
         "status": r.get("status", "open"),
         "dealt_at": r["at"],
+        "moment": r[
+            "moment"
+        ],  # true times: the page never shows their date (the plan, step 2)
+        "end": r["end"],
     }
     if not blind["coin_hidden"]:
         out["coin"] = r["coin"]
