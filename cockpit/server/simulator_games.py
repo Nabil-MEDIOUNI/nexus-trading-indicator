@@ -341,6 +341,7 @@ def _fold_one(gid, g, e, seen=None):
             "locked_at": None,
             "archived_at": None,
             "graduated_at": None,
+            "weak": 0,  # the units of the level that come back (level 1, step 5)
             "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
             "seen": {},  # the Berlin dates seen, on every market at once
             "version": e["n"],
@@ -398,13 +399,13 @@ def _fold_one(gid, g, e, seen=None):
         r = (g.get("rounds") or {}).get(d.get("round"))
         if not r or r["kind"] != "blind" or d.get("unit") not in S.UNITS:
             return g  # a mark on no round, or of a unit this code does not know, is passed over
-        if any(
-            x["unit"] == d["unit"]
-            and x["tf"] == str(d.get("tf", ""))
-            and x["at"] == r["moment"]
-            for x in r.get("reads") or []
-        ):
+        here = f"{d['unit']}@{d.get('tf', '')}@{r['moment']}"
+        done = r.setdefault(
+            "marked_at", {}
+        )  # unit@tf@moment of every mark: a second one found at once, not by a scan
+        if here in done:
             return g  # one mark a unit, timeframe and moment: a second one (a hand edit) is passed over
+        done[here] = 1
         r.setdefault("reads", []).append(
             {
                 "unit": d["unit"],
@@ -418,14 +419,42 @@ def _fold_one(gid, g, e, seen=None):
             }
         )
         marks = g.setdefault("marks", {}).setdefault(d["unit"], [])
-        marks.append([r["reads"][-1]["verdict"], d["round"]])
-        passed = g.setdefault("passed", {})
-        if not passed.get(d["unit"]) and S.unit_passes(
-            marks, g["config"]["mastery"]["facts_pct"]
+        marks.append([r["reads"][-1]["verdict"], d["round"], r["reads"][-1]["tf"]])
+        passed, pct = g.setdefault("passed", {}), g["config"]["mastery"]["facts_pct"]
+        # only the unit just marked can change: the others keep what they held (a review, 2026-11-21, C1: all six every mark
+        # made a write grow with the square of the marks)
+        holds = g.setdefault("holds", {})
+        holds[d["unit"]] = S.day_tally_holds(
+            S.tally(g.setdefault("tally", {}).setdefault(d["unit"], []), marks[-1]), pct
+        )
+        holds = {u: holds.get(u, False) for u in S.UNITS}
+        if not passed.get(d["unit"]) and holds[d["unit"]]:
+            passed[d["unit"]] = e[
+                "berlin"
+            ]  # a unit passes once: when its marks miss later, it comes back (weak)
+        g["weak"] = sum(1 for u in S.UNITS if passed.get(u) and not holds[u])
+        if g["level"] == 1 and all(holds.values()):
+            g["level"] = (
+                2  # every unit holds at once: level 2 opens, once, from the events, and never closes (a review, 2026-11-21)
+            )
+    elif t == "round.viewed":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        frm, to = d.get("from"), d.get("to")
+        if (
+            not r
+            or not _is_int(frm)
+            or not _is_int(to)
+            or not frm <= to <= r["moment"]
+            or to - frm > S.VIEW_MAX_MS
         ):
-            passed[d["unit"]] = e["berlin"]  # a unit passes once and stays passed
-        if g["level"] == 1 and all(passed.get(u) for u in S.UNITS):
-            g["level"] = 2  # level 1 mastered: level 2 opens, once, from the events
+            return g  # a view of no round, past its moment or wider than any screen is passed over
+        seen, day = g.setdefault("seen", {}), S.readable_days.date_of(frm)
+        last = S.readable_days.date_of(to)
+        while (
+            day <= last
+        ):  # every Berlin date the stretch touches: seen on every market (docs/simulator.md, Seen)
+            seen[day] = 1
+            day = S.readable_days.next_date(day)
     elif t == "game.graduated":
         if g["status"] != "locked":
             return (
@@ -479,7 +508,9 @@ def games():
 
 def _light(g):
     return {
-        k: g[k]
+        k: g.get(
+            k
+        )  # a field a game of an older version lacks reads as None, never a failed list
         for k in (
             "id",
             "name",
@@ -490,6 +521,7 @@ def _light(g):
             "locked_at",
             "archived_at",
             "graduated_at",
+            "weak",
         )
     }
 
@@ -612,7 +644,12 @@ def _name_free(name, but=None):
 def _public(g):
     """A game as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
-    out = {k: v for k, v in g.items() if k not in ("rounds", "seen", "marks", "passed")}
+    out = {
+        k: v
+        for k, v in g.items()
+        if k not in ("rounds", "seen", "marks", "passed", "holds", "tally", "marked_at")
+    }
+    out["weak"] = g.get("weak", 0)
     out["rounds"] = len(g.get("rounds") or {})
     return out
 
@@ -740,6 +777,8 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _round_candles(g, rest[0], query)
         if rest[1] == "reads" and method == "POST":
             return _read(g, rest[0], headers, read_body)
+        if rest[1] == "views" and method == "POST":
+            return _view(g, rest[0], headers, read_body)
     if method == "GET":
         rounds = g.get("rounds") or {}
         if not rest:
@@ -1035,6 +1074,42 @@ def _read(g, rid, headers, read_body):
     return 201, {}, {"round": rid, "unit": unit, "verdict": verdict}
 
 
+def _view(g, rid, headers, read_body):
+    """A stretch of the round's chart on his screen on 1H or lower: {"tf", "from", "to"} (ms). Its dates become seen."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    tf, frm, to = body.get("tf"), body.get("from"), body.get("to")
+    r = g["rounds"][rid]
+    if tf in g["config"]["chart"]["timeframes"] and tf not in S.VIEW_TFS:
+        return (
+            204,
+            {},
+            None,
+        )  # a view on 4H or higher shows no day's detail: nothing is seen
+    if (
+        tf not in S.VIEW_TFS
+        or not _is_int(frm)
+        or not _is_int(to)
+        or not frm <= to <= r["moment"]
+        or to - frm > S.VIEW_MAX_MS
+    ):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "A view is a stretch of 1H or lower, at most 60 days, ending at or before the round's moment.",
+            [{"pointer": "/from", "detail": "a stretch at or before the moment"}],
+        )
+    gid = g["id"]
+    with LOG.hold(gid):
+        if LOG.key_used(gid, key):
+            return 204, {"Idempotent-Replayed": "true"}, None
+        _write(
+            gid, key, "round.viewed", {"round": rid, "tf": tf, "from": frm, "to": to}
+        )
+    return 204, {}, None
+
+
 def _units(gid):
     """Each unit of level 1: its last marks, how many right, passed or not (the exam, from the events)."""
     g = game(gid)
@@ -1045,8 +1120,13 @@ def _units(gid):
     marks, passed = g.get("marks") or {}, g.get("passed") or {}
     out = []
     for u in S.UNITS:
-        last = (marks.get(u) or [])[-S.EXAM_READS :]
+        last = S.exam_window(marks.get(u) or [])  # the marks of its last five days
         days = len({m[1] for m in last})
+        holds = S.unit_passes(marks.get(u) or [], g["config"]["mastery"]["facts_pct"])
+        missed = {}
+        for m in last:
+            if m[0] != "right" and len(m) > 2:
+                missed[m[2]] = missed.get(m[2], 0) + 1
         out.append(
             {
                 "unit": u,
@@ -1054,8 +1134,15 @@ def _units(gid):
                 "right": sum(1 for m in last if m[0] == "right"),
                 "days": days,
                 "days_needed": S.EXAM_DAYS,
+                "bar": g["config"]["mastery"][
+                    "facts_pct"
+                ],  # the share of right marks it passes at
                 "needed": S.EXAM_READS,
                 "passed": bool(passed.get(u)),
+                "holds": holds,
+                "weak": bool(passed.get(u))
+                and not holds,  # passed once, its last marks miss: it comes back on his path
+                "weak_tf": max(missed, key=missed.get) if missed else None,
             }
         )
     return 200, {}, {"level": g["level"], "units": out}

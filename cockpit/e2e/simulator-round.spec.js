@@ -10,7 +10,7 @@ const controlAudit = require("./control-audit");
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01" } });
 
 const TF_KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" };
-const TF_MS = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+const TF_MS = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000 }; // 1w: the daily chart's context
 const api = (page, method, path, body, headers = {}) => page.evaluate(async ([m, p, b, h]) => {
   const r = await fetch(p, { method: m, headers: { "Content-Type": "application/json", ...h }, body: b === undefined ? undefined : JSON.stringify(b) });
   return { status: r.status, body: await r.json().catch(() => null) };
@@ -73,8 +73,20 @@ test("a blind day: Continue deals it, the chart reads only the round, no date, s
   moment = day + 75 * 60000;
   await page.locator("#simRoundStep").click(); // one 15 minute candle
   await expect(page.locator("#simRoundTime")).toHaveText("08:15");
+  // what is on screen on 1H or lower is reported, never past the moment (a review, 2026-11-21: only the dealt date was seen)
+  const view = page.waitForRequest((q) => /\/rounds\/[^/]+\/views$/.test(q.url()) && q.method() === "POST");
   await page.locator('#simulatorBody .review-seg button[data-tf="1h"]').click();
   await expect.poll(() => asked.round.some((x) => x.tf === "1h")).toBe(true);
+  const stretch = (await view).postDataJSON();
+  expect(stretch.tf).toBe("1h");
+  expect(stretch.to).toBeLessThanOrEqual(moment);
+  // on the daily chart one candle more stops at the next checkpoint, never runs the day out (a review, 2026-11-21)
+  await page.locator('#simulatorBody .review-seg button[data-tf="1d"]').click();
+  const next = await page.locator("#simRoundNextName").innerText();
+  await page.locator("#simRoundStep").click();
+  await expect(page.locator("#simRoundTime")).toHaveText(next.split(", ").pop());
+  moment = day + 4 * 3600000; // After London, 11:00 Berlin, as the next stop said
+  await page.locator('#simulatorBody .review-seg button[data-tf="1h"]').click();
   expect(asked.round.every((x) => x.to <= moment + TF_MS[x.tf])).toBe(true);
   expect(asked.other).toEqual([]); // never the market's own route while a round is on screen
   expect(errors).toEqual([]);

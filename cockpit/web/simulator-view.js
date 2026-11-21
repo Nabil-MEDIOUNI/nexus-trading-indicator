@@ -67,6 +67,9 @@
     const node = state === "done" ? ic("check") : state === "locked" ? ic("lock") : `<span>${l.n}</span>`;
     let body = `<p class="sim-level-text">${esc(l.text)}</p>`;
     if (state === "done") body += '<span class="pill sim-gold">Mastered</span>';
+    // a unit of this level that comes back after the level was mastered: named here, the one place that holds it (a review)
+    const back = state === "done" && l.n === 1 ? (g.comeBack || []) : [];
+    if (back.length) body += `<ul class="sim-units" aria-label="Units of level 1 that come back">${back.map(unitChip).join("")}</ul>`;
     if (state === "current") body += current(l.n, g);
     if (state === "locked") {
       const why = draft && l.n === 1 ? "the game is set up and locked" : (LEVELS[l.n - 2] || { exit: "the game is set up and locked" }).exit;
@@ -112,12 +115,36 @@
     return `<details class="sim-archived"><summary>Archived games, ${old.length}</summary><ul>${old.map((x) => `<li><span>${esc(x.name)}</span><span class="k">Archived ${esc((x.archived_at || "").slice(0, 10))}</span></li>`).join("")}</ul></details>`;
   }
 
+  // level 1's units as the path draws them: [state, words], a passed one done, the first still open now, the others to come
+  const unitsOf = {};
+  async function readUnits(gid, list, id) {
+    unitsOf[gid] = null;
+    const r = await API().units(gid);
+    if (!r.ok) { delete unitsOf[gid]; return; } // asked again at the next draw of the home
+    if (!shown) return;
+    let first = true;
+    unitsOf[gid] = r.data.units.map((u) => {
+      const name = (root.SimulatorReads && SimulatorReads.NAMES[u.unit]) || u.unit;
+      // a unit that passed and whose marks miss comes back: named with the timeframe it misses most (a review, 2026-11-21)
+      const holds = u.holds !== false, open = !u.passed || !holds;
+      const state = !open ? "done" : first ? "now" : "next";
+      if (open) first = false;
+      const counts = `${u.readings} marks from ${u.days} of ${u.days_needed} days, ${u.right} right`;
+      const bar = u.bar >= 100 ? "every one right" : `${u.bar}% of them right`;
+      return [state, !open ? name : u.weak ? `${name} comes back: ${counts}${u.weak_tf ? `, missed most on ${u.weak_tf}` : ""}` : `${name}: ${counts}. It passes with ${u.needed} marks from ${u.days_needed} days, ${bar}`];
+    });
+    if (gameId === gid || !gameId) draw(list, id); // the path again, with the units
+  }
+
   // the screen from a list of games: the server's, or a test's (render)
   function draw(list, id) {
     const body = $("simulatorBody"); if (!body) return;
     const active = list.filter((x) => x.status !== "archived");
     if (!active.length) { body.innerHTML = head(list, null) + emptyState(EMPTY.none) + archived(list); where(null); return; } // a graduated game is active: never this
-    const g = full(active.find((x) => x.id === id) || active.find((x) => x.id === recalled()) || active[0]);
+    const found = active.find((x) => x.id === id) || active.find((x) => x.id === recalled()) || active[0];
+    const real = unitsOf[found.id]; // a playing game's level 1 units, read from the server (docs/simulator-level1-plan.md step 5)
+    const g = full(real && !found.units ? { ...found, units: Number(found.level) === 1 ? real : [], comeBack: real.filter((u) => u[0] !== "done"), days: found.rounds || 0 } : found);
+    if (!(found.id in unitsOf) && !found.units && found.status === "locked" && (Number(found.level) === 1 || found.weak > 0)) readUnits(found.id, list, id); // once a game: null while asked
     gameId = g.id;
     const draft = g.status === "draft", lvl = Math.max(1, num(g.level)), days = num(g.days); // a game is on level 1 at least
     const inCareer = !draft && (lvl > LEVELS.length || g.status === "graduated"); // a system has mastered every level
@@ -143,6 +170,7 @@
   }
 
   async function load(id) {
+    for (const k of Object.keys(unitsOf)) delete unitsOf[k]; // the home read again: each game's units read fresh
     const body = $("simulatorBody");
     if (!games && body) body.innerHTML = '<div aria-busy="true" class="sim-loading"><span class="skel-bar" style="width:30%;height:22px"></span><span class="skel-bar" style="width:60%;height:14px"></span></div>';
     const r = await API().list();
@@ -179,9 +207,9 @@
     if (t.dataset.sim === "archive") { $("simArchiveDlg").showModal(); $("simArchiveNo").focus(); return; }
     if (t.dataset.sim === "continue") { // the game's open day, or a new blind day dealt (docs/simulator-level1-plan.md step 3)
       if (busy || !gameId) return;
-      busy = true; t.disabled = true;
+      busy = true; t.setAttribute("aria-disabled", "true"); // aria-disabled: a disabled button drops the keyboard's focus
       const rid = await SimulatorRound.open(gameId);
-      busy = false; t.disabled = false;
+      busy = false; t.removeAttribute("aria-disabled");
       if (rid) go(`/simulator/${gameId}/rounds/${rid}`);
       return;
     }

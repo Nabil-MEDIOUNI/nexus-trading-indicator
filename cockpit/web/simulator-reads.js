@@ -57,5 +57,13 @@
     return "";
   }
 
-  return { UNITS, NAMES, percent, words };
+  // false when the sentence says only that there is nothing to read yet: such a sentence is never marked (a review, 2026-11-21)
+  function isReading(unit, f) {
+    if (!f) return false;
+    if (unit === "ema") return f.ema.fast != null && f.ema.slow != null;
+    if (unit === "volume") return f.volume.lastVsAverage != null;
+    return true;
+  }
+
+  return { UNITS, NAMES, percent, words, isReading };
 });

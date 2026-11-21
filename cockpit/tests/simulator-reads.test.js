@@ -54,3 +54,11 @@ test("the EMA channel says the stack of its lines and where price is, from the l
   assert.strictEqual(R.words("ema", { ema: { state: "mixed", fast: null, slow: null } }, "1h", R.percent, 100), "1h EMA channel: too few candles for its lines yet.");
 });
 
+
+test("the page and the server name the same units of level 1, in the same order", () => {
+  const fs = require("fs");
+  const py = fs.readFileSync(path.join(__dirname, "..", "server", "simulator_rounds.py"), "utf8");
+  const m = py.match(/UNITS = \(([^)]*)\)/);
+  assert.ok(m, "simulator_rounds.UNITS");
+  assert.deepStrictEqual(m[1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean), R.UNITS);
+});

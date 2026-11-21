@@ -79,12 +79,12 @@ five steps, each tested at its edges, reviewed by a fresh reader and committed b
 - **Events:** `round.read` (the round, the moment, the unit, the timeframe, the reading as shown, right or wrong, his line).
   A reading is kept as it was shown, so a later change of the code never changes what he answered.
 - **The exam:** a unit passes when, on days dealt blind, his marks say right on at least the game's `facts_pct` share
-  (100 by default) of its last 20 readings, and those 20 come from at least 5 dealt days (decided 2026-11-21: one checkpoint's
-  timeframes must not make an exam). A unit that missed can pass again once they agree, never failed for good by one old
+  (100 by default) of every mark of its last 5 dealt days, 20 marks at least (decided 2026-11-21: one checkpoint's timeframes
+  must not make an exam, and a day counts as a whole, however many marks he made on it). A unit that missed can pass again once they agree, never failed for good by one old
   mark. One mark a unit, timeframe and moment, kept at the moment it was read at.
-- **Left for the path (step 5):** a passed unit whose later marks miss comes back on his path, the unit and the timeframe
-  named. Today a unit stays passed once it passed, and /units names no timeframe. A unit that misses comes back on his path, the reason named (the unit, the
-  timeframe). Level 2 opens when every unit of level 1 has passed: once, from the events.
+- **A unit that comes back (built in step 5):** a passed unit whose exam no longer holds (the marks of its last 5 days)
+  comes back on his path, named with the timeframe it misses most. Level 2 opens when every unit of level 1 holds at once:
+  once, from the events, and it never closes.
 - **Tests:** the reading shown is the entry read's own value at the moment (never one candle later), a mark is kept with
   the reading as shown, a reload keeps the marks, the exam counts only blind days, level 2 opens once and only once.
 
@@ -92,6 +92,20 @@ five steps, each tested at its edges, reviewed by a fresh reader and committed b
 
 He plays it. What is wrong is fixed, with a test each. Then a fresh review of the whole level, and level 2 is planned the
 same way.
+
+- **Built:** the path reads the real units (each with its marks, right ones and days, a unit that comes back named), the
+  round keeps the timeframe he read on across a reload, a step never jumps past the next checkpoint, what is on his screen
+  on 1H or lower is seen (round.viewed, the design's rule, never a fixed window that would burn 40 dates a day), and the
+  deciding test `cockpit/e2e/simulator-level1.spec.js` plays the level from the first blind day to level 2 open.
+- **Left out on purpose, each with its reason (2026-11-21, after the fresh review of the whole level):**
+  - The price axis in percent from the open: the tools say percent already, the axis shows the scaled price (100 is the
+    open). Wanted, needs the chart's price formatter for a blind chart, comes with the next pass on the round screen.
+  - "I know this day": wanted by the design. It needs the measure of his edge (level 3) to mean something, so it comes
+    with level 3. Until then a recognised day still counts for the tools, which are facts he can check either way.
+  - The server checking that a mark is made at a checkpoint: the checkpoints come from the sessions' clock in the page
+    (web/killzones.js). The server keeps one mark a unit, timeframe and moment, at its own moment, and the 5 day rule.
+  - Level 2's own screen: it opens on the path, and Continue still deals a day with level 1's tools until level 2 is built,
+    which the next plan (level 2) says first.
 
 ## Edge cases every step holds
 
