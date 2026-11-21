@@ -39,6 +39,7 @@
     // a game's rounds (docs/simulator-level1-plan.md step 3): dealt, read, moved forward. Never the market or the date while
     // the game hides them
     units: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/units`),
+    reading: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/reading`),
     rounds: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/rounds`),
     round: (id, rid) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}`),
     deal: (id, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds`, { kind: "blind" }, { key }),

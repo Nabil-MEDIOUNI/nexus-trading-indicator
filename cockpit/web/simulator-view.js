@@ -92,7 +92,7 @@
       + `<div class="sim-practice"><button type="button" class="btn" data-sim="practice-day">Pick a day</button><button type="button" class="btn" data-sim="practice-trade">Pick a trade</button></div>`
       + (weak ? `<p class="k sim-weak">${weak === 1 ? "1 unit needs" : `${weak} units need`} work. ${weak === 1 ? "It comes" : "They come"} back on your path.</p>` : "")
       + `</section>`
-      + `<section class="rp-card"><div class="rp-card-h"><h3>Your five measures</h3><p class="k">Measured on days you have never seen. You graduate when all five hold.</p></div><ul class="sim-measures">${rows}</ul></section>`
+      + `<section class="rp-card"><div class="rp-card-h"><h3>Your five measures</h3><p class="k">Measured on days you had never seen, and consistency on days that came back. You graduate when all five hold.</p></div><ul class="sim-measures">${rows}</ul></section>`
       + `<section class="rp-card"><div class="rp-card-h"><h3>The system</h3><p class="k">Its three stages. A setup leaves the Simulator only after the last.</p></div><ul class="sim-stages">${stages}</ul></section>`
       + `</aside>`;
   }
@@ -136,6 +136,46 @@
     if (gameId === gid || !gameId) draw(list, id); // the path again, with the units
   }
 
+  // level 2's one unit, reading (docs/simulator-level2-plan.md step 4): [state, words], and the two measures it feeds
+  const readingOf = {};
+  const MISSING = {
+    reads: (m) => `${m.needed.reads - m.reads} more checkpoints read`,
+    days: (m) => `${m.needed.days - m.days} more days played`,
+    repeat_reads: (m) => `${m.needed.repeat_reads - m.repeat_reads} more checkpoints on days that come back`,
+    repeat_days: (m) => `${m.needed.repeat_days - m.repeat_days} more days that come back`,
+    close: (m) => `the mirror within ${m.needed.within} points of how often you match yourself`,
+    above: (m) => `the mirror ${m.needed.above} points above your most common side`,
+  };
+  function readingWords(m) {
+    const counts = `${m.reads} of ${m.needed.reads} checkpoints read, from ${m.days} of ${m.needed.days} days`;
+    const repeats = m.repeat_reads ? `On days that came back you gave the same side ${m.self}% of the time.` : "No day has come back yet.";
+    const mirror = m.reads ? `The mirror read you right ${m.mirror}% of the time. Always guessing your most common side would be right ${m.base}%.` : "";
+    if (m.repeats_possible === false) { // a review of step 4, B2: never promise a day that cannot come
+      return `Reading: ${counts}. ${mirror} This game never deals a day that comes back: its share of them is 0, or it shows the market, the date or the prices. So how often you match yourself is never measured, and level 2 cannot end in this game. A new game with days that come back, and all three hidden, can end it.`.replace(/\s+/g, " ").trim();
+    }
+    const still = m.missing.length ? ` Still missing: ${m.missing.map((p) => MISSING[p](m)).join(", ")}.` : "";
+    return `Reading: ${counts}. ${mirror} ${repeats}${still}`.replace(/\s+/g, " ").trim();
+  }
+  function readingMeasures(m) {
+    const out = {};
+    if (m.repeat_reads) out.consistency = [m.self / 100, `${m.self}% of ${m.repeat_reads} checkpoints on days that came back`];
+    const held = m.held || [], hi = held[held.length - 1], lo = held[0];
+    if (hi && lo && hi.sure !== lo.sure && hi.reads && lo.reads) {
+      const pct = (x) => Math.round((100 * x.held) / x.reads);
+      const ahead = pct(hi) > pct(lo);
+      out.calibration = [hi.held / hi.reads, `${pct(hi)}% held when you were most sure (${hi.reads}), ${pct(lo)}% when least sure (${lo.reads})${ahead ? "" : ", not yet more often"}`];
+    }
+    return out;
+  }
+  async function readReading(gid, list, id) {
+    readingOf[gid] = null;
+    const r = await API().reading(gid);
+    if (!r.ok) { delete readingOf[gid]; return; } // asked again at the next draw of the home
+    if (!shown) return;
+    readingOf[gid] = { unit: [r.data.opens ? "done" : "now", readingWords(r.data)], measures: readingMeasures(r.data) };
+    if (gameId === gid || !gameId) draw(list, id);
+  }
+
   // the screen from a list of games: the server's, or a test's (render)
   function draw(list, id) {
     const body = $("simulatorBody"); if (!body) return;
@@ -143,7 +183,11 @@
     if (!active.length) { body.innerHTML = head(list, null) + emptyState(EMPTY.none) + archived(list); where(null); return; } // a graduated game is active: never this
     const found = active.find((x) => x.id === id) || active.find((x) => x.id === recalled()) || active[0];
     const real = unitsOf[found.id]; // a playing game's level 1 units, read from the server (docs/simulator-level1-plan.md step 5)
+    const rd = readingOf[found.id]; // level 2's unit, read from the server
     const g = full(real && !found.units ? { ...found, units: Number(found.level) === 1 ? real : [], comeBack: real.filter((u) => u[0] !== "done"), days: found.rounds || 0 } : found);
+    if (rd && !found.units && Number(found.level) >= 2) Object.assign(g, { measures: { ...g.measures, ...rd.measures }, days: found.rounds || 0 }); // they stay from level 3 on
+    if (rd && !found.units && Number(found.level) === 2) g.units = [rd.unit];
+    if (!(found.id in readingOf) && !found.units && found.status === "locked" && Number(found.level) >= 2) readReading(found.id, list, id);
     if (!(found.id in unitsOf) && !found.units && found.status === "locked" && (Number(found.level) === 1 || found.weak > 0)) readUnits(found.id, list, id); // once a game: null while asked
     gameId = g.id;
     const draft = g.status === "draft", lvl = Math.max(1, num(g.level)), days = num(g.days); // a game is on level 1 at least
@@ -171,6 +215,7 @@
 
   async function load(id) {
     for (const k of Object.keys(unitsOf)) delete unitsOf[k]; // the home read again: each game's units read fresh
+    for (const k of Object.keys(readingOf)) delete readingOf[k];
     const body = $("simulatorBody");
     if (!games && body) body.innerHTML = '<div aria-busy="true" class="sim-loading"><span class="skel-bar" style="width:30%;height:22px"></span><span class="skel-bar" style="width:60%;height:14px"></span></div>';
     const r = await API().list();

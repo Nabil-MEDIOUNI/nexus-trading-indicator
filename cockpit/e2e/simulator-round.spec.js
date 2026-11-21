@@ -246,5 +246,12 @@ test("level 2: the day waits for his read at 07:00 and at London, kept as given,
   expect(r.leans.map((x) => [x.side, x.sure, x.words])).toEqual([["up", 2, "Weekly up, the daily pulled back into its gap. I lean up."], ["down", 3, ""]]);
   for (const t of await page.locator(".sim-read").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
   expect(await controlAudit(page, ".sim-read")).toEqual([]);
+  // the path: level 2's one unit, reading, with its counts against the bar and what still misses (step 4)
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  const lvl2 = page.locator('.sim-level[data-state="current"]');
+  await expect(lvl2).toContainText(/Reading: [0-2] of 100 checkpoints read, from [01] of 20 days\./);
+  await expect(lvl2).toContainText("No day has come back yet.");
+  await expect(lvl2).toContainText(/Still missing: \d+ more checkpoints read, \d+ more days played, 40 more checkpoints on days that come back, 8 more days that come back/);
+  for (const t of await lvl2.allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
   expect(errors).toEqual([]);
 });

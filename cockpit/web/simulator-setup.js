@@ -168,7 +168,7 @@
         days: () => [`Readable at ${v.readable_pct}%`, `${v.sealed_months} months sealed`, v.watched_live_from ? `Watched live from ${v.watched_live_from}` : "No date watched live", v.weekends ? "Weekends dealt" : "Weekdays only"],
         windows: () => [names(WINDOWS, v.checkpoints).join(", "), v.context.length ? "Asia as context" : "No context window"],
         chart: () => [`Timeframes: ${names(TFS, v.timeframes).join(", ")}`, `Indicators: ${names(INDICATORS, v.indicators).join(", ") || "none"}`, `Drawing: ${names(DRAWING, v.drawing).join(", ") || "none"}`],
-        blindness: () => [v.coin_hidden ? "Market hidden" : "Market shown", v.date_hidden ? "Date hidden" : "Date shown", v.prices_as_percent ? "Prices as percent" : "Prices as they were", `${v.repeat_pct}% of days come back`],
+        blindness: () => [v.coin_hidden ? "Market hidden" : "Market shown", v.date_hidden ? "Date hidden" : "Date shown", v.prices_as_percent ? "Prices as percent" : "Prices as they were", `${v.repeat_pct}% of days come back`].concat(v.repeat_pct > 0 && v.coin_hidden && v.date_hidden && v.prices_as_percent ? [] : ["No day can come back, so level 2 cannot end in this game"]),
         account: () => [`${v.size.toLocaleString("en-US")} USD`, `Passes at +${v.pass_pct}%`, `Floor at -${v.floor_pct}%`, `A day ends at -${v.day_loss_pct}%`, `${v.risk_pct}% risk a trade`],
         orders: () => ["At the moment placed", "One position at a time"],
         claude: () => [`${v.questions_before_reveal} questions before the result`, `${v.talk === "full" ? "Full" : "Short"} lesson talk`, `Proposals from level ${v.proposals_from_level}`],
