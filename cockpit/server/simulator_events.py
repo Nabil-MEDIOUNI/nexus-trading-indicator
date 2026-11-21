@@ -43,6 +43,7 @@ VERSIONS = {
     "round.moved": 1,  # a round's moment moved forward (step 2)
     "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
     "round.predicted": 1,  # the mirror's read at a stop, written before his (level 2, step 2)
+    "round.closed": 1,  # a position's result, written once the day has passed its exit (level 3, step 2)
     "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target (level 3, step 1)
     "round.skipped": 1,  # a skip at a stop, in his words (level 3, step 1)
     "round.leaned": 1,  # his read at 07:00 or a checkpoint: the side, how sure, his words (level 2, step 1)

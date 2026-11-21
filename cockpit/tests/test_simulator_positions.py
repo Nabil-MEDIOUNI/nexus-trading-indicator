@@ -398,5 +398,272 @@ class Skips(Level3Base):
         )  # he is in a trade: nothing to skip
 
 
+H = 3600000
+M = 60000
+
+
+def path(fn, holes=(), opens=None):
+    """Minutes from a price path: each minute opens at fn(t) and closes at fn(t + 1 minute), its high and low a little
+    beyond. `opens` sets a minute's own open (a jump), `holes` the stretches the store has no candle for."""
+    import market_candles
+
+    def rows(coin, frm, to):
+        out = market_candles.Minutes()
+        out.holes = [list(h) for h in holes]
+        first = frm - frm % M
+        for t in range(first, to - M + 1, M):
+            if any(a <= t <= b for a, b in holes):
+                continue
+            o = (opens or {}).get(t, fn(t))
+            c = fn(t + M)
+            out.append([t, o, max(o, c) + 0.0001, min(o, c) - 0.0001, c, 1.0])
+        return out
+
+    return rows
+
+
+class Playing(Level3Base):
+    """Step 2: a position played by position_result.play_strict, its result written only once the day has passed it."""
+
+    def begin(self, g):
+        self.gid = g["id"]
+        return self.deal_one(g)
+
+    def open_long(self, g, r, **body):
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        st, _, got = self.place(g, r, "p1", **body)
+        self.assertEqual(st, 201, got)
+        return r
+
+    def walk(self, g, r, to, tag):
+        """Move the day to `to`, giving his read at every stop on the way."""
+        for i, s in enumerate(self.stops(r)):
+            if r["moment"] < s <= to:
+                self.assertEqual(self.move(g, r, s, f"{tag}-m{i}")[0], 200)
+                r = {**r, "moment": s}
+                self.assertEqual(self.lean(g, r, f"{tag}-l{i}", words="")[0], 201)
+        if r["moment"] < to:
+            st, _, body = self.move(g, r, to, f"{tag}-to")
+            self.assertEqual(st, 200, body)
+            r = {**r, "moment": to}
+        return r
+
+    def result(self, g, r):
+        return self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2][
+            "positions"
+        ][0].get("result")
+
+    def test_the_result_comes_only_once_the_day_passes_the_exit_and_equals_the_player(
+        self,
+    ):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        rise = lambda t: 1.0 + (t - start) / H * 0.01  # noqa: E731 - 1 percent of the open an hour
+        self.B.minutes = path(rise)
+        self.open_long(
+            g, r
+        )  # long at 1.0, stop 0.99, target 1.02: the target about 09:00
+        r = self.walk(g, r, start + 1 * H + 50 * M, "a")  # 08:50
+        self.assertIsNone(self.result(g, r))
+        self.assertFalse(
+            any(e["type"] == "round.closed" for e in G.LOG.read(g["id"])["events"])
+        )
+        r = self.walk(g, r, start + 3 * H, "b")  # 10:00: past the exit
+        got = self.result(g, r)
+        import position_result as PR
+
+        pos = G.game(g["id"])["rounds"][r["id"]]["positions"][0]
+        want = PR.play_strict(
+            path(rise)("BTC", pos["at"], start + 3 * H),
+            1,
+            pos["at"],
+            pos["entry"],
+            pos["stop"],
+            pos["target"],
+            True,
+            [],
+            pos["tick"],
+            None,
+        )
+        self.assertEqual((got["exit"], got["R"]), (want["exit"], want["R"]))
+        self.assertEqual(got["exit"], "target")
+        self.assertEqual(
+            self.place(g, r, "p2", side="short", stop=104, target=101)[0], 201
+        )  # closed: the next one may come
+
+    def test_a_minute_that_touches_both_counts_the_stop(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        wild = start + 30 * M
+        flat = path(lambda t: 1.0)
+
+        def rows(coin, frm, to):
+            out = flat(coin, frm, to)
+            for row in out:
+                if (
+                    row[0] == wild
+                ):  # one minute from 0.95 to 1.05: both the stop and the target
+                    row[2], row[3] = 1.05, 0.95
+            return out
+
+        self.B.minutes = rows
+        self.open_long(g, r)
+        r = self.walk(g, r, start + 50 * M, "a")
+        self.assertEqual(
+            (self.result(g, r)["exit"], self.result(g, r)["R"]), ("stop", -1.0)
+        )
+
+    def test_a_fill_beyond_the_stop_is_no_trade_with_its_reason(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        self.B.minutes = path(
+            lambda t: 1.0 if t <= start else 0.98, opens={start: 0.98}
+        )  # it opens under the stop
+        self.open_long(g, r)
+        r = self.walk(g, r, start + 10 * M, "a")
+        got = self.result(g, r)
+        self.assertEqual(
+            (got["exit"], got["R"], got["why"]),
+            ("no trade", None, "fill beyond the stop"),
+        )
+
+    def test_a_position_open_at_2359_plays_on_and_the_next_day_is_seen(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        night = start + 21 * H  # 04:00 the next morning
+        self.B.minutes = path(lambda t: 1.0 if t < night else 1.03)
+        self.open_long(g, r)
+        r = self.walk(g, r, r["end"], "a")
+        got = self.result(g, r)
+        self.assertEqual((got["exit"], got["R"]), ("target", 2.0))
+        self.assertGreater(got["closed_at"], r["end"])
+        day = G.game(g["id"])["rounds"][r["id"]]["date"]
+        self.assertIn(
+            S.readable_days.next_date(day), G.game(g["id"])["seen"]
+        )  # the day it ran into
+
+    def test_a_gap_while_open_is_marked(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        rise = lambda t: 1.0 + (t - start) / H * 0.01  # noqa: E731
+        self.B.minutes = path(rise, holes=[(start + 30 * M, start + 40 * M)])
+        self.open_long(g, r)
+        r = self.walk(g, r, start + 3 * H, "a")
+        self.assertTrue(self.result(g, r)["gap"])
+
+    def test_the_fold_never_keeps_a_result_before_the_day_reaches_it(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]  # the day the dealer drew: every path starts from it
+        self.B.minutes = path(lambda t: 1.0)
+        self.open_long(g, r)
+        G._write(
+            g["id"],
+            "early",
+            "round.closed",
+            {
+                "round": r["id"],
+                "at": r["moment"],
+                "exit": "target",
+                "R": 2.0,
+                "closed_at": start + 2 * H,
+                "mins": 120,
+                "gap": False,
+            },
+        )
+        self.assertIsNone(self.result(g, r))  # the day is still at 07:00
+
+    def test_a_minute_still_forming_at_the_moment_never_closes_the_position(self):
+        """The store answers [frm, to] with the minute that starts at the moment in it: a target touched in that minute is
+        a price after the moment. The day must reach the minute's end first."""
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]
+        now = start + 40 * M
+        flat = path(lambda t: 1.0)
+
+        def rows(coin, frm, to):
+            out = flat(coin, frm, to)
+            if (
+                frm <= now <= to
+            ):  # the minute that starts at the moment, as the store gives it, touching the target
+                out[:] = [x for x in out if x[0] != now] + [
+                    [now, 1.0, 1.05, 1.0, 1.04, 1.0]
+                ]
+                out.sort(
+                    key=lambda x: x[0]
+                )  # in order, never twice: as the store gives it (a review, N7)
+            return out
+
+        self.B.minutes = rows
+        self.open_long(g, r)
+        r = self.walk(g, r, now, "a")
+        self.assertIsNone(self.result(g, r))
+        r = self.walk(
+            g, r, now + 5 * M, "b"
+        )  # the minute has closed: now its result comes, once
+        got = self.result(g, r)
+        self.assertEqual((got["exit"], got["closed_at"]), ("target", now))
+
+    # ---- a fresh review of step 2, 2026-11-21
+    def test_a_position_that_never_ends_is_open_and_every_day_it_ran_into_is_seen(self):
+        """B1: no stop and no target in the weeks played, and nothing was marked seen, though its range told him about each
+        of those days. It plays to the sealed months at most (N3) and never reads them."""
+        g = self.level3()
+        r = self.begin(g)
+        self.B.minutes = path(lambda t: 1.0)  # flat: never the stop, never the target
+        self.open_long(g, r, stop=50, target=150)
+        r = self.walk(g, r, r["end"], "a")
+        got = self.result(g, r)
+        self.assertEqual((got["exit"], got["R"]), ("open", None))
+        seen = G.game(g["id"])["seen"]
+        sealed = S.sealed_from(
+            S.TODAY(), G.game(g["id"])["config"]["days"]["sealed_months"]
+        )
+        day = S.readable_days.next_date(G.game(g["id"])["rounds"][r["id"]]["date"])
+        stop = min(
+            sealed,
+            (
+                datetime.date.fromisoformat(day) + datetime.timedelta(days=56)
+            ).isoformat(),
+        )
+        while day < stop:
+            self.assertIn(day, seen)
+            day = S.readable_days.next_date(day)
+        self.assertNotIn(sealed, seen)  # the sealed months are never read, never seen
+
+    def test_a_day_ended_without_its_result_is_settled_before_the_next_deal(self):
+        """B2: a crash between the move to 23:59 and the result left the position open for good, and one position at a time
+        then blocked every later day."""
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]
+        self.B.minutes = path(lambda t: 1.0 if t < start + 2 * H else 1.03)
+        self.open_long(g, r)
+        G._write(
+            g["id"], "crash", "round.moved", {"round": r["id"], "to": r["end"]}
+        )  # the move, and no result after it
+        self.assertIsNone(self.result(g, r))
+        self.assertEqual(self.deal(g["id"], "next")[0], 201)
+        self.assertEqual(self.result(g, r)["exit"], "target")
+
+    def test_a_short_is_played_as_a_short(self):
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]
+        self.B.minutes = path(
+            lambda t: 1.0 - (t - start) / H * 0.01
+        )  # falling 1 percent an hour
+        self.open_long(g, r, side="short", stop=101, target=98)
+        r = self.walk(g, r, start + 3 * H, "a")
+        got = self.result(g, r)
+        self.assertEqual((got["exit"], got["R"]), ("target", 2.0))
+
+
 if __name__ == "__main__":
     TL.unittest.main()
