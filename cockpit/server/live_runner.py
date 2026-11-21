@@ -13,6 +13,8 @@ import datetime as dt
 import candle_store
 import kraken_history
 import history_keeper
+import simulator_rounds
+import readable_days
 import backtest_store
 import live_detect
 import notify
@@ -373,6 +375,13 @@ def background_work(retry=60.0, started=None):
     if market_candles.candles().local is not None:
         history_keeper.Keeper(
             market_candles.candles().local, log=console_log.job("history")
+        ).start()
+        # Counts the readable days of every market for the Simulator's dealer (readable_days.py), then keeps them current.
+        readable_days.Counter(
+            kraken_history.default_db(),
+            simulator_rounds.INDEX(),
+            list(kraken_history.PAIRS),
+            log=console_log.job("days"),
         ).start()
     # Keeps the market map current (once it exists: npm run map builds it the first time).
     if shared.MAP.available():
