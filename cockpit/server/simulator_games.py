@@ -378,13 +378,22 @@ def _fold_one(gid, g, e, seen=None):
         if g["status"] != "locked" or d.get("kind") not in ("blind",):
             return g  # a round of a game that is not playing, or of a kind this code does not know, is passed over
         rounds, seen = g.setdefault("rounds", {}), g.setdefault("seen", {})
+        start, end = S.day_bounds(str(d["date"]))
         rounds[f"r{e['n']}"] = {
             "kind": d["kind"],
             "coin": str(d["coin"]),
             "date": str(d["date"]),
             "at": e["berlin"],
+            "moment": start,
+            "end": end,
         }
         seen[str(d["date"])] = 1
+    elif t == "round.moved":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        to = d.get("to")
+        if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
+            return g  # a move back, past the day or of no round is passed over: a moment only goes forward
+        r["moment"] = to
     elif t == "game.graduated":
         if g["status"] != "locked":
             return (
@@ -675,7 +684,7 @@ def _change(gid, headers, read_body, type_, part=None, match_required=False):
     return _answer(200, game(gid))
 
 
-def _rounds(method, gid, rest, headers, read_body):
+def _rounds(method, gid, rest, headers, read_body, query=""):
     """A game's rounds: POST deals one (a locked game, an Idempotency-Key, {"kind": "blind"}), GET lists them, GET <id> reads
     one. Every answer is blinded as the game's settings say (simulator_rounds.view)."""
     g = game(gid)
@@ -684,6 +693,19 @@ def _rounds(method, gid, rest, headers, read_body):
         raise Problem(
             404, "game-not-found", "No such game", "There is no game with this id."
         )
+    if len(rest) == 2 and rest[0] not in (g.get("rounds") or {}):
+        read_body()
+        raise Problem(
+            404,
+            "round-not-found",
+            "No such round",
+            "This game dealt no round with this id.",
+        )
+    if len(rest) == 2:
+        if rest[1] == "moves" and method == "POST":
+            return _move(g, rest[0], headers, read_body)
+        if rest[1] == "candles" and method == "GET":
+            return _round_candles(g, rest[0], query)
     if method == "GET":
         rounds = g.get("rounds") or {}
         if not rest:
@@ -765,6 +787,125 @@ def _rounds(method, gid, rest, headers, read_body):
     )
 
 
+def _move(g, rid, headers, read_body):
+    """A round's moment, moved forward: {"to": ms}, after the moment and at the latest at 23:59 Berlin of its day."""
+    key = _need_key(headers)
+    to = _body(read_body).get("to")
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        r = g["rounds"][rid]
+        used = LOG.key_used(gid, key)
+        if used:
+            if not LOG.same_request(gid, key, "round.moved", {"round": rid, "to": to}):
+                raise _key_reused()  # another kind of request, another round or another moment: never answered as this one
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                S.view(g, rid, r),
+            )  # a retry: the round as it is now
+        if g["status"] != "locked":
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "Only a playing game's days move on.",
+            )
+        if not _is_int(to) or not r["moment"] < to <= r["end"]:
+            raise Problem(
+                422,
+                "invalid",
+                "A value is not allowed",
+                "A day only moves forward, at the latest to 23:59.",
+                [{"pointer": "/to", "detail": "after the moment, at the latest 23:59"}],
+            )
+        _write(gid, key, "round.moved", {"round": rid, "to": to})
+        g = game(gid)
+    return 200, {}, S.view(g, rid, g["rounds"][rid])
+
+
+def _round_candles(g, rid, query):
+    """The round's candles of one timeframe up to its moment, blinded: never a candle after the moment, the market never
+    named, prices from 100 at the day's 07:00 open when the game says so."""
+    import urllib.parse
+
+    import simulator_blind as B
+
+    q = urllib.parse.parse_qs(query or "")
+    one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+    tf = one("tf")
+    if tf not in B.TF_MS or tf not in g["config"]["chart"]["timeframes"]:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "This game's chart has "
+            + ", ".join(g["config"]["chart"]["timeframes"])
+            + ".",
+            [{"pointer": "/tf", "detail": "a timeframe of the game"}],
+        )
+    try:
+        frm, to = int(one("from")), int(one("to"))
+    except ValueError as err:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "from and to are times in milliseconds.",
+            [{"pointer": "/from", "detail": "a time"}],
+        ) from err
+    r = g["rounds"][rid]
+    moment = r["moment"]
+    span = B.TF_MS[tf]
+    # never more than the store answers at once, nothing after the moment: an odd range is an empty answer, not an error
+    frm, to = (
+        max(frm, moment - (700 * 7 * B.DAY if tf == "1w" else 4000 * span)),
+        min(to, moment),
+    )  # 1w: 4,900 days of 1d, under the store's 5,000
+    if frm > to:
+        return (
+            200,
+            {},
+            {"round": rid, "tf": tf, "moment": moment, "candles": [], "forming": None},
+        )
+    if (
+        tf == "1w"
+    ):  # the store keeps no week: weeks from its days, the forming one from the minutes before the moment
+        days = B.fetch(r["coin"], "1d", B._week_start(frm), to)
+        today = max((c[0] for c in days if c[0] <= moment < c[0] + B.DAY), default=None)
+        ones = B.minutes(r["coin"], today, moment) if today is not None else []
+        closed, forming = B.weekly(days, ones, moment)
+        closed = [c for c in closed if c[0] >= B._week_start(frm)]
+    else:
+        rows = B.fetch(r["coin"], tf, frm, to)
+        start = max((c[0] for c in rows if c[0] <= moment < c[0] + span), default=None)
+        ones = B.minutes(r["coin"], start, moment) if start is not None else []
+        closed, forming = B.clip(rows, ones, tf, moment)
+    if g["config"]["blindness"]["prices_as_percent"]:
+        day_start = S.day_bounds(r["date"])[0]
+        base = B.day_base(B.minutes(r["coin"], day_start - B.DAY, day_start), day_start)
+        if not base:  # never the raw prices: they would name the market
+            raise Problem(
+                409,
+                "no-open-price",
+                "This day has no price at 07:00",
+                "Its history holds no candle in the day before 07:00, so its prices cannot be shown from the open. Deal another day.",
+            )
+        closed = B.scale(closed, base)
+        forming = B.scale([forming], base)[0] if forming else None
+    return (
+        200,
+        {},
+        {
+            "round": rid,
+            "tf": tf,
+            "moment": moment,
+            "candles": closed,
+            "forming": forming,
+        },
+    )
+
+
 def _seen_everywhere():
     """The dates seen in every game: the trader is one person, what he saw in one game he has seen."""
     out = set()
@@ -799,7 +940,7 @@ def _systems(method, rest):
     return _answer(200, g)
 
 
-def handle(method, path, headers, read_body):
+def handle(method, path, headers, read_body, query=""):
     """One /api/v1/ request: (status, headers, payload). A refusal is a Problem raised inside, answered here."""
     try:
         if method == "HEAD":
@@ -846,7 +987,7 @@ def handle(method, path, headers, read_body):
         if rest[1:] == ["lock"] and method == "POST":
             return _change(gid, headers, read_body, "game.locked", match_required=True)
         if rest[1:2] == ["rounds"]:
-            return _rounds(method, gid, rest[2:], headers, read_body)
+            return _rounds(method, gid, rest[2:], headers, read_body, query)
         if rest[1:] == ["archive"] and method == "POST":
             return _change(gid, headers, read_body, "game.archived")
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

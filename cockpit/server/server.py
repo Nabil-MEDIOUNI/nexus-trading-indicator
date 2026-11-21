@@ -286,7 +286,11 @@ class AppHandler(
     def _v1(self, parsed):
         try:
             status, head, payload = simulator_games.handle(
-                self.command, parsed.path, self.headers, self.read_json_body
+                self.command,
+                parsed.path,
+                self.headers,
+                self.read_json_body,
+                parsed.query,
             )
         except HttpError:
             raise  # a body too large: _error answers it as a problem
