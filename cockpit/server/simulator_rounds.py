@@ -27,6 +27,25 @@ def day_bounds(date):
     return start, readable_days.midnight(readable_days.next_date(date)) - M
 
 
+# level 1's units: one tool each, as the entry read (engine/entry-state.js) states it (docs/simulator-level1-plan.md step 4)
+UNITS = ("structure", "choch_bos", "ema", "fvg", "liquidity", "volume")
+EXAM_READS = 20  # a unit is judged on its last 20 readings on blind days
+
+
+EXAM_DAYS = 5  # from at least five dealt days: the tools are learned on unseen days, never on one or two
+
+
+def unit_passes(marks, facts_pct):
+    """True when the last EXAM_READS marks ([verdict, round]) hold at least facts_pct percent right and come from at least
+    EXAM_DAYS rounds (a fresh review, 2026-11-21: twenty marks could come from one checkpoint's timeframes)."""
+    last = marks[-EXAM_READS:]
+    return (
+        len(last) >= EXAM_READS
+        and len({m[1] for m in last}) >= EXAM_DAYS
+        and sum(1 for m in last if m[0] == "right") * 100 >= facts_pct * len(last)
+    )
+
+
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
 
@@ -107,6 +126,14 @@ def view(g, rid, r):
             "moment"
         ],  # true times: the page never shows their date (the plan, step 2)
         "end": r["end"],
+        # the units marked at this moment, by timeframe: a reload shows them done (the reading's words stay on the server)
+        "marked": sorted(
+            {
+                f"{x['unit']}@{x['tf']}"
+                for x in r.get("reads") or []
+                if x["at"] == r["moment"]
+            }
+        ),
     }
     if not blind["coin_hidden"]:
         out["coin"] = r["coin"]

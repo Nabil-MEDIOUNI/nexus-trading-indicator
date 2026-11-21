@@ -41,6 +41,7 @@ VERSIONS = {
     "game.graduated": 1,  # a locked game that passed its graduation: a system (docs/simulator-plan.md step 6)
     "round.dealt": 1,  # a day dealt to a locked game (docs/simulator-level1-plan.md step 1)
     "round.moved": 1,  # a round's moment moved forward (step 2)
+    "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

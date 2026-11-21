@@ -117,3 +117,43 @@ test("a day whose candles cannot be shown says so in words and deals another", a
   expect(rounds.length).toBe(2);
   expect(rounds[0].moment).toBe(rounds[0].end); // the first day ended at its 23:59
 });
+
+test("level 1 at a checkpoint: each tool's reading in words, a mark right, a mark wrong with his line, kept after a reload", async ({ page, app }) => {
+  test.setTimeout(240000);
+  seedReadable(app, { ALGO: ["2026-09-18"] });
+  await page.route(/\/rounds\/[^/]+\/candles/, async (r) => {
+    const u = new URL(r.request().url()), tf = u.searchParams.get("tf"), from = +u.searchParams.get("from"), to = +u.searchParams.get("to");
+    const rows = (ALGO[TF_KEY[tf]] || []).filter((c) => c.time >= from && c.time + TF_MS[tf] <= to).map((c) => [c.time, c.open / 0.0905 * 100, c.high / 0.0905 * 100, c.low / 0.0905 * 100, c.close / 0.0905 * 100, c.volume]);
+    await r.fulfill({ json: { candles: rows, forming: null } });
+  });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await expect(page.locator("#simTools")).toContainText("read at each checkpoint"); // 07:00: no checkpoint yet
+  await page.locator("#simRoundNext").click(); // London, 08:00
+  await expect(page.locator("#simToolsH")).toHaveText("The tools at 08:00, on 15m");
+  const rows = page.locator("#simTools li[data-unit]");
+  await expect(rows).toHaveCount(6);
+  for (const t of await rows.allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  await expect(rows.first()).toContainText(/15m structure is (up|down|mixed)\./);
+  await rows.nth(0).getByRole("button", { name: "Right" }).click();
+  await expect(rows.nth(0)).toContainText("Marked.");
+  await rows.nth(1).getByRole("button", { name: "Right" }).dblclick(); // a double click: one mark (a fresh review, 2026-11-21)
+  await expect(rows.nth(1)).toContainText("Marked.");
+  await rows.nth(2).getByRole("button", { name: "Wrong" }).click();
+  await expect(rows.nth(2).getByRole("button", { name: "Wrong" })).toHaveAttribute("aria-expanded", "true");
+  await rows.nth(2).getByRole("button", { name: "Save" }).click(); // an empty line is no wrong mark
+  await expect(rows.nth(2).locator("input")).toHaveAttribute("aria-invalid", "true");
+  await rows.nth(2).locator("input").fill("the channel is flat to me");
+  await rows.nth(2).getByRole("button", { name: "Save" }).click();
+  await expect(rows.nth(2)).toContainText("Marked.");
+  await page.reload();
+  await expect(page.locator("#simToolsH")).toHaveText("The tools at 08:00, on 15m");
+  await expect(page.locator("#simTools .sim-tool-done")).toHaveCount(3); // the server kept the three marks
+  const units = (await api(page, "GET", `/api/v1/games/${gid}/units`)).body.units;
+  expect(units.find((u) => u.unit === "structure").right).toBe(1);
+  expect(units.find((u) => u.unit === "choch_bos").readings).toBe(1); // the double click made one
+  expect(units.find((u) => u.unit === "ema")).toMatchObject({ readings: 1, right: 0 });
+});
+

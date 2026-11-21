@@ -59,11 +59,77 @@
       + `<button type="button" class="btn primary" id="simRoundNext"><span id="simRoundNextName"></span></button>`
       + `</div><div class="sim-round-note" id="simRoundNote" role="alert" hidden></div>`
       + `<div class="sim-round-chart" id="simRoundChart" role="img" aria-label="The day's chart, up to its moment"></div>`
-      + `<ol class="sim-round-checks" id="simRoundChecks" aria-label="The day's checkpoints"></ol></div>`;
+      + `<ol class="sim-round-checks" id="simRoundChecks" aria-label="The day's checkpoints"></ol>`
+      + `<section class="rp-card sim-tools" id="simTools" aria-labelledby="simToolsH"></section></div>`;
     paintState();
     if (chart) chart.destroy();
     chart = root.NexusChart.create($("simRoundChart"), { blind: true, onStatus });
     chart.load(market(), tf, { until: round.moment });
+    paintTools();
+  }
+
+  // ---- level 1, the tools (docs/simulator-level1-plan.md step 4): at each checkpoint, what each unit reads on the timeframe on
+  // screen, from the entry read (engine/entry-state.js) on the round's own candles, closed by the moment only. He marks it,
+  // once a unit, timeframe and moment, and the mark carries the moment it was read at (the server refuses another).
+  const R = () => root.SimulatorReads;
+  const atCheckpoint = () => checkpoints().some((c) => c.at === round.moment);
+  const priceWords = () => (game.config.blindness.prices_as_percent ? R().percent : (p) => String(Number(p.toPrecision(6))));
+  const READ_CANDLES = 1000; // the chart's own window: structure depends on where its series starts
+  let readings = {}, readAt = null; // unit -> the sentence shown, and the moment it was read at
+  const inFlight = new Set(); // the units whose mark is on its way: one click, one mark
+  const head = (moment, onTf) => `<div class="rp-card-h"><h3 id="simToolsH">The tools at ${esc(clock(moment))}, on ${esc(TF_NAME[onTf] || onTf)}</h3><p class="k">What each one reads now. Mark it right, or say what you read.</p></div>`;
+  async function paintTools() {
+    const box = $("simTools"); if (!box || !R()) return;
+    const my = token, moment = round.moment, onTf = tf;
+    readings = {}; readAt = null;
+    if (!atCheckpoint()) {
+      box.innerHTML = `<div class="rp-card-h"><h3 id="simToolsH">The tools</h3><p class="k">They are read at each checkpoint. Run to the next one to read them.</p></div>`;
+      return;
+    }
+    box.innerHTML = head(moment, onTf) + '<p class="k" aria-busy="true">Reading the chart.</p>';
+    let frame = null, price = null, failed = "";
+    try {
+      const ms = TF_MS[onTf];
+      const got = await CandleClient.get(market(), onTf, moment - READ_CANDLES * ms, moment, true, true);
+      price = got.bars.length ? got.bars[got.bars.length - 1].close : null;
+      frame = root.NexusEntryState.stateAt({ [onTf]: got.bars }, moment, price)[onTf] || null;
+    } catch (e) { failed = e.message || "The candles did not load."; }
+    if (my !== token || moment !== round.moment || onTf !== tf) return; // the day moved on, or another timeframe: not this one
+    if (failed) { // a failed read is never shown as a fact, and never marked (a fresh review, 2026-11-21)
+      box.innerHTML = head(moment, onTf) + `<p role="alert">${esc(failed)}</p><div class="sim-actions"><button type="button" class="btn" id="simToolsRetry">Read again</button></div>`;
+      return;
+    }
+    readAt = moment;
+    const at = priceWords(), marked = new Set(round.marked || []);
+    box.innerHTML = head(moment, onTf) + `<ul class="sim-tools-list">${R().UNITS.map((u) => {
+      const w = (readings[u] = R().words(u, frame, TF_NAME[onTf] || onTf, at, price));
+      const name = R().NAMES[u];
+      const done = marked.has(`${u}@${onTf}`);
+      return `<li data-unit="${u}"><div class="sim-tool"><b>${esc(name)}</b><p>${esc(w)}</p>`
+        + (done ? '<p class="k sim-tool-done">Marked.</p>'
+          : `<div class="sim-actions"><button type="button" class="btn" data-mark="right" aria-label="${esc(name)}: right">Right</button><button type="button" class="btn" data-mark="wrong" aria-label="${esc(name)}: wrong" aria-expanded="false" aria-controls="simWhyBox-${u}">Wrong</button></div>`
+          + `<form class="sim-tool-why" id="simWhyBox-${u}" data-unit="${u}" hidden novalidate><label class="sim-label" for="simWhy-${u}">What you read</label><input type="text" id="simWhy-${u}" maxlength="280" autocomplete="off" required><button type="submit" class="btn primary" aria-label="${esc(name)}: save what you read">Save</button></form>`)
+        + "</div></li>";
+    }).join("")}</ul>`;
+  }
+  async function mark(unit, verdict, note) {
+    if (inFlight.has(unit) || readAt == null || !readings[unit]) return;
+    if (verdict === "wrong" && !note) { const i = $(`simWhy-${unit}`); if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } return; }
+    const my = token, moment = readAt, onTf = tf, li = document.querySelector(`#simTools li[data-unit="${unit}"] .sim-tool`);
+    inFlight.add(unit);
+    if (li) li.querySelectorAll("button").forEach((b) => b.setAttribute("aria-disabled", "true"));
+    const r = await API().read(game.id, round.id, { unit, tf: onTf, shown: readings[unit], verdict, note: note || "", at: moment }, API().newKey());
+    inFlight.delete(unit);
+    if (my !== token) return;
+    if (!r.ok) {
+      if (root.toast) toast(r.problem.detail || r.problem.title, true);
+      const kind = API().kind(r.problem);
+      if (kind === "moment-moved" || kind === "already-marked") return reread(my); // the page held an old picture: read the round again
+      if (li) li.querySelectorAll("button").forEach((b) => b.removeAttribute("aria-disabled"));
+      return;
+    }
+    if (moment === round.moment) round.marked = [...new Set([...(round.marked || []), `${unit}@${onTf}`])];
+    if (li) { li.querySelectorAll(".sim-actions, .sim-tool-why").forEach((x) => x.remove()); li.insertAdjacentHTML("beforeend", '<p class="k sim-tool-done" tabindex="-1">Marked.</p>'); li.querySelector(".sim-tool-done").focus(); }
   }
 
   // read the round again from the server: after a move that failed, the page may hold an old moment
@@ -72,6 +138,7 @@
     if (my !== token || !r.ok) return;
     round = r.data; paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
+    paintTools();
   }
 
   async function move(to) {
@@ -85,6 +152,7 @@
     round = r.data;
     paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
+    paintTools();
   }
 
   // this day ends here (its moment to 23:59) and the next is dealt: the way on from a day with no price at its open
@@ -105,13 +173,33 @@
       tf = t.dataset.tf;
       for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
       if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
+      paintTools();
       return;
+    }
+    if (t.id === "simToolsRetry") return paintTools();
+    if (t.dataset.mark) {
+      const li = t.closest("li[data-unit]"), unit = li && li.dataset.unit;
+      if (!unit) return;
+      if (t.dataset.mark === "right") return mark(unit, "right");
+      if (t.dataset.mark === "wrong") { const why = li.querySelector(".sim-tool-why"), open = why.hidden; why.hidden = !open; t.setAttribute("aria-expanded", String(open)); if (open) why.querySelector("input").focus(); return; }
     }
     // the candle on screen closes: the moment goes to its end (from mid candle after a checkpoint, never a whole candle more)
     if (t.id === "simRoundStep") { const ms = TF_MS[tf]; return move(Math.floor(round.moment / ms) * ms + ms); }
     if (t.id === "simRoundNext") return move(nextStop().at);
     if (t.id === "simRoundRetry") { const b = $("simRoundNote"); if (b && b._retry) b._retry(); return; }
     if (t.id === "simRoundAnother") return another();
+  });
+
+  // a line being typed is no longer the empty one the page flagged
+  document.addEventListener("input", (e) => {
+    if (e.target.matches && e.target.matches("#simTools .sim-tool-why input") && e.target.value.trim()) e.target.removeAttribute("aria-invalid");
+  });
+  // a wrong mark's line, saved with its button or with Enter
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest && e.target.closest("#simTools form.sim-tool-why");
+    if (!f) return;
+    e.preventDefault();
+    mark(f.dataset.unit, "wrong", f.querySelector("input").value.trim());
   });
 
   root.SimulatorRound = {
