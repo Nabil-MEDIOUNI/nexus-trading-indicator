@@ -159,22 +159,32 @@
     lastPath = location.pathname;
     const path = location.pathname.replace(/\/+$/, "") || "/simulator";
     if (!/\/setup(\/|$)|^\/simulator\/new$/.test(path) && window.SimulatorSetup) SimulatorSetup.leave(); // what a setup left waiting is sent
+    if (!/\/rounds\//.test(path) && window.SimulatorRound) SimulatorRound.hide(); // a day left: its chart is let go
     let m;
     if (path === "/simulator") return load("");
     if (path === "/simulator/new") { where(null); return SimulatorSetup.show("new"); }
     if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})\/setup(?:\/([a-z]+))?$/))) { games = null; return SimulatorSetup.show("setup", m[1], m[2] || "goal"); }
     if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})$/))) return load(m[1]);
+    if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})\/rounds\/(r[0-9]{1,9})$/))) { where(null); return SimulatorRound.show(m[1], m[2]); }
     const body = $("simulatorBody"); if (body) body.innerHTML = emptyState(EMPTY.page);
     where(null);
   }
   function go(path) { history.pushState({ nx: 1 }, "", path); lastPath = path; route(); }
 
   // what is not built yet says so, in the shared toast (read out by the app's one announcer)
-  const SOON = { continue: "Playing a day comes with level 1.", "practice-day": "Practice comes with level 1.", "practice-trade": "Practice comes with level 1." };
+  const SOON = { "practice-day": "Practice comes with level 1.", "practice-trade": "Practice comes with level 1." };
   document.addEventListener("click", async (e) => {
     const t = e.target.closest && e.target.closest("#simulatorBody [data-sim], #simArchiveNo, #simArchiveYes");
     if (!t) return;
     if (t.dataset.sim === "archive") { $("simArchiveDlg").showModal(); $("simArchiveNo").focus(); return; }
+    if (t.dataset.sim === "continue") { // the game's open day, or a new blind day dealt (docs/simulator-level1-plan.md step 3)
+      if (busy || !gameId) return;
+      busy = true; t.disabled = true;
+      const rid = await SimulatorRound.open(gameId);
+      busy = false; t.disabled = false;
+      if (rid) go(`/simulator/${gameId}/rounds/${rid}`);
+      return;
+    }
     if (t.id === "simArchiveNo") { $("simArchiveDlg").close(); return; }
     if (t.id === "simArchiveYes") {
       if (busy) return;
@@ -205,7 +215,7 @@
     // a second show for the address already on screen draws nothing again (the app's start called it twice: the setup then
     // read its game twice, the second time after another tab's change)
     show() { if (shown && lastPath === location.pathname) return; shown = true; lastPath = location.pathname; route(); },
-    hide() { shown = false; lastPath = ""; where(null); if (window.SimulatorSetup) SimulatorSetup.leave(); },
+    hide() { shown = false; lastPath = ""; where(null); if (window.SimulatorRound) SimulatorRound.hide(); if (window.SimulatorSetup) SimulatorSetup.leave(); },
     // the setup's game in the top bar
     whereFor(g) { where(g, Math.max(1, num(g.level)), g.status === "draft"); },
     // draws a list of games without asking the server: the edge cases of the drawing (tests)

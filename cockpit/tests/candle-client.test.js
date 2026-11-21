@@ -169,3 +169,17 @@ test("an answer still on its way is shared however long it waits, and its 5 s st
   assert.strictEqual(sent, 2);
   globalThisFetch.set(null);
 });
+
+test("a round's candles come from its own route and never from /api/candles (docs/simulator-level1-plan.md step 3)", async () => {
+  const now = { value: Date.UTC(2026, 10, 21, 12) };
+  const { CC } = load(now);
+  const urls = [];
+  globalThisFetch.set(async (url) => { urls.push(url); return { ok: true, json: async () => ({ candles: [[1000, 100, 101, 99, 100.5, 3]], forming: [1300, 100.5, 101, 100, 100.8, 1] }) }; });
+  try {
+    const got = await CC.get("round:g_abcdef12:r3", "5m", 0, 5000, true, true);
+    assert.deepStrictEqual(urls, ["/api/v1/games/g_abcdef12/rounds/r3/candles?tf=5m&from=0&to=5000"]);
+    assert.deepStrictEqual(got.bars.map((b) => b.time), [1000, 1300]); // the forming candle after the closed ones
+    await assert.rejects(CC.get("round:../x:r3", "5m", 0, 5000, true, true)); // a name that is no round's is never sent
+    assert.strictEqual(urls.length, 1);
+  } finally { globalThisFetch.set(null); }
+});

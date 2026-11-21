@@ -7,6 +7,8 @@ What the game hides (the market, the date) never leaves the server while the rou
 
 import calendar
 import hashlib
+import os
+import re
 import time
 
 import data_home
@@ -29,12 +31,23 @@ KINDS = ("blind",)  # practice, repeat and exam come with the levels that use th
 
 
 def INDEX():
-    """Where the readable days' index is kept (built from the history by the history keeper)."""
-    return data_home.data_home("readable-days.sqlite")
+    """Where the readable days' index is kept (built from the history by the history keeper). NEXUS_READABLE_INDEX moves it:
+    each test server keeps its own, never the machine's."""
+    return os.environ.get("NEXUS_READABLE_INDEX") or data_home.data_home(
+        "readable-days.sqlite"
+    )
 
 
 def TODAY():
-    """Today's Berlin date: the sealed months count back from it."""
+    """Today's Berlin date: the sealed months count back from it. NEXUS_TODAY sets it for a test server (as the page's ?asof)."""
+    fake = os.environ.get("NEXUS_TODAY", "")
+    # only a test server (its own data folder) may set it, and only as a date: the trader's server never freezes its sealed months
+    if (
+        fake
+        and os.environ.get("NEXUS_JOURNAL_DIR")
+        and re.fullmatch(r"\d{4}-\d{2}-\d{2}", fake)
+    ):
+        return fake
     return readable_days.date_of(int(time.time() * 1000))
 
 

@@ -40,6 +40,10 @@
     return type === 0 ? p.year : type === 1 ? p.month : type === 2 ? String(+p.day) : `${p.hour}:${p.minute}`;
   };
   const timeFormat = (sec) => { const p = parts(sec * 1000); return `${p.weekday} ${p.day} ${p.month} '${p.year.slice(2)}  ${p.hour}:${p.minute}`; };
+  // a Simulator round's chart (opts.blind): never a date, a year or a month, a new day by its weekday only, the crosshair the
+  // weekday and the time (docs/simulator-level1-plan.md step 2: the date stays true on the wire and is never shown)
+  const blindTick = (sec, type) => { const p = parts(sec * 1000); return type === 0 || type === 1 ? "" : type === 2 ? p.weekday : `${p.hour}:${p.minute}`; };
+  const blindTime = (sec) => { const p = parts(sec * 1000); return `${p.weekday} ${p.hour}:${p.minute}`; };
   const decimals = (p) => { const a = Math.abs(p); return a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; };
 
   // ---------------------------------------------------------------- the drawing plugin (a series primitive)
@@ -161,11 +165,9 @@
       layout: { background: { type: "solid", color: THEME.background }, textColor: THEME.text, fontSize: THEME.fontSize, attributionLogo: false, panes: { separatorColor: "#EBEBEB" } },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { color: THEME.crosshair, style: LWC.LineStyle.Dashed, labelBackgroundColor: "#131722" }, horzLine: { color: THEME.crosshair, style: LWC.LineStyle.Dashed, labelBackgroundColor: "#131722" } },
-      // the price scale is as wide from the first paint as the widest market's prices need (58 to 76 px, measured on every
-      // market on 10 December 2026): it never grows when the candles come in, so the chart never moves (page.spec.js)
-      rightPriceScale: { borderVisible: false, minimumWidth: 80, scaleMargins: { top: THEME.topMargin, bottom: THEME.bottomMargin } },
-      timeScale: { borderVisible: false, barSpacing: THEME.barSpacing, rightOffset: 10, timeVisible: true, secondsVisible: false, tickMarkFormatter: tickFormat },
-      localization: { timeFormatter: timeFormat },
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: THEME.topMargin, bottom: THEME.bottomMargin } },
+      timeScale: { borderVisible: false, barSpacing: THEME.barSpacing, rightOffset: 10, timeVisible: true, secondsVisible: false, tickMarkFormatter: opts.blind ? blindTick : tickFormat },
+      localization: { timeFormatter: opts.blind ? blindTime : timeFormat },
     });
     const series = chart.addSeries(LWC.CandlestickSeries, { upColor: THEME.up, downColor: THEME.down, borderUpColor: THEME.border, borderDownColor: THEME.border, wickUpColor: THEME.wick, wickDownColor: THEME.wick, priceLineVisible: true, lastValueVisible: true });
     // TradingView's built-in Volume as the trader has it (read through the MCP 2026-10-03): #26a69a up, #ef5350 down, 50 percent

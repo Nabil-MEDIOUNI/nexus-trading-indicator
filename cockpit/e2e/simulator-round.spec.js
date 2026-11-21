@@ -1,0 +1,119 @@
+// A blind day on its screen (docs/simulator-level1-plan.md step 3). A locked game's Continue deals a day and opens it: the
+// Chart's chart, blind, its candles from the round's own route only (never /api/candles), no date anywhere on the page, the
+// moment moved by one candle or to the next checkpoint, a reload back at the same moment. The round's route is answered here
+// from the saved ALGO candles, cut at the moment the page asks for: the server's own cut is held by
+// tests/test_simulator_blind.py. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-round.spec.js
+const { test, expect, ASOF, ALGO, seedReadable, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const controlAudit = require("./control-audit");
+
+// a fresh Cockpit whose "today" puts 2026-09-18, the saved ALGO day, before the sealed months
+test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01" } });
+
+const TF_KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" };
+const TF_MS = { "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000 };
+const api = (page, method, path, body, headers = {}) => page.evaluate(async ([m, p, b, h]) => {
+  const r = await fetch(p, { method: m, headers: { "Content-Type": "application/json", ...h }, body: b === undefined ? undefined : JSON.stringify(b) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+}, [method, path, body, headers]);
+
+async function game(page) {
+  const g = (await api(page, "POST", "/api/v1/games", { name: "Blind day", style: "day" }, { "Idempotency-Key": "round-game" })).body;
+  let v = g.version;
+  const put = async (part, value, key) => { const r = await api(page, "PUT", `/api/v1/games/${g.id}/config/${part}`, value, { "Idempotency-Key": key, "If-Match": `"${v}"` }); expect(r.status, `${part}: ${JSON.stringify(r.body)}`).toBe(200); v = r.body.version; return r.body; };
+  const now = await put("markets", { learning: ["ALGO"], test: ["AAVE"] }, "rg-markets");
+  await put("chart", { ...now.config.chart, timeframes: ["5m", "15m", "1h", "4h", "1d"] }, "rg-chart");
+  const lk = await api(page, "POST", `/api/v1/games/${g.id}/lock`, {}, { "Idempotency-Key": "rg-lock", "If-Match": `"${v}"` });
+  expect(lk.status).toBe(200);
+  return g.id;
+}
+
+test("a blind day: Continue deals it, the chart reads only the round, no date, steps forward, a reload keeps the moment", async ({ page, app }) => {
+  test.setTimeout(240000);
+  seedReadable(app, { ALGO: ["2026-09-18"] });
+  const asked = { round: [], other: [] }, errors = [];
+  const day = 1789707600000; // 2026-09-18 07:00 Berlin (05:00 UTC)
+  let moment = day; // the round's moment, as the server keeps it: the answers below are cut there, as the server cuts them
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(/\/api\/v1\/games\/[^/]+\/rounds\/[^/]+\/candles/, async (r) => {
+    const u = new URL(r.request().url()), tf = u.searchParams.get("tf"), from = +u.searchParams.get("from"), to = +u.searchParams.get("to");
+    asked.round.push({ tf, to });
+    const rows = (ALGO[TF_KEY[tf]] || []).filter((c) => c.time >= from && c.time <= to && c.time + TF_MS[tf] <= moment).map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume]);
+    await r.fulfill({ json: { round: "r", tf, moment: to, candles: rows, forming: null } });
+  });
+  page.on("request", (q) => { if (/\/api\/candles\?/.test(q.url()) && /\/rounds\//.test(page.url())) asked.other.push(q.url()); });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${gid}/rounds/r\\d+`));
+  await expect(page.locator("#simRoundTime")).toHaveText("07:00");
+  await expect(page.locator("#simRoundChart canvas").first()).toBeVisible();
+  await expect.poll(() => asked.round.length).toBeGreaterThan(0);
+  // the chart reaches one candle past its end for the candle the moment is inside: the server cuts that answer at the moment
+  expect(asked.round.every((x) => x.to <= moment + TF_MS[x.tf])).toBe(true);
+  // no date on the page: no year, no month, no day of the month
+  const text = await page.locator("#simulatorBody").innerText();
+  expect(text).not.toMatch(/\b20\d\d\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\b18\b/);
+  // the axis and the crosshair are drawn on a canvas, so their labels are read from the chart's own formatters: no year, no
+  // month, no day of the month on any tick or on the crosshair (a fresh review, 2026-11-21: nothing tested them)
+  const labels = await page.evaluate((t) => {
+    const o = SimulatorRound.chart.chart.options(), sec = t / 1000;
+    return [0, 1, 2, 3, 4].map((type) => o.timeScale.tickMarkFormatter(sec, type)).concat([o.localization.timeFormatter(sec)]);
+  }, day);
+  for (const l of labels) expect(l, `the label "${l}"`).not.toMatch(/20\d\d|'\d\d|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|(^|\s)18(\s|$)/);
+  expect(labels[5]).toBe("Fri 07:00"); // the crosshair: the weekday and the time
+  // the next checkpoint: London, 08:00 Berlin
+  await expect(page.locator("#simRoundNext")).toContainText("London, 08:00");
+  moment = day + 60 * 60000;
+  await page.locator("#simRoundNext").click();
+  await expect(page.locator("#simRoundTime")).toHaveText("08:00");
+  await page.reload();
+  await expect(page.locator("#simRoundTime")).toHaveText("08:00"); // the moment is the server's
+  await expect(page.locator('#simRoundChecks li[aria-current="step"]')).toHaveCount(1); // the next stop, marked
+  moment = day + 75 * 60000;
+  await page.locator("#simRoundStep").click(); // one 15 minute candle
+  await expect(page.locator("#simRoundTime")).toHaveText("08:15");
+  await page.locator('#simulatorBody .review-seg button[data-tf="1h"]').click();
+  await expect.poll(() => asked.round.some((x) => x.tf === "1h")).toBe(true);
+  expect(asked.round.every((x) => x.to <= moment + TF_MS[x.tf])).toBe(true);
+  expect(asked.other).toEqual([]); // never the market's own route while a round is on screen
+  expect(errors).toEqual([]);
+});
+
+test("the day's screen on a phone and on the desk: nothing scrolls sideways, axe finds nothing, every control answers", async ({ page, app }) => {
+  test.setTimeout(300000);
+  seedReadable(app, { ALGO: ["2026-09-18"] });
+  await page.route(/\/rounds\/[^/]+\/candles/, (r) => r.fulfill({ json: { candles: [], forming: null } }));
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  const d = await api(page, "POST", `/api/v1/games/${gid}/rounds`, { kind: "blind" }, { "Idempotency-Key": "deal" });
+  expect(d.status).toBe(201);
+  for (const [w, h] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`/simulator/${gid}/rounds/${d.body.id}?asof=${ASOF}`);
+    await expect(page.locator("#simRoundChart")).toBeVisible();
+    expect(await hasHorizontalOverflow(page), `${w}px`).toBe(false);
+    await expectNoViolations(page, `the day at ${w}px`);
+  }
+  expect(await controlAudit(page, ".sim-round-bar")).toEqual([]);
+});
+
+test("a day whose candles cannot be shown says so in words and deals another", async ({ page, app }) => {
+  test.setTimeout(240000);
+  seedReadable(app, { ALGO: ["2026-09-17", "2026-09-18"] });
+  await page.route(/\/rounds\/[^/]+\/candles/, (r) => r.fulfill({ status: 409, json: { type: "/api/v1/problems/no-open-price", title: "This day has no price at 07:00", status: 409, detail: "Its history holds no candle in the day before 07:00, so its prices cannot be shown from the open. Deal another day." } }));
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await expect(page).toHaveURL(/\/rounds\/r\d+/);
+  const first = page.url();
+  await expect(page.locator("#simRoundNote")).toBeVisible();
+  await expect(page.locator("#simRoundNote")).toContainText("no candle in the day before 07:00");
+  await page.locator("#simRoundAnother").click();
+  await expect.poll(() => page.url()).not.toBe(first); // this day ended, the next one dealt
+  await expect(page).toHaveURL(/\/rounds\/r\d+/);
+  const rounds = (await api(page, "GET", `/api/v1/games/${gid}/rounds`)).body.rounds;
+  expect(rounds.length).toBe(2);
+  expect(rounds[0].moment).toBe(rounds[0].end); // the first day ended at its 23:59
+});
