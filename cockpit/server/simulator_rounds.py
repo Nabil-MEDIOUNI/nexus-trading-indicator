@@ -481,6 +481,8 @@ def view(g, rid, r):
                 "target_r": round(
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
+                # its result once the day has passed its exit, never before (level 3 step 2)
+                "result": dict(p["closed"]) if p.get("closed") else None,
             }
             for p in r.get("positions") or []
         ],

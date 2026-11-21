@@ -532,6 +532,41 @@ def _fold_one(gid, g, e, seen=None):
         r.setdefault("skips", []).append(
             {"at": d["at"], "words": words.strip(), "given": e["berlin"]}
         )
+    elif t == "round.closed":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        pos = next(
+            (x for x in (r or {}).get("positions") or [] if x["at"] == d.get("at")),
+            None,
+        )
+        closed_at, R = d.get("closed_at"), d.get("R")
+        if (
+            not pos
+            or pos.get("closed")
+            or d.get("exit") not in ("stop", "target", "no trade", "open")
+            or not _is_int(closed_at)
+            or closed_at < pos["at"]
+            or not (
+                closed_at + S.M <= r["moment"] or r["moment"] >= r["end"]
+            )  # never before the day reaches it
+            or (d["exit"] in ("stop", "target") and not S._num(R))
+        ):
+            return g  # a result the day has not reached, a second one, or of no position: passed over
+        pos["closed"] = {
+            "exit": d["exit"],
+            "R": R if d["exit"] in ("stop", "target") else None,
+            "closed_at": closed_at,
+            "mins": d.get("mins"),
+            "gap": bool(d.get("gap")),
+            "why": d.get("why"),
+        }
+        # a position that ran past the day's end ran into the days after it: they are seen (docs/simulator.md, Seen)
+        ran_to = d.get("ran_to") if _is_int(d.get("ran_to")) else closed_at
+        if max(closed_at, ran_to) > r["end"]:
+            day = S.readable_days.next_date(r["date"])
+            last = S.readable_days.date_of(max(closed_at, ran_to))
+            while day <= last:
+                g.setdefault("seen", {})[day] = 1
+                day = S.readable_days.next_date(day)
     elif t == "round.predicted":
         r = (g.get("rounds") or {}).get(d.get("round"))
         p = d.get("p")
@@ -1019,7 +1054,9 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             [{"pointer": "/kind", "detail": "blind"}],
         )
     with LOG.hold(gid):
-        g = game(gid)
+        g = _settle_ended(
+            gid
+        )  # a day left with its position unplayed is played first (a review, B2)
         used = LOG.key_used(gid, key)
         if (
             used and used[0] == "round.dealt"
@@ -1106,10 +1143,13 @@ def _move(g, rid, headers, read_body):
         if used:
             if not LOG.same_request(gid, key, "round.moved", {"round": rid, "to": to}):
                 raise _key_reused()  # another kind of request, another round or another moment: never answered as this one
+            g = _settle(
+                gid, rid
+            )  # a retry after a crash: the result the first try never wrote (a review, B2)
             return (
                 200,
                 {"Idempotent-Replayed": "true"},
-                S.view(g, rid, r),
+                S.view(g, rid, g["rounds"][rid]),
             )  # a retry: the round as it is now
         if g["status"] != "locked":
             raise Problem(
@@ -1139,10 +1179,109 @@ def _move(g, rid, headers, read_body):
                     "The day waits at each checkpoint for your read before it moves on.",
                 )
         _write(gid, key, "round.moved", {"round": rid, "to": to})
+        _settle(
+            gid, rid
+        )  # a position whose exit the day has now passed gets its result, before anything else
         g = _predict(
             gid, rid
         )  # landed on a stop: the mirror's read is written before the answer leaves
     return 200, {}, S.view(g, rid, g["rounds"][rid])
+
+
+WEEK = 7 * 86400000
+
+
+def _settle_ended(gid):
+    """Inside the game's hold: every day already at 23:59 that still has an open position gets its result. A crash between
+    the move to 23:59 and its result left one open for good, and one position at a time blocked every later day (a review
+    of step 2, B2). Returns the game as it is after."""
+    g = game(gid)
+    for rid, r in list((g.get("rounds") or {}).items()):
+        if r["moment"] >= r["end"] and any(
+            not p.get("closed") for p in r.get("positions") or []
+        ):
+            g = _settle(gid, rid)
+    return g
+
+
+def _settle(gid, rid):
+    """Inside the game's hold: the day's open position played by position_result.play_strict (the one player of the
+    backtest, the forward test and Live) on the minutes from its placement to the moment, with the tick kept at its
+    placement. Its result is written only once the minute it ended in has closed by the moment: the page never learns it
+    sooner. At 23:59 an open position plays on, a week of minutes at a time, to its stop or its target (docs/simulator.md,
+    A position). A gap in the minutes is played over and marked."""
+    import position_result as PR
+    import simulator_blind as B
+
+    g = game(gid)
+    r = g["rounds"][rid]
+    pos = next((p for p in r.get("positions") or [] if not p.get("closed")), None)
+    if not pos:
+        return g
+    over = r["moment"] >= r["end"]
+    side = 1 if pos["side"] == "long" else -1
+    if not over:
+        ends = [r["moment"]]
+    else:
+        # past 23:59 a week at a time, at most 8, and never into the sealed months (a review of step 2, N3)
+        sealed = S.readable_days.midnight(
+            S.sealed_from(S.TODAY(), g["config"]["days"]["sealed_months"])
+        )
+        last = max(r["end"], min(r["end"] + 8 * WEEK, sealed - B.M))
+        ends = sorted({min(r["end"] + (w + 1) * WEEK, last) for w in range(8)})
+    res, rows, holes, read_to = None, [], [], pos["at"] - B.M
+    for upto in ends:
+        if upto <= read_to:
+            continue
+        got = B.minutes(
+            r["coin"], read_to + B.M, upto
+        )  # only the stretch not read yet (a review, N1)
+        rows.extend(x for x in got if x[0] > read_to)
+        holes += [list(h) for h in getattr(got, "holes", None) or []]
+        read_to = upto
+        res = PR.play_strict(
+            rows,
+            side,
+            pos["at"],
+            pos["entry"],
+            pos["stop"],
+            pos["target"],
+            True,
+            [],
+            pos["tick"],
+            None,
+        )
+        if res["exit"] in ("stop", "target", "no trade"):
+            break
+    if res is None:
+        return g
+    if res["exit"] in ("stop", "target"):
+        closed_at = ran_to = res["at"]
+    elif res["exit"] == "no trade":
+        closed_at = ran_to = pos["at"]  # known at the minute it would have filled in
+    else:
+        if not over:
+            return g  # still open: nothing is said
+        # no stop and no target in the weeks played: kept as open, no R. It ran to the last minute read, and every day to
+        # it is seen: its range tells him about them (a review of step 2, B1)
+        closed_at, ran_to = r["end"], read_to
+        res = {"exit": "open", "R": None, "mins": None}
+    if closed_at + B.M > r["moment"] and not over:
+        return g  # its minute has not closed by the moment: the day has not reached it
+    gap = any(a <= ran_to and b >= pos["at"] for a, b in holes)
+    data = {
+        "round": rid,
+        "at": pos["at"],
+        "exit": res["exit"],
+        "R": res.get("R"),
+        "closed_at": closed_at,
+        "ran_to": ran_to,
+        "mins": res.get("mins"),
+        "gap": gap,
+        "why": res.get("why"),
+    }
+    _write(gid, f"{SERVER_KEY}close|{rid}|{pos['at']}", "round.closed", data)
+    return game(gid)
 
 
 def _predict(gid, rid, before_read=False):
@@ -1264,7 +1403,9 @@ def _position(g, rid, headers, read_body):
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
     gid = g["id"]
     with LOG.hold(gid):
-        g = game(gid)
+        g = _settle_ended(
+            gid
+        )  # a day left with its position unplayed is played first (a review, B2)
         used = LOG.key_used(gid, key)
         if used:
             if used[0] != "round.placed" or not LOG.event_of(gid, key):

@@ -31,7 +31,9 @@ def minutes(coin, frm, to):
     """The stored 1 minute candles in [frm, to] (tests replace it here)."""
     import market_candles
 
-    return list(market_candles.minutes_of(coin, frm, to))
+    return market_candles.minutes_of(
+        coin, frm, to
+    )  # a list with .holes: a gap is known, never read as quiet
 
 
 def clip(candles, ones, tf, moment):
