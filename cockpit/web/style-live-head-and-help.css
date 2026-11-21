@@ -403,6 +403,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .help-pic .hc-col { display: block; max-width: 360px; }
     #helpPage .hc-steps li { padding-left: 40px; }
 }
+/* Help's part on screen scrolls, so the keyboard reaches it (tabindex 0): its ring as every control's, 2px of the accent */
+#helpBody:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .help-card { padding: 22px 24px; }
 .help-card + .help-card { margin-top: 0; }
 .help-card .rp-card-h { margin-bottom: 14px; }

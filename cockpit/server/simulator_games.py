@@ -332,7 +332,9 @@ def _fold_one(gid, g, e, seen=None):
             "id": gid,
             "status": "draft",
             "level": 1,
-            "config": d["config"],
+            "config": json.loads(
+                json.dumps(d["config"])
+            ),  # its own copy: the log's cache of keys keeps the event as read (a review, 2026-11-21: a later change wrote into it and a retried create was refused)
             "created_at": e["berlin"],
             "created_ms": e["at"],
             "locked_at": None,
@@ -351,7 +353,9 @@ def _fold_one(gid, g, e, seen=None):
         if k is not None and k in seen:
             ok, out = seen[k]
             if not ok:
-                raise out
+                raise out.with_traceback(
+                    None
+                )  # the same refusal, never a trace grown by every event that repeats it
             g["config"][d["part"]] = out
         else:
             try:
