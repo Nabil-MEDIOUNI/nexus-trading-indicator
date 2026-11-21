@@ -7,6 +7,7 @@ What the game hides (the market, the date) never leaves the server while the rou
 
 import calendar
 import hashlib
+import math
 import os
 import re
 import time
@@ -318,6 +319,69 @@ def reading_measures(agree, selfp):
     return out
 
 
+POSITION_SIDES = ("long", "short")  # level 3
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def position_problems(side, entry, stop, target, tick=None):
+    """What is wrong with a position, as [{"pointer", "detail"}], in the market's prices: one check for the API and the fold
+    (docs/simulator-level3-plan.md step 1). With no entry, only the side and the two values. With the entry and the market's
+    tick (read from its minutes), the whole check. Facts only, never a limit of his own: prices above zero, the stop on the
+    losing side and the target on the winning side, each at least a tick from the entry (a fresh review, B1: a stop given at
+    the entry came back off by a hair for one base in ten)."""
+    bad = []
+    if side not in POSITION_SIDES:
+        bad.append({"pointer": "/side", "detail": "long or short"})
+    if not _num(stop) or stop <= 0:
+        bad.append({"pointer": "/stop", "detail": "the stop, a price above zero"})
+    if not _num(target) or target <= 0:
+        bad.append({"pointer": "/target", "detail": "the target, a price above zero"})
+    if bad or entry is None:
+        return bad
+    if not _num(entry) or entry <= 0 or not _num(tick) or tick <= 0:
+        return [
+            {"pointer": "/entry", "detail": "no price to enter at"}
+        ]  # never from the API: a hand edit (B2)
+    least = tick * 0.98  # a tick, less the float noise position_result allows (EPS)
+    down, up = (stop, target) if side == "long" else (target, stop)
+    if not entry - down >= least:
+        bad.append(
+            {
+                "pointer": "/stop" if side == "long" else "/target",
+                "detail": f"a {side}'s {'stop' if side == 'long' else 'target'} is at least a tick under the entry",
+            }
+        )
+    if not up - entry >= least:
+        bad.append(
+            {
+                "pointer": "/target" if side == "long" else "/stop",
+                "detail": f"a {side}'s {'target' if side == 'long' else 'stop'} is at least a tick above the entry",
+            }
+        )
+    return bad
+
+
+def open_position(g):
+    """(round id, position) of the game's position still open, or None: one at a time, over every day."""
+    for rid, r in (g.get("rounds") or {}).items():
+        for p in r.get("positions") or []:
+            if not p.get("closed"):
+                return rid, p
+    return None
+
+
+def shown_price(g, p, v):
+    """A price as the page shows it: on the day's scale (its open reads 100) when the game hides prices."""
+    return (
+        round(v * 100 / p["base"], 8)
+        if g["config"]["blindness"]["prices_as_percent"]
+        else v
+    )
+
+
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
 
@@ -406,6 +470,21 @@ def view(g, rid, r):
         ),  # the level it was dealt on: a level 1 day keeps level 1's screen
         "stops": stops(g, r) if r.get("level", 1) >= 2 else [],
         "leans": [dict(x) for x in r.get("leans") or []],  # his own reads, as given
+        # his positions and his skips (level 3), on the chart's scale: the day's open price never leaves the server
+        "positions": [
+            {
+                "at": p["at"],
+                "side": p["side"],
+                "entry": shown_price(g, p, p["entry"]),
+                "stop": shown_price(g, p, p["stop"]),
+                "target": shown_price(g, p, p["target"]),
+                "target_r": round(
+                    abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
+                ),
+            }
+            for p in r.get("positions") or []
+        ],
+        "skips": [dict(x) for x in r.get("skips") or []],
         # the mirror's prediction at a stop, only once his read there is in: shown first, it would lead him (level 2 step 2)
         "predictions": [
             {k: x.get(k) for k in ("at", "side", "p", "basis", "near", "reads")}

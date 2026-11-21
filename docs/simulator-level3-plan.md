@@ -44,6 +44,15 @@ is and writes that difference down. Level 8 (the proof) plays Kraken's own rules
 - **API:** `POST .../rounds/<rid>/positions` and `POST .../rounds/<rid>/skips`, each with an Idempotency-Key. The fold
   takes exactly what the API takes (one check for both, as level 2's reads).
 
+- **Built 2026-11-21, decided on the way (a fresh review):** the risk and the target are at least a tick from the entry,
+  the tick read from the same minutes as the entry (a stop given at 100 on the chart's scale came back off by a hair for
+  one base in ten). Prices are above zero. A skip and a position are never given at the same moment: one decision a
+  moment. A retry with the same key and another stop or target is another request.
+- **For step 2:** until it is built, a position stays open on a day that has ended and blocks every later day. Step 2
+  closes a position in the move that reaches 23:59, and one already open on a day that is over. No level 3 game made
+  before step 2 is kept.
+- **For step 3:** the day's 3 percent loss ending the account and refusing new positions that day needs the accounts.
+
 ## Step 2. Playing a position with no lookahead
 
 - The server plays it with `play_strict` on the 1 minute candles from its entry. Its result enters the log

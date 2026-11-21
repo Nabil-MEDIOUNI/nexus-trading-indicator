@@ -484,6 +484,54 @@ def _fold_one(gid, g, e, seen=None):
             g.setdefault("mirror", []).append(
                 [pred["facts"], d["side"], d["round"], d["at"]]
             )
+    elif t == "round.placed":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        if (
+            g["status"] != "locked"
+            or not r
+            or r.get("level", 1) < 3
+            or d.get("at") != r["moment"]
+            or r["moment"] >= r["end"]
+            or S.open_position(g)
+            or not S._num(d.get("base"))
+            or d.get("base") <= 0
+            or not S._num(
+                d.get("entry")
+            )  # never None: the check below reads None as "the values only" (B2)
+            or d.get("entry") <= 0
+            or any(x["at"] == d.get("at") for x in r.get("skips") or [])
+            or S.position_problems(
+                d.get("side"),
+                d.get("entry"),
+                d.get("stop"),
+                d.get("target"),
+                d.get("tick"),
+            )
+        ):
+            return g  # a position the API would refuse (no level 3 day, another moment, one still open, a value): passed over
+        r.setdefault("positions", []).append(
+            {k: d[k] for k in ("at", "side", "entry", "stop", "target", "base", "tick")}
+            | {"placed": e["berlin"]}
+        )
+    elif t == "round.skipped":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        words = d.get("words")
+        if (
+            g["status"] != "locked"
+            or not r
+            or r.get("level", 1) < 3
+            or d.get("at") != r["moment"]
+            or d.get("at") not in S.stops(g, r)
+            or any(x["at"] == d.get("at") for x in r.get("skips") or [])
+            or any(x["at"] == d.get("at") for x in r.get("positions") or [])
+            or S.open_position(g)
+            or not isinstance(words, str)
+            or not 1 <= len(words.strip()) <= 1000
+        ):
+            return g  # a skip the API would refuse: passed over
+        r.setdefault("skips", []).append(
+            {"at": d["at"], "words": words.strip(), "given": e["berlin"]}
+        )
     elif t == "round.predicted":
         r = (g.get("rounds") or {}).get(d.get("round"))
         p = d.get("p")
@@ -932,6 +980,10 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _read(g, rest[0], headers, read_body)
         if rest[1] == "views" and method == "POST":
             return _view(g, rest[0], headers, read_body)
+        if rest[1] == "positions" and method == "POST":
+            return _position(g, rest[0], headers, read_body)
+        if rest[1] == "skips" and method == "POST":
+            return _skip(g, rest[0], headers, read_body)
         if rest[1] == "leans" and method == "POST":
             return _lean(g, rest[0], headers, read_body)
     if method == "GET":
@@ -1159,6 +1211,187 @@ def _no_price_at_open(r):
 
     start = S.day_bounds(r["date"])[0]
     return B.day_base(B.minutes(r["coin"], start - B.DAY, start), start) is None
+
+
+def _level3_day(g, rid, at, what):
+    """The checks a decision shares: a playing game, a day dealt on level 3, not over, at the moment the day is at."""
+    if g["status"] != "locked":
+        raise Problem(
+            409,
+            "game-not-locked",
+            "The game is not playing",
+            f"Only a playing game takes {what}.",
+        )
+    r = g["rounds"][rid]
+    if r.get("level", 1) < 3:
+        raise Problem(
+            409,
+            "not-level-3",
+            "A day of an earlier level",
+            f"This day was dealt before level 3: it takes no {what}.",
+        )
+    if r["moment"] >= r["end"]:
+        raise Problem(
+            409,
+            "day-over",
+            "The day is over",
+            f"A day that has reached 23:59 takes no more {what}.",
+        )
+    if at != r["moment"]:
+        raise Problem(
+            409,
+            "moment-moved",
+            "The day has moved on",
+            "This was decided at another moment. Decide where the day is now.",
+        )
+    return r
+
+
+def _position(g, rid, headers, read_body):
+    """A position at the price of the moment (level 3): {"side": long|short, "stop", "target", "at"}, the stop and the target
+    on the chart's scale. The entry is the server's price, never the page's. Locked once placed, one at a time."""
+    import simulator_blind as B
+
+    key = _need_key(headers)
+    body = _body(read_body)
+    side, stop, target, at = (body.get(k) for k in ("side", "stop", "target", "at"))
+    bad = S.position_problems(
+        side, None, stop, target
+    )  # without an entry: the side and the two values alone
+    if not _is_int(at):
+        bad.append({"pointer": "/at", "detail": "the moment it is placed at"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        used = LOG.key_used(gid, key)
+        if used:
+            if used[0] != "round.placed" or not LOG.event_of(gid, key):
+                raise _key_reused()
+            ev = LOG.event_of(gid, key)
+            if (
+                ev["data"].get("round"),
+                ev["data"].get("at"),
+                ev["data"].get("side"),
+                ev["data"].get("given"),
+            ) != (rid, at, side, [stop, target]):
+                raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                S.view(g, rid, g["rounds"][rid]),
+            )
+        r = _level3_day(g, rid, at, "positions")
+        if S.open_position(g):
+            raise Problem(
+                409,
+                "position-open",
+                "A position is open",
+                "One position at a time: a new one after the open one has closed.",
+            )
+        if any(x["at"] == at for x in r.get("skips") or []):
+            raise Problem(
+                409,
+                "skipped-here",
+                "Skipped here",
+                "You skipped at this moment. Move the day on to take a position.",
+            )  # one decision a moment (a review, N3)
+        import position_result as PR
+
+        start = S.day_bounds(r["date"])[0]
+        base = B.day_base(B.minutes(r["coin"], start - B.DAY, start), start)
+        ones = [
+            m for m in B.minutes(r["coin"], at - B.DAY, at) if m[0] + B.M <= at
+        ]  # ended by the moment
+        entry = B.day_base(ones, at)
+        tick = PR.tick_of_rows(
+            ones
+        )  # the market's step, from the same minutes (a review, B1)
+        if not base or not entry or not tick:
+            raise Problem(
+                409,
+                "no-price",
+                "No price now",
+                "The market has no price at this moment. Move the day on and place it then.",
+            )
+        k = base / 100 if g["config"]["blindness"]["prices_as_percent"] else 1.0
+        data = {
+            "round": rid,
+            "at": at,
+            "side": side,
+            "entry": entry,
+            "stop": stop * k,
+            "target": target * k,
+            "base": base,
+            "tick": tick,
+            "given": [
+                stop,
+                target,
+            ],  # his values on the chart's scale: a retry is compared on them
+        }
+        bad = S.position_problems(side, entry, data["stop"], data["target"], tick)
+        if bad:
+            raise Problem(
+                422, "invalid", "A value is not allowed", bad[0]["detail"], bad
+            )
+        _write(gid, key, "round.placed", data)
+        g = game(gid)
+    return 201, {}, S.view(g, rid, g["rounds"][rid])
+
+
+def _skip(g, rid, headers, read_body):
+    """A skip at a stop of a level 3 day: {"words": what was missing, "at"}. It counts as a decision."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    words, at = body.get("words"), body.get("at")
+    bad = []
+    if not isinstance(words, str) or not 1 <= len(words.strip()) <= 1000:
+        bad.append(
+            {"pointer": "/words", "detail": "what was missing, 1 to 1000 characters"}
+        )
+    if not _is_int(at):
+        bad.append({"pointer": "/at", "detail": "the moment it is decided at"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    data = {"round": rid, "at": at, "words": words.strip()}
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        same = LOG.same_request(gid, key, "round.skipped", data)
+        if same:
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                S.view(g, rid, g["rounds"][rid]),
+            )
+        if same is False:
+            raise _key_reused()
+        r = _level3_day(g, rid, at, "skips")
+        if at not in S.stops(g, r):
+            raise Problem(
+                409,
+                "not-a-checkpoint",
+                "Not a checkpoint",
+                "A skip is decided at 07:00 or at a checkpoint.",
+            )
+        if S.open_position(g):
+            raise Problem(
+                409,
+                "position-open",
+                "A position is open",
+                "You are in a position: there is nothing to skip.",
+            )
+        if any(x["at"] == at for x in r.get("skips") or []):
+            raise Problem(
+                409,
+                "already-skipped",
+                "Already skipped",
+                "This checkpoint has your skip. It stays as given.",
+            )
+        _write(gid, key, "round.skipped", data)
+        g = game(gid)
+    return 201, {}, S.view(g, rid, g["rounds"][rid])
 
 
 def _lean(g, rid, headers, read_body):
