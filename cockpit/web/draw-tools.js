@@ -99,6 +99,9 @@ const DrawTools = (function () {
       saveTimer = setTimeout(flush, 300);
     }
     function flush(keepalive) { clearTimeout(saveTimer); if (pending) { const body = pending; pending = null; send(body, !!keepalive); } }
+    // first at beforeunload, while the page is still whole, then at pagehide for what came after: at pagehide alone a reload lost
+    // the last change now and then (2026-11-21, chart-drawings' RSI test, 4 of 9 full runs: the server held 2 of 3 drawings)
+    window.addEventListener("beforeunload", () => flush(true));
     window.addEventListener("pagehide", () => flush(true));
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(true); });
     async function setCoin(c) {
