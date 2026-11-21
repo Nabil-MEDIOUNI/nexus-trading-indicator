@@ -169,3 +169,79 @@ test("level 1 at a checkpoint: each tool's reading in words, a mark right, a mar
   expect(units.find((u) => u.unit === "ema")).toMatchObject({ readings: 1, right: 0 });
 });
 
+
+// level 2 (docs/simulator-level2-plan.md step 1): a game reaches level 2 through the API (five exam days marked, then ended),
+// and the next day waits at 07:00 and at each checkpoint for his read. The tools show only after it
+test("level 2: the day waits for his read at 07:00 and at London, kept as given, the tools only after it", async ({ page, app }) => {
+  test.setTimeout(300000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const dates = ["2026-08-03", "2026-08-04", "2026-08-05", "2026-08-06", "2026-08-07"];
+  seedReadable(app, { ALGO: dates });
+  await page.route(/\/rounds\/[^/]+\/candles/, async (r) => {
+    const u = new URL(r.request().url()), tf = u.searchParams.get("tf"), from = +u.searchParams.get("from"), to = +u.searchParams.get("to");
+    const rows = (ALGO[TF_KEY[tf]] || []).filter((c) => c.time >= from && c.time + TF_MS[tf] <= to).map((c) => [c.time, c.open / 0.0905 * 100, c.high / 0.0905 * 100, c.low / 0.0905 * 100, c.close / 0.0905 * 100, c.volume]);
+    await r.fulfill({ json: { candles: rows, forming: null } });
+  });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  // the exam: five days, every tool marked right on four timeframes, each day then ended
+  const marked = await page.evaluate(async ([g, units]) => {
+    const post = (p, b, k) => fetch(p, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": k }, body: JSON.stringify(b) }).then((r) => r.json().then((j) => [r.status, j]));
+    let n = 0;
+    for (let d = 0; d < 5; d++) {
+      const [st, r] = await post(`/api/v1/games/${g}/rounds`, { kind: "blind" }, `l2-deal-${d}`);
+      if (st !== 201) return `deal ${st}`;
+      for (const unit of units) for (const tf of ["5m", "15m", "1h", "4h"]) { n++; const [s] = await post(`/api/v1/games/${g}/rounds/${r.id}/reads`, { unit, tf, shown: "a reading", verdict: "right", at: r.moment }, `l2-mark-${n}`); if (s !== 201) return `mark ${s}`; }
+      const [sm] = await post(`/api/v1/games/${g}/rounds/${r.id}/moves`, { to: r.end }, `l2-end-${d}`);
+      if (sm !== 200) return `end ${sm}`;
+    }
+    return "ok";
+  }, [gid, ["structure", "choch_bos", "ema", "fvg", "liquidity", "volume"]]);
+  expect(marked).toBe("ok");
+  expect((await api(page, "GET", `/api/v1/games/${gid}`)).body.level).toBe(2);
+  seedReadable(app, { ALGO: [...dates, "2026-09-18"] });
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await expect(page.locator("#simReadH")).toHaveText("Your plan for the day");
+  await expect(page.locator("#simRoundNext")).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("#simRoundNextName")).toHaveText("Your read first");
+  await page.locator("#simRoundNext").click({ force: true }); // a real click on the waiting button: nothing moves
+  await expect(page.locator("#simRoundTime")).toHaveText("07:00");
+  // nothing picked: the form says what is missing and goes to it
+  await page.locator("#simReadGive").click();
+  await expect(page.locator("#simReadErr")).toHaveText("Pick the side you lean to.");
+  await expect(page.locator("#simReadSide")).toHaveAttribute("aria-invalid", "true");
+  await page.locator('#simReadSide [data-side="up"]').click();
+  await expect(page.locator("#simReadSide")).not.toHaveAttribute("aria-invalid", "true");
+  await page.locator('#simReadSure [data-sure="2"]').click();
+  await page.locator("#simReadGive").click();
+  await expect(page.locator("#simReadErr")).toHaveText("Write the story and why you lean that way.");
+  await expect(page.locator("#simReadWords")).toBeFocused();
+  await expectNoViolations(page, "the read at 07:00");
+  await page.locator("#simReadWords").fill("Weekly up, the daily pulled back into its gap. I lean up.");
+  await page.locator("#simReadGive").click();
+  await expect(page.locator("#simReadH")).toHaveText("Your reads today");
+  await expect(page.locator(".sim-read-list li")).toHaveCount(1);
+  await expect(page.locator(".sim-read-list li").first()).toContainText("07:00 Up, fairly sure");
+  await expect(page.locator("#simRoundNextName")).toHaveText("To London, 08:00");
+  await page.locator("#simRoundNext").click();
+  await expect(page.locator("#simReadH")).toHaveText("Your read at 08:00");
+  await expect(page.locator("#simReadH")).toBeFocused(); // the buttons wait now: the keyboard is taken to the read
+  await expect(page.locator("#simTools")).toContainText("They show once your read is given.");
+  // a reload keeps the given read and still waits for this one
+  await page.reload();
+  await expect(page.locator("#simReadH")).toHaveText("Your read at 08:00");
+  await expect(page.locator("#simRoundNext")).toHaveAttribute("aria-disabled", "true");
+  await page.locator('#simReadSide [data-side="down"]').click();
+  await page.locator('#simReadSure [data-sure="3"]').click();
+  await page.locator("#simReadGive").click(); // a checkpoint's words may be empty
+  await expect(page.locator(".sim-read-list li")).toHaveCount(2);
+  await expect(page.locator(".sim-read-list li").nth(1)).toContainText("08:00 Down, sure");
+  await expect(page.locator("#simToolsH")).toHaveText("The tools at 08:00, on 15m");
+  const r = (await api(page, "GET", `/api/v1/games/${gid}/rounds`)).body.rounds.pop();
+  expect(r.leans.map((x) => [x.side, x.sure, x.words])).toEqual([["up", 2, "Weekly up, the daily pulled back into its gap. I lean up."], ["down", 3, ""]]);
+  for (const t of await page.locator(".sim-read").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  expect(await controlAudit(page, ".sim-read")).toEqual([]);
+  expect(errors).toEqual([]);
+});

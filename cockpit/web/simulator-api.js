@@ -44,6 +44,7 @@
     deal: (id, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds`, { kind: "blind" }, { key }),
     view: (id, rid, stretch, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/views`, stretch, { key }),
     read: (id, rid, mark, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/reads`, mark, { key }),
+    lean: (id, rid, read, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/leans`, read, { key }),
     move: (id, rid, to, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/moves`, { to }, { key }),
   };
 })(window);

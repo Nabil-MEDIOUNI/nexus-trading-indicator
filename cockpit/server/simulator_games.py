@@ -387,6 +387,9 @@ def _fold_one(gid, g, e, seen=None):
             "at": e["berlin"],
             "moment": start,
             "end": end,
+            "level": g.get(
+                "level", 1
+            ),  # the level the day is played on, kept for the day
         }
         seen[str(d["date"])] = 1
     elif t == "round.moved":
@@ -395,6 +398,34 @@ def _fold_one(gid, g, e, seen=None):
         if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
             return g  # a move back, past the day or of no round is passed over: a moment only goes forward
         r["moment"] = to
+    elif t == "round.leaned":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        words = "" if d.get("words") is None else d.get("words")
+        if (
+            g["status"] != "locked"
+            or not r
+            or r.get("level", 1) < 2
+            or d.get("at") != r["moment"]
+            or d.get("at") not in S.stops(g, r)
+            or any(x["at"] == d.get("at") for x in r.get("leans") or [])
+            or S.lean_problems(
+                g["config"]["mastery"]["confidence_steps"],
+                d.get("at") == S.stops(g, r)[0],
+                d.get("side"),
+                d.get("sure"),
+                words,
+            )
+        ):
+            return g  # a read the API would refuse (no level 2 day, off a stop, a second one, a value): passed over (B1)
+        r.setdefault("leans", []).append(
+            {
+                "at": d["at"],
+                "side": d["side"],
+                "sure": d["sure"],
+                "words": words.strip(),
+                "given": e["berlin"],
+            }
+        )
     elif t == "round.read":
         r = (g.get("rounds") or {}).get(d.get("round"))
         if not r or r["kind"] != "blind" or d.get("unit") not in S.UNITS:
@@ -779,6 +810,8 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _read(g, rest[0], headers, read_body)
         if rest[1] == "views" and method == "POST":
             return _view(g, rest[0], headers, read_body)
+        if rest[1] == "leans" and method == "POST":
+            return _lean(g, rest[0], headers, read_body)
     if method == "GET":
         rounds = g.get("rounds") or {}
         if not rest:
@@ -892,9 +925,106 @@ def _move(g, rid, headers, read_body):
                 "A day only moves forward, at the latest to 23:59.",
                 [{"pointer": "/to", "detail": "after the moment, at the latest 23:59"}],
             )
+        if r.get("level", 1) >= 2:
+            read = {x["at"] for x in r.get("leans") or []}
+            if (
+                any(r["moment"] <= s < to and s not in read for s in S.stops(g, r))
+                and not (to == r["end"] and _no_price_at_open(r))
+            ):  # a day that cannot be shown ends without reads, never a step into it (a fresh review, B2)
+                raise Problem(
+                    409,
+                    "read-first",
+                    "Your read first",
+                    "The day waits at each checkpoint for your read before it moves on.",
+                )
         _write(gid, key, "round.moved", {"round": rid, "to": to})
         g = game(gid)
     return 200, {}, S.view(g, rid, g["rounds"][rid])
+
+
+def _no_price_at_open(r):
+    """True when the day has no price at 07:00: its chart cannot be shown (the candle route refuses it), so nothing can be
+    read on it. The history decides, never the page's word."""
+    import simulator_blind as B
+
+    start = S.day_bounds(r["date"])[0]
+    return B.day_base(B.minutes(r["coin"], start - B.DAY, start), start) is None
+
+
+def _lean(g, rid, headers, read_body):
+    """His read at 07:00 or at a checkpoint of a level 2 day: {"side": up|down|neither, "sure": 1 to the game's steps,
+    "words", "at"}. The words are needed at 07:00 (the day's plan), and may be empty at a checkpoint."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    side, sure, words, at = (body.get(k) for k in ("side", "sure", "words", "at"))
+    words = "" if words is None else words
+    r = g["rounds"][rid]
+    first = r.get("level", 1) >= 2 and at == S.stops(g, r)[0]
+    bad = S.lean_problems(
+        g["config"]["mastery"]["confidence_steps"], first, side, sure, words
+    )  # the same check the fold makes (B1)
+    if not _is_int(at):
+        bad.append({"pointer": "/at", "detail": "the moment the read is given at"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    data = {"round": rid, "at": at, "side": side, "sure": sure, "words": words.strip()}
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        same = LOG.same_request(gid, key, "round.leaned", data)
+        if same:
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                {"round": rid, "at": at, "side": side},
+            )
+        if same is False:
+            raise _key_reused()
+        if g["status"] != "locked":
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "Only a playing game takes reads.",
+            )
+        r = g["rounds"][rid]
+        if r.get("level", 1) < 2:
+            raise Problem(
+                409,
+                "level-1-day",
+                "A day of level 1",
+                "This day was dealt on level 1: its tools are marked, no read is given.",
+            )
+        if r["moment"] >= r["end"]:
+            raise Problem(
+                409,
+                "day-over",
+                "The day is over",
+                "A day that has reached 23:59 takes no more reads.",
+            )
+        if at != r["moment"]:
+            raise Problem(
+                409,
+                "moment-moved",
+                "The day has moved on",
+                "This read was made at another moment. Give it where the day is now.",
+            )
+        if at not in S.stops(g, r):
+            raise Problem(
+                409,
+                "not-a-checkpoint",
+                "Not a checkpoint",
+                "A read is given at 07:00 and at each checkpoint.",
+            )
+        if any(x["at"] == at for x in r.get("leans") or []):
+            raise Problem(
+                409,
+                "already-leaned",
+                "Already read",
+                "This checkpoint has your read. It stays as given.",
+            )
+        _write(gid, key, "round.leaned", data)
+    return 201, {}, {"round": rid, "at": at, "side": side}
 
 
 def _round_candles(g, rid, query):
@@ -1050,6 +1180,17 @@ def _read(g, rid, headers, read_body):
                 "day-over",
                 "The day is over",
                 "A day that has reached 23:59 takes no more marks.",
+            )
+        if (
+            r.get("level", 1) >= 2
+            and r["moment"] in S.stops(g, r)
+            and not any(x["at"] == r["moment"] for x in r.get("leans") or [])
+        ):  # the tools never lead his read (a fresh review, N1)
+            raise Problem(
+                409,
+                "read-first",
+                "Your read first",
+                "The tools are marked after your read at this checkpoint.",
             )
         if (
             at != r["moment"]
