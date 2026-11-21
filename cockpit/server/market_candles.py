@@ -34,6 +34,36 @@ def candles():
         return _candles["store"]
 
 
+_status = {"at": 0.0, "answer": None}
+BEHIND_MS = (
+    15 * 60000
+)  # a market whose history ends further back than this is still catching up
+
+
+def history_status(now_ms=None):
+    """How current the Kraken history is, for the footer: the end the slowest market reaches (the whole is no more current
+    than that) and the markets still catching up. Read again at most once a minute. Without the history: not available."""
+    if not has_history():
+        return {"available": False}
+    now = time.time()
+    if _status["answer"] is not None and now - _status["at"] < 60:
+        return _status["answer"]
+    local = candles().local
+    if local is None:
+        return {"available": False}
+    now_ms = int(now * 1000) if now_ms is None else now_ms
+    ends = {coin: local.covered_until(coin) for coin in kraken_history.PAIRS}
+    known = [e for e in ends.values() if e]
+    answer = {
+        "available": bool(known),
+        "until": min(known) if known else None,
+        "behind": sorted(c for c, e in ends.items() if not e or now_ms - e > BEHIND_MS),
+        "markets": len(ends),
+    }
+    _status.update(at=now, answer=answer)
+    return answer
+
+
 def has_history():
     """The Kraken history is there to read (asked without opening the candle store: a test server must hold no file)."""
     return os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(

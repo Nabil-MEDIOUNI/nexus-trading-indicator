@@ -3,7 +3,7 @@
 // review/backtest/forward is showing the chart section when there's no trade selected ... align all empty page style for all
 // pages ... i like using the icon and below it the title and text ... don't repeat yourself in page empty content".
 // Each test runs on its own server with a fresh data folder: every page starts empty.
-const { test, expect, ASOF, seedReviewTrades } = require("./fixtures");
+const { test, expect, ASOF, seedReviewTrades, SYS, sysUrl } = require("./fixtures");
 const { seed } = require("./desk-helpers");
 
 // every page as it opens with no data: its address, the icon, the title, the text
@@ -33,7 +33,7 @@ const look = (page, scope = "") => page.locator(`${scope} .empty-state:visible`.
 });
 
 async function oneEmptyState(page, [name, url, icon, title, text]) {
-  await page.goto(`${url}?asof=${ASOF}`);
+  await page.goto(`${sysUrl(url)}?asof=${ASOF}`);
   const state = page.locator(".empty-state:visible");
   await expect(state, name).toHaveCount(1); // one message, never two saying the same
   await expect(state.locator(".empty-state-ic use"), name).toHaveAttribute("href", `#i-${icon}`);
@@ -75,7 +75,7 @@ test.describe("the one empty state", () => {
   });
 
   test("the notifications and Live's log say so in the same look", async ({ page }) => {
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     const ref = await look(page); // Live's table
     await page.locator("#alertsBtn").click();
     await expect(page.locator("#inboxList .empty-state-title")).toHaveText("No notifications");
@@ -94,7 +94,7 @@ test.describe("no chart without a trade", () => {
     seedReviewTrades(app, [{ id: `mine|${AT}|empty`, coin: "ALGO", tf: "15m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0955, target: 0.099 }]);
     // the trades' answer held back: the address alone decides the chart column, before the first paint
     await page.route(/\/api\/reviews\/trades$/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
-    await page.goto(`/reviews?asof=${ASOF}`);
+    await page.goto(`${SYS}/reviews?asof=${ASOF}`);
     expect(await page.evaluate(() => document.querySelector(".review").classList.contains("review-nochart"))).toBe(true);
     await expect(page.locator("#reviewChart")).toBeHidden();
     await expect(page.locator("#reviewItems button[data-trade]")).toHaveCount(1);
@@ -109,7 +109,7 @@ test.describe("no chart without a trade", () => {
   });
 
   test("Reviews: New trade shows the chart while the moment is picked and the position drawn", async ({ page }) => {
-    await page.goto(`/reviews?asof=${ASOF}`);
+    await page.goto(`${SYS}/reviews?asof=${ASOF}`);
     await expect(page.locator("#reviewDetail .empty-state-title")).toHaveText("No trade of yours yet");
     await expect(page.locator("#reviewChart")).toBeHidden();
     await page.locator("#reviewNewBtn").click();
@@ -122,8 +122,8 @@ test.describe("no chart without a trade", () => {
 
   for (const [rail, url] of [["#railBacktest", "/backtest"], ["#railForward", "/forward"]]) {
     test(`${url}: no chart until a trade is picked, the chart comes with it, the Chart tab gets it back and lends it again`, async ({ page }) => {
-      await page.goto(`/?asof=${ASOF}`); await seed(page);
-      await page.goto(`${url}?asof=${ASOF}`);
+      await page.goto(`${SYS}/live?asof=${ASOF}`); await seed(page);
+      await page.goto(`${sysUrl(url)}?asof=${ASOF}`);
       await expect(page.locator("#reviewItems button[data-backtest-id]").first()).toBeVisible();
       await expect(page.locator("#reviewChart")).toBeHidden();
       await expect(page.locator("#reviewDetail .empty-state-title")).toHaveText("No trade open");
@@ -144,8 +144,8 @@ test.describe("no chart without a trade", () => {
   }
 
   test("an empty list with a filter on: one empty state, its button clears the filters", async ({ page }) => {
-    await page.goto(`/?asof=${ASOF}`); await seed(page);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`); await seed(page);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewItems button[data-backtest-id]").first()).toBeVisible();
     await page.locator("#reviewSearch").fill("nothing like this");
     const state = page.locator(".empty-state:visible");
@@ -158,10 +158,10 @@ test.describe("no chart without a trade", () => {
   });
 
   test("Live: a detected trade opens on its own page with the chart", async ({ page }) => {
-    await page.goto(`/?asof=${ASOF}`); await seed(page);
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`); await seed(page);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     await page.locator("#dayTable tbody tr[data-id]").first().click();
-    await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/live\/trade\//);
+    await expect.poll(() => page.evaluate(() => SystemPath.path())).toMatch(/^\/live\/trade\//);
     await expect(page.locator("#reviewChart")).toBeVisible();
     await expect(page.locator(".empty-state:visible")).toHaveCount(0);
   });

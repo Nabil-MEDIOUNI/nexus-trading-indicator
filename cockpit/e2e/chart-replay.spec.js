@@ -1,6 +1,6 @@
 // The Chart's replay as Reviews uses it: a setup opened at its candle, steered forward and back, across timeframes,
 // never past the present.
-const { test, expect, ALGO, ASOF, seedReviewTrades } = require("./fixtures");
+const { test, expect, ALGO, ASOF, seedReviewTrades, SYS } = require("./fixtures");
 const { chartStart, openChart, at } = require("./chart-helpers");
 const fs = require("fs");
 const path = require("path");
@@ -17,7 +17,7 @@ test.describe("a setup in Reviews (it replaced the review page's frame)", () => 
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `mine|${AT}|replay`, coin: "ALGO", tf: o.tf || "15m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0935, target: 0.104 };
     seedReviewTrades(app, [s]);
-    await page.goto(`/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
+    await page.goto(`${SYS}/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   test("blind at the setup's candle, forward through the trade, never a live candle, stop and target in view, never out of the replay", async ({ page, socket, app }) => {
@@ -58,7 +58,7 @@ test.describe("replay you can steer (the trader, 2026-10-04)", () => {
   const openSetup = async (page, app, o = {}) => {
     const s = { id: `mine|${AT}|replay`, coin: "ALGO", tf: o.tf || "15m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0935, target: 0.104 };
     seedReviewTrades(app, [s]);
-    await page.goto(`/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
+    await page.goto(`${SYS}/review/${encodeURIComponent(s.id)}?asof=${o.asof || END}`);
   };
   const lastBar = (page) => page.evaluate(() => { const b = ChartView.chart.state.bars; return b[b.length - 1].time; });
   const ready = (page, key) => page.waitForFunction((key) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === key && ChartView.chart.replay.on, key);

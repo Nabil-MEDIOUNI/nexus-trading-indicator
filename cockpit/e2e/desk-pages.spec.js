@@ -1,6 +1,6 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: Statistics, Accounts, Improve, Help and Settings.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS } = require("./fixtures");
 const { AT, FAM, live, BACK, seed, home, path, current, IMPROVE_FULL, setAcct } = require("./desk-helpers");
 
 test.describe("the desk", () => {
@@ -23,7 +23,7 @@ test.describe("the desk", () => {
 
   test("Statistics reads the system first, then the forward test, and sets each family's forward record beside its backtest", async ({ page }) => {
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true"); // the system first
     await page.locator('.rp-src [data-src="forward"]').click();
     await expect(page.locator("#rpN")).toHaveText(/^1 trade/); // the twin is the same trade
@@ -61,7 +61,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     let release; const held = new Promise((r) => (release = r));
     await page.route(/\/api\/(backtest\/trades|setups\/records|reviews\/trades)/, async (route) => { await held; await route.continue(); });
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await expect(page.locator(".rp-tiles[aria-busy] .rp-tile")).toHaveCount(7);
     await expect(page.locator(".rp-tiles[aria-busy] .rp-k")).toHaveText(["Total", "Won", "Average", "Profit factor", "Drawdown", "Losing run", "Quality"]);
     const box = () => page.evaluate(() => { const b = document.querySelector(".rp-tiles").getBoundingClientRect(), t = document.querySelector(".rp-tiles .rp-tile").getBoundingClientRect(); return [Math.round(b.top), Math.round(t.height)]; });
@@ -74,11 +74,11 @@ test.describe("the desk", () => {
   });
 
   test("Improve lists every setup's record by rank, with no state of its own; with no setup a clean empty state", async ({ page }) => {
-    await page.goto(`/improve?asof=${ASOF}`);
+    await page.goto(`${SYS}/improve?asof=${ASOF}`);
     await expect(page.locator("#improveBody .empty-state-title")).toHaveText("No setup runs yet");
     await expect(page.locator("#improveBody table")).toHaveCount(0);
     await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
-    await page.goto(`/improve?asof=${ASOF}`);
+    await page.goto(`${SYS}/improve?asof=${ASOF}`);
     const rows = page.locator("#improveBody tbody tr");
     await expect(rows).toHaveCount(3);
     await expect(rows.first().locator("th")).toHaveText("London: Asia high reversal");
@@ -168,7 +168,7 @@ test.describe("the desk", () => {
     const fw = all.filter((t) => t.source === "forward"), from = Math.min(...fw.map((t) => t.entryTime));
     const want = fw.length + all.filter((t) => t.source === "backtest" && t.entryTime < from).length;
     expect(all.filter((t) => t.source === "backtest" && t.entryTime >= from).length).toBeGreaterThan(0); // the seed has such days
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile").first()).toContainText("Backtest");
     await expect(page.locator("#rpN")).toContainText(String(want));
@@ -178,7 +178,7 @@ test.describe("the desk", () => {
   test("Statistics' System view sets the backtest beside the forward test in every tile, the families grouped", async ({ page }) => {
     // the trader: "you're not separating backtesting and forward testing efficiently for the system page"
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
     await expect(page.locator(".rp-tiles-vs .rp-tile").first().locator(".rp-vs i")).toHaveText(["Backtest", "Forward"]);
@@ -190,7 +190,7 @@ test.describe("the desk", () => {
   test("Statistics filters by the style label of a trade (how long it was held), and Help says the scout, the bodyguard and the firm's three limits", async ({ page }) => {
     // the trader, 2026-11-17: the styles as names only, worked out from the holding time. No switch in the top bar
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     const all = await page.evaluate(() => fetch("/api/statistics/trades").then((r) => r.json()).then((j) => j.trades.map((t) => ({ source: t.source, entryTime: t.entryTime, style: NexusHoldingStyle.of(t.entryTime, t.exitAt) }))));
     const from = Math.min(...all.filter((t) => t.source === "forward").map((t) => t.entryTime));
@@ -223,7 +223,7 @@ test.describe("the desk", () => {
 
   test("a setup family can be retired on its page and brought back; retired, it never alerts", async ({ page }) => {
     // the trader: "remove the losing setups from detection"
-    await page.goto(`/backtest/setups?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest/setups?asof=${ASOF}`);
     const first = page.locator('.rs-nav a[data-setup^="a|"]').first();
     test.skip(!(await first.count()), "no setup in this checkout's setups.json");
     const name = (await first.getAttribute("data-setup")).slice(2);
@@ -269,7 +269,7 @@ test.describe("the desk", () => {
     await expect.poll(async () => { const [, bg1, coin1] = await look(); return bg1 !== bg0 && coin1 !== coin0; }).toBe(true);
     const tb = await tradeRow.boundingBox();
     await page.mouse.click(tb.x + tb.width - 8, tb.y + tb.height / 2);
-    await expect.poll(() => page.evaluate(() => location.pathname)).toBe(decodeURIComponent(href).replace(/%7C/g, "|") === href ? href : href);
+    await expect.poll(() => page.evaluate(() => SystemPath.path())).toBe(decodeURIComponent(href).replace(/%7C/g, "|") === href ? href : href);
     await page.goBack();
     await expect.poll(() => path(page)).toBe("/accounts");
     await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "true");
@@ -375,7 +375,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/statistics?asof=${ASOF}`);
+      await page.goto(`${SYS}/statistics?asof=${ASOF}`);
       await expect(page.locator(".rp-vs").first()).toBeVisible();
       // the text itself is measured (a grid cell keeps its width while its text runs out of it)
       const overlap = await page.evaluate(() => { const vs = document.querySelector(".rp-vs"), [a, b] = vs.children; a.lastChild.textContent = "+7548.88R"; b.lastChild.textContent = "+29.5R"; const box = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }; const ra = box(a.lastChild), rb = box(b.lastChild); return ra.right > rb.left + 0.5 && ra.top < rb.bottom - 0.5 && rb.top < ra.bottom - 0.5; });
@@ -408,7 +408,7 @@ test.describe("the desk", () => {
     // the order of its counts, the tables as narrow as their words inside a card
     await page.setViewportSize({ width, height: 900 });
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
     await expect(page.locator("#rpEquity svg")).toBeVisible();
@@ -434,7 +434,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const [w, h] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(`/statistics?asof=${ASOF}`);
+      await page.goto(`${SYS}/statistics?asof=${ASOF}`);
       await page.locator('.rp-src [data-src="system"]').click();
       await expect(page.locator(".rp-tiles-vs .rp-tile")).toHaveCount(7);
       const rows = await rowsOf(page, "#statisticsBody > .rp-tiles");
@@ -467,7 +467,7 @@ test.describe("the desk", () => {
     // alone in its row, Every account and its trades were cut on the right
     await page.setViewportSize({ width: w, height: h });
     await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ACCOUNTS }));
-    await page.goto(`/accounts?asof=${ASOF}`);
+    await page.goto(`${SYS}/accounts?asof=${ASOF}`);
     await expect(page.locator("#accountsBody tr.ac-trade").first()).toBeVisible();
     // the firm's three limits: the target and the floor in their tiles, the daily loss limit under Today, and an account
     // that a day's loss ended says so
@@ -500,6 +500,6 @@ test.describe("the desk", () => {
     }
     // a trade still opens from anywhere on it
     await page.locator("#accountsBody tr.ac-trade").first().click();
-    await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/(live|forward)\/trade\//);
+    await expect.poll(() => page.evaluate(() => SystemPath.path())).toMatch(/^\/(live|forward)\/trade\//);
   });
 });

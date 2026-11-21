@@ -282,13 +282,13 @@ const NexusAlerts = (function () {
     // a close or an entry of your own trade is its own desktop notification (its tag is the trade), with its own sound
     const own = fresh.filter((x) => x.step === "closed" || x.step === "enter");
     if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
-      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(x.href); }; } catch (e) { /* not allowed here */ }
+      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(SystemPath.withPrefix(x.href)); }; } catch (e) { /* not allowed here */ }
     }
     const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // only the trader's own trades speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
     if (!own.length && window.Notification && Notification.permission === "granted") {
-      try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(fresh[0].href); else openInbox(); }; } catch (e) { /* not allowed here */ }
+      try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(SystemPath.withPrefix(fresh[0].href)); else openInbox(); }; } catch (e) { /* not allowed here */ }
     }
     const now = Date.now(), loud = own.length > 0; // your own trade's close or entry always sounds
     if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }

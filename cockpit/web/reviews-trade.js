@@ -83,7 +83,7 @@
   }
   // while the list of a trade's address is still loading, its chart column stays: hiding it and bringing it back a moment
   // later made the page jump on a trade page's first load (2026-11-06, the layout shift test)
-  const tradeLoading = () => { const p = location.pathname; return (RV.trades === null && /^\/(trade|review)\/./.test(p)) || (RV.backtestTrades === null && /^\/(backtest|forward|live)\/trade\/./.test(p)); };
+  const tradeLoading = () => { const p = SystemPath.path(); return (RV.trades === null && /^\/(trade|review)\/./.test(p)) || (RV.backtestTrades === null && /^\/(backtest|forward|live)\/trade\/./.test(p)); };
   // no trade open: the list's empty state when the list is empty (the list then shows none), else what opens here
   const noTradeHtml = () => (tradeLoading() ? "" : emptyHere(emptyKey() || (isBacktest() ? "closed" : "closedReviews")));
   function paintDetailNow(el, t) {

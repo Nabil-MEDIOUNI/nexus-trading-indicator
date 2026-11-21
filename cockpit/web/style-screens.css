@@ -151,6 +151,8 @@
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .set-nav { position: sticky; top: calc(var(--topbar-h, 49px) + 8px); z-index: 6; box-shadow: 0 4px 12px rgba(20, 23, 31, .06); }
+  /* six parts in one row at 768px (2026-11-21, the Games part): the links share the width, tighter, every part in view */
+  .set-nav a { flex: 1 1 auto; justify-content: center; gap: 6px; padding-left: 8px; padding-right: 8px; }
   .set-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
@@ -430,6 +432,12 @@
 .sim-draft .rp-card-h, .sim-draft .rp-card-h h3, .sim-draft .rp-card-h .k { margin: 0; }
 .sim-draft .rp-card-h { display: grid; gap: 4px; }
 .sim-keep { margin-top: 16px; justify-content: flex-start; padding-left: 60px; }
+/* the home's systems: a graduated game's name, its date, and the way into its pages (docs/simulator-plan.md step 6) */
+.sim-systems { margin-bottom: 16px; }
+.sim-systems-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sim-systems-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.sim-systems-list li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sim-systems-list li .k { font-size: var(--text-sm); }
 .sim-archived { margin-top: 24px; }
 .sim-archived summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; color: var(--ink2); font-size: var(--text-sm); }
 .sim-archived summary:hover { color: var(--ink); }

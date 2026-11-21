@@ -1,6 +1,6 @@
 // The Cockpit as an installed app (round 6, 2026-11-09): the manifest, the icons, the service worker and its offline page, and
 // the browser's title on every page. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/app.spec.js
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS, sysUrl } = require("./fixtures");
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 const APP = "Nexus Cockpit";
@@ -9,7 +9,7 @@ const post = (page, url, body) => page.evaluate(([u, b]) => fetch(u, { method: "
 
 test.describe("the installed app", () => {
   test("the manifest names the app, its colours, its SVG icons and four shortcuts, and the page links it", async ({ page }) => {
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     const head = await page.evaluate(() => {
       const m = (n) => { const e = document.querySelector(`meta[name="${n}"]`); return e && e.content; };
       const l = (r) => { const e = document.querySelector(`link[rel="${r}"]`); return e && e.getAttribute("href"); };
@@ -20,7 +20,7 @@ test.describe("the installed app", () => {
     expect(res.ok()).toBe(true);
     const m = await res.json();
     expect(m).toMatchObject({ name: APP, short_name: "Nexus", start_url: "/", scope: "/", display: "standalone", theme_color: "#ffffff", background_color: "#f6f7f9" });
-    expect(m.shortcuts.map((s) => [s.name, s.url])).toEqual([["Live", "/"], ["Chart", "/chart"], ["Reviews", "/reviews"], ["Backtest", "/backtest"]]);
+    expect(m.shortcuts.map((s) => [s.name, s.url])).toEqual([["Simulator", "/simulator"], ["Chart", "/chart"], ["Help", "/help"], ["Settings", "/settings"]]);
     expect(m.icons.map((i) => i.purpose)).toEqual(["any", "maskable"]);
     for (const i of m.icons) {
       const r = await page.request.get(i.src);
@@ -37,7 +37,7 @@ test.describe("the installed app", () => {
   });
 
   test("the service worker keeps only the offline page and what it needs, never an answer of the server, and shows that page when the server is gone", async ({ page, app }) => {
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
     const kept = () => page.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname).sort(); return out; });
     await expect.poll(kept).toEqual({ "nexus-offline-v1": ["/fonts/geist-latin.woff2", "/icon.svg", "/offline.html", "/style.css"] });
@@ -51,7 +51,7 @@ test.describe("the installed app", () => {
     expect(Object.values(await kept()).flat().filter((p) => p.startsWith("/api/") || p === "/" || p.endsWith(".js"))).toEqual([]);
     // the server stops: a page of the Cockpit shows the offline page, in the app's own look
     await app.stop();
-    await page.goto(`/reviews`);
+    await page.goto(`${SYS}/reviews`);
     await expect(page.locator("h1")).toHaveText("Nexus Cockpit is offline");
     await expect(page).toHaveTitle(`Offline | ${APP}`);
     await expect(page.locator("#offRetry")).toHaveClass(/btn primary/);
@@ -67,13 +67,13 @@ test.describe("the installed app", () => {
     const box = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; });
     await page.setViewportSize({ width: 390, height: 844 });
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     expect((await box(".brand")).t).toBeGreaterThanOrEqual(47);
     expect((await box("#railLive")).b).toBeLessThanOrEqual(844 - 34);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     await page.setViewportSize({ width: 844, height: 390 });
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     expect((await box(".brand")).l).toBeGreaterThanOrEqual(47);
     expect((await box("#railLive")).l).toBeGreaterThanOrEqual(47);
     const main = await box("#main"), rail = await box("#rail");
@@ -85,7 +85,7 @@ test.describe("the installed app", () => {
 
 test.describe("the browser's title", () => {
   test("every page and sub page names itself: the part, the page, then Nexus Cockpit", async ({ page }) => {
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     // a trade of the trader's own, a backtest trade and a forward trade, each with its own page
     const mine = (await post(page, "/api/reviews/trades", { coin: "ALGO", tf: "5m", side: 1, entryTime: AT, entry: 0.0968, stop: 0.0955, target: 0.099 })).trade;
     const back = { id: `found|ALGO|${AT - 2 * 86400000}|bt0`, coin: "ALGO", tf: "5m", side: 1, kz: "London", setup: "London: Asia high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, touchAt: AT - 2 * 86400000, entry: 0.095, stop: 0.094, target: 0.0965, result: { exit: "target", R: 1.5, at: AT - 2 * 86400000 + 3600000 }, facts: [] };
@@ -93,23 +93,26 @@ test.describe("the browser's title", () => {
     await post(page, "/api/backtest/trades/import", { trades: [back], source: "backtest" });
     await post(page, "/api/backtest/trades/import", { trades: [fwd], source: "live" });
     const pages = [
-      ["/", `Live | ${APP}`],
+      ["/", `Simulator | ${APP}`],
+      [`${SYS}/live`, `Live | ${APP}`],
       ["/chart/ALGO/1h", `ALGOUSD 1H | Chart | ${APP}`],
-      ["/reviews", `Reviews | ${APP}`],
-      ["/trade/" + encodeURIComponent(mine.id), `ALGO buy, ${day(AT)} | Reviews | ${APP}`],
-      ["/backtest", `Backtest | ${APP}`],
-      ["/backtest/trade/" + encodeURIComponent(back.id), `ALGO buy, ${day(back.orderAt)} | Backtest | ${APP}`],
-      ["/backtest/setups", `Backtest | ${APP}`], // the old families address opens the trade list
-      ["/forward", `Forward | ${APP}`],
-      ["/forward/trade/" + encodeURIComponent(fwd.id), `ALGO sell, ${day(fwd.orderAt)} | Forward | ${APP}`],
-      ["/accounts", `Accounts | ${APP}`],
-      ["/statistics", `Statistics | ${APP}`],
-      ["/improve", `Improve | ${APP}`],
+      [SYS + "/reviews", `Reviews | ${APP}`],
+      [SYS + "/trade/" + encodeURIComponent(mine.id), `ALGO buy, ${day(AT)} | Reviews | ${APP}`],
+      [SYS + "/backtest", `Backtest | ${APP}`],
+      [SYS + "/backtest/trade/" + encodeURIComponent(back.id), `ALGO buy, ${day(back.orderAt)} | Backtest | ${APP}`],
+      [SYS + "/backtest/setups", `Backtest | ${APP}`], // the old families address opens the trade list
+      [SYS + "/forward", `Forward | ${APP}`],
+      [SYS + "/forward/trade/" + encodeURIComponent(fwd.id), `ALGO sell, ${day(fwd.orderAt)} | Forward | ${APP}`],
+      [SYS + "/accounts", `Accounts | ${APP}`],
+      [SYS + "/statistics", `Statistics | ${APP}`],
+      [SYS + "/improve", `Improve | ${APP}`],
       ["/help", `The cycle | Help | ${APP}`],
+      ["/help/simulator", `The Simulator | Help | ${APP}`],
       ["/help/what-to-do", `What to do | Help | ${APP}`],
       ["/help/scout-and-bodyguard", `Scout and bodyguard | Help | ${APP}`],
       ["/settings", `Trading | Settings | ${APP}`],
       ["/settings/privacy", `Privacy | Settings | ${APP}`],
+      ["/settings/games", `Games | Settings | ${APP}`],
     ];
     for (const [url, title] of pages) {
       await page.goto(`${url}?asof=${ASOF}`);

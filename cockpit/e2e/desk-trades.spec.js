@@ -1,7 +1,7 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: the lists of Forward and Backtest and a trade's page. A row opens its own trade on
 // the shared review page, the list keeps the trade beside the chart, the browser's back goes where it was.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS, sysUrl } = require("./fixtures");
 const { AT, OPEN_AT, FAM, live, SEED, BACK, seed, home, path, current } = require("./desk-helpers");
 
 test.describe("the desk", () => {
@@ -61,7 +61,7 @@ test.describe("the desk", () => {
     const post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const running = { ...SEED.open, id: "live|ALGO|r|7|-1", setup: "London: Asia high reversal, 5m entry", side: -1 };
     expect(await post({ trades: [running], source: "live" })).toBe(200);
-    await page.goto(`/live/trade/${encodeURIComponent(running.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(running.id)}?asof=${ASOF}`);
     await page.waitForFunction((id) => ChartView.review && ChartView.review.t.id === id && ChartView.chart.state.ready, running.id);
     const now = await page.evaluate(() => Date.now()), m = await page.evaluate(() => ChartView.chart.moment());
     expect(now - m).toBeLessThan(15 * 60000); // at the present: the newest candles
@@ -73,7 +73,7 @@ test.describe("the desk", () => {
     const rows = [];
     for (let k = 0; k < 230; k++) rows.push({ id: `found|ALGO|${base - k * day}|1|d${k}`, coin: "ALGO", tf: "5m", side: 1, kz: "London", setup: "London: Asia high or low break, 5m entry", orderAt: base - k * day, touchAt: base - k * day, entry: 0.095, stop: 0.094, target: 0.0965, facts: [], result: { exit: "target", R: 1.5, at: base - k * day + 3600000 } });
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: rows, source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewCount")).toHaveText("230 trades");
     await expect(page.locator(".review-pager span")).toHaveText("Page 1 of 3");
     // a month: March 2026 holds 2 days of these, February 28
@@ -109,7 +109,7 @@ test.describe("the desk", () => {
     const many = Array.from({ length: 40 }, (_, i) => { const o = AT - (i + 1) * 3 * 3600000; return live({ id: `live|ALGO|F${i}|${o}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: o, touchAt: o - 35 * 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, result: { exit: "target", R: 1.5, at: o + 3600000 }, live: { state: "closed", since: o } }); });
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: many, source: "live" })).toBe(200);
     const last = many[many.length - 1];
-    await page.goto(`/forward/trade/${encodeURIComponent(last.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward/trade/${encodeURIComponent(last.id)}?asof=${ASOF}`);
     const item = page.locator(`#reviewItems button[data-backtest-id="${last.id}"]`);
     await expect(item).toHaveAttribute("aria-current", "true");
     const inView = () => page.evaluate((id) => { const b = document.querySelector(`#reviewItems button[data-backtest-id="${CSS.escape(id)}"]`), l = document.getElementById("reviewItems").getBoundingClientRect(), r = b.getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom; }, last.id);
@@ -132,10 +132,10 @@ test.describe("the desk", () => {
     const take = AT - 86400000, base = { coin: "SOL", tf: "5m", side: 1, kz: "NYPM", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, touchAt: take, entry: 108.9, stop: 106.05, target: 113.2, result: { exit: "stop", R: -1, at: take + 3600000 }, live: { state: "closed", since: take } };
     const a = { ...base, id: `live|SOL|L99|${take + 600000}|1`, orderAt: take + 600000 }, b = { ...base, id: `live|SOL|L57|${take + 900000}|1`, orderAt: take + 900000 };
     expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [a, b], source: "live" })).toBe(200);
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     await expect(page.locator(`#reviewItems [data-backtest-id="${a.id}"]`)).toHaveCount(1);
     await expect(page.locator(`#reviewItems [data-backtest-id="${b.id}"]`)).toHaveCount(1);
-    await page.goto(`/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward/trade/${encodeURIComponent(b.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewDetail .review-note").filter({ hasText: "Not counted" })).toHaveCount(0);
     // neither gives way to the other, and both are in the records (the account's own counting: test_cycle.py)
     const got = await page.evaluate(async (ids) => { const j = await (await fetch("/api/backtest/trades?live=1")).json(), t = (await (await fetch("/api/statistics/trades")).json()).trades; return { book: j.trades.filter((f) => ids.includes(f.id)).map((f) => !("folded" in f)), stats: t.filter((x) => ids.includes(x.id)).length }; }, [a.id, b.id]);
@@ -147,7 +147,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const left = { ...SEED.won, id: "live|ALGO|z|8|-1", setup: "NY PM: NY AM high or low break, 5m entry, stop past the swing, 1.5R", orderAt: AT - 2 * 86400000, source: "live", archived: true };
     await page.route(/\/api\/backtest\/trades\?archived=1/, async (r) => { const res = await r.fetch(), j = await res.json(); j.trades.push(left); await r.fulfill({ json: j }); });
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     await expect(page.locator("#reviewItems [data-backtest-id]").first()).toBeVisible();
     await expect(page.locator("#reviewLeftBtn")).toHaveCount(0);
     await expect(page.locator('#reviewItems [data-live="left"]')).toHaveCount(0);
@@ -160,7 +160,7 @@ test.describe("the desk", () => {
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|7|1", plan: { level: 0.0962, need15: 0.0975 }, facts: [{ t: AT, text: "Price reached the high (0.0962) of Asia: the 15m close above 0.0975 is the entry" }] };
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), f], source: "live" })).toBe(200);
-    await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
     // the ticket says the close, the conditions stand open under it (no fold), one entry line on the chart
     const ticket = page.locator(".review-ticket");
     await expect(page.locator(".review-ticket-h")).toHaveText("Buy on a 15m close above 0.09750");
@@ -174,7 +174,7 @@ test.describe("the desk", () => {
     await home(page);
     const f = { ...SEED.forming, id: "live|ALGO|f|8|1", plan: { level: 0.0962, need5: 0.0968, need15: 0.0975 } };
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), f], source: "live" })).toBe(200);
-    await page.goto(`/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(f.id)}?asof=${ASOF}`);
     await page.waitForFunction((id) => ChartView.review && ChartView.review.t.id === id && ChartView.chart.state.ready, f.id);
     await expect(page.locator(".review-ticket-h")).toHaveText("Buy on a 5m close above 0.09680");
     const d = await page.evaluate(() => ChartView.tools.list.map((x) => x.id));
@@ -187,7 +187,7 @@ test.describe("the desk", () => {
     await home(page);
     const at = AT - 3 * 86400000, mk = (k, R) => ({ id: `live|ALGO|w${k}|${k}|-1`, coin: "ALGO", tf: "5m", side: -1, kz: "Out1", setup: `${FAM}, 5m entry`, orderAt: at + k * 3600000, touchAt: at + k * 3600000 - 300000, entry: 0.097 + k / 1000, stop: 0.098 + k / 1000, target: 0.0955, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at + k * 3600000 + 600000 }, live: { state: "closed", since: at } });
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [mk(1, 1.5), mk(2, 1.5), mk(3, -1)], source: "live" })).toBe(200);
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     const day = page.locator(".review-day-row").first();
     await expect(day.locator(".w")).toHaveText("2 won");
     await expect(day.locator(".l")).toHaveText("1 lost");
@@ -212,7 +212,7 @@ test.describe("the desk", () => {
     // the trader, 2026-10-19: "visual bugs with a check mark next to text in the preview ... the icons on the footers are not
     // aligned with the text"
     await home(page); await seed(page);
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     await page.waitForSelector("#reviewItems button[data-backtest-id]");
     await page.locator("#reviewItems button[data-backtest-id]").first().click();
     await page.locator("#reviewBacktestTake").click(); // one row in review: its mark
@@ -225,7 +225,7 @@ test.describe("the desk", () => {
     expect(await page.locator("#reviewCountSum svg use").evaluateAll((us) => us.map((u) => u.getAttribute("href")))).not.toContain("#i-check");
     const sum = await page.locator("#reviewCountSum").evaluate((el) => { const m = (x) => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; const ic = [...el.querySelectorAll("svg")].map(m), sp = [...el.querySelectorAll(":scope > span")].map(m); return Math.max(...ic, ...sp) - Math.min(...ic, ...sp); });
     expect(sum).toBeLessThan(1.5);
-    await page.goto(`/reviews?asof=${ASOF}`);
+    await page.goto(`${SYS}/reviews?asof=${ASOF}`);
     await page.waitForSelector("#reviewItems .review-origin svg");
     const c = await mid("#reviewItems .review-origin svg"), d = await page.locator("#reviewItems .review-origin").first().evaluate((el) => { const rg = document.createRange(); rg.selectNodeContents([...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()) || el); const r = rg.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     expect(Math.abs(c - d)).toBeLessThan(1.5);
@@ -269,7 +269,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#dayTable tr[data-id]").first()).toBeVisible();
     const ids = await page.locator("#dayTable tr[data-id]").evaluateAll((r) => r.map((x) => x.dataset.id));
     const shown = ids.includes(a.id) ? a : b, folded = shown === a ? b : a;
-    await page.goto(`/live/trade/${encodeURIComponent(folded.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(folded.id)}?asof=${ASOF}`);
     const cur = page.locator('#reviewItems button[aria-current="true"]');
     await expect(cur).toHaveCount(1);
     await expect(cur).toHaveAttribute("data-backtest-id", shown.id);
@@ -281,7 +281,7 @@ test.describe("the desk", () => {
     // text is pushing through the edge ... make sure everything related to the replay is working ... everywhere"
     await home(page); await seed(page);
     for (const [addr, id] of [[`/live/trade/${encodeURIComponent(SEED.open.id)}`, SEED.open.id], [`/backtest/trade/${encodeURIComponent(BACK[1].id)}`, BACK[1].id]]) {
-      await page.goto(`${addr}?asof=${ASOF}`);
+      await page.goto(`${sysUrl(addr)}?asof=${ASOF}`);
       await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.on, id);
       await page.locator("#rpEntry").click();
       await page.waitForFunction(() => !ChartView.chart.replay.state().atEnd);
@@ -388,7 +388,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const lost = live({ id: "live|ALGO|l|8|-1", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: AT - 7200000, entry: 0.097, stop: 0.098, target: 0.0955, result: { exit: "stop", R: -1, at: AT - 3600000 }, live: { state: "closed", since: AT - 7200000 } });
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), { trades: [...Object.values(SEED), lost], source: "live" })).not.toHaveProperty("toReview");
-    await page.goto(`/forward/trade/${encodeURIComponent(lost.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward/trade/${encodeURIComponent(lost.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewBacktestTake")).toHaveText("Add to review");
     expect(await page.evaluate(() => fetch("/api/reviews/trades").then((r) => r.json()).then((d) => d.trades.filter((t) => !t.deletedAt).length))).toBe(0);
     await page.locator("#reviewBacktestTake").click();
@@ -439,7 +439,7 @@ test.describe("the desk", () => {
 
   test("a live trade opens on the live price and follows it; played to the present the replay follows again; 10 candles a second; the set up drawn on the chart and the timeline beside it", async ({ page }) => {
     await home(page); await seed(page);
-    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.on, SEED.open.id);
     await expect(page.locator("#rpExit")).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => ChartView.chart.replay.live)).toBe(true);
@@ -461,7 +461,7 @@ test.describe("the desk", () => {
 
   test("a live trade's position block moves with the live price: a candle from Kraken at the present moves where the block ends", async ({ page, socket }) => {
     await home(page); await seed(page);
-    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.live, SEED.open.id);
     const look = () => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"); const L = d && ChartView.tools.lookOf(d); return L && L.fill ? L.fill.p2 : null; });
     await expect.poll(() => socket.subscriptions.filter((s) => s.channel === "ohlc" && s.symbol[0] === "ALGO/USD").length, { timeout: 10000 }).toBeGreaterThan(0);
@@ -476,7 +476,7 @@ test.describe("the desk", () => {
     // the trader: "i saw a bug where charts appear empty and will have to press reset chart": the chart is shared by the Chart tab
     // and every trade; a view found again kept a price scale dragged on other prices
     await home(page); await seed(page);
-    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready && ChartView.chart.replay.on, SEED.open.id);
     const shown = () => page.evaluate(() => { const c = ChartView.chart, b = c.bars, lr = c.chart.timeScale().getVisibleLogicalRange(), h = c.chart.panes()[0].getHeight(); if (!lr) return 0; let n = 0; for (const x of b) { const y = c.series.priceToCoordinate(x.close), xx = c.xOf(x.time); if (y != null && y >= 0 && y <= h && xx != null && xx >= 0 && xx <= c.chart.timeScale().width()) n++; } return n; });
     expect(await shown()).toBeGreaterThan(0);
@@ -491,7 +491,7 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
     for (const p of ["/forward", "/backtest"]) {
-      await page.goto(`${p}?asof=${ASOF}`);
+      await page.goto(`${sysUrl(p)}?asof=${ASOF}`);
       await expect(page.locator("#reviewItems")).toBeVisible();
       const r = await page.evaluate(() => { const review = document.querySelector(".review"), side = document.querySelector(".review-side"), panel = document.querySelector(".review-panel"); return { review: review.getBoundingClientRect().width, side: side.getBoundingClientRect().width, panel: panel.offsetParent !== null }; });
       expect(r.side, p).toBeGreaterThan(r.review - 4);
@@ -520,7 +520,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const [w, h] of [[1200, 800], [1024, 768], [768, 1024], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+      await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
       await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready, SEED.open.id);
       const g = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), side = document.querySelector(".review-side"); return { side: side.offsetParent !== null, panel: r(".review-panel"), chart: r(".review-chart"), back: r("#reviewBack"), review: r(".review"), wide: document.documentElement.scrollWidth > innerWidth }; });
       expect(g.side, `${w}px`).toBe(false); // the list steps aside for the picked trade
@@ -555,7 +555,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     for (const [w, h, cols] of [[1440, 900, 1], [1024, 768, 3], [768, 1024, 2], [390, 844, 1]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.goto(`/backtest?asof=${ASOF}`);
+      await page.goto(`${SYS}/backtest?asof=${ASOF}`);
       await expect(page.locator("#reviewItems button[data-backtest-id]").first()).toBeVisible();
       const g = await page.evaluate(() => ({ cols: getComputedStyle(document.getElementById("reviewItems")).gridTemplateColumns.split(" ").filter(Boolean).length, row: document.querySelector("#reviewItems button[data-backtest-id]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth > innerWidth, day: document.querySelector(".review-day-row").getBoundingClientRect().width, list: document.getElementById("reviewItems").getBoundingClientRect().width }));
       expect(g.wide, `${w}px`).toBe(false);
@@ -580,7 +580,7 @@ test.describe("the desk", () => {
     // the round's finding: at 768px a frame of the window's height held one line, "Nothing found matches these filters"
     await page.setViewportSize({ width: w, height: h });
     await home(page);
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     // one empty state on screen: from 1280 in the trade's place beside the list, narrower in the list, which is the page
     const state = w >= 1280 ? page.locator("#reviewDetail .empty-state") : page.locator("#reviewItems .empty-state");
     await expect(state.locator(".empty-state-title")).toHaveText("No forward trade yet");

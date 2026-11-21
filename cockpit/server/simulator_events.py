@@ -38,6 +38,7 @@ VERSIONS = {
     "game.configured": 1,
     "game.locked": 1,
     "game.archived": 1,
+    "game.graduated": 1,  # a locked game that passed its graduation: a system (docs/simulator-plan.md step 6)
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

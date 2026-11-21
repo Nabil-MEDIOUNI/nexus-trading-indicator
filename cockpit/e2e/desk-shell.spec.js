@@ -1,7 +1,7 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: what every page shares. The rail, the top bar and its chip, the notifications, the
 // dialogs and sheets on every device, the keyboard, and the audits that walk every page.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS, sysUrl } = require("./fixtures");
 const { live, SEED, seed, home, path, current, IMPROVE_FULL } = require("./desk-helpers");
 const spacingAudit = require("./spacing-audit");
 const lineAudit = require("./line-audit"); // every line single
@@ -10,7 +10,7 @@ const iconAudit = require("./icon-audit"); // every icon on its text's middle li
 test.describe("the desk", () => {
   test("every rail item lights its area and writes its address", async ({ page }) => {
     await home(page);
-    for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStatistics", "Statistics", /^\/statistics$/], ["railLive", "Live", /^\/$/]]) {
+    for (const [id, word, want] of [["railForward", "Forward", /^\/forward/], ["railBacktest", "Backtest", /^\/backtest/], ["railReviews", "Reviews", /^\/(reviews|trade)/], ["railChart", "Chart", /^\/chart$/], ["railStatistics", "Statistics", /^\/statistics$/], ["railLive", "Live", /^\/live$/]]) {
       await page.locator("#" + id).click();
       await expect(current(page)).toHaveAccessibleName(word); // a phone's shorter word is in the link, hidden. 2026-11-08: the icon rail shows no word, the link keeps its name
       await expect.poll(() => path(page)).toMatch(want);
@@ -20,7 +20,7 @@ test.describe("the desk", () => {
   test("the top bar stays put while the page scrolls, its logo over the rail's icons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await expect(page.locator("#rpN")).not.toHaveText("Reading the trades");
     await page.evaluate(() => window.scrollTo(0, 400));
     expect(await page.evaluate(() => Math.round(document.querySelector(".topbar").getBoundingClientRect().top))).toBe(0);
@@ -66,7 +66,7 @@ test.describe("the desk", () => {
       await page.setViewportSize({ width, height: 860 });
       await home(page); await seed(page);
       for (const p of ["/", "/forward", "/backtest", "/reviews", "/chart", "/statistics", "/improve", "/settings"]) {
-        await page.goto(p + `?asof=${ASOF}`);
+        await page.goto(sysUrl(p) + `?asof=${ASOF}`);
         await page.waitForTimeout(1200);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), p).toBeLessThanOrEqual(0);
       }
@@ -111,18 +111,18 @@ test.describe("the desk", () => {
     await expect(say).toHaveText("Live");
   });
 
-  test("the logo goes home from any page", async ({ page }) => {
-    await page.goto(`/statistics?asof=${ASOF}`);
+  test("the logo goes home, to the Simulator, from any page", async ({ page }) => {
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator("a.brand").click();
     await expect.poll(() => path(page)).toBe("/");
-    await expect(page.locator("#liveTab")).toBeVisible();
+    await expect(page.locator("#simulatorTab")).toBeVisible();
   });
 
   test("no sticky row leaves a gap a scrolled row shows through, on any page", async ({ page }) => {
     // a sticky row sticks to its scroll box's inner edge; a box with top padding showed rows above the stuck row
     await home(page); await seed(page);
     for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings"]) {
-      await page.goto(p + `?asof=${ASOF}`);
+      await page.goto(sysUrl(p) + `?asof=${ASOF}`);
       await page.waitForTimeout(1200);
       const bad = await page.evaluate(() => {
         const out = [];
@@ -146,19 +146,19 @@ test.describe("the desk", () => {
       const run = async (label, sel) => { const r = await page.evaluate(`(${spacingAudit.toString()})(${JSON.stringify(sel)}, 6, 11, ".sr, .cv-now-open")`); const all = [...r.near, ...r.small.map((x) => "small " + x), ...r.cut.map((x) => "cut " + x)]; if (all.length) found[label] = [...new Set(all)]; };
       await page.setViewportSize({ width: w, height: 900 });
       await home(page); await seed(page);
-      await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#liveTab");
-      await page.goto(`/statistics?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#statisticsBody");
+      await page.goto(`${SYS}/live?asof=${ASOF}`); await page.waitForTimeout(1500); await run("live", "#liveTab");
+      await page.goto(`${SYS}/statistics?asof=${ASOF}`); await page.waitForTimeout(1500); await run("statistics", "#statisticsBody");
       // the Improve page in its fullest state, How it works' second tab and Today's log
       await page.route(/\/api\/setups\/records$/, (r) => r.fulfill({ json: IMPROVE_FULL }));
-      await page.goto(`/improve?asof=${ASOF}`); await page.waitForTimeout(1200); await run("improve", "#improveBody");
+      await page.goto(`${SYS}/improve?asof=${ASOF}`); await page.waitForTimeout(1200); await run("improve", "#improveBody");
       await page.unroute(/\/api\/setups\/records$/);
-      await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
+      await page.goto(`${SYS}/live?asof=${ASOF}`); await page.waitForTimeout(1200);
       await page.goto(`/help/what-to-do?asof=${ASOF}`); await page.waitForTimeout(600); await run("help, what to do", "#helpPage");
-      await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(1200);
+      await page.goto(`${SYS}/live?asof=${ASOF}`); await page.waitForTimeout(1200);
       await page.locator("#dayLogBtn").click(); await page.waitForTimeout(800); await run("today's log", "#dayLog");
       await page.keyboard.press("Escape");
       await page.goto(`/settings?asof=${ASOF}`); await page.waitForTimeout(1200); await run("settings", "#settingsTab");
-      await page.goto(`/forward?asof=${ASOF}`); await page.waitForTimeout(2000); await run("forward list", ".review-side");
+      await page.goto(`${SYS}/forward?asof=${ASOF}`); await page.waitForTimeout(2000); await run("forward list", ".review-side");
       await page.goto(`/chart?asof=${ASOF}`); await page.waitForTimeout(2000);
       await page.locator('#cvRail [data-panel="now"]').click(); await page.waitForTimeout(800); await run("chart, live trades", "#cvSide");
       await page.locator('#cvRail [data-panel="alerts"]').click(); await page.waitForTimeout(400); await run("chart, alerts", "#cvSide");
@@ -171,7 +171,7 @@ test.describe("the desk", () => {
 
   test("an info tip stays a second after the icon and while the pointer is on it; Live's records carry their own icons", async ({ page }) => {
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="backtest"]').click();
     const icon = page.locator(".rp-tile .info-i").first();
     await icon.hover();
@@ -187,7 +187,7 @@ test.describe("the desk", () => {
     await page.mouse.move(5, 5);
     await expect(page.locator("#tipLayer")).toBeHidden();
     // Live: no info icon in a family row, Backtest and Forward with the rail's icons
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     const meta = page.locator("#dayTable tr.grp .grp-meta").first();
     await expect(meta.locator(".info-i")).toHaveCount(0);
     await expect(meta.locator('.day-rec use[href="#i-backtest"]')).toHaveCount(1);
@@ -202,7 +202,7 @@ test.describe("the desk", () => {
     const SEL = 'button:not([disabled]):not(.info-i), a[href], [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, select:not([disabled]), input[type="checkbox"]:not([disabled]), input[type="radio"]:not([disabled]), label:has(> input[type="checkbox"]), label:has(> input[type="radio"]), tr[data-href], tr[data-id], [data-backtest-id]';
     const bad = [];
     for (const p of ["/", "/forward", "/backtest", "/backtest/setups", "/reviews", "/chart", "/statistics", "/accounts", "/settings", "/improve"]) {
-      await page.goto(`${p}?asof=${ASOF}`); await page.waitForTimeout(900);
+      await page.goto(`${sysUrl(p)}?asof=${ASOF}`); await page.waitForTimeout(900);
       bad.push(...(await page.evaluate((SEL) => [...document.querySelectorAll(SEL)].filter((el) => { const q = el.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(el).cursor !== "pointer"; }).map((el) => `${el.tagName} ${el.id || el.className} ${getComputedStyle(el).cursor}`), SEL)).map((x) => `${p}: ${x}`));
     }
     expect(bad).toEqual([]);
@@ -222,14 +222,14 @@ test.describe("the desk", () => {
     for (const w of [1440, 1024, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
       for (const [url, sel] of [["/", "#liveTab"], ["/forward", "#reviewsTab"], ["/backtest", "#reviewsTab"], ["/reviews", "#reviewsTab"], ["/statistics", "#statisticsTab"], ["/improve", "#improveTab"], ["/settings", "#settingsTab"], ["/settings/data", "#settingsTab"], ["/chart", "#chartTab"]]) {
-        await page.goto(`${url}?asof=${ASOF}`); await page.waitForTimeout(700);
+        await page.goto(`${sysUrl(url)}?asof=${ASOF}`); await page.waitForTimeout(700);
         const got = await run(sel); if (got.length) bad[`${url} at ${w}`] = got;
         // scrolled: the sticky rows stacked on each other
         await page.evaluate(() => { for (const el of document.querySelectorAll("#liveTab .tbl-wrap, #reviewItems")) el.scrollTop = 400; });
         await page.waitForTimeout(150);
         const sc = await run(sel); if (sc.length) bad[`${url} scrolled at ${w}`] = sc;
       }
-      await page.goto(`/?asof=${ASOF}`);
+      await page.goto(`${SYS}/live?asof=${ASOF}`);
       for (const [open, sel] of [["#alertsBtn", "#inboxDlg"], ["#shortcutsBtn", "#shortcutsDialog"]]) {
         if (!(await page.locator(open).isVisible())) continue; // a phone has no keyboard shortcuts button
         await page.locator(open).click(); await page.waitForTimeout(300);
@@ -246,7 +246,7 @@ test.describe("the desk", () => {
     for (const [w, h] of [[1280, 720], [1024, 768], [1366, 768], [1440, 900]]) {
       await page.setViewportSize({ width: w, height: h });
       for (const p of ["/", "/forward", "/backtest", "/reviews", "/accounts"]) {
-        await page.goto(`${p}?asof=${ASOF}`); await page.waitForTimeout(800);
+        await page.goto(`${sysUrl(p)}?asof=${ASOF}`); await page.waitForTimeout(800);
         expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${p} at ${w}x${h}`).toBeLessThanOrEqual(p === "/accounts" ? 99999 : 0);
       }
     }
@@ -259,10 +259,10 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     const off = {};
     const run = async (label) => { await page.waitForTimeout(900); for (const x of await page.evaluate(`(${iconAudit.toString()})()`)) off[`${label}: ${x.where} ${x.icon}`] = `${x.off}px beside "${x.text}"`; };
-    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/accounts", "/settings", "/settings/data", "/chart", "/help", "/help/what-to-do"]) { await page.goto(`${p}?asof=${ASOF}`); await run(p); }
-    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`); await run("a live trade");
-    await page.goto(`/forward/trade/${encodeURIComponent(SEED.won.id)}?asof=${ASOF}`); await run("a closed trade");
-    await page.goto(`/?asof=${ASOF}`); await page.waitForTimeout(800); await page.locator("#dayLogBtn").click(); await run("the log"); await page.keyboard.press("Escape");
+    for (const p of ["/", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/accounts", "/settings", "/settings/data", "/chart", "/help", "/help/what-to-do"]) { await page.goto(`${sysUrl(p)}?asof=${ASOF}`); await run(p); }
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`); await run("a live trade");
+    await page.goto(`${SYS}/forward/trade/${encodeURIComponent(SEED.won.id)}?asof=${ASOF}`); await run("a closed trade");
+    await page.goto(`${SYS}/live?asof=${ASOF}`); await page.waitForTimeout(800); await page.locator("#dayLogBtn").click(); await run("the log"); await page.keyboard.press("Escape");
     await page.locator("#alertsBtn").click(); await run("the bell"); await page.keyboard.press("Escape");
     if (width < 768) await page.locator("#railMore").click(); // 2026-11-08: on a phone Help is in the sheet More opens
     await page.locator("#helpBtn").click(); await run("help");
@@ -279,18 +279,19 @@ test.describe("the desk", () => {
       return { w: s.textContent.trim(), l: r.left, r: r.right };
     }));
     boxes.sort((a, b) => a.l - b.l);
-    // 2026-11-08, the trader: a bottom bar with the four main areas and More, the other areas in the sheet More opens
-    expect(boxes.map((b) => b.w)).toEqual(["Live", "Chart", "Reviews", "Backtest", "More"]);
+    // 2026-11-08, the trader: a bottom bar with the main areas and More, the other areas in the sheet More opens. 2026-11-21
+    // (docs/simulator-plan.md step 6): on a system's page the Simulator, then the system's Live, Reviews and Backtest
+    expect(boxes.map((b) => b.w)).toEqual(["Simulator", "Live", "Reviews", "Backtest", "More"]);
     const hits = boxes.slice(1).map((b, i) => (b.l < boxes[i].r + 2 ? `${boxes[i].w} runs into ${b.w}` : null)).filter(Boolean);
     expect(hits).toEqual([]);
     expect(boxes[boxes.length - 1].r).toBeLessThanOrEqual(width);
-    for (const id of ["#railLive", "#railChart", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
+    for (const id of ["#railSimulator", "#railLive", "#railReviews", "#railBacktest", "#railMore"]) expect((await page.locator(id).boundingBox()).height, `${id} is a thumb target`).toBeGreaterThanOrEqual(44);
     await page.locator("#railMore").click();
     await expect(page.locator("#railMore")).toHaveAttribute("aria-expanded", "true");
-    for (const id of ["#railSimulator", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
+    for (const id of ["#railChart", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) await expect(page.locator(id)).toBeVisible();
     // 2026-11-20, a fresh review: a seventh area pushed Settings into a row under the bar. Every area of the sheet sits above the bar.
     const barTop = (await page.locator("#railLive").boundingBox()).y;
-    for (const id of ["#railSimulator", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) { const b = await page.locator(id).boundingBox(); expect(b.y + b.height, `${id} above the bar`).toBeLessThanOrEqual(barTop + 0.5); }
+    for (const id of ["#railChart", "#railForward", "#railAccounts", "#railStatistics", "#railImprove", "#helpBtn", "#settingsBtn"]) { const b = await page.locator(id).boundingBox(); expect(b.y + b.height, `${id} above the bar`).toBeLessThanOrEqual(barTop + 0.5); }
     expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.locator("#railStatistics").click();
     await expect.poll(() => path(page)).toBe("/statistics");
@@ -308,7 +309,7 @@ test.describe("the desk", () => {
   test("the rail is its icons only by default, each with its tip and its name, on every page", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     for (const p of railPages) {
-      await page.goto(`${p}?asof=${ASOF}`);
+      await page.goto(`${sysUrl(p)}?asof=${ASOF}`);
       expect(await railW(page), p).toBeLessThan(80);
       await expect(page.locator("#railFold"), p).toBeVisible();
       await expect(page.locator("#railFold"), p).toHaveAttribute("aria-pressed", "true");
@@ -334,7 +335,7 @@ test.describe("the desk", () => {
     }
     // a phone keeps its bar with its words in the default state too (the icons class is set, phones ignore it)
     await page.setViewportSize({ width: 390, height: 800 });
-    await expect(page.locator("#railLive > span")).toBeVisible();
+    await expect(page.locator("#railSimulator > span")).toBeVisible(); // the Chart in a new tab: no system's rail, the Simulator always
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator("#railFold").click();
     for (const w of railWidths) {
@@ -344,33 +345,33 @@ test.describe("the desk", () => {
     }
     // a phone keeps its own bar at the bottom with its words, whatever the state
     await page.setViewportSize({ width: 390, height: 800 });
-    await expect(page.locator("#railLive")).toHaveText("Live");
-    await expect(page.locator("#railLive > span")).toBeVisible();
+    await expect(page.locator("#railSimulator")).toHaveText("Simulator");
+    await expect(page.locator("#railSimulator > span")).toBeVisible(); // the Chart in a new tab: no system's rail, the Simulator always
     await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => railW(page)).toBeGreaterThanOrEqual(200);
   });
 
-  test("the rail opens with names in four groups on the trader's click, and stays open on every page and after a reload", async ({ page }) => {
+  test("the rail opens with names in its groups on the trader's click, and stays open on every page and after a reload", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await home(page);
     await page.locator("#railFold").click();
     await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#railFold")).toHaveAccessibleName("Show icons only");
     expect(await railW(page)).toBeGreaterThanOrEqual(200);
-    await expect(page.locator("#rail .rail-h")).toHaveText(["Learn", "Trade", "System", "Account"]);
+    await expect(page.locator("#rail .rail-h")).toHaveText(["Learn", "System"]); // on a system's page: the Simulator and the Chart, then the system's own
     const row = await page.locator("#railLive").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
     expect(row.side).toBe(true); // the word beside its icon, not under it
     expect(row.mid).toBeLessThanOrEqual(1.5);
     await expect(page.locator("#railLive")).not.toHaveAttribute("data-tip", /./);
     expect(await page.evaluate(() => localStorage.getItem("nexusRail"))).toBe("full");
     // the rail's own links and the addresses: open on every page
-    for (const id of ["railChart", "railReviews", "railBacktest", "railForward", "railStatistics", "railAccounts", "railImprove", "railLive"]) {
+    for (const id of ["railReviews", "railBacktest", "railForward", "railStatistics", "railAccounts", "railImprove", "railLive", "railChart"]) { // the Chart last: it leaves the system
       await page.locator("#" + id).click();
       expect(await railW(page), id).toBeGreaterThanOrEqual(200);
     }
     for (const p of railPages) {
-      await page.goto(`${p}?asof=${ASOF}`);
+      await page.goto(`${sysUrl(p)}?asof=${ASOF}`);
       expect(await railW(page), p).toBeGreaterThanOrEqual(200);
       await expect(page.locator("#railFold"), p).toHaveAttribute("aria-pressed", "false");
     }
@@ -416,7 +417,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
 
   for (const [sel, url, open] of OPEN) test(`a phone: ${sel} is a sheet from the bottom edge, as wide as the screen, 44px controls, Escape closes it`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${url}?asof=${ASOF}`);
+    await page.goto(`${sysUrl(url)}?asof=${ASOF}`);
     await expect(page.locator("h1")).toBeVisible();
     await open(page);
     const dlg = page.locator(sel);
@@ -455,7 +456,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
   for (const [w, h] of [[768, 1024], [1024, 768], [1440, 900]]) test(`at ${w}px a dialog stays centred and as wide as its content asks`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     for (const [sel, url, open, max] of [[...OPEN[0], 480], [...OPEN[3], 560], [...OPEN[2], 440]]) {
-      await page.goto(`${url}?asof=${ASOF}`);
+      await page.goto(`${sysUrl(url)}?asof=${ASOF}`);
       await expect(page.locator("h1")).toBeVisible();
       await open(page);
       await expect(page.locator(sel)).toBeVisible();
@@ -491,7 +492,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/settings?asof=${ASOF}`);
     const nav = page.locator("#settingsBody .set-nav");
-    await expect(nav.locator("a")).toHaveCount(5);
+    await expect(nav.locator("a")).toHaveCount(6);
     let links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
     for (const r of links) expect(r.height).toBeGreaterThanOrEqual(44);
@@ -509,7 +510,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
 
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto(`/settings?asof=${ASOF}`);
-    await expect(nav.locator("a")).toHaveCount(5);
+    await expect(nav.locator("a")).toHaveCount(6);
     links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
     expect(await nav.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(false); // every part in view on a tablet
@@ -520,7 +521,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/settings?asof=${ASOF}`);
-    await expect(nav.locator("a")).toHaveCount(5);
+    await expect(nav.locator("a")).toHaveCount(6);
     links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.left))).size).toBe(1); // one under the other
   });
@@ -552,14 +553,14 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
       const s = await page.evaluate(() => { const e = document.activeElement, cs = getComputedStyle(e); return { id: e.id, rail: !!e.closest("#rail"), ring: (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none" }; });
       if (s.rail) { ids.push(s.id); expect(s.ring, s.id).toBe(true); }
     }
-    expect(ids).toEqual(expect.arrayContaining(["railLive", "railChart", "railReviews", "railBacktest", "railMore"]));
+    expect(ids).toEqual(expect.arrayContaining(["railSimulator", "railLive", "railReviews", "railBacktest", "railMore"]));
   });
 
   test("Statistics on a phone: the period line starts where the words above it start", async ({ page }) => {
     // the round's finding: at 390px "7.8 years: 15 Jan 2019 to 7 Nov 2026" sat 8px right of the line above it
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await page.locator('.rp-src [data-src="system"]').click();
     await expect(page.locator("#rpSpan")).toBeVisible();
     await page.locator("#rpSpan").evaluate((s) => { s.textContent = "7.8 years: 15 Jan 2019 to 7 Nov 2026"; }); // the trader's period, as long as it gets

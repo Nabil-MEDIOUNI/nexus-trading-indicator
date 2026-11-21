@@ -99,6 +99,13 @@
     const add = g ? `<a class="btn" href="/simulator/new">${ic("plus")}<span>New game</span></a>` : ""; // with no game the empty state holds the one New game
     return `<div class="rp-head sim-head"><h2>Simulator</h2>${pick}${add}</div>`;
   }
+  // the games that graduated: each a system, its pages under /systems/<id>/ (docs/simulator-plan.md step 6). The rail shows a
+  // system's pages only while one is on screen, so this card is the way into each
+  function systems(list) {
+    const out = list.filter((x) => x.status === "graduated");
+    if (!out.length) return "";
+    return `<section class="rp-card sim-systems" aria-labelledby="simSystemsH"><div class="rp-card-h"><h3 id="simSystemsH">Your systems</h3><p class="k">Games that graduated. Each one trades on its own pages: Live, Reviews, Backtest, Forward, Accounts, Statistics and Improve.</p></div><ul class="sim-systems-list">${out.map((x) => `<li><span><b>${esc(x.name)}</b><span class="k">Graduated ${esc((x.graduated_at || "").slice(0, 10))}</span></span><a class="btn" href="/systems/${esc(x.id)}/live">${ic("live")}<span>Open ${esc(x.name)}</span></a></li>`).join("")}</ul></section>`;
+  }
   function archived(list) {
     const old = list.filter((x) => x.status === "archived");
     if (!old.length) return "";
@@ -109,18 +116,18 @@
   function draw(list, id) {
     const body = $("simulatorBody"); if (!body) return;
     const active = list.filter((x) => x.status !== "archived");
-    if (!active.length) { body.innerHTML = head(list, null) + emptyState(EMPTY.none) + archived(list); where(null); return; }
+    if (!active.length) { body.innerHTML = head(list, null) + emptyState(EMPTY.none) + archived(list); where(null); return; } // a graduated game is active: never this
     const g = full(active.find((x) => x.id === id) || active.find((x) => x.id === recalled()) || active[0]);
     gameId = g.id;
     const draft = g.status === "draft", lvl = Math.max(1, num(g.level)), days = num(g.days); // a game is on level 1 at least
-    const inCareer = !draft && lvl > LEVELS.length;
+    const inCareer = !draft && (lvl > LEVELS.length || g.status === "graduated"); // a system has mastered every level
     const career = `<li class="sim-level" data-state="${inCareer ? "current" : "locked"}"><span class="sim-node" aria-hidden="true">${inCareer ? ic("sim") : ic("lock")}</span><div class="sim-level-card"><h3>${esc(CAREER.name)}<span class="sr">, ${inCareer ? "where you are" : "locked"}</span></h3><p class="sim-level-text">${esc(CAREER.text)}</p>`
       + (inCareer ? current(LEVELS.length + 1, g) : `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Unlocks when: the live record matches the backtest</span></p>`) + "</div></li>";
     const path = LEVELS.map((l) => level(l, { ...g, level: lvl }, draft)).join("") + career;
     const said = draft ? `${g.name}: a draft. Set it up, then lock it to start.` : `${g.name}: ${inCareer ? "every level mastered" : `level ${lvl} of ${LEVELS.length}`}, ${days === 1 ? "1 day played" : days ? `${days} days played` : "no day played yet"}.`;
     const setup = draft ? `<section class="rp-card sim-draft" aria-labelledby="simDraftH"><div class="rp-card-h"><h3 id="simDraftH">Finish setting up ${esc(g.name)}</h3><p class="k">Its levels open once it is locked. Every part is saved as you go.</p></div><div class="sim-actions"><button type="button" class="btn" data-sim="archive">Archive</button><a class="btn primary" href="/simulator/${esc(g.id)}/setup/goal">Continue setup</a></div></section>` : "";
     const keep = !draft ? `<div class="sim-actions sim-keep"><button type="button" class="btn" data-sim="archive">Archive this game</button></div>` : "";
-    body.innerHTML = head(list, g) + `<p class="rp-says">${esc(said)}</p>` + setup
+    body.innerHTML = head(list, g) + `<p class="rp-says">${esc(said)}</p>` + systems(list) + setup
       + `<div class="sim-grid"><section aria-label="The path"><ol class="sim-path">${path}</ol>${keep}</section>${side(g)}</div>` + archived(list)
       + `<dialog class="review-dlg" id="simArchiveDlg" aria-labelledby="simArchiveH"><h3 id="simArchiveH">Archive ${esc(g.name)}?</h3><p class="k">It leaves your games and is kept as it was, never changed. Its name is free again.</p><div class="review-dlg-btns"><button type="button" class="btn" id="simArchiveNo">Keep it</button><button type="button" class="btn danger" id="simArchiveYes">Archive</button></div></dialog>`;
     where(g, lvl, draft);

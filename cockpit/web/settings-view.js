@@ -4,12 +4,13 @@
 (function (root) {
   const PARTS = [
     ["trading", "Trading"],
+    ["games", "Games"],
     ["data", "Your data"],
     ["privacy", "Privacy"],
     ["terms", "Terms"],
     ["about", "About and credits"],
   ];
-  const NAV_IC = { trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
+  const NAV_IC = { games: "i-sim", trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
@@ -100,6 +101,12 @@
           <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>
         </tbody>
       </table></details>`,
+    // the Simulator's games, every one of them (docs/simulator-plan.md step 6): a game is opened, set up and archived on its
+    // own page, this list says where each stands
+    games: () => `
+      <div class="set-headrow"><h2>Games</h2><a class="btn" href="/simulator/new">New game</a></div>
+      <p class="set-lead">Every game you made in the Simulator. A game is set up and archived on its own page, and it is never deleted.</p>
+      <div id="setGames" aria-busy="true"><p class="k">Reading your games.</p></div>`,
     privacy: () => `
       <h2>Privacy</h2>
       <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
@@ -143,6 +150,19 @@
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
     if (part === "trading") wireTrading();
+    if (part === "games") wireGames();
+  }
+  const GAME_STATUS = { draft: "Draft", locked: "Playing", graduated: "A system", archived: "Archived" };
+  async function wireGames() {
+    const box = $("setGames"); if (!box || !window.SimulatorApi) return;
+    const r = await SimulatorApi.list();
+    if (!box.isConnected) return;
+    box.removeAttribute("aria-busy");
+    if (!r.ok) { box.innerHTML = `<p class="k">The games could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
+    const list = r.data.games || [];
+    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No game yet", text: "A game turns your way of trading into a system, level by level.", action: { label: "New game", href: "/simulator/new" } }); return; }
+    const where = (g) => (g.status === "graduated" ? `/systems/${g.id}/live` : g.status === "draft" ? `/simulator/${g.id}/setup/goal` : `/simulator/${g.id}`);
+    box.innerHTML = `<table class="set-table"><caption class="sr">Your games</caption><thead><tr><th scope="col">Name</th><th scope="col">Where it stands</th><th scope="col">Made</th></tr></thead><tbody>${list.map((g) => `<tr><td>${g.status === "archived" ? esc(g.name) : `<a href="${esc(where(g))}">${esc(g.name)}</a>`}</td><td>${esc(GAME_STATUS[g.status] || g.status)}${g.status === "locked" ? `, level ${Math.max(1, Number(g.level) || 1)}` : ""}</td><td>${esc((g.created_at || "").slice(0, 10))}</td></tr>`).join("")}</tbody></table>`;
   }
   async function wireTrading() {
     if (!settings) {

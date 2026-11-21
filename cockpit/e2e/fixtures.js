@@ -7,6 +7,7 @@
 const { test: base, expect } = require("@playwright/test");
 const { AxeBuilder } = require("@axe-core/playwright");
 const { spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const net = require("net");
 const os = require("os");
@@ -154,6 +155,38 @@ async function installSocket(page) {
   return ctl;
 }
 
+// docs/simulator-plan.md step 6: a system's pages (Live, Reviews, Backtest, Forward, Accounts, Statistics, Improve) answer only
+// under /systems/<id>/. Each test server holds one graduated test system, its id fixed by the key that makes it (the server's
+// _id_of), so a test writes a system page's address as `${SYS}/live`. A test of the Simulator's own home opts out
+// (test.use({ system: false })).
+const SYSTEM_KEY = "e2e-test-system";
+function idOfKey(key) {
+  let h = BigInt("0x" + crypto.createHash("sha256").update(key, "utf8").digest("hex"));
+  const abc = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let out = "";
+  for (let i = 0; i < 10; i++) { out += abc[Number(h % 36n)]; h /= 36n; }
+  return "g_" + out;
+}
+const SYSTEM_ID = idOfKey(SYSTEM_KEY), SYS = `/systems/${SYSTEM_ID}`;
+// a page's address as the tests of before wrote it, in the frame of now: a system page (and "/", which was Live) under the test
+// system, any other address as it is
+const SYSTEM_PAGE = /^\/(live|forward|backtest|reviews|statistics|improve|accounts|trade|stats|review)(\/|$)/;
+function sysUrl(u) {
+  const m = String(u).match(/^([^?#]*)(.*)$/), p = m[1], rest = m[2];
+  if (p === "/" && !/#tab=/.test(rest)) return `${SYS}/live${rest}`;
+  return SYSTEM_PAGE.test(p) ? SYS + p + rest : u;
+}
+// the test system: made and locked through the API, then its graduation written into its log the way level 9 will (no route
+// writes it)
+async function seedSystem(app) {
+  const post = async (p, body, h) => { const r = await fetch(app.url + p, { method: "POST", headers: { "Content-Type": "application/json", ...h }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(`${p}: ${r.status} ${JSON.stringify(j)}`); return j; };
+  const g = await post("/api/v1/games", { name: "Test system", style: "day" }, { "Idempotency-Key": SYSTEM_KEY });
+  if (g.id !== SYSTEM_ID) throw new Error(`the test system's id ${g.id} is not ${SYSTEM_ID}`);
+  const l = await post(`/api/v1/games/${g.id}/lock`, {}, { "Idempotency-Key": `${SYSTEM_KEY}-lock`, "If-Match": `"${g.version}"` });
+  const n = l.version + 1;
+  fs.appendFileSync(path.join(app.dir, "simulator", g.id, "events.jsonl"), JSON.stringify({ n, id: `e${n}_seed0000`, type: "game.graduated", v: 1, at: Date.now(), berlin: "2026-11-21T12:00:00+01:00", key: `${SYSTEM_KEY}-graduated`, data: {} }) + String.fromCharCode(10));
+}
+
 // A trade of the trader's own in Reviews, Go already said (ready), written as trades.json of the test's server.
 function reviewTrade(o) {
   const at = o.entryTime;
@@ -167,7 +200,8 @@ function seedReviewTrades(app, trades) {
 const test = base.extend({
   serverEnv: [{}, { option: true }], // extra server settings for one test
   servers: [async ({}, use) => { const pool = serverPool(); await use(pool); await pool.close(); }, { scope: "worker" }], // eslint-disable-line no-empty-pattern
-  app: async ({ serverEnv, servers }, use) => { const s = await servers.take({ ...serverEnv }); await use(s); servers.release(s); },
+  system: [true, { option: true }], // the graduated test system on the server (SYS), false for the Simulator's empty home
+  app: async ({ serverEnv, servers, system }, use) => { const s = await servers.take({ ...serverEnv }); if (system) await seedSystem(s); await use(s); servers.release(s); },
   baseURL: async ({ app }, use) => { await use(app.url); },
   // Every page gets the fake Kraken REST and WebSocket, so a test never reaches the real Kraken.
   // Live's Forming section is shut by default; the tests that work its rows open it (one test checks the default)
@@ -175,9 +209,9 @@ const test = base.extend({
   socket: async ({ page }, use) => { await use(page.socketCtl); },
 });
 
-// Open the app at the replayed moment, on Live unless the hash names a tab. hash is for example "#tab=chart".
+// Open the app at the replayed moment, on the test system's Live unless the hash names a tab. hash is for example "#tab=chart".
 async function openApp(page, { hash = "", asof = ASOF } = {}) {
-  await page.goto(`/?asof=${asof}${hash}`);
+  await page.goto(hash ? `/?asof=${asof}${hash}` : `${SYS}/live?asof=${asof}`);
   await expect(page.locator("h1")).toBeVisible();
 }
 
@@ -191,4 +225,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { SYS, SYSTEM_ID, seedSystem, sysUrl, test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

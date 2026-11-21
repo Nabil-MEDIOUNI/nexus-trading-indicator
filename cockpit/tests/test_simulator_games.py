@@ -910,3 +910,181 @@ if __name__ == "__main__":
     import unittest
 
     unittest.main()
+
+
+class Systems(GamesBase):
+    """Step 6: a game that graduated is a system, read at /api/v1/systems. No route writes the graduation (level 9 will):
+    the tests write its event the way the game will."""
+
+    def graduate(self, gid):
+        G._write(gid, f"grad-{gid}", "game.graduated", {})
+
+    def locked(self, name):
+        g, _ = self.create(name)
+        st, _, lk = self.req(
+            "POST",
+            f"/api/v1/games/{g['id']}/lock",
+            {},
+            key=f"l-{name}",
+            match=f'"{g["version"]}"',
+        )
+        self.assertEqual(st, 200, lk)
+        return lk
+
+    def test_a_locked_game_that_graduates_is_a_system_and_only_it_is_listed(self):
+        a = self.locked("A")
+        self.locked("B")
+        self.create("C")
+        self.assertEqual(self.req("GET", "/api/v1/systems")[2], {"systems": []})
+        self.graduate(a["id"])
+        g = self.req("GET", f"/api/v1/games/{a['id']}")[2]
+        self.assertEqual(g["status"], "graduated")
+        self.assertTrue(g["graduated_at"])
+        st, _, body = self.req("GET", "/api/v1/systems")
+        self.assertEqual(st, 200)
+        self.assertEqual([s["id"] for s in body["systems"]], [a["id"]])
+        st, _, one = self.req("GET", f"/api/v1/systems/{a['id']}")
+        self.assertEqual((st, one["name"]), (200, "A"))
+
+    def test_a_draft_never_graduates_and_a_graduated_game_is_never_changed(self):
+        d, _ = self.create("Draft")
+        self.graduate(d["id"])  # an event out of order is passed over
+        self.assertEqual(
+            self.req("GET", f"/api/v1/games/{d['id']}")[2]["status"], "draft"
+        )
+        self.problem(
+            self.req("GET", f"/api/v1/systems/{d['id']}"), 404, "system-not-found"
+        )
+        self.problem(
+            self.req("GET", "/api/v1/systems/g_nosuchgame"), 404, "system-not-found"
+        )
+        a = self.locked("Grad")
+        self.graduate(a["id"])
+        v = f'"{self.req("GET", f"/api/v1/games/{a['id']}")[2]["version"]}"'
+        self.problem(
+            self.req(
+                "PUT",
+                f"/api/v1/games/{a['id']}/config/graduation",
+                {"pass_within_days": 9},
+                key="g2",
+                match=v,
+            ),
+            409,
+            "game-graduated",
+        )
+        self.problem(
+            self.req("POST", f"/api/v1/games/{a['id']}/lock", {}, key="g3", match=v),
+            409,
+            "game-graduated",
+        )
+        self.problem(
+            self.req("POST", "/api/v1/systems", {}, key="g4"), 405, "method-not-allowed"
+        )
+
+
+class TheFrame(base.ServerCase):
+    """Step 6: the Simulator is home, the system pages live under /systems/<id>/, their old addresses lead to the Simulator."""
+
+    def get(self, path):
+        r = urllib.request.Request(self.api.base + path, method="GET")
+
+        class NoFollow(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+
+        try:
+            with urllib.request.build_opener(NoFollow).open(r, timeout=15) as res:
+                return res.status, dict(res.headers)
+        except urllib.error.HTTPError as err:
+            with err:
+                return err.code, dict(err.headers)
+
+    def test_the_old_addresses_lead_to_the_simulator_with_their_query(self):
+        for p in [
+            "/live",
+            "/forward",
+            "/backtest",
+            "/reviews",
+            "/statistics",
+            "/improve",
+            "/accounts",
+            "/stats",
+            "/review",
+            "/backtest/found",
+            "/live/trade/x1",
+            "/trade/x2",
+            "/review/x3",
+            "/forward/trade/x4",
+            "/backtest/trade/x5",
+            "/statistics/x6",
+            "/accounts/x7",
+            "/systems",  # no system named
+            "/systems/",
+            "/systems/ABC/live",  # an id of another shape
+        ]:
+            st, h = self.get(p + "?asof=1")
+            self.assertEqual((p, st), (p, 302))
+            self.assertEqual(h["Location"], "/simulator?asof=1")
+
+    def test_the_home_the_simulator_the_chart_and_a_systems_pages_are_the_app(self):
+        for p in [
+            "/",
+            "/simulator",
+            "/chart",
+            "/settings",
+            "/help",
+            "/systems/g_abcdef12/live",
+            "/systems/g_abcdef12/backtest/trade/x",
+        ]:
+            self.assertEqual((p, self.get(p)[0]), (p, 200))
+
+
+class HistoryStatus(base.ServerCase):
+    """Step 6: the footer says how current the Kraken history is (/api/history/status)."""
+
+    def setUp(self):
+        super().setUp()
+        import market_candles as M
+
+        self.M = M
+        self.saved = (M.has_history, M.candles, dict(M._status))
+        M._status.update(at=0.0, answer=None)
+
+    def tearDown(self):
+        self.M.has_history, self.M.candles = self.saved[0], self.saved[1]
+        self.M._status.clear()
+        self.M._status.update(self.saved[2])
+        super().tearDown()
+
+    def fake(self, ends):
+        class Local:
+            def covered_until(self, coin):
+                return ends.get(coin)
+
+        class Store:
+            local = Local()
+
+        self.M.has_history = lambda: True
+        self.M.candles = lambda: Store()
+
+    def test_without_the_history_it_says_so(self):
+        self.M.has_history = lambda: False
+        with urllib.request.urlopen(self.api.base + "/api/history/status") as r:
+            self.assertEqual(json.loads(r.read()), {"available": False})
+
+    def test_the_slowest_market_bounds_it_and_the_ones_behind_are_named(self):
+        import kraken_history
+
+        now = 1_800_000_000_000
+        coins = list(kraken_history.PAIRS)
+        ends = {c: now - 60000 for c in coins}
+        ends[coins[1]] = now - 3 * 3600000  # three hours behind
+        ends[coins[2]] = None  # no history yet
+        self.fake(ends)
+        got = self.M.history_status(now_ms=now)
+        self.assertTrue(got["available"])
+        self.assertEqual(got["until"], now - 3 * 3600000)
+        self.assertEqual(got["behind"], sorted([coins[1], coins[2]]))
+        self.assertEqual(got["markets"], len(coins))
+        ends[coins[1]] = now  # caught up, but the answer is kept a minute
+        self.assertEqual(self.M.history_status(now_ms=now)["until"], now - 3 * 3600000)

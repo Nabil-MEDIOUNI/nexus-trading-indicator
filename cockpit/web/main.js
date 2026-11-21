@@ -9,7 +9,7 @@ const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["live", "rai
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
   simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the game that turns the trader's way of trading into a system (docs/simulator.md)
-  live: { btn: "railLive", views: [["live", "/"], ["reviews:live", "/"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
+  live: { btn: "railLive", views: [["live", "/live"], ["reviews:live", "/live"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
   reviews: { btn: "railReviews", views: [["reviews:all", "/reviews"]] },
@@ -20,7 +20,13 @@ const AREAS = {
   settings: { btn: "settingsBtn", views: [["settings", "/settings"]] },
   help: { btn: "helpBtn", views: [["help", "/help"]] }, // Help is a page, each setup family with its picture and its words
 };
-const PATH_VIEW = { "/simulator": "simulator", "/": "live", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
+// the pages of a graduated system (Live, Forward, Backtest, Reviews, Statistics, Improve, Accounts) answer only under
+// /systems/<id>/ (system-path.js reads the prefix off): without a system on screen their address leads to the Simulator
+const SYSTEM_AREAS = ["live", "forward", "backtest", "reviews", "statistics", "improve", "accounts"];
+const onSystem = () => !!(window.SystemPath && SystemPath.system());
+// a system's page on screen, or a tool (the Chart, Settings, Help) opened from one: its rail and its pages are a click away
+const inSystem = () => onSystem() || !!(window.SystemPath && SystemPath.inside());
+const PATH_VIEW = { "/simulator": "simulator", "/": "simulator", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
 // the addresses of before (the server forwards them, a link inside the page lands here): written anew as the page's own
 const OLD_PATHS = ["/review", "/stats", "/backtest/found"];
 // the tab names of before in an old /#tab= address
@@ -40,9 +46,10 @@ const areaOf = (view) => {
   if (view === "reviews:live") return "live";
   if (view === "reviews:backtest") return "backtest";
   if (view === "reviews:all") return "reviews";
-  return Object.keys(AREAS).find((k) => AREAS[k].views.some(([v]) => v === view)) || "forward";
+  return Object.keys(AREAS).find((k) => AREAS[k].views.some(([v]) => v === view)) || "simulator";
 };
 function showView(view, push) {
+  if (!inSystem() && SYSTEM_AREAS.includes(areaOf(view))) view = "simulator"; // a system's page, no system on screen or behind the tool
   const [panel, list] = view.split(":");
   if (panel === "reviews" && typeof ReviewsView !== "undefined" && ReviewsView.setSource) ReviewsView.setSource(list === "forward" ? { source: "backtest", backtest: "", kind: "forward" } : list === "live" ? { source: "backtest", backtest: "", kind: "live" } : list === "backtest" ? { source: "backtest", backtest: "", kind: "backtest" } : { source: "all" });
   showTab(panel, push);
@@ -84,7 +91,7 @@ function paintTitle() {
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
 $("rail").addEventListener("keydown", (e) => {
-  const keys = ["simulator", "live", "chart", "accounts", "forward", "reviews", "statistics", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
+  const keys = ["simulator", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
   e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();
@@ -95,6 +102,24 @@ $("rail").addEventListener("keydown", (e) => {
   const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const tick = () => { const now = new Date(); el.textContent = fmt.format(now); el.dateTime = now.toISOString(); el.setAttribute("aria-label", `Berlin time ${fmt.format(now)}`); };
   tick(); setInterval(tick, 15000);
+})();
+
+// the footer: how current the Kraken history is (docs/simulator-plan.md step 6), read once a minute. Hidden when this computer
+// has no history (a test server, a first start before the import)
+(function () {
+  const li = $("footHistory"), out = $("footHistoryText"); if (!li || !out) return;
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  async function read() {
+    let s = null;
+    try { const r = await fetch("/api/history/status", { cache: "no-store" }); if (r.ok) s = await r.json(); } catch (e) { /* no answer: the line keeps what it said */ return; }
+    if (!s || !s.available || !s.until) { li.hidden = true; return; }
+    const until = new Date(s.until), today = day.format(new Date()) === day.format(until);
+    const behind = (s.behind || []).length;
+    out.textContent = `up to ${today ? "" : day.format(until) + ", "}${clock.format(until)}` + (behind ? `, ${behind} ${behind === 1 ? "market" : "markets"} catching up` : "");
+    li.hidden = false;
+  }
+  read(); setInterval(read, 60000);
 })();
 
 // ---------------------------------------------------------------- page state in the address bar
@@ -118,29 +143,49 @@ function writeHash(kind) {
   if (st.tab === "simulator" && location.pathname.startsWith("/simulator/")) return; // the Simulator writes its own (a game, its setup)
   const reviewPath = st.tab === "reviews" && st.review && st.review !== "/reviews" ? st.review : null;
   const url = (reviewPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "");
-  if (location.pathname + location.search + location.hash === url) return;
+  if ((window.SystemPath ? SystemPath.path() : location.pathname) + location.search + location.hash === url) return; // a system page's address is compared without its prefix
   if (push) history.pushState({ nx: 1 }, "", url); else history.replaceState(history.state, "", url);
 }
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   applying = true;
   try {
-    const path = location.pathname;
+    if (window.SystemPath) SystemPath.paint();
+    const sysPath = window.SystemPath ? SystemPath.path() : location.pathname;
+    // a system page's address with no system on screen and none known (system-path.js prefixes it when one is): the Simulator,
+    // in its place
+    if (!onSystem() && window.SystemPath && (SystemPath.isPage(sysPath) || sysPath.startsWith("/review/") || OLD_PATHS.includes(sysPath) || PAGE_ALIAS[sysPath])) { history.replaceState(history.state, "", "/simulator" + location.search); }
+    const path = window.SystemPath ? SystemPath.path() : location.pathname;
     // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
     const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "reviews:all" : /^\/forward\/trade\/.+/.test(path) ? "reviews:forward" : /^\/live\/trade\/.+/.test(path) ? "reviews:live" : /^\/backtest\/trade\/.+/.test(path) ? "reviews:backtest" : null;
     // the view from the path; /#tab=chart, /review, /stats and /backtest/setups still open their page and are written anew
     const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || (path.startsWith("/simulator/") ? "simulator" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
     const tabAsked = OLD_TABS[p.get("tab")] || p.get("tab");
-    const legacy = path === "/" && tabAsked && MAIN_TABS.some((t) => t[0] === tabAsked) ? tabAsked : "live";
+    const legacy = path === "/" && tabAsked && MAIN_TABS.some((t) => t[0] === tabAsked) && (onSystem() || !SYSTEM_AREAS.includes(tabAsked)) ? tabAsked : onSystem() ? "live" : "simulator";
     const view = tradePage || byPath || legacy;
     if (view.startsWith("reviews:")) showView(view, false); else showTab(view, false);
     if (tradePage) ReviewsView.route(path); else if (view === "reviews:all") ReviewsView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
   } finally { applying = false; }
   lastState = stateNow();
   paintTitle();
-  if (location.hash.includes("tab=") || PAGE_ALIAS[location.pathname] || location.pathname.startsWith("/review/") || OLD_PATHS.includes(location.pathname)) writeHash("replace"); // an old address: written as the view's own
+  checkSystem();
+  const was = window.SystemPath ? SystemPath.path() : location.pathname;
+  if (location.hash.includes("tab=") || PAGE_ALIAS[was] || was.startsWith("/review/") || OLD_PATHS.includes(was)) writeHash("replace"); // an old address: written as the view's own
 }
 window.addEventListener("popstate", () => readHash());
+// a system's address is checked once with the server: an id that never graduated leads to the Simulator and says why
+const systemsSeen = new Map();
+async function checkSystem() {
+  const id = window.SystemPath ? SystemPath.system() : "";
+  if (!id) return;
+  if (!systemsSeen.has(id)) systemsSeen.set(id, fetch(`/api/v1/systems/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.status !== 404).catch(() => true)); // no answer: the page stays
+  if (await systemsSeen.get(id)) return;
+  SystemPath.forget(id); // the dead id is never used again in this tab
+  if (SystemPath.system() !== id) return;
+  history.replaceState(history.state, "", "/simulator");
+  readHash();
+  toast("There is no system at this address. A game becomes a system when it graduates.");
+}
 
 // ---------------------------------------------------------------- links inside the desk stay inside it
 // a plain link to one of the desk's own addresses changes the page in place, so the chart and the lists keep their state

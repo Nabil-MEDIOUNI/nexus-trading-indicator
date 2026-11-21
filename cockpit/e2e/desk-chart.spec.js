@@ -1,7 +1,7 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: the Chart page as part of the desk, its bar, its plus at the scale, its Live trades
 // panel and its address.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS } = require("./fixtures");
 const { OPEN_AT, FAM, live, SEED, seed, home, path } = require("./desk-helpers");
 
 test.describe("the desk", () => {
@@ -145,7 +145,7 @@ test.describe("the desk", () => {
     const at = OPEN_AT + 10 * 60000; // a 5m entry ten minutes into a 15m candle
     const t5 = live({ id: "live|ALGO|x5|1|-1", kz: "London", setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, orderAt: at, touchAt: at - 900000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: at } });
     expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [t5], source: "live" })).toBe(200);
-    await page.goto(`/live/trade/${encodeURIComponent(t5.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(t5.id)}?asof=${ASOF}`);
     await page.waitForFunction((x) => ChartView.review && ChartView.review.t.id === x && ChartView.chart.state.ready, t5.id);
     await page.locator('#cvTfs [data-tf="15m"]').click();
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
