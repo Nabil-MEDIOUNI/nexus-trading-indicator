@@ -584,6 +584,9 @@ class AppHandler(
             )
             or parsed.path.startswith("/settings/")
             or parsed.path.startswith("/help/")
+            or parsed.path.startswith(
+                "/simulator/"
+            )  # a game, its setup: the app (simulator-view.js routes them)
             or parsed.path.startswith("/trade/")
             or parsed.path.startswith("/backtest/")
             or parsed.path.startswith("/forward/")

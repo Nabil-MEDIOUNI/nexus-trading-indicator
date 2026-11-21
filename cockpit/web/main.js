@@ -161,6 +161,7 @@ function writeHash(kind) {
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
   if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // Help writes its own part's address
   if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // the Chart writes its own address (coin, timeframe, replay)
+  if (st.tab === "simulator" && location.pathname.startsWith("/simulator/")) return; // the Simulator writes its own (a game, its setup)
   const reviewPath = st.tab === "reviews" && st.review && st.review !== "/reviews" ? st.review : null;
   const url = (reviewPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "");
   if (location.pathname + location.search + location.hash === url) return;
@@ -174,7 +175,7 @@ function readHash() {
     // a trade page: a taken trade (/trade/<id>, /review/<id> of before) or a found trade (/backtest/trade/<id>)
     const tradePage = PAGE_ALIAS[path] ? null : /^\/(trade|review)\/.+/.test(path) ? "reviews:all" : /^\/forward\/trade\/.+/.test(path) ? "reviews:forward" : /^\/live\/trade\/.+/.test(path) ? "reviews:live" : /^\/backtest\/trade\/.+/.test(path) ? "reviews:backtest" : null;
     // the view from the path; /#tab=chart, /review, /stats and /backtest/setups still open their page and are written anew
-    const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
+    const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || (path.startsWith("/simulator/") ? "simulator" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
     const tabAsked = OLD_TABS[p.get("tab")] || p.get("tab");
     const legacy = path === "/" && tabAsked && MAIN_TABS.some((t) => t[0] === tabAsked) ? tabAsked : "live";
     const view = tradePage || byPath || legacy;
