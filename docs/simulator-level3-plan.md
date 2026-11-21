@@ -75,6 +75,15 @@ is and writes that difference down. Level 8 (the proof) plays Kraken's own rules
 - **Tests:** a day that loses 3 percent ends the account and stops new positions that day, the floor never moves, a pass
   starts a new account, the book equals `trader_book.book` on the same trades.
 
+- **Built 2026-11-21, decided on the way (a fresh review):** the accounts run on a game clock: his level 3 blind days laid
+  end to end on Berlin dates from 2001-01-01 in the order he played them, lined up on their 07:00 starts (the clocks change
+  before 07:00, so a day keeps its length), a day starting the day after the last exit before it. The book is asked at the
+  last exit (it settles a trade only when asked past it). The accounts show the days that have ended only, so an open day
+  shows nothing, blind or a repeat alike. The day's loss decides the stop for the day, whether the account ended by it or
+  by its floor on that day. A repeat is stopped like any day, decided on a copy of the book that is never kept. The one
+  exception to "one check for the API and the fold": the fold does not play the book again for the day loss of each
+  placement. The API is the only writer of a placement.
+
 ## Step 4. The measures and the exit
 
 - **Written before any position exists:** level 4 opens when 40 level 3 blind days are played to their end (a day with
