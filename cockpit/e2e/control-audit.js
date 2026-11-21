@@ -16,7 +16,8 @@ async function controlAudit(page, root, { skip = null } = {}) {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       if (r.width < 1 || r.height < 1 || s.visibility === "hidden" || el.closest("[hidden]")) return null;
       const name = `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""} "${(el.getAttribute("aria-label") || el.innerText || el.value || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`;
-      return { name, w: r.width, h: r.height, disabled: el.disabled || el.getAttribute("aria-disabled") === "true", cursor: s.cursor };
+      const box = el.tagName === "LABEL" ? el.querySelector("input") : null; // a chip or a switch is as disabled as its checkbox
+      return { name, w: r.width, h: r.height, disabled: el.disabled || el.getAttribute("aria-disabled") === "true" || !!(box && box.disabled), cursor: s.cursor };
     }, skip);
     if (!info) continue;
     if (info.w < 24 || info.h < 24) faults.push(`${info.name}: ${Math.round(info.w)} by ${Math.round(info.h)} px, under 24 by 24`);

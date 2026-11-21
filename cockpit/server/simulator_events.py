@@ -141,7 +141,9 @@ class EventLog:
             last = max(last, e["n"])
             key = e.get("key")
             if key:
-                keys.setdefault(key, (e["type"], _body(e["data"]), json.dumps(e)))
+                keys.setdefault(
+                    key, (e["type"], e["data"], e)
+                )  # encoded only when a retry is compared (_key_of)
             t, v = e["type"], e.get("v", 1)
             if t not in VERSIONS:
                 problems.append(f"line {i}: an event type this code does not know: {t}")
@@ -166,8 +168,8 @@ class EventLog:
             if key:
                 keys[key] = (
                     e["type"],
-                    _body(e["data"]),
-                    json.dumps(e),
+                    e["data"],
+                    e,
                 )  # a retry is compared with the event as it reads now
             events.append(e)
         return events, problems, last, keys
@@ -198,7 +200,7 @@ class EventLog:
         path = self._file(game)
         with _lock_of(path):
             got = self._fresh(path)["keys"].get(key)
-        return (got[0], got[1]) if got else None
+        return (got[0], _body(got[1])) if got else None
 
     def same_request(self, game, key, type_, data):
         """True when the key wrote this very request (a retry), False when it wrote another, None when it is unused."""
@@ -242,10 +244,10 @@ class EventLog:
             os.makedirs(self._dir(game), exist_ok=True)
             s = self._fresh(path)
             if key is not None and key in s["keys"]:
-                t, b, ev = s["keys"][key]
-                if t == type_ and b == body:
+                t, d, ev = s["keys"][key]
+                if t == type_ and _body(d) == body:
                     return {
-                        **json.loads(ev),
+                        **json.loads(json.dumps(ev)),
                         "replayed": True,
                     }  # a new copy each time: no caller changes what is kept
                 raise KeyConflict(f"the key {key!r} was used by another request")
@@ -283,5 +285,5 @@ class EventLog:
             s["stat"] = (st.st_size, st.st_mtime_ns)
             s["n"] = n
             if key is not None:
-                s["keys"][key] = (type_, body, text)
+                s["keys"][key] = (type_, json.loads(body), json.loads(text))
             return json.loads(text)

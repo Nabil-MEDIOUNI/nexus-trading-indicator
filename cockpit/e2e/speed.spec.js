@@ -2,7 +2,7 @@
 // coins and indicators"): every page of the rail opens fast, a page seen before opens faster, and the chart changes its
 // timeframe and an indicator fast. The limits are wide enough for a busy laptop and narrow enough to catch a page that
 // starts to wait on something.
-const { test, expect, openApp, SYS } = require("./fixtures");
+const { test, expect, openApp, SYS, ASOF } = require("./fixtures");
 
 // a system's pages, then the two pages of the frame around it (docs/simulator-plan.md step 6: the system's entries show only
 // while a system is on screen, the Simulator and the Chart always)
@@ -63,4 +63,24 @@ test("the chart changes its timeframe and an indicator fast", async ({ page }) =
   console.log("chart (ms):", JSON.stringify(took));
   for (const tf of ["1h", "5m", "4h", "15m"]) expect(took[tf], `timeframe ${tf}`).toBeLessThan(TF_MS);
   expect(took.indicator, "an indicator off and on").toBeLessThan(LAYER_MS);
+});
+
+// the goal sheet's check 8, the budgets written before the run (ledger, 2026-11-21): the Simulator's home drawn with its games
+// within 1,500 ms of its address, a switch of game in the picker within 600 ms (a page's second visit above)
+test("the Simulator's home draws within 1,500 ms, and a switch of game within 600 ms", async ({ page }) => {
+  const made = [];
+  await page.goto(`/settings?asof=${ASOF}`);
+  for (const name of ["Speed one", "Speed two"]) made.push(await page.evaluate(async (n) => (await (await fetch("/api/v1/games", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-" + n }, body: JSON.stringify({ name: n, style: "day" }) })).json()).id, name));
+  const t0 = Date.now();
+  await page.goto(`/simulator/${made[0]}?asof=${ASOF}`);
+  await expect(page.locator("#simWhere")).toHaveText("Speed one, draft");
+  await expect(page.locator(".sim-path")).toBeVisible();
+  const first = Date.now() - t0;
+  const t1 = Date.now();
+  await page.locator("#simGame").selectOption(made[1]);
+  await expect(page.locator("#simWhere")).toHaveText("Speed two, draft");
+  const flip = Date.now() - t1;
+  console.log(`the Simulator: home ${first} ms, a switch of game ${flip} ms`);
+  expect(first, "the home, from its address").toBeLessThan(1500);
+  expect(flip, "a switch of game").toBeLessThan(600);
 });

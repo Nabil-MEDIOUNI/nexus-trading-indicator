@@ -44,8 +44,8 @@
     const nav = $("helpNav"); if (!nav) return;
     const wins = fams ? [...new Set(fams.map((x) => windowOf(x.family)))] : [];
     if (!$("helpQ")) {
-      nav.innerHTML = `<h3 class="rs-shelf">How it works</h3>${PARTS.map(([p, w]) => `<a href="${hrefOf({ part: p })}" data-help-part="${p}">${esc(w)}</a>`).join("")}
-        <h3 class="rs-shelf" id="helpSetupsH">Setups by rank</h3>
+      nav.innerHTML = `<h2 class="rs-shelf">How it works</h2>${PARTS.map(([p, w]) => `<a href="${hrefOf({ part: p })}" data-help-part="${p}">${esc(w)}</a>`).join("")}
+        <h2 class="rs-shelf" id="helpSetupsH">Setups by rank</h2>
         <div class="help-find"><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
         <div id="helpList" class="help-list" role="list"></div>`;
     }
@@ -54,9 +54,10 @@
     for (const a of nav.querySelectorAll("[data-help-part]")) { if (!now.setup && a.dataset.helpPart === now.part) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
     scrollFade(nav); // below 1024px the contents are one row of links that scrolls sideways
     const list = $("helpList"); if (!list) return;
-    if (!fams) { list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; }
+    if (!fams) { list.removeAttribute("role"); list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; } // a list only with its items (axe: aria-required-children)
     const q = find.q.trim().toLowerCase(), rows = fams.filter((x) => (!find.win || windowOf(x.family) === find.win) && (!q || x.family.toLowerCase().includes(q)));
     $("helpSetupsH").innerHTML = `Setups by rank <span class="help-n">${rows.length}</span>`;
+    if (rows.length) list.setAttribute("role", "list"); else list.removeAttribute("role"); // no row: a line, not a list
     list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" role="listitem" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : emptyLine(fams.length ? EMPTY.noMatch : EMPTY.none);
     scrollFade(nav);
   }
