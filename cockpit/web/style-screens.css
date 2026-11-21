@@ -359,3 +359,88 @@
 .sim-stages li { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--ink3); }
 .sim-stages li .k { margin-left: auto; }
 .sim-stages .ic { flex: none; width: 14px; height: 14px; }
+
+/* ---------------------------------------------------------------- setting up a game (simulator-setup.js, step 4)
+   The parts as a numbered list beside one part's form, a summary and the lock at the end. The fields are the app's own
+   (input, select, .set-switch, .set-chip, .review-seg), spaced by the card's gap. */
+.sim-head .pill { flex: none; }
+.sim-saved { margin: 0 0 0 auto; color: var(--ink2); font-size: var(--text-sm); }
+.sim-setup { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1023px) { .sim-setup { grid-template-columns: minmax(0, 1fr); } }
+.sim-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sim-part { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; min-height: 44px; padding: 8px 10px; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px; color: var(--ink); text-decoration: none; transition: background-color .12s, border-color .12s; }
+.sim-part:hover { background: var(--hover); }
+.sim-part:active { background: var(--line); }
+.sim-part:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sim-part.is-on { border-color: var(--accent); background: var(--surface); }
+.sim-part.is-on:hover { background: var(--hover); }
+.sim-part.is-on:active { background: var(--line); }
+.sim-part-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--hover); color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
+.sim-part-n .ic { width: 13px; height: 13px; }
+.sim-part.is-on .sim-part-n { background: var(--accent); color: #fff; }
+.sim-part-t { display: grid; gap: 2px; min-width: 0; }
+.sim-part-t b { font-size: var(--text-sm); }
+.sim-part-t span { color: var(--ink2); font-size: var(--text-xs); line-height: 1.35; }
+.sim-editor { display: grid; gap: 16px; }
+.sim-editor .rp-card-h, .sim-editor .rp-card-h h3, .sim-editor .rp-card-h .k { margin: 0; }
+.sim-editor .rp-card-h { display: grid; gap: 4px; }
+.sim-form { display: grid; gap: 18px; }
+.sim-field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sim-field > label, .sim-field > legend, .sim-label { padding: 0; font-weight: 600; font-size: var(--text-sm); }
+.sim-field > .k { margin: 0; }
+.sim-field input[type="text"] { max-width: 360px; }
+.sim-num { display: flex; align-items: center; gap: 8px; }
+.sim-num input[type="number"] { width: 110px; }
+.sim-num span { color: var(--ink2); font-size: var(--text-sm); }
+.sim-err { margin: 0; min-height: 0; color: var(--neg); font-size: var(--text-sm); }
+.sim-err:empty { display: none; }
+.sim-field [aria-invalid="true"], .sim-field[aria-invalid="true"] .set-chips { border-color: var(--neg); }
+.sim-form .set-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-form .review-seg { justify-self: start; max-width: 100%; }
+.sim-facts { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
+.sim-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.sim-actions .btn .ic { width: 15px; height: 15px; }
+.sim-summary { margin: 0; display: grid; gap: 0; }
+.sim-summary > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sim-summary > div:first-child { border-top: 0; }
+.sim-summary dt { font-weight: 600; font-size: var(--text-sm); }
+.sim-summary dd { margin: 0; display: grid; gap: 2px; color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 559px) { .sim-summary > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.sim-new { display: grid; gap: 16px; max-width: 520px; }
+.sim-loading { display: grid; gap: 12px; padding: 8px 0; }
+/* a phone or a tablet: the parts fold to the one being set, "All parts" opens the list */
+.sim-parts-all { display: none; justify-self: start; }
+.sim-parts-nav { display: grid; gap: 8px; }
+@media (max-width: 1023px) {
+  .sim-parts-all { display: inline-flex; }
+  .sim-parts-nav:not(.is-open) .sim-parts li:not(:has(.is-on)) { display: none; }
+}
+/* a choice that cannot be made looks it: a learning market among the test markets */
+.set-chip:has(input:disabled) { cursor: not-allowed; }
+.set-chip input:disabled + span { color: var(--ink3); border-style: dashed; background: var(--bg); cursor: not-allowed; }
+/* the top bar: the game he is in, on the Simulator's pages (simulator-view.js, where) */
+.sim-where { display: inline-flex; align-items: center; min-height: 32px; margin-left: 16px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); font-size: var(--text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; transition: background-color .12s, border-color .12s; }
+.sim-where[hidden] { display: none; }
+.sim-where:hover { background: var(--hover); border-color: var(--field); }
+.sim-where:active { background: var(--line); }
+.sim-where:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 767px) { .sim-where { display: none; } }
+/* a draft's card above its path, a locked game's archive under it, the archived games at the foot */
+.sim-draft { display: grid; gap: 12px; margin-bottom: 20px; }
+.sim-draft .rp-card-h, .sim-draft .rp-card-h h3, .sim-draft .rp-card-h .k { margin: 0; }
+.sim-draft .rp-card-h { display: grid; gap: 4px; }
+.sim-keep { margin-top: 16px; justify-content: flex-start; padding-left: 60px; }
+.sim-archived { margin-top: 24px; }
+.sim-archived summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; color: var(--ink2); font-size: var(--text-sm); }
+.sim-archived summary:hover { color: var(--ink); }
+.sim-archived summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sim-archived ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.sim-archived li { display: flex; gap: 12px; font-size: var(--text-sm); }
+/* the shared chip pressed: its border, never a move (a transform painted the span over its checkbox and took the clicks) */
+.set-chip:active span { border-color: var(--ink); }
+/* the shared switch row (Settings, the Simulator's setup): a hover and a press like every control (e2e/control-audit.js) */
+.set-toggle { transition: background-color .12s; }
+.set-toggle:hover { background: var(--hover); }
+.set-toggle:active { background: var(--line); }
+/* a checked chip answers a hover too: its border darkens (its checked border outranked the plain hover) */
+.set-chip:hover input:checked + span { border-color: var(--accent-hover); color: var(--accent-hover); }

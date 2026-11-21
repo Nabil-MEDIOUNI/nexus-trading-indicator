@@ -4,7 +4,8 @@
 // ring of 2px or more (WCAG 2.2, 2.4.7 and 1.4.11), never by colour alone. A disabled control says so: a not-allowed pointer
 // and no hover. Returns one line a fault. Runs with Playwright's real mouse and keyboard (a hover from code is not a hover).
 const LOOK = ["backgroundColor", "borderTopColor", "color", "boxShadow", "transform", "textDecorationLine", "outlineStyle", "opacity"];
-const SEL = "button, a[href], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [role=button], [role=tab], summary";
+// a chip or a switch is its label: the checkbox inside it is hidden or small, the label is what the hand meets
+const SEL = "button, a[href], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [role=button], [role=tab], summary, label:has(> input[type=checkbox])";
 
 async function controlAudit(page, root, { skip = null } = {}) {
   const faults = [];
@@ -19,7 +20,8 @@ async function controlAudit(page, root, { skip = null } = {}) {
     }, skip);
     if (!info) continue;
     if (info.w < 24 || info.h < 24) faults.push(`${info.name}: ${Math.round(info.w)} by ${Math.round(info.h)} px, under 24 by 24`);
-    const look = () => h.evaluate((el, keys) => { const s = getComputedStyle(el); return keys.map((k) => s[k]).join("|"); }, LOOK);
+    // what the eye sees: the control, and for a label its visible part (a chip's span) too
+    const look = () => h.evaluate((el, keys) => [el, el.tagName === "LABEL" ? el.querySelector("span") : null].filter(Boolean).map((x) => { const s = getComputedStyle(x); return keys.map((k) => s[k]).join("|"); }).join("||"), LOOK);
     await page.mouse.move(0, 0);
     await h.evaluate((el) => el.blur());
     await page.waitForTimeout(150); // past the controls' transitions
@@ -29,7 +31,7 @@ async function controlAudit(page, root, { skip = null } = {}) {
       continue;
     }
     if (!/pointer/.test(info.cursor) && !/^(input|select)/.test(info.name)) faults.push(`${info.name}: its pointer is ${info.cursor}, not a hand`);
-    await h.scrollIntoViewIfNeeded();
+    await h.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })); // never under a fixed bar at an edge, and done before the box is read (the page scrolls smoothly)
     const box = await h.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(150);
@@ -42,16 +44,17 @@ async function controlAudit(page, root, { skip = null } = {}) {
     await page.mouse.up();
     if (press === hover && press === rest) faults.push(`${info.name}: a press changes nothing`);
     await page.keyboard.press("Shift"); // the last input a key: a focus from here is a keyboard focus
-    await h.focus();
+    const target = (await h.evaluate((el) => el.tagName === "LABEL")) ? await h.$("input") : h; // a label's focus is its checkbox's
+    await target.focus();
     await page.waitForTimeout(150);
-    const ring = await h.evaluate((el) => {
-      const s = getComputedStyle(el);
-      const outline = s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2;
-      const shadow = /\d+px\s+\d+px\s+0px\s+[2-9]|0px 0px 0px [2-9]/.test(s.boxShadow);
-      return { ok: el.matches(":focus-visible") && (outline || shadow), how: `${s.outlineStyle} ${s.outlineWidth} | ${s.boxShadow}` };
+    const ring = await target.evaluate((el) => {
+      // the ring may be drawn on the control or on what shows it (a chip's span after its hidden checkbox)
+      const drawn = [el, el.nextElementSibling].filter(Boolean).map((x) => getComputedStyle(x));
+      const has = (s) => (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || /\d+px\s+\d+px\s+0px\s+[2-9]|0px 0px 0px [2-9]/.test(s.boxShadow);
+      return { ok: el.matches(":focus-visible") && drawn.some(has), how: drawn.map((s) => `${s.outlineStyle} ${s.outlineWidth} | ${s.boxShadow}`).join(" / ") };
     });
     if (!ring.ok) faults.push(`${info.name}: no focus ring of 2px or more on a keyboard focus (${ring.how})`);
-    await h.evaluate((el) => el.blur());
+    await target.evaluate((el) => el.blur());
   }
   return faults;
 }

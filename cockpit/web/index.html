@@ -37,6 +37,7 @@
     /* the desk: Live is home, Forward, Backtest, Reviews, Chart, Statistics, Settings */
     var pages = { "/simulator": "simulator", "/": "live", "/live": "live", "/forward": "reviews", "/backtest": "reviews", "/backtest/found": "reviews", "/backtest/setups": "reviews", "/reviews": "reviews", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/review": "reviews", "/stats": "statistics" };
     var tradePage = /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
+    if (path.indexOf("/simulator/") === 0) pages[path] = "simulator"; /* a game and its setup */
     d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && tb !== "reviews" && /^(chart|statistics|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : "reviews");
     var areas = { simulator: "simulator", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
@@ -114,6 +115,7 @@
         <svg viewBox="0 0 26 26" aria-hidden="true" focusable="false"><rect width="26" height="26" rx="7" fill="#0b5cad"/><path d="M8 7v12M13 9v9M18 6v11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
         <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
       </a>
+      <a class="sim-where" id="simWhere" href="/simulator" hidden></a>
       <div class="top-right">
         <a class="top-acct" id="topAcct" href="/accounts" hidden data-tip="Your account: where it stands and today's result. Open your accounts"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span class="l">Account</span><b id="topAcctEq"></b><span class="top-acct-day"><span class="l">Today</span><b id="topAcctDay"></b></span></a>
         <span class="kz-pill" id="kzPill" role="status"></span>
@@ -642,6 +644,8 @@
   <script src="/account-chart.js"></script>
   <script src="/accounts-view.js"></script>
   <script src="/improve-view.js"></script>
+  <script src="/simulator-api.js"></script>
+  <script src="/simulator-setup.js"></script>
   <script src="/simulator-view.js"></script>
   <script src="/watchlist.js"></script>
   <script src="/settings-view.js"></script>
