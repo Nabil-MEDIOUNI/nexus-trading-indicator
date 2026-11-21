@@ -107,6 +107,11 @@ it, days that come back unannounced to measure how often he agrees with himself,
   - the mirror's agreement on his last 100 blind checkpoints is at least his own agreement on repeats minus 5 points
   - the mirror beats the baseline (always his most common side over the same checkpoints) by at least 5 points
   It opens once, from the events, and never closes, as level 1. When it does not hold, the path says which part misses.
+- **Built 2026-11-21, decided on the way:** the measures are counted in the log's fold as each read comes in, so level 3
+  opens at the read that completes the exit. The comparisons use exact fractions: 5 points is 5 points, never a rounding.
+  A read is scored for "held" only once the day has passed its next stop: a later price is never shown before the day
+  reaches it. Prices read for "held" are kept once read (a past price does not change). Repeats count only for his own
+  agreement, never for the mirror's. Cohen's kappa is shown beside each agreement, never used as a bar.
 - **Tests:** the measures from a made-up log equal a hand count, the exit opens exactly when the last part holds, a mirror
   that only guesses his most common side never passes.
 

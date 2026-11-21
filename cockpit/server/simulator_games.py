@@ -318,6 +318,36 @@ _CREATE = (
 )  # names: a new game or a rename at a time, the name check and the write in one turn
 
 
+def _count_day(g, rid, r):
+    """Level 2's measures from a day once it has ended, never from a day still open: counted at each read, the home would
+    show his counts grow on a blind day and not on a repeat, and tell him the open day came back (a review of step 4, B1).
+    The mirror against him at his blind stops with facts, him against himself at each stop of a repeat. The exit is
+    checked here: level 3 opens at the move that ends the day that completes it, once, and never closes."""
+    for x in r.get("leans") or []:
+        if r["kind"] == "blind":
+            pred = next(
+                (y for y in r.get("predictions") or [] if y["at"] == x["at"]), None
+            )
+            if pred and pred["basis"] != "no facts":
+                g.setdefault("agree", []).append([pred["side"], x["side"], rid])
+        elif r["kind"] == "repeat":
+            then = next(
+                (
+                    y
+                    for y in g["rounds"][r["of"]].get("leans") or []
+                    if y["at"] == x["at"]
+                ),
+                None,
+            )
+            if then:  # a stop the first play has no read at is left out
+                g.setdefault("selfp", []).append([then["side"], x["side"], rid])
+    if (
+        g["level"] == 2
+        and S.reading_measures(g.get("agree") or [], g.get("selfp") or [])["opens"]
+    ):
+        g["level"] = 3
+
+
 def _fold_one(gid, g, e, seen=None):
     """One event on the game. A value that would not pass the API today is not taken (a hand edit, an older version)."""
     t, d = e["type"], e["data"]
@@ -411,6 +441,8 @@ def _fold_one(gid, g, e, seen=None):
         if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
             return g  # a move back, past the day or of no round is passed over: a moment only goes forward
         r["moment"] = to
+        if to == r["end"] and r.get("level", 1) >= 2:
+            _count_day(g, d["round"], r)
     elif t == "round.leaned":
         r = (g.get("rounds") or {}).get(d.get("round"))
         words = "" if d.get("words") is None else d.get("words")
@@ -761,6 +793,8 @@ def _public(g):
             "tally",
             "marked_at",
             "mirror",
+            "agree",
+            "selfp",
         )
     }
     out["weak"] = g.get("weak", 0)
@@ -1449,6 +1483,72 @@ def _units(gid):
     return 200, {}, {"level": g["level"], "units": out}
 
 
+def _reading(gid):
+    """Level 2's one unit, reading: the measures and the parts of the exit that still miss (docs/simulator-level2-plan.md
+    step 4)."""
+    g = game(gid)
+    if not g:
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    out = S.reading_measures(g.get("agree") or [], g.get("selfp") or [])
+    out["held"] = _held(g)
+    # a game that can never deal a repeat can never measure his own agreement, so level 2 cannot end (a review, B2)
+    out["repeats_possible"] = S.repeats_possible(g)
+    return 200, {}, {"level": g["level"], **out}
+
+
+_PRICES = {}  # (market, moment) -> the price then: a past price never changes, so it is read from the history once
+
+
+def _price_at(coin, at):
+    import simulator_blind as B
+
+    if (coin, at) not in _PRICES:
+        try:
+            p = B.day_base(
+                B.minutes(coin, at - 3600000, at), at
+            )  # the close of the last minute that ended by the moment
+        except Exception:  # a store that cannot be read: no price, never a failed page
+            return None
+        if p is None:
+            return None  # not kept: the history may fill the gap later
+        _PRICES[(coin, at)] = p
+    return _PRICES[(coin, at)]
+
+
+def _held(g):
+    """His reads on blind level 2 days scored by "how sure": did the market go his side's way to the next stop (to 23:59 for
+    the last). Only stops the day has already passed: a later price is never shown before the day reaches it."""
+    by = {}
+    for r in (g.get("rounds") or {}).values():
+        if (
+            r["kind"] != "blind"
+            or r.get("level", 1) < 2
+            or not r.get("leans")
+            or r["moment"] < r["end"]
+        ):
+            continue  # a day still open is never scored: it would tell a repeat (no score) from a blind day (a review, B1)
+        stops = S.stops(g, r)
+        base = _price_at(r["coin"], stops[0])
+        for x in r["leans"]:
+            if x["at"] not in stops:
+                continue
+            i = stops.index(x["at"])
+            nxt = stops[i + 1] if i + 1 < len(stops) else r["end"]
+            if nxt > r["moment"]:
+                continue  # the day has not reached it yet
+            went = S.held_side(
+                _price_at(r["coin"], x["at"]), _price_at(r["coin"], nxt), base
+            )
+            if went is None:
+                continue
+            e = by.setdefault(x["sure"], [0, 0])
+            e[0] += 1
+            e[1] += went == x["side"]
+    return [{"sure": k, "reads": v[0], "held": v[1]} for k, v in sorted(by.items())]
+
+
 def _seen_everywhere():
     """The dates seen in every game: the trader is one person, what he saw in one game he has seen."""
     out = set()
@@ -1531,6 +1631,8 @@ def handle(method, path, headers, read_body, query=""):
             return _change(gid, headers, read_body, "game.locked", match_required=True)
         if rest[1:] == ["units"] and method == "GET":
             return _units(gid)
+        if rest[1:] == ["reading"] and method == "GET":
+            return _reading(gid)
         if rest[1:2] == ["rounds"]:
             return _rounds(method, gid, rest[2:], headers, read_body, query)
         if rest[1:] == ["archive"] and method == "POST":

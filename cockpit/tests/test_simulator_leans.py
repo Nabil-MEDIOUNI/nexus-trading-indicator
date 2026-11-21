@@ -95,6 +95,7 @@ class LeansBase(TR.RoundsBase):
         # every day has a price at 07:00 unless a test says otherwise: one minute before the asked end (the server's own
         # minutes would open the candle store, which a test never fills)
         self.B, self.saved_minutes = B, B.minutes
+        G._PRICES.clear()  # prices read from one test's made-up history are never another test's
         B.minutes = lambda coin, frm, to: [[to - 120000, 1.0, 1.0, 1.0, 1.0, 1.0]]
 
     def tearDown(self):

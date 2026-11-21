@@ -175,6 +175,18 @@ def played_on(r):
     return max(t for t in times if t)[:10]
 
 
+def repeats_possible(g):
+    """Whether this game can ever deal a repeat: a share above 0, the market, the date and the prices hidden (a game that
+    shows any of them would announce the day). Without repeats, his own agreement is never measured."""
+    blind = g["config"]["blindness"]
+    return bool(
+        blind.get("repeat_pct", 0) > 0
+        and blind.get("coin_hidden")
+        and blind.get("date_hidden")
+        and blind.get("prices_as_percent")
+    )
+
+
 def repeat_pick(g, key, today):
     """The day this deal brings back unannounced, or None (docs/simulator-level2-plan.md step 3). A level 2 game deals a
     repeat as its blindness.repeat_pct share of deals, drawn from the game and the request's key (a retry gets the same
@@ -217,6 +229,93 @@ def repeat_pick(g, key, today):
             continue
         ok.append(rid)
     return ok[(seed // 10000) % len(ok)] if ok else None
+
+
+# level 2's exit (docs/simulator-level2-plan.md step 4), written before any read existed
+L2_LAST = 100  # the mirror is judged on his last this many blind checkpoints
+L2_DAYS = 20  # from at least this many blind days
+L2_REPEAT_DAYS = 8  # his own agreement from at least this many repeated days
+L2_REPEAT_READS = 40  # and this many repeated checkpoints
+L2_WITHIN = 5  # the mirror at most this many points below his own agreement
+L2_ABOVE = 5  # and at least this many points above his most common side
+L2_PARTS = ("reads", "days", "repeat_reads", "repeat_days", "close", "above")
+
+
+HELD_MIN_PCT = 0.1  # a move smaller than this share of the day's open is neither side
+
+
+def held_side(p0, p1, base):
+    """Where the market went from one stop to the next: up, down or neither (under HELD_MIN_PCT of the day's open). It scores
+    his "how sure" against what happened, and is never a grade of his read. None without a price."""
+    if p0 is None or p1 is None or not base:
+        return None
+    move = (p1 - p0) / base * 100
+    return "neither" if abs(move) < HELD_MIN_PCT else "up" if move > 0 else "down"
+
+
+def kappa(pairs):
+    """Cohen's kappa of [[a, b], ...]: the agreement beyond what the two sides' own shares give by chance. None when chance
+    alone agrees always (one side only) or there is nothing to count. A band is a rule of thumb only: the exit compares
+    against his own agreement and a baseline, never a band."""
+    n = len(pairs)
+    if not n:
+        return None
+    po = sum(1 for a, b in pairs if a == b) / n
+    sides = {x for p in pairs for x in p[:2]}
+    pe = sum(
+        (sum(1 for p in pairs if p[0] == s) / n)
+        * (sum(1 for p in pairs if p[1] == s) / n)
+        for s in sides
+    )
+    return None if pe >= 1 else round((po - pe) / (1 - pe), 3)
+
+
+def reading_measures(agree, selfp):
+    """Level 2's measures. agree: [[the mirror's side, his side, round], ...] at his blind checkpoints with facts, in order.
+    selfp: [[his side on the first play, his side on the repeat, repeat round], ...]. The mirror is judged on his last
+    L2_LAST, against the side he chose most over the same checkpoints and against his own agreement on repeats. Exact
+    fractions: 5 points is 5 points, never a rounding."""
+    from fractions import Fraction as F
+
+    last = agree[-L2_LAST:]
+    right = sum(1 for m, h, _ in last if m == h)
+    tops = {}
+    for _, h, _ in last:
+        tops[h] = tops.get(h, 0) + 1
+    mirror = F(right, len(last)) * 100 if last else F(0)
+    base = F(max(tops.values()), len(last)) * 100 if last else F(0)
+    same = sum(1 for a, b, _ in selfp if a == b)
+    himself = F(same, len(selfp)) * 100 if selfp else F(0)
+    out = {
+        "reads": len(agree),
+        "days": len({x[2] for x in agree}),
+        "repeat_reads": len(selfp),
+        "repeat_days": len({x[2] for x in selfp}),
+        "mirror": round(float(mirror), 1),
+        "base": round(float(base), 1),
+        "self": round(float(himself), 1),
+        "kappa_mirror": kappa([x[:2] for x in last]),
+        "kappa_self": kappa([x[:2] for x in selfp]),
+        "needed": {
+            "reads": L2_LAST,
+            "days": L2_DAYS,
+            "repeat_reads": L2_REPEAT_READS,
+            "repeat_days": L2_REPEAT_DAYS,
+            "within": L2_WITHIN,
+            "above": L2_ABOVE,
+        },
+    }
+    holds = {
+        "reads": len(agree) >= L2_LAST,
+        "days": out["days"] >= L2_DAYS,
+        "repeat_reads": len(selfp) >= L2_REPEAT_READS,
+        "repeat_days": out["repeat_days"] >= L2_REPEAT_DAYS,
+        "close": bool(last) and bool(selfp) and mirror >= himself - L2_WITHIN,
+        "above": bool(last) and mirror >= base + L2_ABOVE,
+    }
+    out["missing"] = [p for p in L2_PARTS if not holds[p]]
+    out["opens"] = not out["missing"]
+    return out
 
 
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
