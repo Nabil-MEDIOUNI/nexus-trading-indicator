@@ -183,7 +183,7 @@ class OnTheServer(TL.LeansBase):
         S.repeat_pick = self.saved_pick
         super().tearDown()
 
-    def play_one(self, g, key):
+    def play_one(self, g, key, sides=None):
         """A day dealt and played: its 07:00 read, then to its end through the stops."""
         self.gid = g["id"]
         r = self.deal_one(g, key)
@@ -192,7 +192,11 @@ class OnTheServer(TL.LeansBase):
                 self.assertEqual(self.move(g, r, s, f"{key}-m{i}")[0], 200)
             self.assertEqual(
                 self.lean(
-                    g, {**r, "moment": s}, f"{key}-a{i}", words="plan" if not i else ""
+                    g,
+                    {**r, "moment": s},
+                    f"{key}-a{i}",
+                    words="plan" if not i else "",
+                    side=sides[i] if sides else "up",
                 )[0],
                 201,
             )
@@ -309,6 +313,97 @@ class OnTheServer(TL.LeansBase):
             (st, body["type"].rsplit("/", 1)[-1]), (503, "days-not-ready")
         )  # N5: one answer for every deal
 
+    # ---- the review of all of level 2, 2026-11-21
+    def test_a_repeats_predictions_count_and_name_like_a_blind_days(self):
+        """B1: a repeat's reads never joined the rows, so its count stayed flat and it never said "earlier today", while a
+        blind day's rose at every stop and named its own reads. Both now behave the same."""
+        g = self.level2()
+        first = self.play_one(g, "p1")
+        blind = self.play_one(g, "p2")
+        S.repeat_pick = lambda game_, key, today: first["id"]
+        again = self.play_one(g, "p3")
+        S.repeat_pick = self.saved_pick  # the day after the repeat is a blind one
+        after = self.play_one(g, "p4")
+        got = G.game(g["id"])["rounds"]
+        for rid in (blind["id"], again["id"]):
+            preds = sorted(got[rid]["predictions"], key=lambda x: x["at"])
+            self.assertEqual(
+                [b["reads"] - a["reads"] for a, b in zip(preds, preds[1:])],
+                [1] * (len(preds) - 1),
+                rid,
+            )
+            self.assertEqual(
+                preds[-1]["near"][0][0], rid, rid
+            )  # its own earlier read weighs most, as on any day
+
+        # across days too: a day's 07:00 count is the last day's last count plus his last read (the recheck, B2: a repeat's
+        # dropped by the first play's reads, which a blind day's never does)
+        def first_of(rid):
+            return min(got[rid]["predictions"], key=lambda x: x["at"])["reads"]
+
+        def last_of(rid):
+            return max(got[rid]["predictions"], key=lambda x: x["at"])["reads"]
+
+        self.assertEqual(first_of(blind["id"]), last_of(first["id"]) + 1)
+        self.assertEqual(first_of(again["id"]), last_of(blind["id"]) + 1)
+        self.assertEqual(
+            first_of(after["id"]), last_of(again["id"]) + 1
+        )  # the recheck, B3: no drop the day after
+        for x in got[again["id"]]["predictions"]:
+            self.assertNotIn(
+                first["id"], [n[0] for n in x["near"]]
+            )  # never the first play: the answer it would know
+        self.assertEqual(
+            len(G.game(g["id"])["mirror"]), 18
+        )  # three blind days of 6: the repeat's reads still teach nothing for good (24 if they did)
+
+    def test_no_new_deal_while_a_level_2_day_is_open(self):
+        """N6: a day left open was never scored, so leaving the days the mirror read wrong would raise its agreement."""
+        g = self.level2()
+        r = self.deal_one(g, "o1")
+        st, _, body = self.deal(g["id"], "o2")
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "day-open"))
+        self.gid = g["id"]
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        for i, at in enumerate(self.stops(r)[1:], 1):
+            self.assertEqual(self.move(g, r, at, f"m{i}")[0], 200)
+            self.assertEqual(
+                self.lean(g, {**r, "moment": at}, f"a{i + 1}", words="")[0], 201
+            )
+        self.assertEqual(self.move(g, r, r["end"], "end")[0], 200)
+        self.assertEqual(self.deal(g["id"], "o3")[0], 201)
+
+    def test_a_player_the_mirror_cannot_learn_never_opens_level_3(self):
+        """N1: his side follows the time of day, which no fact holds (the facts are the same at every stop). The mirror can
+        only guess his most common side: level 3 stays closed, and the measures say which parts miss."""
+        import datetime
+
+        days = [
+            (datetime.date(2024, 2, 5) + datetime.timedelta(days=n)).isoformat()
+            for n in range(40)
+        ]
+        self.days(
+            "BTC", [d for d in days if datetime.date.fromisoformat(d).weekday() < 5]
+        )  # 21 blind days need 21 dates
+        g = self.level2()
+        sides = [
+            "up",
+            "up",
+            "down",
+            "neither",
+            "up",
+            "down",
+        ]  # the stop decides, the chart does not
+        played = [self.play_one(g, f"b{n}", sides) for n in range(21)]
+        for n in range(8):
+            S.repeat_pick = lambda game_, key, today, rid=played[n]["id"]: rid
+            self.play_one(g, f"r{n}", sides)
+        got = self.req("GET", f"/api/v1/games/{g['id']}/reading")[2]
+        self.assertEqual(G.game(g["id"])["level"], 2)
+        self.assertEqual(got["self"], 100.0)  # he never changes his mind
+        self.assertIn("above", got["missing"])
+        self.assertIn("close", got["missing"])
+
 
 class TheRealPicker(OnTheServer):
     """N6: the picker itself through the server, on real events: 21 days written to the log as the page writes them, the
@@ -320,6 +415,9 @@ class TheRealPicker(OnTheServer):
     test_the_fold_passes_over_a_repeat_of_no_played_day = None
     test_marks_on_a_repeat_never_count_in_the_exam = None
     test_while_the_days_are_counted_no_deal_answers_not_even_a_repeat = None
+    test_a_repeats_predictions_count_and_name_like_a_blind_days = None
+    test_no_new_deal_while_a_level_2_day_is_open = None
+    test_a_player_the_mirror_cannot_learn_never_opens_level_3 = None
 
     def test_the_real_picker_deals_a_repeat_and_a_retry_answers_it_again(self):
         import datetime

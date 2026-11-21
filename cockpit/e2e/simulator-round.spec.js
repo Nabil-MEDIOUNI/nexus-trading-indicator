@@ -225,7 +225,7 @@ test("level 2: the day waits for his read at 07:00 and at London, kept as given,
   await expect(page.locator(".sim-read-list li")).toHaveCount(1);
   await expect(page.locator(".sim-read-list li").first()).toContainText("07:00 Up, fairly sure");
   // the mirror's read, written before his and shown only now: its side, its share and what it went by
-  await expect(page.locator(".sim-read-list li").first().locator(".sim-mirror")).toContainText(/^The mirror read (up|down|neither) before you, 33 percent\. (The same as yours|Not the same as yours)\. You had no reads yet, so every side was even\.$/);
+  await expect(page.locator(".sim-read-list li").first().locator(".sim-mirror")).toContainText(/^The mirror read (up|down|neither) before you, 33%\. (The same as yours|Not the same as yours)\. You had no reads yet, so every side was even\.$/);
   await expect(page.locator("#simRoundNextName")).toHaveText("To London, 08:00");
   await page.locator("#simRoundNext").click();
   await expect(page.locator("#simReadH")).toHaveText("Your read at 08:00");

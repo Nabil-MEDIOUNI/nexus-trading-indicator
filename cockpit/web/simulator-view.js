@@ -142,7 +142,7 @@
     reads: (m) => `${m.needed.reads - m.reads} more checkpoints read`,
     days: (m) => `${m.needed.days - m.days} more days played`,
     repeat_reads: (m) => `${m.needed.repeat_reads - m.repeat_reads} more checkpoints on days that come back`,
-    repeat_days: (m) => `${m.needed.repeat_days - m.repeat_days} more days that come back`,
+    repeat_days: (m) => `${m.needed.repeat_days - m.repeat_days} more days that come back (a day comes back at the earliest 30 days after you played it)`,
     close: (m) => `the mirror within ${m.needed.within} points of how often you match yourself`,
     above: (m) => `the mirror ${m.needed.above} points above your most common side`,
   };
