@@ -1431,6 +1431,13 @@ def _position(g, rid, headers, read_body):
                 "A position is open",
                 "One position at a time: a new one after the open one has closed.",
             )
+        if _day_stopped(g, rid):
+            raise Problem(
+                409,
+                "day-loss",
+                "The day's loss limit is reached",
+                "This day lost the account's daily limit, so the account ended. No new position today.",
+            )
         if any(x["at"] == at for x in r.get("skips") or []):
             raise Problem(
                 409,
@@ -1889,6 +1896,135 @@ def _units(gid):
     return 200, {}, {"level": g["level"], "units": out}
 
 
+CLOCK_START = "2001-01-01"  # the game's clock: his level 3 days laid end to end from this Berlin date
+
+
+def _clock(g, extra=None, ended_only=False):
+    """[(round id, round, shift)]: his level 3 blind days in the order he played them, each moved by `shift` ms onto the
+    game's own calendar, one Berlin day after the other. The shift lines up the days' 07:00 starts, never their midnights:
+    the clocks change before 07:00, so a played day (07:00 to 23:59) stays on its clock day whatever the length of either
+    day (a review, B1: on a 23 hour clock day, 23:00 fell on the next date). A day starts the day after the last exit
+    before it, so a position held past midnight keeps its nights and nothing overlaps. The days are dealt from many years:
+    the book orders by time. A repeat is left out (he may remember how it went), except `extra`, a repeat played for the
+    day loss of its own day on a copy that is never kept. `ended_only`: the days that have reached 23:59."""
+    out, day = [], CLOCK_START
+    for rid in sorted(g.get("rounds") or {}, key=lambda x: int(x[1:])):
+        r = g["rounds"][rid]
+        if r.get("level", 1) < 3 or not (r["kind"] == "blind" or rid == extra):
+            continue
+        if ended_only and r["moment"] < r["end"]:
+            continue
+        shift = S.day_bounds(day)[0] - S.day_bounds(r["date"])[0]
+        out.append((rid, r, shift))
+        last = day
+        for p in r.get("positions") or []:
+            c = p.get("closed")
+            if c:
+                last = max(last, S.readable_days.date_of(c["closed_at"] + shift))
+        day = S.readable_days.next_date(last)
+    return out
+
+
+def _account_settings(g):
+    a = g["config"]["account"]
+    return {
+        "riskPct": float(a["risk_pct"]),
+        "targetPct": float(a["pass_pct"]),
+        "floorPct": -float(a["floor_pct"]),
+        "dayLossPct": float(a["day_loss_pct"]),
+    }
+
+
+def _book(g, extra=None, ended_only=False):
+    """The game's accounts: his closed positions with an R (a stop or a target, never "open" or "no trade", never one
+    played over a gap) played by trader_book.book, the firm's three limits and nothing else, on the game's clock. The book
+    settles a trade only when asked past its exit, so it is asked at the last exit."""
+    import trader_book
+
+    items = []
+    for rid, r, shift in _clock(g, extra, ended_only):
+        for p in r.get("positions") or []:
+            c = p.get("closed")
+            if c and c["exit"] in ("stop", "target") and not c.get("gap"):
+                items.append(
+                    {
+                        "id": f"{rid}|{p['at']}",
+                        "entry": p["entry"],
+                        "orderAt": p["at"] + shift,
+                        "result": {"R": c["R"], "at": c["closed_at"] + shift},
+                    }
+                )
+    cfg = _account_settings(g)
+    now = max((x["result"]["at"] for x in items), default=None)
+    got = trader_book.book(
+        items, cfg, now=now, start=S.readable_days.midnight(CLOCK_START)
+    )
+    return cfg, got["accounts"]
+
+
+def _day_stopped(g, rid):
+    """True when this round's day has lost the account's daily limit, on the game's clock: an account ended that day by
+    its day loss, or by its floor on a day that also lost the limit (a review, N2: the day's loss decides, not the label).
+    A repeat is decided on a copy of the book with its own trades after the blind days, never kept or shown (a review, B2:
+    a repeat was never stopped, so a fourth position told him the day came back)."""
+    import trader_book
+
+    r = (g.get("rounds") or {}).get(rid)
+    if not r or r.get("level", 1) < 3:
+        return False
+    clock = {x[0]: x for x in _clock(g, extra=rid if r["kind"] == "repeat" else None)}
+    if rid not in clock:
+        return False
+    _, _, shift = clock[rid]
+    today = trader_book._day(r["moment"] + shift)
+    cfg, accounts = _book(g, extra=rid if r["kind"] == "repeat" else None)
+    for a in accounts:
+        if a.get("end") is None or trader_book._day(a["end"]) != today:
+            continue
+        if a.get("endedBy") == "dayLoss":
+            return True
+        if a.get("endedBy") == "floor":
+            lost = sum(
+                t.get("pnlPct") or 0
+                for t in a["trades"]
+                if t.get("exitAt") and trader_book._day(t["exitAt"]) == today
+            )
+            began = (
+                a["equityPct"] - lost
+            )  # the balance the day started with, over the account's start
+            if -lost * 100 / (100 + began) >= cfg["dayLossPct"] - 1e-9:
+                return True
+    return False
+
+
+def _accounts_answer(gid):
+    """The game's accounts (level 3 step 3): the days that have ended only, so a day still open shows nothing, blind or a
+    repeat alike (a review, B2), and whether his open day is stopped by its day loss."""
+    g = game(gid)
+    if not g:
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    cfg, accounts = _book(g, ended_only=True)
+    open_day = next(
+        (
+            rid
+            for rid, r in (g.get("rounds") or {}).items()
+            if r.get("level", 1) >= 3 and r["moment"] < r["end"]
+        ),
+        None,
+    )
+    return (
+        200,
+        {},
+        {
+            "settings": cfg,
+            "accounts": accounts,
+            "day_stopped": _day_stopped(g, open_day) if open_day else False,
+        },
+    )
+
+
 def _reading(gid):
     """Level 2's one unit, reading: the measures and the parts of the exit that still miss (docs/simulator-level2-plan.md
     step 4)."""
@@ -2037,6 +2173,8 @@ def handle(method, path, headers, read_body, query=""):
             return _change(gid, headers, read_body, "game.locked", match_required=True)
         if rest[1:] == ["units"] and method == "GET":
             return _units(gid)
+        if rest[1:] == ["accounts"] and method == "GET":
+            return _accounts_answer(gid)
         if rest[1:] == ["reading"] and method == "GET":
             return _reading(gid)
         if rest[1:2] == ["rounds"]:
