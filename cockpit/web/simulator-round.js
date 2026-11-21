@@ -31,8 +31,9 @@
   function paintState() {
     const t = $("simRoundTime"); if (t) t.textContent = clock(round.moment);
     const done = round.moment >= round.end, next = nextStop();
-    for (const id of ["simRoundStep", "simRoundNext"]) { const b = $(id); if (b) b.setAttribute("aria-disabled", String(done || busy)); }
-    const n = $("simRoundNextName"); if (n) n.textContent = done ? "The day is over" : `To ${next.name}, ${clock(next.at)}`;
+    const wait = waiting();
+    for (const id of ["simRoundStep", "simRoundNext"]) { const b = $(id); if (b) b.setAttribute("aria-disabled", String(done || busy || wait)); }
+    const n = $("simRoundNextName"); if (n) n.textContent = done ? "The day is over" : wait ? "Your read first" : `To ${next.name}, ${clock(next.at)}`;
     const list = $("simRoundChecks");
     if (list) list.innerHTML = checkpoints().map((c) => `<li${c.at <= round.moment ? ' class="is-past"' : ""}${c.at === next.at && !done ? ' aria-current="step"' : ""}><div><b>${esc(c.name)}</b><span class="k">${esc(clock(c.at))}</span></div></li>`).join("");
   }
@@ -60,13 +61,76 @@
       + `</div><div class="sim-round-note" id="simRoundNote" role="alert" hidden></div>`
       + `<div class="sim-round-chart" id="simRoundChart" role="img" aria-label="The day's chart, up to its moment"></div>`
       + `<ol class="sim-round-checks" id="simRoundChecks" aria-label="The day's checkpoints"></ol>`
+      + `<section class="rp-card sim-read" id="simRead" aria-labelledby="simReadH" hidden></section>`
       + `<section class="rp-card sim-tools" id="simTools" aria-labelledby="simToolsH"></section></div>`;
     paintState();
     if (chart) chart.destroy();
     chart = root.NexusChart.create($("simRoundChart"), { blind: true, onStatus });
     chart.load(market(), tf, { until: round.moment });
     watchViews();
+    paintRead();
     paintTools();
+  }
+
+  // ---- level 2, reading (docs/simulator-level2-plan.md step 1): at 07:00 and at each checkpoint a level 2 day waits for his
+  // read, the side he leans to, how sure he is and his words. A read is kept as given. The tools show after it, never before:
+  // the chart's facts first would lead his read
+  const SIDE_NAME = { up: "Up", down: "Down", neither: "Neither" };
+  const SURE_NAMES = { 2: ["Unsure", "Sure"], 3: ["Unsure", "Fairly sure", "Sure"], 5: ["Guessing", "Unsure", "Fairly sure", "Sure", "Certain"] };
+  const sureName = (n) => (SURE_NAMES[game.config.mastery.confidence_steps] || [])[n - 1] || String(n);
+  const reading = () => (round.level || 1) >= 2;
+  const leanAt = (at) => (round.leans || []).find((x) => x.at === at);
+  function waiting() { return !!round && reading() && round.moment < round.end && (round.stops || []).includes(round.moment) && !leanAt(round.moment); }
+  let leaning = false, draft = { at: null, side: "", sure: 0, words: "" }; // what he has picked so far at this stop
+  function paintRead() {
+    const box = $("simRead"); if (!box) return;
+    if (!reading()) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    const at = round.moment, first = (round.stops || [])[0] === at;
+    if (draft.at !== at) draft = { at, side: "", sure: 0, words: "" };
+    if (waiting()) {
+      const steps = game.config.mastery.confidence_steps, seg = (name, items, key, on) => `<div class="review-seg" role="group" aria-label="${esc(name)}">${items.map(([v, label]) => `<button type="button" data-${key}="${esc(v)}" aria-pressed="${String(on === v)}">${esc(label)}</button>`).join("")}</div>`;
+      box.innerHTML = `<div class="rp-card-h"><h3 id="simReadH" tabindex="-1">${first ? "Your plan for the day" : `Your read at ${esc(clock(at))}`}</h3><p class="k">${first ? "The story from the weekly down, the side you lean to and why. It is kept as you give it." : "Has the story changed? The side you lean to now, and what you are waiting for. It is kept as you give it."}</p></div>`
+        + `<form class="sim-form sim-read-form" id="simReadForm" aria-describedby="simReadErr" novalidate>`
+        + `<fieldset class="sim-field" id="simReadSide"><legend>The side you lean to</legend>${seg("The side you lean to", Object.entries(SIDE_NAME), "side", draft.side)}</fieldset>`
+        + `<fieldset class="sim-field" id="simReadSure"><legend>How sure you are</legend>${seg("How sure you are", Array.from({ length: steps }, (_, i) => [i + 1, sureName(i + 1)]), "sure", draft.sure)}</fieldset>`
+        + `<div class="sim-field"><label for="simReadWords">${first ? "The story and why you lean that way" : "What you are waiting for (you may leave it empty)"}</label><textarea id="simReadWords" rows="3" maxlength="1000" aria-describedby="simReadErr"${first ? " required" : ""}>${esc(draft.words)}</textarea></div>`
+        + `<p class="sim-err" id="simReadErr" role="alert"></p>`
+        + `<div class="sim-actions"><button type="submit" class="btn primary" id="simReadGive">Give my read</button></div></form>`;
+      return;
+    }
+    const given = round.leans || [];
+    box.innerHTML = `<div class="rp-card-h"><h3 id="simReadH" tabindex="-1">Your reads today</h3><p class="k">${given.length ? "Kept as you gave them." : "Your read is asked at 07:00 and at each checkpoint."}</p></div>`
+      + (given.length ? `<ol class="sim-read-list">${given.map((x) => `<li><b>${esc(clock(x.at))}</b> <span>${esc(SIDE_NAME[x.side] || x.side)}, ${esc(sureName(x.sure).toLowerCase())}</span>${x.words ? `<p>${esc(x.words)}</p>` : ""}</li>`).join("")}</ol>` : "");
+  }
+  function readError(text, focusId) {
+    const e = $("simReadErr"); if (e) e.textContent = text;
+    const f = focusId && $(focusId);
+    if (f) { f.setAttribute("aria-invalid", "true"); const first = f.querySelector("button, textarea") || f; first.focus(); }
+  }
+  async function giveRead() {
+    if (leaning || !waiting()) return;
+    const at = round.moment, first = round.stops[0] === at, w = $("simReadWords"), words = w ? w.value.trim() : "";
+    if (!draft.side) return readError("Pick the side you lean to.", "simReadSide");
+    if (!draft.sure) return readError("Say how sure you are.", "simReadSure");
+    if (first && !words) return readError("Write the story and why you lean that way.", "simReadWords");
+    const my = token, give = $("simReadGive");
+    leaning = true;
+    if (give) give.setAttribute("aria-disabled", "true");
+    const r = await API().lean(game.id, round.id, { side: draft.side, sure: draft.sure, words, at }, API().newKey());
+    leaning = false;
+    if (my !== token) return;
+    if (!r.ok) {
+      if (give) give.removeAttribute("aria-disabled");
+      const kind = API().kind(r.problem);
+      if (kind === "moment-moved" || kind === "already-leaned") { if (root.toast) toast(r.problem.detail || r.problem.title, true); return reread(my); }
+      readError(r.problem.detail || r.problem.title, null);
+      if (give) give.focus();
+      return;
+    }
+    round.leans = [...(round.leans || []), { at, side: draft.side, sure: draft.sure, words }];
+    paintState(); paintRead(); paintTools();
+    const h = $("simReadH"); if (h) h.focus();
   }
 
   // ---- level 1, the tools (docs/simulator-level1-plan.md step 4): at each checkpoint, what each unit reads on the timeframe on
@@ -89,6 +153,10 @@
     }
     if (!atCheckpoint()) {
       box.innerHTML = `<div class="rp-card-h"><h3 id="simToolsH">The tools</h3><p class="k">They are read at each checkpoint. Run to the next one to read them.</p></div>`;
+      return;
+    }
+    if (waiting()) { // the chart's facts never lead his read
+      box.innerHTML = `<div class="rp-card-h"><h3 id="simToolsH">The tools</h3><p class="k">They show once your read is given.</p></div>`;
       return;
     }
     box.innerHTML = head(moment, onTf) + '<p class="k" aria-busy="true">Reading the chart.</p>';
@@ -165,6 +233,7 @@
     if (my !== token || !r.ok) return;
     round = r.data; paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
+    paintRead();
     paintTools();
   }
 
@@ -179,7 +248,9 @@
     round = r.data;
     paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
+    paintRead();
     paintTools();
+    if (waiting()) { const h = $("simReadH"); if (h) h.focus(); } // the buttons now wait: the keyboard goes to what they wait for
   }
 
   // this day ends here (its moment to 23:59) and the next is dealt: the way on from a day with no price at its open
@@ -205,6 +276,13 @@
       return;
     }
     if (t.id === "simToolsRetry") return paintTools();
+    if (t.dataset.side || t.dataset.sure) {
+      if (t.dataset.side) draft.side = t.dataset.side; else draft.sure = Number(t.dataset.sure);
+      for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
+      const f = t.closest("fieldset"); if (f) f.removeAttribute("aria-invalid");
+      const e = $("simReadErr"); if (e) e.textContent = "";
+      return;
+    }
     if (t.dataset.mark) {
       const li = t.closest("li[data-unit]"), unit = li && li.dataset.unit;
       if (!unit) return;
@@ -221,9 +299,11 @@
   // a line being typed is no longer the empty one the page flagged
   document.addEventListener("input", (e) => {
     if (e.target.matches && e.target.matches("#simTools .sim-tool-why input") && e.target.value.trim()) e.target.removeAttribute("aria-invalid");
+    if (e.target.id === "simReadWords") { draft.words = e.target.value; if (e.target.value.trim()) e.target.removeAttribute("aria-invalid"); }
   });
   // a wrong mark's line, saved with its button or with Enter
   document.addEventListener("submit", (e) => {
+    if (e.target.id === "simReadForm") { e.preventDefault(); return giveRead(); }
     const f = e.target.closest && e.target.closest("#simTools form.sim-tool-why");
     if (!f) return;
     e.preventDefault();

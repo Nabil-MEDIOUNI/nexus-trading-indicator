@@ -101,6 +101,8 @@ test("level 1 from the first blind day to level 2 open on the path", async ({ pa
   seedReadable(app, { ALGO: ["2026-09-18", ...dates, "2026-08-10"] });
   const seventh = await api(page, "POST", `/api/v1/games/${g.id}/rounds`, { kind: "blind" }, { "Idempotency-Key": "l1-deal-7" });
   expect(seventh.status).toBe(201);
+  // a day dealt on level 2 asks for his plan before any mark (docs/simulator-level2-plan.md step 1)
+  expect((await api(page, "POST", `/api/v1/games/${g.id}/rounds/${seventh.body.id}/leans`, { side: "up", sure: 2, words: "The weekly leans up.", at: seventh.body.moment }, { "Idempotency-Key": "l1-plan-7" })).status).toBe(201);
   expect((await api(page, "POST", `/api/v1/games/${g.id}/rounds/${seventh.body.id}/reads`, { unit: "structure", tf: "1h", shown: "1h structure is up.", verdict: "wrong", note: "it broke down at the open", at: seventh.body.moment }, { "Idempotency-Key": "l1-mark-back" })).status).toBe(201);
   await page.goto(`/simulator/${g.id}?asof=${ASOF}`);
   await expect(page.locator(".sim-path > .sim-level").first()).toContainText("Market structure comes back");

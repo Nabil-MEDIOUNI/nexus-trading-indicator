@@ -40,6 +40,11 @@ it, days that come back unannounced to measure how often he agrees with himself,
   `killzones.js` on normal days and on the clock change days.
 - **The step at level 2.** From level 2 on, the step that reaches a checkpoint stops there until he gives his read. The
   quiet minutes still run fast. A blind round dealt while the game is on level 1 keeps level 1's screen.
+- **Built 2026-11-21, decided on the way (a fresh review):** the API and the log's fold share one check of a read, so the
+  log never holds a read the API refuses. A day with no price at 07:00 cannot be shown, so it may end without reads, and
+  only its end: the history decides, never the page. A tool's mark waits for the read at its checkpoint too. In the weeks
+  the US and Europe are on different clocks, London opens at 07:00 Berlin, so its read is the day's plan and the day has
+  five reads. A day is folded with the level the game had when it was dealt, so a game's older days keep their level.
 - **Event and API.** `round.leaned` (round, moment, side, sure, words). `POST /api/v1/games/<id>/rounds/<rid>/leans` with an
   Idempotency-Key. Refusals: 409 below level 2, 409 when the moment moved or is not a checkpoint, 409 when this checkpoint
   already has his read, 422 when the side or the sure step is not one of the game's or the 07:00 words are empty.

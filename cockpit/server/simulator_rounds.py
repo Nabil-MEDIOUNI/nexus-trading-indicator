@@ -27,6 +27,39 @@ def day_bounds(date):
     return start, readable_days.midnight(readable_days.next_date(date)) - M
 
 
+# the checkpoints on the New York clock the sessions are anchored to, in the day's order (web/killzones.js, the twin)
+CHECKPOINTS = (
+    ("london", (2, 0)),
+    ("after_london", (5, 0)),
+    ("ny_am", (9, 30)),
+    ("ny_midday", (11, 0)),
+    ("ny_pm", (13, 30)),
+)
+
+
+def checkpoints(date, keys):
+    """[(key, ms)] of the game's checkpoints on a Berlin date, in the day's order. As the page's killzones.js: the New York
+    offset at noon UTC of the date, and on a day New York changes its clock, the offset at the edge itself decides."""
+    clock = readable_days.reviews_clock
+    y, m, d = (int(x) for x in date.split("-"))
+    off = clock.ny_offset_hours(calendar.timegm((y, m, d, 12, 0, 0)) * 1000)
+    out = []
+    for key, (h, mi) in CHECKPOINTS:
+        if key not in keys:
+            continue
+        guess = calendar.timegm((y, m, d, h + off, mi, 0)) * 1000
+        at = clock.ny_offset_hours(guess)
+        out.append(
+            (
+                key,
+                guess
+                if at == off
+                else calendar.timegm((y, m, d, h + at, mi, 0)) * 1000,
+            )
+        )
+    return out
+
+
 # level 1's units: one tool each, as the entry read (engine/entry-state.js) states it (docs/simulator-level1-plan.md step 4)
 UNITS = ("structure", "choch_bos", "ema", "fvg", "liquidity", "volume")
 EXAM_READS = 20  # the marks of a unit's last EXAM_DAYS days must be at least this many
@@ -93,6 +126,40 @@ VIEW_TFS = (
     "1h",
 )  # what he sees on these is seen (docs/simulator.md, Seen)
 VIEW_MAX_MS = 60 * 86400000  # no screen holds more than this of 1H candles
+
+SIDES = ("up", "down", "neither")  # the side he leans to at a stop (level 2)
+
+
+def stops(g, r):
+    """The moments a level 2 day waits for his read: 07:00, then the game's checkpoints (docs/simulator-level2-plan.md)."""
+    start = day_bounds(r["date"])[0]
+    keys = g["config"]["windows"]["checkpoints"]
+    return [start] + [
+        at for _, at in checkpoints(r["date"], keys) if start < at <= r["end"]
+    ]
+
+
+def lean_problems(steps, first, side, sure, words):
+    """What is wrong with a read, as [{"pointer", "detail"}]: one check for the API and the fold, so the log never holds a read
+    the API refuses (a fresh review, 2026-11-21, B1). `first`: the read is the day's plan at 07:00, its words are needed."""
+    bad = []
+    if side not in SIDES:
+        bad.append({"pointer": "/side", "detail": "up, down or neither"})
+    if not isinstance(sure, int) or isinstance(sure, bool) or not 1 <= sure <= steps:
+        bad.append({"pointer": "/sure", "detail": f"how sure, 1 to {steps}"})
+    if not isinstance(words, str) or len(words) > 1000:
+        bad.append(
+            {"pointer": "/words", "detail": "his words, at most 1000 characters"}
+        )
+    elif first and not words.strip():
+        bad.append(
+            {
+                "pointer": "/words",
+                "detail": "the day's plan: the story and why you lean that way",
+            }
+        )
+    return bad
+
 
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
@@ -175,6 +242,11 @@ def view(g, rid, r):
         ],  # true times: the page never shows their date (the plan, step 2)
         "end": r["end"],
         # the units marked at this moment, by timeframe: a reload shows them done (the reading's words stay on the server)
+        "level": r.get(
+            "level", 1
+        ),  # the level it was dealt on: a level 1 day keeps level 1's screen
+        "stops": stops(g, r) if r.get("level", 1) >= 2 else [],
+        "leans": [dict(x) for x in r.get("leans") or []],  # his own reads, as given
         "marked": sorted(
             {
                 f"{x['unit']}@{x['tf']}"

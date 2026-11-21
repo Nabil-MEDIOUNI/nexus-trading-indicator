@@ -452,6 +452,12 @@
 .sim-tool-why { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sim-tool-why input { flex: 1 1 180px; min-width: 0; }
 .sim-tool-why[hidden] { display: none; } /* its display: flex would beat the browser's own hidden */
+/* level 2: his read at 07:00 and at each checkpoint */
+.sim-read-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.sim-read-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sim-read-list li { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 10px 14px; }
+.sim-read-list li p { margin: 4px 0 0; color: var(--ink2); }
+.sim-field[aria-invalid="true"] .review-seg { outline: 1px solid var(--neg); outline-offset: 2px; }
 .sim-tool-done { color: var(--accent); }
 @media (max-width: 767px) { .sim-round-chart { height: 55vh; min-height: 280px; } }
 /* the home's systems: a graduated game's name, its date, and the way into its pages (docs/simulator-plan.md step 6) */
