@@ -70,7 +70,9 @@ test("level 2 from the first read to level 3 open, and a game that can never end
   const gid = await game(page, "Reading", { repeat_pct: 30 });
   await passLevel1(page, gid, "a");
 
-  // ---- a level 2 day through the page
+  // ---- a level 2 day through the page. It is dealt with a fixed key first, and Continue opens it: the page deals with a
+  // fresh key at every click, and one random date would change every day dealt after it, so no two runs would match
+  expect((await call(page, "POST", `/api/v1/games/${gid}/rounds`, { kind: "blind" }, "a-page-day")).status).toBe(201);
   await page.goto(`/simulator/${gid}?asof=${ASOF}`);
   await page.locator('[data-sim="continue"]').click();
   await expect(page.locator("#simReadH")).toHaveText("Your plan for the day");

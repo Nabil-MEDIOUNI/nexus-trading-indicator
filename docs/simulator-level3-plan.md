@@ -1,0 +1,102 @@
+# The Simulator, level 3: the build plan
+
+Written 2026-11-21, after level 2 (`docs/simulator-level2-plan.md`) was built, proven by its deciding test, reviewed as a
+whole and committed. The design is `docs/simulator.md`. Level 3 is **deciding**: "Blind days: take, skip, locked
+positions." Its exit test: "Enough days played, his results counted in R." It is the first level where his decisions have
+results, so it is built on the platform's one position player and its one account, never on new ones.
+
+## What already exists, and is used as it is
+
+- **The player of a position:** `server/position_result.py` `play_strict`, the one the backtest, the forward test and
+  Live play by (the project's rule: one code for all three). A stop and a target touched in the same minute count as the
+  stop. A fill beyond the stop or the target is no trade, with its why.
+- **The account:** `server/trader_book.py` `book`, the firm's three limits and nothing else: +10 percent passes, the floor
+  6 percent under the start never moves, a day that loses 3 percent of the balance it started with ends the account. A
+  new account starts at that minute. The day is the Berlin calendar day.
+- **The game's account settings:** `account` in the game's config (size, pass, floor, day loss, risk a trade), and
+  `orders`: the entry at the placement, one position at a time.
+
+## What Kraken says about the day and an open position (checked 2026-11-21)
+
+Kraken's help pages say the maximum daily loss is measured on equity, the balance with the open positions' result, in real
+time, and that a breach closes every position. They differ on the base of the day (the prior day's balance, or the higher
+of its balance and equity) and on the breach wording ([MDL explained](https://support.kraken.com/articles/maximum-daily-loss-mdl-explained),
+[the FAQ](https://support.kraken.com/articles/kraken-prop-faq)). Since 2026-10-24 the trader plays his own account by
+these limits with the day from midnight Berlin, and the platform's book plays exactly that.
+
+With one position at a time and a hard stop, equity and balance give the same breaches: an open position cannot lose more
+than its stop, and the stop is realized the minute it is touched (a gap through it fills worse, realized too). The one
+difference is an open profit carried across midnight, which Kraken's higher base would count. Level 3 uses the book as it
+is and writes that difference down. Level 8 (the proof) plays Kraken's own rules to the letter.
+
+## Step 1. The decision at a stop: take or skip
+
+- **Reads go on.** His read at 07:00 and at each checkpoint stays (level 2's), so the mirror keeps learning.
+- **A position** is placed at any moment of a level 3 day, at the price of that moment: the close of the last minute that
+  ended by it, from the history (never a price the page sends). He gives the side, the stop and the target as prices on
+  the chart's own scale (percent of the day's open when the game hides prices). The server turns them into the market's
+  prices with the day's base. Event `round.placed`. It is locked once placed: no move of the stop or the target, a loss
+  stands.
+- **The checks are facts only,** never a limit of his own: the stop on the losing side and the target on the winning side
+  of the entry, neither at the entry, the risk at least one tick. One position at a time: a new one only after the open
+  one has closed. None after the day's 3 percent loss ended the account that day, said in words.
+- **A skip** at a checkpoint (`round.skipped`): what was missing, in his words. It counts as a decision.
+- **API:** `POST .../rounds/<rid>/positions` and `POST .../rounds/<rid>/skips`, each with an Idempotency-Key. The fold
+  takes exactly what the API takes (one check for both, as level 2's reads).
+
+## Step 2. Playing a position with no lookahead
+
+- The server plays it with `play_strict` on the 1 minute candles from its entry. Its result enters the log
+  (`round.closed`: the exit, the R, how it ended) only when the day's moment has passed the exit minute: a move that
+  passes it writes it, never earlier. The page never receives a result or an exit before the day reaches it.
+- **A position open at 23:59** plays on, fast, to its stop or its target, in the move that ends the day. The next
+  calendar day becomes seen. No new position in those extra hours.
+- **A gap** in the minutes while a position is open: played on the minutes that exist and marked "played over a gap",
+  kept out of the edge measures.
+- **Tests:** the result is never in any answer before the moment passes the exit, the stop wins a minute that touches
+  both, a position across midnight, a gap, a fill beyond the stop is no trade with its why, the result equals
+  `play_strict` on the same minutes.
+
+## Step 3. The Simulator's own accounts
+
+- His closed positions are played by `trader_book.book` in the order he played them: each level 3 day is one day of the
+  account, in the order the days were dealt, its positions by their placement. The game's account settings decide the
+  size, the limits and the risk a trade.
+- **What it shows:** each account, passed or failed, its trades and days, the pace (days played to a pass or a fail).
+- **Tests:** a day that loses 3 percent ends the account and stops new positions that day, the floor never moves, a pass
+  starts a new account, the book equals `trader_book.book` on the same trades.
+
+## Step 4. The measures and the exit
+
+- **Written before any position exists:** level 4 opens when 40 level 3 blind days are played to their end (a day with
+  no position counts: skipping is a decision) with at least the game's `setup_min_trades` (30) positions closed. It opens
+  once and never closes. There is no bar on the results: the exit is that they are counted. The results measure that
+  graduates him is the design's own, later.
+- **His results, counted in R:** the total, the average a trade (expectancy), the win rate beside it, the R of each
+  trade, the accounts passed and failed, the pace. A random entry in the same days beside them (the design's guard rail:
+  a random entry stands beside every number), its trades played by the same player.
+- **Consistency of decisions:** days still come back unannounced, as in level 2. On a repeat, his take or skip at each
+  checkpoint against the first play.
+- **Tests:** the measures equal a hand count, the exit opens exactly at the move that ends the day that completes it.
+
+## Step 5. The screen
+
+- **Placing:** a long or a short position drawn on the chart at the moment (the chart's position tool), its stop and its
+  target dragged, then Place. A form with the same three values for the keyboard and the phone. The risk in R and the
+  target in R shown before Place, never a money amount.
+- **After:** the open position on the chart with its R so far, measured on candles closed by the moment. Its result once
+  the day passes its exit.
+- **The path:** level 3's unit with its days and positions against the bar, and the accounts on the side card.
+
+## Step 6. Level 3 played and stress tested
+
+- **The deciding test** `cockpit/e2e/simulator-level3.spec.js`: a level 3 day through the page (a position placed, the day
+  run past its exit, a reload while it is open), then a made-up player through the API until level 4 opens. It must fail
+  when a result reaches the page before the day passes its exit, and when a position can be moved after it is placed.
+- **A fresh review of the level,** every browser file one at a time, then the commit.
+
+## Written down, not built in level 3
+
+- Claude's questions at the placement and the lesson talk after the result (the design's talk) come with their own step.
+- Every trade graded twice (process and result) needs his confirmed concepts: level 4.
+- Waiting orders are not part of the game (the design): a position enters at the price of the moment it is placed.
