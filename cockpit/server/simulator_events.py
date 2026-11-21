@@ -42,6 +42,7 @@ VERSIONS = {
     "round.dealt": 1,  # a day dealt to a locked game (docs/simulator-level1-plan.md step 1)
     "round.moved": 1,  # a round's moment moved forward (step 2)
     "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
+    "round.predicted": 1,  # the mirror's read at a stop, written before his (level 2, step 2)
     "round.leaned": 1,  # his read at 07:00 or a checkpoint: the side, how sure, his words (level 2, step 1)
     "round.viewed": 1,  # a stretch of the chart on his screen on 1H or lower: its dates are seen (level 1, step 5)
 }

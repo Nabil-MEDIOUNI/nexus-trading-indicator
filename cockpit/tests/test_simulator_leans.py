@@ -433,5 +433,300 @@ class LeansAfterReview(LeansBase):
         )
 
 
+class Predictions(LeansBase):
+    """Step 2: the mirror's prediction is written at each stop before his read, never shown before it."""
+
+    def setUp(self):
+        super().setUp()
+        import simulator_mirror as M
+
+        self.M, self.saved_facts = M, M.facts_at
+        # the facts at a stop: the 1H EMA's side flips every hour, the rest stays the same
+        M.facts_at = lambda coin, at, price=None: {
+            "1h": {
+                "ema": {"state": "up" if (at // 3600000) % 2 else "down"},
+                "swing": {"bias": "up"},
+                "internal": {"state": "up"},
+            }
+        }
+
+    def tearDown(self):
+        self.M.facts_at = self.saved_facts
+        super().tearDown()
+
+    def events(self, gid, type_):
+        return [e for e in G.LOG.read(gid)["events"] if e["type"] == type_]
+
+    def test_the_prediction_is_written_at_the_deal_and_shown_only_after_his_read(self):
+        g = self.level2()
+        r = self.deal_one(g)
+        pred = self.events(g["id"], "round.predicted")
+        self.assertEqual(
+            [(e["data"]["round"], e["data"]["at"]) for e in pred],
+            [(r["id"], r["moment"])],
+        )
+        self.assertEqual(r.get("predictions"), [])  # the deal's answer never holds it
+        got = self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]
+        self.assertEqual(got["predictions"], [])
+        self.assertNotIn('"p"', __import__("json").dumps(got))
+        st, _, body = self.lean(g, r, "a1")
+        self.assertEqual(st, 201, body)
+        self.assertEqual(body["prediction"]["at"], r["moment"])
+        self.assertIn(body["prediction"]["side"], S.SIDES)
+        self.assertEqual(body["prediction"]["basis"], "shares")  # no earlier read yet
+        got = self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]
+        self.assertEqual([x["at"] for x in got["predictions"]], [r["moment"]])
+
+    def test_a_move_that_lands_on_a_stop_writes_its_prediction_and_others_do_not(self):
+        g = self.level2()
+        self.gid = g["id"]
+        r = self.deal_one(g)
+        stops = self.stops(r)
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        self.assertEqual(self.move(g, r, stops[1] - 5 * 60000, "m1")[0], 200)
+        self.assertEqual(len(self.events(g["id"], "round.predicted")), 1)
+        self.assertEqual(self.move(g, r, stops[1], "m2")[0], 200)
+        self.assertEqual(
+            [e["data"]["at"] for e in self.events(g["id"], "round.predicted")],
+            [stops[0], stops[1]],
+        )
+
+    def test_every_read_has_its_prediction_written_before_it(self):
+        g = self.level2()
+        self.gid = g["id"]
+        r = self.deal_one(g)
+        stops = self.stops(r)
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        # a stop reached without its prediction (a crash between the move and the prediction): the read writes it first
+        G._write(g["id"], "raw-move", "round.moved", {"round": r["id"], "to": stops[1]})
+        self.assertEqual(
+            self.lean(g, {**r, "moment": stops[1]}, "a2", words="")[0], 201
+        )
+        evs = G.LOG.read(g["id"])["events"]
+        for e in evs:
+            if e["type"] == "round.leaned":
+                before = [
+                    x
+                    for x in evs
+                    if x["type"] == "round.predicted"
+                    and x["n"] < e["n"]
+                    and x["data"]["round"] == e["data"]["round"]
+                    and x["data"]["at"] == e["data"]["at"]
+                ]
+                self.assertEqual(len(before), 1, e)
+
+    def test_a_prediction_after_the_read_is_never_kept(self):
+        g = self.level2()
+        r = self.deal_one(g)
+        G.LOG.read(g["id"])["events"]
+        # the deal predicted 07:00. A second one written after the read (a hand edit) is passed over
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        G._write(
+            g["id"],
+            "late",
+            "round.predicted",
+            {
+                "round": r["id"],
+                "at": r["moment"],
+                "facts": {},
+                "p": {"up": 1, "down": 0, "neither": 0},
+                "side": "up",
+                "basis": "shares",
+                "near": [],
+            },
+        )
+        got = self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]
+        self.assertEqual(len(got["predictions"]), 1)
+
+    def test_no_facts_still_predicts_and_says_so(self):
+        self.M.facts_at = lambda coin, at, price=None: None
+        g = self.level2()
+        r = self.deal_one(g)
+        st, _, body = self.lean(g, r, "a1")
+        self.assertEqual((st, body["prediction"]["basis"]), (201, "no facts"))
+
+    def test_it_learns_his_reads_and_only_from_reads_given_before(self):
+        g = self.level2()
+        self.gid = g["id"]
+        last = None
+        for d, key in enumerate(("d1", "d2", "d3")):
+            self.days("BTC", [f"2024-02-0{5 + d}"])
+            r = self.deal_one(g, key)
+            for i, s in enumerate(self.stops(r)):
+                if i:
+                    self.assertEqual(self.move(g, r, s, f"{key}-m{i}")[0], 200)
+                side = "up" if (s // 3600000) % 2 else "down"  # he follows the 1H EMA
+                st, _, body = self.lean(
+                    g,
+                    {**r, "moment": s},
+                    f"{key}-a{i}",
+                    side=side,
+                    words="plan" if not i else "",
+                )
+                self.assertEqual(st, 201, body)
+                last = (body["prediction"], side)
+            self.assertEqual(self.move(g, r, r["end"], f"{key}-end")[0], 200)
+        pred, side = last
+        self.assertEqual(pred["basis"], "neighbours")
+        self.assertEqual(pred["side"], side)
+        self.assertNotIn(
+            "mirror", self.req("GET", f"/api/v1/games/{g['id']}")[2]
+        )  # his rows stay on the server
+
+
+class PredictionsAfterReview(Predictions):
+    """A fresh review of step 2, 2026-11-21: B1 nothing guarded that a prediction is made from earlier reads only, N1 the
+    price, N2 a failed tool, N3 the server's keys, N4 a replayed read."""
+
+    # the parent's tests run once, in the parent (a subclass would run them again)
+    test_the_prediction_is_written_at_the_deal_and_shown_only_after_his_read = None
+    test_a_move_that_lands_on_a_stop_writes_its_prediction_and_others_do_not = None
+    test_every_read_has_its_prediction_written_before_it = None
+    test_a_prediction_after_the_read_is_never_kept = None
+    test_no_facts_still_predicts_and_says_so = None
+    test_it_learns_his_reads_and_only_from_reads_given_before = None
+
+    def test_every_stored_prediction_is_the_vote_over_the_reads_given_before_it(self):
+        import simulator_mirror as M
+
+        g = self.level2()
+        self.gid = g["id"]
+        for d, key in enumerate(("e1", "e2", "e3")):
+            self.days("BTC", [f"2024-02-1{2 + d}"])
+            r = self.deal_one(g, key)
+            for i, s in enumerate(self.stops(r)):
+                if i:
+                    self.assertEqual(self.move(g, r, s, f"{key}-m{i}")[0], 200)
+                side = ("up", "down", "neither")[(i + d) % 3]
+                self.assertEqual(
+                    self.lean(
+                        g,
+                        {**r, "moment": s},
+                        f"{key}-a{i}",
+                        side=side,
+                        words="plan" if not i else "",
+                    )[0],
+                    201,
+                )
+            self.assertEqual(self.move(g, r, r["end"], f"{key}-end")[0], 200)
+        evs = G.LOG.read(g["id"])["events"]
+        preds = {
+            (e["data"]["round"], e["data"]["at"]): e
+            for e in evs
+            if e["type"] == "round.predicted"
+        }
+        checked = 0
+        for e in evs:
+            if e["type"] != "round.predicted":
+                continue
+            rows = []  # the reads given before this prediction, each with the facts its own prediction saw
+            for x in evs:
+                if x["type"] == "round.leaned" and x["n"] < e["n"]:
+                    p = preds[(x["data"]["round"], x["data"]["at"])]
+                    if p["data"]["basis"] != "no facts":
+                        rows.append(
+                            [
+                                p["data"]["facts"],
+                                x["data"]["side"],
+                                x["data"]["round"],
+                                x["data"]["at"],
+                            ]
+                        )
+            want = M.predict(rows, e["data"]["facts"])
+            self.assertEqual({k: e["data"][k] for k in want}, want, e["data"]["at"])
+            checked += 1
+        self.assertEqual(checked, 18)
+
+    def test_the_price_at_the_moment_goes_to_the_tool(self):
+        seen = []
+        self.M.facts_at = lambda coin, at, price=None: seen.append((at, price)) or {}
+        g = self.level2()
+        r = self.deal_one(g)
+        self.assertEqual(
+            seen, [(r["moment"], 1.0)]
+        )  # the base's minute before the moment closed at 1.0
+
+    def test_a_tool_that_fails_writes_nothing_at_a_move_and_no_facts_before_the_read(
+        self,
+    ):
+        def fail(coin, at, price=None):
+            raise self.M.FactsFailed("node is missing")
+
+        self.M.facts_at = fail
+        g = self.level2()
+        r = self.deal_one(g)
+        self.assertEqual(
+            self.events(g["id"], "round.predicted"), []
+        )  # nothing kept for good at the deal
+        st, _, body = self.lean(g, r, "a1")
+        self.assertEqual((st, body["prediction"]["basis"]), (201, "no facts"))
+        evs = G.LOG.read(g["id"])["events"]
+        self.assertLess(
+            next(e["n"] for e in evs if e["type"] == "round.predicted"),
+            next(e["n"] for e in evs if e["type"] == "round.leaned"),
+        )
+
+    def test_a_tool_that_fails_once_is_asked_again_at_the_read(self):
+        calls = []
+
+        def once(coin, at, price=None):
+            calls.append(at)
+            if len(calls) == 1:
+                raise self.M.FactsFailed("timeout")
+            return {"1h": {"ema": {"state": "up"}}}
+
+        self.M.facts_at = once
+        g = self.level2()
+        r = self.deal_one(g)
+        st, _, body = self.lean(g, r, "a1")
+        self.assertEqual(
+            (st, body["prediction"]["basis"]), (201, "shares")
+        )  # it had facts this time
+        self.assertEqual(len(calls), 2)
+
+    def test_a_client_can_never_use_the_servers_keys(self):
+        g = self.level2()
+        st, _, body = self.req(
+            "POST",
+            f"/api/v1/games/{g['id']}/rounds",
+            {"kind": "blind"},
+            key="server:predict|r9|1",
+        )
+        self.assertEqual(
+            (st, body["type"].rsplit("/", 1)[-1]), (400, "idempotency-key-reserved")
+        )
+
+    def test_a_replayed_read_carries_its_prediction(self):
+        g = self.level2()
+        r = self.deal_one(g)
+        first = self.lean(g, r, "a1")[2]
+        st, h, again = self.lean(g, r, "a1")
+        self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
+        self.assertEqual(again["prediction"], first["prediction"])
+
+    def test_a_price_that_cannot_be_read_never_stops_the_day(self):
+        """The second review, N8: the minutes raising (a broken candle store) failed the move after it was written, and
+        every read at the stop after it."""
+        g = self.level2()
+        self.gid = g["id"]
+        r = self.deal_one(g)
+        stops = self.stops(r)
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+
+        def broken(coin, frm, to):
+            raise OSError("the candle store is locked")
+
+        self.B.minutes = broken
+        seen = []
+        self.M.facts_at = lambda coin, at, price=None: seen.append(price) or {}
+        self.assertEqual(self.move(g, r, stops[1], "m1")[0], 200)
+        self.assertEqual(
+            self.lean(g, {**r, "moment": stops[1]}, "a2", words="")[0], 201
+        )
+        self.assertEqual(
+            seen, [None]
+        )  # no price: the tool reads each frame's own last close
+
+
 if __name__ == "__main__":
     unittest.main()

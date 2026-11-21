@@ -224,6 +224,8 @@ test("level 2: the day waits for his read at 07:00 and at London, kept as given,
   await expect(page.locator("#simReadH")).toHaveText("Your reads today");
   await expect(page.locator(".sim-read-list li")).toHaveCount(1);
   await expect(page.locator(".sim-read-list li").first()).toContainText("07:00 Up, fairly sure");
+  // the mirror's read, written before his and shown only now: its side, its share and what it went by
+  await expect(page.locator(".sim-read-list li").first().locator(".sim-mirror")).toContainText(/^The mirror read (up|down|neither) before you, 33 percent\. (The same as yours|Not the same as yours)\. You had no reads yet, so every side was even\.$/);
   await expect(page.locator("#simRoundNextName")).toHaveText("To London, 08:00");
   await page.locator("#simRoundNext").click();
   await expect(page.locator("#simReadH")).toHaveText("Your read at 08:00");
@@ -238,6 +240,7 @@ test("level 2: the day waits for his read at 07:00 and at London, kept as given,
   await page.locator("#simReadGive").click(); // a checkpoint's words may be empty
   await expect(page.locator(".sim-read-list li")).toHaveCount(2);
   await expect(page.locator(".sim-read-list li").nth(1)).toContainText("08:00 Down, sure");
+  await expect(page.locator(".sim-read-list li").nth(1).locator(".sim-mirror")).toContainText(/It went by the sides of your one read so far\.$/);
   await expect(page.locator("#simToolsH")).toHaveText("The tools at 08:00, on 15m");
   const r = (await api(page, "GET", `/api/v1/games/${gid}/rounds`)).body.rounds.pop();
   expect(r.leans.map((x) => [x.side, x.sure, x.words])).toEqual([["up", 2, "Weekly up, the daily pulled back into its gap. I lean up."], ["down", 3, ""]]);
