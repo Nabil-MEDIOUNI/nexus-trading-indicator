@@ -101,8 +101,21 @@
     }
     const given = round.leans || [];
     box.innerHTML = `<div class="rp-card-h"><h3 id="simReadH" tabindex="-1">Your reads today</h3><p class="k">${given.length ? "Kept as you gave them." : "Your read is asked at 07:00 and at each checkpoint."}</p></div>`
-      + (given.length ? `<ol class="sim-read-list">${given.map((x) => `<li><b>${esc(clock(x.at))}</b> <span>${esc(SIDE_NAME[x.side] || x.side)}, ${esc(sureName(x.sure).toLowerCase())}</span>${x.words ? `<p>${esc(x.words)}</p>` : ""}</li>`).join("")}</ol>` : "");
+      + (given.length ? `<ol class="sim-read-list">${given.map((x) => `<li><b>${esc(clock(x.at))}</b> <span>${esc(SIDE_NAME[x.side] || x.side)}, ${esc(sureName(x.sure).toLowerCase())}</span>${x.words ? `<p>${esc(x.words)}</p>` : ""}${mirrorLine(x)}</li>`).join("")}</ol>` : "");
   }
+  // what the mirror read at this stop before his read, written then and shown only now (docs/simulator-level2-plan.md step 2)
+  function mirrorLine(x) {
+    const m = (round.predictions || []).find((y) => y.at === x.at);
+    if (!m) return "";
+    const pct = Math.round((m.p[m.side] || 0) * 100), same = m.side === x.side, near = m.near && m.near[0], reads = Number(m.reads) || 0;
+    const so = reads === 1 ? "your one read so far" : `your ${reads} reads so far`;
+    const why = m.basis === "neighbours" && near ? `It weighed your read at ${clock(near[1])} ${near[0] === round.id ? "earlier today" : "on another day"} most.`
+      : !reads ? "You had no reads yet, so every side was even."
+      : m.basis === "no facts" ? `The chart's facts could not be read here, so it went by the sides of ${so}.`
+      : `It went by the sides of ${so}.`;
+    return `<p class="k sim-mirror" data-same="${same}">The mirror read ${esc((SIDE_NAME[m.side] || m.side).toLowerCase())} before you, ${pct} percent. ${same ? "The same as yours." : "Not the same as yours."} ${esc(why)}</p>`;
+  }
+
   function readError(text, focusId) {
     const e = $("simReadErr"); if (e) e.textContent = text;
     const f = focusId && $(focusId);
@@ -129,6 +142,7 @@
       return;
     }
     round.leans = [...(round.leans || []), { at, side: draft.side, sure: draft.sure, words }];
+    if (r.data && r.data.prediction) round.predictions = [...(round.predictions || []).filter((y) => y.at !== at), r.data.prediction];
     paintState(); paintRead(); paintTools();
     const h = $("simReadH"); if (h) h.focus();
   }

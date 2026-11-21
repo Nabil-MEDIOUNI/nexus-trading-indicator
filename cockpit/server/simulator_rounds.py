@@ -247,6 +247,12 @@ def view(g, rid, r):
         ),  # the level it was dealt on: a level 1 day keeps level 1's screen
         "stops": stops(g, r) if r.get("level", 1) >= 2 else [],
         "leans": [dict(x) for x in r.get("leans") or []],  # his own reads, as given
+        # the mirror's prediction at a stop, only once his read there is in: shown first, it would lead him (level 2 step 2)
+        "predictions": [
+            {k: x.get(k) for k in ("at", "side", "p", "basis", "near", "reads")}
+            for x in r.get("predictions") or []
+            if any(y["at"] == x["at"] for y in r.get("leans") or [])
+        ],
         "marked": sorted(
             {
                 f"{x['unit']}@{x['tf']}"

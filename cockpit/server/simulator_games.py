@@ -21,6 +21,7 @@ import contextlib
 import datetime
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -30,6 +31,8 @@ import markets
 import shared
 import simulator_rounds as S
 import simulator_events as E
+
+log = logging.getLogger("nexus")
 
 GAME_ID = E.GAME_ID
 ROOT = os.path.join(shared.JOURNAL_DIR, "simulator")
@@ -426,6 +429,48 @@ def _fold_one(gid, g, e, seen=None):
                 "given": e["berlin"],
             }
         )
+        # the mirror learns from this read: the facts its prediction saw here, and his side (a stop with no facts teaches
+        # nothing). Only reads already given are ever in this list when a later stop is predicted
+        pred = next((x for x in r.get("predictions") or [] if x["at"] == d["at"]), None)
+        if pred and pred["basis"] != "no facts":
+            g.setdefault("mirror", []).append(
+                [pred["facts"], d["side"], d["round"], d["at"]]
+            )
+    elif t == "round.predicted":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        p = d.get("p")
+        if (
+            g["status"] != "locked"
+            or not r
+            or r.get("level", 1) < 2
+            or d.get("at") != r["moment"]
+            or d.get("at") not in S.stops(g, r)
+            or any(x["at"] == d.get("at") for x in r.get("predictions") or [])
+            or any(x["at"] == d.get("at") for x in r.get("leans") or [])
+            or d.get("side") not in S.SIDES
+            or not isinstance(p, dict)
+            or set(p) != set(S.SIDES)
+            or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool)
+                for v in p.values()
+            )
+            or d.get("basis") not in ("neighbours", "shares", "no facts")
+            or not isinstance(d.get("facts"), dict)
+        ):
+            return g  # a prediction after his read, a second one, off a stop or malformed: never kept
+        r.setdefault("predictions", []).append(
+            {
+                "at": d["at"],
+                "side": d["side"],
+                "p": dict(p),
+                "basis": d["basis"],
+                "near": list(d.get("near") or []),
+                "reads": d.get(
+                    "reads"
+                ),  # how many earlier reads it had (the page says so)
+                "facts": dict(d["facts"]),
+            }
+        )
     elif t == "round.read":
         r = (g.get("rounds") or {}).get(d.get("round"))
         if not r or r["kind"] != "blind" or d.get("unit") not in S.UNITS:
@@ -568,6 +613,9 @@ def _id_of(key):
 
 
 # ---- the requests
+SERVER_KEY = "server:"  # the keys of what the server writes by itself (a prediction): never a client's (a review, N3)
+
+
 def _need_key(headers):
     key = (headers.get("Idempotency-Key") or "").strip()
     if not key:
@@ -583,6 +631,13 @@ def _need_key(headers):
             "idempotency-key-too-long",
             "The Idempotency-Key is too long",
             "An Idempotency-Key has 200 characters at most.",
+        )
+    if key.startswith(SERVER_KEY):
+        raise Problem(
+            400,
+            "idempotency-key-reserved",
+            "The Idempotency-Key is reserved",
+            f"An Idempotency-Key never starts with {SERVER_KEY}: the server writes those itself.",
         )
     try:
         key.encode("utf-8")
@@ -678,7 +733,17 @@ def _public(g):
     out = {
         k: v
         for k, v in g.items()
-        if k not in ("rounds", "seen", "marks", "passed", "holds", "tally", "marked_at")
+        if k
+        not in (
+            "rounds",
+            "seen",
+            "marks",
+            "passed",
+            "holds",
+            "tally",
+            "marked_at",
+            "mirror",
+        )
     }
     out["weak"] = g.get("weak", 0)
     out["rounds"] = len(g.get("rounds") or {})
@@ -884,8 +949,10 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
                 "Every readable day of this game's learning markets before its sealed months has been seen. A new game, or more learning markets, deals more.",
             )
         _write(gid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
-        g = game(gid)
         rid = f"r{LOG.event_of(gid, key)['n']}"  # the event this deal wrote, never the newest of the list
+        # a level 2 day starts at its 07:00 stop: the mirror's read of it, first. Should this fail after the deal is written,
+        # a retry answers the round without it, and the read writes it before itself (a review, N7)
+        g = _predict(gid, rid)
     return (
         201,
         {"Location": f"/api/v1/games/{gid}/rounds/{rid}"},
@@ -938,8 +1005,54 @@ def _move(g, rid, headers, read_body):
                     "The day waits at each checkpoint for your read before it moves on.",
                 )
         _write(gid, key, "round.moved", {"round": rid, "to": to})
-        g = game(gid)
+        g = _predict(
+            gid, rid
+        )  # landed on a stop: the mirror's read is written before the answer leaves
     return 200, {}, S.view(g, rid, g["rounds"][rid])
+
+
+def _predict(gid, rid, before_read=False):
+    """Inside the game's hold: when the round is at a level 2 stop with no prediction and no read yet, the mirror reads the
+    facts there and writes its prediction, from his reads given before (docs/simulator-level2-plan.md step 2). Returns the
+    game as it is after."""
+    import simulator_mirror as MR
+
+    g = game(gid)
+    r = g["rounds"][rid]
+    at = r["moment"]
+    if (
+        r.get("level", 1) < 2
+        or at not in S.stops(g, r)
+        or any(x["at"] == at for x in r.get("predictions") or [])
+        or any(x["at"] == at for x in r.get("leans") or [])
+    ):
+        return g
+    import simulator_blind as B
+
+    # above and below are read from the price at the moment: the close of the last minute that ended by it (a review, N1)
+    try:
+        price = B.day_base(B.minutes(r["coin"], at - B.DAY, at), at)
+    except Exception as err:  # a broken candle store never stops the day: the tool reads each frame's own close (N8)
+        log.warning("no price for %s %s at %s: %s", gid, rid, at, err)
+        price = None
+    try:
+        state = MR.facts_at(r["coin"], at, price)
+    except MR.FactsFailed as err:
+        # the tool did not answer: nothing is written now, the next request tries again. Before his read something must
+        # be written, so it is "no facts" then (a review, N2: a failure kept for good lost his read from the mirror)
+        log.warning("no facts for %s %s at %s: %s", gid, rid, at, err)
+        if not before_read:
+            return g
+        state = None
+    facts = MR.words(state, g["config"]["chart"]["timeframes"]) if state else {}
+    got = MR.predict(g.get("mirror") or [], facts)
+    _write(
+        gid,
+        f"{SERVER_KEY}predict|{rid}|{at}",
+        "round.predicted",
+        {"round": rid, "at": at, "facts": facts, **got},
+    )
+    return game(gid)
 
 
 def _no_price_at_open(r):
@@ -973,10 +1086,18 @@ def _lean(g, rid, headers, read_body):
         g = game(gid)
         same = LOG.same_request(gid, key, "round.leaned", data)
         if same:
+            pred = next(
+                (
+                    x
+                    for x in S.view(g, rid, g["rounds"][rid])["predictions"]
+                    if x["at"] == at
+                ),
+                None,
+            )
             return (
                 200,
                 {"Idempotent-Replayed": "true"},
-                {"round": rid, "at": at, "side": side},
+                {"round": rid, "at": at, "side": side, "prediction": pred},
             )
         if same is False:
             raise _key_reused()
@@ -1023,8 +1144,16 @@ def _lean(g, rid, headers, read_body):
                 "Already read",
                 "This checkpoint has your read. It stays as given.",
             )
+        g = _predict(
+            gid, rid, before_read=True
+        )  # a stop reached without its prediction (a crash after the move, a tool that failed): written first, never after
         _write(gid, key, "round.leaned", data)
-    return 201, {}, {"round": rid, "at": at, "side": side}
+        g = game(gid)
+    pred = next(
+        (x for x in S.view(g, rid, g["rounds"][rid])["predictions"] if x["at"] == at),
+        None,
+    )
+    return 201, {}, {"round": rid, "at": at, "side": side, "prediction": pred}
 
 
 def _round_candles(g, rid, query):
