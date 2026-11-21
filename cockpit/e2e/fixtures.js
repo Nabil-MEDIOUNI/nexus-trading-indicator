@@ -40,7 +40,7 @@ function launchServer(env) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
     proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
       // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), ...env }, stdio: "ignore", windowsHide: true,
+      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_READABLE_INDEX: path.join(dir, "readable-days.sqlite"), ...env }, stdio: "ignore", windowsHide: true,
     });
     // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
     try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}\n`); } catch (e) { /* the list is a help, never a failure */ }
@@ -187,6 +187,22 @@ async function seedSystem(app) {
   fs.appendFileSync(path.join(app.dir, "simulator", g.id, "events.jsonl"), JSON.stringify({ n, id: `e${n}_seed0000`, type: "game.graduated", v: 1, at: Date.now(), berlin: "2026-11-21T12:00:00+01:00", key: `${SYSTEM_KEY}-graduated`, data: {} }) + String.fromCharCode(10));
 }
 
+// The Simulator's readable days for a test server (server/readable_days.py's index, its own file, never the machine's): each
+// market given is counted, each date given is a whole readable day.
+function seedReadable(app, days) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(path.join(app.dir, "readable-days.sqlite"));
+  db.exec("CREATE TABLE IF NOT EXISTS days (coin TEXT NOT NULL, date TEXT NOT NULL, n INTEGER NOT NULL, full INTEGER NOT NULL, wd INTEGER NOT NULL, PRIMARY KEY (coin, date)) WITHOUT ROWID");
+  db.exec("CREATE TABLE IF NOT EXISTS upto (coin TEXT PRIMARY KEY, hour INTEGER NOT NULL)");
+  db.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+  const day = db.prepare("INSERT OR REPLACE INTO days VALUES (?, ?, 288, 288, ?)"), upto = db.prepare("INSERT OR REPLACE INTO upto VALUES (?, 1)");
+  for (const [coin, dates] of Object.entries(days)) {
+    upto.run(coin);
+    for (const d of dates) day.run(coin, d, (new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7);
+  }
+  db.close();
+}
+
 // A trade of the trader's own in Reviews, Go already said (ready), written as trades.json of the test's server.
 function reviewTrade(o) {
   const at = o.entryTime;
@@ -225,4 +241,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { SYS, SYSTEM_ID, seedSystem, sysUrl, test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { SYS, SYSTEM_ID, seedSystem, sysUrl, seedReadable, test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

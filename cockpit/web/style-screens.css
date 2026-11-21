@@ -433,6 +433,19 @@
 .sim-draft .rp-card-h, .sim-draft .rp-card-h h3, .sim-draft .rp-card-h .k { margin: 0; }
 .sim-draft .rp-card-h { display: grid; gap: 4px; }
 .sim-keep { margin-top: 16px; justify-content: flex-start; padding-left: 60px; }
+/* a blind day (simulator-round.js): its controls, the chart as high as the window allows, the checkpoints under it */
+.sim-round { display: flex; flex-direction: column; gap: 12px; }
+.sim-round-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sim-round-chart { height: min(62vh, 640px); min-height: 320px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.sim-round-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sim-round-checks li { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 120px; }
+.sim-round-checks li > div { display: flex; flex-direction: column; gap: 2px; } /* the flex on a wrapper, never on the li */
+.sim-round-note { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.sim-round-note p { margin: 0 0 8px; }
+.sim-round-bar .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.sim-round-checks li.is-past { color: var(--ink3); }
+.sim-round-checks li[aria-current="step"] { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 767px) { .sim-round-chart { height: 55vh; min-height: 280px; } }
 /* the home's systems: a graduated game's name, its date, and the way into its pages (docs/simulator-plan.md step 6) */
 .sim-systems { margin-bottom: 16px; }
 .sim-systems-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
