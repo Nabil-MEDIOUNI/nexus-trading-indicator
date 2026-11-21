@@ -15,6 +15,8 @@ import datetime as dt
 import candle_store
 import kraken_history
 import history_keeper
+import simulator_rounds
+import readable_days
 import backtest_store
 import live_detect
 import notify
@@ -359,7 +361,7 @@ class HistoryWork(threading.Thread):
     def __init__(self, every=30.0, load_every=600.0):
         super().__init__(daemon=True, name="history-work")
         self.every, self.load_every = every, load_every
-        self.keeper = self.refresher = None
+        self.keeper = self.refresher = self.counter = None
         self.loaded_at = -1e18
         self._halt = threading.Event()
 
@@ -379,6 +381,20 @@ class HistoryWork(threading.Thread):
             )
             self.keeper.start()
         return self.keeper
+
+    def days(self):
+        """The Simulator's count of the readable days of every market (readable_days.py), then kept current. It starts once
+        the history is in: never while the first load still loads it, so no count is made of half a history."""
+        local = market_candles.candles().local
+        if self.counter is None and local is not None and not first_load_state.in_progress():
+            self.counter = readable_days.Counter(
+                kraken_history.default_db(),
+                simulator_rounds.INDEX(),
+                list(kraken_history.PAIRS),
+                log=console_log.job("days"),
+            )
+            self.counter.start()
+        return self.counter
 
     def map(self):
         """The map refresher, once the map exists. It waits while the first load runs: the first build is the job's."""
@@ -443,7 +459,7 @@ class HistoryWork(threading.Thread):
         )
 
     def once(self):
-        for step in (self.first_load, self.history, self.map, self.detector):
+        for step in (self.first_load, self.history, self.days, self.map, self.detector):
             try:
                 step()
             except Exception as e:  # noqa: BLE001 - the next look tries again
@@ -486,6 +502,7 @@ def background_work(retry=60.0, started=None):
     ).start()
     work = HistoryWork()
     work.history()  # the keeper, then (below) the detector, when the history is here
+    work.days()  # the Simulator's readable days, counted once the history is in
     work.map()  # keeps the market map current, once it exists (the first load builds it the first time)
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     tray.start_tray()  # the icon beside the Windows clock (tools/tray.ps1)

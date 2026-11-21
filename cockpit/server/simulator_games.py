@@ -28,6 +28,7 @@ import unicodedata
 
 import markets
 import shared
+import simulator_rounds as S
 import simulator_events as E
 
 GAME_ID = E.GAME_ID
@@ -340,6 +341,8 @@ def _fold_one(gid, g, e, seen=None):
             "locked_at": None,
             "archived_at": None,
             "graduated_at": None,
+            "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
+            "seen": {},  # the Berlin dates seen, on every market at once
             "version": e["n"],
         }
     if g is None:
@@ -371,6 +374,17 @@ def _fold_one(gid, g, e, seen=None):
         g["status"], g["locked_at"] = "locked", e["berlin"]
     elif t == "game.archived":
         g["status"], g["archived_at"] = "archived", e["berlin"]
+    elif t == "round.dealt":
+        if g["status"] != "locked" or d.get("kind") not in ("blind",):
+            return g  # a round of a game that is not playing, or of a kind this code does not know, is passed over
+        rounds, seen = g.setdefault("rounds", {}), g.setdefault("seen", {})
+        rounds[f"r{e['n']}"] = {
+            "kind": d["kind"],
+            "coin": str(d["coin"]),
+            "date": str(d["date"]),
+            "at": e["berlin"],
+        }
+        seen[str(d["date"])] = 1
     elif t == "game.graduated":
         if g["status"] != "locked":
             return (
@@ -554,8 +568,17 @@ def _name_free(name, but=None):
             )
 
 
+def _public(g):
+    """A game as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
+    out (they would name what a blind round hides)."""
+    out = {k: v for k, v in g.items() if k not in ("rounds", "seen")}
+    out["rounds"] = len(g.get("rounds") or {})
+    return out
+
+
 def _answer(status, g, replayed=False, extra=None):
     h = {"ETag": _etag(g)}
+    g = _public(g)
     if replayed:
         h["Idempotent-Replayed"] = "true"
     h.update(extra or {})
@@ -652,6 +675,104 @@ def _change(gid, headers, read_body, type_, part=None, match_required=False):
     return _answer(200, game(gid))
 
 
+def _rounds(method, gid, rest, headers, read_body):
+    """A game's rounds: POST deals one (a locked game, an Idempotency-Key, {"kind": "blind"}), GET lists them, GET <id> reads
+    one. Every answer is blinded as the game's settings say (simulator_rounds.view)."""
+    g = game(gid)
+    if not g:
+        read_body()
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    if method == "GET":
+        rounds = g.get("rounds") or {}
+        if not rest:
+            return 200, {}, {"rounds": [S.view(g, rid, r) for rid, r in rounds.items()]}
+        if len(rest) == 1 and rest[0] in rounds:
+            return 200, {}, S.view(g, rest[0], rounds[rest[0]])
+        raise Problem(
+            404,
+            "round-not-found",
+            "No such round",
+            "This game dealt no round with this id.",
+        )
+    if method != "POST" or rest:
+        read_body()
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "A round is dealt or read.",
+            headers={"Allow": "GET, POST"},
+        )
+    key = _need_key(headers)
+    body = _body(read_body)
+    kind = body.get("kind", "blind")
+    if kind not in S.KINDS or set(body) - {"kind"}:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "A round is blind, the only kind of this level.",
+            [{"pointer": "/kind", "detail": "blind"}],
+        )
+    with LOG.hold(gid):
+        g = game(gid)
+        used = LOG.key_used(gid, key)
+        if (
+            used and used[0] == "round.dealt"
+        ):  # a retry: the round this key dealt, whatever was dealt since
+            ev = LOG.event_of(gid, key)  # read once, not once a round
+            rid = f"r{ev['n']}" if ev else ""
+            if rid in g["rounds"]:
+                return (
+                    200,
+                    {"Idempotent-Replayed": "true"},
+                    S.view(g, rid, g["rounds"][rid]),
+                )
+        if used:
+            raise _key_reused()
+        if g["status"] != "locked":
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "A game deals its days once it is locked, and until it is archived or graduates.",
+            )
+        try:
+            got = S.draw(g, key, _seen_everywhere())
+        except S.NotReady as err:
+            raise Problem(
+                503,
+                "days-not-ready",
+                "The days are being counted",
+                "The readable days of each market are still being counted from the Kraken history. Try again soon. A Cockpit without the history on this computer has no days to deal.",
+            ) from err
+        if not got:
+            raise Problem(
+                409,
+                "no-day-left",
+                "No day left",
+                "Every readable day of this game's learning markets before its sealed months has been seen. A new game, or more learning markets, deals more.",
+            )
+        _write(gid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
+        g = game(gid)
+        rid = f"r{LOG.event_of(gid, key)['n']}"  # the event this deal wrote, never the newest of the list
+    return (
+        201,
+        {"Location": f"/api/v1/games/{gid}/rounds/{rid}"},
+        S.view(g, rid, g["rounds"][rid]),
+    )
+
+
+def _seen_everywhere():
+    """The dates seen in every game: the trader is one person, what he saw in one game he has seen."""
+    out = set()
+    for g in games():
+        out |= set(g.get("seen") or {})
+    return out
+
+
 def _systems(method, rest):
     """The systems: the games that graduated, read only (a game graduates by playing, never by a request)."""
     if len(rest) > 1:
@@ -724,6 +845,8 @@ def handle(method, path, headers, read_body):
             return _change(gid, headers, read_body, "game.configured", part=rest[2])
         if rest[1:] == ["lock"] and method == "POST":
             return _change(gid, headers, read_body, "game.locked", match_required=True)
+        if rest[1:2] == ["rounds"]:
+            return _rounds(method, gid, rest[2:], headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _change(gid, headers, read_body, "game.archived")
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

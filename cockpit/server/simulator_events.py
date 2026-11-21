@@ -39,6 +39,7 @@ VERSIONS = {
     "game.locked": 1,
     "game.archived": 1,
     "game.graduated": 1,  # a locked game that passed its graduation: a system (docs/simulator-plan.md step 6)
+    "round.dealt": 1,  # a day dealt to a locked game (docs/simulator-level1-plan.md step 1)
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}
@@ -201,6 +202,13 @@ class EventLog:
         with _lock_of(path):
             got = self._fresh(path)["keys"].get(key)
         return (got[0], _body(got[1])) if got else None
+
+    def event_of(self, game, key):
+        """The event a key wrote, a copy, or None."""
+        path = self._file(game)
+        with _lock_of(path):
+            got = self._fresh(path)["keys"].get(key)
+        return json.loads(json.dumps(got[2])) if got else None
 
     def same_request(self, game, key, type_, data):
         """True when the key wrote this very request (a retry), False when it wrote another, None when it is unused."""
