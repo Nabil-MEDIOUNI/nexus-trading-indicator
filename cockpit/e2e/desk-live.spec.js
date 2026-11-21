@@ -1,6 +1,6 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: the Live page, its account, its windows, its rows, its footer and Today's log.
-const { test, expect, ASOF, expectNoViolations } = require("./fixtures");
+const { test, expect, ASOF, expectNoViolations, SYS } = require("./fixtures");
 const { AT, OPEN_AT, FAM, live, SEED, seed, home, path, current, setAcct } = require("./desk-helpers");
 
 test.describe("the desk", () => {
@@ -46,7 +46,7 @@ test.describe("the desk", () => {
     await expect(page.locator(".review-sidelinks")).toBeHidden(); // no System fixes on Live
     // the keyboard opens a row too
     await page.goBack();
-    await expect.poll(() => path(page)).toBe("/");
+    await expect.poll(() => path(page)).toBe("/live");
     await page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => path(page)).toBe("/live/trade/" + SEED.forming.id);
@@ -65,7 +65,7 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: w, height: 900 });
     let release; const held = new Promise((r) => (release = r));
     await page.route(/\/api\/(backtest\/trades|setups\/records|live\/status)/, async (route) => { await held; await route.continue(); });
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     const box = () => page.evaluate(() => Object.fromEntries(["#dayKz .kz", "#dayKz .kz .bar", "#dayFilter", "#dayCoin", "#dayTable thead", "#dayFoot"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, [Math.round(b.top), Math.round(b.height)]]; })));
     await expect(page.locator("#dayTable .skel-row")).toHaveCount(6); // the skeleton at once, before any answer
     await expect(page.locator("#dayFilter button")).toHaveText(["All", "Setting up", "In trade"]);
@@ -89,7 +89,7 @@ test.describe("the desk", () => {
   test("a live trade's ticket: its numbers sit inside the box, no line under them, a clear gap before the lines", async ({ page }) => {
     // the trader: "fix the line and spacing above Backtest: 63% of 320 trades won"
     await home(page); await seed(page);
-    await page.goto(`/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(SEED.open.id)}?asof=${ASOF}`);
     const nums = page.locator(".review-ticket .review-ticket-nums");
     await expect(nums).toBeVisible();
     const m = await page.evaluate(() => {
@@ -185,11 +185,9 @@ test.describe("the desk", () => {
       const [a, b] = await Promise.all([r.locator(".sec-name").boundingBox(), r.locator(".sec-n").boundingBox()]);
       expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)), "the count's middle on the name's").toBeLessThanOrEqual(1);
     }
-    // the list's day rows, with the list painting itself again every 100 ms while they are clicked (as a late answer does)
-    await page.goto(`/forward?asof=${ASOF}`);
-    await page.locator("#reviewItems .review-day-btn").first().waitFor();
-    await page.evaluate(() => setInterval(() => ReviewsParts.paintList(), 100));
-    await farClick("#reviewItems .review-day-btn", null);
+    // the list's day rows
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
+    await farClick("#reviewItems .review-day-btn", (r) => r);
   });
 
   test("Live's footer opens Today's log: every moment at its minute, the checks counted", async ({ page }) => {
@@ -267,7 +265,7 @@ test.describe("the desk", () => {
     expect(r.foot).toBe(3); // after midnight, London, and the other reading of London's take: every trade counts
     expect(r.settingUp).toBe(r.secSetting); // a setup is on the card of the window it waits in
     expect(r.settingUp).toBeGreaterThanOrEqual(1);
-    await page.goto(`/forward?asof=${ASOF}`);
+    await page.goto(`${SYS}/forward?asof=${ASOF}`);
     const day = page.locator(".review-day-row").first();
     await expect(day).toContainText("Today");
     const t = await day.innerText(), won = +((/(\d+) won/.exec(t) || [0, 0])[1]), lost = +((/(\d+) lost/.exec(t) || [0, 0])[1]);
@@ -430,7 +428,7 @@ test.describe("the desk", () => {
     const cards = await page.locator("#dayKz .kz").evaluateAll((ks) => ks.map((k) => [k.className, k.querySelector(".c").textContent.trim()]));
     for (const [cls, txt] of cards) if (/upcoming/.test(cls)) expect(txt).toBe("-");
     await expect(page.locator("#topAcct")).toBeHidden(); // Live says it in its own head
-    await page.goto(`/statistics?asof=${ASOF}`);
+    await page.goto(`${SYS}/statistics?asof=${ASOF}`);
     await expect(page.locator("#topAcct")).toBeVisible();
     await expect(page.locator("#topAcctEq")).toHaveText(/%$/);
   });
@@ -501,7 +499,7 @@ test.describe("the desk", () => {
     // the trader, 2026-10-24: "these all should be well align centered" (Today, Checked at, Prices, carried over, Today's log,
     // Next check in). The boxes were centred (the audit above passed), the letters' ink was not: the ink is compared here.
     await home(page); await seed(page);
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     await expect(page.locator("#dayLogBtn")).toBeVisible();
     await page.waitForTimeout(800);
     const offs = {};
@@ -527,7 +525,7 @@ test.describe("the desk", () => {
     // sideways in a strip and the account's figures were cut
     await page.setViewportSize({ width: 390, height: 844 });
     await home(page); await seed(page);
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     await expect(page.locator("#dayAcct .acct-dash:not([aria-busy])")).toBeVisible();
     await expect(page.locator("#dayKz .kz:not(.skel)").first()).toBeVisible();
     const r = await page.evaluate(() => {
@@ -551,7 +549,7 @@ test.describe("the desk", () => {
   for (const [w, h] of [[768, 1024], [1024, 768]]) test(`Live on a tablet at ${w}px: the killzones four to a row, each time on one line`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await home(page); await seed(page);
-    await page.goto(`/?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
     await expect(page.locator("#dayKz .kz:not(.skel)").first()).toBeVisible();
     const r = await page.evaluate(() => {
       const kz = [...document.querySelectorAll("#dayKz .kz")];

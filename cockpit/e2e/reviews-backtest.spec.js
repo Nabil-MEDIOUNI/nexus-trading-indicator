@@ -1,6 +1,6 @@
 // The Backtest's and Live's trades on the shared trade page (web/reviews-view.js): the list in pages, its filters, a
 // trade on the chart with what the system saw, and Live's forming trades with their alerts.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS } = require("./fixtures");
 const { goReviews, AT, setup, trades } = require("./reviews-helpers");
 const path = require("path");
 
@@ -10,10 +10,10 @@ test.describe("Reviews", () => {
   test("Backtest: a trade opens on the chart at its close with its position, what the system saw, and goes to review by its button", async ({ page, app }) => {
     // the system's trades go to review with Add to review (no Take, no Not my setup); the review waits for Go
     const at = AT - 8 * 3600000, mk = (k, side) => ({ id: `found|ALGO|${at + k * 900000}|${side}`, coin: "ALGO", tf: "15m", side, kz: "London", setup: `London: Asia high reversal, ${k ? "sell" : "buy"}, 5m entry, stop past the sweep, 1.5R`, orderAt: at + k * 900000, touchAt: at + k * 900000 - 600000, entry: 0.0968, stop: side === 1 ? 0.0958 : 0.0978, target: side === 1 ? 0.0983 : 0.0953, facts: [{ t: at + k * 900000 - 600000, text: "Price touched the Asia high (0.0975)" }, { t: at + k * 900000, text: "5m change of character down closed" }], result: k ? { exit: "stop", R: -1, at: at + k * 900000 + 3600000 } : { exit: "target", R: 1.5, at: at + 3600000 } });
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
     await page.evaluate((list) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trades: list, source: "backtest" }) }), [mk(0, 1), mk(1, -1)]);
     const before = (await trades(page)).length;
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(2);
     await expect(page.locator("#reviewBacktestRow")).toBeHidden();
     await expect(page.locator("#reviewStateRow")).toBeHidden();
@@ -51,10 +51,10 @@ test.describe("Reviews", () => {
     // the program puts thousands in the Backtest; the program's trades only, each list with its own filters
     const at = AT - 8 * 3600000, mk = (k, setup) => ({ id: `found|ALGO|${at - k * 60000}|1|se${setup}`, coin: "ALGO", tf: "5m", side: 1, kz: "NYAM", setup: `Setup ${setup}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [{ t: at - k * 60000, text: "Price reached the low (0.096)" }], result: { exit: "target", R: 1.5, at: at - k * 60000 + 3600000 } });
     const list = Array.from({ length: 450 }, (_, k) => mk(k, k % 3 ? "A" : "B"));
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
     const post = (body) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
     expect(await post({ trades: list, source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewCount")).toHaveText("450 trades");
     await expect(page.locator("#reviewItems button[data-backtest-id]")).toHaveCount(100);
     await expect(page.locator(".review-pager span")).toHaveText("Page 1 of 5");
@@ -83,7 +83,7 @@ test.describe("Reviews", () => {
     expect((await look("#reviewWhen")).slice(0, 3)).toEqual((await look("#reviewSearch")).slice(0, 3)); // the date menu is the search box's twin
     // a window outside the killzones and a trade closed after 36 hours, as the list and the page say them
     expect(await post({ trades: [{ ...mk(1000, "D"), id: "found|ALGO|7|1|e2s1", kz: "Out2", result: { exit: "time", R: 0.42, at: at + 36 * 3600000 } }], source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await page.locator(".review-more summary").click();
     await page.selectOption("#reviewKz", "none");
     await page.keyboard.press("Escape"); // the panel closes, the list is free to click
@@ -102,9 +102,9 @@ test.describe("Reviews", () => {
     // 2026-11-12, the trader: "make sure Page 1 of 60 is top layered ... other content overflow over it": the sticky day rows
     // (one a day) painted over the pager as they scrolled past it, the pager had no layer of its own
     const at = AT - 8 * 3600000, mk = (k) => ({ id: `book|A|ALGO|${at - k * 86400000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: "Setup A", orderAt: at - k * 86400000, touchAt: at - k * 86400000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * 86400000 + 3600000 } });
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: Array.from({ length: 150 }, (_, k) => mk(k)), source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator(".review-pager span")).toHaveText("Page 1 of 2");
     await expect(page.locator("#reviewItems .review-day-row")).not.toHaveCount(0);
     // every scroll step: whatever sits at the pager's words and buttons is the pager
@@ -124,10 +124,10 @@ test.describe("Reviews", () => {
     // 2026-11-12, the trader: "the chart only shows what indicator it actually used ... hide the triggers so i won't be able to
     // add or remove ... only apply the indicators used in that specific trade"
     const at = AT - 8 * 3600000, mk = (id, k, extra) => ({ id: `${id}|ALGO|${at - k * 60000}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `A setup of ${id}`, orderAt: at - k * 60000, touchAt: at - k * 60000 - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: k === 1 ? "target" : "stop", R: k === 1 ? 1 : -1, at: at - k * 60000 + 3600000 }, ...extra });
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const list = [mk("book|A", 1, { uses: ["sessions", "breaks"] }), mk("found|plain", 2)];
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: list, source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await page.locator("#reviewItems button[data-backtest-id]", { hasText: "+1.0R" }).click();
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|15m");
     const shown = () => page.evaluate(() => { const s = ChartView.chart.shown(); return { sessions: s.sessions, breaks: s.breaks, swings: s.swings, fvg: s.fvg, table: s.table, rsi: s.rsi, volume: s.volume }; });
@@ -160,10 +160,10 @@ test.describe("Reviews", () => {
     // hours, Swing trading longer. A style an import names is dropped: only the holding time decides
     const at = AT - 8 * 24 * 3600000, M = 60000;
     const mk = (k, heldMin, style) => ({ id: `book|${k}|ALGO|${at - k * M}`, coin: "ALGO", tf: "15m", side: 1, kz: "London", setup: `Setup ${k}`, orderAt: at - k * M, touchAt: at - k * M - 600000, entry: 0.0968, stop: 0.0958, target: 0.0978, facts: [], result: { exit: "target", R: 1, at: at - k * M + heldMin * M }, ...(style ? { style } : {}) });
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const list = [mk(1, 20), mk(2, 59, "position"), mk(3, 60), mk(4, 300, "scalp"), mk(5, 3 * 24 * 60, "made up")];
     expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: list, source: "backtest" })).toBe(200);
-    await page.goto(`/backtest?asof=${ASOF}`);
+    await page.goto(`${SYS}/backtest?asof=${ASOF}`);
     await expect(page.locator("#reviewCount")).toHaveText("5 trades"); // every trade until a style is picked
     await expect(page.locator("#styleSeg, #styleSelect, .style-switch, #reviewStyleBar")).toHaveCount(0); // no mode of the desk
     await expect(page.locator("#reviewStyle option")).toHaveText(["Any style", "Scalping", "Day trading", "Swing trading"]);
@@ -187,7 +187,7 @@ test.describe("Reviews", () => {
     // has to be some kind of filtering": one toast and one sound a check. The account has no limit of the trader's own, so
     // every forming trade with its position is one of its trades
     const at = AT - 2 * 3600000;
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible();
     const post = (body) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
     expect(await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ riskPct: 0.5 }) }).then((r) => r.status))).toBe(200);
     const coins = ["BTC", "ETH", "SOL", "XRP", "DOGE", "LTC", "ADA", "ALGO", "BNB", "DOT", "LINK", "ATOM"];
@@ -218,12 +218,12 @@ test.describe("Reviews", () => {
   test("Live: a forming trade without a position waits for its turn, one waiting for entry has its position, only a trade to take alerts, once, with a link to it", async ({ page, app }) => {
     // the detector's steps; the page polls the live trades and says a new step out loud, in the notification centre too
     const at = AT - 2 * 3600000;
-    await page.goto(`/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
+    await page.goto(`${SYS}/review?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); // any page: the trades go in through the API
     const post = (body) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), body);
     const forming = { id: "live|ALGO|f|1|-1", coin: "ALGO", tf: "5m", side: -1, kz: "London", setup: "London: Asia high reversal (forming)", orderAt: at, touchAt: at, entry: null, stop: null, target: null, facts: [{ t: at, text: "Price reached the high (0.0975) of Asia: 1 variant of this setup wait for the 5m or 15m turn" }], live: { state: "forming", since: at } };
     expect(await post({ trades: [forming], source: "live" })).toBe(200);
     await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
-    await page.goto(`/live/trade/${encodeURIComponent(forming.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(forming.id)}?asof=${ASOF}`);
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(`#reviewItems button[data-backtest-id="${forming.id}"]`)).toHaveAttribute("aria-current", "true");
     await expect(page.locator("#reviewDetail .review-ticket-h")).toHaveText("Waiting for a 15m swing point to close past"); // the ticket
@@ -243,7 +243,7 @@ test.describe("Reviews", () => {
     await expect(page.getByText(/ALGO long: setting up: (When a (5m|15m) candle closes (above|below) [0-9.]+. )?London: Asia low break/).locator("visible=true").first()).toBeVisible();
     await page.evaluate(() => NexusAlerts.pollLive()); // once
     expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => x.text === "ALGO long: setting up").map((x) => x.href))).toEqual(["/live/trade/" + encodeURIComponent(other.id)]);
-    await page.goto(`/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
+    await page.goto(`${SYS}/live/trade/${encodeURIComponent(entry.id)}?asof=${ASOF}`);
     await expect(page.locator("#reviewDetail .review-ticket-h")).toHaveText("Limit sell at 0.09680");
     await expect(page.locator("#reviewBacktestTake")).toBeVisible();
   });

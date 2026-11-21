@@ -643,7 +643,7 @@ const ChartView = (function () {
       const r = await fetch("/api/reviews/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText);
       toast(`Added to Review: ${view.coin} ${d.tool} at ${fmtP(p.entry)}`, false);
-      location.assign("/trade/" + encodeURIComponent(j.trade.id));
+      location.assign(SystemPath.withPrefix("/trade/" + encodeURIComponent(j.trade.id))); // in the system on screen or the last one (system-path.js)
     } catch (e) { toast("Not added: " + e.message, true); }
   }
   // the chart's alert lines follow the list

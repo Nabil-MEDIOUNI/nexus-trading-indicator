@@ -1,6 +1,6 @@
 // Reviews (web/reviews-view.js,): the page itself. Every trade the trader reviews has its own address, the chart is borrowed
 // from the Chart tab, the list, the folds, the layout, the keyboard and the spacing as the eye sees it.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS } = require("./fixtures");
 const { goReviews, AT, setup, seed, idOf, ready, trades, talk, finished, openReviews } = require("./reviews-helpers");
 const spacingAudit = require("./spacing-audit"); // the Review's spacing, as the eye sees it
 const fs = require("fs");
@@ -43,7 +43,7 @@ test.describe("similar trades", () => {
       await fetch("/api/reviews/trades/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.trade.id, changes: { name } }) });
       return r.trade.id;
     }, [t, name]);
-    await page.goto(`/?asof=${ASOF}`); // any page: the trades are made through the API
+    await page.goto(`${SYS}/live?asof=${ASOF}`); // any page: the trades are made through the API
     const other = await mk(AT - 3 * 3600000, "London Asia Sweep, 5m CHoCH 0.5");
     const id = await mk(AT, "London Asia Sweep, 5m CHoCH 0.5");
     await openReviews(page, "/" + encodeURIComponent(id));

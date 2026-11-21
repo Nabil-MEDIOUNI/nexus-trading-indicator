@@ -57,7 +57,7 @@ const ReviewsView = (function (RV) {
     const m = /^\/(?:review|trade|backtest\/trade|forward\/trade|live\/trade)\/?(.*)$/.exec(pathname), rest = decodeURIComponent(m ? m[1] : "");
     if (pathname.startsWith("/backtest/trade/") || pathname.startsWith("/forward/trade/") || pathname.startsWith("/live/trade/")) { if (rest && backtestTradeById(rest)) { if (rest !== RV.curBacktestTrade) selectBacktestTrade(rest); } else if (!RV.backtestTrades) { RV.pendingBacktestRoute = rest; loadBacktestTrades(); if (rest && /^\/(live|forward)\/trade\//.test(pathname)) openEarly(rest); } return; }
     if (rest === "new") { if (!RV.draft && !RV.picking) openNew(); return; }
-    if (rest && byId(rest)) { if (rest !== RV.cur) select(rest, location.pathname.startsWith("/trade/") ? "none" : "replace"); return; } // an old address (/review/<id>) is written as the trade page's own
+    if (rest && byId(rest)) { if (rest !== RV.cur) select(rest, SystemPath.path().startsWith("/trade/") ? "none" : "replace"); return; } // an old address (/review/<id>) is written as the trade page's own
     if (!rest && !RV.cur && !RV.draft && !RV.picking) paintDetail(); // nothing opens by itself
   }
   // the open trade in the browser's title: "BTC buy, 3 Nov" (main.js paintTitle puts the page after it)

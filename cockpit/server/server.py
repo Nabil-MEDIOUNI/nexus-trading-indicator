@@ -35,6 +35,7 @@ import gzip
 import json
 import logging
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -93,12 +94,32 @@ SECURITY_HEADERS = {
 }
 
 
-# the page addresses of before: each forwards to the address that carries the page's name
-OLD_PAGES = {
-    "/stats": "/statistics",
-    "/review": "/reviews",
-    "/backtest/found": "/backtest",
-}
+# the page addresses of before. Since the Simulator is home (docs/simulator-plan.md step 6) the system pages live under
+# /systems/<id>/, so each of these, and their trade pages, leads to the Simulator
+OLD_PAGES = (
+    "/live",
+    "/forward",
+    "/backtest",
+    "/reviews",
+    "/statistics",
+    "/improve",
+    "/accounts",
+    "/stats",
+    "/review",
+)
+OLD_PAGE_TREES = (
+    "/live/",
+    "/forward/",
+    "/backtest/",
+    "/trade/",
+    "/review/",
+    "/statistics/",
+    "/accounts/",
+    "/improve/",
+    "/reviews/",
+)
+# a system's page: /systems/<a game's id> and what follows. /systems alone or with an id of another shape leads home.
+SYSTEM_PAGE = re.compile(r"^/systems/g_[a-z0-9]{6,24}(/|$)")
 
 
 class AppHandler(
@@ -557,12 +578,19 @@ class AppHandler(
             self.serve_dev_reload()
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
-        elif parsed.path in OLD_PAGES:
-            # a page's address of before forwards to the page's own, with its query
+        elif (
+            parsed.path.rstrip("/") in OLD_PAGES
+            or parsed.path.startswith(OLD_PAGE_TREES)
+            or (
+                (parsed.path == "/systems" or parsed.path.startswith("/systems/"))
+                and not SYSTEM_PAGE.match(parsed.path)
+            )
+        ):
+            # a page's address of before leads to the Simulator, with its query
             self._send(
                 302,
                 {
-                    "Location": OLD_PAGES[parsed.path]
+                    "Location": "/simulator"
                     + ("?" + parsed.query if parsed.query else ""),
                     "Cache-Control": "no-store",
                 },
@@ -570,36 +598,25 @@ class AppHandler(
         elif (
             parsed.path
             in (
-                # the desk: Live is home, the Chart, the Backtest, Settings
-                "/forward",
-                "/reviews",
-                "/statistics",
-                "/improve",
+                # the desk: the Simulator is home, the Chart, Settings, Help
                 "/simulator",
-                "/accounts",
                 "/help",
                 "/chart",
-                "/backtest",
                 "/settings",
             )
+            or parsed.path.startswith(
+                "/systems/"
+            )  # a graduated system's pages: Live, Backtest, Forward, Reviews, Statistics, Improve, Accounts
             or parsed.path.startswith("/settings/")
             or parsed.path.startswith("/help/")
             or parsed.path.startswith(
                 "/simulator/"
             )  # a game, its setup: the app (simulator-view.js routes them)
-            or parsed.path.startswith("/trade/")
-            or parsed.path.startswith("/backtest/")
-            or parsed.path.startswith("/forward/")
-            or parsed.path == "/live"
-            or parsed.path.startswith("/live/")  # a live trade's page
             or parsed.path.startswith(
                 "/chart/"
             )  # the Chart at a coin, a timeframe and a replay moment
         ):
             # the desk's pages: the app
-            self.serve_static("/index.html")
-        elif parsed.path.startswith("/review/"):
-            # a trade's address of before (/review/<trade id>, /review/new): the app, which writes it as /trade/<id>
             self.serve_static("/index.html")
         else:
             self.serve_static(parsed.path)

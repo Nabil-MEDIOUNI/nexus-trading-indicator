@@ -1,7 +1,7 @@
 // Price alerts and Add to Review: an alert set from the chart's right click at the price under
 // the pointer, drawn as a price line, fired by the live price with a toast, listed and editable from every page; a position
 // drawn on the chart becomes a trade of the trader's in the Review, waiting for Go.
-const { test, expect, openApp } = require("./fixtures");
+const { test, expect, openApp, SYS } = require("./fixtures");
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { try { if (!localStorage.getItem("nexusChartView")) localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "15m" })); } catch (e) { /* storage blocked */ } });
@@ -56,7 +56,7 @@ test("price alerts: set at the price under the right click, drawn as a line, fir
   expect(stored.alerts.length).toBe(1);
   expect(stored.alerts[0].firedAt).toBeTruthy();
   // from another page: the bell and the list, with the fired one, and an edit and a delete
-  await page.goto("/");
+  await page.goto(`${SYS}/live`);
   await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
   await page.locator("#alertsBtn").click();
   await page.locator("#inboxAlerts").click(); // the price alerts are one click inside the bell's list

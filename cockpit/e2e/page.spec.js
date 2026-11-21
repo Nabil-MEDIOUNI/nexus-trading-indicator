@@ -1,17 +1,17 @@
 // The page itself: the rail and its pages, the first frame, the keyboard, accessibility and every screen width.
-const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, seedReviewTrades } = require("./fixtures");
+const { test, expect, openApp, expectNoViolations, hasHorizontalOverflow, seedReviewTrades, SYS, sysUrl } = require("./fixtures");
 const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees it
 const seeThroughAudit = require("./see-through-audit"); // nothing shows through a see-through fill
 
 test.describe("the desk", () => {
-  test("a rail of nine areas in four groups, Live is home; the tabs of before are gone", async ({ page }) => {
-    await page.goto("/");
+  test("on a system's page the rail holds the Simulator and the Chart, then the system's seven pages; the tabs of before are gone", async ({ page }) => {
+    await page.goto(`${SYS}/live`);
     // 2026-11-18: the rail shows its icons only by default, so its words are read from each link's name
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    // the trader's order (2026-11-06): trade now (Live, Chart, Reviews), the system's trades (Backtest, Forward), the account
-    // and the numbers (Accounts, Statistics, Improve). 2026-11-20: the Simulator first, in its own group (docs/simulator-plan.md)
-    expect(rail).toEqual(["Simulator", "Live", "Chart", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
-    await expect(page.locator("#rail .rail-group")).toHaveCount(4); // 2026-11-08: the groups each under its heading (they were split by lines)
+    // 2026-11-21, docs/simulator-plan.md step 6: the Simulator and the Chart, then a system's own pages in its group, shown on
+    // its pages: trade now (Live, Reviews), its trades (Backtest, Forward), the account and the numbers (Accounts, Statistics, Improve)
+    expect(rail).toEqual(["Simulator", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
+    await expect(page.locator("#rail .rail-group")).toHaveCount(2); // 2026-11-08: the groups each under its heading
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#liveTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);
@@ -19,7 +19,7 @@ test.describe("the desk", () => {
   });
 
   test("the rail's links look alike", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(`${SYS}/live`);
     const look = (sel) => page.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return { h: Math.round(el.getBoundingClientRect().height), font: s.fontSize + " " + s.fontWeight, radius: s.borderRadius }; });
     const one = await look("#railChart");
     for (const id of ["#railSimulator", "#railForward", "#railBacktest", "#railReviews", "#railStatistics", "#railImprove"]) expect(await look(id)).toEqual(one);
@@ -35,17 +35,17 @@ test.describe("the desk", () => {
       return [...hits];
     });
     for (const p of ["/", "/simulator", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/chart", "/settings"]) {
-      await page.goto(p + "?asof=1789806660000"); await page.waitForTimeout(1500);
+      await page.goto(sysUrl(p) + "?asof=1789806660000"); await page.waitForTimeout(1500);
       expect(await sweep(), p).toEqual([]);
     }
   });
 
   test("the arrow keys, Home and End move along the rail", async ({ page }) => {
-    await page.goto("/?asof=1789806660000");
+    await page.goto(`${SYS}/live?asof=1789806660000`);
     await page.locator("#railLive").focus();
     await page.keyboard.press("ArrowDown");
-    await expect(page.locator("#railChart")).toBeFocused(); // the rail's order
-    await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railReviews")).toBeFocused(); // the rail's order
+    await expect(page.locator("#railReviews")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("End");
     await expect(page.locator("#railImprove")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#railImprove")).toBeFocused();
@@ -54,22 +54,22 @@ test.describe("the desk", () => {
     await expect(page.locator("#railSimulator")).toBeFocused();
   });
 
-  test("an address of before forwards to the page's own: /stats, /review, /backtest/found, an old tab name and a link inside the page", async ({ page }) => {
+  test("an address of before: the server leads it to the Simulator, a link inside the page opens it in the system as the page's own", async ({ page }) => {
     for (const [old, now, rail, panel] of [["/stats", "/statistics", "#railStatistics", "#statisticsTab"], ["/review", "/reviews", "#railReviews", "#reviewsTab"], ["/backtest/found", "/backtest", "#railBacktest", "#reviewsTab"]]) {
-      expect((await page.request.get(old + "?asof=1789806660000", { maxRedirects: 0 })).headers().location, old).toBe(now + "?asof=1789806660000");
+      expect((await page.request.get(old + "?asof=1789806660000", { maxRedirects: 0 })).headers().location, old).toBe("/simulator?asof=1789806660000");
       await page.goto(old + "?asof=1789806660000");
-      expect(await page.evaluate(() => location.pathname + location.search), old).toBe(now + "?asof=1789806660000");
-      await expect(page.locator(rail), old).toHaveAttribute("aria-current", "page");
-      await expect(page.locator(panel), old).toBeVisible();
-      // a link inside the page to the old address: the page opens and the address is written as its own
+      expect(await page.evaluate(() => location.pathname + location.search), old).toBe("/simulator?asof=1789806660000");
+      await expect(page.locator("#simulatorTab"), old).toBeVisible();
+      // a link inside the page to the old address: its page opens in the system, the address written as the page's own
       await page.goto("/chart?asof=1789806660000");
       await page.evaluate((u) => { history.pushState({ nx: 1 }, "", u + location.search); readHash(); }, old);
       await expect(page.locator(panel), old).toBeVisible();
-      expect(await page.evaluate(() => location.pathname), old).toBe(now);
+      await expect(page.locator(rail), old).toHaveAttribute("aria-current", "page");
+      expect(await page.evaluate(() => location.pathname), old).toBe(SYS + now);
     }
-    // the tab names of before in a /#tab= address
-    for (const [tab, panel] of [["reports", "#statisticsTab"], ["lab", "#reviewsTab"], ["day", "#liveTab"]]) {
-      await page.goto("/chart?asof=1789806660000");
+    // the tab names of before in a /#tab= address: a system page's tab leads to the Simulator, the Chart's still opens it
+    for (const [tab, panel] of [["reports", "#simulatorTab"], ["lab", "#simulatorTab"], ["day", "#simulatorTab"], ["chart", "#chartTab"]]) {
+      await page.goto("/settings?asof=1789806660000");
       await page.goto("/?asof=1789806660000#tab=" + tab);
       await expect(page.locator(panel), tab).toBeVisible();
     }
@@ -77,7 +77,7 @@ test.describe("the desk", () => {
 
   test("every place has its address, an address of a page that no longer exists is not found, and the gear opens Settings", async ({ page }) => {
     for (const [path, area, panel] of [["/", "railLive", "#liveTab"], ["/simulator", "railSimulator", "#simulatorTab"], ["/forward", "railForward", "#reviewsTab"], ["/backtest", "railBacktest", "#reviewsTab"], ["/reviews", "railReviews", "#reviewsTab"], ["/statistics", "railStatistics", "#statisticsTab"], ["/improve", "railImprove", "#improveTab"], ["/chart", "railChart", "#chartTab"], ["/backtest/setups", "railBacktest", "#reviewsTab"]]) {
-      await page.goto(path + "?asof=1789806660000");
+      await page.goto(sysUrl(path) + "?asof=1789806660000");
       await expect(page.locator("#" + area), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
     }
@@ -85,7 +85,7 @@ test.describe("the desk", () => {
     for (const old of ["/plan", "/today", "/playbook", "/setups", "/setups/found", "/analytics", "/reports", "/journal", "/journal/closed", "/journal/stats", "/lab", "/review.html", "/screenshots/a.png"]) expect((await page.request.get(old)).status(), old).toBe(404);
     await page.goto("/#tab=chart");
     await expect(page).toHaveURL(/\/chart(\?[^#]*)?$/);
-    await page.goto("/");
+    await page.goto(`${SYS}/live`);
     await page.locator("#railStatistics").click();
     await expect(page).toHaveURL(/\/statistics$/);
     await page.goBack();
@@ -100,7 +100,7 @@ test.describe("the desk", () => {
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
     // the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
     await page.goto("/settings?asof=1789806660000");
-    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first
+    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Games", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first, then the Simulator's games
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
@@ -130,11 +130,11 @@ test.describe("the desk", () => {
     // the trader: "the statistics layout. It's broken. Text is overlapping, cards are small, tables are so big"
     await page.setViewportSize({ width: 1440, height: 900 });
     const at = 1789806660000;
-    await page.goto(`/statistics?asof=${at}`);
+    await page.goto(`${SYS}/statistics?asof=${at}`);
     // a year of backtest trades on three coins, a loss in every fifth: enough rows for every card and for a 4-digit count
     const rows = Array.from({ length: 1200 }, (_, k) => { const coin = ["ALGO", "BTC", "SOL"][k % 3], t = at - (k + 1) * 6 * 3600000; return { id: `found|${coin}|${t}|1|s${k}`, coin, tf: k % 2 ? "15m" : "5m", side: 1, kz: ["London", "NYAM", "NYPM", "Asia"][k % 4], setup: "London: Asia high reversal, 5m entry", orderAt: t, touchAt: t, entry: 1, stop: 0.99, target: 1.015, facts: [], result: { exit: k % 5 ? "target" : "stop", R: k % 5 ? 1.5 : -1, at: t + 3600000 } }; });
     expect(await page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: rows, source: "backtest" })).toBe(200);
-    await page.goto(`/statistics?asof=${at}`);
+    await page.goto(`${SYS}/statistics?asof=${at}`);
     await expect(page.locator(".rp-tile .rp-v").first()).toBeVisible();
     await page.locator('.rp-src [data-src="backtest"]').click();
     await expect(page.locator("#rpEquity svg")).toBeVisible();
@@ -161,11 +161,11 @@ test.describe("the desk", () => {
   });
 
   test("Statistics: the backtest in R, seven tiles, the equity curve and the spread, each with its count; the System first, the forward test and the backtest", async ({ page }) => {
-    await page.goto("/statistics?asof=1789806660000");
+    await page.goto(`${SYS}/statistics?asof=1789806660000`);
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
     expect(await post({ trades: [mk(1, 1.5, 30, "London: Asia high reversal, 5m entry"), mk(2, -1, 20, "London: Asia high reversal, 5m entry"), mk(3, 1.5, 10, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
-    await page.goto("/statistics?asof=1789806660000");
+    await page.goto(`${SYS}/statistics?asof=1789806660000`);
     await expect(page.locator(".rp-head h2")).toHaveText("Statistics");
     await expect(page.locator(".rp-src button")).toHaveText(["System", "Forward test", "Backtest"]); // the system first
     await expect(page.locator('.rp-src [data-src="system"]')).toHaveAttribute("aria-pressed", "true");
@@ -196,22 +196,23 @@ test.describe("the desk", () => {
   test("the address bar decides the first frame, before the app scripts arrive", async ({ page }) => {
     await page.route(/chart-view\.js|reviews-view\.js|main\.js|live-view\.js/, (route) => route.abort());
     for (const [path, rail, panel] of [["/#tab=chart", "#railChart", "#chartTab"], ["/forward", "#railForward", "#reviewsTab"], ["/backtest", "#railBacktest", "#reviewsTab"], ["/live/trade/x", "#railLive", "#reviewsTab"], ["/statistics", "#railStatistics", "#statisticsTab"], ["/", "#railLive", "#liveTab"]]) {
-      await page.goto(path);
+      await page.goto(sysUrl(path));
       await expect(page.locator(rail), path).toHaveAttribute("aria-current", "page");
       await expect(page.locator(panel), path).toBeVisible();
     }
   });
 
   test("Back returns to the previous area", async ({ page }) => {
-    await page.goto("/chart?asof=1789806660000");
-    await page.locator("#railLive").click();
-    await expect(page.locator("#liveTab")).toBeVisible();
+    await page.goto(`${SYS}/live?asof=1789806660000`);
+    await page.locator("#railChart").click();
+    await expect(page.locator("#chartTab")).toBeVisible();
     await page.goBack();
-    await expect(page.locator("#railChart")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#liveTab")).toBeVisible();
   });
 
   test("the killzone cards show the three killzones in Berlin time, with the windows between them", async ({ page }) => {
-    await page.goto("/?asof=1789806660000");
+    await page.goto(`${SYS}/live?asof=1789806660000`);
     await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4); // Asia, London, NY AM, NY PM
     await expect(page.locator("#dayKz .kz.gap")).toHaveCount(4); // yesterday's After NY PM up to 02:00 first
     await expect(page.locator("#dayKz")).toContainText("08:00 to 11:00");
@@ -228,7 +229,7 @@ test.describe("Berlin time only, in every clock regime", () => {
   for (const [day, what, want] of [["2026-01-14", "both on winter time", USUAL], ["2026-03-18", "the US on summer time, Europe on winter time", EARLY], ["2026-07-15", "both on summer time", USUAL], ["2026-10-28", "Europe on winter time, the US on summer time", EARLY]]) {
     test(`${day}, ${what}: Live's cards and Help's table say the day's Berlin hours, and no New York time`, async ({ page }) => {
       const asof = Date.parse(`${day}T11:00:00Z`);
-      await page.goto(`/?asof=${asof}`);
+      await page.goto(`${SYS}/live?asof=${asof}`);
       await expect(page.locator("#dayKz .kz:not(.gap)")).toHaveCount(4);
       for (const w of want) await expect(page.locator("#dayKz")).toContainText(w);
       await expect(page.locator("#dayKz")).not.toContainText(/New York \d|UTC/);
@@ -253,7 +254,7 @@ test.describe("keyboard shortcuts", () => {
   });
 
   test("shortcuts do nothing while typing in a field", async ({ page }) => {
-    await page.goto("/reviews?asof=1789806660000");
+    await page.goto(`${SYS}/reviews?asof=1789806660000`);
     await page.locator("#reviewSearch").fill("");
     await page.locator("#reviewSearch").press("?");
     await expect(page.locator("#shortcutsDialog")).toBeHidden();
@@ -266,7 +267,7 @@ for (const width of [320, 768, 1440]) {
     test.setTimeout(120000); // axe on four pages: near the 60 second default on a busy machine
     await page.setViewportSize({ width, height: 900 });
     for (const [p, label] of [["/backtest", "backtest"], ["/forward", "forward"], ["/", "live"], ["/statistics", "statistics"]]) {
-      await page.goto(p + "?asof=1789806660000");
+      await page.goto(sysUrl(p) + "?asof=1789806660000");
       await page.waitForTimeout(800);
       await expectNoViolations(page, `${label}, ${width}px`);
       expect(await hasHorizontalOverflow(page), label).toBe(false);
@@ -285,7 +286,7 @@ test.describe("every page loads, reloads and holds still", () => {
     await page.addInitScript(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
     for (const u of ["/", "/simulator", "/#tab=chart", "/backtest/found", `/trade/${encodeURIComponent(`mine|${AT}|page`)}`, "/trade/new"]) {
       for (const pass of ["load", "reload"]) {
-        if (pass === "load") await page.goto(u); else await page.reload();
+        if (pass === "load") await page.goto(sysUrl(u)); else await page.reload();
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(1200);
         const shift = await page.evaluate(() => window.__shift);
@@ -300,7 +301,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   // the trader, 2026-11-06: "there is a gap alignment in the top bar right section between the elements". The clock, the
   // status's dot and word and the three buttons keep one 8px gap and one centre line, whatever the status says
   test("the top bar's right section: one gap and one centre line between its elements", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(`${SYS}/live`);
     await expect(page.locator("#liveChip")).toBeVisible();
     for (const say of [null, "Connecting", "Live"]) {
       if (say) await page.evaluate((t) => { document.getElementById("liveStatus").textContent = t; }, say);
@@ -313,10 +314,10 @@ test.describe("the shell: the killzone now, nothing cut", () => {
   });
 
   test("the top bar says the killzone now and its time left, or the next one", async ({ page }) => {
-    await page.goto("/?asof=" + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
+    await page.goto(`${SYS}/live?asof=` + Date.UTC(2026, 9, 7, 7, 0)); // 09:00 Berlin: London runs until 11:00
     await expect(page.locator("#kzPill")).toHaveText("London ends in 2h 00m");
     await expect(page.locator("#kzPill")).toHaveClass(/on/);
-    await page.goto("/?asof=" + Date.UTC(2026, 9, 7, 10, 0)); // 12:00 Berlin: NY AM next, at 15:30
+    await page.goto(`${SYS}/live?asof=` + Date.UTC(2026, 9, 7, 10, 0)); // 12:00 Berlin: NY AM next, at 15:30
     await expect(page.locator("#kzPill")).toHaveText(/^NY AM starts in 3h 30m$/);
   });
 
@@ -325,7 +326,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
       // the trader, 2026-10-10: "make sure none of the text is cut, or tooltips are cut on hovering"
       await page.setViewportSize({ width, height: 800 });
       for (const path of ["/", "/simulator", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
-        await page.goto(path + "?asof=1789806660000");
+        await page.goto(sysUrl(path) + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 400);
         const out = await page.evaluate(() => {
@@ -358,7 +359,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
       // Not measured: what the chart library draws, and the Nexus table (TradingView's own small table, the trader's look).
       await page.setViewportSize({ width, height: 800 });
       for (const path of ["/", "/simulator", "/statistics", "/chart", "/backtest", "/backtest/found", "/settings/data"]) {
-        await page.goto(path + "?asof=1789806660000");
+        await page.goto(sysUrl(path) + "?asof=1789806660000");
         await expect(page.locator("html")).not.toHaveClass(/booting/);
         await page.waitForTimeout(path === "/chart" ? 1500 : 500);
         const r = await page.evaluate(`(${spacingAudit.toString()})("body", 6, 11, ".tv-lightweight-charts, .sr, .nx-table")`);
@@ -385,7 +386,7 @@ test.describe("the shell: the killzone now, nothing cut", () => {
 // the old families address and the Plan, read from the rules and the live data
 test.describe("the old address and the Plan", () => {
   test("the old families address opens the Backtest's trade list, and the rail stays on Backtest", async ({ page }) => {
-    await page.goto("/backtest/setups?asof=1789806660000");
+    await page.goto(`${SYS}/backtest/setups?asof=1789806660000`);
     await expect(page.locator("#reviewsTab")).toBeVisible();
     await expect(page.locator("#setupsTab")).toHaveCount(0);
     await expect(page.locator("#railBacktest")).toHaveAttribute("aria-current", "page");
@@ -451,11 +452,11 @@ test.describe("the old address and the Plan", () => {
   });
 
   test("Statistics: by year, killzone, coin, timeframe, weekday and after a loss, on the backtest", async ({ page }) => {
-    await page.goto("/statistics?asof=1789806660000");
+    await page.goto(`${SYS}/statistics?asof=1789806660000`);
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
     const mk = (k, R, h, setup, coin = "ALGO") => ({ id: `found|${coin}|${at - h * 3600000}|1|s${k}`, coin, tf: "15m", side: 1, kz: "London", setup, orderAt: at - h * 3600000, touchAt: at - h * 3600000, entry: 0.0968, stop: 0.0958, target: 0.0983, facts: [], result: { exit: R > 0 ? "target" : "stop", R, at: at - (h - 1) * 3600000 } });
     expect(await post({ trades: [mk(1, 1.5, 26, "London: Asia high reversal, 5m entry"), mk(2, -1, 5, "NY AM: London low break, 5m entry")], source: "backtest" })).toBe(200);
-    await page.goto("/statistics?asof=1789806660000");
+    await page.goto(`${SYS}/statistics?asof=1789806660000`);
     await page.locator('.rp-src [data-src="backtest"]').click();
     for (const h of ["By year", "By killzone", "By coin", "By timeframe", "By weekday", "After a loss"]) await expect(page.locator("#statisticsBody h3", { hasText: h }).first()).toBeVisible();
     await expect(page.locator("#statisticsBody h3", { hasText: "By setup" })).toHaveCount(0); // the records table holds the setups

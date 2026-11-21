@@ -304,10 +304,10 @@ const NexusAlerts = (function () {
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
     if (document.hidden) return; // the server rings the computer for a hidden page
     if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
-      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(x.href); }; } catch (e) { /* not allowed here */ }
+      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(SystemPath.withPrefix(x.href)); }; } catch (e) { /* not allowed here */ }
     }
     if (!own.length && window.Notification && Notification.permission === "granted") {
-      try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(fresh[0].href); else openInbox(); }; } catch (e) { /* not allowed here */ }
+      try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(SystemPath.withPrefix(fresh[0].href)); else openInbox(); }; } catch (e) { /* not allowed here */ }
     }
     const now = Date.now(), loud = own.length > 0; // your own trade's close or entry always sounds
     if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }

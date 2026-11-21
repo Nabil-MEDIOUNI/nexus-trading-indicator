@@ -292,40 +292,37 @@ class BoundaryTests(base.ServerCase):
 
 
 class OldAddressTests(base.ServerCase):
-    """A page's address of before forwards to the address that carries the page's name, and keeps its query."""
+    """Since the Simulator is home (docs/simulator-plan.md step 6), a system page's address of before leads to the Simulator
+    and keeps its query. The system pages answer under /systems/<id>/."""
 
     def raw(self):
         return RawApi(self.httpd.server_address[1])
 
-    def test_an_old_page_address_forwards_to_the_pages_own_with_its_query(self):
+    def test_an_old_page_address_leads_to_the_simulator_with_its_query(self):
         for old, new in (
-            ("/stats", "/statistics"),
-            ("/review", "/reviews"),
-            ("/backtest/found", "/backtest"),
-            ("/stats?asof=5", "/statistics?asof=5"),
-            ("/backtest/found?setup=A%20b", "/backtest?setup=A%20b"),
+            ("/stats", "/simulator"),
+            ("/review", "/simulator"),
+            ("/backtest/found", "/simulator"),
+            ("/live", "/simulator"),
+            ("/stats?asof=5", "/simulator?asof=5"),
+            ("/backtest/found?setup=A%20b", "/simulator?setup=A%20b"),
+            ("/review/x", "/simulator"),
         ):
             res, _ = self.raw().get(old)
             self.assertEqual(res.status, 302, old)
             self.assertEqual(res.getheader("Location"), new, old)
             self.assertEqual(res.getheader("Cache-Control"), "no-store", old)
 
-    def test_every_page_answers_at_the_address_of_its_name_and_an_old_trade_address_opens_the_app(
-        self,
-    ):
+    def test_every_page_answers_at_the_address_of_its_name(self):
         for p in (
             "/",
-            "/live",
+            "/simulator",
             "/chart",
-            "/reviews",
-            "/backtest",
-            "/forward",
-            "/accounts",
-            "/statistics",
-            "/improve",
             "/help",
             "/settings",
-            "/review/x",  # a trade's address of before: the app writes it as /trade/x
+            "/systems/g_abcdef12/live",
+            "/systems/g_abcdef12/reviews",
+            "/systems/g_abcdef12/trade/x",
         ):
             res, body = self.raw().get(p)
             self.assertEqual(res.status, 200, p)

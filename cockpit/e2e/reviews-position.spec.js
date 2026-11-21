@@ -1,6 +1,6 @@
 // Reviews: the trade on the chart. A new trade of the trader's own drawn on the chart, the position and its dots, lessons
 // on a setup, the block of a trade in play, the ruler, deleting only after a yes and the bin.
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, SYS } = require("./fixtures");
 const { AT, setup, seed, idOf, ready, trades, talk, openReviews } = require("./reviews-helpers");
 const fs = require("fs");
 const path = require("path");
@@ -98,7 +98,7 @@ test.describe("Reviews", () => {
     await expect(page.locator("#cvStatus")).toContainText(/No 5m candles for ALGO|Did not load/, { timeout: 30000 });
     await expect(page.getByRole("button", { name: "Draw a long" })).toBeDisabled();
     // the address alone opens the picker, not a chart of nothing
-    await page.goto("/review/new?asof=" + ASOF);
+    await page.goto(`${SYS}/review/new?asof=` + ASOF);
     await expect(page.locator('[data-pick-coin="ALGO"]')).toBeVisible({ timeout: 30000 });
   });
 

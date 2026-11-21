@@ -1,6 +1,6 @@
 // What the desk's browser tests share (the desk-*.spec.js files): the seeded Live and Backtest trades, the way home, the
 // address and the rail's current item, an Improve page with everything on it and the account's settings.
-const { expect, ASOF } = require("./fixtures");
+const { expect, ASOF, SYS } = require("./fixtures");
 
 const AT = ASOF - 4 * 3600000 - ((ASOF - 4 * 3600000) % 900000);
 // a card counts a trade whose order lies inside its window today (the today cohort): the open trade is London's, two hours ago
@@ -23,8 +23,8 @@ async function seed(page) {
   expect(await post({ trades: Object.values(SEED), source: "live" })).toBe(200);
   expect(await post({ trades: BACK, source: "backtest" })).toBe(200);
 }
-async function home(page) { await page.goto(`/?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); }
-const path = (page) => page.evaluate(() => decodeURIComponent(location.pathname));
+async function home(page) { await page.goto(`${SYS}/live?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); }
+const path = (page) => page.evaluate(() => decodeURIComponent(SystemPath.path())); // the address as the page's code knows it (system-path.js)
 const current = (page) => page.locator('#rail [aria-current="page"]');
 
 // the Improve page with three setups' records

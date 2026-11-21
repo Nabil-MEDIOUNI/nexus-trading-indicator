@@ -3,6 +3,9 @@
 // Each test has its own server with no game. The drawing at its edges goes through SimulatorView.render, which draws a list
 // of games without the server. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator.spec.js
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+
+// the Simulator's own home, with the trader's games only: no graduated test system on the server (fixtures.js, SYS)
+test.use({ system: false });
 const spacingAudit = require("./spacing-audit"); // nothing touching, no small text, nothing cut, room in every card
 const seeThroughAudit = require("./see-through-audit"); // nothing shows through a see-through fill
 const controlAudit = require("./control-audit"); // every control answers hover, press and keyboard focus

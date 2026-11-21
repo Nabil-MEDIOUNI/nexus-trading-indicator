@@ -337,6 +337,7 @@ def _fold_one(gid, g, e):
             "created_ms": e["at"],
             "locked_at": None,
             "archived_at": None,
+            "graduated_at": None,
             "version": e["n"],
         }
     if g is None:
@@ -349,6 +350,12 @@ def _fold_one(gid, g, e):
         g["status"], g["locked_at"] = "locked", e["berlin"]
     elif t == "game.archived":
         g["status"], g["archived_at"] = "archived", e["berlin"]
+    elif t == "game.graduated":
+        if g["status"] != "locked":
+            return (
+                g  # only a locked game graduates: an event out of order is passed over
+            )
+        g["status"], g["graduated_at"] = "graduated", e["berlin"]
     g["version"] = e["n"]
     return g
 
@@ -406,6 +413,7 @@ def _light(g):
             "created_at",
             "locked_at",
             "archived_at",
+            "graduated_at",
         )
     }
 
@@ -502,6 +510,13 @@ def _state_allows_change(g):
             "game-archived",
             "The game is archived",
             "An archived game is kept as it was and never changed.",
+        )
+    if g["status"] == "graduated":
+        raise Problem(
+            409,
+            "game-graduated",
+            "The game is a system",
+            "A graduated game's settings never change. Start a new game to play with other settings.",
         )
 
 
@@ -616,12 +631,40 @@ def _change(gid, headers, read_body, type_, part=None, match_required=False):
     return _answer(200, game(gid))
 
 
+def _systems(method, rest):
+    """The systems: the games that graduated, read only (a game graduates by playing, never by a request)."""
+    if len(rest) > 1:
+        raise Problem(404, "not-found", "Not found", "No such address in the API.")
+    if method != "GET":
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "A system is read. It comes from a game that graduated.",
+            headers={"Allow": "GET"},
+        )
+    if not rest:
+        return (
+            200,
+            {},
+            {"systems": [_light(g) for g in games() if g["status"] == "graduated"]},
+        )
+    g = game(rest[0]) if re.fullmatch(E.GAME_ID, rest[0]) else None
+    if not g or g["status"] != "graduated":
+        raise Problem(
+            404, "system-not-found", "No such system", "No game with this id graduated."
+        )
+    return _answer(200, g)
+
+
 def handle(method, path, headers, read_body):
     """One /api/v1/ request: (status, headers, payload). A refusal is a Problem raised inside, answered here."""
     try:
         if method == "HEAD":
             method = "GET"  # the same headers, the server sends no body
         parts = [p for p in path.split("/") if p][2:]  # after /api/v1
+        if parts[:1] == ["systems"]:
+            return _systems(method, parts[1:])
         if parts[:1] != ["games"]:
             raise Problem(404, "not-found", "Not found", "No such address in the API.")
         rest = parts[1:]

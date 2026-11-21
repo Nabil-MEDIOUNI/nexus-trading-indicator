@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
-  const PARTS = [["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  const PARTS = [["simulator", "The Simulator", "simulator"], ["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
   // Help's empty texts, each written once: the setups' list as a short line (ui-kit.js emptyLine), an unknown setup's page

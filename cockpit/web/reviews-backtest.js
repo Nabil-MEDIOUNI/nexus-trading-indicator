@@ -298,7 +298,7 @@
     if (RV.listEmpty) $("reviewItems").innerHTML = `<li class="review-list-empty">${emptyHere(emptyKey())}</li>`;
     // the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
     // an address that waits for its trade (pendingRoute, pendingBacktestRoute, or a trade page in the address bar) wins over the first trade
-    const waiting = () => RV.pendingRoute || RV.pendingBacktestRoute || /^\/(live|forward|backtest)\/trade\/./.test(location.pathname);
+    const waiting = () => RV.pendingRoute || RV.pendingBacktestRoute || /^\/(live|forward|backtest)\/trade\/./.test(SystemPath.path());
     // the trader: "it always opens with a chart open, even though I didn't select a position": no list opens a trade by
     // itself any more; the chart shows once a trade is picked
     if (false && filter.kind && !RV.curBacktestTrade && RV.active && list.length && !RV.pendingRoute && !RV.pendingBacktestRoute && !autoOpen) {
