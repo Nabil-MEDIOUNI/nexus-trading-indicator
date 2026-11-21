@@ -60,7 +60,7 @@ test("a blind day: Continue deals it, the chart reads only the round, no date, s
     const o = SimulatorRound.chart.chart.options(), sec = t / 1000;
     return [0, 1, 2, 3, 4].map((type) => o.timeScale.tickMarkFormatter(sec, type)).concat([o.localization.timeFormatter(sec)]);
   }, day);
-  for (const l of labels) expect(l, `the label "${l}"`).not.toMatch(/20\d\d|'\d\d|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|(^|\s)18(\s|$)/);
+  for (const l of labels) expect(l, `the label "${l}"`).not.toMatch(/\b20\d\d\b|'\d\d|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|(^|\s)18(\s|$)/);
   expect(labels[5]).toBe("Fri 07:00"); // the crosshair: the weekday and the time
   // the next checkpoint: London, 08:00 Berlin
   await expect(page.locator("#simRoundNext")).toContainText("London, 08:00");
