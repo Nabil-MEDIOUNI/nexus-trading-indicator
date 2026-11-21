@@ -62,15 +62,31 @@ five steps, each tested at its edges, reviewed by a fresh reader and committed b
 
 ## Step 4. Level 1, the tools
 
-- At each checkpoint the system states what each tool on the chart reads, as facts the engine measures (the market
-  structure of each timeframe, the last CHoCH or BOS, where price is against the EMA channel, the session's high and low,
-  the previous period's levels, the open fair value gaps, the liquidity swings). He marks each one right, or corrects it in
-  his words. Facts only: no trading rule, no setup (the project's rule).
-- A unit is one tool. Its exam is on days he has never seen, scored against the game's `facts_pct` (100 by default). A
-  unit that fails comes back on his path, the reason named (the tool, the timeframe, the market).
-- The level's exit test: every tool's reading matches his on unseen days. Level 2 opens.
-- **Tests:** a reading is the engine's own value at the moment (never one candle later), a correction is kept in his words,
-  the exam deals only unseen days, the exit opens level 2 once and only once, the path on the home shows it.
+- **The readings come from the entry read** (`engine/entry-state.js`, `NexusEntryState.stateAt`): every indicator on every
+  timeframe at a moment, from the candles closed by it only, through the same ports the chart runs (parity tested against
+  TradingView). The page runs it on the round's own candles at each checkpoint. Nothing new reads the market.
+- **The first six units,** one tool each, as the entry read states them on each timeframe of the game:
+  - market structure: the swing bias and its last two pivots (HH, HL, LH, LL)
+  - CHoCH and BOS: the internal state and its last break, its direction
+  - the EMA channel: price above, below or inside it
+  - the fair value gaps: the one price is inside, the nearest above and below
+  - Liquidity Swings: the nearest level still untaken above and below, the ones swept
+  - volume: the last candle against the 20 before it
+  The game's other indicators (sessions, previous period levels, equal levels, the direction table) have no reading in the
+  entry read yet: each comes as its own unit once its reading exists, written the same way.
+- **At each checkpoint** the reading of each unit is shown in plain words, and he marks it right, or wrong with a line of his
+  own. Facts only: no trading rule, no setup.
+- **Events:** `round.read` (the round, the moment, the unit, the timeframe, the reading as shown, right or wrong, his line).
+  A reading is kept as it was shown, so a later change of the code never changes what he answered.
+- **The exam:** a unit passes when, on days dealt blind, his marks say right on at least the game's `facts_pct` share
+  (100 by default) of its last 20 readings, and those 20 come from at least 5 dealt days (decided 2026-11-21: one checkpoint's
+  timeframes must not make an exam). A unit that missed can pass again once they agree, never failed for good by one old
+  mark. One mark a unit, timeframe and moment, kept at the moment it was read at.
+- **Left for the path (step 5):** a passed unit whose later marks miss comes back on his path, the unit and the timeframe
+  named. Today a unit stays passed once it passed, and /units names no timeframe. A unit that misses comes back on his path, the reason named (the unit, the
+  timeframe). Level 2 opens when every unit of level 1 has passed: once, from the events.
+- **Tests:** the reading shown is the entry read's own value at the moment (never one candle later), a mark is kept with
+  the reading as shown, a reload keeps the marks, the exam counts only blind days, level 2 opens once and only once.
 
 ## Step 5. Level 1 played and stress tested
 

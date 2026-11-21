@@ -394,6 +394,38 @@ def _fold_one(gid, g, e, seen=None):
         if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
             return g  # a move back, past the day or of no round is passed over: a moment only goes forward
         r["moment"] = to
+    elif t == "round.read":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        if not r or r["kind"] != "blind" or d.get("unit") not in S.UNITS:
+            return g  # a mark on no round, or of a unit this code does not know, is passed over
+        if any(
+            x["unit"] == d["unit"]
+            and x["tf"] == str(d.get("tf", ""))
+            and x["at"] == r["moment"]
+            for x in r.get("reads") or []
+        ):
+            return g  # one mark a unit, timeframe and moment: a second one (a hand edit) is passed over
+        r.setdefault("reads", []).append(
+            {
+                "unit": d["unit"],
+                "tf": str(d.get("tf", "")),
+                "shown": str(d.get("shown", "")),
+                "verdict": "right" if d.get("verdict") == "right" else "wrong",
+                "note": str(d.get("note", "")),
+                "at": r[
+                    "moment"
+                ],  # the moment the server kept, never one the page sends
+            }
+        )
+        marks = g.setdefault("marks", {}).setdefault(d["unit"], [])
+        marks.append([r["reads"][-1]["verdict"], d["round"]])
+        passed = g.setdefault("passed", {})
+        if not passed.get(d["unit"]) and S.unit_passes(
+            marks, g["config"]["mastery"]["facts_pct"]
+        ):
+            passed[d["unit"]] = e["berlin"]  # a unit passes once and stays passed
+        if g["level"] == 1 and all(passed.get(u) for u in S.UNITS):
+            g["level"] = 2  # level 1 mastered: level 2 opens, once, from the events
     elif t == "game.graduated":
         if g["status"] != "locked":
             return (
@@ -580,7 +612,7 @@ def _name_free(name, but=None):
 def _public(g):
     """A game as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
-    out = {k: v for k, v in g.items() if k not in ("rounds", "seen")}
+    out = {k: v for k, v in g.items() if k not in ("rounds", "seen", "marks", "passed")}
     out["rounds"] = len(g.get("rounds") or {})
     return out
 
@@ -706,6 +738,8 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _move(g, rest[0], headers, read_body)
         if rest[1] == "candles" and method == "GET":
             return _round_candles(g, rest[0], query)
+        if rest[1] == "reads" and method == "POST":
+            return _read(g, rest[0], headers, read_body)
     if method == "GET":
         rounds = g.get("rounds") or {}
         if not rest:
@@ -906,6 +940,127 @@ def _round_candles(g, rid, query):
     )
 
 
+def _read(g, rid, headers, read_body):
+    """A mark on a unit's reading at the round's moment: {"unit", "tf", "shown", "verdict": right|wrong, "note"}."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    unit, tf, shown, verdict, note = (
+        body.get(k) for k in ("unit", "tf", "shown", "verdict", "note")
+    )
+    note = "" if note is None else note
+    bad = []
+    if unit not in S.UNITS:
+        bad.append(
+            {"pointer": "/unit", "detail": "a unit of level 1: " + ", ".join(S.UNITS)}
+        )
+    if tf not in g["config"]["chart"]["timeframes"]:
+        bad.append({"pointer": "/tf", "detail": "a timeframe of the game"})
+    if not isinstance(shown, str) or not 1 <= len(shown.strip()) <= 400:
+        bad.append(
+            {"pointer": "/shown", "detail": "the reading as shown, 1 to 400 characters"}
+        )
+    if verdict not in ("right", "wrong"):
+        bad.append({"pointer": "/verdict", "detail": "right or wrong"})
+    if (
+        not isinstance(note, str)
+        or len(note) > 280
+        or (verdict == "wrong" and not note.strip())
+    ):
+        bad.append(
+            {
+                "pointer": "/note",
+                "detail": "his line, 1 to 280 characters for a wrong mark",
+            }
+        )
+    at = body.get("at")
+    if not _is_int(at):
+        bad.append({"pointer": "/at", "detail": "the moment the reading was made at"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    data = {
+        "round": rid,
+        "unit": unit,
+        "tf": tf,
+        "shown": shown.strip(),
+        "verdict": verdict,
+        "note": note.strip(),
+    }
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        same = LOG.same_request(gid, key, "round.read", data)
+        if same:
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                {"round": rid, "unit": unit, "verdict": verdict},
+            )
+        if same is False:
+            raise _key_reused()
+        if g["status"] != "locked":
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "Only a playing game takes marks.",
+            )
+        r = g["rounds"][rid]
+        if r["moment"] >= r["end"]:
+            raise Problem(
+                409,
+                "day-over",
+                "The day is over",
+                "A day that has reached 23:59 takes no more marks.",
+            )
+        if (
+            at != r["moment"]
+        ):  # the day moved on between the reading and the mark: never kept at a moment it was not read at
+            raise Problem(
+                409,
+                "moment-moved",
+                "The day has moved on",
+                "This reading was made at another moment. Read the tools again.",
+            )
+        if any(
+            x["unit"] == unit and x["tf"] == tf and x["at"] == at
+            for x in r.get("reads") or []
+        ):
+            raise Problem(
+                409,
+                "already-marked",
+                "Already marked",
+                "This tool is marked on this timeframe at this moment.",
+            )
+        _write(gid, key, "round.read", data)
+    return 201, {}, {"round": rid, "unit": unit, "verdict": verdict}
+
+
+def _units(gid):
+    """Each unit of level 1: its last marks, how many right, passed or not (the exam, from the events)."""
+    g = game(gid)
+    if not g:
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    marks, passed = g.get("marks") or {}, g.get("passed") or {}
+    out = []
+    for u in S.UNITS:
+        last = (marks.get(u) or [])[-S.EXAM_READS :]
+        days = len({m[1] for m in last})
+        out.append(
+            {
+                "unit": u,
+                "readings": len(last),
+                "right": sum(1 for m in last if m[0] == "right"),
+                "days": days,
+                "days_needed": S.EXAM_DAYS,
+                "needed": S.EXAM_READS,
+                "passed": bool(passed.get(u)),
+            }
+        )
+    return 200, {}, {"level": g["level"], "units": out}
+
+
 def _seen_everywhere():
     """The dates seen in every game: the trader is one person, what he saw in one game he has seen."""
     out = set()
@@ -986,6 +1141,8 @@ def handle(method, path, headers, read_body, query=""):
             return _change(gid, headers, read_body, "game.configured", part=rest[2])
         if rest[1:] == ["lock"] and method == "POST":
             return _change(gid, headers, read_body, "game.locked", match_required=True)
+        if rest[1:] == ["units"] and method == "GET":
+            return _units(gid)
         if rest[1:2] == ["rounds"]:
             return _rounds(method, gid, rest[2:], headers, read_body, query)
         if rest[1:] == ["archive"] and method == "POST":

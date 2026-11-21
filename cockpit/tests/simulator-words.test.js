@@ -10,7 +10,7 @@ const path = require("path");
 const WEB = path.join(__dirname, "..", "web");
 const read = (f) => fs.readFileSync(path.join(WEB, f), "utf8");
 // what the trader reads: the Simulator's scripts, its part of Help, the frame's words in Settings and the system path
-const TEXT_FILES = ["simulator-view.js", "simulator-setup.js", "simulator-api.js", "system-path.js"];
+const TEXT_FILES = ["simulator-view.js", "simulator-setup.js", "simulator-api.js", "system-path.js", "simulator-round.js", "simulator-reads.js"];
 const helpPane = () => { const h = read("index.html"); const a = h.indexOf('data-help-pane="simulator"'); return h.slice(a, h.indexOf("</div>\n      <div data-help-pane=", a)); };
 const gamesPart = () => { const s = read("settings-view.js"); const a = s.indexOf("games: () =>"); return s.slice(a, s.indexOf("privacy: () =>", a)) + s.slice(s.indexOf("async function wireGames"), s.indexOf("async function wireTrading")); };
 
