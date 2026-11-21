@@ -161,6 +161,64 @@ def lean_problems(steps, first, side, sure, words):
     return bad
 
 
+REPEAT_FROM_DAYS = (
+    20  # no day comes back before the game has dealt this many blind days
+)
+REPEAT_AFTER_DAYS = 30  # a day comes back at the earliest this many days after its first play: it is not remembered
+REPEAT_GAP_ROUNDS = 10  # and only after this many rounds were dealt since
+
+
+def played_on(r):
+    """The Berlin date he last played a day on: his last read's, else the deal's (a review of step 3, N3: a day dealt long
+    ago and played last week is fresh in his mind)."""
+    times = [str(x.get("given") or "") for x in r.get("leans") or []] + [str(r["at"])]
+    return max(t for t in times if t)[:10]
+
+
+def repeat_pick(g, key, today):
+    """The day this deal brings back unannounced, or None (docs/simulator-level2-plan.md step 3). A level 2 game deals a
+    repeat as its blindness.repeat_pct share of deals, drawn from the game and the request's key (a retry gets the same
+    answer). The day is one he played blind on level 2 and ended, with his reads, dealt at least REPEAT_AFTER_DAYS before
+    today and REPEAT_GAP_ROUNDS rounds ago, never brought back before. Occasion noise is measured on days not remembered
+    (Kahneman, Sibony and Sunstein, "Noise", 2021)."""
+    import datetime
+
+    blind = g["config"]["blindness"]
+    if g.get("level", 1) < 2 or not (
+        blind.get("coin_hidden")
+        and blind.get("date_hidden")
+        and blind.get("prices_as_percent")
+    ):
+        return None  # a game that shows the date, the market or the prices would announce the day (a review, B1)
+    rounds = g.get("rounds") or {}
+    order = sorted(rounds, key=lambda x: int(x[1:]))
+    if sum(1 for x in order if rounds[x]["kind"] == "blind") < REPEAT_FROM_DAYS:
+        return None
+    seed = int(
+        hashlib.sha256(f"{g['id']}|{key}|repeat".encode("utf-8")).hexdigest(), 16
+    )
+    if seed % 10000 >= g["config"]["blindness"].get("repeat_pct", 0) * 100:
+        return None
+    done = {r.get("of") for r in rounds.values() if r["kind"] == "repeat"}
+    now = datetime.date.fromisoformat(today)
+    ok = []
+    for i, rid in enumerate(order):
+        r = rounds[rid]
+        if (
+            r["kind"] != "blind"
+            or r.get("level", 1) < 2
+            or r["moment"] < r["end"]
+            or not r.get("leans")
+            or rid in done
+            or len(order) - 1 - i < REPEAT_GAP_ROUNDS
+            or (now - datetime.date.fromisoformat(played_on(r))).days
+            < REPEAT_AFTER_DAYS
+        ):
+            continue
+        ok.append(rid)
+    return ok[(seed // 10000) % len(ok)] if ok else None
+
+
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
 
 
@@ -234,7 +292,9 @@ def view(g, rid, r):
     blind = g["config"]["blindness"]
     out = {
         "id": rid,
-        "kind": r["kind"],
+        "kind": "blind"
+        if r["kind"] == "repeat"
+        else r["kind"],  # a repeat is never told apart (level 2 step 3)
         "status": r.get("status", "open"),
         "dealt_at": r["at"],
         "moment": r[

@@ -84,6 +84,13 @@ it, days that come back unannounced to measure how often he agrees with himself,
   The mirror predicts a repeat like any round, but repeats are kept out of the mirror's measures, so it is never scored on a
   day it has learned the answer to.
 - **Seen.** A repeat changes nothing about which dates are seen. It is never dealt blind again after the repeat.
+- **Built 2026-11-21, decided on the way (a fresh review):** a repeat is dealt only in a game that hides the market, the
+  date and the prices, or two rounds of one date would announce it. The 30 days count from his last read of the day, not
+  from its deal. Every deal draws a new day first, a repeat too, so a repeat answers with the same errors and about the
+  same time. His tool marks on a repeat are kept with the day and never count in the exam: its date is seen. The
+  contract is that the page shows nothing that tells a repeat. The true times stay on the wire (decided in level 1 for
+  the calendar and the clock changes), so the API can tell it by comparing times across rounds: the deciding test checks
+  the page and the round's fields, not raw times.
 - **Tests:** the wire of a repeat equals a blind round's, the timing rules hold, the repeat share over 1,000 deals is within
   the share's chance range, a repeat is never repeated.
 

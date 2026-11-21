@@ -379,9 +379,16 @@ def _fold_one(gid, g, e, seen=None):
     elif t == "game.archived":
         g["status"], g["archived_at"] = "archived", e["berlin"]
     elif t == "round.dealt":
-        if g["status"] != "locked" or d.get("kind") not in ("blind",):
+        if g["status"] != "locked" or d.get("kind") not in ("blind", "repeat"):
             return g  # a round of a game that is not playing, or of a kind this code does not know, is passed over
         rounds, seen = g.setdefault("rounds", {}), g.setdefault("seen", {})
+        first = rounds.get(d.get("of")) if d["kind"] == "repeat" else None
+        if d["kind"] == "repeat" and (
+            not first
+            or first["kind"] != "blind"
+            or (first["coin"], first["date"]) != (str(d["coin"]), str(d["date"]))
+        ):
+            return g  # a repeat of no day he played, or of another day than the one it names: passed over
         start, end = S.day_bounds(str(d["date"]))
         rounds[f"r{e['n']}"] = {
             "kind": d["kind"],
@@ -394,6 +401,9 @@ def _fold_one(gid, g, e, seen=None):
                 "level", 1
             ),  # the level the day is played on, kept for the day
         }
+        if first:  # a day he played, dealt again unannounced: its date was seen with the first play (level 2 step 3)
+            rounds[f"r{e['n']}"]["of"] = d["of"]
+            return g
         seen[str(d["date"])] = 1
     elif t == "round.moved":
         r = (g.get("rounds") or {}).get(d.get("round"))
@@ -432,7 +442,9 @@ def _fold_one(gid, g, e, seen=None):
         # the mirror learns from this read: the facts its prediction saw here, and his side (a stop with no facts teaches
         # nothing). Only reads already given are ever in this list when a later stop is predicted
         pred = next((x for x in r.get("predictions") or [] if x["at"] == d["at"]), None)
-        if pred and pred["basis"] != "no facts":
+        if (
+            pred and pred["basis"] != "no facts" and r["kind"] != "repeat"
+        ):  # a repeat's read would teach it an answer it has seen
             g.setdefault("mirror", []).append(
                 [pred["facts"], d["side"], d["round"], d["at"]]
             )
@@ -473,7 +485,11 @@ def _fold_one(gid, g, e, seen=None):
         )
     elif t == "round.read":
         r = (g.get("rounds") or {}).get(d.get("round"))
-        if not r or r["kind"] != "blind" or d.get("unit") not in S.UNITS:
+        if (
+            not r
+            or r["kind"] not in ("blind", "repeat")
+            or d.get("unit") not in S.UNITS
+        ):
             return g  # a mark on no round, or of a unit this code does not know, is passed over
         here = f"{d['unit']}@{d.get('tf', '')}@{r['moment']}"
         done = r.setdefault(
@@ -494,6 +510,8 @@ def _fold_one(gid, g, e, seen=None):
                 ],  # the moment the server kept, never one the page sends
             }
         )
+        if r["kind"] == "repeat":
+            return g  # kept with the day, never an exam mark: its date is seen (a review of step 3, N2)
         marks = g.setdefault("marks", {}).setdefault(d["unit"], [])
         marks.append([r["reads"][-1]["verdict"], d["round"], r["reads"][-1]["tf"]])
         passed, pct = g.setdefault("passed", {}), g["config"]["mastery"]["facts_pct"]
@@ -932,6 +950,8 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
                 "The game is not playing",
                 "A game deals its days once it is locked, and until it is archived or graduates.",
             )
+        # every deal draws a new day first, a repeat too: the same answers (503 while the days are counted, 409 with none
+        # left) and about the same time, so nothing tells a repeat (a review of step 3, N5)
         try:
             got = S.draw(g, key, _seen_everywhere())
         except S.NotReady as err:
@@ -948,7 +968,18 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
                 "No day left",
                 "Every readable day of this game's learning markets before its sealed months has been seen. A new game, or more learning markets, deals more.",
             )
-        _write(gid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
+        rep = S.repeat_pick(g, key, S.TODAY())
+        if rep:  # a day he played comes back, unannounced: the page asked for a blind day and gets one (level 2 step 3)
+            first = g["rounds"][rep]
+            data = {
+                "kind": "repeat",
+                "coin": first["coin"],
+                "date": first["date"],
+                "of": rep,
+            }
+        else:
+            data = {"kind": kind, "coin": got[0], "date": got[1]}
+        _write(gid, key, "round.dealt", data)
         rid = f"r{LOG.event_of(gid, key)['n']}"  # the event this deal wrote, never the newest of the list
         # a level 2 day starts at its 07:00 stop: the mirror's read of it, first. Should this fail after the deal is written,
         # a retry answers the round without it, and the read writes it before itself (a review, N7)
