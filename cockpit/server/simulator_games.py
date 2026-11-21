@@ -474,6 +474,10 @@ def _fold_one(gid, g, e, seen=None):
         # the mirror learns from this read: the facts its prediction saw here, and his side (a stop with no facts teaches
         # nothing). Only reads already given are ever in this list when a later stop is predicted
         pred = next((x for x in r.get("predictions") or [] if x["at"] == d["at"]), None)
+        if pred and pred["basis"] != "no facts":
+            # every read he gave with the chart's facts, on any kind of day: the one count both kinds report, so no day
+            # tells by its count what came before it (the recheck of level 2, B3)
+            g["given"] = g.get("given", 0) + 1
         if (
             pred and pred["basis"] != "no facts" and r["kind"] != "repeat"
         ):  # a repeat's read would teach it an answer it has seen
@@ -795,6 +799,7 @@ def _public(g):
             "mirror",
             "agree",
             "selfp",
+            "given",
         )
     }
     out["weak"] = g.get("weak", 0)
@@ -984,6 +989,18 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
                 "The game is not playing",
                 "A game deals its days once it is locked, and until it is archived or graduates.",
             )
+        if any(
+            x["kind"] in ("blind", "repeat")
+            and x.get("level", 1) >= 2
+            and x["moment"] < x["end"]
+            for x in (g.get("rounds") or {}).values()
+        ):  # a day left open is never scored: leaving the ones the mirror read wrong would raise it (a review, N6)
+            raise Problem(
+                409,
+                "day-open",
+                "A day is open",
+                "Finish the day you are on first. Each day counts once it reaches 23:59.",
+            )
         # every deal draws a new day first, a repeat too: the same answers (503 while the days are counted, 409 with none
         # left) and about the same time, so nothing tells a repeat (a review of step 3, N5)
         try:
@@ -1110,7 +1127,22 @@ def _predict(gid, rid, before_read=False):
             return g
         state = None
     facts = MR.words(state, g["config"]["chart"]["timeframes"]) if state else {}
-    got = MR.predict(g.get("mirror") or [], facts)
+    rows = g.get("mirror") or []
+    if r["kind"] == "repeat":
+        # a repeat votes like any day (a review of all of level 2, B1): never with its first play's reads (the answer it
+        # would know, at distance 0), and with its own reads of today, so its count and its names move as a blind day's.
+        # Its reads still join no lasting row and no score
+        own = [
+            [p["facts"], x["side"], rid, x["at"]]
+            for x in r.get("leans") or []
+            for p in r.get("predictions") or []
+            if p["at"] == x["at"] and p["basis"] != "no facts"
+        ]
+        rows = [x for x in rows if x[2] != r["of"]] + sorted(own, key=lambda x: x[3])
+    got = MR.predict(rows, facts)
+    # the count is the reads he has given, on every kind of day: a repeat's vote leaves the first play out and its reads
+    # join no lasting row, but the count does not tell (the recheck of level 2, B2 and B3)
+    got["reads"] = g.get("given", 0)
     _write(
         gid,
         f"{SERVER_KEY}predict|{rid}|{at}",

@@ -126,6 +126,20 @@ it, days that come back unannounced to measure how often he agrees with himself,
   measurement, as level 1's fold budget was.
 - **A fresh review of the level,** then every browser file one at a time, then the commit.
 
+## The review of the whole level (2026-11-21)
+
+- **Built:** a repeat's mirror votes like any day's. Its first play's reads are left out (they are the answer, at no
+  distance), its own reads of the day vote, so its count and the reads it names move as a blind day's. A new day is not
+  dealt while a level 2 day is open: a day counts once it ends, so a day left open would leave a read out of the score.
+  The deciding test plays the days to their end and checks both.
+- **Decided:** a day that came back shows as one on the path once it has ended (the counts of days that came back move).
+  That tells nothing about a day still to play.
+- **Known, for the levels after:** at the default share of 10 percent, 8 days that come back take about 80 deals after
+  the first 20, over a month of real time at least: the path says a day comes back 30 days after it was played. A trader
+  whose reads come from what the mirror does not read (his levels, his fib, the weekly story) sees which part misses, not
+  why: the design asks the game to say why (the concept, the market, the window), which needs the talk with Claude and the
+  concepts of level 4. Level 3 opens a level whose screen is the next build: its days play as level 2's until then.
+
 ## Written down, not built in level 2
 
 - Claude's questions at 07:00 and at the checkpoints (the design's talk) come with the talk's own step, after level 3's

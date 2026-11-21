@@ -113,7 +113,7 @@
       : !reads ? "You had no reads yet, so every side was even."
       : m.basis === "no facts" ? `The chart's facts could not be read here, so it went by the sides of ${so}.`
       : `It went by the sides of ${so}.`;
-    return `<p class="k sim-mirror" data-same="${same}">The mirror read ${esc((SIDE_NAME[m.side] || m.side).toLowerCase())} before you, ${pct} percent. ${same ? "The same as yours." : "Not the same as yours."} ${esc(why)}</p>`;
+    return `<p class="k sim-mirror" data-same="${same}">The mirror read ${esc((SIDE_NAME[m.side] || m.side).toLowerCase())} before you, ${pct}%. ${same ? "The same as yours." : "Not the same as yours."} ${esc(why)}</p>`;
   }
 
   function readError(text, focusId) {
