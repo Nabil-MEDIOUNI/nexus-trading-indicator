@@ -220,8 +220,8 @@ test.describe("the Simulator's drawing at its edges", () => {
     await expect(page.locator('.sim-level[data-state="done"]')).toHaveCount(1);
     await expect(page.locator('.sim-level[data-state="current"]')).toHaveCount(1);
     await expect(page.locator('.sim-level[data-state="locked"]')).toHaveCount(8);
-    for (const l of await page.locator('.sim-level[data-state="locked"]').all()) await expect(l.locator(".sim-unlock")).toContainText(/^Unlocks when: \S/);
-    await expect(levels.nth(2).locator(".sim-unlock")).toHaveText("Unlocks when: it predicts your read before you give it, often enough");
+    for (const l of await page.locator('.sim-level[data-state="locked"]').all()) await expect(l.locator(".sim-unlock")).toContainText(/^Opens when: \S/);
+    await expect(levels.nth(2).locator(".sim-unlock")).toHaveText("Opens when: it predicts your read before you give it, often enough");
     const current = page.locator('.sim-level[data-state="current"]');
     await expect(current.locator(".sim-unit")).toHaveCount(8);
     await expect(current.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "3");
@@ -239,7 +239,7 @@ test.describe("the Simulator's drawing at its edges", () => {
     await expect(page.locator(".rp-says")).toHaveText("Career: every level mastered, 1500 days played.");
     await draw(page, EDGE, "g_edge000005");
     await expect(page.locator('.sim-level[data-state="locked"]')).toHaveCount(10);
-    await expect(page.locator(".sim-path > .sim-level").first().locator(".sim-unlock")).toHaveText("Unlocks when: the game is set up and locked");
+    await expect(page.locator(".sim-path > .sim-level").first().locator(".sim-unlock")).toHaveText("Opens when: the game is set up and locked");
   });
 
   test("the path's line joins the nodes' middles and ends at the last node", async ({ page }) => {

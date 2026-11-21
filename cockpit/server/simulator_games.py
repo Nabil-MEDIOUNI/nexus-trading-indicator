@@ -314,7 +314,7 @@ _CREATE = (
 )  # names: a new game or a rename at a time, the name check and the write in one turn
 
 
-def _fold_one(gid, g, e):
+def _fold_one(gid, g, e, seen=None):
     """One event on the game. A value that would not pass the API today is not taken (a hand edit, an older version)."""
     t, d = e["type"], e["data"]
     if t == "game.created":
@@ -345,7 +345,24 @@ def _fold_one(gid, g, e):
     if t == "game.configured":
         if d["part"] not in PARTS:
             raise KeyError(d["part"])
-        g["config"][d["part"]] = check_part(d["part"], d["value"])
+        # a value already checked in this replay is not checked again: a long game repeats its values (2026-11-21, the speed
+        # budget: 20,000 events took 975 ms, mostly checks). The outcome is kept, a refusal too.
+        k = (d["part"], repr(d["value"])) if seen is not None else None
+        if k is not None and k in seen:
+            ok, out = seen[k]
+            if not ok:
+                raise out
+            g["config"][d["part"]] = out
+        else:
+            try:
+                out = check_part(d["part"], d["value"])
+            except (KeyError, TypeError, AttributeError, Problem) as err:
+                if k is not None:
+                    seen[k] = (False, err)
+                raise
+            if k is not None:
+                seen[k] = (True, out)
+            g["config"][d["part"]] = out
     elif t == "game.locked":
         g["status"], g["locked_at"] = "locked", e["berlin"]
     elif t == "game.archived":
@@ -363,10 +380,10 @@ def _fold_one(gid, g, e):
 def _fold(gid, events):
     """The game from its events. An event that does not fit (from an older version, edited by hand) is passed over, never
     breaking the game or the list (2026-11-20, a fresh review: one configured event with no part made every list a 500)."""
-    g = None
+    g, seen = None, {}  # the values checked in this replay only
     for e in events:
         try:
-            g = _fold_one(gid, g, e)
+            g = _fold_one(gid, g, e, seen)
         except (KeyError, TypeError, AttributeError, Problem):
             continue
     if g is not None:

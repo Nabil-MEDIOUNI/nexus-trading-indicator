@@ -172,7 +172,7 @@
     const list = r.data.games || [];
     if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No game yet", text: "A game turns your way of trading into a system, level by level.", action: { label: "New game", href: "/simulator/new" } }); return; }
     const where = (g) => (g.status === "graduated" ? `/systems/${g.id}/live` : g.status === "draft" ? `/simulator/${g.id}/setup/goal` : `/simulator/${g.id}`);
-    box.innerHTML = `<table class="set-table"><caption class="sr">Your games</caption><thead><tr><th scope="col">Name</th><th scope="col">Where it stands</th><th scope="col">Made</th></tr></thead><tbody>${list.map((g) => `<tr><td>${g.status === "archived" ? esc(g.name) : `<a href="${esc(where(g))}">${esc(g.name)}</a>`}</td><td>${esc(GAME_STATUS[g.status] || g.status)}${g.status === "locked" ? `, level ${Math.max(1, Number(g.level) || 1)}` : ""}</td><td>${esc((g.created_at || "").slice(0, 10))}</td></tr>`).join("")}</tbody></table>`;
+    box.innerHTML = `<table class="set-table"><caption class="sr">Your games</caption><thead><tr><th scope="col">Name</th><th scope="col">Where it stands</th><th scope="col">Made</th></tr></thead><tbody>${list.map((g) => `<tr><td>${g.status === "archived" ? esc(g.name) : `<a class="review-link" href="${esc(where(g))}">${esc(g.name)}</a>`}</td><td>${esc(GAME_STATUS[g.status] || g.status)}${g.status === "locked" ? `, level ${Math.max(1, Number(g.level) || 1)}` : ""}</td><td>${esc((g.created_at || "").slice(0, 10))}</td></tr>`).join("")}</tbody></table>`;
   }
   async function wireTrading() {
     if (!settings) {

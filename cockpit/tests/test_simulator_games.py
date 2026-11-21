@@ -1088,3 +1088,54 @@ class HistoryStatus(base.ServerCase):
         self.assertEqual(got["markets"], len(coins))
         ends[coins[1]] = now  # caught up, but the answer is kept a minute
         self.assertEqual(self.M.history_status(now_ms=now)["until"], now - 3 * 3600000)
+
+
+class SpeedBudgets(GamesBase):
+    """The goal sheet's check 8, with the budgets written before the first measurement (ledger, 2026-11-21): the list of 50
+    games cold 400 ms and cached 60 ms, one game of 20,000 events cold 1,500 ms and cached 60 ms. Cold: every cache cleared."""
+
+    def cold(self):
+        E._STATE.clear()
+        G._FOLD.clear()
+
+    def timed(self, path):
+        t0 = time.perf_counter()
+        st, _, body = self.req("GET", path)
+        self.assertEqual(st, 200)
+        return (time.perf_counter() - t0) * 1000, body
+
+    def test_fifty_games_and_one_of_twenty_thousand_events_within_their_budgets(self):
+        ids = [self.create(f"Speed {i}")[0]["id"] for i in range(50)]
+        big = ids[0]
+        path = os.path.join(G.ROOT, big, "events.jsonl")
+        with open(
+            path, "a", encoding="utf-8"
+        ) as f:  # a long played game: 20,000 changes, each a whole event line
+            for n in range(2, 20002):
+                ev = {
+                    "n": n,
+                    "id": f"e{n}_speed000",
+                    "type": "game.configured",
+                    "v": 1,
+                    "at": 1_800_000_000_000 + n,
+                    "berlin": "2027-01-15T09:00:00+01:00",
+                    "key": f"speed-{n}",
+                    "data": {
+                        "part": "graduation",
+                        "value": {"pass_within_days": 7 + n % 50},
+                    },
+                }
+                f.write(json.dumps(ev) + "\n")
+        self.cold()
+        ms, body = self.timed("/api/v1/games")
+        self.assertEqual(len(body["games"]), 50)
+        self.assertLess(ms, 400, f"the list of 50 games, cold: {ms:.0f} ms")
+        ms, _ = self.timed("/api/v1/games")
+        self.assertLess(ms, 60, f"the list of 50 games, cached: {ms:.0f} ms")
+        self.cold()
+        ms, g = self.timed(f"/api/v1/games/{big}")
+        self.assertEqual(g["version"], 20001)
+        self.assertEqual(g["config"]["graduation"]["pass_within_days"], 7 + 20001 % 50)
+        self.assertLess(ms, 1500, f"a game of 20,000 events, cold: {ms:.0f} ms")
+        ms, _ = self.timed(f"/api/v1/games/{big}")
+        self.assertLess(ms, 60, f"a game of 20,000 events, cached: {ms:.0f} ms")

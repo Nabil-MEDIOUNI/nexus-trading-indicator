@@ -70,7 +70,7 @@
     if (state === "current") body += current(l.n, g);
     if (state === "locked") {
       const why = draft && l.n === 1 ? "the game is set up and locked" : (LEVELS[l.n - 2] || { exit: "the game is set up and locked" }).exit;
-      body += `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Unlocks when: ${esc(why.charAt(0).toLowerCase() + why.slice(1))}</span></p>`;
+      body += `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Opens when: ${esc(why.charAt(0).toLowerCase() + why.slice(1))}</span></p>`;
     }
     return `<li class="sim-level" data-state="${state}"><span class="sim-node" aria-hidden="true">${node}</span>`
       + `<div class="sim-level-card"><h3>Level ${l.n}. ${esc(l.name)}<span class="sr">, ${state === "done" ? "mastered" : state === "current" ? "the level you are on" : "locked"}</span></h3>${body}</div></li>`;
@@ -122,7 +122,7 @@
     const draft = g.status === "draft", lvl = Math.max(1, num(g.level)), days = num(g.days); // a game is on level 1 at least
     const inCareer = !draft && (lvl > LEVELS.length || g.status === "graduated"); // a system has mastered every level
     const career = `<li class="sim-level" data-state="${inCareer ? "current" : "locked"}"><span class="sim-node" aria-hidden="true">${inCareer ? ic("sim") : ic("lock")}</span><div class="sim-level-card"><h3>${esc(CAREER.name)}<span class="sr">, ${inCareer ? "where you are" : "locked"}</span></h3><p class="sim-level-text">${esc(CAREER.text)}</p>`
-      + (inCareer ? current(LEVELS.length + 1, g) : `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Unlocks when: the live record matches the backtest</span></p>`) + "</div></li>";
+      + (inCareer ? current(LEVELS.length + 1, g) : `<p class="sim-level-state sim-unlock">${ic("lock")}<span>Opens when: the live record matches the backtest</span></p>`) + "</div></li>";
     const path = LEVELS.map((l) => level(l, { ...g, level: lvl }, draft)).join("") + career;
     const said = draft ? `${g.name}: a draft. Set it up, then lock it to start.` : `${g.name}: ${inCareer ? "every level mastered" : `level ${lvl} of ${LEVELS.length}`}, ${days === 1 ? "1 day played" : days ? `${days} days played` : "no day played yet"}.`;
     const setup = draft ? `<section class="rp-card sim-draft" aria-labelledby="simDraftH"><div class="rp-card-h"><h3 id="simDraftH">Finish setting up ${esc(g.name)}</h3><p class="k">Its levels open once it is locked. Every part is saved as you go.</p></div><div class="sim-actions"><button type="button" class="btn" data-sim="archive">Archive</button><a class="btn primary" href="/simulator/${esc(g.id)}/setup/goal">Continue setup</a></div></section>` : "";

@@ -389,6 +389,7 @@
 .sim-editor .rp-card-h { display: grid; gap: 4px; }
 .sim-form { display: grid; gap: 18px; }
 .sim-field { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+#simForm .review-seg button { min-width: 32px; } /* a one-digit choice (Claude's questions) is still a 24px target and more */
 .sim-field > label, .sim-field > legend, .sim-label { padding: 0; font-weight: 600; font-size: var(--text-sm); }
 .sim-field > .k { margin: 0; }
 .sim-field input[type="text"] { max-width: 360px; }
