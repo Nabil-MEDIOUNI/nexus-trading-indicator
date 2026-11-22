@@ -91,15 +91,16 @@ DRAWING_TFS = (
 
 def drawings_of(drawings):
     """His drawings on a day as kept: (the list, problems). At most 500, each a known tool with 1 to 50 points of a time and
-    a price, an id and a style of at most 4000 characters as JSON, and when the page sends them the timeframe it was drawn
-    on (tf) and the day's moment it was first saved at (at, ms). Facts only: never what he drew."""
+    a price above zero, an id no other drawing of the list has and a style of at most 4000 characters as JSON, and when the
+    page sends them the timeframe it was drawn on (tf) and the day's moment it was first saved at (at, ms). Facts only:
+    never what he drew."""
     import json
 
     if not isinstance(drawings, list) or len(drawings) > 500:
         return None, [
             {"pointer": "/drawings", "detail": "a list of at most 500 drawings"}
         ]
-    kept = []
+    kept, ids = [], set()
     for i, d in enumerate(drawings):
         pts = d.get("points") if isinstance(d, dict) else None
         ok = (
@@ -113,8 +114,8 @@ def drawings_of(drawings):
                 isinstance(p, dict)
                 and isinstance(p.get("t"), (int, float))
                 and not isinstance(p.get("t"), bool)
-                and isinstance(p.get("p"), (int, float))
-                and not isinstance(p.get("p"), bool)
+                and _num(p.get("p"))
+                and p["p"] > 0
                 for p in pts
             )
             and isinstance(d.get("style", {}), dict)
@@ -133,9 +134,17 @@ def drawings_of(drawings):
             return None, [
                 {
                     "pointer": f"/drawings/{i}",
-                    "detail": "a drawing of a known tool with its points",
+                    "detail": "a drawing of a known tool with its points, each price above zero",
                 }
             ]
+        if d["id"] in ids:
+            return None, [
+                {
+                    "pointer": f"/drawings/{i}/id",
+                    "detail": "an id no other drawing of the day has",
+                }
+            ]
+        ids.add(d["id"])
         kept.append(
             {
                 "id": d["id"],
@@ -200,6 +209,15 @@ def open_position(c):
             if not p.get("closed"):
                 return rid, p
     return None
+
+
+def filled_r(p):
+    """The target's R from the fill, or None before the fill or when the fill is beyond the stop or the target."""
+    if "fill" not in p:
+        return None
+    side = 1 if p["side"] == "long" else -1
+    risk, reward = side * (p["fill"] - p["stop"]), side * (p["target"] - p["fill"])
+    return round(reward / risk, 2) if risk > 0 and reward > 0 else None
 
 
 def shown_price(c, p, v):
@@ -305,6 +323,10 @@ def view(c, rid, r):
                 "target_r": round(
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
+                # what it filled at (the open of the minute after it was placed, as the strict player fills) and the
+                # target's R from that fill, once that minute has closed. The result's R is measured from the fill
+                "fill": shown_price(c, p, p["fill"]) if "fill" in p else None,
+                "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
                 "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}

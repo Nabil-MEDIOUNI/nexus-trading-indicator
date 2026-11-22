@@ -2,10 +2,12 @@
 his reading, item by item, for him to correct.
 
 A review is due once REVIEW_EVERY drawings or more were answered since the last review (a count of answers, never of
-days). Claude is given only what he confirmed: the line of each drawing he answered and his own words, never a candle. Its
+days). Claude is given only what he confirmed, summed up per item (summary: the counts per session and 4H, per timeframe,
+and his own words), never a candle and never every observation, so a review does not slow down as answers grow. Its
 answer is read back as one block per item (ITEM, SAYS, ASKS), loosely: an item the map does not know is dropped. His
 correction of an item is kept as his words for it, shown on the map and given to Claude in every later talk and review."""
 
+import collections
 import hashlib
 import re
 
@@ -52,11 +54,14 @@ def evidence(c):
     names, order = K.names_and_order(c, obs)
     used = {o["item"] for o in obs}
     lines = {}
-    for a in answers(c):
+    live = [
+        a for r in (c.get("rounds") or {}).values() for a in K.live_answers(r).values()
+    ]
+    for a in sorted(live, key=lambda a: a["n"]):
         if a["answer"] == "yes" and a["item"] == "position":
             items = sorted({v for v in (a.get("parts") or {}).values() if v})
         else:
-            items = [a["item"]]
+            items = [K.item_of(a)]
         line = a.get("said") or ""
         if a["answer"] == "other":
             line = f"{line} He called it: {a.get('words')}."
@@ -67,6 +72,61 @@ def evidence(c):
         for it in order
         if it in used
     ]
+
+
+def _counted(counter, words):
+    return ", ".join(f"{words(k)} {n}" for k, n in counter.most_common())
+
+
+def summary(c):
+    """[(item, name, [lines])]: each item with answered observations, in the map's order, summed up: how many, by session
+    and 4H, by timeframe, and his own words with how often he said them. A few lines an item, however many answers."""
+    obs = K.observations(c)
+    names, order = K.names_and_order(c, obs)
+    out = []
+    for item in order:
+        mine = [o for o in obs if o["item"] == item]
+        if not mine:
+            continue
+        yes = sum(1 for o in mine if o["answer"] == "yes")
+        lines = [
+            f"{len(mine)} confirmed: {yes} by his yes to the system's reading, {len(mine) - yes} in his own words."
+        ]
+
+        def facet(k):
+            where = K.SESSION_IN.get(k[0], "outside his sessions")
+            return where + (
+                f" with the 4H {K.HTF_WORDS[k[1]]}" if k[1] in K.HTF_WORDS else ""
+            )
+
+        lines.append(
+            "By session and 4H: "
+            + _counted(
+                collections.Counter((o["session"], o["htf"]) for o in mine), facet
+            )
+            + "."
+        )
+        tfs = collections.Counter(o["tf"] for o in mine if o["tf"])
+        if tfs:
+            lines.append(
+                "By timeframe: " + _counted(tfs, lambda t: K.TF_WORDS.get(t, t)) + "."
+            )
+        said = collections.Counter(
+            " ".join(o["words"].split())
+            for o in mine
+            if o["answer"] == "other" and o["words"]
+        )
+        if said:
+            lines.append(
+                "His words: "
+                + ", ".join(
+                    f'"{w}" ' + ("once" if n == 1 else f"{n} times")
+                    for w, n in said.most_common(8)
+                )
+                + "."
+            )
+        out.append((item, K.name_of(item, names=names), lines))
+    return out
 
 
 _LABEL = re.compile(r"^[\s>*#_`\d.)(\[\]-]*(item|says|asks)[\s*_`]*[:=-]\s*(.*)$", re.I)
@@ -138,7 +198,7 @@ def public(c, rv):
                 "says": x["says"],
                 "asks": x["asks"],
                 "correction": {
-                    "words": fixes[x["item"]]["words"],
+                    "words": plain_text(fixes[x["item"]]["words"]),
                     "written_at": fixes[x["item"]]["written_at"],
                 }
                 if x["item"] in fixes

@@ -198,6 +198,30 @@ class Talk(TalkBase):
         self.assertEqual((st, self.kind(body)), (422, "invalid"), body)
         self.assertEqual(self.prompts(), [])  # Claude never asked
 
+    def test_a_talk_with_both_start_and_words_is_refused(self):
+        """The playthrough, B11: start and words at once were taken as his words."""
+        c, r, start = self.placed()
+        st, _, body = self.req(
+            "POST", self.url(c, r), {"at": start, "start": True, "words": "x"}, key="t1"
+        )
+        self.assertEqual((st, self.kind(body)), (422, "invalid"), body)
+        self.assertEqual(self.prompts(), [])
+
+    def test_the_talk_sees_the_1h_candles_from_the_day_before(self):
+        """The playthrough, B7: the talk saw only today's 15m candles, so a level of the day before was not there."""
+        c, r, start = self.placed()
+        st, _, body = self.talk(c, r, start, "Why this target?", "t1")
+        self.assertEqual(st, 201, body)
+        p = self.prompts()[0]
+        self.assertIn("THE 1H CANDLES FROM THE DAY BEFORE TO NOW", p)
+        part = p.split("THE 1H CANDLES FROM THE DAY BEFORE TO NOW")[1].split(
+            "THE DAY'S"
+        )[0]
+        self.assertIn("the day before 07:00 open", part)
+        self.assertNotRegex(
+            part, r"\b(19|20)\d\d\b|Jan|Feb|Mon|Tue|Wed|Thu|Fri"
+        )  # never a date: the day is blind
+
     def test_the_fold_passes_over_words_of_no_position(self):
         c, r, start = self.placed()
         C._write(

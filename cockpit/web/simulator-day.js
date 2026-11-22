@@ -130,7 +130,7 @@
           : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
-    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p><p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Ask Claude about this position.")}</div>`);
+    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Ask Claude about this position.")}</div>`);
     if (!o && !d && !over()) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     if (over() && !o) list.push(`<p class="k">${esc(T.over)}</p>`);
     for (const p of done.slice().reverse()) {

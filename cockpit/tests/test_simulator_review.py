@@ -139,6 +139,13 @@ class ReviewBase(TT.TalkBase):
             e for e in C.LOG.read(c["id"])["events"] if e["type"] == "review.written"
         ]
 
+    def copy_answer(self, c, r, drawing):
+        """An answer written as the server writes it, of a drawing id of its own (more answers for a second review)."""
+        ev = next(
+            e for e in C.LOG.read(c["id"])["events"] if e["type"] == "drawing.answered"
+        )
+        return {**ev["data"], "drawing": drawing}
+
 
 class Due(ReviewBase):
     def test_a_review_is_due_after_five_answers_and_not_before(self):
@@ -200,16 +207,46 @@ class Written(ReviewBase):
         self.assertEqual(len(self.prompts()), 1)
         self.assertEqual(len(self.written(c)), 1)
         self.assertEqual(self.reviews(c), [body])
-        # what Claude was given: his confirmed lines and his words, never a candle, in R only
+        # what Claude was given: each item summed up with his words, never a candle, in R only
         p = self.prompts()[0]
-        self.assertIn("A 15m fair value gap in London, the 4H going down.", p)
-        self.assertIn("He called it: Order block.", p)
+        self.assertIn("ITEM fvg (Fair value gaps)", p)
+        self.assertIn("By session and 4H: in London with the 4H going down 1.", p)
+        self.assertIn('His words: "Order block" once.', p)
         self.assertIn("ITEM order block (Order block)", p)
+        # the playthrough, B5: a review said items were counted together while the map kept them apart
+        self.assertIn("counted as the knowledge map counts them", " ".join(p.split()))
         self.assertIn("no dash and no semicolon", p)
         self.assertNotIn("CANDLES", p)
         self.assertNotIn(" open ", p)
         for word in ("USD", "$", "fee", "money"):
             self.assertNotIn(word, p)
+
+    def test_the_review_prompt_sums_each_item_up_however_many_answers(self):
+        """The playthrough, B9: the prompt held every confirmed line, and a review took 26 to 80 s as answers grew."""
+        c, r = self.day()
+        self.answer(c, r, 5)
+        self.assertEqual(self.ask(c, "rv1")[0], 201)
+        for i in range(40):
+            C._write(
+                c["id"],
+                f"more-{i}",
+                "drawing.answered",
+                self.copy_answer(c, r, f"x{i}"),
+            )
+        rr = C.course(c["id"])["rounds"][r["id"]]
+        drawn = rr["drawings"] + [
+            {**TK.ray(f"x{i}", 103.05, self.at), "id": f"x{i}"} for i in range(40)
+        ]
+        self.req(
+            "PUT",
+            f"/api/v1/courses/{c['id']}/rounds/{r['id']}/drawings",
+            {"drawings": drawn},
+            key="dr-more",
+        )
+        self.assertEqual(self.ask(c, "rv2")[0], 201)
+        first, second = self.prompts()[-2:]
+        self.assertEqual(len(second.splitlines()), len(first.splitlines()))
+        self.assertIn("41 confirmed: 41 by his yes", second)
 
     def test_a_stopped_review_writes_nothing_and_can_be_asked_again(self):
         c, r = self.day()
@@ -255,6 +292,18 @@ class Corrected(ReviewBase):
         st, _, body = self.fix(c, rv["id"], "f1", item="fvg", words="  " + words + " ")
         self.assertEqual(st, 201, body)
         self.assertEqual(body["items"][0]["correction"]["words"], words)
+        # the playthrough, B8: his dash and semicolon are shown plain
+        st, _, b = self.fix(
+            c,
+            rv["id"],
+            "f9",
+            item="liquidity",
+            words=f"Above {chr(0x2014)} always{chr(0x3B)} sure",
+        )
+        self.assertEqual(st, 201, b)
+        self.assertEqual(b["items"][1]["correction"]["words"], "Above, always. Sure")
+        liq = next(x for x in self.status(c)["items"] if x["key"] == "liquidity")
+        self.assertEqual(liq["his_words"][0]["words"], "Above, always. Sure")
         st, h, _ = self.fix(c, rv["id"], "f1", item="fvg", words="  " + words + " ")
         self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
         st, _, b = self.fix(c, rv["id"], "f2", item="fvg", words="Another.")
@@ -290,13 +339,6 @@ class Corrected(ReviewBase):
         )
         fvg = next(x for x in self.status(c)["items"] if x["key"] == "fvg")
         self.assertEqual([x["words"] for x in fvg["his_words"]], ["Newer.", words])
-
-    def copy_answer(self, c, r, drawing):
-        """An answer written as the server writes it, of a drawing id of its own (more answers for a second review)."""
-        ev = next(
-            e for e in C.LOG.read(c["id"])["events"] if e["type"] == "drawing.answered"
-        )
-        return {**ev["data"], "drawing": drawing}
 
     def test_a_wrong_correction_is_refused(self):
         c, r, rv = self.written_review()
@@ -353,11 +395,40 @@ class Parse(unittest.TestCase):
 
 
 class Expect(TK.KnowledgeBase):
-    def course_dict(self, answers, moment_after=30 * M, moved_n=50):
-        """A course dict (no file) of one round standing in London, with the answers given."""
+    def course_dict(
+        self, answers, prior=3, prior_n=None, moment_after=30 * M, moved_n=50
+    ):
+        """A course dict (no file) of one round standing in London (r1) with the answers given, after `prior` days whose
+        London passed with a fair value gap marked in it, answered as event prior_n(k) (written before r1 reached
+        London by default)."""
         cfg = C.first_course("x")["config"]
         cfg["windows"]["checkpoints"] = ["london", "after_london"]
         c = {"config": cfg, "rounds": {}}
+
+        def answer(at, n):
+            return {
+                "answer": "yes",
+                "item": "fvg",
+                "parts": None,
+                "at": at,
+                "n": n,
+                "session": "london",
+                "htf": "down",
+                "tf": "15m",
+            }
+
+        for k in range(prior):
+            (_, s, _), (_, al, _) = K.windows(c, f"2024-01-{29 + k}")
+            c["rounds"][f"r{100 + k}"] = {
+                "coin": "BTC",
+                "date": f"2024-01-{29 + k}",
+                "moment": al + M,
+                "moved": [[10 + 10 * k, s + M], [12 + 10 * k, al + M]],
+                "drawings": [{"id": "d", "tool": "rect", "points": []}],
+                "answers": {
+                    "d": answer(s + 5 * M, (prior_n or (lambda k: 11 + 10 * k))(k))
+                },
+            }
         date = "2024-02-01"
         (_, s, _), _ = K.windows(c, date)
         r = {
@@ -369,65 +440,38 @@ class Expect(TK.KnowledgeBase):
             "answers": {},
         }
         for k, (at, n) in enumerate(answers):
-            r["answers"][f"d{k}"] = {
-                "answer": "yes",
-                "item": "fvg",
-                "parts": None,
-                "at": s + at,
-                "n": n,
-                "session": "london",
-                "htf": "down",
-                "tf": "15m",
-            }
+            r["answers"][f"d{k}"] = answer(s + at, n)
+            r["drawings"].append({"id": f"d{k}", "tool": "rect", "points": []})
         c["rounds"]["r1"] = r
         return c
 
-    def test_expect_uses_only_drawings_saved_before_the_session_start(self):
-        # a drawing saved before London's start, answered before the day reached it: known
-        before = K.expect(self.course_dict([(-10 * M, 3)]), "r1")
+    def test_expect_needs_three_past_sessions_like_it(self):
         self.assertEqual(
-            before,
-            [{"item": "fvg", "name": "Fair value gaps", "session": "london", "p": 0.5}],
+            K.expect(self.course_dict([]), "r1"),
+            [{"item": "fvg", "name": "Fair value gaps", "session": "london", "p": 0.8}],
         )
-        # saved after London's start (a drawing he then took off the chart): never known for London
-        self.assertEqual(K.expect(self.course_dict([(5 * M, 3)]), "r1"), [])
-        # saved before, answered only after the day reached London: never known for London either
-        self.assertEqual(K.expect(self.course_dict([(-10 * M, 60)]), "r1"), [])
+        self.assertEqual(K.expect(self.course_dict([], prior=2), "r1"), [])
+
+    def test_expect_uses_only_answers_written_before_the_day_reached_the_session(self):
+        late = self.course_dict([], prior_n=lambda k: 60 + k)
+        self.assertEqual(K.expect(late, "r1"), [])
 
     def test_no_history_expects_nothing(self):
-        self.assertEqual(K.expect(self.course_dict([]), "r1"), [])
+        self.assertEqual(K.expect(self.course_dict([], prior=0), "r1"), [])
 
-    def test_the_round_expects_the_next_session_once_he_drew_in_this_one(self):
+    def test_a_first_day_expects_nothing_even_once_he_drew(self):
+        """The playthrough, B10: with no history the guess was 0.5 and 0.5 counted as yes."""
         c = self.course()
         r = self.deal_one(c)
         w = self.win(c, r)
-        self.assertEqual(self.round(c, r)["expect"], [])  # nothing known yet
+        self.assertEqual(self.round(c, r)["expect"], [])
         at = w["london"][0] + 10 * M
         self.to(c, r, at, "m1")
         self.draw(c, r, [TK.ray("g", 103.05, at)], "dr1")
         self.assertEqual(self.answer(c, r, "a1", drawing="g", answer="yes")[0], 201)
-        got = self.round(c, r)["expect"]
-        self.assertEqual(
-            got,
-            [
-                {
-                    "item": "fvg",
-                    "name": "Fair value gaps",
-                    "session": "after_london",
-                    "p": 0.5,
-                }
-            ],
-        )
-        # in after London with nothing drawn there: that session. A drawing there, answered and then taken off the chart,
-        # never changes what it expects
+        self.assertEqual(self.round(c, r)["expect"], [])
         self.to(c, r, w["after_london"][0] + 10 * M, "m2")
-        first = self.round(c, r)["expect"]
-        self.assertEqual([x["session"] for x in first], ["after_london"])
-        late = w["after_london"][0] + 5 * M
-        self.draw(c, r, [TK.ray("g", 103.05, at), TK.ray("l", 104.0, late)], "dr2")
-        self.assertEqual(self.answer(c, r, "a2", drawing="l", answer="yes")[0], 201)
-        self.draw(c, r, [TK.ray("g", 103.05, at)], "dr3")
-        self.assertEqual(self.round(c, r)["expect"], first)
+        self.assertEqual(self.round(c, r)["expect"], [])
 
 
 class Prompt(unittest.TestCase):

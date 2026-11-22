@@ -22,7 +22,18 @@ class Teach(TP.DayBase):
         self.assertEqual(st, 201, body)
         self.assertEqual(
             sorted(body["positions"][0]),
-            ["at", "entry", "lesson", "result", "side", "stop", "target", "target_r"],
+            [
+                "at",
+                "entry",
+                "fill",
+                "filled_r",
+                "lesson",
+                "result",
+                "side",
+                "stop",
+                "target",
+                "target_r",
+            ],
         )
         self.assertEqual(self.move(c, r, r["moment"] + 5 * M, "m")[0], 200)
 

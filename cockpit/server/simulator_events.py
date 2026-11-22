@@ -40,6 +40,7 @@ VERSIONS = {
     "round.dealt": 1,  # a day dealt to a course
     "round.moved": 1,  # a round's moment moved forward
     "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target
+    "round.filled": 1,  # where a position filled (the open of its first minute), written once that minute has closed
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day

@@ -360,6 +360,43 @@ class Playing(DayBase):
             self.place(course, r, "p2", side="short", stop=104, target=101)[0], 201
         )  # closed: the next one may come
 
+    def test_the_fill_and_its_r_are_shown_once_the_fill_minute_has_closed(self):
+        """The playthrough, B3: a position showed its entry and 3.43 R, and was paid 2.45 R from a fill it never showed."""
+        course = self.course()
+        r = self.begin(course)
+        start = r["moment"]
+        self.B.minutes = path(
+            lambda t: 1.0, opens={start: 1.002}
+        )  # the next minute opens higher
+        self.open_long(course, r)  # entry 100, stop 99, target 102: 2 R from the entry
+        got = self.req("GET", f"/api/v1/courses/{course['id']}/rounds/{r['id']}")[2]
+        p = got["positions"][0]
+        self.assertEqual(
+            (p["entry"], p["target_r"], p["fill"], p["filled_r"]),
+            (100.0, 2.0, None, None),
+        )
+        r = self.walk(course, r, start + M, "a")
+        p = self.req("GET", f"/api/v1/courses/{course['id']}/rounds/{r['id']}")[2][
+            "positions"
+        ][0]
+        self.assertAlmostEqual(p["fill"], 100.2, places=6)
+        self.assertEqual(p["filled_r"], 1.5)  # (102 - 100.2) / (100.2 - 99)
+        r = self.walk(course, r, start + 2 * M, "b")
+        fills = [
+            e for e in C.LOG.read(course["id"])["events"] if e["type"] == "round.filled"
+        ]
+        self.assertEqual(len(fills), 1)
+        # the fold never keeps a fill the day has not reached
+        C._write(
+            course["id"],
+            "odd-fill",
+            "round.filled",
+            {"round": r["id"], "at": start, "fill": 2.0, "filled_at": start},
+        )
+        self.assertEqual(
+            C.course(course["id"])["rounds"][r["id"]]["positions"][0]["fill"], 1.002
+        )
+
     def test_a_minute_that_touches_both_counts_the_stop(self):
         course = self.course()
         r = self.begin(course)

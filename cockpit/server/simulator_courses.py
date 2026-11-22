@@ -37,6 +37,7 @@ import logging
 import os
 import re
 import threading
+import time
 import unicodedata
 
 import shared
@@ -355,6 +356,21 @@ def _fold_one(cid, c, e):
             {k: d[k] for k in ("at", "side", "entry", "stop", "target", "base", "tick")}
             | {"placed": e["berlin"]}
         )
+    elif t == "round.filled":
+        r = c["rounds"].get(d.get("round"))
+        pos = S.position_at(r or {}, d.get("at"))
+        fill, filled_at = d.get("fill"), d.get("filled_at")
+        if (
+            not pos
+            or "fill" in pos
+            or not S._num(fill)
+            or fill <= 0
+            or not _is_int(filled_at)
+            or filled_at < pos["at"]
+            or not (filled_at + S.M <= r["moment"] or r["moment"] >= r["end"])
+        ):
+            return c  # a fill the day has not reached, a second one, or of no position: passed over
+        pos["fill"] = fill
     elif t == "round.drawn":
         r = c["rounds"].get(d.get("round"))
         if c["status"] != "locked" or not r:
@@ -389,7 +405,19 @@ def _fold_one(cid, c, e):
             c["status"] != "locked"
             or not r
             or not isinstance(d.get("drawing"), str)
-            or d["drawing"] in (r.get("answers") or {})
+            or (
+                d["drawing"] in (r.get("answers") or {})
+                and not K.moved(
+                    r["answers"][d["drawing"]].get("points"), d.get("points") or []
+                )
+            )  # a drawing is answered again only once moved from where it was read
+            or not (
+                d.get("points") is None
+                or (
+                    isinstance(d["points"], list)
+                    and all(S._num(x) for x in d["points"])
+                )
+            )
             or d.get("answer") not in ("yes", "other")
             or not isinstance(d.get("item"), str)
             or not d["item"]
@@ -414,6 +442,7 @@ def _fold_one(cid, c, e):
                 "at",
                 "said",
                 "tool",
+                "points",
             )
         } | {"n": e["n"]}
     elif t == "review.written":
@@ -825,8 +854,14 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             )
         try:
             choices, seed = S.candidates(c, key, _seen_everywhere())
-            # a day that holds what the system does not know yet, of a seeded sample (simulator_knowledge.pick)
-            got = K.pick(c, choices, seed, K.open_gaps(c)) if choices else None
+            # a day that holds what the system does not know yet, of a seeded sample (simulator_knowledge.pick), the
+            # gaps and the days read in DEAL_SECONDS together
+            until = time.monotonic() + K.DEAL_SECONDS
+            got = (
+                K.pick(c, choices, seed, K.open_gaps(c, deadline=until), until)
+                if choices
+                else None
+            )
         except S.NotReady as err:
             raise Problem(
                 503,
@@ -945,6 +980,22 @@ def _settle(cid, rid):
         )
         if res["exit"] in ("stop", "target", "no trade"):
             break
+    if "fill" not in pos:
+        # a position fills at the open of its first minute (play_strict): said once that minute has closed, never sooner
+        first = next((x for x in rows if pos["at"] <= x[0] < pos["at"] + B.M), None)
+        if first is not None and (first[0] + B.M <= r["moment"] or over):
+            _write(
+                cid,
+                f"{SERVER_KEY}fill|{rid}|{pos['at']}",
+                "round.filled",
+                {
+                    "round": rid,
+                    "at": pos["at"],
+                    "fill": first[1],
+                    "filled_at": first[0],
+                },
+            )
+            c = course(cid)
     if res is None:
         return c
     if res["exit"] in ("stop", "target"):
@@ -1012,6 +1063,20 @@ def _drawn(c, rid, headers, read_body):
         c = course(cid)
         if c["status"] != "locked":
             raise _not_playing("keeps drawings")
+        r = c["rounds"][rid]
+        first = S.day_bounds(r["date"])[0]
+        late = [
+            {
+                "pointer": f"/drawings/{i}/at",
+                "detail": "a moment of the day, from 07:00 to where the day is now",
+            }
+            for i, d in enumerate(kept)
+            if "at" in d and not first <= d["at"] <= r["moment"]
+        ]
+        if late:  # a drawing is never saved at a moment the day has not reached, nor before it began
+            raise Problem(
+                422, "invalid", "A value is not allowed", late[0]["detail"], late[:20]
+            )
         same = LOG.same_request(cid, key, "round.drawn", data)
         if same is False:
             raise _key_reused()
@@ -1056,6 +1121,14 @@ def _talk(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     at, words = body.get("at"), body.get("words")
+    if body.get("start") is True and words is not None:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "A talk is opened by Claude or answered with your words, never both at once.",
+            [{"pointer": "/start", "detail": "start or words, never both"}],
+        )
     start = (
         body.get("start") is True and words is None
     )  # Claude opens the talk: nothing of his is written
@@ -1364,7 +1437,7 @@ def _answered(c, rid, headers, read_body):
                 "No such drawing",
                 "The day holds no drawing with this id.",
             )
-        if drawing in (r.get("answers") or {}):
+        if drawing in K.live_answers(r):
             raise Problem(
                 409,
                 "drawing-answered",
