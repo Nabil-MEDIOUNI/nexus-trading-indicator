@@ -161,11 +161,12 @@
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
     if (path.graduated) return { h: "It is a system now", t: "Its Backtest, Forward and Live pages carry on from here.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
-    if (open) return { h: "Your day is open", t: "Pick up where you stopped.", label: "Continue your day", href: `${home()}/days/${open.id}` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
     if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
     if (path.done[0] && !path.done[1]) return { h: "Write your setups", t: "Your reasons stopped growing. Group your trades into setups in your words.", label: "Write your setups", href: `${home()}/levels/2` };
     if (path.can_graduate) return { h: "Ready to graduate", t: "Every setup is measured and the account passed. It becomes a system, with its own Backtest.", label: "Graduate", act: "graduate" };
+    // the level's new task comes before the open day: the system takes him forward
+    if (open) return { h: "Your day is open", t: "Pick up where you stopped.", label: "Continue your day", href: `${home()}/days/${open.id}` };
     return { h: days.length ? "Your next day" : "Your first day", t: "A random past day you have never seen.", label: "Trade a new day", act: "deal" };
   }
   function side() {
