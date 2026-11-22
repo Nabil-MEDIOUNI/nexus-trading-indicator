@@ -43,6 +43,7 @@ VERSIONS = {
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
+    "drawing.answered": 1,  # his answer to how a drawing was read: yes, or something else in his words
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

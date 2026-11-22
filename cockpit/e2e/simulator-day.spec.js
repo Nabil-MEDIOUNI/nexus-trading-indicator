@@ -190,3 +190,36 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
   expect(await page.evaluate(() => window.__written.filter((u) => /round:|20\d\d-/.test(u)))).toEqual([]);
   expect(await page.evaluate(() => [ChartView.view.coin, ChartView.view.tf])).toEqual(["ETH", "1h"]);
 });
+
+test("what the system read of a drawing asks for his word: Yes teaches it, Something else keeps his words", async ({ page, app }) => {
+  test.setTimeout(400000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid: gid, rid } = await newCourse(page);
+  // the test's server has no history behind the facts: the round's answer is given two reads, as the server sends them
+  const reads = [{ drawing: "d-fvg", item: "fair_value_gaps", name: "Fair value gaps", tf: "15m", session: "London", htf: "down", words: "A 15m fair value gap in London, the 4H going down." }, { drawing: "d-own", item: "own_level", name: "A level of your own", tf: "15m", session: "London", htf: "down", words: "A level of your own on the 15m in London, the 4H going down." }];
+  const sent = [];
+  const left = () => reads.filter((x) => !sent.some((y) => y.drawing === x.drawing));
+  // the round's answer and the drawings' save both carry the reads left, as the server's do
+  await page.route(new RegExp(`/api/v1/courses/${gid}/rounds/${rid}(/drawings)?$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, proposals: left() } }); });
+  await page.route(new RegExp(`/api/v1/courses/${gid}/rounds/${rid}/answers$`), async (route) => {
+    const b = route.request().postDataJSON(); sent.push(b);
+    const r = await page.request.get(`/api/v1/courses/${gid}/rounds/${rid}`); const j = await r.json();
+    route.fulfill({ status: 201, json: { ...j, proposals: left() } });
+  });
+  await openDay(page, gid, rid);
+  await expect(page.locator(".sd-reads li")).toHaveCount(2);
+  await expect(page.locator(".sd-reads li").first()).toContainText("A 15m fair value gap in London, the 4H going down. Is that what you marked?");
+  await expectNoViolations(page, "the system's reads");
+  expect(await controlAudit(page, "#sdRead")).toEqual([]);
+  await page.locator('[data-read-yes="d-fvg"]').click();
+  await expect(page.locator(".sd-reads li")).toHaveCount(1);
+  await page.locator('[data-read-other="d-own"]').click();
+  await expect(page.locator('[data-read-other="d-own"]')).toHaveAttribute("aria-expanded", "true");
+  await page.locator("#sdRead-d-own").fill("The Asia low");
+  await page.locator('[data-read-form="d-own"] button[type="submit"]').click();
+  await expect(page.locator("#sdRead")).toBeHidden();
+  expect(sent).toEqual([{ drawing: "d-fvg", answer: "yes" }, { drawing: "d-own", answer: "other", words: "The Asia low" }]);
+});
+

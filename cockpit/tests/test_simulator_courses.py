@@ -16,8 +16,14 @@ import test_server as base
 
 import simulator_courses as C
 import simulator_events as E
+import simulator_facts as F
+import simulator_knowledge as K
 
 PROBLEM = "application/problem+json"
+
+
+def _no_facts(coin, at, price=None):
+    raise F.FactsFailed("no history in a test")
 
 
 class CoursesBase(base.ServerCase):
@@ -30,6 +36,15 @@ class CoursesBase(base.ServerCase):
         )  # each test starts with no course (the base clears files only)
         E._STATE.clear()
         C._FOLD.clear()
+        # the chart's facts are never read from the machine's history in a test: a test that needs them gives its own
+        self._facts_saved = F.facts_at
+        F.facts_at = _no_facts
+        K.clear()
+
+    def tearDown(self):
+        F.facts_at = self._facts_saved
+        K.clear()
+        super().tearDown()
 
     def req(self, method, path, body=None, key=None, match=None, raw=None):
         h = {"Content-Type": "application/json"}

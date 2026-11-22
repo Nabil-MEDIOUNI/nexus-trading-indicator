@@ -14,7 +14,9 @@ async function controlAudit(page, root, { skip = null } = {}) {
     const info = await h.evaluate((el, skipSel) => {
       if (skipSel && el.closest(skipSel)) return null;
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      if (r.width < 1 || r.height < 1 || s.visibility === "hidden" || el.closest("[hidden]")) return null;
+      // inside a closed fold (details): not shown and not reachable, though Chrome still gives it a box
+      const folded = !!el.closest("details:not([open])") && !el.closest("summary");
+      if (r.width < 1 || r.height < 1 || s.visibility === "hidden" || el.closest("[hidden]") || folded) return null;
       const name = `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""} "${(el.getAttribute("aria-label") || el.innerText || el.value || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`;
       const box = el.tagName === "LABEL" ? el.querySelector("input") : null; // a chip or a switch is as disabled as its checkbox
       return { name, w: r.width, h: r.height, disabled: el.disabled || el.getAttribute("aria-disabled") === "true" || !!(box && box.disabled), cursor: s.cursor };

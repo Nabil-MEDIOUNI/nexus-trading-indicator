@@ -59,11 +59,21 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   // up by the breadcrumb: the path, its level, the open day
   await page.locator(".crumbs a", { hasText: "Simulator" }).click();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
-  await expect(page.locator(".sim-kicker").first()).toHaveText("Level 1 of 5");
+  await expect(page.locator(".sim-card .sim-kicker")).toHaveText("Level 1 of 5");
   await expect(page.locator("#simLevelH")).toHaveText("How you read");
   await expect(page.locator(".sim-locked")).toHaveCount(4);
-  expect(await page.locator(".sim-nodes .sim-node").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["now"]);
-  await page.locator(".sim-node[data-state='now'] a").click();
+  // the level's skills, each a ring, the checkpoint last: nothing known yet
+  await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Volume", "Checkpoint"]);
+  expect(await page.locator(".sim-skills .sim-skill").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["new", "new", "new", "new", "new", "new", "new", "locked"]);
+  await page.locator(".sim-skill-in", { hasText: "Fair value gaps" }).click(); // a skill's card: what is known, the way to practise
+  await expect(page.locator("#simPop")).toBeVisible();
+  await expect(page.locator("#simPop h3")).toHaveText("Fair value gaps");
+  await expect(page.locator("#simPop")).toContainText("Not shown yet.");
+  await expect(page.locator("#simPractice")).toHaveText("Continue your day");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#simPop")).toBeHidden();
+  await expect(page.locator("#simStart")).toHaveText("Continue your day");
+  await page.locator("#simStart").click();
   await expect(page).toHaveURL(/\/simulator\/days\/r\d+/);
   // the rail's icon from a day: the path, every time
   await page.locator("#railSimulator").click();
@@ -79,9 +89,10 @@ test("a day that ended shows on the path, the next one starts from it, and Setti
   const { cid, rid, round } = await newCourse(page, "Days");
   expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.end }, { "Idempotency-Key": "to-end" })).status).toBe(200);
   await page.goto(`/simulator?asof=${ASOF}`);
-  expect(await page.locator(".sim-nodes .sim-node").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["done", "now"]);
-  await expect(page.locator(".sim-node[data-state='done']")).toContainText("Read, no position");
-  await expect(page.locator("#simSum")).toContainText("1 day played");
+  await expect(page.locator("#simStart")).toHaveText("Start a day");
+  await expect(page.locator(".sim-days summary")).toContainText("1 played");
+  await page.locator(".sim-days summary").click();
+  await expect(page.locator(".sim-days li")).toHaveText([/^Day 1\s*Read$/]);
   await page.locator("#simStart").click(); // the only readable day is taken: said in words, the path stays
   await expect(page.locator("#toast")).toBeVisible();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
@@ -129,7 +140,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
       if (k < 4) await page.locator("#simNewGo").click();
     }
     await newCourse(page, "Wwwwwwwwwwwwwwwwwwwwwwwwwwww"); // 28 wide letters, the longest name
-    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-node"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
+    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-skill"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(ready).first()).toBeVisible();
       await expectNoViolations(page, url);
