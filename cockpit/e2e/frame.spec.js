@@ -1,4 +1,4 @@
-// The frame of the platform since the Simulator is home (docs/simulator-plan.md step 6): the rail holds the Simulator, the
+// The frame of the platform since the Simulator is home (docs/simulator.md): the rail holds the Simulator, the
 // Chart, Settings and Help. A graduated system's pages answer under /systems/<id>/ and only there show the system's own
 // controls (its rail group, Pause, the account). Their old addresses lead to the Simulator. The footer says how current the
 // Kraken history is.
@@ -73,8 +73,8 @@ test.describe("the frame", () => {
     await expect(page.locator("#pauseBtn")).toBeVisible();
   });
 
-  test("a system address that is no graduated game leads to the Simulator and says why", async ({ page }) => {
-    await page.goto(`/systems/g_nosuchsys0/live?asof=${ASOF}`);
+  test("a system address that is no graduated course leads to the Simulator and says why", async ({ page }) => {
+    await page.goto(`/systems/c_nosuchsys0/live?asof=${ASOF}`);
     await expect(page).toHaveURL(/\/simulator$/);
     await expect(page.locator("#toast")).toContainText("no system at this address");
     await expect(page.locator("#pauseBtn")).toBeHidden();
@@ -101,7 +101,7 @@ test.describe("the frame", () => {
   });
 
   test("a system address with no id or a malformed one leads to the Simulator", async ({ page }) => {
-    for (const p of ["/systems", "/systems/", "/systems/ABC/live", "/systems/g_x/live"]) {
+    for (const p of ["/systems", "/systems/", "/systems/ABC/live", "/systems/c_x/live"]) {
       await page.goto(`${p}?asof=${ASOF}`);
       await expect(page, p).toHaveURL(new RegExp(`/simulator\\?asof=${ASOF}$`));
     }
@@ -122,7 +122,7 @@ test.describe("the frame", () => {
 
 test.describe("the frame with no system", () => {
   test.use({ system: false });
-  test("a link to a system's page leads to the Simulator while no game has graduated", async ({ page }) => {
+  test("a link to a system's page leads to the Simulator while no course has graduated", async ({ page }) => {
     await page.goto(`/chart?asof=${ASOF}`);
     await page.evaluate(() => { const a = document.createElement("a"); a.href = "/backtest"; a.id = "sysLink"; a.textContent = "Backtest"; document.body.append(a); });
     await page.locator("#sysLink").click();

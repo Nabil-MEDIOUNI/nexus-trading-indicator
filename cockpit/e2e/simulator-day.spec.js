@@ -1,4 +1,4 @@
-// A day of a game (docs/simulator-teach-plan.md, web/simulator-day.js) on the Chart page's own chart (ChartView.openDay): a
+// A day of a course (docs/simulator-teach-plan.md, web/simulator-day.js) on the Chart page's own chart (ChartView.openDay): a
 // real ALGO day, blind. The replay's Back is free and never moves the day, Forward and Play past the day's moment move it on
 // the server, Now and the sessions go where they say. A long drawn on the chart is placed in one click and Claude's stand-in
 // opens its talk. The day's talk opens once something is drawn. Nothing on screen names the coin or the date. Leaving gives
@@ -7,7 +7,7 @@
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { oneDay, newGame, openDay, day } = require("./simulator-helpers");
+const { oneDay, newCourse, openDay, day } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -29,13 +29,13 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { gid, rid, round } = await newGame(page);
-  await openDay(page, gid, rid);
+  const { cid, rid, round } = await newCourse(page);
+  await openDay(page, cid, rid);
   await expect(page.locator("#rpTime")).toHaveText(/^\w{3} 07:00$/);
   expect(await shown(page)).toBe(round.moment);
   // Forward at the edge: the day moves a candle on the server
   await page.locator("#rpStep").click();
-  await expect.poll(() => day(page, gid, rid).then((d) => d.moment)).toBe(round.moment + Q);
+  await expect.poll(() => day(page, cid, rid).then((d) => d.moment)).toBe(round.moment + Q);
   await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
   await page.keyboard.press("Shift+ArrowRight");
   await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
@@ -44,11 +44,11 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await page.locator("#rpBack").click();
   await expect(page.locator("#rpTime")).toHaveText(/07:00$/);
   await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
-  expect((await day(page, gid, rid)).moment).toBe(round.moment + 2 * Q);
+  expect((await day(page, cid, rid)).moment).toBe(round.moment + 2 * Q);
   // Forward inside what was seen: free
   await page.locator("#rpStep").click();
   await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
-  expect((await day(page, gid, rid)).moment).toBe(round.moment + 2 * Q);
+  expect((await day(page, cid, rid)).moment).toBe(round.moment + 2 * Q);
   // back to the latest candle: shown only while he looks back
   await expect(page.locator("#rpExit")).toBeVisible();
   await page.locator("#rpExit").click();
@@ -57,7 +57,7 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
   // the sessions: London moves the day there
   await page.locator("#rpMoments").click();
-  await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^After London\s*11:00$/, /^NY AM\s*15:30$/, /^NY midday\s*17:00$/, /^NY PM\s*19:30$/, /^The day's end\s*23:59$/]); // a game made without his sessions: all five
+  await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^After London\s*11:00$/, /^NY AM\s*15:30$/, /^NY midday\s*17:00$/, /^NY PM\s*19:30$/, /^The day's end\s*23:59$/]); // a course made without his sessions: all five
   await page.locator("#rpMomentsMenu .menu-item", { hasText: /^London/ }).click();
   await expect(page.locator("#rpTime")).toHaveText(/08:00$/);
   await expect(page.locator("#sdWhen")).toHaveText(/08:00, London/);
@@ -77,7 +77,7 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await page.locator("#rpPlay").click();
   await expect.poll(async () => (await shown(page)) === (await edge(page))).toBe(true);
   expect((await shown(page)) - before).toBeGreaterThanOrEqual(8 * Q);
-  expect((await day(page, gid, rid)).moment).toBe(await edge(page));
+  expect((await day(page, cid, rid)).moment).toBe(await edge(page));
   expect(errors).toEqual([]);
 });
 
@@ -88,8 +88,8 @@ test("a long drawn at the price now is placed in one click, Claude opens its tal
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { gid, rid } = await newGame(page);
-  await openDay(page, gid, rid);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
   await expect(page.locator("#sdDay")).toBeHidden(); // the talk starts once he has drawn something
   await expect(page.locator("#sdPos .review-nopos")).toContainText("Draw a long or a short on the chart where you enter.");
   await drawLong(page);
@@ -101,13 +101,13 @@ test("a long drawn at the price now is placed in one click, Claude opens its tal
   await page.locator("#sdPlace").click();
   await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Long from /);
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]); // Claude spoke first
-  await expect.poll(() => day(page, gid, rid).then((d) => d.drawings.filter((x) => x.tool === "long" && x.locked).length)).toBe(1); // placed: locked on the chart
+  await expect.poll(() => day(page, cid, rid).then((d) => d.drawings.filter((x) => x.tool === "long" && x.locked).length)).toBe(1); // placed: locked on the chart
   await page.locator(".sd-pos.is-open textarea").fill("Why is my stop there?");
   await page.locator(".sd-pos.is-open button[type='submit']").click();
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
-  expect((await day(page, gid, rid)).positions.length).toBe(1);
+  expect((await day(page, cid, rid)).positions.length).toBe(1);
   await page.reload();
-  await openDay(page, gid, rid);
+  await openDay(page, cid, rid);
   await expect(page.locator(".sd-pos.is-open")).toHaveCount(1);
   await expect(page.locator(".sd-pos.is-draft")).toHaveCount(0);
   await expect(page.locator("#sdPlace")).toHaveCount(0);
@@ -119,8 +119,8 @@ test("looking back, a drawn long waits for Now, the day's talk opens with Claude
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { gid, rid } = await newGame(page);
-  await openDay(page, gid, rid);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
   await page.locator("#rpStep").click();
   await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
   await page.locator("#rpBack").click();
@@ -138,7 +138,7 @@ test("looking back, a drawn long waits for Now, the day's talk opens with Claude
   await page.locator("#rpStep").click();
   await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
   await expect(page.locator("#sdTalk-day")).toHaveValue("half typed");
-  expect((await day(page, gid, rid)).positions).toEqual([]);
+  expect((await day(page, cid, rid)).positions).toEqual([]);
 });
 
 test("a day names no coin and no date anywhere, and leaving it gives the Chart page its own chart back", async ({ page, app }) => {
@@ -147,8 +147,8 @@ test("a day names no coin and no date anywhere, and leaving it gives the Chart p
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
   await page.evaluate(() => localStorage.setItem("nexusChartView", JSON.stringify({ coin: "BTC", tf: "1h" }))); // the Chart page's own view
-  const { gid, rid } = await newGame(page);
-  await openDay(page, gid, rid);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
   expect(await page.locator("body").innerText()).not.toMatch(/ALGO|2024|Jan|round:|Kraken/);
   await expect(page.locator(".lg-sym b")).toHaveText("15m"); // the day's own chart: the timeframe alone
   // while a timeframe loads, its status says nothing of the market either
@@ -175,11 +175,11 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { gid, rid } = await newGame(page);
+  const { cid, rid } = await newCourse(page);
   await page.goto(`/chart/ETH/1h?asof=${ASOF}`);
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.view.coin === "ETH");
   const chartUrl = page.url();
-  await page.evaluate(([g, r]) => { history.pushState({ nx: 1 }, "", `/simulator/days/${r}`); readHash(); }, [gid, rid]);
+  await page.evaluate(([c, r]) => { history.pushState({ nx: 1 }, "", `/simulator/days/${r}`); readHash(); }, [cid, rid]);
   await page.waitForFunction(() => ChartView.day && ChartView.chart.replay.state().on && ChartView.chart.state.bars.length > 0, null, { timeout: 30000 });
   const urls = [];
   page.on("framenavigated", (f) => { if (f === page.mainFrame()) urls.push(f.url()); });

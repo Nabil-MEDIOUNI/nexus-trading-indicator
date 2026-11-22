@@ -18,9 +18,9 @@
     { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Simulator", "short_name": "Simulator", "description": "Your games and your systems", "url": "/simulator", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
+    { "name": "Simulator", "short_name": "Simulator", "description": "Your path and your systems", "url": "/simulator", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
     { "name": "Chart", "short_name": "Chart", "description": "The chart with the Nexus indicator", "url": "/chart", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
     { "name": "Help", "short_name": "Help", "description": "How the Simulator and the platform work", "url": "/help", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] },
-    { "name": "Settings", "short_name": "Settings", "description": "Your settings and your games", "url": "/settings", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+    { "name": "Settings", "short_name": "Settings", "description": "Your settings and your path", "url": "/settings", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
   ]
 }

@@ -280,7 +280,7 @@ test.describe("the desk", () => {
     }));
     boxes.sort((a, b) => a.l - b.l);
     // 2026-11-08, the trader: a bottom bar with the main areas and More, the other areas in the sheet More opens. 2026-11-21
-    // (docs/simulator-plan.md step 6): on a system's page the Simulator, then the system's Live, Reviews and Backtest
+    // (docs/simulator.md): on a system's page the Simulator, then the system's Live, Reviews and Backtest
     expect(boxes.map((b) => b.w)).toEqual(["Simulator", "Live", "Reviews", "Backtest", "More"]);
     const hits = boxes.slice(1).map((b, i) => (b.l < boxes[i].r + 2 ? `${boxes[i].w} runs into ${b.w}` : null)).filter(Boolean);
     expect(hits).toEqual([]);

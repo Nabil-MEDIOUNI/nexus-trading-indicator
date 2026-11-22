@@ -59,7 +59,7 @@
     scrollFade(nav); // below 1024px the contents are one row of links that scrolls sideways
     const list = $("helpList"); if (!list) return;
     if (!fams) { list.removeAttribute("role"); list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; } // a list only with its items (axe: aria-required-children)
-    // no setup at all (a fresh desk, no game graduated yet): no heading, no search and no line about nothing. On a phone the
+    // no setup at all (a fresh desk, no course graduated yet): no heading, no search and no line about nothing. On a phone the
     // line stood in the row of parts as a narrow column 100px high (seen on the desk, 2026-11-22)
     const findBox = nav.querySelector(".help-find"); if (findBox) findBox.hidden = !fams.length;
     $("helpSetupsH").hidden = list.hidden = !fams.length;

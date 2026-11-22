@@ -21,7 +21,7 @@ rule of his:
 - the higher timeframe's direction then (up, down, ranging), read by the Cockpit's own structure,
 - how it ended when he traded it (target, stop, no trade).
 
-An observation is one use of an item on a day: a drawing the game detects (its tool, its timeframe, where it sits) with
+An observation is one use of an item on a day: a drawing the Simulator detects (its tool, its timeframe, where it sits) with
 his words about it in a talk. Claude reads which item it is and he confirms it. Nothing goes on the map without his word.
 
 ## Confidence, per item
@@ -35,11 +35,11 @@ Two measures, both shown to him:
    (Wilson) of its agreement over the last guesses, so a few lucky guesses never count as known.
 
 An item is known when every facet is covered and its agreement's lower bound is at the bar (80 percent by default, a
-setting of the game, shown on the path).
+setting of the course, shown on the path).
 
 ## Days that fill the gaps
 
-The next day is no longer random. Among his unseen readable days, the game picks one whose facts hold the most open gaps
+The next day is no longer random. Among his unseen readable days, the Simulator picks one whose facts hold the most open gaps
 (a London sweep with the 4H down, if that is missing). He can still pick any day himself.
 
 ## The levels, each opened by confidence
@@ -63,7 +63,7 @@ No count of days moves a level. A level can take ten days or sixty: the map says
 
 ## The day
 
-The Reviews trade page: the game's days in the list, the day's positions and talks in the panel, the Chart page's chart and
+The Reviews trade page: the course's days in the list, the day's positions and talks in the panel, the Chart page's chart and
 replay. The replay is free in both directions. No timeline of sessions, no close icon, no stop at a session.
 
 ## Build order

@@ -1,4 +1,4 @@
-"""The blind chart's candles (docs/simulator-level1-plan.md step 2).
+"""The blind chart's candles (docs/simulator.md).
 
 A round's chart gets nothing after its moment: a candle is sent closed only when it closed at or before the moment, and the
 candle the moment is inside is built from the 1 minute candles that closed before it (the project's no lookahead rule, kept

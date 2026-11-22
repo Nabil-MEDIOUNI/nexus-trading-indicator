@@ -9,7 +9,6 @@
 .set-nav a:hover { background: var(--hover); color: var(--ink); }
 .set-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .set-nav a[aria-current="page"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } /* the part on screen answers the hand too */
-#setGames .review-link { display: inline-flex; align-items: center; min-height: 24px; font-size: inherit; } /* a game's name: a 24px target in its cell */
 .set-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rs-nav a { overflow-wrap: anywhere; } /* a long file path wraps in the 260px nav instead of being cut */
 .set-body { min-width: 0; max-width: 72ch; }

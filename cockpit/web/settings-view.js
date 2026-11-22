@@ -160,7 +160,7 @@
     if (!box.isConnected) return;
     box.removeAttribute("aria-busy");
     if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your path could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
-    const cur = (r.data.games || []).find((x) => x.status === "locked");
+    const cur = (r.data.courses || []).find((x) => x.status === "locked");
     if (!cur) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "The Simulator asks four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
     const g = await SimulatorApi.get(cur.id);
     if (!box.isConnected) return;

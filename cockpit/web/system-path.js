@@ -1,9 +1,9 @@
-// The address of a system's pages (docs/simulator-plan.md step 6). A system is a game that graduated. Its pages (Live, Reviews,
+// The address of a system's pages (docs/simulator.md). A system is a course that graduated. Its pages (Live, Reviews,
 // Backtest, Forward, Accounts, Statistics, Improve and their trade pages) live at /systems/<id>/live and the others. Their
 // own code still writes and reads /live, /backtest/trade/<id> and so on: this file reads the prefix off for them and puts it
 // back on every address they write while a system is on screen. Loaded before every other script of the page.
 (function (root) {
-  const PREFIX = /^\/systems\/(g_[a-z0-9]{6,24})(?=\/|$)/;
+  const PREFIX = /^\/systems\/(c_[a-z0-9]{6,24})(?=\/|$)/;
   // the pages of a system, by their own address
   const PAGES = /^\/(live|forward|backtest|reviews|statistics|improve|accounts|trade|stats|review)(\/|$)/; // with the old /stats and /review
   const system = () => { const m = location.pathname.match(PREFIX); return m ? m[1] : ""; };

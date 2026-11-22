@@ -271,7 +271,7 @@ class BoundaryTests(base.ServerCase):
 
 
 class OldAddressTests(base.ServerCase):
-    """Since the Simulator is home (docs/simulator-plan.md step 6), a system page's address of before leads to the Simulator
+    """Since the Simulator is home (docs/simulator.md), a system page's address of before leads to the Simulator
     and keeps its query. The system pages answer under /systems/<id>/."""
 
     def raw(self):
@@ -299,9 +299,9 @@ class OldAddressTests(base.ServerCase):
             "/chart",
             "/help",
             "/settings",
-            "/systems/g_abcdef12/live",
-            "/systems/g_abcdef12/reviews",
-            "/systems/g_abcdef12/trade/x",
+            "/systems/c_abcdef12/live",
+            "/systems/c_abcdef12/reviews",
+            "/systems/c_abcdef12/trade/x",
         ):
             res, body = self.raw().get(p)
             self.assertEqual(res.status, 200, p)

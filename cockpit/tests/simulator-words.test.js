@@ -12,7 +12,7 @@ const read = (f) => fs.readFileSync(path.join(WEB, f), "utf8");
 // what the trader reads: the Simulator's scripts, its part of Help, the frame's words in Settings and the system path
 const TEXT_FILES = ["simulator-view.js", "simulator-day.js", "simulator-api.js", "system-path.js"];
 const helpPane = () => { const h = read("index.html"); const a = h.indexOf('data-help-pane="simulator"'); return h.slice(a, h.indexOf("</div>\n      <div data-help-pane=", a)); };
-const gamesPart = () => { const s = read("settings-view.js"); const a = s.indexOf("games: () =>"); return s.slice(a, s.indexOf("privacy: () =>", a)) + s.slice(s.indexOf("async function wireGames"), s.indexOf("async function wireTrading")); };
+const simPart = () => { const s = read("settings-view.js"); const a = s.indexOf("simulator: () =>"); return s.slice(a, s.indexOf("privacy: () =>", a)) + s.slice(s.indexOf("async function wireSim"), s.indexOf("async function wireTrading")); };
 
 // the trader's plain words list (CLAUDE.md, "Plain words") and the signs of AI writing
 const BANNED = [
@@ -34,7 +34,7 @@ function shownText(src) {
 }
 
 test("no AI writing sign, no word of the trader's banned list, no dash, no emoji in what the Simulator shows", () => {
-  const texts = [...TEXT_FILES.flatMap((f) => shownText(read(f)).map((t) => [f, t])), ...shownText(gamesPart()).map((t) => ["settings-view.js, Games", t]), ["index.html, Help, The Simulator", helpPane().replace(/<[^>]*>/g, " ")]];
+  const texts = [...TEXT_FILES.flatMap((f) => shownText(read(f)).map((t) => [f, t])), ...shownText(simPart()).map((t) => ["settings-view.js, Simulator", t]), ["index.html, Help, The Simulator", helpPane().replace(/<[^>]*>/g, " ")]];
   const hits = [];
   for (const [f, t] of texts) {
     for (const re of BANNED) if (re.test(t)) hits.push(`${f}: "${t.slice(0, 80)}" (${re})`);
@@ -50,7 +50,7 @@ test("no AI writing sign, no word of the trader's banned list, no dash, no emoji
 // the whole of each file, code and comments too: a banned word, a dash or an emoji nowhere (the trader's rules cover comments
 // as well), and a phrase inside a nested template or a single quoted text cannot hide (a fresh review, 2026-11-21)
 test("no banned word, dash or emoji anywhere in the Simulator's files, comments included", () => {
-  const files = [...TEXT_FILES.map((f) => [f, read(f)]), ["index.html, Help, The Simulator", helpPane()], ["settings-view.js, Games", gamesPart()]];
+  const files = [...TEXT_FILES.map((f) => [f, read(f)]), ["index.html, Help, The Simulator", helpPane()], ["settings-view.js, Simulator", simPart()]];
   const hits = [];
   for (const [f, src] of files) {
     src.split(/\r?\n/).forEach((line, i) => {

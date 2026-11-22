@@ -8,7 +8,7 @@ const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["live", "rai
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
-  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the game that turns the trader's way of trading into a system (docs/simulator.md)
+  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the path that turns the trader's way of trading into a system (docs/simulator.md)
   live: { btn: "railLive", views: [["live", "/live"], ["reviews:live", "/live"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
@@ -94,7 +94,7 @@ function paintTitle() {
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
   e.preventDefault();
   // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
-  if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator"); // the rail's Simulator: his games, from wherever he is (the trader, 2026-11-22)
+  if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator"); // the rail's Simulator: his path, from wherever he is (the trader, 2026-11-22)
   showView(a.views[0][0]);
 }); }
 $("rail").addEventListener("keydown", (e) => {
@@ -111,7 +111,7 @@ $("rail").addEventListener("keydown", (e) => {
   tick(); setInterval(tick, 15000);
 })();
 
-// the footer: how current the Kraken history is (docs/simulator-plan.md step 6), read once a minute. Hidden when this computer
+// the footer: how current the Kraken history is (docs/simulator.md), read once a minute. Hidden when this computer
 // has no history (a test server, a first start before the import)
 (function () {
   const li = $("footHistory"), out = $("footHistoryText"); if (!li || !out) return;
@@ -147,7 +147,7 @@ function writeHash(kind) {
   const settingsPath = st.tab === "settings" && location.pathname.startsWith("/settings") ? location.pathname : "/settings";
   if (st.tab === "help" && location.pathname.startsWith("/help")) { if (lastState && lastState.view_ !== "help" && push) history.pushState({ nx: 1 }, "", location.pathname); return; } // Help writes its own part's address
   if (st.view_ === "chart" && location.pathname.startsWith("/chart/")) return; // the Chart writes its own address (coin, timeframe, replay)
-  if (st.tab === "simulator" && location.pathname.startsWith("/simulator/")) return; // the Simulator writes its own (a game, its setup)
+  if (st.tab === "simulator" && location.pathname.startsWith("/simulator/")) return; // the Simulator writes its own (a day of his path)
   const reviewPath = st.tab === "reviews" && st.review && st.review !== "/reviews" ? st.review : null;
   const url = (reviewPath || (st.tab === "settings" ? settingsPath : pathOfView(st.view_))) + (sameTab ? location.search : "");
   if ((window.SystemPath ? SystemPath.path() : location.pathname) + location.search + location.hash === url) return; // a system page's address is compared without its prefix

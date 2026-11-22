@@ -1,25 +1,28 @@
-"""The dealer of the Simulator's days (docs/simulator-level1-plan.md step 1, server/simulator_rounds.py).
+"""The dealer of the Simulator's days (docs/simulator.md "The days", server/simulator_rounds.py).
 
-A locked game deals a round: a readable date of one of its learning markets, before its sealed months, a weekday unless it
-deals weekends, never a date it has seen, never from its watched live date on. The same key deals the same round, the answer
-never names what the game hides, and a game with no day left says so. Run with: npm run test:server"""
+A course deals a round: a readable date of one of the markets, before its sealed months, a weekday unless it deals weekends,
+never a date seen, never from its watched live date on. The same key deals the same round, the answer never names what the
+course hides, and a course with no day left says so. Run with: npm run test:server"""
 
+import json
 import os
+import subprocess
 import tempfile
 import time
+import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
-import test_simulator_games as T  # the games API's helpers (GamesBase) and its test server
+import test_simulator_courses as T  # the courses API's helpers (CoursesBase) and its test server
 from test_readable_days import History, utc
 
 import markets
 import readable_days as R
-import simulator_games as G
+import simulator_courses as C
 import simulator_rounds as S
 
 
-class RoundsBase(T.GamesBase):
-    """The helpers: a small history, its index, a locked game, a deal. No test of its own."""
+class RoundsBase(T.CoursesBase):
+    """The helpers: a small history, its index, a course, a deal. No test of its own."""
 
     def setUp(self):
         super().setUp()
@@ -50,44 +53,23 @@ class RoundsBase(T.GamesBase):
             self.index,
             tuple(
                 markets.COINS
-            ),  # every market counted: a teach game deals from all of them
+            ),  # every market counted: a course deals from all of them
         )
 
-    def locked(self, name="Dealt", **parts):
-        g, _ = self.create(name)
-        for part, value in parts.items():
-            v = self.req("GET", f"/api/v1/games/{g['id']}")[2]
-            st, _, _ = self.req(
-                "PUT",
-                f"/api/v1/games/{g['id']}/config/{part}",
-                {**v["config"][part], **value},
-                key=f"{name}-{part}",
-                match=f'"{v["version"]}"',
-            )
-            self.assertEqual(st, 200)
-        v = self.req("GET", f"/api/v1/games/{g['id']}")[2]
-        st, _, lk = self.req(
-            "POST",
-            f"/api/v1/games/{g['id']}/lock",
-            {},
-            key=f"{name}-lock",
-            match=f'"{v["version"]}"',
-        )
-        self.assertEqual(st, 200, lk)
-        return lk
-
-    def dealt(self, gid):
-        """The market and date of the game's newest round, as the server keeps them (the answers never show them)."""
-        rounds = G.game(gid)["rounds"]
+    def dealt(self, cid):
+        """The market and date of the course's newest round, as the server keeps them (the answers never show them)."""
+        rounds = C.course(cid)["rounds"]
         last = rounds[max(rounds, key=lambda r: int(r[1:]))]
         return (last["coin"], last["date"])
 
-    def deal(self, gid, key, kind="blind"):
-        return self.req("POST", f"/api/v1/games/{gid}/rounds", {"kind": kind}, key=key)
+    def deal(self, cid, key, kind="blind"):
+        return self.req(
+            "POST", f"/api/v1/courses/{cid}/rounds", {"kind": kind}, key=key
+        )
 
 
 class Rounds(RoundsBase):
-    def test_a_round_is_a_readable_unseen_weekday_of_a_learning_market_before_the_sealed_months(
+    def test_a_round_is_a_readable_unseen_weekday_of_a_market_before_the_sealed_months(
         self,
     ):
         # Tue 2024-01-09 to Thu 2024-01-11 readable on BTC, Sat 2024-01-13 too, the 12th thin, March 2024 inside 12 sealed months
@@ -96,67 +78,72 @@ class Rounds(RoundsBase):
             ["2024-01-09", "2024-01-10", "2024-01-11", "2024-01-13", "2024-03-05"],
         )
         self.days("BTC", ["2024-01-12"], every=3)
-        self.days(
-            "AAVE", ["2024-01-16"]
-        )  # a test market of the first game: never dealt
-        g = self.locked(days={"sealed_months": 12})
+        self.days("AAVE", ["2024-01-16"])  # every market of the list is dealt
+        course = self.made(days={"sealed_months": 12})
         got = set()
-        for i in range(3):
-            st, _, r = self.deal(g["id"], f"k{i}")
+        for i in range(4):
+            st, _, r = self.deal(course["id"], f"k{i}")
             self.assertEqual(st, 201, r)
-            got.add(self.dealt(g["id"]))
+            got.add(self.dealt(course["id"]))
         self.assertEqual(
-            got, {("BTC", "2024-01-09"), ("BTC", "2024-01-10"), ("BTC", "2024-01-11")}
+            got,
+            {
+                ("BTC", "2024-01-09"),
+                ("BTC", "2024-01-10"),
+                ("BTC", "2024-01-11"),
+                ("AAVE", "2024-01-16"),
+            },
         )
-        self.problem(self.deal(g["id"], "k3"), 409, "no-day-left")
+        self.problem(self.deal(course["id"], "k4"), 409, "no-day-left")
 
     def test_a_date_dealt_is_seen_on_every_market_and_never_dealt_blind_again(self):
         self.days("BTC", ["2024-01-09", "2024-01-10"])
         self.days("ETH", ["2024-01-09", "2024-01-10"])
-        g = self.locked()
+        course = self.made()
         dates = []
         for i in range(2):
-            st, _, r = self.deal(g["id"], f"s{i}")
+            st, _, r = self.deal(course["id"], f"s{i}")
             self.assertEqual(st, 201, r)
-            dates.append(self.dealt(g["id"])[1])
+            dates.append(self.dealt(course["id"])[1])
         self.assertEqual(
             sorted(dates), ["2024-01-09", "2024-01-10"]
         )  # each date once, whatever the market
-        self.problem(self.deal(g["id"], "s2"), 409, "no-day-left")
+        self.problem(self.deal(course["id"], "s2"), 409, "no-day-left")
 
     def test_the_same_key_deals_the_same_round_another_key_another(self):
         self.days("BTC", ["2024-01-09", "2024-01-10", "2024-01-11", "2024-01-12"])
-        g = self.locked()
-        st, h, a = self.deal(g["id"], "same")
+        course = self.made()
+        st, h, a = self.deal(course["id"], "same")
         self.assertEqual(st, 201)
-        st, h, again = self.deal(g["id"], "same")  # a retry after a dropped answer
+        st, h, again = self.deal(course["id"], "same")  # a retry after a dropped answer
         self.assertEqual(h.get("Idempotent-Replayed"), "true")
         self.assertEqual(again["id"], a["id"])
-        st, _, b = self.deal(g["id"], "other")
+        st, _, b = self.deal(course["id"], "other")
         self.assertNotEqual(b["id"], a["id"])
-        self.assertEqual(self.req("GET", f"/api/v1/games/{g['id']}")[2]["rounds"], 2)
+        self.assertEqual(
+            self.req("GET", f"/api/v1/courses/{course['id']}")[2]["rounds"], 2
+        )
 
-    def test_what_the_game_hides_is_never_in_the_answer(self):
+    def test_what_the_course_hides_is_never_in_the_answer(self):
         self.days("BTC", ["2024-01-09"])
         self.days("ETH", ["2024-01-10"])
-        g = self.locked("Hidden")
-        st, _, r = self.deal(g["id"], "h1")
+        course = self.made("Hidden")
+        st, _, r = self.deal(course["id"], "h1")
         self.assertEqual(st, 201)
         self.assertNotIn("coin", r)
         self.assertNotIn("date", r)
-        game_answer = self.req("GET", f"/api/v1/games/{g['id']}")[2]
-        game_answer.pop(
-            "config"
-        )  # the game's own settings list its learning markets: no leak
+        course_answer = self.req("GET", f"/api/v1/courses/{course['id']}")[2]
         text = (
             str(r)
-            + str(self.req("GET", f"/api/v1/games/{g['id']}/rounds")[2])
-            + str(self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2])
-            + str(game_answer)
+            + str(self.req("GET", f"/api/v1/courses/{course['id']}/rounds")[2])
+            + str(
+                self.req("GET", f"/api/v1/courses/{course['id']}/rounds/{r['id']}")[2]
+            )
+            + str(course_answer)
         )
         for word in ("BTC", "ETH", "2024-01-09", "2024-01-10"):
             self.assertNotIn(word, text)
-        shown = self.locked(
+        shown = self.made(
             "Shown", blindness={"coin_hidden": False, "date_hidden": False}
         )
         st, _, r = self.deal(shown["id"], "h2")
@@ -165,30 +152,30 @@ class Rounds(RoundsBase):
 
     def test_from_the_watched_live_date_on_nothing_is_dealt_blind(self):
         self.days("BTC", ["2024-01-09", "2024-01-10", "2024-01-11"])
-        g = self.locked(days={"watched_live_from": "2024-01-10"})
-        st, _, _ = self.deal(g["id"], "w1")
-        self.assertEqual(self.dealt(g["id"]), ("BTC", "2024-01-09"))
-        self.problem(self.deal(g["id"], "w2"), 409, "no-day-left")
+        course = self.made(days={"watched_live_from": "2024-01-10"})
+        st, _, _ = self.deal(course["id"], "w1")
+        self.assertEqual(self.dealt(course["id"]), ("BTC", "2024-01-09"))
+        self.problem(self.deal(course["id"], "w2"), 409, "no-day-left")
 
-    def test_only_a_locked_game_deals_and_a_wrong_kind_or_no_key_is_refused(self):
+    def test_a_wrong_kind_or_no_key_is_refused(self):
         self.days("BTC", ["2024-01-09"])
-        d, _ = self.create("Draft")
-        self.problem(self.deal(d["id"], "d1"), 409, "game-not-locked")
-        g = self.locked()
-        self.problem(self.deal(g["id"], "d2", kind="sideways"), 422, "invalid")
+        course = self.made()
+        self.problem(self.deal(course["id"], "d2", kind="sideways"), 422, "invalid")
         self.problem(
-            self.req("POST", f"/api/v1/games/{g['id']}/rounds", {"kind": "blind"}),
+            self.req(
+                "POST", f"/api/v1/courses/{course['id']}/rounds", {"kind": "blind"}
+            ),
             400,
             "idempotency-key-missing",
         )
-        self.problem(self.deal("g_nosuchgame", "d3"), 404, "game-not-found")
+        self.problem(self.deal("c_nosuchone", "d3"), 404, "course-not-found")
 
-    def test_without_the_index_the_game_says_the_days_are_not_ready(self):
-        g = self.locked()
+    def test_without_the_index_the_course_says_the_days_are_not_ready(self):
+        course = self.made()
         S.INDEX = lambda: os.path.join(tempfile.gettempdir(), "no-such-index.sqlite")
-        self.problem(self.deal(g["id"], "n1"), 503, "days-not-ready")
+        self.problem(self.deal(course["id"], "n1"), 503, "days-not-ready")
 
-    def test_while_a_learning_market_is_still_being_counted_the_days_are_not_ready(
+    def test_while_a_market_is_still_being_counted_the_days_are_not_ready(
         self,
     ):
         # a fresh review, 2026-11-21: during the first count the dealer drew from the markets counted so far, or said no day
@@ -197,29 +184,98 @@ class Rounds(RoundsBase):
         R.build(
             self.h.path, self.index, ("BTC",)
         )  # ETH, SOL and the others not counted yet
-        g = self.locked()
-        self.problem(self.deal(g["id"], "nr1"), 503, "days-not-ready")
+        course = self.made()
+        self.problem(self.deal(course["id"], "nr1"), 503, "days-not-ready")
 
-    def test_a_date_dealt_in_one_game_is_never_dealt_blind_in_another(self):
-        # the trader is one person: what he saw in one game he has seen (docs/simulator.md, Seen)
+    def test_a_date_dealt_in_one_course_is_never_dealt_blind_in_another(self):
+        # the trader is one person: what he saw in one course he has seen (docs/simulator.md, Seen)
         self.days("BTC", ["2024-01-09", "2024-01-10"])
-        a = self.locked("First")
+        a = self.made("First")
         self.assertEqual(self.deal(a["id"], "x1")[0], 201)
         first = self.dealt(a["id"])[1]
-        b = self.locked("Second")
+        b = self.made("Second")
         self.assertEqual(self.deal(b["id"], "y1")[0], 201)
         self.assertNotEqual(self.dealt(b["id"])[1], first)
         self.problem(self.deal(b["id"], "y2"), 409, "no-day-left")
 
-    def test_a_deal_is_fast_on_a_game_of_many_rounds(self):
+    def test_a_deal_is_fast_on_a_course_of_many_rounds(self):
         dates = []
         t = utc(2023, 1, 2, 0)
         for i in range(400):
             dates.append(time.strftime("%Y-%m-%d", time.gmtime(t / 1000 + i * 86400)))
         self.days("BTC", dates)
-        g = self.locked(days={"weekends": True})
+        course = self.made(days={"weekends": True})
         for i in range(200):
-            self.assertEqual(self.deal(g["id"], f"m{i}")[0], 201)
+            self.assertEqual(self.deal(course["id"], f"m{i}")[0], 201)
         t0 = time.perf_counter()
-        self.assertEqual(self.deal(g["id"], "last")[0], 201)
+        self.assertEqual(self.deal(course["id"], "last")[0], 201)
         self.assertLess(time.perf_counter() - t0, 0.5)
+
+
+# the checkpoints of a day: where the sessions he trades start, the same on the server as on the page
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# winter, summer, the US ahead of Europe in March and Europe ahead of the US in October, and both change days
+DATES = [
+    "2026-01-15",
+    "2026-07-15",
+    "2026-03-10",
+    "2026-03-08",
+    "2026-03-29",
+    "2026-10-28",
+    "2026-10-25",
+    "2026-11-01",
+]
+KEYS = ["london", "after_london", "ny_am", "ny_midday", "ny_pm"]
+SESS = {
+    "london": "London",
+    "after_london": "Out1",
+    "ny_am": "NYAM",
+    "ny_midday": "Out2",
+    "ny_pm": "NYPM",
+}
+
+
+def page_checkpoints():
+    """The page's checkpoints (web/killzones.js, loaded after engine/market.js as the page loads it), from node."""
+    script = (
+        "globalThis.NexusMarket=require('./engine/market.js');require('./web/killzones.js');"
+        f"const D={json.dumps(DATES)};const out={{}};"
+        "for(const d of D){const [y,m,dd]=d.split('-').map(Number);"
+        "const day=globalThis.NexusKillzones.day(Date.UTC(y,m-1,dd,11));"
+        "out[d]=Object.fromEntries(day.map(w=>[w.sess,w.start]));}"
+        "console.log(JSON.stringify(out));"
+    )
+    r = subprocess.run(
+        ["node", "-e", script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        stdin=subprocess.DEVNULL,
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+class Checkpoints(unittest.TestCase):
+    def test_the_servers_checkpoints_equal_the_pages_on_every_clock_date(self):
+        page = page_checkpoints()
+        for date in DATES:
+            got = S.checkpoints(date, KEYS)
+            self.assertEqual([k for k, _ in got], KEYS, date)
+            for key, at in got:
+                self.assertEqual(at, page[date][SESS[key]], (date, key))
+
+    def test_only_the_courses_checkpoints_in_its_order(self):
+        got = S.checkpoints("2026-01-15", ["ny_am", "london"])
+        self.assertEqual(
+            [k for k, _ in got], ["london", "ny_am"]
+        )  # the day's order, whatever the config's
+        self.assertEqual(S.checkpoints("2026-01-15", []), [])
+
+    def test_london_opens_at_eight_berlin_in_winter(self):
+        (key, at), *_ = S.checkpoints("2026-01-15", ["london"])
+        self.assertEqual(
+            at, S.day_bounds("2026-01-15")[0] + 3600000
+        )  # 07:00 is the day's start, London one hour later

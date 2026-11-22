@@ -151,7 +151,7 @@
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .set-nav { position: sticky; top: calc(var(--topbar-h, 49px) + 8px); z-index: 6; box-shadow: 0 4px 12px rgba(20, 23, 31, .06); }
-  /* six parts in one row at 768px (2026-11-21, the Games part): the links share the width, tighter, every part in view */
+  /* six parts in one row at 768px (2026-11-21, the Simulator part): the links share the width, tighter, every part in view */
   .set-nav a { flex: 1 1 auto; justify-content: center; gap: 6px; padding-left: 8px; padding-right: 8px; }
   .set-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -295,7 +295,7 @@
 }
 
 /* ---------------------------------------------------------------- the Simulator (simulator-view.js, simulator-day.js)
-   His games and how it works, a new game, and a game's days in the Reviews page's frame (style-reviews.css) with a day on
+   His path and how it works, the start, and the path's days in the Reviews page's frame (style-reviews.css) with a day on
    the Chart page's chart. Only the frame around those shared parts is its own. */
 .simulator-page .k { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.45; }
 html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { display: none; } /* today's sessions and the detector: not a past day's */
@@ -308,7 +308,7 @@ html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { displ
 .crumbs a:active { color: var(--ink); }
 .crumbs [aria-current="page"] { min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }
 .sim-head { margin-bottom: 12px; }
-.sim-head h2 { min-width: 0; overflow-wrap: anywhere; } /* a long game name wraps, never widens the page */
+.sim-head h2 { min-width: 0; overflow-wrap: anywhere; } /* a long name wraps, never widens the page */
 .sim-head .btn { display: inline-flex; align-items: center; gap: 6px; }
 .sim-head > .btn:last-child { margin-left: auto; } /* the page's action at the right edge, away from the title */
 /* the onboarding: four short steps, one question each (Duolingo's onboarding), a bar of how far he is */
@@ -337,7 +337,7 @@ html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { displ
 .sim-err { margin: 0; color: var(--neg); font-size: var(--text-sm); }
 .sim-err:empty { display: none; }
 .sim-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-/* a game: its path of days, one column like Duolingo's, in units of five. A day that ended is filled with a check, the open
+/* the path of days, one column like Duolingo's, in units of five. A day that ended is filled with a check, the open
    one is larger with a ring, the ones to come wait grey with a lock */
 .sim-sum { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; color: var(--ink2); font-size: var(--text-sm); }
 .sim-sum .pos { color: var(--pos); } .sim-sum .neg { color: var(--neg); }

@@ -34,9 +34,9 @@
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab"), oldTabs = { reports: "statistics" }; /* the tab names of an old /#tab= address */
     if (oldTabs[tb]) tb = oldTabs[tb];
-    /* the desk (docs/simulator-plan.md step 6): the Simulator is home, the Chart, Settings and Help. A graduated system's pages
+    /* the desk (docs/simulator.md): the Simulator is home, the Chart, Settings and Help. A graduated system's pages
        live at /systems/<id>/live and the others (system-path.js), read here without the prefix */
-    var sysM = path.match(/^\/systems\/(g_[a-z0-9]{6,24})(?=\/|$)/), sys = sysM ? sysM[1] : "";
+    var sysM = path.match(/^\/systems\/(c_[a-z0-9]{6,24})(?=\/|$)/), sys = sysM ? sysM[1] : "";
     if (sys) { d.classList.add("on-system", "in-system"); d.dataset.system = sys; path = path.slice(sysM[0].length); if (!path || path === "/") path = "/live"; }
     else { var seen = ""; try { seen = sessionStorage.getItem("nexusInSystem") || ""; } catch (e) { /* storage blocked */ } if (seen && /^\/(chart|settings|help)(\/|$)/.test(path)) { d.classList.add("in-system"); d.dataset.system = seen; } } /* a tool opened from a system keeps its rail (system-path.js) */
     var pages = { "/simulator": "simulator", "/": "simulator", "/chart": "chart", "/settings": "settings", "/help": "help" };
@@ -150,7 +150,7 @@
       <a class="rail-btn" id="railSimulator" aria-label="Simulator" href="/simulator"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sim"/></svg><span>Simulator</span></a>
       <a class="rail-btn" id="railChart" aria-label="Chart" href="/chart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span>Chart</span></a>
     </div>
-    <!-- 2026-11-21, docs/simulator-plan.md step 6: a graduated system's pages, shown only while one of them is on screen (the
+    <!-- 2026-11-21, docs/simulator.md: a graduated system's pages, shown only while one of them is on screen (the
          system-path.js prefix on their links) -->
     <div class="rail-group sys-rail" role="group" aria-labelledby="railHSystem">
       <p class="rail-h" id="railHSystem">System</p>
@@ -288,7 +288,7 @@
       <h2 class="sr">Review</h2>
       <div class="review review-nochart">
         <!-- the chart column from the first frame: only a trade's address (or New trade) opens with it, a list opens without -->
-        <script>if (/^\/systems\/g_[a-z0-9]{6,24}\/(trade|backtest\/trade|forward\/trade|live\/trade)\/./.test(location.pathname)) document.currentScript.parentNode.classList.remove("review-nochart");</script>
+        <script>if (/^\/systems\/c_[a-z0-9]{6,24}\/(trade|backtest\/trade|forward\/trade|live\/trade)\/./.test(location.pathname)) document.currentScript.parentNode.classList.remove("review-nochart");</script>
         <aside class="review-side" aria-label="Trades">
           <div class="review-head">
             <div class="review-find">
@@ -422,11 +422,11 @@
       <div class="set-wrap rs-wrap help" id="helpPage">
         <nav class="set-nav rs-nav" id="helpNav" aria-label="Help"></nav>
         <article class="set-body rs-body" id="helpBody" tabindex="0" aria-label="The part of Help on screen">
-      <!-- docs/simulator-plan.md step 6: how the Simulator works, in the words of docs/simulator.md -->
+      <!-- docs/simulator.md: how the Simulator works, in the words of docs/simulator.md -->
       <div data-help-pane="simulator" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Simulator</h2>
       <p class="help-lead">You teach the system how you trade, on real past days played without the coin or the date. You draw what you see, take positions by drawing them, and Claude asks you why. What it learns stays.</p></header>
-      <section class="rp-card help-card" aria-labelledby="helpSimGameH"><div class="rp-card-h"><h3 id="helpSimGameH">Starting</h3></div>
+      <section class="rp-card help-card" aria-labelledby="helpSimStartH"><div class="rp-card-h"><h3 id="helpSimStartH">Starting</h3></div>
         <p>The first time, the Simulator asks four short things: how you trade, the sessions you trade, how a day works, and a name for your path. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
         <p>To start over, open the Simulator part of Settings. Your path of before is kept as it was.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimPathH"><div class="rp-card-h"><h3 id="helpSimPathH">The levels</h3></div>

@@ -4,7 +4,7 @@
 // starts to wait on something.
 const { test, expect, openApp, SYS, ASOF } = require("./fixtures");
 
-// a system's pages, then the two pages of the frame around it (docs/simulator-plan.md step 6: the system's entries show only
+// a system's pages, then the two pages of the frame around it (docs/simulator.md: the system's entries show only
 // while a system is on screen, the Simulator and the Chart always)
 const SYSTEM_PAGES = ["railReviews", "railBacktest", "railForward", "railAccounts", "railStatistics", "railImprove", "railLive"];
 const FRAME_PAGES = ["railSimulator", "railChart"];
@@ -69,12 +69,12 @@ test("the chart changes its timeframe and an indicator fast", async ({ page }) =
 // 1,500 ms of its address, and a day's panel within 1,500 ms of a click on it
 test("the Simulator's path draws within 1,500 ms of its address, and a day's panel within 1,500 ms of a click", async ({ page }) => {
   await page.goto(`/settings?asof=${ASOF}`);
-  const id = await page.evaluate(async () => (await (await fetch("/api/v1/games", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-path" }, body: JSON.stringify({ name: "Speed", style: "day", mode: "teach" }) })).json()).id);
+  const id = await page.evaluate(async () => (await (await fetch("/api/v1/courses", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-path" }, body: JSON.stringify({ name: "Speed", style: "day" }) })).json()).id);
   const t0 = Date.now();
   await page.goto(`/simulator?asof=${ASOF}`);
   await expect(page.locator("#simLevelH")).toHaveText("How you read");
   const first = Date.now() - t0;
   console.log(`the Simulator: the path ${first} ms`);
-  expect(id).toMatch(/^g_/);
+  expect(id).toMatch(/^c_/);
   expect(first, "the path, from its address").toBeLessThan(1500);
 });

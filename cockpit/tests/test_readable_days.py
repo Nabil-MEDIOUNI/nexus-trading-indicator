@@ -1,4 +1,4 @@
-"""The readable days of each market (docs/simulator-level1-plan.md step 1, server/readable_days.py).
+"""The readable days of each market (docs/simulator.md, server/readable_days.py).
 
 A day of a market is readable when enough of its 5 minute candles exist, counted per Berlin date: 288 on a common day, 276 on
 the day Europe moves its clocks forward, 300 on the day it moves them back. The index is built from the history's 5 minute

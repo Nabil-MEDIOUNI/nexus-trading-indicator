@@ -1,7 +1,7 @@
 """The Simulator's event log (docs/simulator.md, How it is built: every action is an event, written once and never edited).
 
-One append only file a game: <root>/<game id>/events.jsonl, one JSON event a line, in the trader's data folder (never in
-git). An event holds its number in the game (n, from 1), its id, its type, its schema version (v), the moment in UTC ms (at)
+One append only file a course: <root>/<course id>/events.jsonl, one JSON event a line, in the trader's data folder (never in
+git). An event holds its number in the course (n, from 1), its id, its type, its schema version (v), the moment in UTC ms (at)
 and in Berlin time (berlin), the idempotency key of the request that wrote it (key) and its data. What a screen shows is read
 from the events in order. A correction is a new event.
 
@@ -30,36 +30,22 @@ import time
 
 import reviews_clock
 
-GAME_ID = r"^g_[a-z0-9]{6,24}$"
+COURSE_ID = r"^c_[a-z0-9]{6,24}$"
 TYPE = r"^[a-z]+(\.[a-z_]+)+$"
-# the event types the log writes, each at its current schema version
+# the event types the log writes, each at its current schema version (docs/simulator-teach-plan.md)
 VERSIONS = {
-    "game.created": 1,
-    "game.configured": 1,
-    "game.locked": 1,
-    "game.archived": 1,
-    "game.graduated": 1,  # a locked game that passed its graduation: a system (docs/simulator-plan.md step 6)
-    "round.dealt": 1,  # a day dealt to a locked game (docs/simulator-level1-plan.md step 1)
-    "round.moved": 1,  # a round's moment moved forward (step 2)
-    "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
-    "round.predicted": 1,  # the mirror's read at a stop, written before his (level 2, step 2)
-    "round.closed": 1,  # a position's result, written once the day has passed its exit (level 3, step 2)
-    "round.placed": 2,  # a position at the price of the moment: side, entry, stop, target (level 3, step 1)
-    "round.skipped": 2,  # a skip at a stop, in his words (level 3, step 1)
-    "lesson.said": 1,  # his words or Claude's reply in the lesson talk of a decision (level 4, step 3)
-    "lesson.versioned": 1,  # a new version of a lesson, with his reason, the old one kept (level 4, step 3)
-    "round.drawn": 1,  # his drawings on a day, the whole list as it stands (the teach plan, phase 1)
-    "round.answered": 1,  # his answers to the questions after a decision, before its result (level 4, step 2)
-    "round.leaned": 1,  # his read at 07:00 or a checkpoint: the side, how sure, his words (level 2, step 1)
-    "round.viewed": 1,  # a stretch of the chart on his screen on 1H or lower: its dates are seen (level 1, step 5)
+    "course.created": 1,  # a course made with its whole configuration, ready to play
+    "course.archived": 1,
+    "course.graduated": 1,  # a course that passed its graduation: a system
+    "round.dealt": 1,  # a day dealt to a course
+    "round.moved": 1,  # a round's moment moved forward
+    "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target
+    "round.closed": 1,  # a position's result, written once the day has passed its exit
+    "round.drawn": 1,  # his drawings on a day, the whole list as it stands
+    "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }
 # (type, version) -> a function that turns that version's data into the next version's
-UPGRADES = {
-    # version 2 adds his why (level 4 step 1). A version 1 decision was written before it existed: marked so, the fold keeps
-    # it without one, even on a level 4 day (level 4 could open before the why: a review of step 1, B1)
-    ("round.placed", 1): lambda d: {**d, "before_why": True},
-    ("round.skipped", 1): lambda d: {**d, "before_why": True},
-}
+UPGRADES = {}
 
 
 class KeyConflict(ValueError):
@@ -78,10 +64,10 @@ def _lock_of(path):
         return _LOCKS.setdefault(path, threading.RLock())
 
 
-def new_game_id():
-    """A short random id: g_ and 10 letters or digits."""
+def new_course_id():
+    """A short random id: c_ and 10 letters or digits."""
     abc = "abcdefghijklmnopqrstuvwxyz0123456789"
-    return "g_" + "".join(secrets.choice(abc) for _ in range(10))
+    return "c_" + "".join(secrets.choice(abc) for _ in range(10))
 
 
 def _berlin_iso(ms):
@@ -110,23 +96,23 @@ class EventLog:
         self.root = os.path.abspath(root)
         self.clock = clock or (lambda: int(time.time() * 1000))
 
-    # ---- the paths, checked: a game id never reaches outside its folder
-    def _dir(self, game):
-        if not isinstance(game, str) or not re.fullmatch(GAME_ID, game):
-            raise ValueError(f"not a game id: {game!r}")
-        return os.path.join(self.root, game)
+    # ---- the paths, checked: a course id never reaches outside its folder
+    def _dir(self, course):
+        if not isinstance(course, str) or not re.fullmatch(COURSE_ID, course):
+            raise ValueError(f"not a course id: {course!r}")
+        return os.path.join(self.root, course)
 
-    def _file(self, game):
-        return os.path.normcase(os.path.join(self._dir(game), "events.jsonl"))
+    def _file(self, course):
+        return os.path.normcase(os.path.join(self._dir(course), "events.jsonl"))
 
-    def games(self):
+    def courses(self):
         if not os.path.isdir(self.root):
             return []
         return sorted(
-            g
-            for g in os.listdir(self.root)
-            if re.fullmatch(GAME_ID, g)
-            and os.path.isfile(os.path.join(self.root, g, "events.jsonl"))
+            c
+            for c in os.listdir(self.root)
+            if re.fullmatch(COURSE_ID, c)
+            and os.path.isfile(os.path.join(self.root, c, "events.jsonl"))
         )
 
     # ---- reading
@@ -178,7 +164,7 @@ class EventLog:
                         raise LookupError(f"no upgrade of {t} from version {v}")
                     e = {**e, "data": up(e["data"]), "v": v + 1}
                     v += 1
-            except Exception as err:  # noqa: BLE001 - one line's upgrade never locks the trader out of the game
+            except Exception as err:  # noqa: BLE001 - one line's upgrade never locks the trader out of the course
                 problems.append(
                     f"line {i}: its upgrade failed, left as it is: {str(err)[:100]}"
                 )
@@ -192,9 +178,9 @@ class EventLog:
             events.append(e)
         return events, problems, last, keys
 
-    def read(self, game):
+    def read(self, course):
         """{"events": every whole event in order, upgraded to its current version, "problems": a line for each that is not}"""
-        path = self._file(game)
+        path = self._file(course)
         with _lock_of(path):  # never half a line being written by this process
             st = os.stat(path) if os.path.isfile(path) else None
             events, problems, last, keys = self._parse(path)
@@ -208,28 +194,28 @@ class EventLog:
         return {"events": events, "problems": problems}
 
     @contextlib.contextmanager
-    def hold(self, game):
-        """Hold the game's lock across a read, a check and an append, so nothing slips in between (the games API)."""
-        with _lock_of(self._file(game)):
+    def hold(self, course):
+        """Hold the course's lock across a read, a check and an append, so nothing slips in between (the courses API)."""
+        with _lock_of(self._file(course)):
             yield
 
-    def key_used(self, game, key):
+    def key_used(self, course, key):
         """The request a key wrote, as (type, data as JSON text), or None."""
-        path = self._file(game)
+        path = self._file(course)
         with _lock_of(path):
             got = self._fresh(path)["keys"].get(key)
         return (got[0], _body(got[1])) if got else None
 
-    def event_of(self, game, key):
+    def event_of(self, course, key):
         """The event a key wrote, a copy, or None."""
-        path = self._file(game)
+        path = self._file(course)
         with _lock_of(path):
             got = self._fresh(path)["keys"].get(key)
         return json.loads(json.dumps(got[2])) if got else None
 
-    def same_request(self, game, key, type_, data):
+    def same_request(self, course, key, type_, data):
         """True when the key wrote this very request (a retry), False when it wrote another, None when it is unused."""
-        got = self.key_used(game, key)
+        got = self.key_used(course, key)
         return None if got is None else (got[0] == type_ and got[1] == _body(data))
 
     # ---- writing
@@ -245,10 +231,10 @@ class EventLog:
         _STATE[path] = s
         return s
 
-    def append(self, game, type_, data, key=None):
+    def append(self, course, type_, data, key=None):
         """Write one event and return a copy of it. With a key already used by the same request: the first event (replayed),
         nothing written. With a key already used by another request: KeyConflict."""
-        path = self._file(game)
+        path = self._file(course)
         if (
             not isinstance(type_, str)
             or len(type_) > 48
@@ -266,7 +252,7 @@ class EventLog:
         except (TypeError, ValueError, UnicodeEncodeError) as err:
             raise ValueError(f"an event's data must be plain JSON: {err}") from err
         with _lock_of(path):
-            os.makedirs(self._dir(game), exist_ok=True)
+            os.makedirs(self._dir(course), exist_ok=True)
             s = self._fresh(path)
             if key is not None and key in s["keys"]:
                 t, d, ev = s["keys"][key]

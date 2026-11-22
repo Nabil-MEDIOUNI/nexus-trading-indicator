@@ -1,6 +1,6 @@
 # The Simulator, rebuilt for teaching freely
 
-Written 2026-11-22, after the trader tried the Simulator on the desk and said it was full of bugs and not the game he
+Written 2026-11-22, after the trader tried the Simulator on the desk and said it was full of bugs and not what he
 expected. His words: "i was supposed to teach and learn freely by drawing on a day and the simulator picks up what i did
 and we talk about it and in case different position, they have different conversations in the same day". Later the same
 day: "we're supposed to have duolingo experience, the system take us forward". This plan replaces the screens of the
@@ -15,8 +15,8 @@ way out and one Continue button. Mapped onto the Simulator:
 
 | Duolingo | The Simulator |
 |---|---|
-| A few questions, then the first lesson | New game: how he trades, his sessions, how a day works, a name. Then day 1 opens |
-| The path of circles in units | A game's days, in units of five. The open day is where he continues, the next opens when it ends |
+| A few questions, then the first lesson | A new path: how he trades, his sessions, how a day works, a name. Then day 1 opens |
+| The path of circles in units | A course's days, in units of five. The open day is where he continues, the next opens when it ends |
 | A lesson's progress bar | The day's bar, 07:00 to 23:59, filled to the day's moment, his sessions marked |
 | Continue | Takes the day to his next session, then to its end, then back to the path |
 | The lesson's end screen | The day's end: its positions, those at the target, its result in R |
@@ -27,9 +27,9 @@ open any day he played again.
 ## Every answer of the onboarding is used
 
 - How he trades (`goal.style`): the chart a day opens on, 5m for scalping, 15m for day trading, 1H for swing trading.
-- His sessions (`windows.checkpoints`, given when the game is made): where Continue stops, the marks on the day's bar and
+- His sessions (`windows.checkpoints`, given when the course is made): where Continue stops, the marks on the day's bar and
   the replay's moments menu.
-- The name: the game's name.
+- The name: the course's name.
 
 ## The parts the platform already had
 
@@ -41,17 +41,17 @@ open any day he played again.
 
 ## Done
 
-1. Drawing on the day, kept in the game's log (`round.drawn`).
+1. Drawing on the day, kept in the course's log (`round.drawn`).
 2. The replay on the shared chart, the day's moment as its edge, Play kept half a second ahead of the display.
 3. The talks: one per position, opened by Claude at the placement, and the day's own once he draws.
-4. A game made ready in one request, with his style and sessions. The path, the lesson, the day's end.
+4. A course made ready in one request, with his style and sessions. The path, the lesson, the day's end.
 
 ## Next
 
 5. Detection: per position, the tools he drew and on which timeframe, the drawings near the entry, the stop and the target,
    the session at the placement. One short line on the position, and given to Claude.
 6. Words and finish: Help and Settings current, the layout, loader and control audits on every screen.
-7. Claude plays it: a game on the desk at 1112, days played by drawing and placing, the edge cases pushed, a written report
+7. Claude plays it: a course on the desk at 1112, days played by drawing and placing, the edge cases pushed, a written report
    with counts set beside the earlier studies.
 
 ## Sources
