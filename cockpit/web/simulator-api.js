@@ -50,5 +50,9 @@
     // what the system knows of his way (docs/simulator-levels-proposal.md), and his answer to what it read of a drawing
     knowledge: (id) => call("GET", `${c(id)}/knowledge`),
     answer: (id, rid, body, key) => call("POST", `${r(id, rid)}/answers`, body, { key }),
+    // the review: Claude's recap of what it learned, for his corrections
+    reviews: (id) => call("GET", `${c(id)}/reviews`),
+    review: (id, key, claudeCall, signal) => call("POST", `${c(id)}/reviews`, {}, { key, claudeCall, signal }),
+    correct: (id, rv, body, key) => call("POST", `${c(id)}/reviews/${encodeURIComponent(rv)}/corrections`, body, { key }),
   };
 })(window);

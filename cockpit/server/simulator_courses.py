@@ -19,7 +19,11 @@ The API (tests/test_simulator_courses.py):
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
   POST .../rounds/{round}/answers              his answer to a drawing's reading: {"drawing", "answer": "yes" | "other",
                                                "words"} (words 1 to 500 characters, needed for other)
-  GET  /api/v1/courses/{id}/knowledge          what the system knows of his reading (simulator_knowledge.py)
+  GET  /api/v1/courses/{id}/knowledge          what the system knows of his reading (simulator_knowledge.py), and
+                                               whether a review is due
+  GET  /api/v1/courses/{id}/reviews            Claude's recaps, newest first, with his corrections (simulator_review.py)
+  POST /api/v1/courses/{id}/reviews            a recap asked of Claude, once due: {}
+  POST .../reviews/{review}/corrections        his correction of one item: {"item", "words"} (1 to 500 characters)
   GET  /api/v1/systems[/{id}]                  the courses that graduated, read only
 Every write carries an Idempotency-Key, kept per course: a key is unique within the course it writes to, as a key is per
 resource in most APIs. If-Match with an old version is a 412. Every refusal is RFC 9457 problem details
@@ -38,6 +42,7 @@ import unicodedata
 import shared
 import simulator_events as E
 import simulator_knowledge as K
+import simulator_review as RV
 import simulator_rounds as S
 
 log = logging.getLogger("nexus")
@@ -290,6 +295,7 @@ def _fold_one(cid, c, e):
             "graduated_at": None,
             "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
             "seen": {},  # the Berlin dates seen, on every market at once
+            "reviews": [],  # Claude's recaps in the order written, each with his corrections
             "version": e["n"],
         }
     if c is None:
@@ -410,6 +416,47 @@ def _fold_one(cid, c, e):
                 "tool",
             )
         } | {"n": e["n"]}
+    elif t == "review.written":
+        items = d.get("items")
+        if (
+            c["status"] != "locked"
+            or not isinstance(d.get("id"), str)
+            or any(x["id"] == d["id"] for x in c["reviews"])
+            or not isinstance(items, list)
+            or not items
+            or not all(
+                isinstance(x, dict)
+                and all(isinstance(x.get(k), str) for k in ("item", "says", "asks"))
+                for x in items
+            )
+        ):
+            return c  # a review the API would not write, or a second one of an id
+        c["reviews"].append(
+            {
+                "id": d["id"],
+                "n": e["n"],
+                "written_at": e["berlin"],
+                "items": [{k: x[k] for k in ("item", "says", "asks")} for x in items],
+                "corrections": {},
+            }
+        )
+    elif t == "review.corrected":
+        rv = next((x for x in c["reviews"] if x["id"] == d.get("review")), None)
+        words = d.get("words")
+        if (
+            c["status"] != "locked"
+            or not rv
+            or d.get("item") not in [x["item"] for x in rv["items"]]
+            or d["item"] in rv["corrections"]
+            or not isinstance(words, str)
+            or not 1 <= len(words.strip()) <= RV.WORDS_MAX
+        ):
+            return c  # a correction the API would refuse, or a second one: the first stands
+        rv["corrections"][d["item"]] = {
+            "words": words.strip(),
+            "written_at": e["berlin"],
+            "n": e["n"],
+        }
     elif t == "round.closed":
         r = c["rounds"].get(d.get("round"))
         pos = S.position_at(r or {}, d.get("at"))
@@ -610,7 +657,7 @@ def _name_free(name):
 def _public(c):
     """A course as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
-    out = {k: v for k, v in c.items() if k not in ("rounds", "seen")}
+    out = {k: v for k, v in c.items() if k not in ("rounds", "seen", "reviews")}
     out["rounds"] = len(c.get("rounds") or {})
     return out
 
@@ -1258,6 +1305,11 @@ def _one(c, rid):
     except Exception:  # noqa: BLE001 - a reading that fails never fails the round
         log.exception("simulator: the drawings' readings failed")
         out["proposals"] = []
+    try:
+        out["expect"] = K.expect(c, rid)
+    except Exception:  # noqa: BLE001 - a guess that fails never fails the round
+        log.exception("simulator: what the round expects failed")
+        out["expect"] = []
     return out
 
 
@@ -1330,6 +1382,182 @@ def _answered(c, rid, headers, read_body):
         _write(cid, key, "drawing.answered", K.answer_data(rid, d, read, answer, words))
         c = course(cid)
     return 201, {}, _one(c, rid)
+
+
+_REVIEWING = (
+    set()
+)  # the courses Claude is writing a review for now: a second ask waits for the first
+
+
+def _review_of(c, rid):
+    rv = next((x for x in c.get("reviews") or [] if x["id"] == rid), None)
+    if not rv:
+        raise Problem(
+            404,
+            "review-not-found",
+            "No such review",
+            "This course has no review with this id.",
+        )
+    return rv
+
+
+def _reviews(method, cid, rest, headers, read_body):
+    """Claude's recaps of what it learned (simulator_review.py): GET lists them newest first, POST asks for one once due,
+    POST <id>/corrections keeps his correction of one item."""
+    c = course(cid)
+    if not c:
+        read_body()
+        raise _not_found()
+    if not rest and method == "GET":
+        return (
+            200,
+            {},
+            {"reviews": [RV.public(c, rv) for rv in reversed(c.get("reviews") or [])]},
+        )
+    if not rest and method == "POST":
+        return _review_ask(c, headers, read_body)
+    if len(rest) == 2 and rest[1] == "corrections" and method == "POST":
+        return _review_fix(c, rest[0], headers, read_body)
+    read_body()
+    if len(rest) > 2 or (len(rest) == 2 and rest[1] != "corrections") or len(rest) == 1:
+        raise Problem(404, "not-found", "Not found", "No such address in the API.")
+    raise Problem(
+        405,
+        "method-not-allowed",
+        "Not allowed",
+        "A review is read or asked for.",
+        headers={"Allow": "GET, POST"},
+    )
+
+
+def _review_ask(c, headers, read_body):
+    """A review asked of Claude, once due. Claude is asked outside the course's hold. A retry of the same key answers the
+    review it wrote and never asks Claude again. When Claude cannot answer, nothing is written and the answer says why."""
+    import claude_runner
+    import simulator_talk as T
+    from http_utils import HttpError
+
+    key = _need_key(headers)
+    body = read_body()
+    if body not in (None, {}):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "A review is asked with an empty body.",
+            [{"pointer": "", "detail": "an empty object"}],
+        )
+    cid = c["id"]
+    with LOG.hold(cid):
+        c = course(cid)
+        ev = LOG.event_of(cid, key)
+        if ev:
+            if ev["type"] != "review.written":
+                raise _key_reused()
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                RV.public(c, _review_of(c, ev["data"]["id"])),
+            )
+        if c["status"] != "locked":
+            raise _not_playing("writes reviews")
+        if cid in _REVIEWING:
+            raise Problem(
+                409,
+                "review-busy",
+                "Claude is already writing a review",
+                "It shows here when it comes.",
+            )
+        st = RV.status(c)
+        if not st["due"]:
+            raise Problem(
+                409,
+                "review-not-due",
+                "No review is due",
+                f"A review comes after {st['every']} drawings answered. {st['answered_since']} so far.",
+            )
+        known = {item: name for item, name, _ in RV.evidence(c)}
+        ask = T.review_prompt(c)
+        _REVIEWING.add(cid)
+    try:
+        reply = claude_runner.ask_claude(ask)
+    except HttpError as e:
+        raise Problem(
+            409 if e.code == "stopped" else 502,
+            "stopped" if e.code == "stopped" else "claude-unavailable",
+            "Claude did not answer",
+            f"{e.message} Nothing was written.",
+        ) from None
+    finally:
+        _REVIEWING.discard(cid)
+    items = RV.parse(reply, known)
+    if not items:
+        raise Problem(
+            502,
+            "claude-unreadable",
+            "Claude's answer could not be read",
+            "It named no item of the map. Nothing was written. Ask again.",
+        )
+    with LOG.hold(cid):
+        if not LOG.event_of(cid, key):
+            _write(
+                cid, key, "review.written", {"id": RV.review_id(key), "items": items}
+            )
+        c = course(cid)
+        ev = LOG.event_of(cid, key)
+    return 201, {}, RV.public(c, _review_of(c, ev["data"]["id"]))
+
+
+def _review_fix(c, rid, headers, read_body):
+    """His correction of one item of a review: {"item", "words"}. One per item per review, never changed. It is kept as
+    his words for the item."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    item, words = body.get("item"), body.get("words")
+    bad = []
+    if set(body) - {"item", "words"}:
+        bad.append({"pointer": "", "detail": "item and words only"})
+    if not isinstance(item, str) or not item:
+        bad.append({"pointer": "/item", "detail": "an item of the review"})
+    if not isinstance(words, str) or not 1 <= len(words.strip()) <= RV.WORDS_MAX:
+        bad.append(
+            {
+                "pointer": "/words",
+                "detail": f"your words, 1 to {RV.WORDS_MAX} characters",
+            }
+        )
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    cid = c["id"]
+    data = {"review": rid, "item": item, "words": words.strip()}
+    with LOG.hold(cid):
+        c = course(cid)
+        rv = _review_of(c, rid)
+        same = LOG.same_request(cid, key, "review.corrected", data)
+        if same is False:
+            raise _key_reused()
+        if same:
+            return 200, {"Idempotent-Replayed": "true"}, RV.public(c, rv)
+        if c["status"] != "locked":
+            raise _not_playing("takes corrections")
+        if item not in [x["item"] for x in rv["items"]]:
+            raise Problem(
+                422,
+                "invalid",
+                "A value is not allowed",
+                "This review says nothing of this item.",
+                [{"pointer": "/item", "detail": "an item of the review"}],
+            )
+        if item in rv["corrections"]:
+            raise Problem(
+                409,
+                "review-item-corrected",
+                "This item is corrected",
+                "Your correction is kept and never changed.",
+            )
+        _write(cid, key, "review.corrected", data)
+        c = course(cid)
+    return 201, {}, RV.public(c, _review_of(c, rid))
 
 
 def _seen_everywhere():
@@ -1421,7 +1649,9 @@ def handle(method, path, headers, read_body, query=""):
             c = course(cid)
             if not c:
                 raise _not_found()
-            return 200, {}, K.knowledge(c)
+            return 200, {}, {**K.knowledge(c), "review": RV.status(c)}
+        if rest[1:2] == ["reviews"]:
+            return _reviews(method, cid, rest[2:], headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

@@ -492,36 +492,43 @@ def wilson(hits, n, z=1.96):
     return max(0.0, (centre - margin) / (1 + z * z / n))
 
 
+def _share(mine, inst, i):
+    """The guess at one session of his (i): the share of the sessions like it (the same session, the same 4H swing) that
+    had passed when the day reached it in which he marked the item, Laplace smoothed. None when he had not used the item
+    yet. Only what was known when the day reached the session: answers written before, drawings saved before its start."""
+    before = [
+        o
+        for o in mine
+        if o["n"] < i["g"] and (o["round"] != i["round"] or o["at"] < i["s"])
+    ]
+    if not before:
+        return None  # an item he had not used yet is not guessed
+    prior = [
+        j
+        for j in inst
+        if j["p"] is not None
+        and j["p"] < i["g"]
+        and j["key"] == i["key"]
+        and j["htf"] == i["htf"]
+    ]
+    marks = sum(
+        1
+        for j in prior
+        if any(o["round"] == j["round"] and j["s"] <= o["at"] < j["e"] for o in before)
+    )
+    return (marks + 1) / (len(prior) + 2)
+
+
 def _guesses(mine, inst):
     """(n, hits) of the guesses on one item."""
     n = hits = 0
     for i in inst:
         if i["htf"] is None or i["p"] is None:
             continue
-        # what was known when the day reached the session: answers written before, drawings saved before its start
-        before = [
-            o
-            for o in mine
-            if o["n"] < i["g"] and (o["round"] != i["round"] or o["at"] < i["s"])
-        ]
-        if not before:
-            continue  # an item he had not used yet is not guessed
-        prior = [
-            j
-            for j in inst
-            if j["p"] is not None
-            and j["p"] < i["g"]
-            and j["key"] == i["key"]
-            and j["htf"] == i["htf"]
-        ]
-        marks = sum(
-            1
-            for j in prior
-            if any(
-                o["round"] == j["round"] and j["s"] <= o["at"] < j["e"] for o in before
-            )
-        )
-        guess = (marks + 1) / (len(prior) + 2) >= 0.5
+        share = _share(mine, inst, i)
+        if share is None:
+            continue
+        guess = share >= 0.5
         actual = any(
             o["round"] == i["round"] and i["s"] <= o["at"] < i["e"] for o in mine
         )
@@ -536,11 +543,8 @@ def _gap_line(name, key, htf):
     )
 
 
-def _map(c, reads):
-    """(the knowledge answer, the open gaps as {(item, session, 4H)})."""
-    budget = [reads]
-    obs = observations(c)
-    inst = instances(c, budget)
+def names_and_order(c, obs):
+    """({concept: the name he gave it}, the map's items in order: the seven tools, then each item as he first used it)."""
     names, order = {}, list(TOOLS)
     for rid, r in sorted((c.get("rounds") or {}).items(), key=lambda x: int(x[0][1:])):
         for a in sorted((r.get("answers") or {}).values(), key=lambda a: a["n"]):
@@ -549,6 +553,34 @@ def _map(c, reads):
     for o in sorted(obs, key=lambda o: o["n"]):
         if o["item"] not in order:
             order.append(o["item"])
+    return names, order
+
+
+def his_words(c):
+    """{item: [{words, written_at, review}]}: his corrections of the reviews, newest first."""
+    out = collections.defaultdict(list)
+    for rv in c.get("reviews") or []:
+        for item, x in (rv.get("corrections") or {}).items():
+            out[item].append(
+                (
+                    x["n"],
+                    {
+                        "words": x["words"],
+                        "written_at": x["written_at"],
+                        "review": rv["id"],
+                    },
+                )
+            )
+    return {k: [x for _, x in sorted(v, key=lambda t: -t[0])] for k, v in out.items()}
+
+
+def _map(c, reads):
+    """(the knowledge answer, the open gaps as {(item, session, 4H)})."""
+    budget = [reads]
+    obs = observations(c)
+    inst = instances(c, budget)
+    names, order = names_and_order(c, obs)
+    words = his_words(c)
     sess_order = [k for k, _ in S.CHECKPOINTS]
     items, open_gaps = [], set()
     for item in order:
@@ -583,6 +615,7 @@ def _map(c, reads):
                 "confidence": round(conf, 4),
                 "known": coverage >= 1 and conf >= BAR,
                 "gaps": [_gap_line(name, k, h) for k, h in gaps],
+                "his_words": words.get(item, []),
             }
         )
     used = [x for x in items if x["observations"]]
@@ -592,6 +625,62 @@ def _map(c, reads):
         "items": items,
         "next_open": bool(used) and all(x["known"] for x in used),
     }, open_gaps
+
+
+READS_FOR_EXPECT = 4  # facts read for what a round expects
+
+
+def expect(c, rid, reads=READS_FOR_EXPECT):
+    """[{item, name, session, p}]: the items the system expects him to mark in the next of his sessions, with the share
+    the map's guess gives (_share, yes at 0.5 or more), the likeliest first. The session is the one he is in when it began
+    by the day's moment and he has drawn nothing in it yet, else the next to begin. The 4H swing is read at the session's
+    start when the day has reached it, else at the moment: never a candle the day has not reached. [] with no history."""
+    r = c["rounds"][rid]
+    moment = r["moment"]
+    drawn = [
+        d.get("at") for d in r.get("drawings") or [] if isinstance(d.get("at"), int)
+    ]
+    target = None
+    for key, s, e in windows(c, r["date"]):
+        if s <= moment < e and not any(s <= at < e for at in drawn):
+            target = (key, s, e)
+            break
+        if s > moment:
+            target = (key, s, e)
+            break
+    obs = observations(c)
+    if target is None or not obs:
+        return []
+    key, s, e = target
+    budget = [reads]
+    sm = _summary(r["coin"], min(s, moment), budget)
+    if not sm or sm[0] is None:
+        return []
+    start = S.day_bounds(r["date"])[0]
+    moves = r.get("moved") or []
+    if start >= s:
+        g = int(rid[1:])
+    else:
+        g = next((n for n, to in moves if to >= s), None)
+    if g is None:
+        g = math.inf  # not reached yet: every answer written so far was written before
+    inst = instances(c, budget)
+    i = {"round": rid, "key": key, "s": s, "e": e, "g": g, "p": None, "htf": sm[0]}
+    names, order = names_and_order(c, obs)
+    out = []
+    for item in order:
+        share = _share([o for o in obs if o["item"] == item], inst, i)
+        if share is not None and share >= 0.5:
+            out.append(
+                {
+                    "item": item,
+                    "name": name_of(item, names=names),
+                    "session": key,
+                    "p": round(share, 4),
+                }
+            )
+    out.sort(key=lambda x: -x["p"])
+    return out
 
 
 def knowledge(c, reads=READS_PER_MAP):

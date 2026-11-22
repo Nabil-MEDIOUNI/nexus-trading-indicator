@@ -59,12 +59,13 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   // up by the breadcrumb: the path, its level, the open day
   await page.locator(".crumbs a", { hasText: "Simulator" }).click();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
-  await expect(page.locator(".sim-card .sim-kicker")).toHaveText("Level 1 of 5");
+  await expect(page.locator(".sim-unit-h .sim-kicker").first()).toHaveText("Level 1 of 5"); // said once, in the path's band
   await expect(page.locator("#simLevelH")).toHaveText("How you read");
   await expect(page.locator(".sim-locked")).toHaveCount(4);
   // the level's skills, each a ring, the checkpoint last: nothing known yet
-  await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Volume", "Checkpoint"]);
-  expect(await page.locator(".sim-skills .sim-skill").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["new", "new", "new", "new", "new", "new", "new", "locked"]);
+  await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Volume", "Review", "Checkpoint"]);
+  expect(await page.locator(".sim-skills .sim-skill").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["new", "new", "new", "new", "new", "new", "new", "locked", "locked"]);
+  await expect(page.locator("#simReview")).toHaveAttribute("aria-label", "Review: opens after 5 more answers");
   await page.locator(".sim-skill-in", { hasText: "Fair value gaps" }).click(); // a skill's card: what is known, the way to practise
   await expect(page.locator("#simPop")).toBeVisible();
   await expect(page.locator("#simPop h3")).toHaveText("Fair value gaps");
@@ -150,3 +151,34 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
     }
   });
 }
+
+test("the review: due after five answers, Claude's recap one block per skill, his word kept where it is wrong", async ({ page, app }) => {
+  test.setTimeout(300000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid } = await newCourse(page, "Reviewed");
+  // the test's server has no history behind the facts: the map and the review are given as the server sends them
+  const items = [{ item: "fvg", name: "Fair value gaps", says: "You mark the 15m gap left by the London push.", asks: "Do you mark it when the 4H goes up?", correction: null }];
+  let written = null; const sent = [];
+  await page.route(new RegExp(`/api/v1/courses/${cid}/knowledge$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, review: { due: !written, answered_since: written ? 0 : 5, every: 5, last: written ? { id: "rv_1", written_at: "2026-11-22 18:00" } : null } } }); });
+  await page.route(new RegExp(`/api/v1/courses/${cid}/reviews$`), async (route) => {
+    if (route.request().method() === "POST") { written = { id: "rv_1", written_at: "2026-11-22 18:00", items }; return route.fulfill({ status: 201, json: written }); }
+    route.fulfill({ status: 200, json: { reviews: written ? [written] : [] } });
+  });
+  await page.route(new RegExp(`/api/v1/courses/${cid}/reviews/rv_1/corrections$`), async (route) => { const b = route.request().postDataJSON(); sent.push(b); written = { ...written, items: written.items.map((x) => (x.item === b.item ? { ...x, correction: { words: b.words, written_at: "now" } } : x)) }; route.fulfill({ status: 201, json: written }); });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator(".sim-book")).toHaveAttribute("data-state", "due");
+  await page.locator("#simReview").click();
+  await expect(page.locator("#simRvDlg")).toBeVisible();
+  await expect(page.locator(".sim-rv-item h4")).toHaveText(["Fair value gaps"]);
+  await expect(page.locator(".sim-rv-item")).toContainText("Do you mark it when the 4H goes up?");
+  await expectNoViolations(page, "the review");
+  expect(await controlAudit(page, "#simRvDlg")).toEqual([]);
+  await page.locator("#rv-fvg").fill("Only when the 4H goes down");
+  await page.locator('.sim-rv-fix button[type="submit"]').click();
+  await expect(page.locator(".sim-rv-his")).toHaveText("You said Only when the 4H goes down");
+  expect(sent).toEqual([{ item: "fvg", words: "Only when the 4H goes down" }]);
+  await page.locator("#simRvClose").click();
+  await expect(page.locator(".sim-book")).toHaveAttribute("data-state", "known"); // the last recap, there to read again
+});
+
