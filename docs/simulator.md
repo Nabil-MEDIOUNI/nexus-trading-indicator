@@ -1,15 +1,16 @@
 # The Simulator
 
-The Nexus Cockpit's place to learn, agreed with the trader on 2026-11-19 and rebuilt for teaching on 2026-11-22. This file
-holds what stays true whatever the path looks like: the days, the positions, the market data and how it is built. When the
-trader changes a decision, this file changes first, in the decision log at the end.
+The Nexus Cockpit's place to learn, agreed with the trader on 2026-11-19 and rebuilt around his trades on 2026-11-22. This
+file holds the path, the days, the positions, the market data and how it is built. When the trader changes a decision, this
+file changes first, in the decision log at the end.
 
 ## In one paragraph
 
-The trader plays real past days blind and teaches the system his own way of reading and trading. He draws on a day,
-places his positions, and talks each one through with Claude. What the system learns stays, and his path moves on when the
-system knows everything he showed it. A path that graduates is a system, and its pages (Live, Reviews, Backtest, Forward,
-Accounts, Statistics, Improve) answer under `/systems/<id>/`.
+The trader trades real past days blind, and the system learns how he finds his trades: which tools and concepts he
+uses, in which window, and why he takes or passes. Claude asks about each trade, his reasons are kept in his own words, and
+they become setups he writes, checks and measures. Each simulation learns one way he trades and follows the same path. One
+that graduates is a system, and its pages (Live, Reviews, Backtest, Forward, Accounts, Statistics, Improve) answer under
+`/systems/<id>/`.
 
 ## What it is for, and what it is not
 
@@ -19,11 +20,54 @@ Accounts, Statistics, Improve) answer under `/systems/<id>/`.
 - **Not for:** finding an edge by searching the data, any rule the trader did not confirm, fees, leverage or order
   placement.
 
-## The path and its levels
+## The path
 
-How the path moves, what each level teaches and when the next one opens: `docs/simulator-levels-proposal.md`. How a day is
-taught, the talks and what comes next: `docs/simulator-teach-plan.md`. In the code a path is a course
-(`server/simulator_courses.py`, `/api/v1/courses`).
+Decided with the trader on 2026-11-22: "we're supposed to learn how i trade and what tools i use", never to define what a
+tool is. In the code a simulation is a course (`server/simulator_courses.py`, `/api/v1/courses`), and its path is read
+from its events by `server/simulator_path.py`, never stored, so a level can never open without its evidence.
+
+### What is learned, and what is not
+
+- **His trades.** A trade is a position he placed on a day, played by the strict player, with the talk about it.
+- **His reasons, in his words.** After each trade Claude asks the questions of the Critical Decision Method (Klein,
+  Calderwood and MacGregor, 1989): what he noticed first, which tools and timeframes he looked at and in what order, why
+  this window of the day, what he expected, what makes the stop the point where he is wrong, what draws the target, what
+  would have made him pass. Once the trade has its result, Claude reads his reasons from his own words, never adding one.
+  He edits them and keeps them. Nothing is kept without his word. The same words are the same reason.
+- **His setups, in his words.** A group of his trades that share their reasons, with six parts: the market around it,
+  where and when he looks, what makes him enter, where the stop goes, what draws the target, when he passes.
+- **Never what a tool is.** `server/simulator_tools.md` says what each chart tool is, as professional traders and platforms
+  define it (TradingView, Investopedia, LuxAlgo and others, each named) and exactly how the Cockpit computes it with its
+  numbers. Claude reads it in every talk, and it is never shown to him as a lesson.
+
+### The four levels, each opened by evidence
+
+| Level | He does | It ends when |
+|---|---|---|
+| 1. Trade and explain | Trades past days as he always does, and keeps his reasons for each trade | His reasons stop growing: 15 explained trades at least, and the last 8 in a row brought no new reason (saturation, Guest, Bunce and Johnson 2006). Once passed it stays passed |
+| 2. Write your setups | Claude drafts the groups from his reasons, he keeps, edits or writes each one | Every trade explained before his last setup was written is in a setup he keeps |
+| 3. Trade by your setups | On new days, says which setup each trade is. Claude checks it against the setup's parts, and his word stands over its check | 18 of his last 20 checked trades since level 1 passed follow their setup |
+| 4. Measure | Keeps trading by his setups | Every setup he keeps has 30 trades or more since level 3 passed, with a result above 0 R on average, and the Kraken account played over them (`trader_book`, the firm's three limits) passed once |
+
+No count of days opens a level. The numbers are in `server/simulator_path.py` and shown on each level's page as they
+move. A setup he edits or retires changes what level 2 reads, so a new idea in level 3 goes into a setup first.
+
+### Graduation, then the cycle
+
+Once level 4 has passed, the simulation graduates on his word (`POST .../graduate`) and becomes a system. Its pages carry
+on: the Backtest (his setups written as code with Claude, then tested on every past day), the Forward test, Live, the
+reviews of each trade and Improve, which sends a changed setup back through the Simulator. He can run several
+simulations, one for each way he trades.
+
+### The pages
+
+- `/simulator`: his simulations, each a card with where it stands. With none yet, the onboarding.
+- `/simulator/new`: four short steps (how he trades, his sessions, how it works, its name), then the first day.
+- `/simulator/<id>`: the path, its four levels then the system's three pages, each a card. Beside them the one next step
+  (continue the open day, explain a trade, write setups, graduate, or trade a new day) and his days.
+- `/simulator/<id>/levels/<n>`: what the level holds: his reasons, his setups in his words, his last checks, the measure.
+- `/simulator/<id>/days/<day>`: the Reviews page's frame with one sidebar, the day named by its weekday. Under each trade
+  its talk, its reasons and from level 3 its setup.
 
 ## The days
 
@@ -65,10 +109,21 @@ A day runs from 07:00 to 23:59 Berlin, on a random unseen day of one market, the
 (prices as percent from the day's open). The server knows all three and never sends them. All the history before the day
 is visible on every timeframe. The day moves only forward. His replay can go back freely up to the day's moment.
 
+### Blind times
+
+Every time of a round leaves the server moved by the round's shift and comes in with it taken off
+(`server/simulator_rounds.py` `shift_of`, `tests/test_simulator_times.py`), so no answer holds a true time of a blind day.
+The events, the facts, the minutes and the player keep the true times, so nothing about lookahead changes. Claude's
+prompts hold clock times only, never a date. The export keeps the true times: it is his own data. The shift is a whole
+number of weeks back to a day between 1996 and 2005 whose Berlin and New York offsets match the true day's on every day
+from 121 days before it to 57 days after, so the weekday, the Berlin clock and every session stay the same.
+
 ### A position
 
 - **Placed at the moment,** at the current price, with its stop and its target. It is locked once placed and a loss stands.
   **One position at a time,** a new one only after the previous one has closed.
+- **Its fill** is the open of the minute after it is placed, as the strict player fills every position, and its R is
+  measured from that fill. The page says it once that minute has closed.
 - **Its result** is played by `position_result.play_strict`, the one player of the backtest, the forward test and Live, and
   shown only once the day has passed its exit.
 - **A position open at 23:59** keeps playing, a week of minutes at a time, until its stop or its target. The days it ran
@@ -84,8 +139,8 @@ is visible on every timeframe. The day moves only forward. His replay can go bac
 - **A graduated system's pages live under its id:** `/systems/<id>/live`, `/backtest`, `/forward`, `/accounts`,
   `/statistics`, `/improve`.
 - **The footer:** prices from Kraken, how current the history is, his data stays on this computer, the version.
-- **Settings:** his data (export, delete, start fresh), the comfort settings, the history keeper's status, his path and a
-  way to start over (the old path is archived, never deleted).
+- **Settings:** his data (export, delete, start fresh), the comfort settings, the history keeper's status, his
+  simulations with what he answered when each started, a new one, and Archive (never deleted).
 
 ## The market data
 
@@ -137,11 +192,12 @@ terms, only new minutes would be at stake.
 - **Every action is an event,** written once and never edited. A correction is a new event. The log is the truth, the
   screens are views of it (the event sourcing pattern). An event of a type the code no longer writes is passed over.
 - **Each event carries its schema version,** so data written today reads correctly after the code changes.
-- **The API is organised by resources and versioned:** `/api/v1/courses/{id}`, `.../rounds/{round}` with its `moves`,
-  `candles`, `drawings`, `positions` and `talk`, and `/api/v1/systems/{id}`.
+- **The API is organised by resources and versioned:** `/api/v1/courses/{id}` with its `path`, `setups` and `graduate`,
+  `.../rounds/{round}` with its `moves`, `candles`, `drawings`, `positions`, `talk`, `reasons` and `checks`, and
+  `/api/v1/systems/{id}`.
 - **Every write carries an idempotency key,** so a double click or a retry never records a decision twice.
 - **The server validates everything,** and the page shows only what the server has stored.
-- **Page addresses carry their ids** (`/simulator/days/<day>`), so every screen can be linked and reloaded.
+- **Page addresses carry their ids** (`/simulator/<id>/days/<day>`), so every screen can be linked and reloaded.
 - **The work happens in the `simulator` folder** beside the main folder, on its own branch, and joins the main folder
   when each part is done and tested.
 
@@ -155,8 +211,7 @@ replay fast. The method is in the `until-done` skill's `references/stress-and-ed
 
 ## Decision log
 
-The decisions about the data that still stand. The decisions about the levels of before were replaced on 2026-11-22
-(`docs/simulator-levels-proposal.md`).
+The decisions that stand. The levels of before (a map of tools filled by marking them) were replaced on 2026-11-22.
 
 | # | Decided | Considered instead | Why |
 |---|---|---|---|
@@ -173,12 +228,20 @@ The decisions about the data that still stand. The decisions about the levels of
 | 40 | Seen is a date on every market, and covers dealt days, days a position ran into, days watched live | Seen as a market and a day, as a range of years | Markets move together on a date, and what he saw is what the rules have seen |
 | 42 | The sealed year moves forward with each version | One fixed sealed year | A sealed year used by several versions is no longer unseen |
 | 47 | A day is dealt from every market of the list, the course has no split into learning and test markets | Learning and test markets | The split was the exam of the levels of before (2026-11-22) |
+| 48 | The system learns how he finds trades: his trades, his reasons in his words, his setups | A map of tools filled by marking them, tool lessons | His edge is how he combines tools, a tool's definition is public (the trader, 2026-11-22) |
+| 49 | Tool definitions saved once from professional sources, matched to the Cockpit's numbers, for Claude only | Taught to him, or Claude guessing | He knows his tools. Claude must never teach or guess one |
+| 50 | Four levels opened by evidence: saturation, setups written, setups followed, setups measured with the account passed | Levels by days played, five levels with a tool map | Realistic: the AI writes down and checks his rules, the market question is measured in R only at level 4 |
+| 51 | A simulation is the thing he creates, several side by side, each graduating into a system | One path, a playbook | His word, 2026-11-22: many systems, so many simulations. "Playbook" was a poor name |
+| 52 | A day is shown by its weekday, never a count | Day 1, Day 2 | His word, 2026-11-22 |
+| 53 | Every round's times shifted to a past year with the same weekday and clocks | Real epoch times in answers | A real time names the date of a blind day |
 
 ## Sources
 
 - Judgmental bootstrapping: [Armstrong](https://marketing.wharton.upenn.edu/wp-content/uploads/2020/07/93-JSA-Judgmental-Bootstrapping-Inferring-Experts-Rules-for-Forecasting.pdf), [policy capturing](https://en.wikipedia.org/wiki/Policy_capturing)
 - Reasons at the moment of decision: [Schooler 1993](https://labs.psych.ucsb.edu/schooler/jonathan/sites/labs.psych.ucsb.edu.schooler.jonathan/files/pubs/schooler1993.pdf), [think aloud methods](https://sk.sagepub.com/ency/edvol/embed/researchdesign/chpt/thinkaloud-methods)
 - Anchoring by an AI shown first: [Dietz 2026](https://www.cs.unh.edu/~dietz/papers/dietz2026human.pdf)
+- Saturation: [Guest, Bunce and Johnson 2006](https://journals.sagepub.com/doi/10.1177/1525822X05279903)
+- Setups written and measured: [SMB's PlayBook](https://traderlion.com/trading-books/the-playbook-summary/), [setup tags and expectancy](https://takeprofitapp.com/en/learn/trade-journal-apps-comparison), [rule checks](https://daytradingtoolkit.com/reviews/tradersync-review), [prepare, plan, perform, review](https://tradingmarkets.com/?p=642202), [practice with a goal](https://www.tradezella.com/blog/deliberate-trading-practice-guide)
 - Klein's Critical Decision Method: [CDM probes](https://isgb.otago.ac.nz/infosci/nigel.stanger/Discussion_Papers/raw/master/Papers/1997/97-04/dp1997-04.pdf), [cognitive task analysis](https://www.globalcognition.org/cognitive-task-analysis/)
 - Learning from corrections: [Waikato](https://researchcommons.waikato.ac.nz/bitstreams/f00660a5-1abc-4f91-9777-41d30be91af0/download), [corrections with uncertainty](https://arxiv.org/pdf/1806.02454)
 - Duolingo: [how we learn](https://blog.duolingo.com/how-we-learn-how-you-learn), [Settles and Meeder 2016](https://preview.aclanthology.org/fix_video/P16-1174.pdf), [the home screen path](https://blog.duolingo.com/new-duolingo-home-screen-design), [ways to practise](https://blog.duolingo.com/ways-to-practice-in-duolingo)

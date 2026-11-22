@@ -36,7 +36,7 @@
     kind,
     list: () => call("GET", "/api/v1/courses"),
     get: (id) => call("GET", c(id)),
-    // a course made ready to play in one request (docs/simulator-teach-plan.md): { name, style, sessions }
+    // a simulation made ready to play in one request: { name, style, sessions }
     create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}) }, { key }),
     archive: (id, version, key) => call("POST", `${c(id)}/archive`, {}, { key, version }),
     // its days: dealt, read, moved forward. Never the market or the date
@@ -47,12 +47,17 @@
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
-    // what the system knows of his way (docs/simulator-levels-proposal.md), and his answer to what it read of a drawing
-    knowledge: (id) => call("GET", `${c(id)}/knowledge`),
-    answer: (id, rid, body, key) => call("POST", `${r(id, rid)}/answers`, body, { key }),
-    // the review: Claude's recap of what it learned, for his corrections
-    reviews: (id) => call("GET", `${c(id)}/reviews`),
-    review: (id, key, claudeCall, signal) => call("POST", `${c(id)}/reviews`, {}, { key, claudeCall, signal }),
-    correct: (id, rv, body, key) => call("POST", `${c(id)}/reviews/${encodeURIComponent(rv)}/corrections`, body, { key }),
+    // the path (docs/simulator.md, The path): the levels and what fills them
+    path: (id) => call("GET", `${c(id)}/path`),
+    // his reasons for a trade: Claude's reading of his words (a draft), then his own word
+    readReasons: (id, rid, at, claudeCall, signal) => call("POST", `${r(id, rid)}/reasons/read`, { at }, { claudeCall, signal }),
+    reasons: (id, rid, at, list, key) => call("POST", `${r(id, rid)}/reasons`, { at, reasons: list }, { key }),
+    // a trade checked against one of his setups: by Claude, or by his word when follows is given
+    check: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/checks`, body, { key, claudeCall, signal }),
+    // his setups: Claude's draft, one written in his words, one retired
+    draftSetups: (id, claudeCall, signal) => call("POST", `${c(id)}/setups/draft`, {}, { claudeCall, signal }),
+    setup: (id, body, key) => call("POST", `${c(id)}/setups`, body, { key }),
+    retire: (id, sid, key) => call("POST", `${c(id)}/setups/${encodeURIComponent(sid)}/retire`, {}, { key }),
+    graduate: (id, key) => call("POST", `${c(id)}/graduate`, {}, { key }),
   };
 })(window);

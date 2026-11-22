@@ -1,4 +1,4 @@
-"""The Simulator's courses (docs/simulator-teach-plan.md, docs/simulator.md): /api/v1/courses.
+"""The Simulator's courses (docs/simulator.md, docs/simulator.md): /api/v1/courses.
 
 A course is his path of days. It is made ready to play in one request, with his style and his sessions, archived, never
 deleted. Everything about a course is read from its events (simulator_events.py): created (with its whole configuration, so a
@@ -17,13 +17,16 @@ The API (tests/test_simulator_courses.py):
   PUT  .../rounds/{round}/drawings             his drawings on the day: {"drawings"}
   POST .../rounds/{round}/positions            a position at the moment's price: {"side", "stop", "target", "at"}
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
-  POST .../rounds/{round}/answers              his answer to a drawing's reading: {"drawing", "answer": "yes" | "other",
-                                               "words"} (words 1 to 500 characters, needed for other)
-  GET  /api/v1/courses/{id}/knowledge          what the system knows of his reading (simulator_knowledge.py), and
-                                               whether a review is due
-  GET  /api/v1/courses/{id}/reviews            Claude's recaps, newest first, with his corrections (simulator_review.py)
-  POST /api/v1/courses/{id}/reviews            a recap asked of Claude, once due: {}
-  POST .../reviews/{review}/corrections        his correction of one item: {"item", "words"} (1 to 500 characters)
+  POST .../rounds/{round}/reasons/read        Claude's reading of his reasons for a trade, from his talk: {"at"}. A draft,
+                                               never kept
+  POST .../rounds/{round}/reasons              his reasons for a trade, confirmed: {"at", "reasons": [{"id"?, "words"}]}
+  POST .../rounds/{round}/checks               a trade checked against one of his setups: {"at", "setup"} (Claude reads
+                                               it) or {"at", "setup", "follows"} (his own word). setup null: none
+  GET  /api/v1/courses/{id}/path               the levels and what fills them (simulator_path.py)
+  POST /api/v1/courses/{id}/setups             a setup in his words: {"id"?, "name", "parts", "trades"}
+  POST /api/v1/courses/{id}/setups/draft       Claude's draft of his setups from his trades and reasons, never kept
+  POST .../setups/{setup}/retire               a setup he no longer keeps
+  POST /api/v1/courses/{id}/graduate           the course becomes a system, once level 4 has passed
   GET  /api/v1/systems[/{id}]                  the courses that graduated, read only
 Every write carries an Idempotency-Key, kept per course: a key is unique within the course it writes to, as a key is per
 resource in most APIs. If-Match with an old version is a 412. Every refusal is RFC 9457 problem details
@@ -37,13 +40,11 @@ import logging
 import os
 import re
 import threading
-import time
 import unicodedata
 
 import shared
 import simulator_events as E
-import simulator_knowledge as K
-import simulator_review as RV
+import simulator_path as P
 import simulator_rounds as S
 
 log = logging.getLogger("nexus")
@@ -159,7 +160,10 @@ def _ptr(field):
 
 def _not_found():
     return Problem(
-        404, "course-not-found", "No such course", "There is no course with this id."
+        404,
+        "course-not-found",
+        "No such simulation",
+        "There is no simulation with this id.",
     )
 
 
@@ -167,8 +171,8 @@ def _not_playing(what):
     return Problem(
         409,
         "course-not-locked",
-        "The course is not playing",
-        f"Only a playing course {what}.",
+        "The simulation is not playing",
+        f"Only a playing simulation {what}.",
     )
 
 
@@ -296,7 +300,8 @@ def _fold_one(cid, c, e):
             "graduated_at": None,
             "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
             "seen": {},  # the Berlin dates seen, on every market at once
-            "reviews": [],  # Claude's recaps in the order written, each with his corrections
+            "reasons": {},  # his reasons by id: {words, n}, each kept once he confirmed it (simulator_path.py)
+            "setups": {},  # his setups by id, in his words
             "version": e["n"],
         }
     if c is None:
@@ -328,7 +333,7 @@ def _fold_one(cid, c, e):
         r["moment"] = to
         r.setdefault("moved", []).append(
             [e["n"], to]
-        )  # when the day reached each moment: the knowledge map's guesses read it
+        )  # when the day reached each moment
     elif t == "round.placed":
         r = c["rounds"].get(d.get("round"))
         if (
@@ -354,7 +359,7 @@ def _fold_one(cid, c, e):
             return c  # a position the API would refuse (another moment, one still open, a value): passed over
         r.setdefault("positions", []).append(
             {k: d[k] for k in ("at", "side", "entry", "stop", "target", "base", "tick")}
-            | {"placed": e["berlin"]}
+            | {"placed": e["berlin"], "n": e["n"]}
         )
     elif t == "round.filled":
         r = c["rounds"].get(d.get("round"))
@@ -399,92 +404,64 @@ def _fold_one(cid, c, e):
         holder.setdefault(field, {"said": []})["said"].append(
             {"by": d["by"], "words": words.strip(), "at": e["berlin"]}
         )
-    elif t == "drawing.answered":
+    elif t == "trade.explained":
         r = c["rounds"].get(d.get("round"))
+        pos = S.position_at(r or {}, d.get("at"))
+        rs = d.get("reasons")
         if (
             c["status"] != "locked"
-            or not r
-            or not isinstance(d.get("drawing"), str)
-            or (
-                d["drawing"] in (r.get("answers") or {})
-                and not K.moved(
-                    r["answers"][d["drawing"]].get("points"), d.get("points") or []
-                )
-            )  # a drawing is answered again only once moved from where it was read
-            or not (
-                d.get("points") is None
-                or (
-                    isinstance(d["points"], list)
-                    and all(S._num(x) for x in d["points"])
-                )
-            )
-            or d.get("answer") not in ("yes", "other")
-            or not isinstance(d.get("item"), str)
-            or not d["item"]
-            or not _is_int(d.get("at"))
-            or d.get("tf") not in (None, *TIMEFRAMES)
-            or d.get("session") not in (None, *WINDOWS)
-            or d.get("htf") not in (None, *K.HTF)
-            or not isinstance(d.get("parts"), (dict, type(None)))
-        ):
-            return c  # an answer the API would refuse, or a second one: the first answer stands
-        r.setdefault("answers", {})[d["drawing"]] = {
-            k: d.get(k)
-            for k in (
-                "answer",
-                "words",
-                "read",
-                "item",
-                "parts",
-                "tf",
-                "session",
-                "htf",
-                "at",
-                "said",
-                "tool",
-                "points",
-            )
-        } | {"n": e["n"]}
-    elif t == "review.written":
-        items = d.get("items")
-        if (
-            c["status"] != "locked"
-            or not isinstance(d.get("id"), str)
-            or any(x["id"] == d["id"] for x in c["reviews"])
-            or not isinstance(items, list)
-            or not items
+            or not pos
+            or not isinstance(rs, list)
+            or not rs
             or not all(
                 isinstance(x, dict)
-                and all(isinstance(x.get(k), str) for k in ("item", "says", "asks"))
-                for x in items
+                and isinstance(x.get("id"), str)
+                and P.REASON_ID.match(x["id"])
+                and isinstance(x.get("words"), str)
+                and x["words"].strip()
+                for x in rs
             )
         ):
-            return c  # a review the API would not write, or a second one of an id
-        c["reviews"].append(
-            {
-                "id": d["id"],
-                "n": e["n"],
-                "written_at": e["berlin"],
-                "items": [{k: x[k] for k in ("item", "says", "asks")} for x in items],
-                "corrections": {},
-            }
-        )
-    elif t == "review.corrected":
-        rv = next((x for x in c["reviews"] if x["id"] == d.get("review")), None)
-        words = d.get("words")
+            return c  # reasons the API would refuse
+        for x in rs:
+            c["reasons"].setdefault(x["id"], {"words": x["words"].strip(), "n": e["n"]})
+        pos["reasons"] = list(
+            dict.fromkeys(x["id"] for x in rs)
+        )  # a later confirmation replaces the trade's reasons
+    elif t == "setup.written":
+        sid = d.get("id")
         if (
             c["status"] != "locked"
-            or not rv
-            or d.get("item") not in [x["item"] for x in rv["items"]]
-            or d["item"] in rv["corrections"]
-            or not isinstance(words, str)
-            or not 1 <= len(words.strip()) <= RV.WORDS_MAX
+            or not isinstance(sid, str)
+            or not P.SETUP_ID.match(sid)
         ):
-            return c  # a correction the API would refuse, or a second one: the first stands
-        rv["corrections"][d["item"]] = {
-            "words": words.strip(),
-            "written_at": e["berlin"],
-            "n": e["n"],
+            return c
+        setup, bad = P.check_setup(d, P.trade_keys(c))
+        if bad:
+            return c  # a setup the API would refuse
+        c["setups"][sid] = {"id": sid, **setup, "n": e["n"], "retired": False}
+    elif t == "setup.retired":
+        found = c["setups"].get(d.get("id"))
+        if c["status"] != "locked" or not found:
+            return c
+        found["retired"] = True
+    elif t == "trade.checked":
+        r = c["rounds"].get(d.get("round"))
+        pos = S.position_at(r or {}, d.get("at"))
+        if (
+            c["status"] != "locked"
+            or not pos
+            or not isinstance(d.get("follows"), bool)
+            or (d.get("setup") is not None and d.get("setup") not in c["setups"])
+            or d.get("by") not in ("him", "claude")
+            or not isinstance(d.get("note", ""), str)
+        ):
+            return c  # a check the API would refuse
+        pos["check"] = {
+            "setup": d.get("setup"),
+            "follows": d["follows"],
+            "note": (d.get("note") or "")[:500],
+            "by": d["by"],
         }
     elif t == "round.closed":
         r = c["rounds"].get(d.get("round"))
@@ -587,6 +564,9 @@ def _light(c):
         )
     }
     out["rounds"] = len(c.get("rounds") or {})  # counted, never listed
+    out["path"] = P.summary(
+        c
+    )  # its level and counts, so the list needs no second request
     return out
 
 
@@ -665,8 +645,8 @@ def _match(headers, c):
         raise Problem(
             412,
             "version-changed",
-            "The course changed since you saw it",
-            f"The course is at version {c['version']}. Read it again before this change.",
+            "The simulation changed since you saw it",
+            f"The simulation is at version {c['version']}. Read it again before this change.",
         )
 
 
@@ -677,7 +657,7 @@ def _name_free(name):
             raise Problem(
                 409,
                 "name-taken",
-                "Another course has this name",
+                "Another simulation has this name",
                 f"{c['name']} is the name of a course you have. Pick another name.",
                 [{"pointer": "/name", "detail": "the name of another course"}],
             )
@@ -764,7 +744,7 @@ def _archive(cid, headers, read_body):
             raise Problem(
                 409,
                 "course-archived",
-                "The course is archived",
+                "The simulation is archived",
                 "It is archived already.",
             )
         _write(cid, key, "course.archived", {})
@@ -784,7 +764,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             404,
             "round-not-found",
             "No such round",
-            "This course dealt no round with this id.",
+            "This simulation has no day with this id.",
         )
     if len(rest) == 2:
         if rest[1] == "moves" and method == "POST":
@@ -797,8 +777,12 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
-        if rest[1] == "answers" and method == "POST":
-            return _answered(c, rest[0], headers, read_body)
+        if rest[1] == "reasons" and method == "POST":
+            return _his_reasons(c, rest[0], headers, read_body)
+        if rest[1] == "checks" and method == "POST":
+            return _checked(c, rest[0], headers, read_body)
+    if len(rest) == 3 and rest[1:] == ["reasons", "read"] and method == "POST":
+        return _read_reasons(c, rest[0], read_body)
     if method == "GET":
         rounds = c["rounds"]
         if not rest:
@@ -809,7 +793,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             404,
             "round-not-found",
             "No such round",
-            "This course dealt no round with this id.",
+            "This simulation has no day with this id.",
         )
     if method != "POST" or rest:
         read_body()
@@ -849,19 +833,14 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             raise Problem(
                 409,
                 "course-not-locked",
-                "The course is not playing",
-                "A course deals its days until it is archived or graduates.",
+                "The simulation is not playing",
+                "A simulation deals its days until it is archived or graduates.",
             )
         try:
             choices, seed = S.candidates(c, key, _seen_everywhere())
-            # a day that holds what the system does not know yet, of a seeded sample (simulator_knowledge.pick), the
-            # gaps and the days read in DEAL_SECONDS together
-            until = time.monotonic() + K.DEAL_SECONDS
             got = (
-                K.pick(c, choices, seed, K.open_gaps(c, deadline=until), until)
-                if choices
-                else None
-            )
+                choices[seed % len(choices)] if choices else None
+            )  # a random unseen day
         except S.NotReady as err:
             raise Problem(
                 503,
@@ -1311,7 +1290,7 @@ def _round_candles(c, rid, query):
             422,
             "invalid",
             "A value is not allowed",
-            "This course's chart has "
+            "This simulation's chart has "
             + ", ".join(c["config"]["chart"]["timeframes"])
             + ".",
             [{"pointer": "/tf", "detail": "a timeframe of the course"}],
@@ -1389,266 +1368,273 @@ def _round_candles(c, rid, query):
 
 
 def _one(c, rid):
-    """One round as every answer about it gives it, with the readings of his drawings not answered yet."""
-    out = S.view(c, rid, c["rounds"][rid])
-    try:
-        out["proposals"] = K.proposals(c, c["rounds"][rid])
-    except Exception:  # noqa: BLE001 - a reading that fails never fails the round
-        log.exception("simulator: the drawings' readings failed")
-        out["proposals"] = []
-    try:
-        out["expect"] = K.expect(c, rid)
-    except Exception:  # noqa: BLE001 - a guess that fails never fails the round
-        log.exception("simulator: what the round expects failed")
-        out["expect"] = []
-    return out
+    """One round as every answer about it gives it."""
+    return S.view(c, rid, c["rounds"][rid])
 
 
-ANSWERS = ("yes", "other")
-
-
-def _answered(c, rid, headers, read_body):
-    """His answer to how a drawing was read: {"drawing", "answer": "yes" | "other", "words"}. A yes confirms the reading, an
-    other keeps his words as a concept of his own. Once a drawing, never changed."""
-    key = _need_key(headers)
-    body = _body(read_body)
-    drawing, answer, words = (body.get(k) for k in ("drawing", "answer", "words"))
-    bad = []
-    if set(body) - {"drawing", "answer", "words"}:
-        bad.append({"pointer": "", "detail": "drawing, answer and words only"})
-    if not isinstance(drawing, str) or not 1 <= len(drawing) <= 64:
-        bad.append({"pointer": "/drawing", "detail": "the id of a drawing of the day"})
-    if answer not in ANSWERS:
-        bad.append({"pointer": "/answer", "detail": "yes or other"})
-    if words is not None and (
-        not isinstance(words, str) or not 1 <= len(words.strip()) <= 500
-    ):
-        bad.append({"pointer": "/words", "detail": "your words, 1 to 500 characters"})
-    elif words is None and answer == "other":
-        bad.append({"pointer": "/words", "detail": "what you marked, in your words"})
-    if bad:
-        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
-    words = words.strip() if isinstance(words, str) else None
-    cid = c["id"]
-    with LOG.hold(cid):
-        c = course(cid)
-        used = LOG.key_used(cid, key)
-        if used:
-            ev = LOG.event_of(cid, key)
-            d = (ev or {}).get("data") or {}
-            if used[0] != "drawing.answered" or (
-                d.get("round"),
-                d.get("drawing"),
-                d.get("answer"),
-                d.get("words"),
-            ) != (rid, drawing, answer, words):
-                raise _key_reused()
-            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
-        if c["status"] != "locked":
-            raise _not_playing("takes answers")
-        r = c["rounds"][rid]
-        d = next((x for x in r.get("drawings") or [] if x["id"] == drawing), None)
-        if not d:
-            raise Problem(
-                404,
-                "drawing-not-found",
-                "No such drawing",
-                "The day holds no drawing with this id.",
-            )
-        if drawing in K.live_answers(r):
-            raise Problem(
-                409,
-                "drawing-answered",
-                "This drawing is answered",
-                "Its answer is kept and never changed.",
-            )
-        read = K.read_drawing(c, r, d, [K.READS_PER_VIEW])
-        if not read:
-            raise Problem(
-                409,
-                "drawing-not-read",
-                "This drawing is not read yet",
-                "The chart's facts at its moment could not be read. Try again soon.",
-            )
-        _write(cid, key, "drawing.answered", K.answer_data(rid, d, read, answer, words))
-        c = course(cid)
-    return 201, {}, _one(c, rid)
-
-
-_REVIEWING = (
-    set()
-)  # the courses Claude is writing a review for now: a second ask waits for the first
-
-
-def _review_of(c, rid):
-    rv = next((x for x in c.get("reviews") or [] if x["id"] == rid), None)
-    if not rv:
-        raise Problem(
-            404,
-            "review-not-found",
-            "No such review",
-            "This course has no review with this id.",
-        )
-    return rv
-
-
-def _reviews(method, cid, rest, headers, read_body):
-    """Claude's recaps of what it learned (simulator_review.py): GET lists them newest first, POST asks for one once due,
-    POST <id>/corrections keeps his correction of one item."""
-    c = course(cid)
-    if not c:
-        read_body()
-        raise _not_found()
-    if not rest and method == "GET":
-        return (
-            200,
-            {},
-            {"reviews": [RV.public(c, rv) for rv in reversed(c.get("reviews") or [])]},
-        )
-    if not rest and method == "POST":
-        return _review_ask(c, headers, read_body)
-    if len(rest) == 2 and rest[1] == "corrections" and method == "POST":
-        return _review_fix(c, rest[0], headers, read_body)
-    read_body()
-    if len(rest) > 2 or (len(rest) == 2 and rest[1] != "corrections") or len(rest) == 1:
-        raise Problem(404, "not-found", "Not found", "No such address in the API.")
-    raise Problem(
-        405,
-        "method-not-allowed",
-        "Not allowed",
-        "A review is read or asked for.",
-        headers={"Allow": "GET, POST"},
-    )
-
-
-def _review_ask(c, headers, read_body):
-    """A review asked of Claude, once due. Claude is asked outside the course's hold. A retry of the same key answers the
-    review it wrote and never asks Claude again. When Claude cannot answer, nothing is written and the answer says why."""
+def _ask(ask):
+    """One call of Claude, or a Problem that says why it did not answer."""
     import claude_runner
-    import simulator_talk as T
     from http_utils import HttpError
 
-    key = _need_key(headers)
-    body = read_body()
-    if body not in (None, {}):
-        raise Problem(
-            422,
-            "invalid",
-            "A value is not allowed",
-            "A review is asked with an empty body.",
-            [{"pointer": "", "detail": "an empty object"}],
-        )
-    cid = c["id"]
-    with LOG.hold(cid):
-        c = course(cid)
-        ev = LOG.event_of(cid, key)
-        if ev:
-            if ev["type"] != "review.written":
-                raise _key_reused()
-            return (
-                200,
-                {"Idempotent-Replayed": "true"},
-                RV.public(c, _review_of(c, ev["data"]["id"])),
-            )
-        if c["status"] != "locked":
-            raise _not_playing("writes reviews")
-        if cid in _REVIEWING:
-            raise Problem(
-                409,
-                "review-busy",
-                "Claude is already writing a review",
-                "It shows here when it comes.",
-            )
-        st = RV.status(c)
-        if not st["due"]:
-            raise Problem(
-                409,
-                "review-not-due",
-                "No review is due",
-                f"A review comes after {st['every']} drawings answered. {st['answered_since']} so far.",
-            )
-        known = {item: name for item, name, _ in RV.evidence(c)}
-        ask = T.review_prompt(c)
-        _REVIEWING.add(cid)
     try:
-        reply = claude_runner.ask_claude(ask)
+        return claude_runner.ask_claude(ask)
     except HttpError as e:
         raise Problem(
             409 if e.code == "stopped" else 502,
             "stopped" if e.code == "stopped" else "claude-unavailable",
             "Claude did not answer",
-            f"{e.message} Nothing was written.",
+            e.message,
         ) from None
-    finally:
-        _REVIEWING.discard(cid)
-    items = RV.parse(reply, known)
-    if not items:
+
+
+def _trade_of(c, rid, at):
+    """The position of a round at a moment, or a Problem."""
+    pos = S.position_at(c["rounds"][rid], at) if _is_int(at) else None
+    if not pos:
         raise Problem(
-            502,
-            "claude-unreadable",
-            "Claude's answer could not be read",
-            "It named no item of the map. Nothing was written. Ask again.",
+            409,
+            "no-position",
+            "No position then",
+            "There is no position at this moment.",
         )
-    with LOG.hold(cid):
-        if not LOG.event_of(cid, key):
-            _write(
-                cid, key, "review.written", {"id": RV.review_id(key), "items": items}
-            )
-        c = course(cid)
-        ev = LOG.event_of(cid, key)
-    return 201, {}, RV.public(c, _review_of(c, ev["data"]["id"]))
+    return pos
 
 
-def _review_fix(c, rid, headers, read_body):
-    """His correction of one item of a review: {"item", "words"}. One per item per review, never changed. It is kept as
-    his words for the item."""
+def _at_of(c, rid, body):
+    at = body.get("at")
+    if not _is_int(at):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "the position's moment",
+            [{"pointer": "/at", "detail": "the position's moment"}],
+        )
+    return at - S.shift(c, rid)  # the position's true moment
+
+
+def _read_reasons(c, rid, read_body):
+    """Claude's reading of his reasons for one trade, from his own words in its talk: a draft he edits, never kept."""
+    import simulator_talk as T
+
+    body = _body(read_body)
+    at = _at_of(c, rid, body)
+    pos = _trade_of(c, rid, at)
+    said = [x for x in (pos.get("lesson") or {}).get("said") or [] if x["by"] == "him"]
+    if not said:
+        raise Problem(
+            409,
+            "no-words",
+            "Nothing said yet",
+            "Tell Claude why you took this trade first. Your reasons are read from your words.",
+        )
+    reply = _ask(T.reasons_prompt(c, c["rounds"][rid], pos))
+    return 200, {}, {"reasons": T.parse_reasons(reply, c)}
+
+
+def _his_reasons(c, rid, headers, read_body):
+    """His reasons for a trade, confirmed: {"at", "reasons": [{"id"?, "words"}]}. Only his word keeps them. A later
+    confirmation replaces the trade's reasons."""
     key = _need_key(headers)
     body = _body(read_body)
-    item, words = body.get("item"), body.get("words")
-    bad = []
-    if set(body) - {"item", "words"}:
-        bad.append({"pointer": "", "detail": "item and words only"})
-    if not isinstance(item, str) or not item:
-        bad.append({"pointer": "/item", "detail": "an item of the review"})
-    if not isinstance(words, str) or not 1 <= len(words.strip()) <= RV.WORDS_MAX:
-        bad.append(
-            {
-                "pointer": "/words",
-                "detail": f"your words, 1 to {RV.WORDS_MAX} characters",
-            }
-        )
+    bad = (
+        [{"pointer": "", "detail": "at and reasons only"}]
+        if set(body) - {"at", "reasons"}
+        else []
+    )
+    at = _at_of(c, rid, body)
+    reasons, errors = P.check_reasons(body.get("reasons"))
+    bad += errors
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    data = {"round": rid, "at": at, "reasons": reasons}
     cid = c["id"]
-    data = {"review": rid, "item": item, "words": words.strip()}
     with LOG.hold(cid):
         c = course(cid)
-        rv = _review_of(c, rid)
-        same = LOG.same_request(cid, key, "review.corrected", data)
+        if c["status"] != "locked":
+            raise _not_playing("takes reasons")
+        _trade_of(c, rid, at)
+        same = LOG.same_request(cid, key, "trade.explained", data)
         if same is False:
             raise _key_reused()
         if same:
-            return 200, {"Idempotent-Replayed": "true"}, RV.public(c, rv)
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        _write(cid, key, "trade.explained", data)
+        c = course(cid)
+    return 201, {}, _one(c, rid)
+
+
+def _checked(c, rid, headers, read_body):
+    """A trade checked against one of his setups: {"at", "setup"} for Claude to read whether it follows the setup's parts,
+    {"at", "setup", "follows"} for his own word, {"at", "setup": null} when it is none of his setups. A later check
+    replaces the trade's check."""
+    import simulator_talk as T
+
+    key = _need_key(headers)
+    body = _body(read_body)
+    at = _at_of(c, rid, body)
+    sid, follows = body.get("setup"), body.get("follows")
+    if set(body) - {"at", "setup", "follows"} or (
+        follows is not None and not isinstance(follows, bool)
+    ):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "at, setup and follows (true or false)",
+            [{"pointer": "/follows", "detail": "true or false"}],
+        )
+    cid = c["id"]
+    with LOG.hold(cid):
+        c = course(cid)
         if c["status"] != "locked":
-            raise _not_playing("takes corrections")
-        if item not in [x["item"] for x in rv["items"]]:
+            raise _not_playing("takes checks")
+        pos = _trade_of(c, rid, at)
+        used = LOG.key_used(cid, key)
+        if used:
+            if used[0] != "trade.checked":
+                raise _key_reused()
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        setup = (c.get("setups") or {}).get(sid) if sid is not None else None
+        if sid is not None and (not setup or setup.get("retired")):
             raise Problem(
                 422,
                 "invalid",
                 "A value is not allowed",
-                "This review says nothing of this item.",
-                [{"pointer": "/item", "detail": "an item of the review"}],
+                "one of the setups you keep, or null",
+                [
+                    {
+                        "pointer": "/setup",
+                        "detail": "one of the setups you keep, or null",
+                    }
+                ],
             )
-        if item in rv["corrections"]:
+        if not pos.get("reasons"):
             raise Problem(
                 409,
-                "review-item-corrected",
-                "This item is corrected",
-                "Your correction is kept and never changed.",
+                "no-reasons",
+                "No reasons yet",
+                "Confirm your reasons for this trade first.",
             )
-        _write(cid, key, "review.corrected", data)
+        r = c["rounds"][rid]
+    if sid is None:
+        data = {"follows": False, "note": "None of your setups.", "by": "him"}
+    elif follows is not None:
+        data = {"follows": follows, "note": "", "by": "him"}
+    else:
+        data = {**T.parse_check(_ask(T.check_prompt(c, r, pos, setup))), "by": "claude"}
+    with LOG.hold(cid):
+        if LOG.key_used(cid, key):
+            return 200, {"Idempotent-Replayed": "true"}, _one(course(cid), rid)
+        _write(
+            cid, key, "trade.checked", {"round": rid, "at": at, "setup": sid, **data}
+        )
         c = course(cid)
-    return 201, {}, RV.public(c, _review_of(c, rid))
+    return 201, {}, _one(c, rid)
+
+
+def _setups(method, cid, rest, headers, read_body):
+    """His setups: POST writes one in his words, POST draft asks Claude for a draft, POST <id>/retire stops keeping one."""
+    import simulator_talk as T
+
+    c = course(cid)
+    if not c:
+        read_body()
+        raise _not_found()
+    if method != "POST" or len(rest) > 2:
+        read_body()
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "A setup is written, drafted or retired. The path reads them.",
+            headers={"Allow": "POST"},
+        )
+    if rest == ["draft"]:
+        read_body()
+        if not any(
+            p.get("reasons")
+            for r in c["rounds"].values()
+            for p in r.get("positions") or []
+        ):
+            raise Problem(
+                409,
+                "no-reasons",
+                "No reasons yet",
+                "Your setups are drafted from the reasons you confirmed.",
+            )
+        return 200, {}, {"setups": T.parse_setups(_ask(T.setups_prompt(c)), c)}
+    key = _need_key(headers)
+    body = _body(read_body)
+    if len(rest) == 2 and rest[1] == "retire":
+        with LOG.hold(cid):
+            c = course(cid)
+            if c["status"] != "locked":
+                raise _not_playing("takes setups")
+            if rest[0] not in c["setups"]:
+                raise Problem(
+                    404,
+                    "setup-not-found",
+                    "No such setup",
+                    "This simulation has no setup with this id.",
+                )
+            if not LOG.key_used(cid, key):
+                _write(cid, key, "setup.retired", {"id": rest[0]})
+            c = course(cid)
+        return 200, {}, P.path(c)
+    if rest:
+        raise Problem(404, "not-found", "Not found", "No such address in the API.")
+    with LOG.hold(cid):
+        c = course(cid)
+        if c["status"] != "locked":
+            raise _not_playing("takes setups")
+        sid = (
+            body.get("id") or "s" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:10]
+        )
+        if body.get("id") is not None and body["id"] not in c["setups"]:
+            raise Problem(
+                404,
+                "setup-not-found",
+                "No such setup",
+                "This simulation has no setup with this id.",
+            )
+        keys = P.trade_keys(c)
+        setup, bad = P.check_setup(body, keys)
+        if bad:
+            raise Problem(
+                422, "invalid", "A value is not allowed", bad[0]["detail"], bad
+            )
+        data = {"id": sid, **setup}
+        same = LOG.same_request(cid, key, "setup.written", data)
+        if same is False:
+            raise _key_reused()
+        if not same:
+            _write(cid, key, "setup.written", data)
+        c = course(cid)
+    return 201, {}, P.path(c)
+
+
+def _graduate(cid, headers, read_body):
+    """The course becomes a system, on his word, once level 4 has passed: its setups measured and the account passed."""
+    key = _need_key(headers)
+    read_body()
+    with LOG.hold(cid):
+        c = course(cid)
+        if not c:
+            raise _not_found()
+        if LOG.key_used(cid, key):
+            return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
+        if not P.path(c)["can_graduate"]:
+            raise Problem(
+                409,
+                "not-ready",
+                "Not ready to graduate",
+                "A simulation graduates once level 4 has passed: every setup you keep measured on enough trades, and the account passed.",
+            )
+        _write(cid, key, "course.graduated", {})
+        c = course(cid)
+    return _answer(200, c)
 
 
 def _seen_everywhere():
@@ -1660,7 +1646,7 @@ def _seen_everywhere():
 
 
 def _systems(method, rest):
-    """The systems: the courses that graduated, read only (a course graduates by playing, never by a request)."""
+    """The systems: the courses that graduated, read only (a course graduates on his word once level 4 passed)."""
     if len(rest) > 1:
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     if method != "GET":
@@ -1668,7 +1654,7 @@ def _systems(method, rest):
             405,
             "method-not-allowed",
             "Not allowed",
-            "A system is read. It comes from a course that graduated.",
+            "A system is read. It comes from a simulation that graduated.",
             headers={"Allow": "GET"},
         )
     if not rest:
@@ -1683,7 +1669,7 @@ def _systems(method, rest):
             404,
             "system-not-found",
             "No such system",
-            "No course with this id graduated.",
+            "No simulation with this id graduated.",
         )
     return _answer(200, c)
 
@@ -1708,7 +1694,7 @@ def handle(method, path, headers, read_body, query=""):
                 405,
                 "method-not-allowed",
                 "Not allowed",
-                "The list of courses is read or added to.",
+                "The list of simulations is read or added to.",
                 headers={"Allow": "GET, POST"},
             )
         cid = rest[0]
@@ -1722,27 +1708,29 @@ def handle(method, path, headers, read_body, query=""):
                 405,
                 "method-not-allowed",
                 "Not allowed",
-                "A course is never deleted. Archive it instead.",
+                "A simulation is never deleted. Archive it instead.",
                 headers={"Allow": "GET"},
             )
         if rest[1:2] == ["rounds"]:
             return _rounds(method, cid, rest[2:], headers, read_body, query)
-        if rest[1:] == ["knowledge"]:
+        if rest[1:] == ["path"]:
             if method != "GET":
                 read_body()
                 raise Problem(
                     405,
                     "method-not-allowed",
                     "Not allowed",
-                    "What the system knows is read. It grows from his answers.",
+                    "The path is read. It fills from his trades.",
                     headers={"Allow": "GET"},
                 )
             c = course(cid)
             if not c:
                 raise _not_found()
-            return 200, {}, {**K.knowledge(c), "review": RV.status(c)}
-        if rest[1:2] == ["reviews"]:
-            return _reviews(method, cid, rest[2:], headers, read_body)
+            return 200, {}, P.path(c)
+        if rest[1:2] == ["setups"]:
+            return _setups(method, cid, rest[2:], headers, read_body)
+        if rest[1:] == ["graduate"] and method == "POST":
+            return _graduate(cid, headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

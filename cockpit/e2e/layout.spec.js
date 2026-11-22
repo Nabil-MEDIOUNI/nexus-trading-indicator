@@ -76,7 +76,7 @@ test("the Simulator's screens with no path, then a path named one long word, at 
   }
   const c = (await api(page, "POST", "/api/v1/courses", { name: "Londonsweepfourhourreversals", style: "day" }, { "Idempotency-Key": "layout-long" })).body;
   expect(c.id).toBeTruthy();
-  const screens = ["/simulator", "/simulator/start", "/settings/simulator"]; // the path, starting over, its part of Settings
+  const screens = ["/simulator", "/simulator/new", "/settings/simulator"]; // the path, starting over, its part of Settings
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
     for (const addr of screens) {

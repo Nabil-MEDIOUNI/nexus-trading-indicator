@@ -10,11 +10,36 @@ if "wait long" in prompt:  # a slow answer, for the Stop test
 
     time.sleep(30)
 if (
-    "You are the trader's coach in his Simulator" in prompt
-):  # the Simulator's lesson talk (server/simulator_talk.py)
+    "You are learning how this trader finds his trades" in prompt
+):  # the Simulator's talk of a trade (server/simulator_talk.py)
     print(
-        "Your stop sat under the sweep, where the story is wrong. What would you watch first next time?"
+        "Your stop sat under the sweep, where the story is wrong. What did you look at first?"
     )
+    sys.exit(0)
+if (
+    "Write the reasons he gave" in prompt
+):  # the Simulator: his reasons read from his words
+    print("REASON: new: London swept the Asia low")
+    print("REASON: new: The 15m gap held")
+    sys.exit(0)
+if "Group the trades that share" in prompt:  # the Simulator: his setups drafted
+    import re
+
+    keys = re.findall(r"^(r[0-9]+#[0-9]+):", prompt, re.M)
+    print("SETUP: London sweep")
+    print("CONTEXT: The 4H going up")
+    print("WHERE: London")
+    print("ENTRY: The 15m gap holds after the sweep")
+    print("STOP: Under the sweep")
+    print("TARGET: The Asia high")
+    print("PASS: No sweep before 10:00")
+    print("TRADES: " + " ".join(keys))
+    sys.exit(0)
+if (
+    "Say whether the trade follows the setup" in prompt
+):  # the Simulator: a trade checked
+    print("FOLLOWS: yes")
+    print("NOTE: The entry came after the sweep, as you wrote.")
     sys.exit(0)
 if (
     "CHECK THE FLAG" in prompt

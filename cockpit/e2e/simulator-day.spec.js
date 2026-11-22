@@ -1,13 +1,13 @@
-// A day of a course (docs/simulator-teach-plan.md, web/simulator-day.js) on the Chart page's own chart (ChartView.openDay): a
+// A day of a simulation (docs/simulator.md, web/simulator-day.js) on the Chart page's own chart (ChartView.openDay): a
 // real ALGO day, blind. The replay's Back is free and never moves the day, Forward and Play past the day's moment move it on
 // the server, Now and the sessions go where they say. A long drawn on the chart is placed in one click and Claude's stand-in
 // opens its talk. The day's talk opens once something is drawn. Nothing on screen names the coin or the date. Leaving gives
-// the Chart page back its own chart.
+// the Chart page back its own chart. A trade's reasons are kept on his word, and from level 3 it is checked against a setup.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-day.spec.js
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { oneDay, newCourse, openDay, day } = require("./simulator-helpers");
+const { api, oneDay, newCourse, openDay, day } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -179,7 +179,7 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
   await page.goto(`/chart/ETH/1h?asof=${ASOF}`);
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.view.coin === "ETH");
   const chartUrl = page.url();
-  await page.evaluate(([c, r]) => { history.pushState({ nx: 1 }, "", `/simulator/days/${r}`); readHash(); }, [cid, rid]);
+  await page.evaluate(([c, r]) => { history.pushState({ nx: 1 }, "", `/simulator/${c}/days/${r}`); readHash(); }, [cid, rid]);
   await page.waitForFunction(() => ChartView.day && ChartView.chart.replay.state().on && ChartView.chart.state.bars.length > 0, null, { timeout: 30000 });
   const urls = [];
   page.on("framenavigated", (f) => { if (f === page.mainFrame()) urls.push(f.url()); });
@@ -191,35 +191,52 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
   expect(await page.evaluate(() => [ChartView.view.coin, ChartView.view.tf])).toEqual(["ETH", "1h"]);
 });
 
-test("what the system read of a drawing asks for his word: Yes teaches it, Something else keeps his words", async ({ page, app }) => {
+test("a trade's reasons are read from his words and kept on his word, then from level 3 it is checked against a setup", async ({ page, app }) => {
   test.setTimeout(400000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { cid: gid, rid } = await newCourse(page);
-  // the test's server has no history behind the facts: the round's answer is given two reads, as the server sends them
-  const reads = [{ drawing: "d-fvg", item: "fair_value_gaps", name: "Fair value gaps", tf: "15m", session: "London", htf: "down", words: "A 15m fair value gap in London, the 4H going down." }, { drawing: "d-own", item: "own_level", name: "A level of your own", tf: "15m", session: "London", htf: "down", words: "A level of your own on the 15m in London, the 4H going down." }];
-  const sent = [];
-  const left = () => reads.filter((x) => !sent.some((y) => y.drawing === x.drawing));
-  // the round's answer and the drawings' save both carry the reads left, as the server's do
-  await page.route(new RegExp(`/api/v1/courses/${gid}/rounds/${rid}(/drawings)?$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, proposals: left() } }); });
-  await page.route(new RegExp(`/api/v1/courses/${gid}/rounds/${rid}/answers$`), async (route) => {
-    const b = route.request().postDataJSON(); sent.push(b);
-    const r = await page.request.get(`/api/v1/courses/${gid}/rounds/${rid}`); const j = await r.json();
-    route.fulfill({ status: 201, json: { ...j, proposals: left() } });
-  });
-  await openDay(page, gid, rid);
-  await expect(page.locator(".sd-reads li")).toHaveCount(2);
-  await expect(page.locator(".sd-reads li").first()).toContainText("A 15m fair value gap in London, the 4H going down. Is that what you marked?");
-  await expectNoViolations(page, "the system's reads");
-  expect(await controlAudit(page, "#sdRead")).toEqual([]);
-  await page.locator('[data-read-yes="d-fvg"]').click();
-  await expect(page.locator(".sd-reads li")).toHaveCount(1);
-  await page.locator('[data-read-other="d-own"]').click();
-  await expect(page.locator('[data-read-other="d-own"]')).toHaveAttribute("aria-expanded", "true");
-  await page.locator("#sdRead-d-own").fill("The Asia low");
-  await page.locator('[data-read-form="d-own"] button[type="submit"]').click();
-  await expect(page.locator("#sdRead")).toBeHidden();
-  expect(sent).toEqual([{ drawing: "d-fvg", answer: "yes" }, { drawing: "d-own", answer: "other", words: "The Asia low" }]);
+  const { cid, rid, round } = await newCourse(page);
+  await openDay(page, cid, rid);
+  await drawLong(page);
+  await page.locator("#sdPlace").click();
+  await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]);
+  await expect(page.locator(".sd-why")).toHaveCount(0); // an open trade: its reasons wait for its result
+  await page.locator(".sd-pos.is-open textarea").fill("London swept the Asia low and the 15m gap held.");
+  await page.locator(".sd-pos.is-open button[type='submit']").click();
+  await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.end }, { "Idempotency-Key": "to-end" })).status).toBe(200);
+  await openDay(page, cid, rid);
+  await expect(page.locator("#sdDone")).toContainText("Keep your reasons for each trade below");
+  await expect(page.locator("details.sd-pos")).toHaveAttribute("open", ""); // a trade to explain stays open
+  await page.locator("[data-why-read]").click();
+  await expect(page.locator(".sd-why-form textarea")).toHaveCount(2);
+  await expect(page.locator(".sd-why-form textarea").first()).toHaveValue("London swept the Asia low");
+  expect((await api(page, "GET", `/api/v1/courses/${cid}/path`)).body.explained).toBe(0); // Claude's reading is kept only on his word
+  await expectNoViolations(page, "his reasons to keep");
+  expect(await controlAudit(page, "#simDetail")).toEqual([]);
+  await page.locator(".sd-why-form textarea").nth(1).fill("The 15m FVG held on the retest");
+  await page.locator(".sd-why-add").click();
+  await page.locator(".sd-why-form textarea").nth(2).fill("The 4H was up");
+  await page.locator(".sd-why-del").nth(0).click(); // one taken out
+  await page.locator(".sd-why-form button[type='submit']").click();
+  await expect(page.locator(".sd-why-kept li")).toHaveText(["The 15m FVG held on the retest", "The 4H was up"]);
+  const p1 = (await api(page, "GET", `/api/v1/courses/${cid}/path`)).body;
+  expect([p1.explained, p1.reasons.map((x) => x.words).sort()]).toEqual([1, ["The 15m FVG held on the retest", "The 4H was up"]]);
+  // level 3 (the path given as open there): which setup it is, Claude's check, and his word over it
+  const s = await api(page, "POST", `/api/v1/courses/${cid}/setups`, { name: "London sweep", parts: { entry: "The 15m gap holds" }, trades: [`${rid}#0`] }, { "Idempotency-Key": "s1" });
+  expect(s.status, JSON.stringify(s.body)).toBe(201);
+  await page.route(new RegExp(`/api/v1/courses/${cid}/path$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, done: [true, true, false, false], level: 3 } }); });
+  await openDay(page, cid, rid);
+  await expect(page.locator(".sd-chk select option")).toHaveText(["London sweep", "None of them"]);
+  await page.locator(".sd-chk button[type='submit']").click();
+  await expect(page.locator(".sd-why .sd-line")).toHaveText("Follows London sweep.");
+  await expect(page.locator(".sd-why").last()).toContainText("The entry came after the sweep, as you wrote.");
+  await page.locator("[data-chk-flip]").click();
+  await expect(page.locator(".sd-why .sd-line")).toHaveText("Differs from London sweep.");
+  const pos = (await day(page, cid, rid)).positions[0];
+  expect([pos.check.follows, pos.check.by]).toEqual([false, "him"]);
+  expect(errors).toEqual([]);
 });
-

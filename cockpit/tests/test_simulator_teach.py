@@ -1,4 +1,4 @@
-"""The Simulator built for teaching freely (docs/simulator-teach-plan.md). A course is made ready in one request and deals
+"""The Simulator built for teaching freely (docs/simulator.md). A course is made ready in one request and deals
 days where he places positions from the first day, with nothing asked before, and his drawings kept with the day."""
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -24,10 +24,12 @@ class Teach(TP.DayBase):
             sorted(body["positions"][0]),
             [
                 "at",
+                "check",
                 "entry",
                 "fill",
                 "filled_r",
                 "lesson",
+                "reasons",
                 "result",
                 "side",
                 "stop",

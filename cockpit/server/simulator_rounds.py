@@ -1,4 +1,4 @@
-"""The dealer of the Simulator's days (docs/simulator.md "The days", docs/simulator-teach-plan.md).
+"""The dealer of the Simulator's days (docs/simulator.md "The days", docs/simulator.md).
 
 A course deals a round: a readable date of one of the markets (readable_days.py), before its sealed months, a weekday unless
 it deals weekends, never a date seen (on any market: the same date tells the same story everywhere), never from its watched
@@ -30,7 +30,7 @@ def day_bounds(date):
     return start, readable_days.midnight(readable_days.next_date(date)) - M
 
 
-# ---- blind times (docs/simulator-levels-proposal.md, Blind times)
+# ---- blind times (docs/simulator.md, Blind times)
 # Every time of a round leaves the server moved by its shift, a whole number of weeks back into the shown years, and comes in
 # with the shift taken off. The events, the facts, the minutes and the player keep the true times: the shift moves the labels,
 # never which candle closed by the moment. The shown years are in the past: the chart never reads a time after the real now
@@ -415,6 +415,15 @@ def view(c, rid, r):
                 "fill": shown_price(c, p, p["fill"]) if "fill" in p else None,
                 "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
+                # his reasons for it in his words, once he confirmed them, and its check against a setup of his
+                "reasons": [
+                    {
+                        "id": w,
+                        "words": (c.get("reasons") or {}).get(w, {}).get("words", ""),
+                    }
+                    for w in p.get("reasons") or []
+                ],
+                "check": p.get("check"),
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
                 "result": {
                     k: v + s if k == "closed_at" else v
