@@ -136,8 +136,7 @@
     if (!o && !d && !over()) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     for (const p of done.slice().reverse()) {
       const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
-      const pathNow = on.path && on.path(), toCheck = pathNow && pathNow.done[1] && (p.reasons || []).length && !p.check;
-      const open = p.result.exit !== "no trade" && (!(p.reasons || []).length || toCheck); // a trade still to explain or to check stays open
+      const open = p.result.exit !== "no trade" && !(p.reasons || []).length; // a trade still to explain stays open
       list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}${reasonsHtml(p)}${checkHtml(p)}</details>`);
     }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
@@ -174,22 +173,29 @@
     }
     if (kept.length) return `<div class="sd-why"><p class="sd-sub">Your reasons</p><ul class="sd-why-kept">${kept.map((x) => `<li>${esc(x.words)}</li>`).join("")}</ul><div class="review-btns"><button type="button" class="btn ghost sm" data-why-edit="${key}">Edit</button></div></div>`;
     if (!p.result) return ""; // an open trade is explained once it has its result, so its reasons are never read by it
-    return `<div class="sd-why">${said ? `<p class="k">Keep the reasons you gave, so the system learns them.</p><div class="review-btns"><button type="button" class="btn primary" data-why-read="${key}">Keep my reasons</button><button type="button" class="btn ghost" data-why-write="${key}">Write them myself</button></div>` : `<p class="k">Tell Claude why you took it. Your reasons are kept from your own words.</p>`}<p class="sim-err" role="alert">${esc(notes[`why${key}`] || "")}</p></div>`;
+    return `<div class="sd-why">${said ? `<p class="k">Keep the reasons you gave, so the system learns them.</p><div class="review-btns"><button type="button" class="btn primary" data-why-read="${key}">List my reasons with Claude</button><button type="button" class="btn ghost" data-why-write="${key}">Write them myself</button></div>` : `<p class="k">Tell Claude why you took it. Your reasons are kept from your own words.</p>`}<p class="sim-err" role="alert">${esc(notes[`why${key}`] || "")}</p></div>`;
   }
   // from level 3: which of his setups the trade is, and whether it follows it
+  // from level 3: which of his setups the trade is, named while it is open (never after its result, so a loser is
+  // never left out of the measure), and whether it follows it, which he may change later
+  const picks = {}; // a trade's moment -> the setup picked in its menu, kept through every repaint
   function checkHtml(p) {
     const path = on.path && on.path(), key = String(p.at);
-    if (!path || !path.done[1] || !(p.reasons || []).length) return "";
-    const keep = path.setups.filter((s) => !s.retired), name = (id) => (path.setups.find((s) => s.id === id) || {}).name || "a setup";
+    if (!path || !path.done[1]) return "";
+    const keep = path.setups.filter((s) => !s.retired), find = (id) => path.setups.find((s) => s.id === id), name = (id) => (find(id) || {}).name || "a setup";
     if (busyKey.get(key) === "check") return `<div class="sd-why"><div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Checking it against your setup.</div></div></div>`;
-    const c = p.check;
-    if (c && !why[`chk${key}`]) {
-      const line = !c.setup ? "None of your setups." : c.follows ? `Follows ${name(c.setup)}.` : `Differs from ${name(c.setup)}.`;
+    const c = p.check, err = `<p class="sim-err" role="alert">${esc(notes[`chk${key}`] || "")}</p>`;
+    if (c && !(why[`chk${key}`] && !p.result)) {
+      const line = !c.setup ? "None of your setups." : c.follows ? `Follows ${name(c.setup)}.` : `Does not follow ${name(c.setup)}.`;
+      const kept = c.setup && !(find(c.setup) || {}).retired;
       return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(line)}</p>${c.note && c.setup ? `<p class="k">${esc(c.note)}</p>` : ""}`
-        + `<div class="review-btns">${c.setup ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "It does not follow it" : "It does follow it"}</button>` : ""}<button type="button" class="btn ghost sm" data-chk-again="${key}">Change</button></div></div>`;
+        + `<div class="review-btns">${kept ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "Mark as not following" : "Mark as following"}</button>` : ""}${p.result ? "" : `<button type="button" class="btn ghost sm" data-chk-again="${key}">Change the setup</button>`}</div>${err}</div>`;
     }
-    return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it?</label><select id="sdChk-${key}">${keep.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}<option value="">None of them</option></select>`
-      + `<div class="review-btns"><button type="submit" class="btn">Check it</button></div><p class="sim-err" role="alert">${esc(notes[`chk${key}`] || "")}</p></form>`;
+    if (p.result) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="k">No setup was named before its result, so it stays out of the measure.</p></div>`;
+    if (!keep.length) return "";
+    const pick = picks[key] != null ? picks[key] : keep[0].id;
+    return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it? Name it before its result.</label><select id="sdChk-${key}" data-pick="${key}">${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`
+      + `<div class="review-btns"><button type="submit" class="btn">Name it</button></div>${err}</form>`;
   }
   async function readWhy(key) {
     const my = token, call = `w${Date.now().toString(36)}`;
@@ -206,10 +212,13 @@
     if (f && ed) for (const inp of f.querySelectorAll("textarea[data-why-i]")) ed[Number(inp.dataset.whyI)].words = inp.value;
   }
   async function keepWhy(key) {
+    if (busyKey.get(key)) return; // a double click keeps them once
     whyInputs(key);
     const list = why[key].map((x) => ({ words: x.words.trim(), ...(x.id && x.words.trim() === x.was ? { id: x.id } : {}) })).filter((x) => x.words);
     if (!list.length) { notes[`why${key}`] = "Write one reason at least."; return paintPos(); }
+    busyKey.set(key, "keep");
     const my = token, r = await API().reasons(course.id, round.id, Number(key), list, API().newKey());
+    busyKey.delete(key);
     if (my !== token) return;
     if (!r.ok) { notes[`why${key}`] = r.problem.detail || r.problem.title; return paintPos(); }
     delete why[key]; delete notes[`why${key}`];
@@ -217,6 +226,7 @@
     paintPos();
   }
   async function checkIt(key, setup, follows) {
+    if (busyKey.get(key)) return;
     const my = token, call = `k${Date.now().toString(36)}`;
     busyKey.set(key, "check"); delete notes[`chk${key}`]; delete why[`chk${key}`]; paintPos();
     const r = await API().check(course.id, round.id, { at: Number(key), setup, ...(follows == null ? {} : { follows }) }, API().newKey(), call);
@@ -292,6 +302,7 @@
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
+    if (e.target.dataset && e.target.dataset.pick) picks[e.target.dataset.pick] = e.target.value;
     const w = e.target.closest && e.target.closest("#simDetail .sd-why-form");
     if (w && e.target.dataset.whyI != null && why[w.dataset.why]) why[w.dataset.why][Number(e.target.dataset.whyI)].words = e.target.value;
   });
@@ -314,7 +325,7 @@
       flush(false);
       const my = ++token;
       shown = true; course = c; on = hooks || {}; round = null;
-      talks.clear(); busyKey.clear(); for (const o of [notes, drafts, why]) for (const k of Object.keys(o)) delete o[k];
+      talks.clear(); busyKey.clear(); for (const o of [notes, drafts, why, picks]) for (const k of Object.keys(o)) delete o[k];
       const el = $("simDetail"); if (el) el.innerHTML = frame();
       const r = await API().round(c.id, rid);
       if (my !== token) return;

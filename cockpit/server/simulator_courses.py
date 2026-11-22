@@ -411,14 +411,15 @@ def _fold_one(cid, c, e):
         if (
             c["status"] != "locked"
             or not pos
+            or not pos.get("closed")  # reasons only once the trade has its result
             or not isinstance(rs, list)
-            or not rs
+            or not 1 <= len(rs) <= 12
             or not all(
                 isinstance(x, dict)
                 and isinstance(x.get("id"), str)
-                and P.REASON_ID.match(x["id"])
                 and isinstance(x.get("words"), str)
-                and x["words"].strip()
+                and 1 <= len(x["words"].strip()) <= P.WORDS_MAX
+                and (x["id"] == P.reason_id(x["words"]) or x["id"] in c["reasons"])
                 for x in rs
             )
         ):
@@ -439,7 +440,15 @@ def _fold_one(cid, c, e):
         setup, bad = P.check_setup(d, P.trade_keys(c))
         if bad:
             return c  # a setup the API would refuse
-        c["setups"][sid] = {"id": sid, **setup, "n": e["n"], "retired": False}
+        before = c["setups"].get(sid)
+        c["setups"][sid] = {
+            "id": sid,
+            **setup,
+            "n": e["n"],
+            # its first write: an edit never moves the point level 2 reads from (simulator_path.py)
+            "first_n": before.get("first_n", before["n"]) if before else e["n"],
+            "retired": False,
+        }
     elif t == "setup.retired":
         found = c["setups"].get(d.get("id"))
         if c["status"] != "locked" or not found:
@@ -452,9 +461,20 @@ def _fold_one(cid, c, e):
             c["status"] != "locked"
             or not pos
             or not isinstance(d.get("follows"), bool)
-            or (d.get("setup") is not None and d.get("setup") not in c["setups"])
+            or (
+                d.get("setup") is not None
+                and (
+                    d.get("setup") not in c["setups"]
+                    or c["setups"][d["setup"]].get("retired")
+                )
+            )
             or d.get("by") not in ("him", "claude")
             or not isinstance(d.get("note", ""), str)
+            # once the trade has its result its setup is locked: only whether it follows may change
+            or (
+                pos.get("closed")
+                and (not pos.get("check") or pos["check"]["setup"] != d.get("setup"))
+            )
         ):
             return c  # a check the API would refuse
         pos["check"] = {
@@ -1414,6 +1434,16 @@ def _at_of(c, rid, body):
     return at - S.shift(c, rid)  # the position's true moment
 
 
+def _closed(pos):
+    if not pos.get("closed"):
+        raise Problem(
+            409,
+            "trade-open",
+            "The trade is still open",
+            "Your reasons are kept once the trade has its result.",
+        )
+
+
 def _read_reasons(c, rid, read_body):
     """Claude's reading of his reasons for one trade, from his own words in its talk: a draft he edits, never kept."""
     import simulator_talk as T
@@ -1421,6 +1451,7 @@ def _read_reasons(c, rid, read_body):
     body = _body(read_body)
     at = _at_of(c, rid, body)
     pos = _trade_of(c, rid, at)
+    _closed(pos)
     said = [x for x in (pos.get("lesson") or {}).get("said") or [] if x["by"] == "him"]
     if not said:
         raise Problem(
@@ -1439,7 +1470,7 @@ def _his_reasons(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     bad = (
-        [{"pointer": "", "detail": "at and reasons only"}]
+        [{"pointer": "", "detail": "Only the trade's time and its reasons."}]
         if set(body) - {"at", "reasons"}
         else []
     )
@@ -1454,7 +1485,17 @@ def _his_reasons(c, rid, headers, read_body):
         c = course(cid)
         if c["status"] != "locked":
             raise _not_playing("takes reasons")
-        _trade_of(c, rid, at)
+        _closed(_trade_of(c, rid, at))
+        # an id is one of his earlier reasons, or his words' own: never one made up
+        data["reasons"] = list(
+            {
+                (x["id"] if x["id"] in c["reasons"] else P.reason_id(x["words"])): x[
+                    "words"
+                ]
+                for x in reasons
+            }.items()
+        )
+        data["reasons"] = [{"id": k, "words": w} for k, w in data["reasons"]]
         same = LOG.same_request(cid, key, "trade.explained", data)
         if same is False:
             raise _key_reused()
@@ -1466,9 +1507,10 @@ def _his_reasons(c, rid, headers, read_body):
 
 
 def _checked(c, rid, headers, read_body):
-    """A trade checked against one of his setups: {"at", "setup"} for Claude to read whether it follows the setup's parts,
-    {"at", "setup", "follows"} for his own word, {"at", "setup": null} when it is none of his setups. A later check
-    replaces the trade's check."""
+    """A trade's setup: {"at", "setup"} for Claude to read whether it follows the setup's parts, {"at", "setup",
+    "follows"} for his own word, {"at", "setup": null} when it is none of his setups. The setup is named while the trade
+    is open. Once it has its result the setup is locked, and only whether it follows may change (a review, 2026-11-22: a
+    setup named after the result let a loser be left out of the measure)."""
     import simulator_talk as T
 
     key = _need_key(headers)
@@ -1482,41 +1524,48 @@ def _checked(c, rid, headers, read_body):
             422,
             "invalid",
             "A value is not allowed",
-            "at, setup and follows (true or false)",
+            "The trade's time, its setup, and whether it follows it.",
             [{"pointer": "/follows", "detail": "true or false"}],
         )
     cid = c["id"]
-    with LOG.hold(cid):
-        c = course(cid)
+    ask = {"round": rid, "at": at, "setup": sid, "follows": follows}
+
+    def allowed(c):
+        """The trade and the setup, or a Problem: a setup he keeps, never another one once the trade has its result."""
         if c["status"] != "locked":
             raise _not_playing("takes checks")
         pos = _trade_of(c, rid, at)
-        used = LOG.key_used(cid, key)
-        if used:
-            if used[0] != "trade.checked":
-                raise _key_reused()
-            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         setup = (c.get("setups") or {}).get(sid) if sid is not None else None
         if sid is not None and (not setup or setup.get("retired")):
             raise Problem(
                 422,
                 "invalid",
                 "A value is not allowed",
-                "one of the setups you keep, or null",
-                [
-                    {
-                        "pointer": "/setup",
-                        "detail": "one of the setups you keep, or null",
-                    }
-                ],
+                "Pick one of the setups you keep, or none of them.",
+                [{"pointer": "/setup", "detail": "one of the setups you keep"}],
             )
-        if not pos.get("reasons"):
+        if pos.get("closed") and (not pos.get("check") or pos["check"]["setup"] != sid):
             raise Problem(
                 409,
-                "no-reasons",
-                "No reasons yet",
-                "Confirm your reasons for this trade first.",
+                "setup-locked",
+                "The trade has its result",
+                "A trade's setup is named while it is open. Now only whether it follows can change.",
             )
+        return pos, setup
+
+    with LOG.hold(cid):
+        c = course(cid)
+        ev = LOG.event_of(cid, key)
+        if ev:
+            if (
+                ev["type"] != "trade.checked"
+                or (ev.get("data") or {}).get("ask") != ask
+            ):
+                raise _key_reused()
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        if LOG.key_used(cid, key):
+            raise _key_reused()
+        pos, setup = allowed(c)
         r = c["rounds"][rid]
     if sid is None:
         data = {"follows": False, "note": "None of your setups.", "by": "him"}
@@ -1525,10 +1574,15 @@ def _checked(c, rid, headers, read_body):
     else:
         data = {**T.parse_check(_ask(T.check_prompt(c, r, pos, setup))), "by": "claude"}
     with LOG.hold(cid):
-        if LOG.key_used(cid, key):
-            return 200, {"Idempotent-Replayed": "true"}, _one(course(cid), rid)
+        c = course(cid)
+        if LOG.event_of(cid, key):
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        allowed(c)  # again: a retire or the result may have come while Claude read it
         _write(
-            cid, key, "trade.checked", {"round": rid, "at": at, "setup": sid, **data}
+            cid,
+            key,
+            "trade.checked",
+            {"round": rid, "at": at, "setup": sid, **data, "ask": ask},
         )
         c = course(cid)
     return 201, {}, _one(c, rid)
@@ -1562,7 +1616,7 @@ def _setups(method, cid, rest, headers, read_body):
                 409,
                 "no-reasons",
                 "No reasons yet",
-                "Your setups are drafted from the reasons you confirmed.",
+                "Your setups are drafted from the reasons you kept.",
             )
         return 200, {}, {"setups": T.parse_setups(_ask(T.setups_prompt(c)), c)}
     key = _need_key(headers)
@@ -1579,7 +1633,10 @@ def _setups(method, cid, rest, headers, read_body):
                     "No such setup",
                     "This simulation has no setup with this id.",
                 )
-            if not LOG.key_used(cid, key):
+            same = LOG.same_request(cid, key, "setup.retired", {"id": rest[0]})
+            if same is False:
+                raise _key_reused()
+            if not same:
                 _write(cid, key, "setup.retired", {"id": rest[0]})
             c = course(cid)
         return 200, {}, P.path(c)
@@ -1623,7 +1680,10 @@ def _graduate(cid, headers, read_body):
         c = course(cid)
         if not c:
             raise _not_found()
-        if LOG.key_used(cid, key):
+        same = LOG.same_request(cid, key, "course.graduated", {})
+        if same is False:
+            raise _key_reused()
+        if same:
             return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
         if not P.path(c)["can_graduate"]:
             raise Problem(

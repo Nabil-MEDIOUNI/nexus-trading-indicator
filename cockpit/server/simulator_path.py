@@ -8,8 +8,10 @@ he confirms them. A setup is a group of his trades he named and wrote in his wor
    QUIET of them brought no reason he had not given before.
 2. Write your setups: open while a trade explained before his last setup was written belongs to no setup he keeps.
 3. Trade by your setups: open until FOLLOW of his last CHECKS checked trades followed the setup they were checked against.
-4. Measure: open until every setup he keeps has SETUP_TRADES trades or more since level 3 passed, a result above 0 R on
-   average, and the Kraken account played over them (trader_book, the firm's three limits) passed once.
+   He names a trade's setup while it is open, never after its result.
+4. Measure: open until every setup he keeps has SETUP_TRADES trades or more since level 3 passed (every trade he named it
+   for, followed or not), a result above 0 R on average, and the Kraken account played over them (trader_book, the firm's
+   three limits) passed once.
 
 Then the simulation can graduate into a system, on his word (POST .../graduate). No count of days opens anything."""
 
@@ -105,13 +107,14 @@ def path(c, account=None):
         if pass1 is None and i + 1 >= MIN_TRADES and quiet >= QUIET:
             pass1 = explained[i]["n"]
     done1 = pass1 is not None
-    # level 2: every trade explained before his last setup was written is in a setup he keeps
+    # level 2: every trade explained before his newest setup was first written is in a setup he keeps. An edit of a
+    # setup never moves that point (a review, 2026-11-22: a typo fixed at level 4 sent him back to level 2)
     setups = _setups(c)
     keep = [s for s in setups if not s.get("retired")]
-    last_written = max((s["n"] for s in setups), default=0)
+    last_written = max((s.get("first_n", s["n"]) for s in setups), default=0)
     in_setup = {k for s in keep for k in s["trades"]}
     before = [t for t in explained if t["n"] < last_written]
-    loose = [t["key"] for t in explained if t["key"] not in in_setup]
+    loose = [t["key"] for t in before if t["key"] not in in_setup]
     done2 = done1 and bool(keep) and all(t["key"] in in_setup for t in before)
     # level 3: the trades checked against a setup since level 1 passed, the last CHECKS of them
     checked = [t for t in ts if t["check"] and t["n"] > pass1] if done2 else []
@@ -127,14 +130,14 @@ def path(c, account=None):
     last = checked[-CHECKS:]
     follows = sum(1 for t in last if t["check"]["follows"])
     done3 = passed3_at is not None
-    # level 4: each setup he keeps, measured on its followed trades since level 3 passed, and the account over them
+    # level 4: each setup he keeps, measured on every trade he named it for since level 3 passed, followed or not, and
+    # the account over them. He names the setup while the trade is open, so a loser can never be left out afterwards
     measured = [
         t
         for t in ts
         if done3
         and t["n"] > passed3_at
         and t["check"]
-        and t["check"]["follows"]
         and t["check"].get("setup") in {s["id"] for s in keep}
         and t["R"] is not None
     ]

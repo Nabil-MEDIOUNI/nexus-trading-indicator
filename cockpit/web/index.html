@@ -440,9 +440,9 @@
         <p>Each simulation follows the same four levels. No number of days opens a level, only what you showed.</p>
         <ul class="help-steps">
           <li><b>1. Trade and explain.</b> After each trade, Claude asks what you saw, why there and what would have made you pass. You keep your reasons in your own words. It ends when your reasons stop growing: 15 trades at least, and the last 8 in a row with no new reason.</li>
-          <li><b>2. Write your setups.</b> Claude groups your trades by your reasons, and you write each setup in your words: the market around it, where you look, the entry, the stop, the target, and when you pass. It ends when every trade you explained is in a setup.</li>
-          <li><b>3. Trade by your setups.</b> On new days you say which setup each trade is, and Claude checks it against what you wrote. Your word stands over its check. It ends when 18 of your last 20 checked trades follow their setup.</li>
-          <li><b>4. Measure.</b> Each setup you keep is measured in R, and the trades are played as the Kraken account. It ends when every setup has 30 trades or more with a result above 0 R, and an account passed.</li>
+          <li><b>2. Write your setups.</b> Claude groups your trades by your reasons, and you write each setup in your words: the market around it, where you look, the entry, the stop, the target, and when you pass. It ends when every trade you explained before your last setup is in a setup.</li>
+          <li><b>3. Trade by your setups.</b> On new days you name the setup of each trade while it is open, and Claude checks it against what you wrote. Your word stands over its check. It ends when 18 of your last 20 checked trades follow their setup.</li>
+          <li><b>4. Measure.</b> Each setup you keep is measured in R on every trade you named it for, and the trades are played on a Kraken account. It ends when every setup has 30 trades or more with a result above 0 R, and an account passed.</li>
         </ul>
         <p>Then the simulation can graduate: it becomes a system, and its Backtest, Forward and Live pages carry on from there.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimDayH"><div class="rp-card-h"><h3 id="helpSimDayH">A day</h3></div>
@@ -452,7 +452,8 @@
           <li><b>Your drawings.</b> The Chart page's drawing tools. Your drawings stay with the day.</li>
           <li><b>A position.</b> A long or a short drawn on the chart. Place it in one click, at the price of the day's latest candle. It is locked once placed and plays out on the real candles, with its result in R when the day reaches its stop or its target.</li>
           <li><b>The talks.</b> Claude opens a talk on each position you place, and the day has its own talk once you draw. Claude reads your drawings and the candles up to the day's latest one, never a later candle.</li>
-          <li><b>Your reasons.</b> Once a trade has its result, Keep my reasons asks Claude to read the reasons from what you said. You edit them and keep them. Nothing is kept without your word.</li>
+          <li><b>Your reasons.</b> Once a trade has its result, List my reasons with Claude reads them from what you said. You edit them and keep them. Nothing is kept without your word.</li>
+          <li><b>Its setup.</b> From level 3 you name the setup of a trade while it is open. Once it has its result the setup is locked, so every trade counts in the measure, the losers too.</li>
           <li><b>The day's end.</b> At 23:59 the panel shows what you did and the day's result in R, and Next day opens the next one.</li>
         </ul></section>
       </div>
