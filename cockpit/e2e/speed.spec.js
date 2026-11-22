@@ -72,7 +72,7 @@ test("the Simulator's path draws within 1,500 ms of its address, and a day's pan
   const id = await page.evaluate(async () => (await (await fetch("/api/v1/courses", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-path" }, body: JSON.stringify({ name: "Speed", style: "day" }) })).json()).id);
   const t0 = Date.now();
   await page.goto(`/simulator?asof=${ASOF}`);
-  await expect(page.locator("#simLevelH")).toHaveText("How you read");
+  await expect(page.locator(".sim-level-name").first()).toHaveText("How you read");
   const first = Date.now() - t0;
   console.log(`the Simulator: the path ${first} ms`);
   expect(id).toMatch(/^c_/);

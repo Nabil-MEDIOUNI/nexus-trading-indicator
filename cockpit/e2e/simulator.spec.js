@@ -56,30 +56,30 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   await page.locator("#rpMoments").click(); // his one session, then the day's end
   await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^The day's end\s*23:59$/]);
   await page.keyboard.press("Escape");
-  // up by the breadcrumb: the path, its level, the open day
+  // up by the breadcrumb: the levels at a glance, the one he is on open, the others waiting
   await page.locator(".crumbs a", { hasText: "Simulator" }).click();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
-  await expect(page.locator(".sim-unit-h .sim-kicker").first()).toHaveText("Level 1 of 5"); // said once, in the path's band
-  await expect(page.locator("#simLevelH")).toHaveText("How you read");
-  await expect(page.locator(".sim-locked")).toHaveCount(4);
-  // the level's skills, each a ring, the checkpoint last: nothing known yet
+  await expect(page.locator(".sim-level-name")).toHaveText(["How you read", "When you act", "Your setups", "Unseen days", "The account"]);
+  expect(await page.locator(".sim-level").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["now", "locked", "locked", "locked", "locked"]);
+  await expect(page.locator(".sim-level[data-state='locked'] a")).toHaveCount(0); // a level not open is no link
+  await page.locator(".sim-level[data-state='now'] a").click();
+  await expect(page).toHaveURL(/\/simulator\/levels\/1/);
+  expect(await crumbs(page)).toEqual(["Simulator", "Level 1"]);
+  await expect(page.locator(".sim-head h2")).toHaveText("Level 1: How you read");
+  // its skills in rows, then the review and the checkpoint: nothing known yet
   await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Volume", "Review", "Checkpoint"]);
-  expect(await page.locator(".sim-skills .sim-skill").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["new", "new", "new", "new", "new", "new", "new", "locked", "locked"]);
   await expect(page.locator("#simReview")).toHaveAttribute("aria-label", "Review: opens after 5 more answers");
-  await page.locator(".sim-skill-in", { hasText: "Fair value gaps" }).click(); // a skill's card: what is known, the way to practise
-  await expect(page.locator("#simPop")).toBeVisible();
-  await expect(page.locator("#simPop h3")).toHaveText("Fair value gaps");
-  await expect(page.locator("#simPop")).toContainText("Not shown yet.");
-  await expect(page.locator("#simPractice")).toHaveText("Continue your day");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#simPop")).toBeHidden();
+  await page.locator(".sim-skill-in", { hasText: "Fair value gaps" }).click(); // its details beside the rings: nothing floats over the page
+  await expect(page.locator("#simSkill h3")).toHaveText("Fair value gaps");
+  await expect(page.locator("#simSkill")).toContainText("Not shown yet.");
+  await expect(page.locator(".sim-skill-in", { hasText: "Fair value gaps" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#simStart")).toHaveText("Continue your day");
   await page.locator("#simStart").click();
   await expect(page).toHaveURL(/\/simulator\/days\/r\d+/);
-  // the rail's icon from a day: the path, every time
+  // the rail's icon from a day: the levels, every time
   await page.locator("#railSimulator").click();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
-  await expect(page.locator("#simLevelH")).toBeVisible();
+  await expect(page.locator(".sim-levels")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -99,17 +99,23 @@ test("a day that ended shows on the path, the next one starts from it, and Setti
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
   // Settings: the path's answers, then Start over
   await page.goto(`/settings/simulator?asof=${ASOF}`);
-  await expect(page.locator("#setSim tbody tr")).toHaveCount(4);
+  await expect(page.locator("#setSim .set-card h3")).toHaveText(["Days", "A new path"]);
   await expect(page.locator("#setSim")).toContainText("Day trading");
-  await page.locator("#setSim a", { hasText: "Start over" }).click();
+  await page.locator("#setSim a", { hasText: "New path" }).click();
   await expect(page).toHaveURL(/\/simulator\/start/);
-  expect(await crumbs(page)).toEqual(["Simulator", "Start over"]);
+  expect(await crumbs(page)).toEqual(["Simulator", "New path"]);
   for (let k = 0; k < 3; k++) await page.locator("#simNewGo").click();
   await page.locator("#simNewName").fill("Again");
   await page.locator("#simNewGo").click();
   await expect(page).toHaveURL(/\/simulator(\/days\/r\d+)?(\?|$)/); // no readable day left for its first day: the path says so
   const all = (await api(page, "GET", "/api/v1/courses")).body.courses;
-  expect(all.map((x) => [x.name, x.status]).sort()).toEqual([["Again", "locked"], ["Days", "archived"]]);
+  expect(all.map((x) => [x.name, x.status]).sort()).toEqual([["Again", "locked"], ["Days", "locked"]]); // a new path keeps the one before
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simPath option")).toHaveText(["Days", "Again"]); // both paths, one picker
+  await page.locator("#simPath").selectOption({ label: "Days" });
+  await expect(page.locator(".sim-head h2")).toHaveText("Days");
+  await page.reload();
+  await expect(page.locator(".sim-head h2")).toHaveText("Days"); // his pick is kept
 });
 
 test("an address of before or of no day leads to the path or says so, with the way back", async ({ page, app }) => {
@@ -119,7 +125,7 @@ test("an address of before or of no day leads to the path or says so, with the w
   for (const old of ["/simulator/c_nosuchone1", "/simulator/new", "/simulator/nothing/here"]) {
     await page.goto(`${old}?asof=${ASOF}`);
     await expect(page).toHaveURL(/\/simulator(\?|$)/);
-    await expect(page.locator("#simLevelH")).toBeVisible();
+    await expect(page.locator(".sim-levels")).toBeVisible();
   }
   await page.goto(`/simulator/days/r999?asof=${ASOF}`);
   await expect(page.locator(".empty-state")).toContainText("Day not found");
@@ -141,7 +147,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
       if (k < 4) await page.locator("#simNewGo").click();
     }
     await newCourse(page, "Wwwwwwwwwwwwwwwwwwwwwwwwwwww"); // 28 wide letters, the longest name
-    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-skill"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
+    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-level"], ["/simulator/levels/1", "#simulatorBody", ".sim-skill"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(ready).first()).toBeVisible();
       await expectNoViolations(page, url);
@@ -166,7 +172,7 @@ test("the review: due after five answers, Claude's recap one block per skill, hi
     route.fulfill({ status: 200, json: { reviews: written ? [written] : [] } });
   });
   await page.route(new RegExp(`/api/v1/courses/${cid}/reviews/rv_1/corrections$`), async (route) => { const b = route.request().postDataJSON(); sent.push(b); written = { ...written, items: written.items.map((x) => (x.item === b.item ? { ...x, correction: { words: b.words, written_at: "now" } } : x)) }; route.fulfill({ status: 201, json: written }); });
-  await page.goto(`/simulator?asof=${ASOF}`);
+  await page.goto(`/simulator/levels/1?asof=${ASOF}`);
   await expect(page.locator(".sim-book")).toHaveAttribute("data-state", "due");
   await page.locator("#simReview").click();
   await expect(page.locator("#simRvDlg")).toBeVisible();

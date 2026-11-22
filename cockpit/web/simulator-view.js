@@ -42,7 +42,9 @@
   }
 
   let shown = false, lastPath = "", token = 0, busy = false;
-  let course = null, days = null; // his path on the server and its days, as last answered
+  let course = null, days = null, paths = []; // his path on the server, its days, and all his paths, as last answered
+  const PICK = "nexusSimPath"; // the path he chose last, in this browser
+  const picked = () => { try { return localStorage.getItem(PICK) || ""; } catch (e) { return ""; } };
   const frame = (on) => document.documentElement.classList.toggle("review-on", on); // the Reviews page's full width layout, for a day
   const body = () => $("simulatorBody");
 
@@ -51,7 +53,8 @@
     if (!fresh && days) return true;
     const r = await API().list();
     if (!r.ok) return 0;
-    const cur = r.data.courses.find((x) => x.status === "locked");
+    paths = r.data.courses.filter((x) => x.status === "locked");
+    const cur = paths.find((x) => x.id === picked()) || paths[paths.length - 1]; // the one he chose, or the newest
     course = null; days = [];
     if (cur) { // the path in full (its answers: the day's chart and sessions read them), and its days
       const [g, l] = await Promise.all([API().get(cur.id), API().rounds(cur.id)]);
@@ -76,13 +79,13 @@
       `<div class="sim-field"><p class="sim-legend">How it works</p>${steps()}</div>`,
       `<div class="sim-field"><label for="simNewName">Name your path</label><input type="text" id="simNewName" maxlength="28" autocomplete="off" spellcheck="false" required aria-describedby="simNewName-hint simNewName-err"${draft.err ? ' aria-invalid="true"' : ""} value="${esc(draft.name)}"><p class="k" id="simNewName-hint">For example: My day trading. Up to 28 characters.</p></div>`,
     ];
-    body().innerHTML = (again ? crumbs([["Simulator", "/simulator"], ["Start over"]]) : "")
-      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><div class="sim-new-top"><h2 id="simNewH">${again ? "Start over" : "Teach the system how you trade"}</h2><p class="k">Step ${k + 1} of ${STEP_NAMES.length}: ${STEP_NAMES[k]}</p>`
+    body().innerHTML = (again ? crumbs([["Simulator", "/simulator"], ["New path"]]) : "")
+      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><div class="sim-new-top"><h2 id="simNewH">${again ? "A new path" : "Teach the system how you trade"}</h2><p class="k">Step ${k + 1} of ${STEP_NAMES.length}: ${STEP_NAMES[k]}</p>`
       + `<div class="sim-progress" role="progressbar" aria-label="Your answers" aria-valuemin="1" aria-valuemax="${STEP_NAMES.length}" aria-valuenow="${k + 1}"><span style="width:${((k + 1) / STEP_NAMES.length) * 100}%"></span></div></div>`
       + parts[k] + `<p class="sim-err" id="simNewName-err" role="alert">${esc(draft.err)}</p>`
       + `<div class="sim-actions">${k ? '<button type="button" class="btn" id="simNewBack">Back</button>' : again ? '<a class="btn" href="/simulator">Cancel</a>' : ""}<button type="submit" class="btn primary" id="simNewGo">${last ? "Start the first day" : "Continue"}</button></div></form>`;
     const first = focus && body().querySelector("input:checked, input[type=text]"); if (first) first.focus();
-    if (root.setTitle) setTitle(again ? "Start over" : "Simulator", again ? "Simulator" : "");
+    if (root.setTitle) setTitle(again ? "New path" : "Simulator", again ? "Simulator" : "");
   }
   function readStep() {
     const f = $("simNewForm"); if (!f) return;
@@ -100,9 +103,9 @@
     busy = true;
     const btn = $("simNewGo"); btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const key = draft.key || (draft.key = API().newKey()); // a double click or a retry: the same key, one path
-    if (again && course) { const a = await API().archive(course.id, course.version, `${key}|before`); if (!a.ok && API().kind(a.problem) !== "course-archived") { busy = false; draft.err = a.problem.detail || a.problem.title; return onboarding(again, true); } }
     const r = await API().create({ name: draft.name, style: draft.style, sessions: draft.sessions }, key);
     if (r.ok) {
+      try { localStorage.setItem(PICK, r.data.id); } catch (e) { /* storage blocked: the newest path is shown */ }
       const d = await API().deal(r.data.id, `${key}|first`); // its first day, under the path's own key: one first day
       busy = false;
       Object.assign(draft, { step: 0, name: "", err: "", key: null });
@@ -117,57 +120,96 @@
     onboarding(again, true);
   }
 
-  // ---- /simulator: the path, like Duolingo's: the level's skills in a winding column, each ringed by how well the system
-  // knows it, the checkpoint at the end that opens the next level. Beside it: the level's progress, one way on, the gaps
-  // in words, his days. The numbers are the server's knowledge map (simulator_knowledge.py), never the page's guess
+  // ---- the home (/simulator) and a level's page (/simulator/levels/<n>), on Duolingo's web layout: the levels as an
+  // overview of cards, each opening its own page, one column of content and a column of cards beside it that scrolls with
+  // the page. A skill pressed shows its details in that column: nothing floats over the page. The numbers are the server's
+  // knowledge map (simulator_knowledge.py), never the page's guess
   const TOOLS = [["structure", "Market structure", "chart"], ["choch_bos", "CHoCH and BOS", "zap"], ["ema", "EMA channel", "pulse"], ["fvg", "Fair value gaps", "vertical"], ["liquidity", "Liquidity", "arr-down"], ["sessions", "Sessions", "clock"], ["volume", "Volume", "volume"]];
   const ICON = Object.fromEntries(TOOLS.map(([k, , i]) => [k, i]));
   const pct = (x) => Math.round(Math.max(0, Math.min(1, x || 0)) * 100);
   let know = null; // the knowledge map, as last answered
-  const ring = (p) => `<svg class="sim-ring-svg" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><circle class="sim-ring-track" cx="42" cy="42" r="38" pathLength="100"/><circle class="sim-ring-fill" cx="42" cy="42" r="38" pathLength="100" stroke-dasharray="${p} 100"/></svg>`; // the fill is the server's confidence
-  function itemsOf(k) {
-    const by = new Map(((k && k.items) || []).map((x) => [x.key, x]));
-    const out = TOOLS.map(([key, name]) => by.get(key) || { key, name, observations: 0, coverage: 0, confidence: 0, known: false, gaps: [] });
-    for (const x of (k && k.items) || []) if (!ICON[x.key]) out.push(x); // the concepts he named
-    return out;
+  const ring = (p) => `<svg class="sim-ring-svg" viewBox="0 0 84 84" aria-hidden="true" focusable="false"><circle class="sim-ring-track" cx="42" cy="42" r="38" pathLength="100"/><circle class="sim-ring-fill" cx="42" cy="42" r="38" pathLength="100" stroke-dasharray="${p} 100"/></svg>`;
+  const itemsOf = (k) => (k && Array.isArray(k.items) ? k.items : TOOLS.map(([key, name]) => ({ key, name, observations: 0, coverage: 0, confidence: 0, known: false, gaps: [] })));
+  const known = (x) => pct(Math.min(x.coverage || 0, (x.confidence || 0) / ((know && know.bar) || 0.8)));
+  // a gap's line without the skill's name in front: the card already names it
+  const gapText = (x, g) => { const t = String(g), pre = `${x.name}: `; return t.toLowerCase().startsWith(pre.toLowerCase()) ? t.slice(pre.length).replace(/^./, (c) => c.toUpperCase()) : t; };
+  const levelNow = () => Math.max(0, ((know && know.level) || 1) - 1);
+  function head(title) { // the page's head: its title, the path picker when there are several, a new path
+    const pick = paths.length > 1 ? `<label class="sim-pick"><span class="sr">Your path</span><select id="simPath">${paths.map((x) => `<option value="${esc(x.id)}"${course && x.id === course.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : "";
+    return `<div class="rp-head sim-head"><h2>${esc(title)}</h2>${pick}<a class="btn" href="/simulator/start">${ic("plus", "sm")}<span>New path</span></a></div>`;
   }
-  function skill(x, i) {
-    const state = x.known ? "known" : x.observations ? "learning" : "new", p = pct(Math.min(x.coverage || 0, (x.confidence || 0) / ((know && know.bar) || 0.8)));
-    return `<li class="sim-skill" data-state="${state}"><button type="button" class="sim-skill-in" data-skill="${esc(x.key)}" aria-label="${esc(x.name)}, ${x.known ? "known" : `${p} percent known`}${(x.gaps || []).length ? `, ${plural(x.gaps.length, "gap", "gaps")}` : ""}" aria-haspopup="dialog">`
+  function side(withGaps = true) { // the column beside: one way on, what it misses, his days
+    const open = days.find((d) => d.moment < d.end), f = figures(days), items = itemsOf(know);
+    const gaps = items.flatMap((x) => (x.gaps || []).map((g) => [x.name, gapText(x, g)])).slice(0, 4);
+    return `<aside class="sim-aside" aria-label="Where you are">`
+      + `<section class="rp-card sim-card" aria-labelledby="simGoH"><h3 id="simGoH">${open ? "Your day is open" : days.length ? "Your next day" : "Your first day"}</h3><p class="k">${open ? "Continue where you stopped." : "A past day picked to show the system what it misses."}</p><button type="button" class="btn primary sim-go" id="simStart">${open ? "Continue your day" : "Start a day"}</button></section>`
+      + (!withGaps ? "" : `<section class="rp-card sim-card" aria-labelledby="simGapsH"><h3 id="simGapsH">What it still misses</h3>${gaps.length ? `<ul class="sim-gaps">${gaps.map(([n, g]) => `<li><b>${esc(n)}</b><span>${esc(g)}</span></li>`).join("")}</ul>` : `<p class="k">${items.some((x) => x.observations) ? "No gap in the skills you have shown." : "Its gaps show here once you have drawn."}</p>`}</section>`)
+      + (days.length ? `<details class="rp-card sim-card sim-days"><summary>Your days <span class="k">${days.filter((d) => d.moment >= d.end).length} played${open ? ", 1 open" : ""}${f.closed ? `, ${fmtR(f.R)}` : ""}</span></summary><ol>${days.map((d, i) => { const g = figures([d]); return `<li><a href="/simulator/days/${esc(d.id)}">Day ${i + 1}</a><span class="k">${d.moment < d.end ? "Open" : g.closed ? fmtR(g.R) : g.positions ? plural(g.positions, "position", "positions") : "Read"}</span></li>`; }).reverse().join("")}</ol></details>` : "")
+      + `</aside>`;
+  }
+  async function ready(my) { // the path, its days and the map: true when all are in and still wanted
+    const ok = await load(true);
+    if (my !== token) return false;
+    if (ok !== true) { body().innerHTML = emptyState(EMPTY.offline); return false; }
+    if (!course) { onboarding(false); return false; }
+    const k = await API().knowledge(course.id);
+    if (my !== token) return false;
+    know = k.ok ? k.data : null;
+    return true;
+  }
+  // /simulator: the levels at a glance, each a card with its progress, the one he is on opened by a button
+  async function homePage() {
+    frame(false);
+    const my = ++token;
+    if (!days) body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2></div><div class="sim-home"><div class="sim-levels">${sk("100%")}</div></div>`;
+    if (!(await ready(my))) return;
+    const items = itemsOf(know), used = items.filter((x) => x.observations), done = items.filter((x) => x.known), now = levelNow();
+    const card = ([n, t], i) => {
+      const state = i < now ? "done" : i === now ? "now" : "locked", p = i === now && used.length ? Math.round((done.length / used.length) * 100) : i < now ? 100 : 0;
+      const inner = `<span class="sim-level-n">${state === "locked" ? ic("lock", "sm") : ""}Level ${i + 1}</span><span class="sim-level-name">${n}</span><span class="sim-level-t">${t}</span>`
+        + (state === "locked" ? "" : `<span class="sim-progress" role="progressbar" aria-label="Level ${i + 1}, skills known" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></span>`)
+        + `<span class="sim-level-s">${state === "now" ? (used.length ? `${done.length} of ${used.length} skills you use are known` : "Starts with your first day") : state === "done" ? "Known" : "Opens when the level before is known"}</span>`;
+      return `<li class="sim-level" data-state="${state}">${state === "locked" ? `<div class="sim-level-in" aria-disabled="true">${inner}</div>` : `<a class="sim-level-in" href="/simulator/levels/${i + 1}">${inner}</a>`}</li>`;
+    };
+    body().innerHTML = head(course.name) + `<div class="sim-home"><section class="sim-main" aria-labelledby="simLevelsH"><h3 class="sr" id="simLevelsH">The levels</h3><ol class="sim-levels">${LEVELS.map(card).join("")}</ol></section>${side()}</div>`;
+    if (root.setTitle) setTitle("Simulator");
+  }
+  // /simulator/levels/<n>: the level's skills in a winding column, its review and checkpoint, the chosen skill beside it
+  function skill(x) {
+    const state = x.known ? "known" : x.observations ? "learning" : "new", p = known(x);
+    return `<li class="sim-skill" data-state="${state}"><button type="button" class="sim-skill-in" data-skill="${esc(x.key)}" aria-pressed="false" aria-label="${esc(x.name)}, ${x.known ? "known" : `${p} percent known`}${(x.gaps || []).length ? `, ${plural(x.gaps.length, "gap", "gaps")}` : ""}">`
       + `<span class="sim-ring" aria-hidden="true">${ring(p)}<span class="sim-ring-in">${ic(ICON[x.key] || "note")}</span></span><span class="sim-skill-t">${esc(x.name)}</span></button></li>`;
   }
-  async function pathPage() {
+  async function levelPage(n) {
     frame(false);
     const my = ++token;
     if (!days) body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2></div><div class="sim-home">${sk("100%")}</div>`;
-    const ok = await load(true);
-    if (my !== token) return;
-    if (ok !== true) { body().innerHTML = emptyState(EMPTY.offline); return; }
-    if (!course) return onboarding(false);
-    const k = await API().knowledge(course.id);
-    if (my !== token) return;
-    know = k.ok ? k.data : null;
-    const items = itemsOf(know), level = Math.max(0, ((know && know.level) || 1) - 1), used = items.filter((x) => x.observations), known = items.filter((x) => x.known);
-    const open = days.find((d) => d.moment < d.end), f = figures(days);
-    const gaps = items.flatMap((x) => (x.gaps || []).map((g) => [x.name, g])).slice(0, 4);
-    const rv = (know && know.review) || { due: false, answered_since: 0, every: 5, last: null };
-    const bookState = rv.due ? "due" : rv.last ? "known" : "locked";
-    const book = `<li class="sim-skill sim-book" data-state="${bookState}"><button type="button" class="sim-skill-in" id="simReview" aria-label="Review: ${rv.due ? "Claude's recap is ready to write" : rv.last ? "read the last recap" : `opens after ${rv.every - rv.answered_since} more answers`}"${!rv.due && !rv.last ? ' aria-disabled="true"' : ""}><span class="sim-ring" aria-hidden="true">${ring(Math.round((Math.min(rv.answered_since, rv.every) / rv.every) * 100))}<span class="sim-ring-in">${ic("book")}</span></span><span class="sim-skill-t">Review</span></button></li>`;
+    if (!(await ready(my))) return;
+    const i = n - 1, now = levelNow();
+    if (!(i >= 0 && i < LEVELS.length) || i > now) { history.replaceState(history.state, "", "/simulator"); return homePage(); } // a level not open yet: the overview
+    const items = i === now ? itemsOf(know) : [], rv = (know && know.review) || { due: false, answered_since: 0, every: 5, last: null };
+    const book = `<li class="sim-skill sim-book" data-state="${rv.due ? "due" : rv.last ? "known" : "locked"}"><button type="button" class="sim-skill-in" id="simReview" aria-label="Review: ${rv.due ? "Claude's recap is ready to write" : rv.last ? "read the last recap" : `opens after ${rv.every - rv.answered_since} more answers`}"${!rv.due && !rv.last ? ' aria-disabled="true"' : ""}><span class="sim-ring" aria-hidden="true">${ring(Math.round((Math.min(rv.answered_since, rv.every) / rv.every) * 100))}<span class="sim-ring-in">${ic("book")}</span></span><span class="sim-skill-t">Review</span></button></li>`;
     const chest = `<li class="sim-skill sim-chest" data-state="${know && know.next_open ? "known" : "locked"}"><span class="sim-skill-in" role="img" aria-label="Checkpoint: ${know && know.next_open ? "open" : "opens when every skill you use is known"}"><span class="sim-ring" aria-hidden="true">${ring(know && know.next_open ? 100 : 0)}<span class="sim-ring-in">${ic(know && know.next_open ? "review" : "lock")}</span></span><span class="sim-skill-t">Checkpoint</span></span></li>`;
-    const side = `<aside class="sim-aside" aria-label="Where you are">`
-      + `<section class="rp-card sim-card" aria-labelledby="simProgH"><h3 id="simProgH">Your progress</h3>`
-      + `<div class="sim-progress" role="progressbar" aria-label="Skills known" aria-valuemin="0" aria-valuemax="${Math.max(1, used.length)}" aria-valuenow="${known.length}"><span style="width:${used.length ? (known.length / used.length) * 100 : 0}%"></span></div>`
-      + `<p class="k">${used.length ? `${known.length} of ${used.length} skills you use are known.` : "No skill shown yet. Your first day starts it."} The next level opens when all of them are.</p>`
-      + `<button type="button" class="btn primary sim-go" id="simStart">${open ? "Continue your day" : days.length ? "Start a day" : "Start your first day"}</button></section>`
-      + `<section class="rp-card sim-card" aria-labelledby="simGapsH"><h3 id="simGapsH">What it still misses</h3>${gaps.length ? `<ul class="sim-gaps">${gaps.map(([n, g]) => `<li><b>${esc(n)}</b><span>${esc(g)}</span></li>`).join("")}</ul>` : `<p class="k">${used.length ? "No gap in the skills you have shown." : "Its gaps show here once you have drawn."}</p>`}<p class="k">The next day is picked to show it what it misses.</p></section>`
-      + (days.length ? `<details class="rp-card sim-card sim-days"><summary>Your days <span class="k">${days.filter((d) => d.moment >= d.end).length} played${open ? ", 1 open" : ""}${f.closed ? `, ${fmtR(f.R)}` : ""}</span></summary><ol>${days.map((d, i) => { const g = figures([d]); return `<li><a href="/simulator/days/${esc(d.id)}">Day ${i + 1}</a><span class="k">${d.moment < d.end ? "Open" : g.closed ? fmtR(g.R) : g.positions ? plural(g.positions, "position", "positions") : "Read"}</span></li>`; }).reverse().join("")}</ol></details>` : "")
-      + `</aside>`;
-    body().innerHTML = `<div class="rp-head sim-head"><h2>${esc(course.name)}</h2></div><div class="sim-home"><div class="sim-main">`
-      + `<section class="sim-unit" aria-labelledby="simLevelH"><header class="sim-unit-h"><p class="sim-kicker">Level ${level + 1} of ${LEVELS.length}</p><h3 id="simLevelH">${LEVELS[level][0]}</h3><p class="k">${LEVELS[level][1]}</p></header><ol class="sim-skills">${items.map(skill).join("")}${book}${chest}</ol></section>`
-      + LEVELS.slice(level + 1).map(([n, t], i) => `<section class="sim-unit sim-locked" aria-labelledby="simLevel${i}"><header class="sim-unit-h"><p class="sim-kicker">${ic("lock", "sm")}Level ${level + i + 2}</p><h3 id="simLevel${i}">${n}</h3><p class="k">${t}</p></header></section>`).join("")
-      + `</div>${side}</div><div class="sim-pop" id="simPop" popover></div>`
-      + `<dialog class="review-dlg sim-rv-dlg" id="simRvDlg" aria-labelledby="simRvH"><h3 id="simRvH">What it learned</h3><div id="simRvBody"></div><div class="review-dlg-btns"><button type="button" class="btn" id="simRvClose">Close</button></div></dialog>`;
-    if (root.setTitle) setTitle("Simulator");
+    const used = items.filter((x) => x.observations), done = items.filter((x) => x.known);
+    const tools = items.filter((x) => ICON[x.key]), own = items.filter((x) => !ICON[x.key]);
+    const group = (id, title, list, extra) => `<section class="sim-group" aria-labelledby="${id}"><h3 class="sim-group-h" id="${id}">${title}</h3><ol class="sim-skills">${list.map(skill).join("")}${extra || ""}</ol></section>`;
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [`Level ${n}`]]) + head(`Level ${n}: ${LEVELS[i][0]}`)
+      + `<p class="rp-says sim-says">${LEVELS[i][1]} ${used.length ? `${done.length} of ${used.length} skills you use are known.` : ""}</p>`
+      + `<div class="sim-home"><section class="sim-main" aria-label="Its skills">${group("simToolsH", "The Cockpit's tools", tools)}${own.length ? group("simOwnH", "Your own", own) : ""}${group("simNextH", "Then", [], book + chest)}</section>`
+      + side(false).replace('<aside class="sim-aside" aria-label="Where you are">', `<aside class="sim-aside" aria-label="Where you are"><section class="rp-card sim-card" id="simSkill" aria-live="polite"><h3>The skills</h3><p class="k">Each ring fills as the system learns where and how you use that skill. Pick one to see what it knows and what it misses.</p></section>`)
+      + `</div><dialog class="review-dlg sim-rv-dlg" id="simRvDlg" aria-labelledby="simRvH"><h3 id="simRvH">What it learned</h3><div id="simRvBody"></div><div class="review-dlg-btns"><button type="button" class="btn" id="simRvClose">Close</button></div></dialog>`;
+    if (root.setTitle) setTitle(LEVELS[i][0], "Simulator");
+  }
+  // a skill pressed: its details in the column beside, in place of a box over the page
+  function showSkill(btn) {
+    const x = itemsOf(know).find((i) => i.key === btn.dataset.skill), box = $("simSkill"); if (!x || !box) return;
+    for (const b of document.querySelectorAll(".sim-skill-in[data-skill]")) b.setAttribute("aria-pressed", String(b === btn));
+    const p = known(x);
+    box.innerHTML = `<h3>${esc(x.name)}</h3><div class="sim-progress" role="progressbar" aria-label="${esc(x.name)}, known" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></div>`
+      + `<p class="k">${x.known ? "Known: the system finds your marks of it in every situation you met." : x.observations ? `${p} percent known, from ${plural(x.observations, "time", "times")} you showed it.` : "Not shown yet. Draw it on a day and confirm what the system read."}</p>`
+      + ((x.his_words || []).length ? `<p class="sim-rv-his"><b>Your words</b> ${esc(x.his_words[0].words)}</p>` : "")
+      + ((x.gaps || []).length ? `<ul class="sim-gaps">${x.gaps.slice(0, 4).map((g) => `<li><span>${esc(gapText(x, g))}</span></li>`).join("")}</ul>` : "");
+    if (innerWidth < 1024) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   // the review: Claude's recap of what it learned, item by item, and his word where it is wrong
   let rvCall = null;
@@ -189,18 +231,6 @@
     paintReview(r.data);
     const k = await API().knowledge(course.id); if (k.ok) know = k.data;
   }
-  // a skill pressed: what the system knows of it and what it misses, and the way to practise it
-  function showSkill(btn) {
-    const x = itemsOf(know).find((i) => i.key === btn.dataset.skill), pop = $("simPop"); if (!x || !pop) return;
-    const p = pct(Math.min(x.coverage || 0, (x.confidence || 0) / ((know && know.bar) || 0.8)));
-    pop.innerHTML = `<h3>${esc(x.name)}</h3><p class="k">${x.known ? "Known: the system marks it as you do, in every situation you met." : x.observations ? `${p} percent known, from ${plural(x.observations, "time", "times")} you showed it.` : "Not shown yet."}</p>`
-      + ((x.gaps || []).length ? `<ul class="sim-gaps">${x.gaps.slice(0, 3).map((g) => `<li><span>${esc(g)}</span></li>`).join("")}</ul>` : "")
-      + `<button type="button" class="btn primary" id="simPractice">${days.find((d) => d.moment < d.end) ? "Continue your day" : "Practise it"}</button>`;
-    try { pop.showPopover(); } catch (e) { pop.setAttribute("data-open", ""); }
-    const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
-    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`; pop.style.top = `${r.bottom + 8}px`;
-    const go = $("simPractice"); if (go) go.focus();
-  }
   async function startDay() {
     const open = days && days.find((d) => d.moment < d.end);
     if (open) { go(`/simulator/days/${open.id}`); return; } // the open day first: one day at a time
@@ -221,7 +251,7 @@
     const ok = await load(false);
     if (my !== token) return;
     if (ok !== true) { frame(false); body().innerHTML = emptyState(EMPTY.offline); return; }
-    if (!course) { frame(false); history.replaceState(history.state, "", "/simulator"); return pathPage(); }
+    if (!course) { frame(false); history.replaceState(history.state, "", "/simulator"); return homePage(); }
     const i = days.findIndex((d) => d.id === rid);
     if (i < 0) { frame(false); body().innerHTML = crumbs([["Simulator", "/simulator"], ["Not found"]]) + emptyState(EMPTY.noDay); return; }
     if (!$("simFrame")) {
@@ -241,8 +271,9 @@
     if (!/^\/simulator\/days\//.test(path)) root.SimulatorDay.hide();
     if ((m = path.match(/^\/simulator\/days\/(r[0-9]{1,9})$/))) return dayPage(m[1]);
     if (path === "/simulator/start") return load(false).then(() => onboarding(true));
+    if ((m = path.match(/^\/simulator\/levels\/([0-9]{1,2})$/))) return levelPage(Number(m[1]));
     if (path !== "/simulator") history.replaceState(history.state, "", "/simulator"); // an address of before, or of nothing: the path
-    return pathPage();
+    return homePage();
   }
   function go(path) { history.pushState({ nx: 1 }, "", path); route(); }
 
@@ -250,14 +281,19 @@
     if (!shown) return;
     const t = e.target.closest && e.target.closest("#simulatorBody button"); // its links are the desk's own (main.js)
     if (!t) return;
-    if ((t.id === "simStart" || t.id === "simPractice") && t.getAttribute("aria-disabled") !== "true") { const p = $("simPop"); if (p) { try { p.hidePopover(); } catch (err) { p.removeAttribute("data-open"); } } return startDay(); }
+    if (t.id === "simStart" && t.getAttribute("aria-disabled") !== "true") return startDay();
     if (t.dataset.skill) return showSkill(t);
     if (t.id === "simReview" && t.getAttribute("aria-disabled") !== "true") return openReview();
-    if (t.id === "simRvClose") { $("simRvDlg").close(); if (!rvCall) pathPage(); return; }
+    if (t.id === "simRvClose") { $("simRvDlg").close(); if (!rvCall) route(); return; }
     if (t.id === "simRvStop" && rvCall) { rvCall.ctrl.abort(); fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: rvCall.call }), cache: "no-store" }).catch(() => {}); return; }
     if (t.id === "simNewBack") { readStep(); draft.err = ""; draft.step = Math.max(0, draft.step - 1); return onboarding(location.pathname.startsWith("/simulator/start"), true); }
   });
   document.addEventListener("submit", (e) => { if (e.target.id !== "simNewForm") return; e.preventDefault(); submitStep(); });
+  document.addEventListener("change", (e) => { // another path picked: it is the one shown, here and next time
+    if (!shown || e.target.id !== "simPath") return;
+    try { localStorage.setItem(PICK, e.target.value); } catch (err) { /* storage blocked: this visit only */ }
+    days = null; go("/simulator");
+  });
   document.addEventListener("submit", async (e) => { // his word on a recap that got it wrong
     const f = e.target; if (!f.classList || !f.classList.contains("sim-rv-fix") || !course) return;
     e.preventDefault();
