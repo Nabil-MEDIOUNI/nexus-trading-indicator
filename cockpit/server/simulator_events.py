@@ -44,13 +44,18 @@ VERSIONS = {
     "round.read": 1,  # a mark on a tool's reading at a checkpoint (level 1, step 4)
     "round.predicted": 1,  # the mirror's read at a stop, written before his (level 2, step 2)
     "round.closed": 1,  # a position's result, written once the day has passed its exit (level 3, step 2)
-    "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target (level 3, step 1)
-    "round.skipped": 1,  # a skip at a stop, in his words (level 3, step 1)
+    "round.placed": 2,  # a position at the price of the moment: side, entry, stop, target (level 3, step 1)
+    "round.skipped": 2,  # a skip at a stop, in his words (level 3, step 1)
     "round.leaned": 1,  # his read at 07:00 or a checkpoint: the side, how sure, his words (level 2, step 1)
     "round.viewed": 1,  # a stretch of the chart on his screen on 1H or lower: its dates are seen (level 1, step 5)
 }
 # (type, version) -> a function that turns that version's data into the next version's
-UPGRADES = {}
+UPGRADES = {
+    # version 2 adds his why (level 4 step 1). A version 1 decision was written before it existed: marked so, the fold keeps
+    # it without one, even on a level 4 day (level 4 could open before the why: a review of step 1, B1)
+    ("round.placed", 1): lambda d: {**d, "before_why": True},
+    ("round.skipped", 1): lambda d: {**d, "before_why": True},
+}
 
 
 class KeyConflict(ValueError):

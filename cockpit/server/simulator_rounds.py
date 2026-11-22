@@ -329,6 +329,41 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
+def why_of(why):
+    """His why with a decision (level 4 step 1): {"tools": level 1's units he used, at least one, "words": his own, 1 to
+    2000 characters, "sure": 1 to 3}. Returns (the why as kept, problems). Facts only: never a judgement of his reason."""
+    if not isinstance(why, dict):
+        return None, [
+            {
+                "pointer": "/why",
+                "detail": "your why: the tools you used, your words, how sure you are",
+            }
+        ]
+    tools, words, sure = why.get("tools"), why.get("words"), why.get("sure")
+    bad = []
+    if not isinstance(tools, list) or not tools or any(t not in UNITS for t in tools):
+        bad.append(
+            {
+                "pointer": "/why/tools",
+                "detail": "the tools you used, at least one: " + ", ".join(UNITS),
+            }
+        )
+    if not isinstance(words, str) or not 1 <= len(words.strip()) <= 2000:
+        bad.append(
+            {
+                "pointer": "/why/words",
+                "detail": "your why in your words, 1 to 2000 characters",
+            }
+        )
+    if (
+        isinstance(sure, bool) or not isinstance(sure, int) or sure not in (1, 2, 3)
+    ):  # 2.0 is not a step (a review, N5)
+        bad.append({"pointer": "/why/sure", "detail": "how sure you are, 1 to 3"})
+    if bad:
+        return None, bad
+    return {"tools": sorted(set(tools)), "words": words.strip(), "sure": sure}, []
+
+
 def position_problems(side, entry, stop, target, tick=None):
     """What is wrong with a position, as [{"pointer", "detail"}], in the market's prices: one check for the API and the fold
     (docs/simulator-level3-plan.md step 1). With no entry, only the side and the two values. With the entry and the market's
@@ -509,6 +544,7 @@ def view(g, rid, r):
                 "target_r": round(
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
+                "why": p.get("why"),  # his why, frozen with it (level 4 step 1)
                 # its result once the day has passed its exit, never before (level 3 step 2)
                 "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}
                 if p.get("closed")
