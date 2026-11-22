@@ -105,6 +105,18 @@ class Talk(TalkBase):
         self.assertIn("where the story is wrong", lesson["said"][1]["words"])
         p = self.prompts()[0]
         self.assertIn("how this trader finds his trades", p)
+        self.assertIn(
+            "THE 5 MINUTE CANDLES OF THE LAST THREE HOURS", p
+        )  # the entry's timeframe in view
+        five = (
+            p.split("THE 5 MINUTE CANDLES OF THE LAST THREE HOURS" + chr(10), 1)[1]
+            .split(chr(10) * 2, 1)[0]
+            .splitlines()
+        )
+        self.assertTrue(
+            five and all(x.startswith(("today ", "the day before ")) for x in five),
+            five[:3],
+        )
         self.assertIn("The result: it reached its target", p)
         self.assertIn(" R", p)
         for word in ("USD", "$", "fee", "money"):
