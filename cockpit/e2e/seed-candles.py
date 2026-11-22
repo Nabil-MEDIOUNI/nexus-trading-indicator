@@ -3,7 +3,9 @@ that day for real (a position's entry, its stop and target, its result). The Kra
 part but the history keeper opens it, and nothing is written there. The candles go into the test server's candles.sqlite
 through the store's own methods, with the stretches they cover, so a minute with no trade reads as quiet, never as a hole.
 
-    python cockpit/e2e/seed-candles.py <data folder> <market> <YYYY-MM-DD>"""
+    python cockpit/e2e/seed-candles.py <data folder> <market> <YYYY-MM-DD> [<last YYYY-MM-DD>]
+
+With a last date, every day from the first to the last is filled (the deciding test plays weeks of days through the API)."""
 
 import datetime
 import os
@@ -18,6 +20,7 @@ import candle_store  # noqa: E402
 import kraken_history  # noqa: E402
 
 folder, coin, date = sys.argv[1], sys.argv[2], sys.argv[3]
+last = sys.argv[4] if len(sys.argv) > 4 else date
 if not folder or os.path.abspath(folder) == os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "data")
 ):
@@ -25,6 +28,12 @@ if not folder or os.path.abspath(folder) == os.path.abspath(
 DAY = 86400000
 day = int(
     datetime.datetime.fromisoformat(date)
+    .replace(tzinfo=datetime.timezone.utc)
+    .timestamp()
+    * 1000
+)
+until = int(
+    datetime.datetime.fromisoformat(last)
     .replace(tzinfo=datetime.timezone.utc)
     .timestamp()
     * 1000
@@ -59,7 +68,7 @@ history = sqlite3.connect(
 )
 store = candle_store.CandleStore(os.path.join(folder, "candles.sqlite"), local=None)
 for tf, (before, after) in SPANS.items():
-    t0, t1 = day - before * DAY, day + after * DAY - MS[tf]
+    t0, t1 = day - before * DAY, until + after * DAY - MS[tf]
     if tf == "1m":
         rows = history.execute(
             "SELECT t, o, h, l, c, v FROM m1 WHERE pair=? AND t>=? AND t<=? ORDER BY t",
