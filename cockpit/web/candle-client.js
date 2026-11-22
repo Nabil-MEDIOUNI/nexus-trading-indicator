@@ -94,5 +94,8 @@ const CandleClient = (function () {
     if (forming) closed.push(forming);
     return { bars: closed };
   }
-  return { get, recent, at, formingAt, openAt, TF_MS, held: () => cache.size, onTheWay: () => ({ full: running, waiting: waiting.length }) }; // held: how many answers are kept, onTheWay: the full answers asked and waiting (the tests read them)
+  // forget(coin): every kept answer of a market goes. A Simulator day's candles grow when the day moves on the server, so its
+  // windows are asked again after each move (the same window kept 5 s would miss the new candle)
+  function forget(coin) { for (const k of cache.keys()) if (k.startsWith(`${coin}|`)) cache.delete(k); }
+  return { get, recent, at, formingAt, openAt, forget, TF_MS, held: () => cache.size, onTheWay: () => ({ full: running, waiting: waiting.length }) }; // held: how many answers are kept, onTheWay: the full answers asked and waiting (the tests read them)
 })();

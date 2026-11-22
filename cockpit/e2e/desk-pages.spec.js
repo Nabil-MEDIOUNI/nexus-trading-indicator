@@ -146,7 +146,7 @@ test.describe("the desk", () => {
       expect(got, `${w}px`).toEqual({ over: false, cut: 0, overlap: false });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(".help-path > li h3")).toHaveText(["Play a day", "Read your path", "Look at Live", "A trade closed", "Learn from a trade", "Read Improve"]);
+    await expect(page.locator(".help-path > li h3")).toHaveText(["Play a day", "Talk it through", "Look at Live", "A trade closed", "Learn from a trade", "Read Improve"]);
     expect(await page.locator('[data-help-pane="do"] .btn').count(), "no button drawn inside the text").toBe(0);
     for (const p of await page.locator(".help-path > li p").all()) expect((await p.innerText()).split(/\s+/).length, "one short sentence a step").toBeLessThanOrEqual(22);
     // 2026-11-06: the trader wants no pictures in the repo, the steps are words beside the one drawn picture
@@ -212,7 +212,7 @@ test.describe("the desk", () => {
     await page.goto(`/help/scout-and-bodyguard?asof=${ASOF}`);
     const pane = page.locator('#helpBody [data-help-pane="parts"]');
     await expect(pane.locator("h2")).toHaveText("Scout and bodyguard");
-    await expect(pane.locator(".hc-steps li b")).toHaveText(["The scout.", "The bodyguard.", "The firm's limits.", "One way.", "In the Simulator."]);
+    await expect(pane.locator(".hc-steps li b")).toHaveText(["The scout.", "The bodyguard.", "The firm's limits.", "One way."]);
     await expect(pane).toContainText("passes at +10%");
     await expect(pane).toContainText("floor of -6%");
     await expect(pane).toContainText("loses 3% of the balance that day started with");

@@ -4,13 +4,13 @@
 (function (root) {
   const PARTS = [
     ["trading", "Trading"],
-    ["games", "Games"],
+    ["simulator", "Simulator"],
     ["data", "Your data"],
     ["privacy", "Privacy"],
     ["terms", "Terms"],
     ["about", "About and credits"],
   ];
-  const NAV_IC = { games: "i-sim", trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
+  const NAV_IC = { simulator: "i-sim", trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
@@ -46,7 +46,7 @@
         </div>
         <div class="set-col">
         <section class="set-card" aria-labelledby="stAccH">
-          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The firm's numbers. A system's Accounts page plays every trade against them. A Simulator game keeps its own, set when it is made.</p></div></div>
+          <div class="set-card-h">${ic("i-stats")}<div><h3 id="stAccH">Prop account</h3><p>The firm's numbers. A system's Accounts page plays every trade against them.</p></div></div>
           <div class="set-grid">
             ${num("stSize", "Size", "USD", acc.size, 100, 10000000, 100, "The account's nominal capital")}
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
@@ -72,7 +72,7 @@
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews and talks, and every Simulator game with its days.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews and talks, and your Simulator path with its days.</p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
         </section>
         <section class="set-card set-action-card">
@@ -80,7 +80,7 @@
           <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
         </section>
         <section class="set-card set-action-card danger">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays, and so do your Simulator games: a game is archived, never deleted.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays, and so does your Simulator path: start over from the Simulator part of Settings.</p></div></div>
           <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
           <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
         </section>
@@ -95,19 +95,18 @@
       <table class="set-table">
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
-          <tr><td>Simulator games, each its own log of events</td><td><code>cockpit/data/simulator</code></td></tr>
+          <tr><td>Your Simulator path, a log of events</td><td><code>cockpit/data/simulator</code></td></tr>
           <tr><td>Reviews and talks</td><td><code>cockpit/data/reviews</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
           <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
           <tr><td>Your chart view and panel sizes</td><td>This browser's storage</td></tr>
         </tbody>
       </table></details>`,
-    // the Simulator's games, every one of them (docs/simulator-plan.md step 6): a game is opened, set up and archived on its
-    // own page, this list says where each stands
-    games: () => `
-      <div class="set-headrow"><h2>Games</h2><a class="btn" href="/simulator/new">New game</a></div>
-      <p class="set-lead">Every game you made in the Simulator. A game is set up and archived on its own page, and it is never deleted.</p>
-      <div id="setGames" aria-busy="true"><p class="k">Reading your games.</p></div>`,
+    // the Simulator: his path, what he answered when it started, and a way to start over (the old path is kept as it was)
+    simulator: () => `
+      <h2>Simulator</h2>
+      <p class="set-lead">Your path in the Simulator and what you told it when it started.</p>
+      <div id="setSim" aria-busy="true"><p class="k">Reading your path.</p></div>`,
     privacy: () => `
       <h2>Privacy</h2>
       <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
@@ -151,19 +150,23 @@
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
     if (part === "trading") wireTrading();
-    if (part === "games") wireGames();
+    if (part === "simulator") wireSim();
   }
-  const GAME_STATUS = { draft: "Draft", locked: "Playing", graduated: "A system", archived: "Archived" };
-  async function wireGames() {
-    const box = $("setGames"); if (!box || !window.SimulatorApi) return;
+  const STYLE_NAME = { scalp: "Scalping", day: "Day trading", swing: "Swing trading" };
+  const SESSION_NAME = { london: "London", after_london: "After London", ny_am: "NY AM", ny_midday: "NY midday", ny_pm: "NY PM" };
+  async function wireSim() {
+    const box = $("setSim"); if (!box || !window.SimulatorApi) return;
     const r = await SimulatorApi.list();
     if (!box.isConnected) return;
     box.removeAttribute("aria-busy");
-    if (!r.ok) { box.innerHTML = `<p class="k">The games could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
-    const list = r.data.games || [];
-    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No game yet", text: "A game turns your way of trading into a system, level by level.", action: { label: "New game", href: "/simulator/new" } }); return; }
-    const where = (g) => (g.status === "graduated" ? `/systems/${g.id}/live` : g.status === "draft" ? `/simulator/${g.id}/setup/goal` : `/simulator/${g.id}`);
-    box.innerHTML = `<table class="set-table"><caption class="sr">Your games</caption><thead><tr><th scope="col">Name</th><th scope="col">Where it stands</th><th scope="col">Made</th></tr></thead><tbody>${list.map((g) => `<tr><td>${g.status === "archived" ? esc(g.name) : `<a class="review-link" href="${esc(where(g))}">${esc(g.name)}</a>`}</td><td>${esc(GAME_STATUS[g.status] || g.status)}${g.status === "locked" ? `, level ${Math.max(1, Number(g.level) || 1)}` : ""}</td><td>${esc((g.created_at || "").slice(0, 10))}</td></tr>`).join("")}</tbody></table>`;
+    if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your path could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
+    const cur = (r.data.games || []).find((x) => x.status === "locked");
+    if (!cur) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "The Simulator asks four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
+    const g = await SimulatorApi.get(cur.id);
+    if (!box.isConnected) return;
+    const c = g.ok ? g.data.config : null, rows = [["Name", cur.name], ["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)]];
+    box.innerHTML = `<section class="set-card"><table class="set-table"><caption class="sr">Your path</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`
+      + `<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start over</h3><p>Your path of now is kept as it was. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/start">Start over</a></section>`;
   }
   async function wireTrading() {
     if (!settings) {

@@ -57,6 +57,8 @@ function showView(view, push) {
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
+  // Reviews gives the chart and its full width layout back first: a page shown after it (a Simulator day) borrows both
+  if (name !== "reviews") ReviewsView.hide();
   if (window.LiveView) { if (name === "live") LiveView.show(); else LiveView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "statistics" && window.StatisticsView) StatisticsView.show();
@@ -66,7 +68,7 @@ function showTab(name, push) {
   if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); }
   if (window.PlanView) { if (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan") PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
   document.documentElement.dataset.tab = name;
-  if (name === "reviews") ReviewsView.show(); else ReviewsView.hide(); // Reviews borrows the chart and gives it back (reviews-view.js)
+  if (name === "reviews") ReviewsView.show(); // Reviews borrows the chart and gives it back (reviews-view.js)
   if (name === "chart") ChartView.show();
   if (typeof WatchList !== "undefined") { if (name === "chart") WatchList.show(); else WatchList.hide(); } // its prices only while the Chart is on screen
   paintRail();
@@ -92,7 +94,7 @@ function paintTitle() {
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
   e.preventDefault();
   // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
-  if (k === "simulator" && !location.pathname.startsWith("/simulator")) history.pushState({ nx: 1 }, "", "/simulator");
+  if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator"); // the rail's Simulator: his games, from wherever he is (the trader, 2026-11-22)
   showView(a.views[0][0]);
 }); }
 $("rail").addEventListener("keydown", (e) => {
@@ -189,7 +191,7 @@ async function checkSystem() {
   if (SystemPath.system() !== id) return;
   history.replaceState(history.state, "", "/simulator");
   readHash();
-  toast("There is no system at this address. A game becomes a system when it graduates.");
+  toast("There is no system at this address. A path becomes a system when it passes its last level.");
 }
 
 // ---------------------------------------------------------------- links inside the desk stay inside it

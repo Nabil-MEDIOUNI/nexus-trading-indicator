@@ -100,7 +100,7 @@ test.describe("the desk", () => {
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
     // the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
     await page.goto("/settings?asof=1789806660000");
-    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Games", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first, then the Simulator's games
+    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Simulator", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first, then the Simulator's path
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
