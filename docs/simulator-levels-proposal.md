@@ -81,4 +81,10 @@ replay. The replay is free in both directions. No timeline of sessions, no close
 5. Days chosen to fill gaps. Done on the server: a deal weighs the plain draw and a seeded sample of up to 20 days, with
    at most 8 reads of the facts.
 6. The path: levels, the map's circles, gaps, reviews and checkpoints.
+   The review is done on the server (`server/simulator_review.py`). It is due once 5 drawings or more were answered
+   since the last one (`REVIEW_EVERY`, never days), and `GET .../knowledge` says so in `review`. `POST .../reviews` asks
+   Claude for a recap from his confirmed lines and his words only (`review.written`, once per key, stoppable). He
+   corrects an item with `POST .../reviews/<id>/corrections` (`review.corrected`, once per item). His correction is the
+   item's `his_words` on the map and is given to Claude in every later talk and review. A round's `expect` names the
+   items the map's guess expects him to mark in his next session, from drawings saved before its start only.
 7. Claude plays it on the desk at 1112 and writes the report.

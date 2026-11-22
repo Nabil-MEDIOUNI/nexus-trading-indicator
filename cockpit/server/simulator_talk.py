@@ -110,6 +110,7 @@ def knows(c, r):
         gaps = [g for x in K.knowledge(c, reads=0)["items"] for g in x["gaps"]]
     except Exception:  # noqa: BLE001 - a talk without the map is still a talk
         gaps = []
+    out += corrections(c)
     if gaps:
         out.append("Open gaps, situations his days showed where he marked nothing:")
         out += gaps[:8]
@@ -117,6 +118,53 @@ def knows(c, r):
             "When the day shows one of these, ask him what he sees there. Never tell him what to mark."
         )
     return out
+
+
+def corrections(c):
+    """His corrections of the reviews, newest first per item: they stand over any reading of Claude's."""
+    import simulator_knowledge as K
+
+    words = K.his_words(c)
+    if not words:
+        return []
+    names, _ = K.names_and_order(c, K.observations(c))
+    out = [
+        "HIS CORRECTIONS OF WHAT YOU UNDERSTOOD, NEWEST FIRST (they stand over your reading)"
+    ]
+    for item, said in words.items():
+        for x in said:
+            out.append(f"{K.name_of(item, names=names)}: {x['words']}")
+    return out
+
+
+REVIEW = """You are the trader's coach in his Simulator. He marks past days, played blind, and confirms how each of his
+drawings was read. Below is everything he confirmed, item by item: the line of each drawing and his own words. Write a recap
+of what you understood, for him to correct. For each item below, write one block of three lines, in this form:
+ITEM: the item's key, as written below
+SAYS: one or two plain sentences of what you understood: where he marks it, in which sessions and with which 4H direction,
+and his own words for it
+ASKS: one question about the point you are least sure of
+Write a block for each item below and for no other. Say only what the lines show, never a reason he did not give. When he
+corrected you before, his correction stands over your reading. Everything is in R, and only in R. Write plain English in
+short sentences, with no dash and no semicolon."""
+
+
+def review_prompt(c):
+    """The whole prompt of a review: only what he confirmed and his words, never a candle."""
+    import simulator_review as RV
+
+    lines = [REVIEW, "", "WHAT HE CONFIRMED"]
+    for item, name, said in RV.evidence(c):
+        lines.append("")
+        lines.append(f"ITEM {item} ({name}), {len(said)} confirmed")
+        lines += said
+    fixes = corrections(c)
+    if fixes:
+        lines.append("")
+        lines += fixes
+    lines.append("")
+    lines.append("Write the blocks now.")
+    return "\n".join(lines)
 
 
 def _tail(lines, c, r, talk, start=False):

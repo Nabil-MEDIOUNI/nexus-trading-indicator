@@ -44,6 +44,8 @@ VERSIONS = {
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
     "drawing.answered": 1,  # his answer to how a drawing was read: yes, or something else in his words
+    "review.written": 1,  # Claude's recap of what it learned, item by item: {id, items: [{item, says, asks}]}
+    "review.corrected": 1,  # his correction of one item of a review: {review, item, words}
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

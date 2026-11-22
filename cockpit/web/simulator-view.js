@@ -150,9 +150,12 @@
     const items = itemsOf(know), level = Math.max(0, ((know && know.level) || 1) - 1), used = items.filter((x) => x.observations), known = items.filter((x) => x.known);
     const open = days.find((d) => d.moment < d.end), f = figures(days);
     const gaps = items.flatMap((x) => (x.gaps || []).map((g) => [x.name, g])).slice(0, 4);
+    const rv = (know && know.review) || { due: false, answered_since: 0, every: 5, last: null };
+    const bookState = rv.due ? "due" : rv.last ? "known" : "locked";
+    const book = `<li class="sim-skill sim-book" data-state="${bookState}"><button type="button" class="sim-skill-in" id="simReview" aria-label="Review: ${rv.due ? "Claude's recap is ready to write" : rv.last ? "read the last recap" : `opens after ${rv.every - rv.answered_since} more answers`}"${!rv.due && !rv.last ? ' aria-disabled="true"' : ""}><span class="sim-ring" aria-hidden="true">${ring(Math.round((Math.min(rv.answered_since, rv.every) / rv.every) * 100))}<span class="sim-ring-in">${ic("book")}</span></span><span class="sim-skill-t">Review</span></button></li>`;
     const chest = `<li class="sim-skill sim-chest" data-state="${know && know.next_open ? "known" : "locked"}"><span class="sim-skill-in" role="img" aria-label="Checkpoint: ${know && know.next_open ? "open" : "opens when every skill you use is known"}"><span class="sim-ring" aria-hidden="true">${ring(know && know.next_open ? 100 : 0)}<span class="sim-ring-in">${ic(know && know.next_open ? "review" : "lock")}</span></span><span class="sim-skill-t">Checkpoint</span></span></li>`;
     const side = `<aside class="sim-aside" aria-label="Where you are">`
-      + `<section class="rp-card sim-card"><p class="sim-kicker">Level ${level + 1} of ${LEVELS.length}</p><h3 id="simLevelH">${LEVELS[level][0]}</h3><p class="k">${LEVELS[level][1]}</p>`
+      + `<section class="rp-card sim-card" aria-labelledby="simProgH"><h3 id="simProgH">Your progress</h3>`
       + `<div class="sim-progress" role="progressbar" aria-label="Skills known" aria-valuemin="0" aria-valuemax="${Math.max(1, used.length)}" aria-valuenow="${known.length}"><span style="width:${used.length ? (known.length / used.length) * 100 : 0}%"></span></div>`
       + `<p class="k">${used.length ? `${known.length} of ${used.length} skills you use are known.` : "No skill shown yet. Your first day starts it."} The next level opens when all of them are.</p>`
       + `<button type="button" class="btn primary sim-go" id="simStart">${open ? "Continue your day" : days.length ? "Start a day" : "Start your first day"}</button></section>`
@@ -160,10 +163,31 @@
       + (days.length ? `<details class="rp-card sim-card sim-days"><summary>Your days <span class="k">${days.filter((d) => d.moment >= d.end).length} played${open ? ", 1 open" : ""}${f.closed ? `, ${fmtR(f.R)}` : ""}</span></summary><ol>${days.map((d, i) => { const g = figures([d]); return `<li><a href="/simulator/days/${esc(d.id)}">Day ${i + 1}</a><span class="k">${d.moment < d.end ? "Open" : g.closed ? fmtR(g.R) : g.positions ? plural(g.positions, "position", "positions") : "Read"}</span></li>`; }).reverse().join("")}</ol></details>` : "")
       + `</aside>`;
     body().innerHTML = `<div class="rp-head sim-head"><h2>${esc(course.name)}</h2></div><div class="sim-home"><div class="sim-main">`
-      + `<section class="sim-unit" aria-labelledby="simLevelBandH"><header class="sim-unit-h"><p class="sim-kicker">Level ${level + 1}</p><h3 id="simLevelBandH">${LEVELS[level][0]}</h3></header><ol class="sim-skills">${items.map(skill).join("")}${chest}</ol></section>`
+      + `<section class="sim-unit" aria-labelledby="simLevelH"><header class="sim-unit-h"><p class="sim-kicker">Level ${level + 1} of ${LEVELS.length}</p><h3 id="simLevelH">${LEVELS[level][0]}</h3><p class="k">${LEVELS[level][1]}</p></header><ol class="sim-skills">${items.map(skill).join("")}${book}${chest}</ol></section>`
       + LEVELS.slice(level + 1).map(([n, t], i) => `<section class="sim-unit sim-locked" aria-labelledby="simLevel${i}"><header class="sim-unit-h"><p class="sim-kicker">${ic("lock", "sm")}Level ${level + i + 2}</p><h3 id="simLevel${i}">${n}</h3><p class="k">${t}</p></header></section>`).join("")
-      + `</div>${side}</div><div class="sim-pop" id="simPop" popover></div>`;
+      + `</div>${side}</div><div class="sim-pop" id="simPop" popover></div>`
+      + `<dialog class="review-dlg sim-rv-dlg" id="simRvDlg" aria-labelledby="simRvH"><h3 id="simRvH">What it learned</h3><div id="simRvBody"></div><div class="review-dlg-btns"><button type="button" class="btn" id="simRvClose">Close</button></div></dialog>`;
     if (root.setTitle) setTitle("Simulator");
+  }
+  // the review: Claude's recap of what it learned, item by item, and his word where it is wrong
+  let rvCall = null;
+  const rvItem = (rv, x) => `<section class="sim-rv-item"><h4>${esc(x.name)}</h4><p>${esc(x.says)}</p>${x.asks ? `<p class="k">${esc(x.asks)}</p>` : ""}`
+    + (x.correction ? `<p class="sim-rv-his"><b>You said</b> ${esc(x.correction.words)}</p>` : `<form class="sim-rv-fix" data-rv="${esc(rv.id)}" data-item="${esc(x.item)}" novalidate><label class="sr" for="rv-${esc(x.item)}">What it got wrong, in your words</label><input type="text" id="rv-${esc(x.item)}" maxlength="500" autocomplete="off" placeholder="That's not it: in your words"><button type="submit" class="btn">Send</button></form>`)
+    + `</section>`;
+  function paintReview(rv) { const b = $("simRvBody"); if (b) b.innerHTML = rv && rv.items.length ? rv.items.map((x) => rvItem(rv, x)).join("") : `<p class="k">No recap yet.</p>`; }
+  async function openReview() {
+    const dlg = $("simRvDlg"); if (!dlg || !course) return;
+    const due = know && know.review && know.review.due;
+    dlg.showModal();
+    if (!due) { $("simRvBody").innerHTML = sk("100%"); const r = await API().reviews(course.id); paintReview(r.ok ? r.data.reviews[0] : null); return; }
+    const ctrl = new AbortController(), call = `rv${Date.now().toString(36)}`;
+    rvCall = { ctrl, call };
+    $("simRvBody").innerHTML = `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Writing what it learned from your answers.</div><button type="button" class="btn ghost sm review-stop" id="simRvStop">Stop</button></div>`;
+    const r = await API().review(course.id, API().newKey(), call, ctrl.signal);
+    rvCall = null;
+    if (!r.ok) { $("simRvBody").innerHTML = `<p class="k" role="status">${esc(ctrl.signal.aborted ? "Stopped. Nothing was written." : r.problem.detail || r.problem.title)}</p>`; return; }
+    paintReview(r.data);
+    const k = await API().knowledge(course.id); if (k.ok) know = k.data;
   }
   // a skill pressed: what the system knows of it and what it misses, and the way to practise it
   function showSkill(btn) {
@@ -228,9 +252,19 @@
     if (!t) return;
     if ((t.id === "simStart" || t.id === "simPractice") && t.getAttribute("aria-disabled") !== "true") { const p = $("simPop"); if (p) { try { p.hidePopover(); } catch (err) { p.removeAttribute("data-open"); } } return startDay(); }
     if (t.dataset.skill) return showSkill(t);
+    if (t.id === "simReview" && t.getAttribute("aria-disabled") !== "true") return openReview();
+    if (t.id === "simRvClose") { $("simRvDlg").close(); if (!rvCall) pathPage(); return; }
+    if (t.id === "simRvStop" && rvCall) { rvCall.ctrl.abort(); fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: rvCall.call }), cache: "no-store" }).catch(() => {}); return; }
     if (t.id === "simNewBack") { readStep(); draft.err = ""; draft.step = Math.max(0, draft.step - 1); return onboarding(location.pathname.startsWith("/simulator/start"), true); }
   });
   document.addEventListener("submit", (e) => { if (e.target.id !== "simNewForm") return; e.preventDefault(); submitStep(); });
+  document.addEventListener("submit", async (e) => { // his word on a recap that got it wrong
+    const f = e.target; if (!f.classList || !f.classList.contains("sim-rv-fix") || !course) return;
+    e.preventDefault();
+    const words = f.querySelector("input").value.trim(); if (!words) return;
+    const r = await API().correct(course.id, f.dataset.rv, { item: f.dataset.item, words }, API().newKey());
+    if (r.ok) paintReview(r.data); else if (root.toast) toast(r.problem.detail || r.problem.title, true);
+  });
 
   root.SimulatorView = {
     route,

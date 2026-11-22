@@ -391,6 +391,18 @@ html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { displ
 .sim-skill:not(.sim-chest) .sim-skill-in:active .sim-ring-in { border-bottom-width: 2px; }
 .sim-skill-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .sim-ring-in { transition: none; } }
+.sim-book[data-state="due"] .sim-ring-in { color: var(--accent); }
+.sim-book[data-state="locked"] .sim-skill-in { cursor: not-allowed; } /* a disabled control says so to the pointer */
+.sim-book[data-state="locked"] .sim-skill-in:hover { color: inherit; }
+/* the review: Claude's recap, one block per skill, his word where it is wrong */
+.sim-rv-dlg { width: min(560px, calc(100vw - 32px)); }
+#simRvBody { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; margin: 8px 0 12px; }
+.sim-rv-item { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.sim-rv-item h4 { margin: 0; font-size: var(--text-sm); }
+.sim-rv-item p { margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.sim-rv-his b { margin-right: 4px; }
+.sim-rv-fix { display: flex; gap: 8px; margin-top: 4px; }
+.sim-rv-fix input { flex: 1; min-width: 0; }
 /* a skill's card, under the ring pressed */
 .sim-pop { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(19, 23, 34, .16); }
 .sim-pop:not(:popover-open):not([data-open]) { display: none; }
@@ -403,6 +415,10 @@ html.review-on #simulatorTab { flex: 1; min-height: 0; display: flex; flex-direc
 html.review-on #simulatorBody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sim-crumbs .crumbs ol { margin: 8px 0 0; }
 .review.sim-review { grid-template-columns: var(--review-panel, 400px) minmax(0, 1fr); } /* one sidebar: the day's panel, then the chart */
+.review.sim-review:not(.review-nochart):not(.review-list-open) { padding-top: 0; } /* the room Reviews keeps on a phone for its list's button: a day has no list */
+.sim-crumbs { padding: 0 16px; } /* the Reviews layout drops the page's side padding on a phone: the breadcrumb keeps its own */
+@media (min-width: 768px) { .sim-crumbs { padding: 0; } }
+.review-top > .sim-kicker { flex: 1 0 100%; } /* the level above the day's name, on its own line */
 .sim-review > .review-panel { border-right: 1px solid var(--line); }
 @media (max-width: 1023px) { .review.sim-review { grid-template-columns: minmax(0, 1fr); } .sim-review > .review-chart { order: -1; height: 58vh; } }
 /* a day's legend stays on one row over the chart: it shortens, never wraps across the candles */
