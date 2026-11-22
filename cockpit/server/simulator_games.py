@@ -443,6 +443,8 @@ def _fold_one(gid, g, e, seen=None):
         r["moment"] = to
         if to == r["end"] and r.get("level", 1) >= 2:
             _count_day(g, d["round"], r)
+        if to == r["end"] and r.get("level", 1) >= 3:
+            _level3_exit(g)
     elif t == "round.leaned":
         r = (g.get("rounds") or {}).get(d.get("round"))
         words = "" if d.get("words") is None else d.get("words")
@@ -567,6 +569,10 @@ def _fold_one(gid, g, e, seen=None):
             while day <= last:
                 g.setdefault("seen", {})[day] = 1
                 day = S.readable_days.next_date(day)
+        if r["moment"] >= r["end"]:
+            _level3_exit(
+                g
+            )  # the move to 23:59 is written before the day's last result: the exit is checked at it too
     elif t == "round.predicted":
         r = (g.get("rounds") or {}).get(d.get("round"))
         p = d.get("p")
@@ -1189,6 +1195,41 @@ def _move(g, rid, headers, read_body):
 
 
 WEEK = 7 * 86400000
+
+
+def _level3_days(g):
+    """His level 3 blind days played to their end, in the order he played them, and the R of each trade on them (a stop
+    or a target: "open" and "no trade" never count, nor a repeat)."""
+    days, each = [], []
+    for rid in sorted(g.get("rounds") or {}, key=lambda x: int(x[1:])):
+        r = g["rounds"][rid]
+        if r["kind"] != "blind" or r.get("level", 1) != 3 or r["moment"] < r["end"]:
+            continue  # level 3's days only: a day of level 4 is the next level's (a review, N4)
+        days.append(rid)
+        for p in r.get("positions") or []:
+            c = p.get("closed")
+            if (
+                c
+                and c["exit"] in ("stop", "target")
+                and S._num(c.get("R"))
+                and not c.get("gap")
+            ):
+                each.append(
+                    c["R"]
+                )  # never one played over a gap, as the accounts (a review, B1)
+    return days, each
+
+
+def _level3_exit(g):
+    """In the fold: level 4 opens once, when 40 level 3 blind days have ended with the game's setup_min_trades trades with
+    an R. It never closes."""
+    if g.get("level") != 3:
+        return
+    days, each = _level3_days(g)
+    if S.deciding_measures(each, len(days), g["config"]["mastery"]["setup_min_trades"])[
+        "opens"
+    ]:
+        g["level"] = 4
 
 
 def _settle_ended(gid):
@@ -2025,6 +2066,147 @@ def _accounts_answer(gid):
     )
 
 
+_RANDOM = {}  # (game, day, stop, target R) -> the random entry's R: a day's minutes never change
+
+
+def _random_entry(g, rid, r, stop_pct, target_r):
+    """The random entry beside his results (the design's guard rail): on one of his days, a moment from 07:00 to two
+    hours before its end and a side, both drawn from the game and the day (the same every time), the stop distance and the
+    target R of his own trade that day, played by position_result.play_strict on the same minutes. None when it ends
+    with no R."""
+    import position_result as PR
+    import simulator_blind as B
+
+    start, end = S.day_bounds(r["date"])
+    sealed = S.readable_days.midnight(
+        S.sealed_from(S.TODAY(), g["config"]["days"]["sealed_months"])
+    )
+    last = max(end, min(end + 8 * WEEK, sealed - B.M))
+    # the last minute it may read is in the key: an "open" or a "no trade" is fixed for it (a review, N9)
+    key = (g["id"], rid, round(stop_pct, 10), round(target_r, 6), last)
+    if key in _RANDOM:
+        return _RANDOM[key]
+    seed = int(
+        hashlib.sha256(f"{g['id']}|{rid}|random".encode("utf-8")).hexdigest(), 16
+    )
+    at = start + (seed % max(1, (end - start) // B.M - 120)) * B.M
+    side = 1 if (seed // 7919) % 2 == 0 else -1
+    before = [m for m in B.minutes(r["coin"], at - B.DAY, at) if m[0] + B.M <= at]
+    entry = B.day_base(before, at)
+    if not entry:
+        return None  # no price at its moment: nothing kept, the history may fill it later (a review, N2)
+    stop = entry * (1 - side * stop_pct)
+    target = entry * (1 + side * stop_pct * target_r)
+    tick = PR.tick_of_rows(before) or entry * 1e-6
+    # played as his own are: past 23:59 a week at a time, at most 8, never into the sealed months (a review, N1)
+    rows, read_to, res = [], at - B.M, None
+    for upto in sorted({end} | {min(end + (w + 1) * WEEK, last) for w in range(8)}):
+        if upto <= read_to:
+            continue
+        rows.extend(
+            x for x in B.minutes(r["coin"], read_to + B.M, upto) if x[0] > read_to
+        )
+        read_to = upto
+        res = PR.play_strict(rows, side, at, entry, stop, target, True, [], tick, None)
+        if res["exit"] in ("stop", "target", "no trade"):
+            break
+    R = res["R"] if res and res["exit"] in ("stop", "target") else None
+    if res is not None:
+        _RANDOM[key] = (
+            R  # played to its end within `last`: fixed (only a day with no entry price is read again)
+        )
+    return R
+
+
+def _took(r, stops, i):
+    """Whether he took a position from stop i to the next. Not taking is one decision, skip or no word: he is never made
+    to skip (a review, B2)."""
+    a, b = stops[i], stops[i + 1] if i + 1 < len(stops) else r["end"] + 1
+    return any(a <= p["at"] < b for p in r.get("positions") or [])
+
+
+def _in_position(r, t):
+    """Whether a position placed before moment t was still open at it: then he could neither take nor skip there."""
+    return any(
+        p["at"] < t and (not p.get("closed") or p["closed"]["closed_at"] >= t)
+        for p in r.get("positions") or []
+    )
+
+
+def _deciding(gid):
+    """Level 3's measures (docs/simulator-level3-plan.md step 4): his results in R on his blind days played to their end,
+    a random entry beside them, his take or skip on the days that came back, and what the exit still misses."""
+    import statistics
+
+    g = game(gid)
+    if not g:
+        raise Problem(
+            404, "game-not-found", "No such game", "There is no game with this id."
+        )
+    rounds = g.get("rounds") or {}
+    days, each = _level3_days(g)
+    out = S.deciding_measures(
+        each, len(days), g["config"]["mastery"]["setup_min_trades"]
+    )
+    out["level"] = g["level"]
+    # the random entry: his own stop and target R on each day, his median ones on a day he took nothing
+    shapes = {}
+    for rid in days:
+        for p in rounds[rid].get("positions") or []:
+            risk = abs(p["entry"] - p["stop"])
+            shapes.setdefault(
+                rid, (risk / p["entry"], abs(p["target"] - p["entry"]) / risk)
+            )
+    if shapes:
+        usual = (
+            statistics.median(x[0] for x in shapes.values()),
+            statistics.median(x[1] for x in shapes.values()),
+        )
+        rand = [
+            _random_entry(g, rid, rounds[rid], *shapes.get(rid, usual)) for rid in days
+        ]
+    else:
+        rand = []
+    got = [x for x in rand if x is not None]
+    out["random"] = {
+        "days": len(rand),
+        "trades": len(got),
+        "each": rand,
+        "total_r": round(sum(got), 3),
+        "expectancy": round(sum(got) / len(got), 3) if got else None,
+    }
+    # consistency: on each day that came back and has ended, his decision at each stop against the first play's
+    stops_n = same = 0
+    for r in rounds.values():
+        if r["kind"] != "repeat" or r.get("level", 1) < 3 or r["moment"] < r["end"]:
+            continue
+        first = rounds.get(r["of"])
+        stops = S.stops(g, r)
+        for i, t in enumerate(stops):
+            if first.get("level", 1) != 3:
+                break  # first played on level 2, where he could place nothing: no decision to compare (a review, B3)
+            if _in_position(first, t) or _in_position(r, t):
+                continue  # one play could not act here: nothing to compare (a review, B2)
+            stops_n += 1
+            same += _took(first, stops, i) == _took(r, stops, i)
+    out["consistency"] = {
+        "stops": stops_n,
+        "same": same,
+        "pct": round(100 * same / stops_n, 1) if stops_n else None,
+    }
+    _, accounts = _book(g, ended_only=True)
+    out["accounts"] = [
+        {
+            "n": a["n"],
+            "result": a["result"],
+            "endedBy": a["endedBy"],
+            "trades": len(a["trades"]),
+        }
+        for a in accounts
+    ]
+    return 200, {}, out
+
+
 def _reading(gid):
     """Level 2's one unit, reading: the measures and the parts of the exit that still miss (docs/simulator-level2-plan.md
     step 4)."""
@@ -2173,6 +2355,8 @@ def handle(method, path, headers, read_body, query=""):
             return _change(gid, headers, read_body, "game.locked", match_required=True)
         if rest[1:] == ["units"] and method == "GET":
             return _units(gid)
+        if rest[1:] == ["deciding"] and method == "GET":
+            return _deciding(gid)
         if rest[1:] == ["accounts"] and method == "GET":
             return _accounts_answer(gid)
         if rest[1:] == ["reading"] and method == "GET":

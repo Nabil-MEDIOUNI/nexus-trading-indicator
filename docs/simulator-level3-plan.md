@@ -97,6 +97,14 @@ is and writes that difference down. Level 8 (the proof) plays Kraken's own rules
   checkpoint against the first play.
 - **Tests:** the measures equal a hand count, the exit opens exactly at the move that ends the day that completes it.
 
+- **Built 2026-11-22, decided on the way (a fresh review):** level 3's days are the days dealt on level 3 (a day of
+  level 4 is the next level's). A trade played over a gap counts neither in the results nor for the exit, as in the
+  accounts. Consistency compares, at each stop where both plays could act (no position still open in either), whether he
+  took a position from it to the next stop: not taking is one decision, a skip or no word alike. The random entry is
+  played as his trades are, up to 8 weeks and never into the sealed months. Known and left as it is: a day with no price
+  at 07:00 counts as a day (it is rare: the dealer picks readable days), and a stop more than 100 percent away cannot be
+  mirrored for the other side (its random entry ends with no R).
+
 ## Step 5. The screen
 
 - **Placing:** a long or a short position drawn on the chart at the moment (the chart's position tool), its stop and its

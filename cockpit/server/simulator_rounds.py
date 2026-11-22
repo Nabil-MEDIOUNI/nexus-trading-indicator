@@ -219,7 +219,10 @@ def repeat_pick(g, key, today):
         r = rounds[rid]
         if (
             r["kind"] != "blind"
-            or r.get("level", 1) < 2
+            or r.get("level", 1)
+            != g.get(
+                "level", 1
+            )  # a day of the level he is on: like with like (level 3, B3)
             or r["moment"] < r["end"]
             or not r.get("leans")
             or rid in done
@@ -380,6 +383,31 @@ def shown_price(g, p, v):
         if g["config"]["blindness"]["prices_as_percent"]
         else v
     )
+
+
+L3_DAYS = 40  # level 3's exit: this many level 3 blind days played to their end (docs/simulator-level3-plan.md step 4)
+
+
+def deciding_measures(each, days, min_trades):
+    """His results in R from the R of each trade, in order: the total, the average a trade (expectancy), the win rate
+    beside them, and what the exit still misses. No bar on the results: the exit is that they are counted."""
+    n = len(each)
+    out = {
+        "days": days,
+        "trades": n,
+        "each": list(each),
+        "total_r": round(sum(each), 3),
+        "expectancy": round(sum(each) / n, 3) if n else None,
+        "win_rate": round(100 * sum(1 for x in each if x > 0) / n, 1) if n else None,
+        "needed": {"days": L3_DAYS, "trades": min_trades},
+    }
+    out["missing"] = [
+        k
+        for k, ok in (("days", days >= L3_DAYS), ("trades", n >= min_trades))
+        if not ok
+    ]
+    out["opens"] = not out["missing"]
+    return out
 
 
 KINDS = ("blind",)  # practice, repeat and exam come with the levels that use them
