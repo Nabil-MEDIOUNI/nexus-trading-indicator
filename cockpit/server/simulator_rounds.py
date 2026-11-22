@@ -510,7 +510,9 @@ def view(g, rid, r):
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
                 # its result once the day has passed its exit, never before (level 3 step 2)
-                "result": dict(p["closed"]) if p.get("closed") else None,
+                "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}
+                if p.get("closed")
+                else None,  # how far it was played stays on the server
             }
             for p in r.get("positions") or []
         ],

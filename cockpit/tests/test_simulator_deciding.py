@@ -118,6 +118,40 @@ class Exit(TP.Level3Base):
         )
         self.assertEqual(G.game(gid)["level"], 4)
 
+    def test_level_3s_accounts_stay_as_they_were_once_level_4_opens(self):
+        """The review of the whole level 3, N3: the accounts took every day from level 3 on, so level 3's Results measure
+        kept moving with level 4's trades."""
+        g = self.level3()
+        gid = g["id"]
+        days = dates(41)
+        for d in days[:40]:
+            write_day(gid, d, "target", 2.0)
+        self.assertEqual(G.game(gid)["level"], 4)
+        before = self.req("GET", f"/api/v1/games/{gid}/deciding")[2]["accounts"]
+        answer = self.req("GET", f"/api/v1/games/{gid}/accounts")[2]["accounts"]
+        write_day(gid, days[40], "target", 2.0)  # a level 4 day with a winning trade
+        rid = max(G.game(gid)["rounds"], key=lambda x: int(x[1:]))
+        self.assertEqual(G.game(gid)["rounds"][rid]["level"], 4)
+        after = self.req("GET", f"/api/v1/games/{gid}/deciding")[2]["accounts"]
+        self.assertEqual(after, before)
+        self.assertEqual(
+            self.req("GET", f"/api/v1/games/{gid}/accounts")[2]["accounts"], answer
+        )  # level 3's accounts answer takes no trade of the level 4 day
+
+    def test_level_3s_consistency_takes_no_repeat_dealt_on_level_4(self):
+        """A review of level 4 step 0, F3: a level 4 repeat of a level 3 day still moved level 3's consistency."""
+        g = self.level3()
+        gid = g["id"]
+        days = dates(40)
+        first = [write_day(gid, d, "target", 2.0) for d in days]
+        self.assertEqual(G.game(gid)["level"], 4)
+        before = self.req("GET", f"/api/v1/games/{gid}/deciding")[2]["consistency"]
+        write_day(
+            gid, days[0], of=first[0], skip=True
+        )  # dealt on level 4: skipped where he took
+        after = self.req("GET", f"/api/v1/games/{gid}/deciding")[2]["consistency"]
+        self.assertEqual(after, before)
+
     def test_a_trade_that_closes_after_23_59_completes_the_exit_when_it_closes(self):
         """The move to 23:59 is written before the day's last result. Here that result is the thirtieth trade: the exit must
         open at it, not wait for another day."""
@@ -255,6 +289,52 @@ class Measures(TP.Level3Base):
         self.assertTrue(
             all(r is None or r == 2.0 or r <= -1.0 for r in a["each"]), a["each"]
         )  # his target R, or the stop: at the stop or worse when a minute opens beyond it
+
+    # ---- the review of the whole level 3, 2026-11-22
+    def test_a_random_entry_played_over_a_gap_is_left_out_as_his_own(self):
+        """N4: his own trade over a gap was left out of the results, the random entry's was counted."""
+        g = self.level3()
+        gid = g["id"]
+        moving = TP.path(lambda t: 1.0 + 0.02 * (((t // (17 * M)) % 7) - 3) / 3)
+
+        def holed(coin, frm, to):
+            out = moving(coin, frm, to)
+            out.holes = [
+                [frm, to]
+            ]  # the store says it has no candle there: whatever rows came are over a gap
+            return out
+
+        self.B.minutes = holed
+        for d, (x, R) in zip(dates(6), [("target", 2.0), ("stop", -1.0)] * 3):
+            write_day(gid, d, x, R)
+        got = self.deciding(g)["random"]
+        self.assertEqual(got["each"], [None] * 6)
+
+    def test_a_random_entry_never_reads_past_the_days_he_has_seen(self):
+        """N5: it played up to 8 weeks past its day, into days never dealt and never marked seen."""
+        g = self.level3()
+        gid = g["id"]
+        days = dates(6)
+        bounds = [
+            S.day_bounds(d) for d in days
+        ]  # worked out once: the market below is asked for every minute
+        # flat all day, a jump after each day's end: an R only if it reads into the next days (its last minute closes flat)
+        self.B.minutes = TP.path(
+            lambda t: 1.0 if any(a <= t <= b for a, b in bounds) else 1.05
+        )
+        for d in days[:3]:
+            write_day(
+                gid, d, "target", 2.0
+            )  # closed at 07:30: nothing after the day is seen
+        for d in days[3:]:
+            write_day(
+                gid, d, "target", 2.0, close_after_end=True
+            )  # ran an hour past 23:59
+        each = self.deciding(g)["random"]["each"]
+        self.assertEqual(each[:3], [None] * 3)  # still open at its day's end: no R
+        self.assertTrue(
+            all(x is not None for x in each[3:]), each
+        )  # the hour after 23:59 he saw is read: the jump fills it
 
     def test_on_a_day_that_came_back_his_take_or_skip_is_counted_against_the_first(
         self,

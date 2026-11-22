@@ -122,6 +122,19 @@ class Accounts(TP.Playing):
             g, r, "p9", stop=98.99 * 0.98**3, target=102.02 * 0.98**3
         )
         self.assertEqual((st, self.kind(body)), (409, "day-loss"))
+        # the round's own answer says it, so a reload shows why there is no form (the review of the whole level 3, N2)
+        got = self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]
+        self.assertIs(got["day_stopped"], True)
+        # a move's answer says it too, so the page never draws the form once more (a review of level 4 step 0, F2)
+        st, _, moved = self.move(g, r, r["moment"] + 5 * M, "after-stop")
+        self.assertEqual(st, 200, moved)
+        self.assertIs(moved["day_stopped"], True)
+
+    def test_a_day_not_stopped_says_so(self):
+        g = self.level3()
+        r = self.deal_one(g, "d1")
+        got = self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]
+        self.assertIs(got["day_stopped"], False)
 
     def test_the_accounts_pass_at_ten_percent_and_the_next_starts(self):
         g = self.level3()
