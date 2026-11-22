@@ -1,6 +1,7 @@
 """What Claude is given for the talk of a position or of the day (docs/simulator-teach-plan.md).
 
-Only what the trader has seen: the day up to the moment it stands at, his positions, and the talk so far. Prices on the
+Only what the trader has seen: the day up to the moment it stands at (its 15 minute candles, and the 1H candles from the
+day before on, so a level of the days before is in view), his positions, and the talk so far. Prices on the
 chart's scale when the course hides them. Never money, never a fee: R only. Claude discusses the reasoning, never numbers to
 mine, and never puts a reason in his mouth."""
 
@@ -24,12 +25,14 @@ def _num(v):
     return f"{v:.2f}" if isinstance(v, (int, float)) else str(v)
 
 
-def _candles(c, r, upto):
-    """The day's 15 minute candles from 07:00 to the moment, as the chart shows them, one line each."""
+def _candles(c, r, upto, tf="15m", frm=None):
+    """The candles of tf closed by the moment, from 07:00 (or from `frm`), as the chart shows them, one line each."""
     start = S.day_bounds(r["date"])[0]
     try:
         rows = [
-            x for x in B.fetch(r["coin"], "15m", start, upto) if x[0] + 15 * S.M <= upto
+            x
+            for x in B.fetch(r["coin"], tf, start if frm is None else frm, upto)
+            if x[0] + B.TF_MS[tf] <= upto
         ]
         base = B.day_base(B.minutes(r["coin"], start - B.DAY, start), start)
         if c["config"]["blindness"]["prices_as_percent"] and base:
@@ -38,8 +41,13 @@ def _candles(c, r, upto):
         return "(no candles)"
     if not rows:
         return "(no candles)"
+    clock = (
+        _clock
+        if frm is None
+        else (lambda ms: ("today " if ms >= start else "the day before ") + _clock(ms))
+    )  # never a date: the day is blind
     return "\n".join(
-        f"{_clock(x[0])} open {_num(x[1])} high {_num(x[2])} low {_num(x[3])} close {_num(x[4])}"
+        f"{clock(x[0])} open {_num(x[1])} high {_num(x[2])} low {_num(x[3])} close {_num(x[4])}"
         for x in rows
     )
 
@@ -71,6 +79,15 @@ def prompt(c, r, pos, start=False):
         f"{_clock(pos['at'])}: a {pos['side']} from {_num(S.shown_price(c, pos, pos['entry']))}, stop {_num(S.shown_price(c, pos, pos['stop']))}, "
         f"target {_num(S.shown_price(c, pos, pos['target']))} ({abs(pos['target'] - pos['entry']) / abs(pos['entry'] - pos['stop']):.1f} R)."
     )
+    if "fill" in pos:
+        lines.append(
+            f"It filled at {_num(S.shown_price(c, pos, pos['fill']))}, the open of the next minute, so its target was "
+            + (
+                f"{S.filled_r(pos):.1f} R from the fill. Its R is measured from the fill."
+                if S.filled_r(pos) is not None
+                else "not on the winning side of the fill."
+            )
+        )
     done = pos.get("closed")
     if done:
         res = {
@@ -97,13 +114,20 @@ def knows(c, r):
     Only what is kept already: the talk never waits on a facts read."""
     import simulator_knowledge as K
 
-    out = ["WHAT IT KNOWS"]
-    answers = sorted((r.get("answers") or {}).values(), key=lambda a: a["n"])
+    out = [
+        "WHAT IT KNOWS",
+        'His marks are his drawings. Each line after "The system read" is the system\'s reading of the chart where he drew'
+        " it: the tool, the session and the 4H direction there are the system's words, never his. Only the words after"
+        ' "He named it" are his own. Never say he marked or read the 4H unless his own words say so.',
+    ]
+    answers = sorted(K.live_answers(r).values(), key=lambda a: a["n"])
     for a in answers:
         if a["answer"] == "yes":
-            out.append(f"He confirmed: {a.get('said')}")
+            out.append(f"The system read: {a.get('said')} He confirmed that reading.")
         else:
-            out.append(f"He said it was his own {a.get('words')}: {a.get('said')}")
+            out.append(
+                f"The system read: {a.get('said')} He said it is something else. He named it: {a.get('words')}."
+            )
     if not answers:
         out.append("He confirmed no reading of his drawings today.")
     try:
@@ -138,7 +162,10 @@ def corrections(c):
 
 
 REVIEW = """You are the trader's coach in his Simulator. He marks past days, played blind, and confirms how each of his
-drawings was read. Below is everything he confirmed, item by item: the line of each drawing and his own words. Write a recap
+drawings was read. Below is everything he confirmed, item by item, summed up: how many, by session and 4H, by timeframe,
+and his own words. The items are counted as the knowledge map counts them: each block below is one item of the map with
+its own count. Never say two items are counted together or merged, even when he asked for it: say the map still keeps them
+apart. The session and the 4H direction are the system's reading of the chart, never his words. Write a recap
 of what you understood, for him to correct. For each item below, write one block of three lines, in this form:
 ITEM: the item's key, as written below
 SAYS: one or two plain sentences of what you understood: where he marks it, in which sessions and with which 4H direction,
@@ -154,9 +181,9 @@ def review_prompt(c):
     import simulator_review as RV
 
     lines = [REVIEW, "", "WHAT HE CONFIRMED"]
-    for item, name, said in RV.evidence(c):
+    for item, name, said in RV.summary(c):
         lines.append("")
-        lines.append(f"ITEM {item} ({name}), {len(said)} confirmed")
+        lines.append(f"ITEM {item} ({name})")
         lines += said
     fixes = corrections(c)
     if fixes:
@@ -172,8 +199,12 @@ def _tail(lines, c, r, talk, start=False):
     lines.append("")
     lines += knows(c, r)
     lines.append("")
+    upto = min(r["moment"], r["end"])
+    lines.append("THE 1H CANDLES FROM THE DAY BEFORE TO NOW")
+    lines.append(_candles(c, r, upto, "1h", frm=S.day_bounds(r["date"])[0] - B.DAY))
+    lines.append("")
     lines.append("THE DAY'S 15 MINUTE CANDLES, 07:00 TO NOW")
-    lines.append(_candles(c, r, min(r["moment"], r["end"])))
+    lines.append(_candles(c, r, upto))
     if talk.get("said"):
         lines.append("")
         lines.append("THE TALK SO FAR")

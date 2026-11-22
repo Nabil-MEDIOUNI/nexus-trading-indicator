@@ -5,6 +5,7 @@ reading, an other keeps his words as a concept of his own. The map counts facets
 session and scored after it. The next day is the one that holds the most open gaps. The facts are replaced here, on the
 module that owns them (simulator_facts). Run with: npm run test:server"""
 
+import time
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -61,6 +62,10 @@ def facts(htf="down"):
 
 
 def ray(i, p, at, tf="15m", tool="horzray", more=()):
+    """A ray at p. A mark inside the facts' gap (103 to 103.5 on the chart) is drawn as a box over the gap: a ray is never
+    read as a gap (the playthrough, B4)."""
+    if tool == "horzray" and 103.0 < p < 103.5 and not more:
+        tool, p, more = "rect", 103.0, (103.5,)
     return {
         "id": i,
         "tool": tool,
@@ -156,7 +161,6 @@ class Detection(KnowledgeBase):
                 {
                     k: v for k, v in ray("n", 101.0, at).items() if k != "at"
                 },  # no moment: not read
-                ray("late", 101.0, at + H),  # a moment the day has not reached
             ],
             "dr1",
         )
@@ -225,8 +229,9 @@ class Detection(KnowledgeBase):
             got,
             {
                 "a": (None, "1h", "up"),
-                "b": ("london", "5m", "range"),
-                "c": ("after_london", "4h", "range"),
+                # a 4H swing with no break yet (mixed) is no 4H: a ranging 4H is never met (the playthrough, B12)
+                "b": ("london", "5m", None),
+                "c": ("after_london", "4h", None),
             },
         )
         words = {p["drawing"]: p["words"] for p in body["proposals"]}
@@ -368,8 +373,8 @@ class Answers(KnowledgeBase):
         self.assertEqual((got["name"], got["observations"]), ("Order Block", 1))
         keys = [x["key"] for x in self.known(c)["items"]]
         self.assertEqual(
-            keys[:7], list(K.TOOLS)
-        )  # the seven tools first, his concept after
+            keys[: len(K.TOOLS)], list(K.TOOLS)
+        )  # the tools first, his concept after
         self.assertIn("order block", keys)
 
     def test_a_wrong_answer_is_refused(self):
@@ -399,21 +404,28 @@ class TheMap(KnowledgeBase):
         c = self.course()
         r = self.deal_one(c)
         w = self.win(c, r)
+        london = w["london"][0]
+        self.htf = lambda at: (
+            "up" if at == london else "down"
+        )  # the 4H up at London's start, down after
         before = self.known(c)
         self.assertEqual(before["items"][3]["gaps"], [])  # no day reached yet: no gap
-        self.assertEqual((before["level"], before["bar"]), (1, 0.8))
-        a1 = w["london"][0] + 10 * M
+        self.assertEqual(
+            (before["level"], before["bar"], before["min_observations"]), (1, 0.8, 10)
+        )
+        a1 = london + 10 * M
         self.to(c, r, a1, "m1")
         self.draw(c, r, [ray("g1", 103.05, a1)], "dr1")
         self.answer(c, r, "a1", drawing="g1", answer="yes")
         fvg = self.item(c, "fvg")
+        # his mark with the 4H down, and London met with the 4H up where he marked none: a gap
         self.assertEqual(
             (fvg["facets"], fvg["coverage"], fvg["gaps"]),
             (
-                {"seen": 1, "covered": 0},
+                {"seen": 2, "covered": 0},
                 0.0,
-                [],
-            ),  # one observation: not covered yet, not a gap
+                ["Fair value gaps: never shown in London with the 4H going up."],
+            ),
         )
         a2 = a1 + 10 * M
         self.to(c, r, a2, "m2")
@@ -421,69 +433,112 @@ class TheMap(KnowledgeBase):
         self.answer(c, r, "a2", drawing="g2", answer="yes")
         fvg = self.item(c, "fvg")
         self.assertEqual(
-            (fvg["facets"], fvg["coverage"]), ({"seen": 1, "covered": 1}, 1.0)
+            (fvg["facets"], fvg["coverage"]), ({"seen": 2, "covered": 1}, 0.5)
         )
+        # a tool he never used is no gap, wherever it was shown (the playthrough, B2)
         liq = self.item(c, "liquidity")
-        self.assertEqual(
-            (liq["coverage"], liq["gaps"]),
-            (0.0, ["Liquidity: never shown in London with the 4H going down."]),
-        )
-        # after London is a gap only once the day has reached it
+        self.assertEqual((liq["facets"]["seen"], liq["gaps"]), (0, []))
+        # after London is not a session of his (he never marked anything there): never a gap
         self.to(c, r, w["after_london"][0] + M, "m3")
         self.assertEqual(
-            self.item(c, "liquidity")["gaps"],
-            [
-                "Liquidity: never shown in London with the 4H going down.",
-                "Liquidity: never shown after London with the 4H going down.",
-            ],
+            self.item(c, "fvg")["gaps"],
+            ["Fair value gaps: never shown in London with the 4H going up."],
         )
-        fvg = self.item(c, "fvg")
+        # volume is no item: no drawing can be read as it
+        self.assertNotIn("volume", [x["key"] for x in self.known(c)["items"]])
+
+    def test_a_concept_of_his_has_facets_and_coverage_like_a_tool(self):
+        """The playthrough, B1: a concept had no facets but its own marks, so its coverage was 1.0 at once."""
+        c = self.course()
+        r = self.deal_one(c)
+        london = self.win(c, r)["london"][0]
+        self.htf = lambda at: "up" if at == london else "down"
+        at = london + 10 * M
+        self.to(c, r, at, "m1")
+        self.draw(c, r, [ray("o1", 110.0, at), ray("o2", 110.2, at)], "dr1")
+        self.answer(c, r, "a1", drawing="o1", answer="other", words="Order block")
+        self.answer(c, r, "a2", drawing="o2", answer="other", words="Order block")
+        ob = self.item(c, "order block")
         self.assertEqual(
-            (fvg["facets"], fvg["coverage"]), ({"seen": 2, "covered": 1}, 0.5)
+            (ob["facets"], ob["coverage"], ob["gaps"]),
+            (
+                {"seen": 2, "covered": 1},
+                0.5,
+                ["Order block: never shown in London with the 4H going up."],
+            ),
         )
 
 
 class Guesses(KnowledgeBase):
-    def test_a_guess_is_made_before_a_session_and_scored_after_with_no_lookahead(self):
+    def test_no_guess_with_fewer_than_three_sessions_like_it(self):
+        """The playthrough, B10: with no history a guess was 0.5 and 0.5 counted as yes."""
         c = self.course()
         r = self.deal_one(c)
         w = self.win(c, r)
-        # a gap marked before London, answered only once the day had reached London: London's guess never knew it
         early = w["london"][0] - 10 * M
         self.to(c, r, early, "m0")
         self.draw(c, r, [ray("g", 103.05, early)], "dr1")
         self.to(c, r, w["london"][0] + 30 * M, "m1")
         self.assertEqual(self.answer(c, r, "a1", drawing="g", answer="yes")[0], 201)
-        self.to(
-            c, r, w["after_london"][0] + 10 * M, "m2"
-        )  # London passed, after London reached
+        self.to(c, r, w["ny_am"][0] + 10 * M, "m3")  # London and after London passed
         self.assertEqual(self.item(c, "fvg")["guesses"], {"n": 0, "hits": 0})
-        # after London's guess was made when it was reached (he had used it): scored only once it has passed
-        self.to(c, r, w["ny_am"][0] + 10 * M, "m3")
-        self.assertEqual(
-            self.item(c, "fvg")["guesses"], {"n": 1, "hits": 0}
-        )  # guessed yes, he marked none
-        self.assertEqual(self.item(c, "liquidity")["guesses"], {"n": 0, "hits": 0})
+        self.assertEqual(self.round(c, r)["expect"], [])
+
+    @staticmethod
+    def inst(n_prior, marked=()):
+        """Three or more London sessions passed (r1..), then the one guessed (r9, from 1000 to 1100), and his marks in the
+        passed ones listed in `marked`."""
+        out = [
+            {
+                "round": f"r{k}",
+                "key": "london",
+                "s": 100 * k,
+                "e": 100 * k + 50,
+                "g": 10 * k,
+                "p": 10 * k + 5,
+                "htf": "down",
+                "present": None,
+            }
+            for k in range(1, n_prior + 1)
+        ]
+        out.append(
+            {
+                "round": "r9",
+                "key": "london",
+                "s": 1000,
+                "e": 1100,
+                "g": 100,
+                "p": 105,
+                "htf": "down",
+                "present": None,
+            }
+        )
+        marks = [
+            {"item": "fvg", "round": f"r{k}", "at": 100 * k + 10, "n": 10 * k + 1}
+            for k in marked
+        ]
+        return out, marks
 
     def test_a_drawing_saved_after_the_session_start_never_feeds_the_guess(self):
         """Read straight from the map's parts: an answer written before the day reached the session, of a drawing saved
         after its start (a page that stamped a later moment), is not what was known."""
-        inst = [
-            {
-                "round": "r1",
-                "key": "london",
-                "s": 100,
-                "e": 200,
-                "g": 10,
-                "p": 20,
-                "htf": "down",
-                "present": None,
-            }
-        ]
-        late = [{"item": "fvg", "round": "r1", "at": 150, "n": 5}]
-        self.assertEqual(K._guesses(late, inst), (0, 0))
-        early = [{"item": "fvg", "round": "r1", "at": 50, "n": 5}]
-        self.assertEqual(K._guesses(early, inst), (1, 0))
+        inst, _ = self.inst(3)
+        in_session = {"item": "fvg", "round": "r9", "at": 1050, "n": 50}
+        # used only by the drawing saved after the start: not known, no guess
+        self.assertEqual(K._guesses([in_session], inst), (0, 0))
+        # used before the start: the guess (1 of 5, no) is scored, since he marked it there
+        early = {"item": "fvg", "round": "r9", "at": 950, "n": 50}
+        self.assertEqual(K._guesses([early, in_session], inst), (1, 0))
+
+    def test_a_right_guess_that_he_marks_nothing_is_never_scored(self):
+        """The playthrough, B1: 33 of 34 hits were easy "he does not mark it" guesses."""
+        inst, marks = self.inst(3, marked=(1, 2))
+        # 2 of 3 marked: the guess says yes, he marks nothing in r9: one miss
+        self.assertEqual(K._guesses(marks, inst), (1, 0))
+        inst, marks = self.inst(3, marked=(1,))
+        # 1 of 3: the guess says no, he marks nothing: never scored
+        self.assertEqual(K._guesses(marks, inst), (0, 0))
+        self.assertEqual(K._guesses(marks, inst[:2] + inst[3:]), (0, 0))  # 2 passed
 
     def test_the_wilson_bound(self):
         self.assertEqual(K.wilson(0, 0), 0.0)
@@ -492,8 +547,8 @@ class Guesses(KnowledgeBase):
         self.assertLess(K.wilson(3, 3), 0.5)  # a few lucky guesses never count as known
         self.assertGreaterEqual(K.wilson(16, 16), 0.8)
 
-    def course_of(self, days):
-        """A course dict (no file) that played London on `days` days, marking a fair value gap twice in each."""
+    def course_of(self, days, marks=lambda i: 2, answer="yes"):
+        """A course dict (no file) that played London on `days` days, marking a fair value gap marks(i) times on day i."""
         cfg = C.first_course("x")["config"]
         cfg["windows"]["checkpoints"] = ["london"]
         c = {"config": cfg, "rounds": {}}
@@ -505,8 +560,9 @@ class Guesses(KnowledgeBase):
             r = {"coin": "BTC", "date": date, "moment": e, "moved": [[n + 1, s + M]]}
             r["answers"] = {
                 f"d{k}": {
-                    "answer": "yes",
-                    "item": "fvg",
+                    "answer": answer,
+                    "item": "fvg" if answer == "yes" else "order block",
+                    "words": None if answer == "yes" else "Order block",
                     "parts": None,
                     "at": s + (k + 1) * M,
                     "n": n + 2 + k,
@@ -514,8 +570,12 @@ class Guesses(KnowledgeBase):
                     "htf": "down",
                     "tf": "15m",
                 }
-                for k in range(2)
+                for k in range(marks(i))
             }
+            r["drawings"] = [
+                {"id": f"d{k}", "tool": "rect", "points": [], "style": {}}
+                for k in range(marks(i))
+            ]
             r["moved"].append([n + 4, e])
             c["rounds"][rid] = r
             n += 5
@@ -525,12 +585,12 @@ class Guesses(KnowledgeBase):
         c = self.course_of(17)
         first = next(x for x in K.knowledge(c)["items"] if x["key"] == "fvg")
         self.assertEqual(len(self.calls), K.READS_PER_MAP)
-        self.assertLess(first["guesses"]["n"], 16)
+        self.assertLess(first["guesses"]["n"], 14)
         again = next(x for x in K.knowledge(c)["items"] if x["key"] == "fvg")
         self.assertEqual(
             len(self.calls), 17
         )  # every session start read once, kept after
-        self.assertEqual(again["guesses"], {"n": 16, "hits": 16})
+        self.assertEqual(again["guesses"], {"n": 14, "hits": 14})  # from the 4th day on
 
     def test_the_next_level_opens_when_every_item_used_is_known(self):
         self.assertFalse(
@@ -538,82 +598,248 @@ class Guesses(KnowledgeBase):
                 "next_open"
             ]
         )
-        got = K.knowledge(self.course_of(17), reads=100)
+        got = K.knowledge(self.course_of(19), reads=100)
         fvg = next(x for x in got["items"] if x["key"] == "fvg")
         self.assertEqual(fvg["guesses"], {"n": 16, "hits": 16})
         self.assertEqual(fvg["coverage"], 1.0)
         self.assertTrue(fvg["known"])
         self.assertTrue(got["next_open"])  # the tools he never used do not hold it back
-        less = K.knowledge(self.course_of(12), reads=100)
+        less = K.knowledge(self.course_of(14), reads=100)
         self.assertFalse(next(x for x in less["items"] if x["key"] == "fvg")["known"])
         self.assertFalse(less["next_open"])
 
+    def test_an_item_marked_twice_then_never_is_not_known(self):
+        """The playthrough, B1: "1H swing low" was known on 2 observations, its confidence made of easy misses."""
+        got = K.knowledge(
+            self.course_of(20, marks=lambda i: 1 if i < 2 else 0, answer="other"),
+            reads=100,
+        )
+        ob = next(x for x in got["items"] if x["key"] == "order block")
+        self.assertEqual(ob["observations"], 2)
+        self.assertEqual((ob["guesses"]["hits"], ob["confidence"]), (0, 0.0))
+        self.assertFalse(ob["known"])
+
+    def test_an_item_needs_ten_observations_to_be_known(self):
+        saved = K.BAR
+        K.BAR = 0.5  # a bar these few guesses pass
+        try:
+            got = K.knowledge(self.course_of(9, marks=lambda i: 1), reads=100)
+        finally:
+            K.BAR = saved
+        fvg = next(x for x in got["items"] if x["key"] == "fvg")
+        self.assertEqual((fvg["observations"], fvg["coverage"]), (9, 1.0))
+        self.assertGreaterEqual(fvg["confidence"], 0.5)
+        self.assertFalse(fvg["known"])
+
 
 class GapDays(KnowledgeBase):
+    DATES = [
+        f"2024-02-{d:02d}"
+        for d in (1, 2, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 26, 27)
+    ]
+
     def setUp(self):
         super().setUp()
-        self.days("BTC", ["2024-01-18", "2024-01-19"])
+        self.days("BTC", ["2024-01-18", "2024-01-19", *self.DATES])
 
     def played(self):
-        """A course that played London on one day with the 4H down and marked nothing: every tool is a gap there."""
+        """A course that played London on one day, the 4H up at its start, and marked liquidity there with the 4H down:
+        liquidity in London with the 4H up is a gap."""
         c = self.course()
         r = self.deal_one(c)
-        self.to(c, r, self.win(c, r)["london"][0] + 5 * M, "m1")
-        self.assertIn(
-            "Liquidity: never shown in London with the 4H going down.",
+        london = self.win(c, r)["london"][0]
+        self.htf = lambda at: "up" if at == london else "down"
+        at = london + 5 * M
+        self.to(c, r, at, "m1")
+        self.draw(c, r, [ray("l", 104.0, at)], "dr1")
+        self.assertEqual(self.answer(c, r, "a1", drawing="l", answer="yes")[0], 201)
+        self.assertEqual(
             self.item(c, "liquidity")["gaps"],
+            ["Liquidity: never shown in London with the 4H going up."],
         )
         return c
 
     def plain(self, c, key):
         choices, seed = S.candidates(self.full(c), key, C._seen_everywhere())
-        return choices, choices[seed % len(choices)]
+        return choices, choices[seed % len(choices)], seed
 
     def test_the_deal_picks_the_day_that_holds_the_most_open_gaps(self):
+        """The playthrough, B2: the deal read 8 days of its sample of 20, so a day far in the sample was never weighed."""
         c = self.played()
-        choices, plain = self.plain(c, "next")
-        other = next(x for x in choices if x != plain)
+        choices, plain, seed = self.plain(c, "next")
+        sample = K.sample_of(choices, seed)
+        self.assertEqual(len(sample), K.DEAL_SAMPLE)
+        other = sample[-1]
         self.htf = lambda at: (
-            "down" if S.readable_days.date_of(at) == other[1] else "up"
+            "up" if S.readable_days.date_of(at) == other[1] else "down"
         )
         st, _, _ = self.deal(c["id"], "next")
         self.assertEqual(st, 201)
         self.assertEqual(self.dealt(c["id"]), other)
 
-    def test_with_no_gap_matched_or_facts_failing_the_plain_draw(self):
+    def test_the_deal_keeps_to_its_time_when_the_facts_are_slow(self):
         c = self.played()
-        choices, plain = self.plain(c, "next")
+        fast = F.facts_at
+
+        def slow(coin, at, price=None):
+            time.sleep(0.4)
+            return fast(coin, at, price)
+
+        F.facts_at = slow
+        t0 = time.monotonic()
+        st, _, _ = self.deal(c["id"], "next")
+        took = time.monotonic() - t0
+        K.settle()
+        self.assertEqual(st, 201)
+        self.assertLess(took, 2.0)
+
+    def test_with_no_gap_matched_the_plain_draw(self):
+        c = self.played()
+        choices, plain, _ = self.plain(c, "next")
         self.htf = lambda at: (
-            "up"
-        )  # no other day holds a gap of London with the 4H down
+            "down"
+        )  # no other day holds a gap of London with the 4H up
         self.assertEqual(self.deal(c["id"], "next")[0], 201)
         self.assertEqual(self.dealt(c["id"]), plain)
 
     def test_facts_failing_on_the_other_days_is_the_plain_draw(self):
         c = self.played()
-        choices, plain = self.plain(c, "next")
+        choices, plain, _ = self.plain(c, "next")
         self.facts_fail = True
         self.assertEqual(self.deal(c["id"], "next")[0], 201)
         self.assertEqual(self.dealt(c["id"]), plain)
 
     def test_nothing_known_is_the_plain_draw(self):
         c = self.course()
-        choices, plain = self.plain(c, "first")
+        choices, plain, _ = self.plain(c, "first")
         self.assertEqual(self.deal(c["id"], "first")[0], 201)
         self.assertEqual(self.dealt(c["id"]), plain)
         self.assertEqual(self.calls, [])  # nothing known: no facts read
 
 
-class TheTalk(TT.TalkBase):
-    def setUp(self):
-        super().setUp()
-        F.facts_at = lambda coin, at, price=None: facts("down")
+class Reading(KnowledgeBase):
+    """The playthrough's reading faults: B4 (a box over a gap read as another tool), B5 (a tool named in his words made
+    a second item), B6 (drawings taken as sent), B8 (his dashes and semicolons kept)."""
 
-    def test_the_talk_is_told_what_it_knows_and_the_open_gaps(self):
+    def at_london(self):
+        c = self.course()
+        r = self.deal_one(c)
+        at = self.win(c, r)["london"][0] + H
+        self.to(c, r, at, "m1")
+        return c, r, at
+
+    def test_a_box_over_a_gap_is_a_gap_and_a_ray_never_is(self):
+        def fake(coin, at, price=None):
+            f = facts("down")
+            f["15m"]["ema"]["fast"] = 1.0505  # an EMA line by the second gap's low edge
+            if (
+                price is not None and 1.050 <= price <= 1.055
+            ):  # read from inside it, the gap is there
+                f["15m"]["fvg"]["inside"] = {"dir": "bullish", "lo": 1.050, "hi": 1.055}
+            return f
+
+        F.facts_at = fake
+        c, r, at = self.at_london()
+        body = self.draw(
+            c,
+            r,
+            [
+                ray("near", 103.0, at, tool="rect", more=(103.5,)),  # the nearest gap
+                ray(
+                    "far", 105.0, at, tool="rect", more=(105.5,)
+                ),  # a gap that is not the nearest
+                ray("edge", 103.0, at),  # a ray on a gap's edge
+            ],
+            "dr1",
+        )
+        got = {p["drawing"]: p["item"] for p in body["proposals"]}
+        self.assertEqual(got, {"near": "fvg", "far": "fvg", "edge": "own_level"})
+
+    def test_his_words_that_name_a_tool_are_that_tool(self):
+        c, r, at = self.at_london()
+        self.draw(c, r, [ray("o", 110.0, at), ray("p", 110.3, at)], "dr1")
+        st, _, b = self.answer(
+            c, r, "a1", drawing="o", answer="other", words="15m Fair Value Gaps"
+        )
+        self.assertEqual(st, 201, b)
+        self.answer(c, r, "a2", drawing="p", answer="other", words="Asia high")
+        keys = [x["key"] for x in self.known(c)["items"]]
+        self.assertEqual(self.item(c, "fvg")["observations"], 1)
+        self.assertNotIn("15m fair value gaps", keys)
+        self.assertIn("asia high", keys)
+        for words, tool in (
+            ("FVG", "fvg"),
+            ("fvgs", "fvg"),
+            ("1H CHoCH", "choch_bos"),
+            ("EMAs", "ema"),
+            ("Liquidity", "liquidity"),
+            ("Sessions", "sessions"),
+            ("Market structure", "structure"),
+            ("1H swing high", None),
+            ("Asia range high, liquidity above it", None),
+        ):
+            self.assertEqual(K.tool_of(words), tool, words)
+
+    def test_a_drawing_is_refused_when_the_page_claims_what_cannot_be(self):
+        c, r, at = self.at_london()
+        url = f"/api/v1/courses/{c['id']}/rounds/{r['id']}/drawings"
+        start = r["moment"]
+        for i, drawings in enumerate(
+            (
+                [ray("a", 101.0, at + 5 * H)],  # after the day's moment
+                [ray("a", 101.0, start - M)],  # before the day began
+                [ray("a", 101.0, at), ray("a", 102.0, at)],  # one id twice
+                [ray("a", -5.0, at)],  # a price under zero
+                [ray("a", 0, at)],
+            )
+        ):
+            st, _, b = self.req("PUT", url, {"drawings": drawings}, key=f"b{i}")
+            self.assertEqual(st, 422, (drawings, b))
+        self.assertEqual(
+            self.draw(c, r, [ray("a", 101.0, start)], "ok")["drawings"][0]["id"], "a"
+        )
+
+    def test_a_removed_drawing_leaves_the_map_and_a_moved_one_is_read_again(self):
+        c, r, at = self.at_london()
+        self.draw(c, r, [ray("e", 101.0, at)], "dr1")
+        self.assertEqual(self.answer(c, r, "a1", drawing="e", answer="yes")[0], 201)
+        self.assertEqual(self.item(c, "structure")["observations"], 1)
+        self.draw(c, r, [], "dr2")  # removed
+        self.assertEqual(self.item(c, "structure")["observations"], 0)
+        self.draw(c, r, [ray("e", 101.0, at)], "dr3")  # back where it was read
+        self.assertEqual(self.item(c, "structure")["observations"], 1)
+        self.assertEqual(self.round(c, r)["proposals"], [])
+        body = self.draw(c, r, [ray("e", 104.0, at)], "dr4")  # moved onto liquidity
+        self.assertEqual(
+            [(p["drawing"], p["item"]) for p in body["proposals"]], [("e", "liquidity")]
+        )
+        self.assertEqual(self.item(c, "structure")["observations"], 0)
+        st, _, b = self.answer(c, r, "a2", drawing="e", answer="yes")
+        self.assertEqual(st, 201, b)
+        self.assertEqual(self.item(c, "liquidity")["observations"], 1)
+        st, _, b = self.answer(c, r, "a3", drawing="e", answer="yes")
+        self.assertEqual((st, self.kind(b)), (409, "drawing-answered"))
+
+    def test_his_words_lose_their_dashes_and_semicolons_on_the_map(self):
+        c, r, at = self.at_london()
+        self.draw(c, r, [ray("o", 110.0, at)], "dr1")
+        words = f"Previous night high {chr(0x2014)} liquidity{chr(0x3B)} above it"
+        self.assertEqual(
+            self.answer(c, r, "a1", drawing="o", answer="other", words=words)[0], 201
+        )
+        name = self.item(c, K.concept_key(words))["name"]
+        self.assertEqual(name, "Previous night high, liquidity. Above it")
+
+
+class TheTalk(TT.TalkBase):
+    def test_the_talk_is_told_what_it_knows_whose_marks_and_the_open_gaps(self):
         c = self.course()
         r = self.deal_one(c)
         full = C.course(c["id"])
         london = K.windows(full, full["rounds"][r["id"]]["date"])[0][1]
+        F.facts_at = lambda coin, at, price=None: facts(
+            "up" if at == london else "down"
+        )
         at = london + 30 * M
         self.assertEqual(self.move(c, r, at, "m1")[0], 200)
         url = f"/api/v1/courses/{c['id']}/rounds/{r['id']}"
@@ -627,10 +853,15 @@ class TheTalk(TT.TalkBase):
         p = self.prompts()[0]
         self.assertIn("WHAT IT KNOWS", p)
         self.assertIn(
-            "He confirmed: A 15m fair value gap in London, the 4H going down.", p
+            "The system read: A 15m fair value gap in London, the 4H going down. He confirmed that reading.",
+            p,
         )
-        self.assertIn("Liquidity: never shown in London with the 4H going down.", p)
-        self.assertNotIn("Fair value gaps: never shown in London", p)
+        # the playthrough, B7: the system's reading was put in his mouth ("you marked the 4H as going down")
+        self.assertIn(
+            "the session and the 4H direction there are the system's words, never his",
+            p,
+        )
+        self.assertIn("Fair value gaps: never shown in London with the 4H going up.", p)
         for ch in (chr(0x2013), chr(0x2014), chr(0x3B)):
             self.assertNotIn(ch, p.split("WHAT IT KNOWS")[1].split("THE DAY'S")[0])
 

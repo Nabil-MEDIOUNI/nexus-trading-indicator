@@ -67,7 +67,7 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   expect(await crumbs(page)).toEqual(["Simulator", "Level 1"]);
   await expect(page.locator(".sim-head h2")).toHaveText("Level 1: How you read");
   // its skills in rows, then the review and the checkpoint: nothing known yet
-  await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Volume", "Review", "Checkpoint"]);
+  await expect(page.locator(".sim-skills .sim-skill-t")).toHaveText(["Market structure", "CHoCH and BOS", "EMA channel", "Fair value gaps", "Liquidity", "Sessions", "Review", "Checkpoint"]);
   await expect(page.locator("#simReview")).toHaveAttribute("aria-label", "Review: opens after 5 more answers");
   await page.locator(".sim-skill-in", { hasText: "Fair value gaps" }).click(); // its details beside the rings: nothing floats over the page
   await expect(page.locator("#simSkill h3")).toHaveText("Fair value gaps");

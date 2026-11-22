@@ -124,7 +124,7 @@
   // overview of cards, each opening its own page, one column of content and a column of cards beside it that scrolls with
   // the page. A skill pressed shows its details in that column: nothing floats over the page. The numbers are the server's
   // knowledge map (simulator_knowledge.py), never the page's guess
-  const TOOLS = [["structure", "Market structure", "chart"], ["choch_bos", "CHoCH and BOS", "zap"], ["ema", "EMA channel", "pulse"], ["fvg", "Fair value gaps", "vertical"], ["liquidity", "Liquidity", "arr-down"], ["sessions", "Sessions", "clock"], ["volume", "Volume", "volume"]];
+  const TOOLS = [["structure", "Market structure", "chart"], ["choch_bos", "CHoCH and BOS", "zap"], ["ema", "EMA channel", "pulse"], ["fvg", "Fair value gaps", "vertical"], ["liquidity", "Liquidity", "arr-down"], ["sessions", "Sessions", "clock"]]; // volume is no skill: no drawing can be read as it
   const ICON = Object.fromEntries(TOOLS.map(([k, , i]) => [k, i]));
   const pct = (x) => Math.round(Math.max(0, Math.min(1, x || 0)) * 100);
   let know = null; // the knowledge map, as last answered
