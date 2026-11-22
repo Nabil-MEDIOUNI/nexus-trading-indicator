@@ -36,6 +36,31 @@ if "Group the trades that share" in prompt:  # the Simulator: his setups drafted
     print("TRADES: " + " ".join(keys))
     sys.exit(0)
 if (
+    "You write one of this trader's setups as code" in prompt
+):  # a system's rule (server/system_rules.py)
+    print(
+        chr(10).join(
+            [
+                "```js",
+                "const K = require(KIT);",
+                "exports.scan = ({ candles, now, since }) => {",
+                "  const out = [];",
+                "  for (const { t } of K.closes(candles, since, now)) {",
+                "    const f = K.at(candles, t), e = f.tf['5m'];",
+                "    if (!e || e.ema !== 1 || t % (30 * 60000) !== 0) continue;",
+                "    const tr = K.trade({ key: t, side: 'long', t, entry: f.price, stop: f.price * 0.995, target: f.price * 1.005, facts: ['The 5m EMA channel is up'] });",
+                "    if (tr) out.push(tr);",
+                "  }",
+                "  return out;",
+                "};",
+                "```",
+                "SAYS: A long at a half hour close while the 5m EMA channel is up",
+                "SAYS: Stop half a percent under the entry, target half a percent over",
+            ]
+        )
+    )
+    sys.exit(0)
+if (
     "Say whether the trade follows the setup" in prompt
 ):  # the Simulator: a trade checked
     print("FOLLOWS: yes")

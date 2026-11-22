@@ -35,7 +35,8 @@
     ["Measure", "Each setup you keep is measured in R on new days and played on a Kraken account: +10 percent passes it. It ends at -6 percent, or on a day that loses 3 percent."],
   ];
   const AFTER = [
-    ["backtest", "Backtest", "Your setups written as code with Claude, then tested on every past day."],
+    ["rules", "Your rules", "Each setup written as code with Claude, said back in plain words, checked against your own trades, kept on your word."],
+    ["backtest", "Backtest", "Your rules tested on every past day, then judged on the year they never saw."],
     ["forward", "Forward test", "The system finds your setups on new days as they happen, and you compare its trades with yours."],
     ["live", "Live", "Your system on the market. You review each trade and improve your setups."],
   ];
@@ -49,7 +50,7 @@
   const pct = (x) => Math.round(Math.max(0, Math.min(1, x || 0)) * 100);
 
   let shown = false, lastPath = "", token = 0, busy = false;
-  let list = null, sim = null, days = [], path = null; // his simulations, the one on screen with its days and its path
+  let list = null, sim = null, days = [], path = null, rules = null; // his simulations, the one on screen with its days, its path and, once a system, its rules
   const frame = (on) => document.documentElement.classList.toggle("review-on", on); // the Reviews page's full width layout, for a day
   const body = () => $("simulatorBody");
   const home = () => `/simulator/${sim.id}`;
@@ -66,7 +67,8 @@
     const [g, l, p] = await Promise.all([API().get(cid), API().rounds(cid), API().path(cid)]);
     if (!g.ok) return g.status === 404 ? null : false;
     if (!sim || sim.id !== cid) drafts = []; // Claude's drafts belong to the simulation they were made for
-    sim = g.data; days = l.ok ? l.data.rounds : []; path = p.ok ? p.data : null;
+    sim = g.data; days = l.ok ? l.data.rounds : []; path = p.ok ? p.data : null; rules = null;
+    if (path && path.graduated) { const r = await API().rules(cid); rules = r.ok ? r.data.rules : []; }
     return !!path;
   }
   async function refreshPath() { if (!sim) return null; const p = await API().path(sim.id); if (p.ok) path = p.data; return path; }
@@ -160,6 +162,7 @@
   // the one next thing to do: the system takes him forward
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
+    if (path.graduated && (rules || []).some((r) => r.state !== "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
     if (path.graduated) return { h: "It is a system now", t: "Its Backtest, Forward and Live pages carry on from here.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
     if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
@@ -220,7 +223,8 @@
     };
     const after = ([k, name, text]) => {
       const inner = `<span class="sim-level-name sim-level-icon">${path.graduated ? "" : ic("lock", "sm")}${name}</span><span class="sim-level-t">${text}</span>`;
-      return `<li class="sim-level" data-state="${path.graduated ? "done" : "locked"}">${path.graduated ? `<a class="sim-level-in" href="/systems/${esc(sim.id)}/${k}">${inner}</a>` : `<div class="sim-level-in" aria-disabled="true">${inner}</div>`}</li>`;
+      const href = k === "rules" ? `${home()}/rules` : `/systems/${esc(sim.id)}/${k}`;
+      return `<li class="sim-level" data-state="${path.graduated ? "done" : "locked"}">${path.graduated ? `<a class="sim-level-in" href="${href}">${inner}</a>` : `<div class="sim-level-in" aria-disabled="true">${inner}</div>`}</li>`;
     };
     body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]])
       + `<div class="rp-head sim-head"><h2>${esc(sim.name)}</h2></div>`
@@ -283,6 +287,63 @@
       + `<div class="sim-home"><section class="sim-main" aria-label="Level ${n}"><div class="rp-card sim-card"><div class="sim-progress" role="progressbar" aria-label="Level ${n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.prog}"><span style="width:${s.prog}%"></span></div><p class="k">${esc(s.line)}</p></div>${part}</section>${side()}</div>`
       + setupDialog();
     if (root.setTitle) setTitle(LEVELS[i][0], sim.name);
+  }
+
+  // ---- /simulator/<id>/rules: each setup as code, said back in his words, checked against his trades, kept on his word
+  const writing = new Map(); // a setup's id -> the Claude call writing its rule
+  const ruleNotes = {}; // a setup's id -> his unsent words on its draft, or the last refusal
+  function checkLine(k) {
+    if (!k) return "";
+    if (k.lookahead) return `<p class="sim-err">This draft reads candles after its moment, so it cannot be kept. Let Claude write it again.</p>`;
+    const of = k.of ? `Finds ${k.found} of your ${plural(k.of, "trade", "trades")} of it, and takes ${k.extra} more on those days.` : "You have no trade of it yet to check it against.";
+    return `<p class="k">${esc(of)}</p>`;
+  }
+  function ruleCard(r) {
+    const busyNow = writing.has(r.setup), d = r.draft, says = (x) => `<ol class="sim-says-list">${x.map((w) => `<li>${esc(w)}</li>`).join("")}</ol>`;
+    const parts = PARTS.filter(([k]) => r.parts[k]).map(([k, label]) => `<div><dt>${label}</dt><dd>${esc(r.parts[k])}</dd></div>`).join("");
+    let inner = "";
+    if (busyNow) inner = `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Writing your setup as a rule.</div><button type="button" class="btn ghost sm review-stop" data-rule-stop="${esc(r.setup)}">Stop</button></div>`;
+    else if (d) inner = `<p class="sd-sub">Claude's draft, in plain words</p>${says(d.says)}${checkLine(d.check)}`
+      + `<form class="sim-rule-form" data-rule="${esc(r.setup)}" novalidate><label class="sd-sub" for="simRule-${esc(r.setup)}">Your words on this draft</label><textarea id="simRule-${esc(r.setup)}" rows="2" maxlength="2000" placeholder="What it got wrong, in your words">${esc(ruleNotes[r.setup] || "")}</textarea>`
+      + `<div class="review-btns">${d.check && d.check.lookahead ? "" : `<button type="button" class="btn primary" data-rule-keep="${esc(r.setup)}">Keep this rule</button>`}<button type="submit" class="btn">Write it again</button></div></form>`;
+    else if (r.state === "live") inner = `<p class="sd-sub">The rule your system runs, version ${r.version}</p>${says(r.says)}${checkLine(r.check)}<div class="review-btns"><button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button></div>`;
+    else inner = `<p class="k">No rule yet. Claude writes it from your words and says each condition back.</p><div class="review-btns"><button type="button" class="btn primary" data-rule-write="${esc(r.setup)}">Let Claude write it</button></div>`;
+    return `<article class="rp-card sim-card sim-setup" data-setup="${esc(r.setup)}"><div class="sim-setup-h"><h4>${esc(r.name)}</h4><span class="k">${r.state === "live" ? "Kept" : d ? "A draft" : "No rule yet"}</span></div>`
+      + (parts ? `<details class="sim-retired"><summary>Your words</summary><dl class="sim-parts">${parts}</dl></details>` : "") + inner
+      + `<p class="sim-err" role="alert">${esc(ruleNotes[`err${r.setup}`] || "")}</p></article>`;
+  }
+  async function rulesPage(cid) {
+    frame(false);
+    const my = ++token;
+    if (!sim || sim.id !== cid) body().innerHTML = waiting("Simulator");
+    if (!(await ready(my, cid))) return;
+    if (!path.graduated) { history.replaceState(history.state, "", home()); return simPage(cid); } // rules come once it is a system
+    paintRules();
+    if (root.setTitle) setTitle("Your rules", sim.name);
+  }
+  function paintRules() {
+    const keep = rules || [];
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name, home()], ["Your rules"]])
+      + `<div class="rp-head sim-head"><h2>Your rules</h2></div><p class="rp-says sim-says">Each setup written as code for your system's detector and backtest. Claude says every condition back in plain words, and checks it against your own trades of the setup. Nothing runs until you keep it.</p>`
+      + `<div class="sim-home"><section class="sim-main" aria-label="Your rules">${keep.length ? keep.map(ruleCard).join("") : emptyState({ icon: "sim", title: "No setup to write", text: "This system keeps no setup.", action: null })}</section>${side()}</div>`;
+  }
+  async function writeRule(sid, note) {
+    if (writing.has(sid)) return;
+    const ctrl = new AbortController(), call = `rw${Date.now().toString(36)}`, my = token;
+    writing.set(sid, { ctrl, call }); delete ruleNotes[`err${sid}`]; paintRules();
+    const r = await API().draftRule(sim.id, sid, note, call, ctrl.signal);
+    writing.delete(sid);
+    if (my !== token) return;
+    if (r.ok) { rules = r.data.rules; delete ruleNotes[sid]; } else ruleNotes[`err${sid}`] = ctrl.signal.aborted ? "Stopped. Nothing was written." : r.problem.detail || r.problem.title;
+    paintRules();
+  }
+  async function keepRule(sid, btn) {
+    if (busy) return;
+    busy = true; btn.setAttribute("aria-disabled", "true");
+    const r = await API().keepRule(sim.id, sid);
+    busy = false;
+    if (r.ok) rules = r.data.rules; else ruleNotes[`err${sid}`] = r.problem.detail || r.problem.title;
+    paintRules();
   }
 
   // ---- a setup written in his words: one dialog for a new one, an edit and a draft kept
@@ -377,6 +438,7 @@
     if (!new RegExp(`^/simulator/${ID}/days/`).test(p)) root.SimulatorDay.hide();
     if ((m = p.match(new RegExp(`^/simulator/${ID}/days/(r[0-9]{1,9})$`)))) return dayPage(m[1], m[2]);
     if ((m = p.match(new RegExp(`^/simulator/${ID}/levels/([0-9]{1,2})$`)))) return levelPage(m[1], Number(m[2]));
+    if ((m = p.match(new RegExp(`^/simulator/${ID}/rules$`)))) return rulesPage(m[1]);
     if ((m = p.match(new RegExp(`^/simulator/${ID}$`)))) return simPage(m[1]);
     if (p === "/simulator/new" || p === "/simulator/start") { if (p !== "/simulator/new") history.replaceState(history.state, "", "/simulator/new"); return onboarding(true); }
     if (p !== "/simulator") history.replaceState(history.state, "", "/simulator"); // an address of before, or of nothing: the list
@@ -391,6 +453,9 @@
     if (t.id === "simNext") return act(t.dataset.act, t);
     if (t.id === "simNewBack") { readStep(); draft.err = ""; draft.step = Math.max(0, draft.step - 1); return onboarding(location.pathname === "/simulator/new", true); }
     if (t.id === "simDraft") return draftSetups(t);
+    if (t.dataset.ruleWrite) return writeRule(t.dataset.ruleWrite, null);
+    if (t.dataset.ruleKeep) return keepRule(t.dataset.ruleKeep, t);
+    if (t.dataset.ruleStop) { const w = writing.get(t.dataset.ruleStop); if (w) { w.ctrl.abort(); fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: w.call }), cache: "no-store" }).catch(() => {}); } return; }
     if (t.id === "simWrite") return openSetup(null, {});
     if (t.id === "simSetCancel") { $("simSetDlg").close(); editing = null; return; }
     if (t.dataset.keep != null) return openSetup(drafts[Number(t.dataset.keep)], { draft: Number(t.dataset.keep) });
@@ -407,6 +472,7 @@
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simNewForm") { e.preventDefault(); return submitStep(); }
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSetup(); }
+    if (e.target.dataset && e.target.dataset.rule) { e.preventDefault(); const sid = e.target.dataset.rule, note = e.target.querySelector("textarea").value.trim(); ruleNotes[sid] = note; return writeRule(sid, note || null); }
   });
 
   root.SimulatorView = {
