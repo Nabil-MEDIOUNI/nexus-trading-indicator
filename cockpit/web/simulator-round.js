@@ -181,11 +181,12 @@
     const el = $("simRoundChart");
     if (!el || placingOn === el) return;
     placingOn = el;
-    const yOf = (e) => e.clientY - el.getBoundingClientRect().top;
+    // measured inside the box's border, where the chart's own coordinates start (a review: every click landed 1 px low)
+    const yOf = (e) => e.clientY - el.getBoundingClientRect().top - el.clientTop;
     const inPane = (e) => {
-      const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const r = el.getBoundingClientRect(), x = e.clientX - r.left - el.clientLeft, y = e.clientY - r.top - el.clientTop;
       const axis = chart && chart.priceScaleWidth ? chart.priceScaleWidth() : 0, high = chart && chart.mainPaneHeight ? chart.mainPaneHeight() : r.height;
-      return x >= 0 && x < r.width - axis && y >= 0 && y < high;
+      return x >= 0 && x < el.clientWidth - axis && y >= 0 && y < high;
     };
     const near = (y) => ["target", "stop"].find((k) => { const v = Number(posDraft[k]), ly = v && chart ? chart.yOfPrice(v) : null; return ly != null && Math.abs(ly - y) <= 8; }) || null;
     const ready = () => !!chart && positioned() && !openPos() && !!$("simPosForm") && !!posDraft.side && !posBusy && !posWaiting() && posPrice != null;
@@ -206,7 +207,8 @@
     el.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       e.stopPropagation(); e.preventDefault();
-      setDraft(dragging, chart.priceOf(yOf(e)));
+      const high = chart.mainPaneHeight ? chart.mainPaneHeight() : el.clientHeight; // held inside the price pane while dragged
+      setDraft(dragging, chart.priceOf(Math.min(Math.max(yOf(e), 0), high - 1)));
     }, true);
     el.addEventListener("pointerup", (e) => {
       if (dragging) return end();
@@ -300,7 +302,7 @@
   function refused(r, my) {
     const kind = API().kind(r.problem), pointer = (r.problem.errors && r.problem.errors[0] && r.problem.errors[0].pointer) || "";
     // the panel is drawn again in each: the focus goes to its heading, never to the page (a review, N3)
-    if (kind === "moment-moved" || kind === "position-open") return Promise.resolve(reread(my)).then(focusPos);
+    if (kind === "moment-moved" || kind === "position-open") return reread(my).then(() => { focusPos(); posError(r.problem.detail || r.problem.title, null); }); // drawn again, and said why
     if (kind === "day-loss" || kind === "skipped-here") { posNote = { key: draftKey(), text: r.problem.detail || r.problem.title }; return paintPos().then(focusPos); }
     return posError(r.problem.detail || r.problem.title, FIELD[pointer] || null);
   }
@@ -474,8 +476,9 @@
     round = r.data; paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
     paintRead();
-    paintPos();
+    const pos = paintPos();
     paintTools();
+    await pos; // the position panel in before anything focuses into it
   }
 
   async function move(to) {
