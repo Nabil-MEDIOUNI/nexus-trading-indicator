@@ -158,7 +158,7 @@
     const R = done.reduce((a, p) => a + p.result.R, 0), hit = done.filter((p) => p.result.exit === "target").length;
     el.innerHTML = `<h4 class="sd-done-h">Day ${n} complete</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
       + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
-      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="/simulator">Back to your path</a></div>`;
+      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="/simulator">Back to your playbook</a></div>`;
   }
   // what the system read of his drawings: one line each, for his word. A yes teaches it, something else keeps his words
   function paintRead() {
