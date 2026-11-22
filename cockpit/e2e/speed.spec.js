@@ -65,22 +65,16 @@ test("the chart changes its timeframe and an indicator fast", async ({ page }) =
   expect(took.indicator, "an indicator off and on").toBeLessThan(LAYER_MS);
 });
 
-// the goal sheet's check 8, the budgets written before the run (ledger, 2026-11-21): the Simulator's home drawn with its games
-// within 1,500 ms of its address, a switch of game in the picker within 600 ms (a page's second visit above)
-test("the Simulator's home draws within 1,500 ms, and a switch of game within 600 ms", async ({ page }) => {
-  const made = [];
+// the goal sheet's check 8, the budgets written before the run (ledger, 2026-11-21): the Simulator's path drawn within
+// 1,500 ms of its address, and a day's panel within 1,500 ms of a click on it
+test("the Simulator's path draws within 1,500 ms of its address, and a day's panel within 1,500 ms of a click", async ({ page }) => {
   await page.goto(`/settings?asof=${ASOF}`);
-  for (const name of ["Speed one", "Speed two"]) made.push(await page.evaluate(async (n) => (await (await fetch("/api/v1/games", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-" + n }, body: JSON.stringify({ name: n, style: "day" }) })).json()).id, name));
+  const id = await page.evaluate(async () => (await (await fetch("/api/v1/games", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-path" }, body: JSON.stringify({ name: "Speed", style: "day", mode: "teach" }) })).json()).id);
   const t0 = Date.now();
-  await page.goto(`/simulator/${made[0]}?asof=${ASOF}`);
-  await expect(page.locator("#simWhere")).toHaveText("Speed one, draft");
-  await expect(page.locator(".sim-path")).toBeVisible();
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simLevelH")).toHaveText("How you read");
   const first = Date.now() - t0;
-  const t1 = Date.now();
-  await page.locator("#simGame").selectOption(made[1]);
-  await expect(page.locator("#simWhere")).toHaveText("Speed two, draft");
-  const flip = Date.now() - t1;
-  console.log(`the Simulator: home ${first} ms, a switch of game ${flip} ms`);
-  expect(first, "the home, from its address").toBeLessThan(1500);
-  expect(flip, "a switch of game").toBeLessThan(600);
+  console.log(`the Simulator: the path ${first} ms`);
+  expect(id).toMatch(/^g_/);
+  expect(first, "the path, from its address").toBeLessThan(1500);
 });

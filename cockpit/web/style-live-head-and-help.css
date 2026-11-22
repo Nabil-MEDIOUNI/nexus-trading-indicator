@@ -322,6 +322,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 #helpPage .help-intro h2, .help-head h2 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; color: var(--ink); }
 #helpPage .help-lead { margin: 10px 0 0; max-width: 64ch; color: var(--ink2); font-size: 16px; line-height: 1.6; }
 #helpPage .help-h { margin: 0 0 12px; font: 600 12px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+#helpPage :is(ul, ol, p) + .help-h { margin-top: 28px; } /* a second heading in a column starts a new group: never glued to the list above it */
 /* the pictures: drawn at their own size, centred on a soft panel */
 .help-cycle, .help-flow { margin: 0; }
 .help-pic, #helpPage .help-flow { padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }

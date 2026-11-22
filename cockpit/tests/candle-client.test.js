@@ -183,3 +183,24 @@ test("a round's candles come from its own route and never from /api/candles (doc
     assert.strictEqual(urls.length, 1);
   } finally { globalThisFetch.set(null); }
 });
+
+test("forget drops a market's kept answers: a Simulator day's window is asked again after the day moves, other markets stay", async () => {
+  const now = { value: Date.UTC(2026, 10, 18, 12) };
+  const { CC } = load(now);
+  let roundAsks = 0;
+  globalThisFetch.set(async (url) => {
+    if (url.startsWith("/api/v1/games/")) roundAsks++;
+    return { ok: true, json: async () => ({ candles: [], forming: null, holes: [] }) };
+  });
+  const day = "round:g_abcdef1234:r3", from = Date.UTC(2024, 0, 8, 6), to = from + 1000 * TF_MS["15m"];
+  await CC.get(day, "15m", from, to, false);
+  await CC.get("BTC", "15m", from, to, false);
+  await CC.get(day, "15m", from, to, false);
+  assert.strictEqual(roundAsks, 1); // kept: asked once
+  const held = CC.held();
+  CC.forget(day);
+  assert.strictEqual(CC.held(), held - 1); // the day's answer went, BTC's stayed
+  await CC.get(day, "15m", from, to, false);
+  assert.strictEqual(roundAsks, 2); // asked again
+  globalThisFetch.set(null);
+});

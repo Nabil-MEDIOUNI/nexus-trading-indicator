@@ -113,7 +113,7 @@ test.describe("the browser's title", () => {
       ["/help/scout-and-bodyguard", `Scout and bodyguard | Help | ${APP}`],
       ["/settings", `Trading | Settings | ${APP}`],
       ["/settings/privacy", `Privacy | Settings | ${APP}`],
-      ["/settings/games", `Games | Settings | ${APP}`],
+      ["/settings/simulator", `Simulator | Settings | ${APP}`],
     ];
     for (const [url, title] of pages) {
       await page.goto(`${url}?asof=${ASOF}`);

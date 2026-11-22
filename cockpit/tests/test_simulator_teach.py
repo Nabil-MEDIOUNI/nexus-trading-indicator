@@ -58,16 +58,9 @@ class Teach(TP.Level3Base):
             key=f"{name}-new",
         )
         self.assertEqual(st, 201, g)
-        v = self.req("GET", f"/api/v1/games/{g['id']}")[2]
-        st, _, g = self.req(
-            "POST",
-            f"/api/v1/games/{g['id']}/lock",
-            {},
-            key=f"{name}-lock",
-            match=f'"{v["version"]}"',
-        )
-        self.assertEqual(st, 200, g)
-        self.assertEqual(g["mode"], "teach")
+        self.assertEqual(
+            (g["mode"], g["status"]), ("teach", "locked")
+        )  # made ready: no setup
         return g
 
     def test_a_teach_day_takes_a_position_at_once_and_asks_nothing(self):
@@ -204,3 +197,48 @@ class Teach(TP.Level3Base):
         )  # the day's start and his words, nothing more
         self.assertIn("teaching freely", self.prompts()[0])
         self.assertNotIn("Its result is", self.prompts()[0])
+
+    def test_a_teach_game_is_made_ready_in_one_step_and_a_retry_is_one_game(self):
+        body = {"name": "One step", "style": "day", "mode": "teach"}
+        st, _, g = self.req("POST", "/api/v1/games", body, key="one")
+        self.assertEqual((st, g["status"]), (201, "locked"))
+        st, _, again = self.req("POST", "/api/v1/games", body, key="one")
+        self.assertEqual((again["id"], again["status"]), (g["id"], "locked"))
+        names = [x["name"] for x in self.req("GET", "/api/v1/games")[2]["games"]]
+        self.assertEqual(names.count("One step"), 1)
+        self.assertEqual(self.deal_one(g)["teach"], True)
+        listed = [
+            x
+            for x in self.req("GET", "/api/v1/games")[2]["games"]
+            if x["id"] == g["id"]
+        ][0]
+        self.assertEqual(
+            (listed["mode"], listed["rounds"]), ("teach", 1)
+        )  # the home knows a teach game from the list
+
+    def test_the_sessions_he_trades_are_picked_when_the_game_is_made(self):
+        body = {
+            "name": "Picked",
+            "style": "scalp",
+            "mode": "teach",
+            "sessions": ["london", "ny_am"],
+        }
+        st, _, g = self.req("POST", "/api/v1/games", body, key="picked")
+        self.assertEqual(st, 201, g)
+        self.assertEqual(g["config"]["windows"]["checkpoints"], ["london", "ny_am"])
+        self.assertEqual(g["config"]["goal"]["style"], "scalp")
+        for bad in ([], ["tokyo"], "london"):
+            st, _, b = self.req(
+                "POST",
+                "/api/v1/games",
+                {**body, "name": f"Bad {len(str(bad))}", "sessions": bad},
+                key=f"bad-{bad}",
+            )
+            self.assertEqual(st, 422, b)
+        st, _, b = self.req(
+            "POST",
+            "/api/v1/games",
+            {"name": "Lv", "style": "day", "sessions": ["london"]},
+            key="lv",
+        )
+        self.assertEqual(st, 422, b)  # a levels game sets its windows part by part

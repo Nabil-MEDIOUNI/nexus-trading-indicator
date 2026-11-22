@@ -1,109 +1,94 @@
-// A day of a teach game (docs/simulator-teach-plan.md): the trader teaches freely, on the platform's own parts. The chart
-// area is the Chart page's (cv-wrap: its drawing toolbar, the chart, its replay bar at the foot), on a blind chart of the day
-// (no date, no coin). The sidebar is the Reviews talk (review-conv, review-msg): each position he draws and places has its own
-// conversation, Claude opening it, and the day has one too. No form: a long or a short drawn on the chart is the position.
-// The server's moment is the day's: nothing after it is ever sent, and it moves forward only.
+// A day of a game (docs/simulator-levels-proposal.md), in the Reviews page's frame: the day in the panel, the Chart page's own
+// chart in the chart column (ChartView.openDay: blind, its toolbar, its drawing tools and its replay bar, whose moments menu
+// holds his sessions). The replay is free both ways: forward past the day's moment moves the day on the server first, so no
+// candle after that moment ever reaches the page.
+// A long or a short he draws is his position, placed in one click. Claude opens a talk on each position, and the day has
+// its own talk once he has drawn something. The panel's pieces are the Reviews page's (review-top, review-sec, review-nopos,
+// review-conv, review-msg, review-compose).
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const plain = (s) => (root.NexusText ? NexusText.plainText(s) : s == null ? "" : String(s));
   const esc = (s) => plain(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const API = () => root.SimulatorApi;
-  const MIN = 60000;
-  const TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN };
-  const TF_NAME = { "1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "D", "1w": "W" };
-  const JUMPS = ["London", "NYAM", "NYPM"]; // the sessions he goes to: the gaps between them are no place to go
-  const SPEEDS = [1, 2, 4];
   const T = {
-    notFound: { icon: "sim", title: "No such day", text: "This game has no day at this address.", action: { label: "Open the Simulator", href: "/simulator" } },
-    offline: { icon: "sim", title: "The day could not be read", text: "Check that the Cockpit is running, then reload.", action: { label: "Open the Simulator", href: "/simulator" } },
-    drawIt: "Draw a long or a short on the chart to take a position.",
-    over: "The day is over. An open position plays on until its stop or target.",
-    dayHint: "Tell Claude what you see, or let it start.",
-    answering: "Claude is answering.",
+    offline: { icon: "sim", title: "The day could not be read", text: "Check that the Cockpit is running, then reload.", action: null },
+    drawIt: "Draw a long or a short on the chart where you enter. It becomes your position.",
+    back: (t) => `You are looking back at ${t}. Your position enters at the day's latest candle.`,
+    over: "The day is over. An open position plays on to its stop or its target.",
+    answering: "Claude is reading the chart and your drawings.",
     stopped: "Stopped. Your words are kept, Claude's answer was not.",
   };
-  let chart = null, tools = null, game = null, round = null, tf = "15m", token = 0, shown = false, busy = false;
-  let playing = false, speed = 1, saveTimer = null, pending = null;
-  const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
-  const talkNote = {}, drafts = {}; // a talk's last error, and his unsent words: kept through every repaint
-  const near = (a, b) => Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-12;
-  // a drawn long or short already placed is never offered again, after a reload too: the day's positions say so
-  const placed = (d) => (round.positions || []).some((p) => p.side === d.tool && near(p.stop, d.points[1].p) && near(p.target, d.points[2].p));
-  // an answer of the server replaces the day only when it is not older than the one on screen (a move and a talk cross)
-  function take(data) {
-    if (data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
-    round = { ...data, drawings: round.drawings }; // his drawings as on screen: a save may be on its way
-    return true;
-  }
-
+  const fmt = (v) => (v == null ? "" : String(Math.round(v * 1e4) / 1e4));
+  const fmtR = (v) => { const x = Math.round(v * 10) / 10; return `${x > 0 ? "+" : ""}${(x === 0 ? 0 : x).toFixed(1)}R`; };
   const clock = (ms) => (root.NexusKillzones ? NexusKillzones.berlinTime(ms) : "");
+  const weekday = (ms) => new Date(ms).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short" });
+  const near = (a, b) => Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-12;
+  const IC = { chev: '<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>' };
+  const TF_OF = { scalp: "5m", day: "15m", swing: "1h" }; // the chart a day opens on, by how he trades
+  const SESS_OF = { london: "London", after_london: "Out1", ny_am: "NYAM", ny_midday: "Out2", ny_pm: "NYPM" }; // his sessions, as the clock names them
+  const MIN = 60000, DAY_LONG = 17 * 3600000 - MIN; // a day: 07:00 to 23:59
+  const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+
+  let game = null, round = null, n = 0, on = {}, token = 0, shown = false, mounted = false;
+  let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
+  const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
+  const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
   const market = () => `round:${game.id}:${round.id}`;
   const over = () => round.moment >= round.end;
   const openPos = () => (round.positions || []).find((p) => !p.result);
-  const fmt = (v) => (v == null ? "" : String(Math.round(v * 100) / 100));
-  const fmtR = (v) => { const x = Math.round(v * 10) / 10; return (x === 0 ? 0 : x).toFixed(1); };
-  const priceNow = () => { const b = (chart && chart.state && chart.state.bars) || []; return b.length ? b[b.length - 1].close : null; };
-  function sessionNow() {
-    const w = root.NexusKillzones ? NexusKillzones.day(round.moment).find((x) => !x.gap && x.start <= round.moment && round.moment < x.end) : null;
+  const drawn = () => ((ChartView.day && ChartView.day.drawings) || round.drawings || []).filter((d) => (d.tool === "long" || d.tool === "short") && !d.locked).pop();
+  // a drawing already placed is locked on the chart, and the day's positions say so after a reload too
+  const placed = (d) => (round.positions || []).some((p) => p.side === d.tool && near(p.stop, d.points[1].p) && near(p.target, d.points[2].p));
+  function session(ms) {
+    const w = root.NexusKillzones ? NexusKillzones.day(ms).find((x) => !x.gap && x.start <= ms && ms < x.end) : null;
     return w ? w.name : "";
   }
-  function jumps() {
-    const day = root.NexusKillzones ? NexusKillzones.day(round.moment) : [];
-    return day.filter((w) => JUMPS.includes(w.sess) && w.start > round.moment && w.start < round.end).map((w) => ({ at: w.start, label: `${w.name}, ${clock(w.start)}` }))
-      .concat([{ at: round.end, label: `Day's end, ${clock(round.end)}` }]);
+  // the replay's moments menu: the day's sessions by name and hour, and its end (one past the day's moment moves the day)
+  function moments() {
+    if (!round) return [];
+    const at = replay.moment || round.moment, start = round.end - DAY_LONG;
+    const mine = new Set(((game.config.windows || {}).checkpoints || Object.keys(SESS_OF)).map((k) => SESS_OF[k]));
+    const day = root.NexusKillzones ? NexusKillzones.day(round.end - MIN) : [];
+    return day.filter((w) => mine.has(w.sess) && w.start > start && w.start < round.end).map((w) => ({ time: w.start, label: w.name, current: w.start <= at && at < w.end }))
+      .concat([{ time: round.end, label: "The day's end" }]);
+  }
+  // the server's answer replaces the day only when it is not older than the one on screen (a move and a talk cross)
+  function take(data) {
+    if (!data || data.id !== round.id || data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
+    round = { ...data, drawings: round.drawings };
+    if (on.changed) on.changed(round);
+    return true;
   }
 
-  // ---- the layout, whole from the first paint: the Chart page's chart area and the Reviews talk beside it
-  function shell() {
-    const icon = (id) => { const b = $(id); return b ? b.innerHTML : ""; };
-    return `<div class="sd" aria-busy="true"><div class="sd-main">`
-      + `<div class="cv-wrap sd-wrap"><div class="dt-bar" id="sdTools" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>`
-      + `<div class="cv-chart" id="sdChart" role="img" aria-label="The day's chart, up to its moment"><span class="skel-bar sd-skel-chart"></span></div><div class="dt-menu" id="sdMenu" hidden></div>`
-      + `<div class="rp-bar sd-rp" role="toolbar" aria-label="Replay">`
-      + `<button type="button" id="sdPlay" aria-label="Play" aria-pressed="false" data-tip="Play">${icon("rpPlay")}</button>`
-      + `<button type="button" id="sdStep" aria-label="Forward one candle (Shift+Right)" data-tip="Forward (Shift+→)">${icon("rpStep")}</button>`
-      + `<label class="sr" for="sdSpeed">Speed</label><select id="sdSpeed" data-tip="Candles a second">${SPEEDS.map((s) => `<option value="${s}">${s} candle${s > 1 ? "s" : ""}/s</option>`).join("")}</select>`
-      + `<span class="rp-time" id="sdClock" role="status" aria-live="polite"></span>`
-      + `<div class="review-seg sd-tf" role="group" aria-label="Timeframe" id="sdTf"></div>`
-      + `<label class="sr" for="sdJump">Go to</label><select id="sdJump"></select></div></div>`
-      + `<aside class="sd-side" aria-labelledby="sdTitle"><header class="sd-side-head"><h2 id="sdTitle"><span class="skel-bar" style="width:60%"></span></h2><p class="k" id="sdSession">&nbsp;</p></header>`
-      + `<section class="sd-block" id="sdPos" aria-labelledby="sdPosH"><h3 id="sdPosH">Positions</h3><span class="skel-bar sd-skel-line"></span></section>`
-      + `<section class="sd-block" id="sdDay" aria-labelledby="sdDayH"><h3 id="sdDayH">The day</h3><span class="skel-bar sd-skel-line"></span></section>`
-      + `</aside></div></div>`;
+  // ---- the chart: the Chart page's own, in the chart column
+  function openChart() {
+    ChartView.mount($("simChart")); mounted = true;
+    ChartView.openDay({ market: market(), moment: round.moment, tf: TF_OF[(game.config.goal || {}).style] || "15m", drawings: round.drawings || [] }, {
+      forward: forward,
+      drawn: saveDrawings,
+      moments,
+      over: () => !round || over(),
+      replay: (s) => { replay = { moment: s.moment, atEnd: !!s.atEnd }; paintWhen(); paintPos(); },
+    });
   }
-  function paintHead() {
-    const c = $("sdClock"); if (c) c.textContent = clock(round.moment);
-    const s = $("sdSession"); if (s) s.textContent = over() ? "Day over" : `${clock(round.moment)}${sessionNow() ? `, ${sessionNow()}` : ""}`;
-    for (const id of ["sdPlay", "sdStep", "sdJump"]) { const b = $(id); if (b) b.setAttribute("aria-disabled", String(over() || (busy && !playing))); }
-    const p = $("sdPlay"); if (p) { p.setAttribute("aria-pressed", String(playing)); p.setAttribute("aria-label", playing ? "Pause" : "Play"); p.dataset.tip = playing ? "Pause" : "Play"; }
-    const j = $("sdJump"); if (j) j.innerHTML = `<option value="">Go to</option>${over() ? "" : jumps().map((x) => `<option value="${x.at}">${esc(x.label)}</option>`).join("")}`;
-    const t = $("sdTf"); if (t && !t.childElementCount) t.innerHTML = game.config.chart.timeframes.map((x) => `<button type="button" data-tf="${x}" aria-pressed="${x === tf}">${TF_NAME[x] || x}</button>`).join("");
-  }
-
-  // ---- the chart and his drawings, kept with the day
-  function makeChart() {
-    if (chart) chart.destroy();
-    const el = $("sdChart"); if (!el) return;
-    el.innerHTML = "";
-    let shownPrice = null; // the sidebar judges a drawn position against the price now: painted again once the candles land
-    chart = root.NexusChart.create(el, { blind: true, onStatus: () => {}, onRender: () => { const p = priceNow(); if (p !== shownPrice) { shownPrice = p; paintPos(); } } });
-    const bar = $("sdTools"), src = $("dtBar");
-    if (bar && src && !bar.childElementCount) bar.innerHTML = src.innerHTML; // the Chart page's own tools, one set of buttons
-    // draw-tools.js declares a top level const: a global, never a property of window
-    if (typeof DrawTools !== "undefined" && bar) {
-      tools = DrawTools.attach(chart, { toolbar: bar, menu: $("sdMenu"), memory: { load: () => round.drawings || [], onChange: saveDrawings } });
-      tools.setCoin(market());
-    }
-    chart.load(market(), tf, { until: round.moment });
+  async function forward(to) {
+    if (!round || over()) return null;
+    const my = token, r = await API().move(game.id, round.id, Math.min(to, round.end), API().newKey());
+    if (my !== token) return null;
+    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return null; }
+    take(r.data); paintAll();
+    if (over()) paintDone();
+    return round.moment;
   }
   function saveDrawings(list) {
+    if (!round) return; // a day still loading: the chart's drawings are the last day's
     round.drawings = list;
     pending = { gid: game.id, rid: round.id, list, my: token };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => flush(false), 700);
-    paintPos(); // a position drawn: it waits in the sidebar
+    paintPos(); paintDay(); // a long or a short drawn waits in the panel, and the day's talk opens with the first drawing
   }
-  async function flush(leaving) { // the last drawings sent now: at the 700 ms pause, or at once when he leaves
+  async function flush(leaving) { // the last drawings sent now: at the pause, or at once when he leaves
     clearTimeout(saveTimer);
     const p = pending; pending = null;
     if (!p) return;
@@ -113,102 +98,99 @@
   window.addEventListener("beforeunload", () => flush(true));
   window.addEventListener("pagehide", () => flush(true));
 
-  // ---- the replay: forward a candle, or to a session, each a move the server keeps
-  async function moveTo(to) {
-    if (busy || over() || to <= round.moment) return false;
-    const my = token;
-    busy = true; paintHead();
-    const r = await API().move(game.id, round.id, Math.min(to, round.end), API().newKey());
-    if (my !== token) return false;
-    busy = false;
-    if (!r.ok) { playing = false; paintHead(); if (root.toast) toast(r.problem.detail || r.problem.title, true); return false; }
-    take(r.data);
-    paintHead();
-    if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
-    paintPos();
-    return true;
+  // ---- the panel
+  const sec = (part, title, inner) => `<h4 class="review-sec-h"><button type="button" class="review-fold" data-fold="${part}" aria-expanded="${!folds[part]}">${IC.chev}<span>${title}</span></button></h4><div class="review-body"${folds[part] ? " hidden" : ""}>${inner}</div>`;
+  function talkHtml(key, lesson, ask) {
+    const said = (lesson && lesson.said) || [], busyNow = talks.has(key);
+    const conv = said.map((x) => `<div class="review-msg ${x.by === "claude" ? "claude" : "trader"}"><span class="who">${x.by === "claude" ? "Claude" : "You"}</span><div class="txt">${esc(x.words)}</div></div>`).join("")
+      + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div><button type="button" class="btn ghost sm review-stop" data-talk-stop="${key}">Stop</button></div>` : "");
+    return `<div class="review-conv" aria-live="polite">${conv}</div>${notes[key] ? `<p class="k sd-note" role="status">${esc(notes[key])}</p>` : ""}`
+      + `<form class="sd-talk" data-talk="${key}" novalidate><label class="sr" for="sdTalk-${key}">Your message to Claude</label><textarea id="sdTalk-${key}" rows="2" maxlength="8000" placeholder="${esc(said.length ? "Answer Claude or ask it." : ask)}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
+      + `<div class="review-compose">${!said.length && !busyNow ? `<button type="button" class="btn ghost" data-talk-start="${key}">Let Claude start</button>` : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
   }
-  const nextCandle = () => { const ms = TF_MS[tf]; return Math.floor(round.moment / ms) * ms + ms; };
-  async function play() {
-    playing = !playing; paintHead();
-    const my = token;
-    while (playing && my === token && !over()) {
-      const t0 = Date.now();
-      if (!(await moveTo(nextCandle()))) break;
-      await new Promise((res) => setTimeout(res, Math.max(0, 1000 / speed - (Date.now() - t0))));
-    }
-    if (my === token) { playing = false; paintHead(); }
-  }
-
-  // ---- the sidebar: a drawn position waiting, the open one, the closed ones, each with its talk (the Reviews talk's look)
-  const drawn = () => (round.drawings || []).filter((d) => d.tool === "long" || d.tool === "short").pop();
-  function resultWords(x) {
-    if (x.exit === "target") return `Target, ${fmtR(x.R)} R`;
-    if (x.exit === "stop") return `Stop, ${fmtR(x.R)} R`;
-    if (x.exit === "no trade") return "No trade: the first price was already past the stop or the target";
-    return "Still open after the weeks played";
-  }
-  function talkHtml(key, lesson) {
-    const said = ((lesson && lesson.said) || []).map((x) => `<div class="review-msg ${x.by === "claude" ? "claude" : "trader"}"><span class="who">${x.by === "claude" ? "Claude" : "You"}</span><div class="txt">${esc(x.words)}</div></div>`).join("");
-    const busyNow = talks.has(key);
-    return `<div class="review-conv" aria-live="polite">${said}${busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div><button type="button" class="btn ghost sm review-stop" data-talk-stop="${key}">Stop</button></div>` : ""}</div>`
-      + (talkNote[key] ? `<p class="k sd-note" role="status">${esc(talkNote[key])}</p>` : "")
-      + `<form class="sd-talk-form" data-talk="${key}" novalidate><label class="sr" for="sdTalk-${key}">Your message to Claude</label><textarea id="sdTalk-${key}" rows="2" maxlength="8000" placeholder="${key === "day" ? esc(T.dayHint) : "Answer Claude or ask it."}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
-      + `<div class="review-compose">${key === "day" && !said && !busyNow ? '<button type="button" class="btn ghost" data-talk-start="day">Let Claude start</button>' : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
+  function paintWhen() {
+    const el = $("sdWhen"); if (!el || !round) return;
+    const at = replay.moment || round.moment;
+    el.textContent = over() && replay.atEnd ? "Day over" : `${weekday(at)} ${clock(at)}${session(at) ? `, ${session(at)}` : ""}${replay.atEnd ? "" : ", looking back"}`;
   }
   function paintPos() {
     const box = $("sdPos"); if (!box || !round) return;
-    const o = openPos(), done = (round.positions || []).filter((p) => p.result), d = !o && !over() ? drawn() : null;
-    let html = `<h3 id="sdPosH">Positions</h3>`;
+    const o = openPos(), done = (round.positions || []).filter((p) => p.result), d = !o && !over() ? drawn() : null, list = [];
     if (d && !placed(d)) {
-      const p = priceNow(), k = d.tool === "long" ? 1 : -1, st = d.points[1].p, tg = d.points[2].p, ok = p && k * (p - st) > 0 && k * (tg - p) > 0;
-      html += `<article class="sd-card is-draft"><p class="sd-line"><b>${d.tool === "long" ? "Long" : "Short"}</b>, stop ${fmt(st)}, target ${fmt(tg)}</p>`
-        + (ok ? `<p class="k">It enters at the price now, ${fmt(p)}: ${fmtR(Math.abs(tg - p) / Math.abs(p - st))} R.</p><button type="button" class="btn primary" id="sdPlace">Place it</button>`
-          : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now and its target above it." : "A short's stop goes above the price now and its target under it."} Drag them, then place it.</p>`)
-        + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></article>`;
+      const bars = ChartView.chart && ChartView.chart.state.bars, price = replay.atEnd && bars && bars.length ? bars[bars.length - 1].close : null;
+      const k = d.tool === "long" ? 1 : -1, st = d.points[1].p, tg = d.points[2].p, ok = price != null && k * (price - st) > 0 && k * (tg - price) > 0;
+      list.push(`<div class="sd-pos is-draft"><p class="sd-line"><b>${d.tool === "long" ? "Long" : "Short"}</b>, stop ${fmt(st)}, target ${fmt(tg)}</p>`
+        + (!replay.atEnd ? `<p class="k">${esc(T.back(clock(replay.moment)))}</p><div class="review-btns"><button type="button" class="btn" id="sdNow">Back to now</button></div>`
+          : ok ? `<p class="k">It enters at ${fmt(price)}, the price now: ${fmtR(Math.abs(tg - price) / Math.abs(price - st)).replace("+", "")} to the target.</p><div class="review-btns"><button type="button" class="btn primary" id="sdPlace">Place it</button></div>`
+          : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
+        + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
-    if (o) {
-      html += `<article class="sd-card is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)}, stop ${fmt(o.stop)}, target ${fmt(o.target)}, ${fmtR(o.target_r)} R</p>`
-        + `<p class="k">Placed at ${esc(clock(o.at))}. Its result shows at its stop or target.</p>${talkHtml(String(o.at), o.lesson)}</article>`;
-      if (chart && chart.setLevels) chart.setLevels([{ price: o.entry, kind: "entry", title: "Entry" }, { price: o.stop, kind: "stop", title: "Stop" }, { price: o.target, kind: "target", title: "Target" }]);
-    } else if (chart && chart.setLevels) chart.setLevels([]);
-    if (!o && !d && !over()) html += `<p class="k">${esc(T.drawIt)}</p>`;
-    if (over() && !o && !done.length) html += `<p class="k">${esc(T.over)}</p>`;
-    html += done.map((p) => `<details class="sd-card"><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(resultWords(p.result))}</summary>${talkHtml(String(p.at), p.lesson)}</details>`).join("");
-    if (over()) html += `<button type="button" class="btn primary sd-next" id="sdNext">Next day</button>`;
+    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p><p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Ask Claude about this position.")}</div>`);
+    if (!o && !d && !over()) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
+    if (over() && !o) list.push(`<p class="k">${esc(T.over)}</p>`);
+    for (const p of done.slice().reverse()) {
+      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
+      list.push(`<details class="sd-pos"><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Ask Claude about this position.")}</details>`);
+    }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
-    box.innerHTML = html;
+    const openNow = [...box.querySelectorAll("details[open] summary")].map((s) => s.textContent);
+    box.innerHTML = sec("positions", "Positions", list.join(""));
+    for (const s of box.querySelectorAll("details summary")) if (openNow.includes(s.textContent)) s.parentElement.open = true;
     if (keep && $(keep)) $(keep).focus();
   }
-  function paintDay() { const box = $("sdDay"); if (box && round) box.innerHTML = `<h3 id="sdDayH">The day</h3>${talkHtml("day", round.talk)}`; }
-  function paintTalks() { paintPos(); paintDay(); }
+  function paintDay() {
+    const box = $("sdDay"); if (!box || !round) return;
+    const any = ((ChartView.day && ChartView.day.drawings) || round.drawings || []).length || (round.positions || []).length || (round.talk && round.talk.said.length);
+    box.hidden = !any; // the talk starts once he has drawn something
+    if (any) box.innerHTML = sec("day", "The day", talkHtml("day", round.talk, "Tell Claude what you see on the day."));
+  }
+  // the day's end: what happened, before the path
+  function paintDone() {
+    const el = $("sdDone"); if (!el || !round) return;
+    el.hidden = !over();
+    if (!over()) return;
+    const ps = round.positions || [], done = ps.filter((p) => p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade");
+    const R = done.reduce((a, p) => a + p.result.R, 0), hit = done.filter((p) => p.result.exit === "target").length;
+    el.innerHTML = `<h4 class="sd-done-h">Day ${n} complete</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
+      + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
+      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="/simulator">Back to your path</a></div>`;
+  }
+  function paintAll() { paintWhen(); paintPos(); paintDay(); paintDone(); }
+  function frame() {
+    return `<header class="review-top"><p class="sim-kicker">Level 1, ${esc(on.level || "")}</p><div class="review-id"><h3>Day ${n}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p></header>`
+      + `<section class="review-sec sd-done" id="sdDone" hidden></section>`
+      + `<section class="review-sec" id="sdPos"><span class="skel-bar" style="width:70%"></span></section>`
+      + `<section class="review-sec review-conv-sec" id="sdDay" hidden></section>`;
+  }
+
+  // ---- placing, talking
   async function place() {
-    const d = drawn(); if (!d) return;
-    playing = false; // the replay stops for a placement, and a move on its way lands first
-    for (let i = 0; busy && i < 100; i++) await new Promise((res) => setTimeout(res, 50));
-    if (busy) return;
+    const d = drawn(); if (!d || !replay.atEnd) return;
+    if (ChartView.chart) ChartView.chart.replay.pause();
     const my = token, r = await API().position(game.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
     if (my !== token) return;
     if (!r.ok) { const e = $("sdPlaceErr"); if (e) e.textContent = r.problem.detail || r.problem.title; return; }
     take(r.data);
-    paintHead(); paintPos();
+    const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true } : x)); // placed: it stays as placed
+    if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
+    saveDrawings(list);
     talk(String(round.moment), null, true); // Claude opens the position's talk
   }
   async function talk(key, words, start) {
     if (talks.has(key)) return;
     const my = token, call = `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, ctrl = new AbortController();
-    talks.set(key, { ctrl, call }); delete talkNote[key];
-    paintTalks();
+    talks.set(key, { ctrl, call }); delete notes[key];
+    paintPos(); paintDay();
     const body = { ...(key === "day" ? {} : { at: Number(key) }), ...(start ? { start: true } : { words }) };
     const r = await API().talk(game.id, round.id, body, API().newKey(), call, ctrl.signal);
-    talks.delete(key);
     if (my !== token) return;
+    talks.delete(key);
     if (r.ok) { take(r.data); if (!start) delete drafts[key]; }
     else {
-      talkNote[key] = ctrl.signal.aborted || API().kind(r.problem) === "stopped" ? T.stopped : (r.problem.detail || r.problem.title);
+      notes[key] = ctrl.signal.aborted || API().kind(r.problem) === "stopped" ? T.stopped : r.problem.detail || r.problem.title;
       const again = await API().round(game.id, round.id); if (again.ok && my === token) take(again.data); // his words are kept
     }
-    paintTalks();
+    paintPos(); paintDay();
   }
   function stopTalk(key) {
     const c = talks.get(key); if (!c) return;
@@ -216,58 +198,48 @@
     fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: c.call }), cache: "no-store" }).catch(() => {});
   }
 
-  // ---- the events
-  document.addEventListener("click", async (e) => {
+  document.addEventListener("click", (e) => {
     if (!shown || !round) return;
-    const t = e.target.closest && e.target.closest("#simulatorBody .sd button");
-    if (!t || t.getAttribute("aria-disabled") === "true") return;
-    if (t.id === "sdPlay") return play();
-    if (t.id === "sdStep") return moveTo(nextCandle());
+    const t = e.target.closest && e.target.closest("#simDetail button");
+    if (!t || t.disabled) return;
     if (t.id === "sdPlace") return place();
-    if (t.id === "sdNext") { const rid = await root.SimulatorRound.open(game.id); if (rid && root.SimulatorView) { history.pushState({ nx: 1 }, "", `/simulator/${game.id}/rounds/${rid}`); SimulatorView.route(); } return; }
-    if (t.dataset.tf) { tf = t.dataset.tf; for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t)); if (chart) chart.load(market(), tf, { until: round.moment }); return; }
+    if (t.id === "sdNext" && on.next) return on.next();
+    if (t.id === "sdNow") return ChartView.dayGo(round.moment);
+    if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }
+    if (t.dataset.fold) { folds[t.dataset.fold] = !folds[t.dataset.fold]; t.setAttribute("aria-expanded", String(!folds[t.dataset.fold])); t.closest(".review-sec-h").nextElementSibling.hidden = !!folds[t.dataset.fold]; return; }
     if (t.dataset.talkStop) return stopTalk(t.dataset.talkStop);
     if (t.dataset.talkStart) return talk(t.dataset.talkStart, null, true);
   });
-  document.addEventListener("change", (e) => {
-    if (!shown || !round) return;
-    if (e.target.id === "sdSpeed") speed = Number(e.target.value) || 1;
-    if (e.target.id === "sdJump" && e.target.value) { const to = Number(e.target.value); e.target.value = ""; moveTo(to); }
-  });
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
-    const f = e.target.closest && e.target.closest("#simulatorBody .sd-talk-form");
+    const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
   });
   document.addEventListener("submit", (e) => {
-    if (!shown || !round || !e.target.dataset || !e.target.dataset.talk) return;
+    const f = e.target; if (!shown || !round || !f.classList || !f.classList.contains("sd-talk")) return;
     e.preventDefault();
-    const key = e.target.dataset.talk, box = $(`sdTalk-${key}`), words = box ? box.value.trim() : "";
-    if (words) talk(key, words, false);
-  });
-  document.addEventListener("keydown", (e) => { // Shift+Right a candle, as on the Chart page, never while typing
-    if (!shown || !round || !document.querySelector("#simulatorBody .sd") || e.target.closest("input, textarea, select")) return;
-    if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); moveTo(nextCandle()); }
+    const words = (drafts[f.dataset.talk] || "").trim();
+    if (words) talk(f.dataset.talk, words, false);
   });
 
   root.SimulatorDay = {
-    async show(gid, rid) {
+    // g: the game, rid: the day, number: its place in the game, hooks: { changed(day) }
+    async show(g, rid, number, hooks) {
+      if (shown && game && game.id === g.id && round && round.id === rid) return;
       flush(false);
-      shown = true; playing = false; busy = false;
-      talks.clear(); for (const k of Object.keys(talkNote)) delete talkNote[k]; for (const k of Object.keys(drafts)) delete drafts[k];
-      const my = ++token, body = $("simulatorBody");
-      if (body) body.innerHTML = shell();
-      const [g, r] = await Promise.all([API().get(gid), API().round(gid, rid)]);
+      const my = ++token;
+      shown = true; game = g; n = number; on = hooks || {}; round = null;
+      talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];
+      const el = $("simDetail"); if (el) el.innerHTML = frame();
+      const r = await API().round(g.id, rid);
       if (my !== token) return;
-      if (!g.ok || !r.ok) { if (body) body.innerHTML = emptyState(g.status === 404 || r.status === 404 ? T.notFound : T.offline); return; }
-      game = g.data; round = r.data;
-      const tfs = game.config.chart.timeframes; if (!tfs.includes(tf)) tf = tfs.includes("15m") ? "15m" : tfs[0];
-      const sel = $("sdSpeed"); if (sel) sel.value = String(speed);
-      const t = $("sdTitle"); if (t) t.textContent = `${game.config.goal.name}, day ${game.rounds}`;
-      paintHead(); makeChart(); paintPos(); paintDay();
-      const d = document.querySelector("#simulatorBody .sd"); if (d) d.removeAttribute("aria-busy");
-      if (root.setTitle) setTitle(`${game.config.goal.name}, day ${game.rounds}`, "Simulator");
+      if (!r.ok) { if (el) el.innerHTML = emptyState(T.offline); return; }
+      round = r.data; replay = { moment: round.moment, atEnd: true };
+      paintAll(); openChart();
     },
-    hide() { flush(false); shown = false; playing = false; token++; talks.clear(); if (chart) { chart.destroy(); chart = null; } },
-    get chart() { return chart; },
+    hide() {
+      if (!shown && !mounted) return;
+      flush(false); shown = false; token++; talks.clear(); round = null;
+      if (mounted) { ChartView.closeDay(); ChartView.unmount(); mounted = false; }
+    },
   };
-})(typeof window !== "undefined" ? window : globalThis);
+})(window);

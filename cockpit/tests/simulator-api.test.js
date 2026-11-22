@@ -16,17 +16,17 @@ const headers = { get: () => null };
 
 test("a connection that drops while the answer is read is a refusal, never a throw", async () => {
   const api = load(async () => ({ ok: true, status: 200, headers, text: async () => { throw new TypeError("network error"); } }));
-  const r = await api.setPart("g_abcdef", "goal", { name: "A" }, 1, "k1");
+  const r = await api.move("g_abcdef", "r3", 1, "k1");
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.problem.type, "network");
-  const l = await api.lock("g_abcdef", 1, "k2");
-  assert.strictEqual(l.ok, false);
+  const a = await api.archive("g_abcdef", 1, "k2");
+  assert.strictEqual(a.ok, false);
 });
 
 test("a dropped request is tried once more with the same key, then a refusal", async () => {
   const keys = [];
   const api = load(async (u, o) => { keys.push(o.headers["Idempotency-Key"]); throw new TypeError("failed to fetch"); });
-  const r = await api.setPart("g_abcdef", "goal", { name: "A" }, 1, "same");
+  const r = await api.move("g_abcdef", "r3", 1, "same");
   assert.strictEqual(r.ok, false);
   assert.deepStrictEqual(keys, ["same", "same"]);
 });

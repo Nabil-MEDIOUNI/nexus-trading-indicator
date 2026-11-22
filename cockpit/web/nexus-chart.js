@@ -551,7 +551,9 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false };
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, limit: null };
+    // the replay's edge: the present, or a Simulator day's moment (setLimit): never a candle past it
+    const edge = () => (rp.limit != null ? Math.min(rp.limit, Date.now()) : Date.now());
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")
     function extendReplay() {
@@ -572,9 +574,12 @@
     // A candle that closed meanwhile joins the closed ones.
     async function tail() {
       if (rp.tailing || !rp.on) return;
-      const ms = TF_MS[state.tf], last = rp.all[rp.i], open = last.time + ms, now = Date.now();
-      if (rp.i >= rp.all.length - 1 && open + ms <= now - MIN) { rp.noMore = false; extendReplay(); return; } // a candle closed since: fetch it as a closed one
-      const next = Math.min(now - (now % MIN), Math.max(rp.moment, open) + MIN);
+      const ms = TF_MS[state.tf], last = rp.all[rp.i], open = last.time + ms, now = edge();
+      // a Simulator day's edge (rp.limit) is final: a candle that closes at it is a closed one, and its forming candle goes to the
+      // edge at once (the present needs a minute's margin, the stored minutes are behind it)
+      const lim = rp.limit != null;
+      if (rp.i >= rp.all.length - 1 && open + ms <= now - (lim ? 0 : MIN)) { rp.noMore = false; extendReplay(); return; } // a candle closed since: fetch it as a closed one
+      const next = lim ? now - (now % MIN) : Math.min(now - (now % MIN), Math.max(rp.moment, open) + MIN);
       if (!(next > rp.moment)) return; // the present: the next minute is not there yet
       rp.tailing = true;
       const seq = state.seq, tok = rp.tok;
@@ -641,7 +646,7 @@
       get on() { return rp.on; },
       // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
       range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
-      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) }),
+      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= edge() - (edge() % MIN) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
         if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
@@ -671,7 +676,7 @@
       step(n = 1) {
         if (!rp.on) return;
         if (rp.all.length - 1 - rp.i < 100) extendReplay(); // fetched ahead; a step at the very end waits for it, Play keeps going
-        const ms = TF_MS[state.tf], closedBy = (k) => rp.all[k].time + ms <= Date.now(); // never past the present
+        const ms = TF_MS[state.tf], closedBy = (k) => rp.all[k].time + ms <= edge(); // never past the present, or the day's moment
         for (let k = 0; k < n && rp.i < rp.all.length - 1 && closedBy(rp.i + 1); k++) {
           if (rp.partial) { rp.partial = null; state.bars.pop(); } // the forming candle gives way to the full one (the same time)
           rp.i++; rp.moment = rp.all[rp.i].time + TF_MS[state.tf]; replayShow(false);
@@ -688,6 +693,15 @@
       },
       play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
+      // setLimit(moment): a Simulator day's edge, moved forward as the day moves on the server (null: the present). The candles
+      // up to it are fetched at once: the promise is settled when they are in, so a step right after shows the next candle
+      setLimit(moment) {
+        rp.limit = Number.isFinite(moment) ? moment : null; rp.noMore = false;
+        if (!rp.on) return Promise.resolve();
+        const wait = rp.ext || Promise.resolve();
+        return wait.then(() => { extendReplay(); return rp.ext || null; }).then(() => { if (opts.onReplay) opts.onReplay(self.replay.state()); });
+      },
+      get limit() { return rp.limit; },
       // the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
       // present takes Kraken's live candle into its forming one while live is on (a trade's Real time), nothing earlier
       setLive(on) { on = !!on; if (rp.live === on) return; rp.live = on; feed.setChart(on && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m"); },
@@ -982,6 +996,8 @@
 
     // fixLayers(["sessions", "breaks"]) shows only those (a Backtest trade's own indicators), fixLayers(null) gives back the
     // trader's own; setLayers still saves the trader's choice meanwhile, it shows once the fix is lifted
+    // setBlind(true): a Simulator day on the shared chart, its times by weekday and clock only (no date, month or year)
+    self.setBlind = (on) => { opts.blind = !!on; chart.applyOptions({ timeScale: { tickMarkFormatter: on ? blindTick : tickFormat }, localization: { timeFormatter: on ? blindTime : timeFormat } }); };
     self.fixLayers = (keys) => { fixed = Array.isArray(keys) ? keys.slice() : null; setVolume(); render(); };
     self.fixedLayers = () => (fixed ? fixed.slice() : null);
     self.setLayers = (next) => {

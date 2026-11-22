@@ -73,7 +73,7 @@ function slow(page, seedNo) {
   return page.route((u) => u.pathname.startsWith("/api/"), async (r) => { await new Promise((res) => setTimeout(res, 200 + Math.floor(rnd() * 700))); await r.continue(); });
 }
 
-const PAGES = ["/simulator", "/simulator/new", "/chart", "/help", "/help/cycle", "/settings", "/settings/games", "/settings/data",
+const PAGES = ["/simulator", "/simulator/start", "/chart", "/help", "/help/cycle", "/settings", "/settings/simulator", "/settings/data",
   "/live", "/forward", "/backtest", "/reviews", "/statistics", "/improve", "/accounts"];
 
 for (const net of ["fast", "slow"]) {

@@ -811,7 +811,7 @@ def games():
 
 
 def _light(g):
-    return {
+    out = {
         k: g.get(
             k
         )  # a field a game of an older version lacks reads as None, never a failed list
@@ -828,6 +828,11 @@ def _light(g):
             "weak",
         )
     }
+    out["mode"] = (
+        g.get("mode") or "levels"
+    )  # the home draws a teach game's days, a levels game's path
+    out["rounds"] = len(g.get("rounds") or {})  # counted, never listed
+    return out
 
 
 def _id_of(key):
@@ -1010,7 +1015,7 @@ def _write(gid, key, type_, data):
 def _create(headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
-    unknown = [k for k in body if k not in ("name", "style", "mode")]
+    unknown = [k for k in body if k not in ("name", "style", "mode", "sessions")]
     if (
         unknown
     ):  # never a field passed over without a word ({"Style": "scalp"} made a day game)
@@ -1037,6 +1042,20 @@ def _create(headers, read_body):
         mode == "teach"
     ):  # he teaches freely: the level rules never apply to its days (the trader, 2026-11-22)
         data["mode"] = "teach"
+        if (
+            "sessions" in body
+        ):  # the sessions he trades, picked when the game is made: a day stops at each
+            data["config"]["windows"] = check_part(
+                "windows", {"checkpoints": body["sessions"], "context": ["asia"]}
+            )
+    elif "sessions" in body:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "sessions is a field of a teach game",
+            [{"pointer": "/sessions", "detail": "a field of a teach game"}],
+        )
     with _CREATE, LOG.hold(gid):
         same = LOG.same_request(gid, key, "game.created", data)
         if same is False:
@@ -1044,6 +1063,11 @@ def _create(headers, read_body):
         if same is None:
             _name_free(goal["name"])
         replayed = _write(gid, key, "game.created", data)
+        lock_key = f"{SERVER_KEY}lock|{key}"
+        if mode == "teach" and not LOG.event_of(gid, lock_key):
+            _write(
+                gid, lock_key, "game.locked", {}
+            )  # a teach game needs no setup: it plays at once
     return _answer(201, game(gid), replayed, {"Location": f"/api/v1/games/{gid}"})
 
 

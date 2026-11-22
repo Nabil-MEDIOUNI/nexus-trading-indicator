@@ -45,14 +45,14 @@ test("Help and Settings, every part, at three widths", async ({ page }) => {
   test.setTimeout(600000);
   const parts = [
     ["/help", '[data-help-pane="simulator"]'], ["/help/cycle", '[data-help-pane="cycle"]'], ["/help/what-to-do", '[data-help-pane="do"]'], ["/help/scout-and-bodyguard", '[data-help-pane="parts"]'],
-    ["/settings", "#settingsBody .set-body"], ["/settings/games", "#setGames"], ["/settings/data", "#settingsBody .set-body"], ["/settings/privacy", "#settingsBody .set-body"], ["/settings/terms", "#settingsBody .set-body"], ["/settings/about", "#settingsBody .set-body"],
+    ["/settings", "#settingsBody .set-body"], ["/settings/simulator", "#setSim"], ["/settings/data", "#settingsBody .set-body"], ["/settings/privacy", "#settingsBody .set-body"], ["/settings/terms", "#settingsBody .set-body"], ["/settings/about", "#settingsBody .set-body"],
   ];
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
     for (const [addr, sel] of parts) {
       await page.goto(`${addr}?asof=${ASOF}`);
       await expect(page.locator(sel).first()).toBeVisible();
-      if (addr === "/settings/games") await expect(page.locator("#setGames")).not.toHaveAttribute("aria-busy", "true"); // the games read
+      if (addr === "/settings/simulator") await expect(page.locator("#setSim")).not.toHaveAttribute("aria-busy", "true"); // the path read
       await check(page, `${addr} at ${w}px`);
     }
   }
@@ -72,12 +72,11 @@ test("the Simulator's screens with no game, then a game named one long word, at 
     await page.goto(`/simulator?asof=${ASOF}`);
     await expect(page.locator("#simulatorBody")).toBeVisible();
     await page.waitForTimeout(150);
-    await check(page, `the home with no game at ${w}px`);
+    await check(page, `the onboarding at ${w}px`);
   }
-  await page.goto(`/simulator/new?asof=${ASOF}`);
-  const g = (await api(page, "POST", "/api/v1/games", { name: "Londonsweepfourhourreversals", style: "day" }, { "Idempotency-Key": "layout-long" })).body;
+  const g = (await api(page, "POST", "/api/v1/games", { name: "Londonsweepfourhourreversals", style: "day", mode: "teach" }, { "Idempotency-Key": "layout-long" })).body;
   expect(g.id).toBeTruthy();
-  const screens = ["/simulator", "/simulator/new", `/simulator/${g.id}`, `/simulator/${g.id}/setup/goal`, `/simulator/${g.id}/setup/markets`, `/simulator/${g.id}/setup/windows`, `/simulator/${g.id}/setup/summary`, "/settings/games"];
+  const screens = ["/simulator", "/simulator/start", "/settings/simulator"]; // the path, starting over, its part of Settings
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
     for (const addr of screens) {

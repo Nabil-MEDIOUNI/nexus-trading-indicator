@@ -637,7 +637,11 @@ def draw(g, key, seen=()):
     game (the trader is one person)."""
     path = INDEX()
     c = g["config"]
-    if not readable_days.ready(path, c["markets"]["learning"]):
+    # a teach day is dealt from all his markets: the split into learning and test markets is the levels' exam
+    coins = c["markets"]["learning"] + (
+        c["markets"]["test"] if g.get("mode") == "teach" else []
+    )
+    if not readable_days.ready(path, coins):
         raise NotReady(
             path
         )  # the first count still runs: a deal now would draw from a part, or find nothing
@@ -648,7 +652,7 @@ def draw(g, key, seen=()):
         before = live  # from the date he watched live on, nothing is dealt blind
     by_coin = readable_days.pool(
         path,
-        sorted(c["markets"]["learning"]),
+        sorted(coins),
         pct=c["days"]["readable_pct"],
         before=before,
         weekends=c["days"]["weekends"],

@@ -1,48 +1,61 @@
-# The Simulator, rebuilt for teaching freely: the build plan
+# The Simulator, rebuilt for teaching freely
 
 Written 2026-11-22, after the trader tried the Simulator on the desk and said it was full of bugs and not the game he
 expected. His words: "i was supposed to teach and learn freely by drawing on a day and the simulator picks up what i did
-and we talk about it and in case different position, they have different conversations in the same day". "we were
-supposed to help each other and not the platform to have control like how level 1 is now". This plan replaces the screens
-of the level plans. What the server already does well stays: a blind day, positions played by `position_result.play_strict`
-with no lookahead, the accounts on the firm's three limits, a talk with Claude kept apart from the decision.
+and we talk about it and in case different position, they have different conversations in the same day". Later the same
+day: "we're supposed to have duolingo experience, the system take us forward". This plan replaces the screens of the
+level plans. What the server already does well stays: a blind day, positions played by `position_result.play_strict`
+with no lookahead, a talk with Claude kept apart from the decision.
 
-## What he does on a day
+## The shape: a path of days, like a course of lessons
 
-1. **Opens a day.** One button on the game. A past day of one of his markets, its coin and date hidden, the chart at
-   07:00 Berlin.
-2. **Replays it.** Play and pause, a candle at a time, the speed, or a jump to a session by its name and hours ("London,
-   08:00"). Back is free: earlier candles are his to look at again. Forward never shows a candle past the moment.
-3. **Draws.** The Chart page's tools on the day's chart: levels, lines, boxes, fibs, the long and short position tools,
-   the measure. The drawings are the day's, kept in the game.
-4. **Places positions.** With the position tool on the chart or the form. Each position is locked once placed and played
-   by the platform's one player. Several in a day are fine, one open at a time.
-5. **Talks.** A sidebar like the Reviews page's talk. Each position has its own conversation, opened at the placement, and
-   the day has one too. Claude is told what he did and what it sees up to the moment, never later candles.
+Duolingo's path, as its team and reviewers describe it: one linear path where each circle is the next lesson, the choice
+of which lesson comes next removed, a few short questions before the first lesson, and each lesson with a progress bar, a
+way out and one Continue button. Mapped onto the Simulator:
 
-## What the game detects (no form to fill)
+| Duolingo | The Simulator |
+|---|---|
+| A few questions, then the first lesson | New game: how he trades, his sessions, how a day works, a name. Then day 1 opens |
+| The path of circles in units | A game's days, in units of five. The open day is where he continues, the next opens when it ends |
+| A lesson's progress bar | The day's bar, 07:00 to 23:59, filled to the day's moment, his sessions marked |
+| Continue | Takes the day to his next session, then to its end, then back to the path |
+| The lesson's end screen | The day's end: its positions, those at the target, its result in R |
 
-For each position, from his own actions: the tools he drew and on which timeframe, the drawings near the entry, the stop
-and the target, the session at the placement, the timeframe on screen, how long he watched before placing. Shown on the
-position in one short line, and given to Claude, so the talk starts from what he did, not from a questionnaire.
+What stays his: Back is always free on the replay, he draws what he wants, he places a position when he wants, and he can
+open any day he played again.
 
-## What goes away from his screens
+## Every answer of the onboarding is used
 
-The setup wizard (markets, blindness, days, windows: the platform knows them), the level path's units and exams, the forced
-read at each checkpoint, the fixed questions before a result, the "To NY midday" buttons. A new game is a name. The
-platform keeps its defaults: his Kraken prop markets, the coin and date hidden, the sessions as the indicator draws them.
+- How he trades (`goal.style`): the chart a day opens on, 5m for scalping, 15m for day trading, 1H for swing trading.
+- His sessions (`windows.checkpoints`, given when the game is made): where Continue stops, the marks on the day's bar and
+  the replay's moments menu.
+- The name: the game's name.
 
-## Phases, each committed, tested and checked on the desk at 1112
+## The parts the platform already had
 
-1. **Drawing on the day.** `DrawTools.attach` on the round's blind chart with a memory store kept in the game's log
-   (`round.drawn`). A browser test draws each tool, reloads, finds them.
-2. **Replay.** A replay bar on the day: play, pause, step, back, speed, sessions by name and hours. The server's moment
-   follows the replay. The chart's clock never passes the server's moment (the timing bug: `tail()` moved it alone).
-3. **The sidebar talk.** A day talk and a talk per position, opened at the placement, Claude's reply from what he has
-   seen. The talk of a position never shows its result before the exit.
-4. **Detection.** What he used, per position, from the drawings and the day's state, in the talk and on the position.
-5. **A game in one step, a home that shows his days.** The days played, the positions, the results in R, the open day.
-6. **Words and finish.** Every text short and plain, Help and Settings current, the layout, loader and alignment specs,
-   the cursor checked on every control.
-7. **Claude plays it.** A game on the desk at 1112, days played by drawing and placing, the edge cases pushed, a written
-   report with counts set beside the earlier studies.
+- The chart is the Chart page's own (`ChartView.openDay`): its toolbar, drawing tools, legend and replay bar. A day is
+  blind: no coin, no date, no market name in any status, no indicator toggles. The replay's edge is the day's moment on
+  the server (`NexusChart` `replay.setLimit`): Back is free, Forward and Play past the edge move the day first.
+- The panel is the Reviews page's: its sections, the talk's messages and compose row, the "Draw a long" and "Draw a
+  short" buttons of a trade with no position.
+
+## Done
+
+1. Drawing on the day, kept in the game's log (`round.drawn`).
+2. The replay on the shared chart, the day's moment as its edge, Play kept half a second ahead of the display.
+3. The talks: one per position, opened by Claude at the placement, and the day's own once he draws.
+4. A game made ready in one request, with his style and sessions. The path, the lesson, the day's end.
+
+## Next
+
+5. Detection: per position, the tools he drew and on which timeframe, the drawings near the entry, the stop and the target,
+   the session at the placement. One short line on the position, and given to Claude.
+6. Words and finish: Help and Settings current, the layout, loader and control audits on every screen.
+7. Claude plays it: a game on the desk at 1112, days played by drawing and placing, the edge cases pushed, a written report
+   with counts set beside the earlier studies.
+
+## Sources
+
+- Duolingo's blog on the path: https://blog.duolingo.com/new-duolingo-home-screen-design
+- NBC News on the single path: https://www.nbcnews.com/tech/tech-news/duolingos-update-redesign-luis-von-ahn-interview-rcna44655
+- Appcues on Duolingo's onboarding: https://goodux.appcues.com/blog/duolingo-user-onboarding

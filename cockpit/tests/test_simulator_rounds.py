@@ -12,6 +12,7 @@ import test_server  # noqa: F401 - every server test imports it first: nothing t
 import test_simulator_games as T  # the games API's helpers (GamesBase) and its test server
 from test_readable_days import History, utc
 
+import markets
 import readable_days as R
 import simulator_games as G
 import simulator_rounds as S
@@ -47,19 +48,9 @@ class RoundsBase(T.GamesBase):
         R.build(
             self.h.path,
             self.index,
-            (
-                "BTC",
-                "ETH",
-                "SOL",
-                "XRP",
-                "LTC",
-                "DOGE",
-                "ADA",
-                "XLM",
-                "SUI",
-                "LINK",
-                "AAVE",
-            ),
+            tuple(
+                markets.COINS
+            ),  # every market counted: a teach game deals from all of them
         )
 
     def locked(self, name="Dealt", **parts):

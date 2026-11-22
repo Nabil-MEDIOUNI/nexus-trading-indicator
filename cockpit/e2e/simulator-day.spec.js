@@ -1,155 +1,192 @@
-// The teach day (docs/simulator-teach-plan.md, web/simulator-day.js): a real ALGO day of a teach game. He draws with his
-// tools and the drawing stays through a reload, moves the day a candle, plays and pauses it, goes to London, places a
-// position from the form and from a long he drew, talks it through with Claude's stand-in, talks the day through, and
-// opens the next day once this one ends.
+// A day of a game (docs/simulator-teach-plan.md, web/simulator-day.js) on the Chart page's own chart (ChartView.openDay): a
+// real ALGO day, blind. The replay's Back is free and never moves the day, Forward and Play past the day's moment move it on
+// the server, Now and the sessions go where they say. A long drawn on the chart is placed in one click and Claude's stand-in
+// opens its talk. The day's talk opens once something is drawn. Nothing on screen names the coin or the date. Leaving gives
+// the Chart page back its own chart.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-day.spec.js
 const path = require("path");
-const { execFileSync } = require("child_process");
-const { test, expect, ASOF, seedReadable, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
+const { oneDay, newGame, openDay, day } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
-const api = (page, method, p, body, headers = {}) => page.evaluate(async ([m, u, b, h]) => {
-  const r = await fetch(u, { method: m, headers: { "Content-Type": "application/json", ...h }, body: b === undefined ? undefined : JSON.stringify(b) });
-  return { status: r.status, body: await r.json().catch(() => null) };
-}, [method, p, body, headers]);
-
-// a teach game on ALGO, its one readable day the 8th of January 2024, the day's real candles in the test's own store
-async function teachDay(page, app) {
-  seedReadable(app, { ALGO: ["2024-01-08"] });
-  execFileSync("python", [path.join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
-  await page.goto(`/simulator?asof=${ASOF}`);
-  const g = (await api(page, "POST", "/api/v1/games", { name: "Teaching", style: "day", mode: "teach" }, { "Idempotency-Key": "teach-new" })).body;
-  let v = g.version;
-  const now = (await api(page, "GET", `/api/v1/games/${g.id}`)).body;
-  const m = await api(page, "PUT", `/api/v1/games/${g.id}/config/markets`, { ...now.config.markets, learning: ["ALGO"], test: ["AAVE"] }, { "Idempotency-Key": "teach-markets", "If-Match": `"${v}"` });
-  expect(m.status, JSON.stringify(m.body)).toBe(200);
-  v = m.body.version;
-  expect((await api(page, "POST", `/api/v1/games/${g.id}/lock`, {}, { "Idempotency-Key": "teach-lock", "If-Match": `"${v}"` })).status).toBe(200);
-  const r = (await api(page, "POST", `/api/v1/games/${g.id}/rounds`, { kind: "blind" }, { "Idempotency-Key": "teach-day" })).body;
-  expect(r.teach).toBe(true);
-  await page.goto(`/simulator/${g.id}/rounds/${r.id}?asof=${ASOF}`);
-  await expect(page.locator(".sd")).not.toHaveAttribute("aria-busy", "true");
-  return { gid: g.id, rid: r.id, round: r };
+const Q = 900000; // a 15m candle
+const shown = (page) => page.evaluate(() => ChartView.chart.replay.state().moment);
+const edge = (page) => page.evaluate(() => ChartView.day.edge);
+// a long drawn with the mouse at the price now: its entry where clicked, its stop and target the tool's own
+async function drawLong(page) {
+  const box = await page.locator("#cvChart").boundingBox();
+  const y = await page.evaluate(() => { const b = ChartView.chart.state.bars; return ChartView.chart.yOfPrice(b[b.length - 1].close); });
+  await page.locator("#sdPos [data-tool='long']").click();
+  await page.mouse.click(box.x + box.width * 0.7, box.y + y);
 }
 
-test("a teach day: draw, replay, a long drawn and placed, Claude opens its talk, the day's talk, the next day", async ({ page, app }) => {
-  test.setTimeout(600000);
+test("the replay: Back is free, Forward and Play past the day's moment move it on the server, Now and London go where they say", async ({ page, app }) => {
+  test.setTimeout(400000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { gid, rid } = await teachDay(page, app);
-  await expect(page.locator("#sdClock")).toHaveText("07:00");
-  await expect(page.locator("#sdTitle")).toHaveText("Teaching, day 1");
-  await expect(page.locator("#kzPill")).toBeHidden(); // today's sessions and the detector: not a past day's
-  await expect(page.locator("#liveChip")).toBeHidden();
-  await expect(page.locator("#sdTools [data-tool]")).toHaveCount(8);
-  await expect(page.locator("#sdPos")).toContainText("Draw a long or a short on the chart to take a position.");
-  expect(await page.locator("#sdJump option").allTextContents()).toEqual(["Go to", "London, 08:00", "NY AM, 15:30", "NY PM, 19:30", "Day's end, 23:59"]);
-  // a level drawn with the mouse, saved with the day, there again after a reload
-  await page.locator('#sdTools [data-tool="horzray"]').click();
-  const box = await page.locator("#sdChart").boundingBox();
-  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5);
-  await expect.poll(async () => (await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body.drawings.length, { timeout: 5000 }).toBe(1);
-  await page.reload();
-  await expect(page.locator(".sd")).not.toHaveAttribute("aria-busy", "true");
-  expect((await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body.drawings[0].tool).toBe("horzray");
-  // the replay: a candle, play and pause, London
-  await page.locator("#sdStep").click();
-  await expect(page.locator("#sdClock")).toHaveText("07:15");
-  await page.locator("#sdPlay").click();
-  await expect(page.locator("#sdPlay")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#sdClock")).not.toHaveText("07:15", { timeout: 5000 });
-  await page.locator("#sdPlay").click();
-  await expect(page.locator("#sdPlay")).toHaveAttribute("aria-pressed", "false");
-  await page.locator("#sdJump").selectOption({ label: "London, 08:00" });
-  await expect(page.locator("#sdClock")).toHaveText("08:00");
-  await expect(page.locator("#sdSession")).toHaveText("08:00, London");
-  // a long drawn at the price now: it waits in the sidebar, placed in one click, Claude opens its talk
-  const at = (p) => page.evaluate((v) => SimulatorDay.chart.yOfPrice(v), p);
-  const price = await page.evaluate(() => { const b = SimulatorDay.chart.state.bars; return b[b.length - 1].close; });
-  await page.locator('#sdTools [data-tool="long"]').click();
-  await page.mouse.click(box.x + box.width * 0.8, box.y + (await at(price)));
-  await expect(page.locator("#sdPlace")).toHaveText("Place it");
-  await expectNoViolations(page, "the teach day");
-  expect(await controlAudit(page, ".sd")).toEqual([]);
-  expect(await hasHorizontalOverflow(page)).toBe(false);
-  expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0); // the day fits the window
-  await page.locator("#sdPlace").click();
-  await expect(page.locator(".sd-card.is-open .sd-line")).toContainText(/^Long from /);
-  await expect(page.locator(".sd-card.is-open .review-msg.claude .txt")).toContainText("where the story is wrong"); // Claude spoke first
-  expect(await page.evaluate(() => SimulatorDay.chart.state.levels.map((l) => l.kind))).toEqual(["entry", "stop", "target"]);
-  await page.locator(".sd-card.is-open textarea").fill("Why is my stop there?");
-  await page.locator('.sd-card.is-open button[type="submit"]').click();
-  await expect(page.locator(".sd-card.is-open .review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
-  // the day's own talk, Claude starting it
-  await page.locator('#sdDay [data-talk-start="day"]').click();
-  await expect(page.locator("#sdDay .review-msg .who")).toHaveText(["Claude"]);
-  // the day's end, then the next day
-  await page.locator("#sdJump").selectOption({ label: "Day's end, 23:59" });
-  await expect(page.locator("#sdNext")).toBeVisible();
-  for (const t of await page.locator(".sd").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { gid, rid, round } = await newGame(page);
+  await openDay(page, gid, rid);
+  await expect(page.locator("#rpTime")).toHaveText(/^\w{3} 07:00$/);
+  expect(await shown(page)).toBe(round.moment);
+  // Forward at the edge: the day moves a candle on the server
+  await page.locator("#rpStep").click();
+  await expect.poll(() => day(page, gid, rid).then((d) => d.moment)).toBe(round.moment + Q);
+  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  // Back twice: earlier candles, the day stays where it was
+  await page.locator("#rpBack").click();
+  await page.locator("#rpBack").click();
+  await expect(page.locator("#rpTime")).toHaveText(/07:00$/);
+  await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
+  expect((await day(page, gid, rid)).moment).toBe(round.moment + 2 * Q);
+  // Forward inside what was seen: free
+  await page.locator("#rpStep").click();
+  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  expect((await day(page, gid, rid)).moment).toBe(round.moment + 2 * Q);
+  // back to the latest candle: shown only while he looks back
+  await expect(page.locator("#rpExit")).toBeVisible();
+  await page.locator("#rpExit").click();
+  await expect(page.locator("#rpExit")).toBeHidden();
+  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
+  // the sessions: London moves the day there
+  await page.locator("#rpMoments").click();
+  await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^After London\s*11:00$/, /^NY AM\s*15:30$/, /^NY midday\s*17:00$/, /^NY PM\s*19:30$/, /^The day's end\s*23:59$/]); // a game made without his sessions: all five
+  await page.locator("#rpMomentsMenu .menu-item", { hasText: /^London/ }).click();
+  await expect(page.locator("#rpTime")).toHaveText(/08:00$/);
+  await expect(page.locator("#sdWhen")).toHaveText(/08:00, London/);
+  // Play at 1 a second: each candle reaches the day's edge before the day moves, and the play goes on past it
+  await page.locator("#rpSpeed").selectOption("1");
+  const slow = await shown(page);
+  await page.locator("#rpPlay").click();
+  await page.waitForTimeout(3500);
+  expect(await page.evaluate(() => ChartView.chart.replay.state().on)).toBe(true);
+  expect((await shown(page)) - slow).toBeGreaterThanOrEqual(2 * Q);
+  await page.locator("#rpPlay").click();
+  // Play at 10 a second for two seconds: the day keeps up, the pause lands on its edge
+  await page.locator("#rpSpeed").selectOption("10");
+  const before = await shown(page);
+  await page.locator("#rpPlay").click();
+  await page.waitForTimeout(2000);
+  await page.locator("#rpPlay").click();
+  await expect.poll(async () => (await shown(page)) === (await edge(page))).toBe(true);
+  expect((await shown(page)) - before).toBeGreaterThanOrEqual(8 * Q);
+  expect((await day(page, gid, rid)).moment).toBe(await edge(page));
   expect(errors).toEqual([]);
 });
 
-test("a long drawn where it cannot enter says why, and offers no place", async ({ page, app }) => {
-  test.setTimeout(600000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const { gid, rid } = await teachDay(page, app);
-  const box = await page.locator("#sdChart").boundingBox();
-  const at = (p) => page.evaluate((v) => SimulatorDay.chart.yOfPrice(v), p);
-  const price = await page.evaluate(() => { const b = SimulatorDay.chart.state.bars; return b[b.length - 1].close; });
-  await page.locator('#sdTools [data-tool="long"]').click();
-  await page.mouse.click(box.x + box.width * 0.8, box.y + (await at(price * 1.05)));
-  await expect(page.locator(".sd-card.is-draft")).toContainText("A long's stop goes under the price now and its target above it.");
-  await expect(page.locator("#sdPlace")).toHaveCount(0);
-  expect((await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body.positions).toEqual([]);
-});
-
-test("his unsent words stay through a candle, a placed drawing is never offered again, leaving stops the replay", async ({ page, app }) => {
-  test.setTimeout(600000);
+test("a long drawn at the price now is placed in one click, Claude opens its talk, and a reload never offers it again", async ({ page, app }) => {
+  test.setTimeout(400000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { gid, rid } = await teachDay(page, app);
-  const day = async () => (await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body;
-  // words typed in the day's talk, then a candle: the repaint keeps them
-  await page.locator("#sdTalk-day").fill("half typed");
-  await page.locator("#sdStep").click();
-  await expect(page.locator("#sdClock")).toHaveText("07:15");
-  await expect(page.locator("#sdTalk-day")).toHaveValue("half typed");
-  // a tight long drawn at the price now, placed, played to its end, then a reload: no second offer
-  const bar = await page.evaluate(() => { const b = SimulatorDay.chart.state.bars; return b[b.length - 1]; });
-  const p = bar.close, long = { id: "tight", tool: "long", points: [{ t: bar.time, p }, { t: bar.time, p: p * 0.998 }, { t: bar.time, p: p * 1.002 }], style: {} };
-  expect((await api(page, "PUT", `/api/v1/games/${gid}/rounds/${rid}/drawings`, { drawings: [long] }, { "Idempotency-Key": "tight-long" })).status).toBe(200);
-  await page.reload();
-  await expect(page.locator(".sd")).not.toHaveAttribute("aria-busy", "true");
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { gid, rid } = await newGame(page);
+  await openDay(page, gid, rid);
+  await expect(page.locator("#sdDay")).toBeHidden(); // the talk starts once he has drawn something
+  await expect(page.locator("#sdPos .review-nopos")).toContainText("Draw a long or a short on the chart where you enter.");
+  await drawLong(page);
+  await expect(page.locator("#sdPlace")).toHaveText("Place it");
+  await expect(page.locator("#sdDay")).toBeVisible();
+  await expectNoViolations(page, "a day with a long drawn");
+  expect(await controlAudit(page, "#simDetail")).toEqual([]);
+  expect(await hasHorizontalOverflow(page)).toBe(false);
   await page.locator("#sdPlace").click();
-  await expect(page.locator(".sd-card.is-open")).toBeVisible();
-  await page.locator("#sdJump").selectOption({ label: "Day's end, 23:59" });
-  await expect(page.locator("#sdNext")).toBeVisible();
-  expect((await day()).positions[0].result).not.toBeNull();
+  await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Long from /);
+  await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]); // Claude spoke first
+  await expect.poll(() => day(page, gid, rid).then((d) => d.drawings.filter((x) => x.tool === "long" && x.locked).length)).toBe(1); // placed: locked on the chart
+  await page.locator(".sd-pos.is-open textarea").fill("Why is my stop there?");
+  await page.locator(".sd-pos.is-open button[type='submit']").click();
+  await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
+  expect((await day(page, gid, rid)).positions.length).toBe(1);
   await page.reload();
-  await expect(page.locator(".sd")).not.toHaveAttribute("aria-busy", "true");
-  await expect(page.locator(".sd-card.is-draft")).toHaveCount(0);
+  await openDay(page, gid, rid);
+  await expect(page.locator(".sd-pos.is-open")).toHaveCount(1);
+  await expect(page.locator(".sd-pos.is-draft")).toHaveCount(0);
   await expect(page.locator("#sdPlace")).toHaveCount(0);
-  errors.length = 0;
+  expect(errors).toEqual([]);
 });
 
-test("a day playing stops when he opens another page, and Shift+Right there moves nothing", async ({ page, app }) => {
-  test.setTimeout(600000);
+test("looking back, a drawn long waits for Now, the day's talk opens with Claude, unsent words stay through a candle", async ({ page, app }) => {
+  test.setTimeout(400000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { gid, rid } = await teachDay(page, app);
-  const moment = async () => (await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body.moment;
-  await page.locator("#sdPlay").click();
-  await expect(page.locator("#sdClock")).not.toHaveText("07:00", { timeout: 5000 });
-  await page.locator("#railChart").click();
-  await expect(page).toHaveURL(/\/chart/);
-  await page.waitForTimeout(500); // a move on its way lands
-  const left = await moment();
-  await page.keyboard.press("Shift+ArrowRight");
-  await page.waitForTimeout(3000);
-  expect(await moment()).toBe(left);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { gid, rid } = await newGame(page);
+  await openDay(page, gid, rid);
+  await page.locator("#rpStep").click();
+  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await page.locator("#rpBack").click();
+  await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
+  await drawLong(page);
+  await expect(page.locator(".sd-pos.is-draft")).toContainText("You are looking back at 07:00.");
+  await expect(page.locator("#sdPlace")).toHaveCount(0);
+  await page.locator("#sdNow").click();
+  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await expect(page.locator(".sd-pos.is-draft")).not.toContainText("looking back");
+  // the day's talk: Claude starts it, his unsent words stay through a step
+  await page.locator('#sdDay [data-talk-start="day"]').click();
+  await expect(page.locator("#sdDay .review-msg .who")).toHaveText(["Claude"]);
+  await page.locator("#sdTalk-day").fill("half typed");
+  await page.locator("#rpStep").click();
+  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  await expect(page.locator("#sdTalk-day")).toHaveValue("half typed");
+  expect((await day(page, gid, rid)).positions).toEqual([]);
 });
 
+test("a day names no coin and no date anywhere, and leaving it gives the Chart page its own chart back", async ({ page, app }) => {
+  test.setTimeout(400000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await page.evaluate(() => localStorage.setItem("nexusChartView", JSON.stringify({ coin: "BTC", tf: "1h" }))); // the Chart page's own view
+  const { gid, rid } = await newGame(page);
+  await openDay(page, gid, rid);
+  expect(await page.locator("body").innerText()).not.toMatch(/ALGO|2024|Jan|round:|Kraken/);
+  await expect(page.locator(".lg-sym b")).toHaveText("15m"); // the day's own chart: the timeframe alone
+  // while a timeframe loads, its status says nothing of the market either
+  const said = [];
+  await page.exposeFunction("sawStatus", (t) => said.push(t));
+  await page.evaluate(() => new MutationObserver(() => window.sawStatus(document.getElementById("cvStatus").textContent)).observe(document.getElementById("cvStatus"), { childList: true, characterData: true, subtree: true }));
+  await page.locator("#cvTfs .tf[data-tf='1h']").click();
+  await page.waitForFunction(() => ChartView.view.tf === "1h" && ChartView.chart.state.bars.length > 0);
+  expect(said.length).toBeGreaterThan(0);
+  expect(said.join(" ")).not.toMatch(/round:|ALGO/);
+  for (const sel of ["#cvLayersBtn", ".lg-btns"]) await expect(page.locator(sel).first()).toBeHidden(); // no indicator toggles in a day
+  for (const sel of [".mk-strip", ".sym-pick", ".cv-foot", "#cvReplay", "#rpEntry"]) await expect(page.locator(sel).first()).toBeHidden();
+  expect(await page.evaluate(() => location.pathname)).toMatch(/\/simulator\//); // the chart never wrote its own address
+  await page.locator("#railChart").click();
+  await expect(page).toHaveURL(/\/chart\/BTC\/1h/);
+  expect(await page.evaluate(() => [ChartView.view.coin, ChartView.view.tf, ChartView.chart.replay.limit])).toEqual(["BTC", "1h", null]);
+  await expect(page.locator("body")).not.toHaveClass(/sim-mode/);
+  expect(await page.evaluate(() => ChartView.day)).toBeNull();
+  expect(await page.evaluate(() => { try { return JSON.parse(localStorage.getItem("nexusChartView") || "{}").coin || ""; } catch (e) { return ""; } })).toBe("BTC");
+});
+
+test("browser Back from a day to a Chart address keeps that address, and the Chart page names no day", async ({ page, app }) => {
+  test.setTimeout(400000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { gid, rid } = await newGame(page);
+  await page.goto(`/chart/ETH/1h?asof=${ASOF}`);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.view.coin === "ETH");
+  const chartUrl = page.url();
+  await page.evaluate(([g, r]) => { history.pushState({ nx: 1 }, "", `/simulator/days/${r}`); readHash(); }, [gid, rid]);
+  await page.waitForFunction(() => ChartView.day && ChartView.chart.replay.state().on && ChartView.chart.state.bars.length > 0, null, { timeout: 30000 });
+  const urls = [];
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) urls.push(f.url()); });
+  await page.evaluate(() => { const o = history.replaceState.bind(history); window.__written = []; history.replaceState = (s, t, u) => { window.__written.push(String(u)); return o(s, t, u); }; });
+  await page.goBack();
+  await expect(page).toHaveURL(chartUrl);
+  await page.waitForFunction(() => ChartView.view.coin === "ETH" && !ChartView.day);
+  expect(await page.evaluate(() => window.__written.filter((u) => /round:|20\d\d-/.test(u)))).toEqual([]);
+  expect(await page.evaluate(() => [ChartView.view.coin, ChartView.view.tf])).toEqual(["ETH", "1h"]);
+});
