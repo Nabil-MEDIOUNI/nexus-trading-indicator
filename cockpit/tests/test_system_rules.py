@@ -281,9 +281,12 @@ class SystemBacktests(unittest.TestCase):
         B.import_backtest_trades(
             d, [self.row(1704702000000)]
         )  # a backtest of no system
-        by = lambda: sorted(
-            (x.get("system") or "", x["orderAt"]) for x in B.backtest_trades(d)
-        )  # noqa: E731
+
+        def by():
+            return sorted(
+                (x.get("system") or "", x["orderAt"]) for x in B.backtest_trades(d)
+            )
+
         self.assertEqual(len(by()), 4)
         B.import_backtest_trades(d, [self.row(1704700600000)], system="c_aaaaaa1111")
         self.assertEqual(
