@@ -32,7 +32,7 @@ import reviews_clock
 
 COURSE_ID = r"^c_[a-z0-9]{6,24}$"
 TYPE = r"^[a-z]+(\.[a-z_]+)+$"
-# the event types the log writes, each at its current schema version (docs/simulator-teach-plan.md)
+# the event types the log writes, each at its current schema version (docs/simulator.md)
 VERSIONS = {
     "course.created": 1,  # a course made with its whole configuration, ready to play
     "course.archived": 1,
@@ -44,9 +44,10 @@ VERSIONS = {
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
-    "drawing.answered": 1,  # his answer to how a drawing was read: yes, or something else in his words
-    "review.written": 1,  # Claude's recap of what it learned, item by item: {id, items: [{item, says, asks}]}
-    "review.corrected": 1,  # his correction of one item of a review: {review, item, words}
+    "trade.explained": 1,  # his reasons for a trade, confirmed: {round, at, reasons: [{id, words}]}
+    "setup.written": 1,  # a setup in his words: {id, name, parts, trades}
+    "setup.retired": 1,  # a setup he no longer keeps: {id}
+    "trade.checked": 1,  # a trade checked against a setup: {round, at, setup, follows, note, by}
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}

@@ -1,4 +1,4 @@
-"""The Simulator's courses API (/api/v1/courses, cockpit/server/simulator_courses.py, docs/simulator-teach-plan.md).
+"""The Simulator's courses API (/api/v1/courses, cockpit/server/simulator_courses.py, docs/simulator.md).
 
 A course is made ready to play in one request, archived, never deleted. Every write carries an Idempotency-Key. A change
 from a tab that has not seen the latest version is refused (If-Match). Every refusal answers in one shape, RFC 9457 problem
@@ -16,20 +16,14 @@ import test_server as base
 
 import simulator_courses as C
 import simulator_events as E
-import simulator_facts as F
-import simulator_knowledge as K
 import simulator_rounds as S
 
 PROBLEM = "application/problem+json"
 
 
-def _no_facts(coin, at, price=None):
-    raise F.FactsFailed("no history in a test")
-
-
 class CoursesBase(base.ServerCase):
     """The helpers: a request with its headers, a new course, a problem checked. No test of its own. A round's times are
-    shown at their true values here (no shift), so a test of the play, the map or the talk reads the times it wrote.
+    shown at their true values here (no shift), so a test of the play, the path or the talk reads the times it wrote.
     test_simulator_times.py holds every route to the shift (SHIFTED)."""
 
     SHIFTED = False
@@ -44,15 +38,9 @@ class CoursesBase(base.ServerCase):
         )  # each test starts with no course (the base clears files only)
         E._STATE.clear()
         C._FOLD.clear()
-        # the chart's facts are never read from the machine's history in a test: a test that needs them gives its own
-        self._facts_saved = F.facts_at
-        F.facts_at = _no_facts
-        K.clear()
 
     def tearDown(self):
         S.shift_of = self._shift_saved
-        F.facts_at = self._facts_saved
-        K.clear()
         super().tearDown()
 
     def req(self, method, path, body=None, key=None, match=None, raw=None):

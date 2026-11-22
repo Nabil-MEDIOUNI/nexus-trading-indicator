@@ -1,10 +1,11 @@
-// A day of a course (docs/simulator-levels-proposal.md), in the Reviews page's frame: the day in the panel, the Chart page's own
+// A day of a simulation (docs/simulator.md, The path), in the Reviews page's frame: the day in the panel, the Chart page's own
 // chart in the chart column (ChartView.openDay: blind, its toolbar, its drawing tools and its replay bar, whose moments menu
 // holds his sessions). The replay is free both ways: forward past the day's moment moves the day on the server first, so no
 // candle after that moment ever reaches the page.
 // A long or a short he draws is his position, placed in one click. Claude opens a talk on each position, and the day has
-// its own talk once he has drawn something. The panel's pieces are the Reviews page's (review-top, review-sec, review-nopos,
-// review-conv, review-msg, review-compose).
+// its own talk once he has drawn something. Under each trade: his reasons, read by Claude from his words and kept on his
+// word, and from level 3 the setup it is checked against. The panel's pieces are the Reviews page's (review-top,
+// review-sec, review-nopos, review-conv, review-msg, review-compose).
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const plain = (s) => (root.NexusText ? NexusText.plainText(s) : s == null ? "" : String(s));
@@ -14,7 +15,6 @@
     offline: { icon: "sim", title: "The day could not be read", text: "Check that the Cockpit is running, then reload.", action: null },
     drawIt: "Draw a long or a short on the chart where you enter. It becomes your position.",
     back: (t) => `You are looking back at ${t}. Your position enters at the day's latest candle.`,
-    over: "The day is over. An open position plays on to its stop or its target.",
     answering: "Claude is reading the chart and your drawings.",
     stopped: "Stopped. Your words are kept, Claude's answer was not.",
   };
@@ -29,10 +29,12 @@
   const MIN = 60000, DAY_LONG = 17 * 3600000 - MIN; // a day: 07:00 to 23:59
   const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
-  let course = null, round = null, n = 0, on = {}, token = 0, shown = false, mounted = false;
+  let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
   let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
   const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
+  const why = {}; // a trade's reasons being edited (its moment -> [{ id, words, was }]), and its Claude call while it reads
+  const busyKey = new Map(); // a trade's moment -> the Claude call reading its reasons or checking it
   const market = () => `round:${course.id}:${round.id}`;
   const over = () => round.moment >= round.end;
   const openPos = () => (round.positions || []).find((p) => !p.result);
@@ -54,7 +56,7 @@
   }
   // the server's answer replaces the day only when it is not older than the one on screen (a move and a talk cross)
   function take(data) {
-    if (!data || data.id !== round.id || data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
+    if (!round || !data || data.id !== round.id || data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
     round = { ...data, drawings: round.drawings };
     if (on.changed) on.changed(round);
     return true;
@@ -98,7 +100,7 @@
     const r = await API().drawings(p.cid, p.rid, p.list, API().newKey(), leaving);
     if (leaving || p.my !== token) return;
     if (!r.ok) { if (root.toast) toast(`Your drawings were not saved: ${r.problem.detail || r.problem.title}`, true); return; }
-    if (!pending) { take(r.data); paintRead(); } // what the system read of them comes back with the save
+    if (!pending) take(r.data);
   }
   window.addEventListener("beforeunload", () => flush(true));
   window.addEventListener("pagehide", () => flush(true));
@@ -130,12 +132,13 @@
           : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
-    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Ask Claude about this position.")}</div>`);
+    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}${reasonsHtml(o)}${checkHtml(o)}</div>`);
     if (!o && !d && !over()) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
-    if (over() && !o) list.push(`<p class="k">${esc(T.over)}</p>`);
     for (const p of done.slice().reverse()) {
       const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
-      list.push(`<details class="sd-pos"><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Ask Claude about this position.")}</details>`);
+      const pathNow = on.path && on.path(), toCheck = pathNow && pathNow.done[1] && (p.reasons || []).length && !p.check;
+      const open = p.result.exit !== "no trade" && (!(p.reasons || []).length || toCheck); // a trade still to explain or to check stays open
+      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}${reasonsHtml(p)}${checkHtml(p)}</details>`);
     }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
     const openNow = [...box.querySelectorAll("details[open] summary")].map((s) => s.textContent);
@@ -156,31 +159,77 @@
     if (!over()) return;
     const ps = round.positions || [], done = ps.filter((p) => p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade");
     const R = done.reduce((a, p) => a + p.result.R, 0), hit = done.filter((p) => p.result.exit === "target").length;
-    el.innerHTML = `<h4 class="sd-done-h">Day ${n} complete</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
+    el.innerHTML = `<h4 class="sd-done-h">The day is over</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
       + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
-      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="/simulator">Back to your playbook</a></div>`;
+      + (ps.some((p) => p.result && p.result.exit !== "no trade" && !(p.reasons || []).length) ? `<p class="k">Keep your reasons for each trade below, so the system learns them.</p>` : "")
+      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="${esc(on.home || "/simulator")}">Back to ${esc(on.homeName || "the simulation")}</a></div>`;
   }
-  // what the system read of his drawings: one line each, for his word. A yes teaches it, something else keeps his words
-  function paintRead() {
-    const box = $("sdRead"); if (!box || !round) return;
-    const list = round.proposals || [];
-    box.hidden = !list.length;
-    if (!list.length) return;
-    box.innerHTML = sec("read", "What the system read", `<ul class="sd-reads">${list.map((x) => `<li data-drawing="${esc(x.drawing)}"><p>${esc(x.words)} Is that what you marked?</p>`
-      + `<div class="review-btns"><button type="button" class="btn" data-read-yes="${esc(x.drawing)}">Yes</button><button type="button" class="btn ghost" data-read-other="${esc(x.drawing)}" aria-expanded="false">Something else</button></div>`
-      + `<form class="sd-read-other" data-read-form="${esc(x.drawing)}" hidden><label class="sr" for="sdRead-${esc(x.drawing)}">What you marked, in your words</label><input type="text" id="sdRead-${esc(x.drawing)}" maxlength="500" autocomplete="off" placeholder="What you marked, in your words"><button type="submit" class="btn">Send</button></form></li>`).join("")}</ul>`);
+  // his reasons for a trade: kept ones, or Claude's reading of his words to edit, or what to do first
+  function reasonsHtml(p) {
+    const key = String(p.at), kept = p.reasons || [], ed = why[key], said = ((p.lesson || {}).said || []).some((x) => x.by === "him");
+    if (busyKey.get(key) === "read") return `<div class="sd-why"><div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Reading your reasons from your words.</div></div></div>`;
+    if (ed) {
+      return `<form class="sd-why sd-why-form" data-why="${key}" novalidate><p class="sd-sub">Your reasons, in your words</p><ol class="sd-why-list">${ed.map((x, i) => `<li><label class="sr" for="sdWhy-${key}-${i}">Reason ${i + 1}</label><textarea id="sdWhy-${key}-${i}" data-why-i="${i}" rows="2" maxlength="300">${esc(x.words)}</textarea><button type="button" class="btn ghost sm sd-why-del" data-why-del="${key}:${i}" aria-label="Remove reason ${i + 1}" data-tip="Remove"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></li>`).join("")}</ol>`
+        + `<button type="button" class="btn ghost sd-why-add" data-why-add="${key}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>Add a reason</span></button><div class="review-btns"><button type="submit" class="btn primary">Keep them</button><button type="button" class="btn ghost" data-why-cancel="${key}">Cancel</button></div><p class="sim-err" role="alert">${esc(notes[`why${key}`] || "")}</p></form>`;
+    }
+    if (kept.length) return `<div class="sd-why"><p class="sd-sub">Your reasons</p><ul class="sd-why-kept">${kept.map((x) => `<li>${esc(x.words)}</li>`).join("")}</ul><div class="review-btns"><button type="button" class="btn ghost sm" data-why-edit="${key}">Edit</button></div></div>`;
+    if (!p.result) return ""; // an open trade is explained once it has its result, so its reasons are never read by it
+    return `<div class="sd-why">${said ? `<p class="k">Keep the reasons you gave, so the system learns them.</p><div class="review-btns"><button type="button" class="btn primary" data-why-read="${key}">Keep my reasons</button><button type="button" class="btn ghost" data-why-write="${key}">Write them myself</button></div>` : `<p class="k">Tell Claude why you took it. Your reasons are kept from your own words.</p>`}<p class="sim-err" role="alert">${esc(notes[`why${key}`] || "")}</p></div>`;
   }
-  async function answer(drawing, ans, words) {
-    const my = token, r = await API().answer(course.id, round.id, { drawing, answer: ans, ...(words ? { words } : {}) }, API().newKey());
+  // from level 3: which of his setups the trade is, and whether it follows it
+  function checkHtml(p) {
+    const path = on.path && on.path(), key = String(p.at);
+    if (!path || !path.done[1] || !(p.reasons || []).length) return "";
+    const keep = path.setups.filter((s) => !s.retired), name = (id) => (path.setups.find((s) => s.id === id) || {}).name || "a setup";
+    if (busyKey.get(key) === "check") return `<div class="sd-why"><div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Checking it against your setup.</div></div></div>`;
+    const c = p.check;
+    if (c && !why[`chk${key}`]) {
+      const line = !c.setup ? "None of your setups." : c.follows ? `Follows ${name(c.setup)}.` : `Differs from ${name(c.setup)}.`;
+      return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(line)}</p>${c.note && c.setup ? `<p class="k">${esc(c.note)}</p>` : ""}`
+        + `<div class="review-btns">${c.setup ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "It does not follow it" : "It does follow it"}</button>` : ""}<button type="button" class="btn ghost sm" data-chk-again="${key}">Change</button></div></div>`;
+    }
+    return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it?</label><select id="sdChk-${key}">${keep.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}<option value="">None of them</option></select>`
+      + `<div class="review-btns"><button type="submit" class="btn">Check it</button></div><p class="sim-err" role="alert">${esc(notes[`chk${key}`] || "")}</p></form>`;
+  }
+  async function readWhy(key) {
+    const my = token, call = `w${Date.now().toString(36)}`;
+    busyKey.set(key, "read"); delete notes[`why${key}`]; paintPos();
+    const r = await API().readReasons(course.id, round.id, Number(key), call);
     if (my !== token) return;
-    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
-    take(r.data); paintRead();
+    busyKey.delete(key);
+    if (!r.ok) notes[`why${key}`] = r.problem.detail || r.problem.title;
+    else why[key] = (r.data.reasons.length ? r.data.reasons : [{ id: null, words: "" }]).map((x) => ({ id: x.id, words: x.words, was: x.words }));
+    paintPos();
   }
-  function paintAll() { paintWhen(); paintRead(); paintPos(); paintDay(); paintDone(); }
+  function whyInputs(key) { // his edits so far, read from the form
+    const f = document.querySelector(`[data-why="${CSS.escape(key)}"]`), ed = why[key];
+    if (f && ed) for (const inp of f.querySelectorAll("textarea[data-why-i]")) ed[Number(inp.dataset.whyI)].words = inp.value;
+  }
+  async function keepWhy(key) {
+    whyInputs(key);
+    const list = why[key].map((x) => ({ words: x.words.trim(), ...(x.id && x.words.trim() === x.was ? { id: x.id } : {}) })).filter((x) => x.words);
+    if (!list.length) { notes[`why${key}`] = "Write one reason at least."; return paintPos(); }
+    const my = token, r = await API().reasons(course.id, round.id, Number(key), list, API().newKey());
+    if (my !== token) return;
+    if (!r.ok) { notes[`why${key}`] = r.problem.detail || r.problem.title; return paintPos(); }
+    delete why[key]; delete notes[`why${key}`];
+    take(r.data, true); if (on.refresh) await on.refresh();
+    paintPos();
+  }
+  async function checkIt(key, setup, follows) {
+    const my = token, call = `k${Date.now().toString(36)}`;
+    busyKey.set(key, "check"); delete notes[`chk${key}`]; delete why[`chk${key}`]; paintPos();
+    const r = await API().check(course.id, round.id, { at: Number(key), setup, ...(follows == null ? {} : { follows }) }, API().newKey(), call);
+    if (my !== token) return;
+    busyKey.delete(key);
+    if (!r.ok) notes[`chk${key}`] = r.problem.detail || r.problem.title;
+    else { take(r.data, true); if (on.refresh) await on.refresh(); }
+    paintPos();
+  }
+  function paintAll() { paintWhen(); paintPos(); paintDay(); paintDone(); }
   function frame() {
-    return `<header class="review-top"><p class="sim-kicker">Level 1, ${esc(on.level || "")}</p><div class="review-id"><h3>Day ${n}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p></header>`
+    return `<header class="review-top"><p class="sim-kicker">${esc(on.kicker || "")}</p><div class="review-id"><h3>${esc(on.title || "")}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p></header>`
       + `<section class="review-sec sd-done" id="sdDone" hidden></section>`
-      + `<section class="review-sec" id="sdRead" hidden></section>`
       + `<section class="review-sec" id="sdPos"><span class="skel-bar" style="width:70%"></span></section>`
       + `<section class="review-sec review-conv-sec" id="sdDay" hidden></section>`;
   }
@@ -225,8 +274,14 @@
     const t = e.target.closest && e.target.closest("#simDetail button");
     if (!t || t.disabled) return;
     if (t.id === "sdPlace") return place();
-    if (t.dataset.readYes) return answer(t.dataset.readYes, "yes");
-    if (t.dataset.readOther) { const f = document.querySelector(`[data-read-form="${CSS.escape(t.dataset.readOther)}"]`); if (f) { f.hidden = !f.hidden; t.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) f.querySelector("input").focus(); } return; }
+    if (t.dataset.whyRead) return readWhy(t.dataset.whyRead);
+    if (t.dataset.whyWrite) { why[t.dataset.whyWrite] = [{ id: null, words: "", was: "" }]; paintPos(); return; }
+    if (t.dataset.whyEdit) { const p = (round.positions || []).find((x) => String(x.at) === t.dataset.whyEdit); why[t.dataset.whyEdit] = (p.reasons || []).map((x) => ({ id: x.id, words: x.words, was: x.words })); paintPos(); return; }
+    if (t.dataset.whyAdd) { whyInputs(t.dataset.whyAdd); why[t.dataset.whyAdd].push({ id: null, words: "", was: "" }); paintPos(); const l = document.querySelectorAll(`[data-why="${CSS.escape(t.dataset.whyAdd)}"] textarea`); if (l.length) l[l.length - 1].focus(); return; }
+    if (t.dataset.whyDel) { const [k, i] = t.dataset.whyDel.split(":"); whyInputs(k); why[k].splice(Number(i), 1); if (!why[k].length) why[k].push({ id: null, words: "", was: "" }); paintPos(); return; }
+    if (t.dataset.whyCancel) { delete why[t.dataset.whyCancel]; paintPos(); return; }
+    if (t.dataset.chkFlip) { const p = (round.positions || []).find((x) => String(x.at) === t.dataset.chkFlip); return checkIt(t.dataset.chkFlip, p.check.setup, !p.check.follows); }
+    if (t.dataset.chkAgain) { why[`chk${t.dataset.chkAgain}`] = true; paintPos(); return; }
     if (t.id === "sdNext" && on.next) return on.next();
     if (t.id === "sdNow") return ChartView.dayGo(round.moment);
     if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }
@@ -237,11 +292,13 @@
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
+    const w = e.target.closest && e.target.closest("#simDetail .sd-why-form");
+    if (w && e.target.dataset.whyI != null && why[w.dataset.why]) why[w.dataset.why][Number(e.target.dataset.whyI)].words = e.target.value;
   });
-  document.addEventListener("submit", (e) => { // his words for a drawing the system read wrong
-    const f = e.target; if (!shown || !round || !f.dataset || !f.dataset.readForm) return;
-    e.preventDefault();
-    const w = f.querySelector("input").value.trim(); if (w) answer(f.dataset.readForm, "other", w);
+  document.addEventListener("submit", (e) => { // his reasons kept, a trade checked against a setup
+    const f = e.target; if (!shown || !round || !f.dataset) return;
+    if (f.dataset.why) { e.preventDefault(); return keepWhy(f.dataset.why); }
+    if (f.dataset.chk) { e.preventDefault(); const v = f.querySelector("select").value; return checkIt(f.dataset.chk, v || null); }
   });
   document.addEventListener("submit", (e) => {
     const f = e.target; if (!shown || !round || !f.classList || !f.classList.contains("sd-talk")) return;
@@ -251,13 +308,13 @@
   });
 
   root.SimulatorDay = {
-    // c: the course, rid: the day, number: its place in the course, hooks: { changed(day) }
-    async show(c, rid, number, hooks) {
+    // c: the simulation, rid: the day, hooks: { title, kicker, home, homeName, path(), refresh(), changed(day), next() }
+    async show(c, rid, hooks) {
       if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; course = c; n = number; on = hooks || {}; round = null;
-      talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];
+      shown = true; course = c; on = hooks || {}; round = null;
+      talks.clear(); busyKey.clear(); for (const o of [notes, drafts, why]) for (const k of Object.keys(o)) delete o[k];
       const el = $("simDetail"); if (el) el.innerHTML = frame();
       const r = await API().round(c.id, rid);
       if (my !== token) return;

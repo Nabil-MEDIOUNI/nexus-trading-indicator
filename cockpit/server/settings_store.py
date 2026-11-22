@@ -177,7 +177,7 @@ def export_data():
         )
     return {
         "exportedAt": int(time.time() * 1000),
-        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every Simulator course with its days, drawings, positions and words. The market data is public and not in it.",
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every simulation with its days, drawings, positions, reasons, setups and words. The market data is public and not in it.",
         "review": reviews,
         "simulator": {"courses": _courses_export()},
     }

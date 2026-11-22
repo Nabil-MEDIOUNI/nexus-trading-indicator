@@ -42,12 +42,12 @@
     var pages = { "/simulator": "simulator", "/": "simulator", "/chart": "chart", "/settings": "settings", "/help": "help" };
     if (sys) { pages["/live"] = "live"; pages["/forward"] = pages["/backtest"] = pages["/reviews"] = "reviews"; pages["/statistics"] = pages["/stats"] = "statistics"; pages["/improve"] = "improve"; pages["/accounts"] = "accounts"; pages["/review"] = pages["/backtest/found"] = pages["/backtest/setups"] = "reviews"; } /* with the old names main.js still opens (PATH_VIEW, PAGE_ALIAS) */
     var tradePage = !!sys && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
-    if (path.indexOf("/simulator/") === 0) pages[path] = "simulator"; /* a day of the Simulator, its start */
+    if (path.indexOf("/simulator/") === 0) pages[path] = "simulator"; /* a simulation, its levels and days, a new one */
     d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && /^(chart|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : path.indexOf("/help/") === 0 ? "help" : path.indexOf("/chart/") === 0 ? "chart" : "simulator");
     var areas = { simulator: "simulator", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings", help: "help" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
     d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "simulator";
-    if (d.dataset.tab === "reviews" || path.indexOf("/simulator/days/") === 0) d.classList.add("review-on"); // its full-width layout from the first frame (a Simulator day has the Reviews frame)
+    if (d.dataset.tab === "reviews" || /^\/simulator\/c_[a-z0-9]+\/days\//.test(path)) d.classList.add("review-on"); // its full-width layout from the first frame (a Simulator day has the Reviews frame)
     /* 2026-11-18, the trader: the rail has two states, its icons only (the default) or open with the names, and only his click
        on the fold button changes it (remembered as "full" or "mini"). No page and no width folds or opens it. A phone shows its
        own bar at the bottom, the class only counts from 768px wide (the CSS). */
@@ -425,12 +425,19 @@
       <!-- docs/simulator.md: how the Simulator works, in the words of docs/simulator.md -->
       <div data-help-pane="simulator" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Simulator</h2>
-      <p class="help-lead">You teach the system how you trade, on real past days played without the coin or the date. You draw what you see, take positions by drawing them, and Claude asks you why. What it learns stays.</p></header>
+      <p class="help-lead">The system learns how you find your trades. You trade real past days with the coin and the date hidden, Claude asks why you took each trade, and your reasons become setups that are checked and measured. It never teaches you a tool: you know your tools, it learns how you use them.</p></header>
       <section class="rp-card help-card" aria-labelledby="helpSimStartH"><div class="rp-card-h"><h3 id="helpSimStartH">Starting</h3></div>
-        <p>The first time, the Simulator asks four short things: how you trade, the sessions you trade, how a day works, and a name for your playbook. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
-        <p>To start over, open the Simulator part of Settings. Your playbook of before is kept as it was.</p></section>
+        <p>A simulation learns one way you trade. It starts with four short things: how you trade, the sessions you trade, how a day works, and its name. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
+        <p>You can run several simulations, one for each way you trade. New simulation on the Simulator's page starts one. Settings lists them and archives one you no longer use.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimPathH"><div class="rp-card-h"><h3 id="helpSimPathH">The levels</h3></div>
-        <p>Your playbook has five levels: how you read, when you act, your setups, unseen days, and the account. A level opens when the system knows everything of the one before: every tool you use in every situation it meets, and its guesses of what you would do matching what you do. No number of days opens a level. Every day you played keeps its positions and its result in R, and you can open it again.</p></section>
+        <p>Each simulation follows the same four levels. No number of days opens a level, only what you showed.</p>
+        <ul class="help-steps">
+          <li><b>1. Trade and explain.</b> After each trade, Claude asks what you saw, why there and what would have made you pass. You keep your reasons in your own words. It ends when your reasons stop growing: 15 trades at least, and the last 8 in a row with no new reason.</li>
+          <li><b>2. Write your setups.</b> Claude groups your trades by your reasons, and you write each setup in your words: the market around it, where you look, the entry, the stop, the target, and when you pass. It ends when every trade you explained is in a setup.</li>
+          <li><b>3. Trade by your setups.</b> On new days you say which setup each trade is, and Claude checks it against what you wrote. Your word stands over its check. It ends when 18 of your last 20 checked trades follow their setup.</li>
+          <li><b>4. Measure.</b> Each setup you keep is measured in R, and the trades are played as the Kraken account. It ends when every setup has 30 trades or more with a result above 0 R, and an account passed.</li>
+        </ul>
+        <p>Then the simulation can graduate: it becomes a system, and its Backtest, Forward and Live pages carry on from there.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimDayH"><div class="rp-card-h"><h3 id="helpSimDayH">A day</h3></div>
         <p>A day is a real past day of one of your markets, from 07:00 to 23:59 Berlin time. The chart shows the weekday and the time only. It opens like a trade on the Reviews page: the day's panel beside the chart.</p>
         <ul class="help-steps">
@@ -438,12 +445,13 @@
           <li><b>Your drawings.</b> The Chart page's drawing tools. Your drawings stay with the day.</li>
           <li><b>A position.</b> A long or a short drawn on the chart. Place it in one click, at the price of the day's latest candle. It is locked once placed and plays out on the real candles, with its result in R when the day reaches its stop or its target.</li>
           <li><b>The talks.</b> Claude opens a talk on each position you place, and the day has its own talk once you draw. Claude reads your drawings and the candles up to the day's latest one, never a later candle.</li>
+          <li><b>Your reasons.</b> Once a trade has its result, Keep my reasons asks Claude to read the reasons from what you said. You edit them and keep them. Nothing is kept without your word.</li>
           <li><b>The day's end.</b> At 23:59 the panel shows what you did and the day's result in R, and Next day opens the next one.</li>
         </ul></section>
       </div>
       <div data-help-pane="cycle" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The cycle</h2>
-      <p class="help-lead">You teach the system in the Simulator. Once your playbook passes its last level, the system finds the trades on live days and you review them. Everything is in R.</p></header>
+      <p class="help-lead">You teach the system in the Simulator. Once a simulation passes its last level, the system finds the trades on live days and you review them. Everything is in R.</p></header>
       <!--, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
            ring of five steps, two facts in the middle. 2026-11-08, the trader: "have better layout and diagram": the picture is
            drawn at the size it shows (its words read at 13 to 16px), each step under it carries the number of its box -->
@@ -472,7 +480,7 @@
         </svg>
         </div>
         <ol class="hc-steps">
-          <li><b>Simulator.</b> You replay past days blind, draw your positions and talk each one through with Claude.</li>
+          <li><b>Simulator.</b> You trade past days blind, explain each trade and write your setups, until they are measured and the simulation graduates.</li>
           <li><b>Backtest.</b> A system's setups run on the days you never saw, every year. The Backtest page holds those trades.</li>
           <li><b>Live.</b> The detector watches every setup on every coin, every five minutes: near the level, setting up, then in trade. It starts paused, and you start it. Every trade it enters counts.</li>
           <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
@@ -482,7 +490,7 @@
       <div class="help-cols">
       <section><h3 class="help-h">On the rail</h3>
       <ul class="help-pages">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your playbook: the days you teach and what the system learned</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your simulations: the days you trade and what each one learned</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-settings"/></svg></span><b>Settings</b><span>Your data and the account</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-help"/></svg></span><b>Help</b><span>This page</span></li>
@@ -527,7 +535,7 @@
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">What to do</h2>
         <!-- who does what as one drawn picture, then each step in one sentence (the screenshots were removed on 2026-11-06,
              the trader wants no pictures in the repo) -->
-        <p class="help-lead">In the Simulator you teach, at your own pace. Once your playbook passes its last level, the system runs by itself and you decide on each setup.</p></header>
+        <p class="help-lead">In the Simulator you teach, at your own pace. Once a simulation passes its last level, the system runs by itself and you decide on each setup.</p></header>
         <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
           <svg class="hc hf" viewBox="0 0 560 270" role="img" aria-hidden="true" focusable="false">
             <defs><marker id="hfArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
@@ -542,7 +550,7 @@
           </svg>
         </figure>
         <ol class="help-path">
-          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue your playbook in the Simulator. The day waits for you at each of your sessions.</p></li>
+          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue a simulation. The day waits for you at each of your sessions.</p></li>
           <li><div class="hs-t"><span class="hs-n">2</span><h3>Talk it through</h3><span class="pill sm">After a position</span></div><p>Claude opens a talk on each position you place. The day's end shows what you did, in R.</p></li>
           <li><div class="hs-t"><span class="hs-n">3</span><h3>Look at Live</h3><span class="pill sm">With a system</span></div><p>A system that passed its last level alerts on live days. The green dot at the top says the detector works.</p></li>
           <li><div class="hs-t"><span class="hs-n">4</span><h3>A trade closed</h3><span class="pill sm">By itself</span></div><p>It moves to Forward at its stop or its target. Today's log says why a setup ended without one.</p></li>

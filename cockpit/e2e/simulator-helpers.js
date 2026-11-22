@@ -1,5 +1,5 @@
 // What the Simulator's browser tests share (simulator.spec.js, simulator-day.spec.js): a request made by hand, one readable
-// day with its real candles, a course made in one request with its first day, and the wait for a day's chart.
+// day with its real candles, a simulation made in one request with its first day, and the wait for a day's chart.
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { expect, ASOF, seedReadable } = require("./fixtures");
@@ -17,7 +17,7 @@ function oneDay(app) {
   execFileSync("python", [path.join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
 }
 
-// his path made in one request, its first day dealt: { cid, rid, round }
+// a simulation made in one request, its first day dealt: { cid, rid, round }
 async function newCourse(page, name = "Teaching") {
   const c = await api(page, "POST", "/api/v1/courses", { name, style: "day" }, { "Idempotency-Key": `${name}-new` });
   expect(c.status, JSON.stringify(c.body)).toBe(201);
@@ -28,7 +28,7 @@ async function newCourse(page, name = "Teaching") {
 
 // a day open in the page: its panel painted and the shared chart's replay standing at the day's moment
 async function openDay(page, cid, rid) {
-  await page.goto(`/simulator/days/${rid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/days/${rid}?asof=${ASOF}`);
   await expect(page.locator("#sdWhen")).not.toHaveText(/^\s*$/);
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.day && ChartView.chart.replay.state().on && ChartView.chart.state.bars.length > 0, null, { timeout: 30000 });
 }

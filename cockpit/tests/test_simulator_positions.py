@@ -1,4 +1,4 @@
-"""A position on a day of a course (docs/simulator-teach-plan.md). It is placed at the price of the moment, from the
+"""A position on a day of a course (docs/simulator.md). It is placed at the price of the moment, from the
 server's own minutes, its stop and target given on the chart's scale and kept in market prices. It is locked once placed,
 one at a time, and played by position_result.play_strict, its result written only once the day has passed its exit. Run
 with: npm run test:server

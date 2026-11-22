@@ -1,4 +1,4 @@
-"""Blind times (docs/simulator-levels-proposal.md, Blind times, server/simulator_rounds.py shift_of).
+"""Blind times (docs/simulator.md, Blind times, server/simulator_rounds.py shift_of).
 
 Every time of a round leaves the server moved by the round's shift and comes in with it taken off, so no answer and no
 prompt holds a true time of a blind day. The shift is a whole number of weeks back into the shown years (1996 to 2005), and
@@ -16,8 +16,8 @@ import unittest
 from zoneinfo import ZoneInfo
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
-import test_simulator_knowledge as TK
-import test_simulator_talk as TT
+import test_simulator_path as TPA
+import test_simulator_positions as TP
 
 import reviews_clock
 import simulator_courses as C
@@ -124,14 +124,15 @@ def epochs(text):
     return [int(x) for x in EPOCH.findall(text)]
 
 
-class TheFlow(TT.TalkBase, TK.KnowledgeBase):
-    """A whole day in shown times: dealt, moved, drawn, placed, answered, talked about. No answer holds a true time, and
+class TheFlow(TPA.PathBase):
+    """A whole day in shown times: dealt, moved, drawn, placed, talked about, its reasons kept. No answer holds a true time, and
     the events keep the true ones."""
 
     SHIFTED = True
 
     def setUp(self):
-        super().setUp()  # the talk's Claude, then the map's facts (self.calls holds every moment read)
+        super().setUp()  # the talk's Claude
+        self.answer_with("REASON: new: the low swept")
         self.seen = []  # every answer's text
 
     def req(self, *a, **k):
@@ -156,7 +157,7 @@ class TheFlow(TT.TalkBase, TK.KnowledgeBase):
         self.assertEqual(r["end"], kept["end"] + s)
         start = r["moment"]  # shown
         rise = lambda t: 1.0 + (t - (start - s)) / H * 0.01  # noqa: E731 - in true times, as the store answers
-        self.B.minutes = TK.TP.path(rise)
+        self.B.minutes = TP.path(rise)
         # moved on in shown time
         r = self.to(c, r, start + 30 * M, "m1")
         self.assertEqual(r["moment"], start + 30 * M)
@@ -164,19 +165,13 @@ class TheFlow(TT.TalkBase, TK.KnowledgeBase):
             C.course(c["id"])["rounds"][r["id"]]["moment"], kept["moment"] + 30 * M
         )
         # drawn in shown time
-        ray = TK.ray("d1", 100.2, start + 30 * M)
+        ray = TPA.ray("d1", 100.2, start + 30 * M)
         body = self.draw(c, r, [ray], "dr1")
         self.assertEqual(body["drawings"][0]["at"], start + 30 * M)
         self.assertEqual(body["drawings"][0]["points"][0]["t"], start + 30 * M)
         stored = C.course(c["id"])["rounds"][r["id"]]["drawings"][0]
         self.assertEqual(
             (stored["at"], stored["points"][0]["t"]), (kept["moment"] + 30 * M,) * 2
-        )
-        # answered: the reading reads the true moment
-        st, _, body = self.answer(c, r, "a1", drawing="d1", answer="yes")
-        self.assertEqual(st, 201, body)
-        self.assertTrue(
-            self.calls and all(lo <= at <= hi for _, at in self.calls), self.calls
         )
         # placed in shown time, kept in true time
         st, _, body = self.place(c, r, "p1", at=start + 30 * M)
@@ -203,32 +198,43 @@ class TheFlow(TT.TalkBase, TK.KnowledgeBase):
             "POST", self.url(c, r), {"words": "The day so far."}, key="t2"
         )
         self.assertEqual(st, 201, body)
-        # the candles, the list, the knowledge and the reviews
+        # his reasons read and kept by the position's shown moment
+        st, _, body = self.req(
+            "POST", self.base(c, r) + "/reasons/read", {"at": start + 30 * M}
+        )
+        self.assertEqual(st, 200, body)
+        st, _, body = self.req(
+            "POST",
+            self.base(c, r) + "/reasons",
+            {"at": start + 30 * M, "reasons": body["reasons"]},
+            key="w1",
+        )
+        self.assertEqual(st, 201, body)
+        # the candles, the list and the path
         self.req(
             "GET",
             f"/api/v1/courses/{c['id']}/rounds/{r['id']}/candles?tf=15m&from={start - DAY}&to={start + DAY}",
         )
         self.req("GET", f"/api/v1/courses/{c['id']}/rounds")
-        self.req("GET", f"/api/v1/courses/{c['id']}/knowledge")
-        self.req("GET", f"/api/v1/courses/{c['id']}/reviews")
+        self.req("GET", f"/api/v1/courses/{c['id']}/path")
         self.req("GET", f"/api/v1/courses/{c['id']}")
         everything = "\n".join(self.seen)
         self.assertTrue(epochs(everything))  # the scan finds the shown times
         self.assert_blind(everything, lo, hi)
         # Claude never sees a true time nor a date
         prompts = self.prompts()
-        self.assertEqual(len(prompts), 2)
+        self.assertEqual(len(prompts), 3)
         for p in prompts:
             self.assert_blind(p, lo, hi)
             self.assertEqual(epochs(p), [], "an epoch time in a prompt")
             self.assertIsNone(re.search(r"\b(19|20)\d\d\b", p), "a year in a prompt")
         rr = C.course(c["id"])["rounds"][r["id"]]
-        ask = __import__("simulator_talk").review_prompt(C.course(c["id"]))
+        ask = __import__("simulator_talk").setups_prompt(C.course(c["id"]))
         self.assertEqual(epochs(ask), [])
         self.assertNotIn(rr["date"], ask)
 
 
-class TheCandles(TK.KnowledgeBase):
+class TheCandles(TPA.PathBase):
     """The candles route takes shown times and gives shown times, and never a candle after the moment."""
 
     SHIFTED = True

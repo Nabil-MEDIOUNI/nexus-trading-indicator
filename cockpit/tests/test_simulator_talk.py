@@ -1,4 +1,4 @@
-"""The talks of a day (docs/simulator-teach-plan.md): one per position, opened from its placement, and the day's own. His
+"""The talks of a day (docs/simulator.md): one per position, opened from its placement, and the day's own. His
 words and Claude's replies are kept, never changed. Claude is given what he has seen only, the day up to its moment, in R,
 never money. When Claude cannot run, his words stay and the answer says why."""
 
@@ -104,7 +104,7 @@ class Talk(TalkBase):
         self.assertEqual(lesson["said"][0]["words"], "Why did the target work here?")
         self.assertIn("where the story is wrong", lesson["said"][1]["words"])
         p = self.prompts()[0]
-        self.assertIn("teaching freely", p)
+        self.assertIn("how this trader finds his trades", p)
         self.assertIn("The result: it reached its target", p)
         self.assertIn(" R", p)
         for word in ("USD", "$", "fee", "money"):

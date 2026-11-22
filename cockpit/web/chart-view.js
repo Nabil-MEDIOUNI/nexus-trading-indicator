@@ -203,7 +203,7 @@ const ChartView = (function () {
   // The chart changes hands between the Chart tab and a review: each side's chart is left as a picture and a view, and found
   // again as it was (nexus-chart.js cover). A review is found at the timeframe, the moment and the zoom the trader left it at.
   let chartLeft = null, reviewLeft = null; // { key, view, pic } and { id, tf, moment, view, pic }
-  // ---- a Simulator day (docs/simulator-teach-plan.md): d = { market, moment, tf, drawings }, on = { forward(to) -> the day's
+  // ---- a Simulator day (docs/simulator.md): d = { market, moment, tf, drawings }, on = { forward(to) -> the day's
   // new moment or null, drawn(list), moments() -> the sessions, over() -> the day has ended, replay(state) }
   const EXIT_HTML = $("rpExit").innerHTML, EXIT_LABEL = $("rpExit").getAttribute("aria-label");
   function openDay(d, on) {

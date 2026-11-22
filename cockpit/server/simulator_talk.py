@@ -1,20 +1,45 @@
-"""What Claude is given for the talk of a position or of the day (docs/simulator-teach-plan.md).
+"""What Claude is given in the Simulator (docs/simulator.md, The path): the talk of a position or of the day, the reading of
+his reasons, the draft of his setups and the check of a trade against a setup.
 
 Only what the trader has seen: the day up to the moment it stands at (its 15 minute candles, and the 1H candles from the
 day before on, so a level of the days before is in view), his positions, and the talk so far. Prices on the
-chart's scale when the course hides them. Never money, never a fee: R only. Claude discusses the reasoning, never numbers to
-mine, and never puts a reason in his mouth."""
+chart's scale when the course hides them. Never money, never a fee: R only. Claude asks about his decisions, never teaches a tool
+(simulator_tools.md says what each tool is), and never puts a reason in his mouth."""
 
 import reviews_clock
 import simulator_blind as B
 import simulator_rounds as S
 
-TEACH = """You are the trader's coach in his Simulator. He is teaching freely on a past day, played blind, and you see the
-day only up to the moment below: never a later candle. A position of his may still be open, with no result yet. Talk his
-reasoning through: why this entry, what makes the stop the point where his story is wrong, what draws the target. When you
-think he read something wrong, say so plainly with the candles below as your evidence, and say which candle. Never suggest
-a reason he did not give: start from his own words and his drawings. Everything is in R, and only in R. Write plain English
-in short sentences, with no dash and no semicolon. Answer in under 150 words, and end with one question for him."""
+TEACH = """You are learning how this trader finds his trades. He trades a past day, played blind, and you see the day only
+up to the moment below: never a later candle. A position of his may still be open, with no result yet. He knows his tools:
+never explain what a tool is, the reference below is for you only. Ask about his decision, one question at a time, as an
+expert interviewer would (the Critical Decision Method): what he noticed first, which tools and timeframes he looked at
+and in what order, why this window of the day, what he expected to happen, what makes the stop the point where he is
+wrong, what draws the target, and what would have made him pass. Start from his own words and his drawings. Never suggest
+a reason he did not give, and never judge the trade by its result. When his words and the candles below disagree, say so
+plainly and name the candle. Everything is in R, and only in R. Write plain English in short sentences, with no dash and
+no semicolon. Answer in under 120 words, and end with one question for him."""
+
+_TOOLS = None
+
+
+def tools():
+    """The chart tools as professionals define them and as the Cockpit computes them (simulator_tools.md), read once."""
+    global _TOOLS
+    if _TOOLS is None:
+        import os
+
+        try:
+            with open(
+                os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "simulator_tools.md"
+                ),
+                encoding="utf-8",
+            ) as f:
+                _TOOLS = f.read().strip()
+        except OSError:
+            _TOOLS = ""
+    return _TOOLS
 
 
 def _clock(ms):
@@ -109,95 +134,171 @@ def prompt(c, r, pos, start=False):
     return _tail(lines, c, r, pos.get("lesson") or {}, start)
 
 
-def knows(c, r):
-    """What the system knows, for Claude to ask about: the readings he confirmed on the day and the open gaps of the map.
-    Only what is kept already: the talk never waits on a facts read."""
-    import simulator_knowledge as K
+def knows(c):
+    """What it has learned of him so far: his reasons with how many trades gave each, and his setups in his words."""
+    import simulator_path as P
 
-    out = [
-        "WHAT IT KNOWS",
-        'His marks are his drawings. Each line after "The system read" is the system\'s reading of the chart where he drew'
-        " it: the tool, the session and the 4H direction there are the system's words, never his. Only the words after"
-        ' "He named it" are his own. Never say he marked or read the 4H unless his own words say so.',
+    p = P.path(c)
+    out = ["WHAT YOU LEARNED OF HIM SO FAR (his words)"]
+    out += [f"- {x['words']} ({x['trades']} trades)" for x in p["reasons"][:30]] or [
+        "Nothing yet."
     ]
-    answers = sorted(K.live_answers(r).values(), key=lambda a: a["n"])
-    for a in answers:
-        if a["answer"] == "yes":
-            out.append(f"The system read: {a.get('said')} He confirmed that reading.")
-        else:
+    keep = [x for x in p["setups"] if not x["retired"]]
+    if keep:
+        out.append("HIS SETUPS")
+        for x in keep:
             out.append(
-                f"The system read: {a.get('said')} He said it is something else. He named it: {a.get('words')}."
+                f"{x['name']}: "
+                + " ".join(f"{k}: {v}." for k, v in x["parts"].items() if v)
             )
-    if not answers:
-        out.append("He confirmed no reading of his drawings today.")
-    try:
-        gaps = [g for x in K.knowledge(c, reads=0)["items"] for g in x["gaps"]]
-    except Exception:  # noqa: BLE001 - a talk without the map is still a talk
-        gaps = []
-    out += corrections(c)
-    if gaps:
-        out.append("Open gaps, situations his days showed where he marked nothing:")
-        out += gaps[:8]
-        out.append(
-            "When the day shows one of these, ask him what he sees there. Never tell him what to mark."
-        )
     return out
 
 
-def corrections(c):
-    """His corrections of the reviews, newest first per item: they stand over any reading of Claude's."""
-    import simulator_knowledge as K
-
-    words = K.his_words(c)
-    if not words:
-        return []
-    names, _ = K.names_and_order(c, K.observations(c))
-    out = [
-        "HIS CORRECTIONS OF WHAT YOU UNDERSTOOD, NEWEST FIRST (they stand over your reading)"
+def _trade_lines(c, r, pos):
+    talk = [
+        f"{'He' if x['by'] == 'him' else 'You'}: {x['words']}"
+        for x in (pos.get("lesson") or {}).get("said") or []
     ]
-    for item, said in words.items():
-        for x in said:
-            out.append(f"{K.name_of(item, names=names)}: {x['words']}")
-    return out
+    return [
+        f"A {pos['side']} at {_clock(pos['at'])}, {abs(pos['target'] - pos['entry']) / abs(pos['entry'] - pos['stop']):.1f} R to its target.",
+        "THE TALK ABOUT IT",
+        *(talk or ["Nothing said."]),
+    ]
 
 
-REVIEW = """You are the trader's coach in his Simulator. He marks past days, played blind, and confirms how each of his
-drawings was read. Below is everything he confirmed, item by item, summed up: how many, by session and 4H, by timeframe,
-and his own words. The items are counted as the knowledge map counts them: each block below is one item of the map with
-its own count. Never say two items are counted together or merged, even when he asked for it: say the map still keeps them
-apart. The session and the 4H direction are the system's reading of the chart, never his words. Write a recap
-of what you understood, for him to correct. For each item below, write one block of three lines, in this form:
-ITEM: the item's key, as written below
-SAYS: one or two plain sentences of what you understood: where he marks it, in which sessions and with which 4H direction,
-and his own words for it
-ASKS: one question about the point you are least sure of
-Write a block for each item below and for no other. Say only what the lines show, never a reason he did not give. When he
-corrected you before, his correction stands over your reading. Everything is in R, and only in R. Write plain English in
-short sentences, with no dash and no semicolon."""
+REASONS = """Below is a trade of this trader and the talk about it. Write the reasons he gave for taking it, in his own words,
+shortened to one plain line each. Only reasons he said himself: never add one. When a reason says the same as one of his
+earlier reasons listed below, write it with that reason's id so it counts as the same. One line per reason, in this form:
+REASON: <id of an earlier reason, or new>: <his words>
+Write 1 to 8 lines and nothing else."""
 
 
-def review_prompt(c):
-    """The whole prompt of a review: only what he confirmed and his words, never a candle."""
-    import simulator_review as RV
+def reasons_prompt(c, r, pos):
+    import simulator_path as P
 
-    lines = [REVIEW, "", "WHAT HE CONFIRMED"]
-    for item, name, said in RV.summary(c):
-        lines.append("")
-        lines.append(f"ITEM {item} ({name})")
-        lines += said
-    fixes = corrections(c)
-    if fixes:
-        lines.append("")
-        lines += fixes
-    lines.append("")
-    lines.append("Write the blocks now.")
+    known = P.path(c)["reasons"]
+    lines = [REASONS, "", "HIS EARLIER REASONS"]
+    lines += [f"{x['id']}: {x['words']}" for x in known] or ["None yet."]
+    lines += ["", "THE TRADE", *_trade_lines(c, r, pos), "", "Write the lines now."]
     return "\n".join(lines)
+
+
+def parse_reasons(reply, c):
+    """[{id or None, words}] from Claude's lines: an id that is not one of his reasons is read as new."""
+    import re
+
+    known = c.get("reasons") or {}
+    out = []
+    for line in str(reply).splitlines():
+        m = re.match(
+            r"^\W*reason\W*:?\s*(w[0-9a-f]{8}|new)\s*:\s*(.+)$", line.strip(), re.I
+        )
+        if not m:
+            continue
+        rid, words = m.group(1).lower(), m.group(2).strip().strip("*").strip()
+        if words:
+            out.append({"id": rid if rid in known else None, "words": words[:300]})
+    return out[:8]
+
+
+SETUPS = """Below are this trader's trades, each with the reasons he confirmed in his own words. Group the trades that share
+their reasons into setups, as he would. Never invent a reason or a rule: every part is said with his words. A trade that
+fits no group stays out. For each setup write a block in this form, with a part left empty when his words say nothing:
+SETUP: a short name from his words
+CONTEXT: the market around it
+WHERE: where and when he looks
+ENTRY: what makes him enter
+STOP: where the stop goes and why
+TARGET: what draws the target
+PASS: what makes him pass
+TRADES: the trade keys, separated by spaces
+Write plain English with no dash and no semicolon."""
+
+
+def setups_prompt(c):
+    import simulator_path as P
+
+    words = {k: v["words"] for k, v in (c.get("reasons") or {}).items()}
+    lines = [SETUPS, "", "HIS TRADES"]
+    for t in P.trades(c):
+        if t["reasons"]:
+            res = f"{t['R']:+.1f} R" if t["R"] is not None else "no result"
+            lines.append(
+                f"{t['key']}: a {t['side']}, {res}. "
+                + " ".join(f"{words.get(w, '')}." for w in t["reasons"])
+            )
+    lines += ["", "Write the blocks now."]
+    return "\n".join(lines)
+
+
+def parse_setups(reply, c):
+    """[{name, parts, trades}] from Claude's blocks: only trades of this course, parts cut to their size."""
+    import re
+
+    import simulator_path as P
+
+    keys, out, cur = P.trade_keys(c), [], None
+    names = {"context", "where", "entry", "stop", "target", "pass", "trades"}
+    for line in str(reply).splitlines():
+        m = re.match(r"^\W*([a-z]+)\W*:\s*(.*)$", line.strip(), re.I)
+        if not m:
+            continue
+        k, v = m.group(1).lower(), m.group(2).strip().strip("*").strip()
+        if k == "setup":
+            cur = {
+                "name": v[: P.NAME_MAX],
+                "parts": {p: "" for p in P.PARTS},
+                "trades": [],
+            }
+            out.append(cur)
+        elif cur is not None and k in names:
+            if k == "trades":
+                cur["trades"] = [x for x in re.split(r"[\s,]+", v) if x in keys]
+            else:
+                cur["parts"][k] = v[: P.PART_MAX]
+    return [x for x in out if x["name"]][:8]
+
+
+CHECK = """Below is one of this trader's setups, in his words, and a trade he says is this setup, with his reasons and the
+talk. Say whether the trade follows the setup as he wrote it: its context, where he looked, the entry, the stop and the
+target. Judge only by his words and the chart's facts below, never by the trade's result. Answer in two lines:
+FOLLOWS: yes or no
+NOTE: one plain sentence naming the part that differs, or what matched. No dash and no semicolon."""
+
+
+def check_prompt(c, r, pos, setup):
+    words = {k: v["words"] for k, v in (c.get("reasons") or {}).items()}
+    lines = [CHECK, "", f"THE SETUP: {setup['name']}"]
+    lines += [f"{k}: {v}" for k, v in setup["parts"].items() if v]
+    lines += ["", "THE TRADE", *_trade_lines(c, r, pos), "HIS REASONS"]
+    lines += [f"- {words.get(w, '')}" for w in pos.get("reasons") or []]
+    lines += [
+        "",
+        "THE DAY'S 15 MINUTE CANDLES, 07:00 TO THE TRADE",
+        _candles(c, r, pos["at"]),
+        "",
+        "Answer now.",
+    ]
+    return "\n".join(lines)
+
+
+def parse_check(reply):
+    import re
+
+    text = str(reply)
+    m = re.search(r"follows\W*:?\s*(yes|no)", text, re.I)
+    n = re.search(r"note\W*:?\s*(.+)", text, re.I)
+    return {
+        "follows": bool(m and m.group(1).lower() == "yes"),
+        "note": (n.group(1).strip() if n else "")[:500],
+    }
 
 
 def _tail(lines, c, r, talk, start=False):
     """What the system knows, the day's candles to the moment, the talk so far, and the ask."""
     lines.append("")
-    lines += knows(c, r)
+    lines += knows(c)
+    lines += ["", "THE TOOLS, FOR YOU ONLY (never teach them to him)", tools()]
     lines.append("")
     upto = min(r["moment"], r["end"])
     lines.append("THE 1H CANDLES FROM THE DAY BEFORE TO NOW")
