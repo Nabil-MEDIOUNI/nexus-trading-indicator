@@ -59,6 +59,27 @@ on: the Backtest (his setups written as code with Claude, then tested on every p
 reviews of each trade and Improve, which sends a changed setup back through the Simulator. He can run several
 simulations, one for each way he trades.
 
+### After graduation: the system (to build, 2026-11-23)
+
+Measured on 2026-11-23: nothing yet joins his written setups to the detector, the Backtest list is one list for every
+system, and Improve sends nothing back. The cycle after graduation, as professionals turn a discretionary trader's rules
+into a tested system (write each decision down as an explicit rule and say where judgment stays, test on days the rules
+never saw, forward test, then go live, never change a rule after looking at its unseen results):
+
+1. **His setups as code.** Claude writes each setup's six parts as a rule module for the detector
+   (`tools/detect-live.js` format: `scan({ coin, candles, now, since, setup })`), built only on the engine's facts known
+   at a candle's close (`engine/map-events.js` `mapAt`, `engine/fvg.js`, `engine/market.js` series, the sessions). Each
+   condition is said back in his words for his word. The module is checked first against his own trades of the
+   simulation: how many of them it finds and how many more it takes. It is his data: `cockpit/data/systems/<id>/`,
+   never in git.
+2. **The Backtest.** The module runs on every readable day of every market, detached, one market at a time, and its
+   trades go to the Backtest page tagged with the system's id. Two bars as written above: all readable years, and the
+   last 5 years alone. The sealed year is read once, at the end.
+3. **Forward and Live.** The detector reads each system's own setups file. It starts paused, he starts it. A live trade
+   that ends is the forward test.
+4. **Improve back into the Simulator.** A setup that fades over 30 forward trades opens again in its simulation's level 2
+   for his words. A changed setup's code is written again and backtested again before it runs live.
+
 ### The pages
 
 - `/simulator`: his simulations, each a card with where it stands. With none yet, the onboarding.
