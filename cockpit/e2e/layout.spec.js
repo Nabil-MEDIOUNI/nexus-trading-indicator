@@ -1,6 +1,6 @@
 // The layout of every page the trader sees outside a system (the trader, 2026-11-22: "make sure styles and spacings and
 // content of pages and everything stress tested and consider edge cases"). Each page at a phone's, a tablet's and a desk's
-// width, with a game whose name is one long word, and with none: nothing wider than the window, no two pieces of text or
+// width, with a path whose name is one long word, and with none: nothing wider than the window, no two pieces of text or
 // controls on top of each other, no axe violation.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/layout.spec.js
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
@@ -65,7 +65,7 @@ test("Help and Settings, every part, at three widths", async ({ page }) => {
   for (const [addr] of parts.slice(0, 5)) { await page.goto(`${addr}?asof=${ASOF}`); await expectNoViolations(page, addr); }
 });
 
-test("the Simulator's screens with no game, then a game named one long word, at three widths", async ({ page }) => {
+test("the Simulator's screens with no path, then a path named one long word, at three widths", async ({ page }) => {
   test.setTimeout(600000);
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
@@ -74,8 +74,8 @@ test("the Simulator's screens with no game, then a game named one long word, at 
     await page.waitForTimeout(150);
     await check(page, `the onboarding at ${w}px`);
   }
-  const g = (await api(page, "POST", "/api/v1/games", { name: "Londonsweepfourhourreversals", style: "day", mode: "teach" }, { "Idempotency-Key": "layout-long" })).body;
-  expect(g.id).toBeTruthy();
+  const c = (await api(page, "POST", "/api/v1/courses", { name: "Londonsweepfourhourreversals", style: "day" }, { "Idempotency-Key": "layout-long" })).body;
+  expect(c.id).toBeTruthy();
   const screens = ["/simulator", "/simulator/start", "/settings/simulator"]; // the path, starting over, its part of Settings
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });

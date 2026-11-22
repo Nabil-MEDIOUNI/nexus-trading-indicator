@@ -41,7 +41,7 @@
   };
   const timeFormat = (sec) => { const p = parts(sec * 1000); return `${p.weekday} ${p.day} ${p.month} '${p.year.slice(2)}  ${p.hour}:${p.minute}`; };
   // a Simulator round's chart (opts.blind): never a date, a year or a month, a new day by its weekday only, the crosshair the
-  // weekday and the time (docs/simulator-level1-plan.md step 2: the date stays true on the wire and is never shown)
+  // weekday and the time (docs/simulator.md: the date stays true on the wire and is never shown)
   const blindTick = (sec, type) => { const p = parts(sec * 1000); return type === 0 || type === 1 ? "" : type === 2 ? p.weekday : `${p.hour}:${p.minute}`; };
   const blindTime = (sec) => { const p = parts(sec * 1000); return `${p.weekday} ${p.hour}:${p.minute}`; };
   const decimals = (p) => { const a = Math.abs(p); return a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; };

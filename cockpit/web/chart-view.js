@@ -54,7 +54,7 @@ const ChartView = (function () {
   }
   function status(s) {
     const el = $("cvStatus");
-    if (s.text !== undefined) { el.textContent = sim ? String(s.text).replace(/round:g_[a-z0-9]+:r[0-9]+/g, "the day") : s.text; el.classList.toggle("err", !!s.error); el.title = sim ? "" : s.title || ""; } // a Simulator day: its market is never named
+    if (s.text !== undefined) { el.textContent = sim ? String(s.text).replace(/round:c_[a-z0-9]+:r[0-9]+/g, "the day") : s.text; el.classList.toggle("err", !!s.error); el.title = sim ? "" : s.title || ""; } // a Simulator day: its market is never named
     if (s.text !== undefined || s.loading === false) paintEmpty(!sim && !s.error && /^No \S+ candles for /.test(s.text || "")); // a Simulator day's empty state would name its market
     if (s.error) $("cvUpstream").hidden = true; // the chart says what did not load: the Kraken note would only repeat it
     if (s.retry) { const b = document.createElement("button"); b.type = "button"; b.className = "review-link cv-retry"; b.textContent = "Try again"; b.addEventListener("click", () => { b.remove(); s.retry(); }); el.append(" ", b); }

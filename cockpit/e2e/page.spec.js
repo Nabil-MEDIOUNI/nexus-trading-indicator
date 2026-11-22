@@ -8,7 +8,7 @@ test.describe("the desk", () => {
     await page.goto(`${SYS}/live`);
     // 2026-11-18: the rail shows its icons only by default, so its words are read from each link's name
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    // 2026-11-21, docs/simulator-plan.md step 6: the Simulator and the Chart, then a system's own pages in its group, shown on
+    // 2026-11-21, docs/simulator.md: the Simulator and the Chart, then a system's own pages in its group, shown on
     // its pages: trade now (Live, Reviews), its trades (Backtest, Forward), the account and the numbers (Accounts, Statistics, Improve)
     expect(rail).toEqual(["Simulator", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
     await expect(page.locator("#rail .rail-group")).toHaveCount(2); // 2026-11-08: the groups each under its heading
@@ -104,7 +104,7 @@ test.describe("the desk", () => {
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
-    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions, the Simulator's games first
+    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions, the Simulator's path first
     await expect(page.getByRole("link", { name: "Export", exact: true })).toHaveAttribute("href", "/api/data/export");
     const del = page.locator("#setDelete");
     await expect(del).toBeDisabled();

@@ -158,7 +158,7 @@ async function installSocket(page) {
   return ctl;
 }
 
-// docs/simulator-plan.md step 6: a system's pages (Live, Reviews, Backtest, Forward, Accounts, Statistics, Improve) answer only
+// docs/simulator.md: a system's pages (Live, Reviews, Backtest, Forward, Accounts, Statistics, Improve) answer only
 // under /systems/<id>/. Each test server holds one graduated test system, its id fixed by the key that makes it (the server's
 // _id_of), so a test writes a system page's address as `${SYS}/live`. A test of the Simulator's own home opts out
 // (test.use({ system: false })).
@@ -168,7 +168,7 @@ function idOfKey(key) {
   const abc = "abcdefghijklmnopqrstuvwxyz0123456789";
   let out = "";
   for (let i = 0; i < 10; i++) { out += abc[Number(h % 36n)]; h /= 36n; }
-  return "g_" + out;
+  return "c_" + out;
 }
 const SYSTEM_ID = idOfKey(SYSTEM_KEY), SYS = `/systems/${SYSTEM_ID}`;
 // a page's address as the tests of before wrote it, in the frame of now: a system page (and "/", which was Live) under the test
@@ -179,15 +179,14 @@ function sysUrl(u) {
   if (p === "/" && !/#tab=/.test(rest)) return `${SYS}/live${rest}`;
   return SYSTEM_PAGE.test(p) ? SYS + p + rest : u;
 }
-// the test system: made and locked through the API, then its graduation written into its log the way level 9 will (no route
-// writes it)
+// the test system: made through the API (ready to play at once), then its graduation written into its log the way the course
+// will graduate (no route writes it)
 async function seedSystem(app) {
   const post = async (p, body, h) => { const r = await fetch(app.url + p, { method: "POST", headers: { "Content-Type": "application/json", ...h }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(`${p}: ${r.status} ${JSON.stringify(j)}`); return j; };
-  const g = await post("/api/v1/games", { name: "Test system", style: "day" }, { "Idempotency-Key": SYSTEM_KEY });
-  if (g.id !== SYSTEM_ID) throw new Error(`the test system's id ${g.id} is not ${SYSTEM_ID}`);
-  const l = await post(`/api/v1/games/${g.id}/lock`, {}, { "Idempotency-Key": `${SYSTEM_KEY}-lock`, "If-Match": `"${g.version}"` });
-  const n = l.version + 1;
-  fs.appendFileSync(path.join(app.dir, "simulator", g.id, "events.jsonl"), JSON.stringify({ n, id: `e${n}_seed0000`, type: "game.graduated", v: 1, at: Date.now(), berlin: "2026-11-21T12:00:00+01:00", key: `${SYSTEM_KEY}-graduated`, data: {} }) + String.fromCharCode(10));
+  const c = await post("/api/v1/courses", { name: "Test system", style: "day" }, { "Idempotency-Key": SYSTEM_KEY });
+  if (c.id !== SYSTEM_ID) throw new Error(`the test system's id ${c.id} is not ${SYSTEM_ID}`);
+  const n = c.version + 1;
+  fs.appendFileSync(path.join(app.dir, "simulator", c.id, "events.jsonl"), JSON.stringify({ n, id: `e${n}_seed0000`, type: "course.graduated", v: 1, at: Date.now(), berlin: "2026-11-21T12:00:00+01:00", key: `${SYSTEM_KEY}-graduated`, data: {} }) + String.fromCharCode(10));
 }
 
 // The Simulator's readable days for a test server (server/readable_days.py's index, its own file, never the machine's): each

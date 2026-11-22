@@ -1,4 +1,4 @@
-"""The blind chart's candles (docs/simulator-level1-plan.md step 2, server/simulator_blind.py).
+"""The blind chart's candles (docs/simulator.md, server/simulator_blind.py).
 
 Nothing after the round's moment ever leaves the server: a candle is sent closed only when it closed at or before the moment,
 the candle the moment is inside is built from the 1 minute candles that closed before it. Prices are scaled so the day's
@@ -75,7 +75,7 @@ class Clip(unittest.TestCase):
             forming[5], 5.0
         )  # five minutes of 09:00 closed, not the hour's sixty
 
-    def test_every_timeframe_of_the_game(self):
+    def test_every_timeframe_of_the_course(self):
         ones = minutes(T0 - 3 * 86400000, 3 * 1440 + 90)
         for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):
             moment = T0 + 83 * M
@@ -108,7 +108,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-import test_simulator_rounds as TR  # noqa: E402 - the dealer's fixture: a small history, its index, a locked game
+import test_simulator_rounds as TR  # noqa: E402 - the dealer's fixture: a small history, its index, a course
 import readable_days as R  # noqa: E402
 
 H = 3600000
@@ -138,7 +138,7 @@ class TheRoundsChart(TR.RoundsBase):
         self.store["BTC"] = minutes(
             start - 120 * M, 24 * 60, base=40000.0
         )  # 05:00 to the next morning
-        g = self.locked(
+        course = self.made(
             "Chart",
             blindness={
                 "coin_hidden": True,
@@ -147,21 +147,21 @@ class TheRoundsChart(TR.RoundsBase):
                 **blind,
             },
         )
-        st, _, r = self.deal(g["id"], "c1")
+        st, _, r = self.deal(course["id"], "c1")
         self.assertEqual(st, 201)
-        return g, r, start
+        return course, r, start
 
-    def chart(self, g, r, tf, frm, to):
+    def chart(self, course, r, tf, frm, to):
         return self.req(
             "GET",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf={tf}&from={frm}&to={to}",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf={tf}&from={frm}&to={to}",
         )
 
     def test_a_round_starts_at_07_00_and_its_chart_holds_nothing_after_its_moment(self):
-        g, r, start = self.round()
+        course, r, start = self.round()
         self.assertEqual(r["moment"], start)
         st, _, c = self.chart(
-            g, r, "15m", start - 3 * H, start + 10 * H
+            course, r, "15m", start - 3 * H, start + 10 * H
         )  # asks for the whole day
         self.assertEqual(st, 200, c)
         self.assertTrue(
@@ -171,25 +171,25 @@ class TheRoundsChart(TR.RoundsBase):
         self.assertNotIn("BTC", str(c))
         st, _, m = self.req(
             "POST",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves",
             {"to": start + 37 * M},
             key="m1",
         )
         self.assertEqual((st, m["moment"]), (200, start + 37 * M))
-        st, _, c = self.chart(g, r, "15m", start - 3 * H, start + 10 * H)
+        st, _, c = self.chart(course, r, "15m", start - 3 * H, start + 10 * H)
         self.assertTrue(all(x[0] + 15 * M <= start + 37 * M for x in c["candles"]))
         self.assertEqual(c["forming"][0], start + 30 * M)
         self.assertEqual(c["forming"][5], 7.0)
 
     def test_prices_read_from_100_at_the_days_open(self):
-        g, r, start = self.round()
+        course, r, start = self.round()
         self.req(
             "POST",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves",
             {"to": start + 5 * M},
             key="m1",
         )
-        st, _, c = self.chart(g, r, "1m", start - M, start + H)
+        st, _, c = self.chart(course, r, "1m", start - M, start + H)
         self.assertEqual(c["candles"][0][0], start - M)
         self.assertEqual(
             c["candles"][0][4], 100.0
@@ -197,19 +197,19 @@ class TheRoundsChart(TR.RoundsBase):
         self.assertTrue(
             all(x[1] < 1000 for x in c["candles"] + [c["forming"] or [0, 0]])
         )  # never the coin's price
-        shown = self.locked(
+        shown = self.made(
             "Prices", blindness={"prices_as_percent": False, "coin_hidden": False}
         )
         st, _, r2 = self.deal(shown["id"], "p1")
         self.assertEqual(
             st, 409
-        )  # the only readable date is seen: one person, every game
+        )  # the only readable date is seen: one person, every course
 
     def test_the_moment_moves_forward_only_never_past_23_59_and_a_retry_moves_once(
         self,
     ):
-        g, r, start = self.round()
-        base = f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves"
+        course, r, start = self.round()
+        base = f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves"
         self.assertEqual(self.req("POST", base, {"to": start + H}, key="f1")[0], 200)
         st, h, again = self.req("POST", base, {"to": start + H}, key="f1")
         self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
@@ -225,13 +225,15 @@ class TheRoundsChart(TR.RoundsBase):
             self.req("POST", base, {"to": end}, key="f5")[2]["moment"], end
         )
         self.assertEqual(
-            self.req("GET", f"/api/v1/games/{g['id']}/rounds/{r['id']}")[2]["moment"],
+            self.req("GET", f"/api/v1/courses/{course['id']}/rounds/{r['id']}")[2][
+                "moment"
+            ],
             end,
         )  # a reload
 
-    def test_a_chart_of_a_timeframe_the_game_does_not_allow_is_refused(self):
-        g, r, start = self.round()
-        self.problem(self.chart(g, r, "2h", start - H, start), 422, "invalid")
+    def test_a_chart_of_a_timeframe_the_course_does_not_allow_is_refused(self):
+        course, r, start = self.round()
+        self.problem(self.chart(course, r, "2h", start - H, start), 422, "invalid")
 
 
 class AfterTheReview(unittest.TestCase):
@@ -330,29 +332,29 @@ class TheRoutesAfterTheReview(TR.RoundsBase):
         B.fetch, B.minutes = self.saved_io
         super().tearDown()
 
-    def game_with(self, ones):
+    def course_with(self, ones):
         self.days("BTC", ["2024-01-09"])
         self.store["BTC"] = ones
-        g = self.locked("Routes")
-        st, _, r = self.deal(g["id"], "rr")
+        course = self.made("Routes")
+        st, _, r = self.deal(course["id"], "rr")
         self.assertEqual(st, 201)
-        return g, r
+        return course, r
 
     def test_the_07_00_hour_missing_scales_from_the_close_before_it(self):
         start = R.midnight("2024-01-09") + 7 * H
-        g, r = self.game_with(
+        course, r = self.course_with(
             minutes(start - 120 * M, 110, base=40000.0)
             + minutes(start + 61 * M, 600, base=41000.0)
         )
         self.req(
             "POST",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves",
             {"to": start + 90 * M},
             key="m",
         )
         st, _, c = self.req(
             "GET",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf=1m&from={start - H}&to={start + 2 * H}",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf=1m&from={start - H}&to={start + 2 * H}",
         )
         self.assertEqual(st, 200, c)
         base = 40000.0 + 109 + 0.2  # the close of 06:49, the last minute before 07:00
@@ -360,17 +362,17 @@ class TheRoutesAfterTheReview(TR.RoundsBase):
 
     def test_no_price_before_07_00_is_a_refusal_never_raw_prices(self):
         start = R.midnight("2024-01-09") + 7 * H
-        g, r = self.game_with(minutes(start + 10 * M, 300, base=40000.0))
+        course, r = self.course_with(minutes(start + 10 * M, 300, base=40000.0))
         self.req(
             "POST",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves",
             {"to": start + H},
             key="m",
         )
         self.problem(
             self.req(
                 "GET",
-                f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf=5m&from={start}&to={start + H}",
+                f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf=5m&from={start}&to={start + H}",
             ),
             409,
             "no-open-price",
@@ -378,42 +380,44 @@ class TheRoutesAfterTheReview(TR.RoundsBase):
 
     def test_a_week_comes_from_days_and_an_odd_range_is_an_empty_answer(self):
         start = R.midnight("2024-01-09") + 7 * H
-        g, r = self.game_with(minutes(start - 10 * 1440 * M, 11 * 1440, base=40000.0))
+        course, r = self.course_with(
+            minutes(start - 10 * 1440 * M, 11 * 1440, base=40000.0)
+        )
         st, _, c = self.req(
             "GET",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf=1w&from={start - 20 * 86400000}&to={start}",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf=1w&from={start - 20 * 86400000}&to={start}",
         )
         self.assertEqual(st, 200, c)
         self.assertTrue(all(x[0] + 7 * 86400000 <= start for x in c["candles"]))
         self.assertTrue(c["forming"] and c["forming"][0] <= start)
         st, _, c = self.req(
             "GET",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf=5m&from={start + H}&to={start + 2 * H}",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf=5m&from={start + H}&to={start + 2 * H}",
         )
         self.assertEqual(
             (st, c["candles"], c["forming"]), (200, [], None)
         )  # all after the moment
         st, _, c = self.req(
             "GET",
-            f"/api/v1/games/{g['id']}/rounds/{r['id']}/candles?tf=1m&from=0&to={start}",
+            f"/api/v1/courses/{course['id']}/rounds/{r['id']}/candles?tf=1m&from=0&to={start}",
         )
         self.assertEqual(st, 200)  # from the start of time: clamped, never an error
         self.assertLessEqual(len(c["candles"]), 4000)
 
     def test_an_unknown_round_is_not_found_and_a_reused_move_key_is_refused(self):
         start = R.midnight("2024-01-09") + 7 * H
-        g, r = self.game_with(minutes(start - 60 * M, 200, base=40000.0))
+        course, r = self.course_with(minutes(start - 60 * M, 200, base=40000.0))
         self.problem(
             self.req(
                 "POST",
-                f"/api/v1/games/{g['id']}/rounds/r999/moves",
+                f"/api/v1/courses/{course['id']}/rounds/r999/moves",
                 {"to": start + M},
                 key="u",
             ),
             404,
             "round-not-found",
         )
-        base = f"/api/v1/games/{g['id']}/rounds/{r['id']}/moves"
+        base = f"/api/v1/courses/{course['id']}/rounds/{r['id']}/moves"
         self.assertEqual(
             self.req("POST", base, {"to": start + 10 * M}, key="k")[0], 200
         )

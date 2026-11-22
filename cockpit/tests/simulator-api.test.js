@@ -16,24 +16,24 @@ const headers = { get: () => null };
 
 test("a connection that drops while the answer is read is a refusal, never a throw", async () => {
   const api = load(async () => ({ ok: true, status: 200, headers, text: async () => { throw new TypeError("network error"); } }));
-  const r = await api.move("g_abcdef", "r3", 1, "k1");
+  const r = await api.move("c_abcdef", "r3", 1, "k1");
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.problem.type, "network");
-  const a = await api.archive("g_abcdef", 1, "k2");
+  const a = await api.archive("c_abcdef", 1, "k2");
   assert.strictEqual(a.ok, false);
 });
 
 test("a dropped request is tried once more with the same key, then a refusal", async () => {
   const keys = [];
   const api = load(async (u, o) => { keys.push(o.headers["Idempotency-Key"]); throw new TypeError("failed to fetch"); });
-  const r = await api.move("g_abcdef", "r3", 1, "same");
+  const r = await api.move("c_abcdef", "r3", 1, "same");
   assert.strictEqual(r.ok, false);
   assert.deepStrictEqual(keys, ["same", "same"]);
 });
 
 test("an answer that is not JSON is a refusal in words", async () => {
   const api = load(async () => ({ ok: false, status: 502, headers, text: async () => "<html>bad gateway</html>" }));
-  const r = await api.get("g_abcdef");
+  const r = await api.get("c_abcdef");
   assert.strictEqual(r.ok, false);
   assert.match(r.problem.detail, /502/);
 });

@@ -69,7 +69,7 @@ import market_candles
 import settings_store
 import chart_drawings
 import price_alerts
-import simulator_games
+import simulator_courses
 import static_files
 import claude_runner
 import reviews_api
@@ -94,7 +94,7 @@ SECURITY_HEADERS = {
 }
 
 
-# the page addresses of before. Since the Simulator is home (docs/simulator-plan.md step 6) the system pages live under
+# the page addresses of before. Since the Simulator is home (docs/simulator.md) the system pages live under
 # /systems/<id>/, so each of these, and their trade pages, leads to the Simulator
 OLD_PAGES = (
     "/live",
@@ -118,8 +118,8 @@ OLD_PAGE_TREES = (
     "/improve/",
     "/reviews/",
 )
-# a system's page: /systems/<a game's id> and what follows. /systems alone or with an id of another shape leads home.
-SYSTEM_PAGE = re.compile(r"^/systems/g_[a-z0-9]{6,24}(/|$)")
+# a system's page: /systems/<a course's id> and what follows. /systems alone or with an id of another shape leads home.
+SYSTEM_PAGE = re.compile(r"^/systems/c_[a-z0-9]{6,24}(/|$)")
 
 
 class AppHandler(
@@ -179,7 +179,7 @@ class AppHandler(
         # connection would be read as a new request. Close it after any error answer.
         if self._is_v1():  # the API of version 1 answers every refusal as problem details, even one made before its route
             return self._send_problem(
-                simulator_games.Problem(
+                simulator_courses.Problem(
                     err.status, err.code.replace("_", "-"), err.message, err.message
                 )
             )
@@ -282,7 +282,7 @@ class AppHandler(
         """A method no handler knows (FOO): the standard library's page, but the API's own shape on /api/v1."""
         if code == 501 and getattr(self, "path", None) and self._is_v1():
             return self._send_problem(
-                simulator_games.Problem(
+                simulator_courses.Problem(
                     501,
                     "method-not-known",
                     "Not a method of the API",
@@ -291,7 +291,7 @@ class AppHandler(
             )
         return super().send_error(code, message, explain)
 
-    # ---- the API of version 1 (the Simulator's games): answers and refusals in its own shapes (simulator_games.py)
+    # ---- the API of version 1 (the Simulator's courses): answers and refusals in its own shapes (simulator_courses.py)
 
     def _is_v1(self):
         p = urllib.parse.urlparse(self.path).path
@@ -312,7 +312,7 @@ class AppHandler(
 
     def _v1(self, parsed):
         try:
-            status, head, payload = simulator_games.handle(
+            status, head, payload = simulator_courses.handle(
                 self.command,
                 parsed.path,
                 self.headers,
@@ -324,14 +324,14 @@ class AppHandler(
         except Exception:  # noqa: BLE001 - the last line of defence, logged, answered in the API's shape
             log.exception("%s %s failed", self.command, self.path)
             return self._send_problem(
-                simulator_games.Problem(
+                simulator_courses.Problem(
                     500,
                     "internal",
                     "Something went wrong",
                     "The server could not answer. Nothing was written.",
                 )
             )
-        if isinstance(payload, simulator_games.Problem):
+        if isinstance(payload, simulator_courses.Problem):
             return self._send_problem(payload)
         self._send(
             status,
@@ -615,7 +615,7 @@ class AppHandler(
             or parsed.path.startswith("/help/")
             or parsed.path.startswith(
                 "/simulator/"
-            )  # a game, its setup: the app (simulator-view.js routes them)
+            )  # a course's day: the app (simulator-view.js routes them)
             or parsed.path.startswith(
                 "/chart/"
             )  # the Chart at a coin, a timeframe and a replay moment

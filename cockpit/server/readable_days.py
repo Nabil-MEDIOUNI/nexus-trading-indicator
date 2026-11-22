@@ -1,6 +1,6 @@
-"""The readable days of each market (docs/simulator-level1-plan.md step 1, docs/simulator.md "A readable day").
+"""The readable days of each market (docs/simulator.md "A readable day").
 
-A day of a market is readable when enough of its 5 minute candles exist: the game's share (80 percent by default) of the
+A day of a market is readable when enough of its 5 minute candles exist: the course's share (80 percent by default) of the
 candles its Berlin date can hold, 288 on a common day, 276 on the day Europe moves its clocks forward, 300 on the day it moves
 them back. Counting them in the 7 GB history on every deal is too slow, so a small index keeps, for each market and Berlin
 date, the count of its 5 minute candles. It is built from the history's 5 minute table, opened read only, and brought up to

@@ -10,7 +10,7 @@
 const CandleClient = (function () {
   const MIN = 60000, TF_MS = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1M": 43200 * MIN };
   const KEEP_MS = 5000, RECENT = 1000;
-  const ROUND = /^round:(g_[a-z0-9]{6,24}):(r[0-9]{1,9})$/; // a Simulator round's market name
+  const ROUND = /^round:(c_[a-z0-9]{6,24}):(r[0-9]{1,9})$/; // a Simulator round's market name
   // 2026-11-18: a full answer near now waits on Kraken (1 to 15 s on the trader's desk), and the browser sends six requests to
   // one server at a time. Seven full answers of the table held all six, so the next coin's stored candles waited behind them
   // for up to 11 s and the chart kept showing the coin before. At most FULL_AT_ONCE full answers are on the way: the stored
@@ -32,11 +32,11 @@ const CandleClient = (function () {
     const hit = cache.get(key);
     if (hit && (!hit.done || now - hit.at < KEEP_MS)) return hit.promise; // an answer on its way is shared however long it waits
     const promise = (async () => {
-      // a Simulator round is a market of its own (round:<game>:<round>): its candles come from the round's route, which sends
-      // nothing after the round's moment (docs/simulator-level1-plan.md step 3), never from /api/candles
+      // a Simulator round is a market of its own (round:<course>:<round>): its candles come from the round's route, which sends
+      // nothing after the round's moment (docs/simulator.md), never from /api/candles
       const isRound = String(coin).startsWith("round:"), rm = isRound ? String(coin).match(ROUND) : null;
       if (isRound && !rm) throw new Error("Not a round of the Simulator");
-      const url = rm ? `/api/v1/games/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`;
+      const url = rm ? `/api/v1/courses/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`;
       const ask = async () => { const r = await fetch(url, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
       // only an answer that reaches the last hours can wait on Kraken (the history keeper is minutes behind): an older window
       // (a replay, a review, a round) is answered from the history at once and never waits its turn behind the slow ones

@@ -81,10 +81,10 @@ for (const net of ["fast", "slow"]) {
     test.setTimeout(600000);
     await page.addInitScript(WATCH);
     await home(page); await seed(page);
-    const g = await page.evaluate(async () => (await (await fetch("/api/v1/games", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "loaders-game" }, body: JSON.stringify({ name: "Loaders", style: "day" }) })).json()));
+    const c = await page.evaluate(async () => (await (await fetch("/api/v1/courses", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "loaders-course" }, body: JSON.stringify({ name: "Loaders", style: "day" }) })).json()));
     if (net === "slow") await slow(page, 20261122);
     const bad = {};
-    for (const p of [...PAGES, `/simulator/${g.id}`, `/simulator/${g.id}/setup/markets`]) {
+    for (const p of [...PAGES, `/simulator/${c.id}`, `/simulator/${c.id}/setup/markets`]) {
       await page.goto(`${sysUrl(p)}?asof=${ASOF}`);
       const b = backwards(await settled(page));
       if (b.length) bad[p] = b;

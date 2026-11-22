@@ -1,12 +1,11 @@
-"""Level 2 step 2, the mirror alone (server/simulator_mirror.py): its words, its vote, and what it can learn.
+"""The chart's facts at a moment (server/simulator_facts.py): the tool that reads them from the history, and its words.
 Run with: npm run test:server"""
 
-import random
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
 
-import simulator_mirror as M
+import simulator_facts as M
 
 TFS = ["5m", "15m", "1h", "4h", "1d"]
 
@@ -34,23 +33,6 @@ def frame(
         },
         "liquidity": {"above": None, "below": None, "swept": swept or []},
         "volume": {"lastVsAverage": vol, "legs": legs},
-    }
-
-
-def random_facts(rng):
-    return {
-        f"{tf} {slot}": rng.choice(["up", "down", "mixed"])
-        for tf in TFS
-        for slot in (
-            "swing",
-            "internal",
-            "ema",
-            "break",
-            "gap",
-            "swept",
-            "volume",
-            "legs",
-        )
     }
 
 
@@ -89,73 +71,6 @@ class Words(unittest.TestCase):
         self.assertEqual(M.words({"1h": None}, TFS), {})
 
 
-class Vote(unittest.TestCase):
-    def test_before_ten_reads_it_gives_his_shares_and_is_never_sure(self):
-        got = M.predict([], {"1h ema": "up"})
-        self.assertEqual(got["basis"], "shares")
-        self.assertEqual(got["p"], {"up": 0.3333, "down": 0.3333, "neither": 0.3333})
-        rows = [[{}, "down", "r1", 1]] * 4 + [[{}, "up", "r1", 2]]
-        got = M.predict(rows, {"1h ema": "up"})
-        self.assertEqual((got["side"], got["basis"]), ("down", "shares"))
-        self.assertGreater(got["p"]["neither"], 0)
-
-    def test_no_facts_says_so_and_gives_the_shares(self):
-        rows = [[{"1h ema": "up"}, "up", "r1", i] for i in range(20)]
-        got = M.predict(rows, {})
-        self.assertEqual(
-            (got["side"], got["basis"], got["near"]), ("up", "no facts", [])
-        )
-
-    def test_it_names_the_closest_earlier_reads(self):
-        rows = [
-            [{"1h ema": "down", "4h ema": "down"}, "down", f"r{i}", i]
-            for i in range(12)
-        ]
-        rows.append([{"1h ema": "up", "4h ema": "up"}, "up", "r99", 7])
-        got = M.predict(rows, {"1h ema": "up", "4h ema": "up"})
-        self.assertEqual(got["near"][0], ["r99", 7])
-        self.assertEqual(got["basis"], "neighbours")
-
-    def test_it_learns_a_player_who_follows_one_fact(self):
-        rng = random.Random(3)
-        rows, right, n = [], 0, 0
-        for i in range(400):
-            f = random_facts(rng)
-            side = "up" if f["1h ema"] == "up" else "down"
-            if i >= 150:  # scored only once it has seen enough of him
-                n += 1
-                right += M.predict(rows, f)["side"] == side
-            rows.append([f, side, f"r{i}", i])
-        self.assertGreater(right / n, 0.85, right / n)
-
-    def test_a_player_who_answers_at_random_stays_near_the_baseline(self):
-        rng = random.Random(5)
-        rows, right, n, ups = [], 0, 0, 0
-        for i in range(400):
-            f = random_facts(rng)
-            side = rng.choice(
-                ["up", "up", "down", "neither"]
-            )  # leans up half the time, follows nothing
-            if i >= 150:
-                n += 1
-                right += M.predict(rows, f)["side"] == side
-                ups += side == "up"
-            rows.append([f, side, f"r{i}", i])
-        self.assertLess(
-            right / n, ups / n + 0.08, (right / n, ups / n)
-        )  # never above always-up by more than chance
-
-    def test_the_same_case_gets_the_same_answer(self):
-        rng = random.Random(9)
-        rows = [
-            [random_facts(rng), rng.choice(["up", "down", "neither"]), f"r{i}", i]
-            for i in range(60)
-        ]
-        f = random_facts(rng)
-        self.assertEqual(M.predict(rows, f), M.predict(rows, f))
-
-
-# the words each slot really has (simulator_mirror.words): a break and a gap have more than the three sides
 WORDS = {
     "swing": ["up", "down", "mixed"],
     "internal": ["up", "down", "mixed"],
@@ -187,45 +102,6 @@ WORDS = {
         "down leg lighter",
     ],
 }
-TF7 = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"]
-
-
-def real_facts(rng):
-    return {f"{tf} {k}": rng.choice(v) for tf in TF7 for k, v in WORDS.items()}
-
-
-class EarlyReads(unittest.TestCase):
-    """A fresh review, 2026-11-21 (N5): mutual information counted from few reads is biased up, about (words - 1)(sides - 1)
-    / (2 n ln 2) bits a slot, so at 30 to 60 reads the 55 slots he does not follow could outweigh the one he does. Level 2's
-    exit is judged on his first 100 or so reads. Bars written before the run: scored from read 30 to 100, a one-fact player
-    above 75 percent, a random player never more than 8 points above his most common side."""
-
-    def score(self, seed, player):
-        rng = random.Random(seed)
-        rows, right, n, top = [], 0, 0, {}
-        for i in range(100):
-            f = real_facts(rng)
-            side = player(f, rng)
-            if i >= 30:
-                n += 1
-                right += M.predict(rows, f)["side"] == side
-                top[side] = top.get(side, 0) + 1
-            rows.append([f, side, f"r{i}", i])
-        return right / n, max(top.values()) / n
-
-    def test_a_one_fact_player_is_learned_from_his_first_reads(self):
-        for seed in (1, 2, 3, 4, 5):
-            got, _ = self.score(
-                seed, lambda f, rng: "up" if f["1h ema"] == "up" else "down"
-            )
-            self.assertGreater(got, 0.75, (seed, got))
-
-    def test_a_random_player_is_not_read_into_from_his_first_reads(self):
-        for seed in (1, 2, 3, 4, 5):
-            got, base = self.score(
-                seed, lambda f, rng: rng.choice(["up", "up", "down", "neither"])
-            )
-            self.assertLess(got, base + 0.08, (seed, got, base))
 
 
 class TheRealTool(unittest.TestCase):
@@ -340,35 +216,6 @@ class TheRealTool(unittest.TestCase):
                 M.facts_at("ALGO", self.AT)
         finally:
             M.TOOL = saved
-
-
-class Speed(unittest.TestCase):
-    def test_the_vote_on_300_reads_of_seven_timeframes_within_its_share_of_the_budget(
-        self,
-    ):
-        """The plan's budget: a prediction under 1,500 ms on a game of 300 reads. The facts tool took about 180 ms on the
-        real history (2026-11-21), the vote 12 ms. The vote's share, written before this test: under 300 ms."""
-        import time
-
-        rng = random.Random(1)
-        tfs = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"]
-        slots = ("swing", "internal", "ema", "break", "gap", "swept", "volume", "legs")
-        rows = [
-            [
-                {
-                    f"{tf} {k}": rng.choice(["up", "down", "mixed"])
-                    for tf in tfs
-                    for k in slots
-                },
-                rng.choice(["up", "down", "neither"]),
-                f"r{i}",
-                i,
-            ]
-            for i in range(300)
-        ]
-        t = time.perf_counter()
-        M.predict(rows, rows[0][0])
-        self.assertLess((time.perf_counter() - t) * 1000, 300)
 
 
 if __name__ == "__main__":

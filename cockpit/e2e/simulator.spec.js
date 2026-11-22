@@ -5,7 +5,7 @@
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newGame } = require("./simulator-helpers");
+const { api, oneDay, newCourse } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -48,10 +48,10 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   await expect(page).toHaveURL(/\/simulator\/days\/r\d+/);
   await expect(page.locator("#sdWhen")).toHaveText(/07:00/);
   expect(await crumbs(page)).toEqual(["Simulator", "Day 1"]);
-  const games = (await api(page, "GET", "/api/v1/games")).body.games.filter((g) => g.status === "locked");
-  expect(games.map((g) => [g.name, g.rounds])).toEqual([["My day trading", 1]]);
-  const g = (await api(page, "GET", `/api/v1/games/${games[0].id}`)).body; // every answer is the path's
-  expect([g.config.goal.style, g.config.windows.checkpoints]).toEqual(["scalp", ["london"]]);
+  const courses = (await api(page, "GET", "/api/v1/courses")).body.courses.filter((c) => c.status === "locked");
+  expect(courses.map((c) => [c.name, c.rounds])).toEqual([["My day trading", 1]]);
+  const c = (await api(page, "GET", `/api/v1/courses/${courses[0].id}`)).body; // every answer is the path's
+  expect([c.config.goal.style, c.config.windows.checkpoints]).toEqual(["scalp", ["london"]]);
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.day && ChartView.view.tf === "5m");
   await page.locator("#rpMoments").click(); // his one session, then the day's end
   await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^The day's end\s*23:59$/]);
@@ -76,8 +76,8 @@ test("a day that ended shows on the path, the next one starts from it, and Setti
   test.setTimeout(300000);
   oneDay(app);
   await page.goto(`/settings?asof=${ASOF}`);
-  const { gid, rid, round } = await newGame(page, "Days");
-  expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${rid}/moves`, { to: round.end }, { "Idempotency-Key": "to-end" })).status).toBe(200);
+  const { cid, rid, round } = await newCourse(page, "Days");
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.end }, { "Idempotency-Key": "to-end" })).status).toBe(200);
   await page.goto(`/simulator?asof=${ASOF}`);
   expect(await page.locator(".sim-nodes .sim-node").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["done", "now"]);
   await expect(page.locator(".sim-node[data-state='done']")).toContainText("Read, no position");
@@ -96,15 +96,15 @@ test("a day that ended shows on the path, the next one starts from it, and Setti
   await page.locator("#simNewName").fill("Again");
   await page.locator("#simNewGo").click();
   await expect(page).toHaveURL(/\/simulator(\/days\/r\d+)?(\?|$)/); // no readable day left for its first day: the path says so
-  const all = (await api(page, "GET", "/api/v1/games")).body.games;
+  const all = (await api(page, "GET", "/api/v1/courses")).body.courses;
   expect(all.map((x) => [x.name, x.status]).sort()).toEqual([["Again", "locked"], ["Days", "archived"]]);
 });
 
 test("an address of before or of no day leads to the path or says so, with the way back", async ({ page, app }) => {
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  await newGame(page, "Lost");
-  for (const old of ["/simulator/g_nosuchgame1", "/simulator/new", "/simulator/nothing/here"]) {
+  await newCourse(page, "Lost");
+  for (const old of ["/simulator/c_nosuchone1", "/simulator/new", "/simulator/nothing/here"]) {
     await page.goto(`${old}?asof=${ASOF}`);
     await expect(page).toHaveURL(/\/simulator(\?|$)/);
     await expect(page.locator("#simLevelH")).toBeVisible();
@@ -128,7 +128,7 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
       await cleanText(page, "#simulatorBody");
       if (k < 4) await page.locator("#simNewGo").click();
     }
-    await newGame(page, "Wwwwwwwwwwwwwwwwwwwwwwwwwwww"); // 28 wide letters, the longest name
+    await newCourse(page, "Wwwwwwwwwwwwwwwwwwwwwwwwwwww"); // 28 wide letters, the longest name
     for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-node"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(ready).first()).toBeVisible();

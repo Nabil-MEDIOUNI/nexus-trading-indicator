@@ -1,4 +1,4 @@
-// A day of a game (docs/simulator-levels-proposal.md), in the Reviews page's frame: the day in the panel, the Chart page's own
+// A day of a course (docs/simulator-levels-proposal.md), in the Reviews page's frame: the day in the panel, the Chart page's own
 // chart in the chart column (ChartView.openDay: blind, its toolbar, its drawing tools and its replay bar, whose moments menu
 // holds his sessions). The replay is free both ways: forward past the day's moment moves the day on the server first, so no
 // candle after that moment ever reaches the page.
@@ -29,11 +29,11 @@
   const MIN = 60000, DAY_LONG = 17 * 3600000 - MIN; // a day: 07:00 to 23:59
   const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
-  let game = null, round = null, n = 0, on = {}, token = 0, shown = false, mounted = false;
+  let course = null, round = null, n = 0, on = {}, token = 0, shown = false, mounted = false;
   let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
   const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
-  const market = () => `round:${game.id}:${round.id}`;
+  const market = () => `round:${course.id}:${round.id}`;
   const over = () => round.moment >= round.end;
   const openPos = () => (round.positions || []).find((p) => !p.result);
   const drawn = () => ((ChartView.day && ChartView.day.drawings) || round.drawings || []).filter((d) => (d.tool === "long" || d.tool === "short") && !d.locked).pop();
@@ -47,7 +47,7 @@
   function moments() {
     if (!round) return [];
     const at = replay.moment || round.moment, start = round.end - DAY_LONG;
-    const mine = new Set(((game.config.windows || {}).checkpoints || Object.keys(SESS_OF)).map((k) => SESS_OF[k]));
+    const mine = new Set(((course.config.windows || {}).checkpoints || Object.keys(SESS_OF)).map((k) => SESS_OF[k]));
     const day = root.NexusKillzones ? NexusKillzones.day(round.end - MIN) : [];
     return day.filter((w) => mine.has(w.sess) && w.start > start && w.start < round.end).map((w) => ({ time: w.start, label: w.name, current: w.start <= at && at < w.end }))
       .concat([{ time: round.end, label: "The day's end" }]);
@@ -63,7 +63,7 @@
   // ---- the chart: the Chart page's own, in the chart column
   function openChart() {
     ChartView.mount($("simChart")); mounted = true;
-    ChartView.openDay({ market: market(), moment: round.moment, tf: TF_OF[(game.config.goal || {}).style] || "15m", drawings: round.drawings || [] }, {
+    ChartView.openDay({ market: market(), moment: round.moment, tf: TF_OF[(course.config.goal || {}).style] || "15m", drawings: round.drawings || [] }, {
       forward: forward,
       drawn: saveDrawings,
       moments,
@@ -73,7 +73,7 @@
   }
   async function forward(to) {
     if (!round || over()) return null;
-    const my = token, r = await API().move(game.id, round.id, Math.min(to, round.end), API().newKey());
+    const my = token, r = await API().move(course.id, round.id, Math.min(to, round.end), API().newKey());
     if (my !== token) return null;
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return null; }
     take(r.data); paintAll();
@@ -83,7 +83,7 @@
   function saveDrawings(list) {
     if (!round) return; // a day still loading: the chart's drawings are the last day's
     round.drawings = list;
-    pending = { gid: game.id, rid: round.id, list, my: token };
+    pending = { cid: course.id, rid: round.id, list, my: token };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => flush(false), 700);
     paintPos(); paintDay(); // a long or a short drawn waits in the panel, and the day's talk opens with the first drawing
@@ -92,7 +92,7 @@
     clearTimeout(saveTimer);
     const p = pending; pending = null;
     if (!p) return;
-    const r = await API().drawings(p.gid, p.rid, p.list, API().newKey(), leaving);
+    const r = await API().drawings(p.cid, p.rid, p.list, API().newKey(), leaving);
     if (!leaving && p.my === token && !r.ok && root.toast) toast(`Your drawings were not saved: ${r.problem.detail || r.problem.title}`, true);
   }
   window.addEventListener("beforeunload", () => flush(true));
@@ -167,7 +167,7 @@
   async function place() {
     const d = drawn(); if (!d || !replay.atEnd) return;
     if (ChartView.chart) ChartView.chart.replay.pause();
-    const my = token, r = await API().position(game.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
+    const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
     if (my !== token) return;
     if (!r.ok) { const e = $("sdPlaceErr"); if (e) e.textContent = r.problem.detail || r.problem.title; return; }
     take(r.data);
@@ -182,13 +182,13 @@
     talks.set(key, { ctrl, call }); delete notes[key];
     paintPos(); paintDay();
     const body = { ...(key === "day" ? {} : { at: Number(key) }), ...(start ? { start: true } : { words }) };
-    const r = await API().talk(game.id, round.id, body, API().newKey(), call, ctrl.signal);
+    const r = await API().talk(course.id, round.id, body, API().newKey(), call, ctrl.signal);
     if (my !== token) return;
     talks.delete(key);
     if (r.ok) { take(r.data); if (!start) delete drafts[key]; }
     else {
       notes[key] = ctrl.signal.aborted || API().kind(r.problem) === "stopped" ? T.stopped : r.problem.detail || r.problem.title;
-      const again = await API().round(game.id, round.id); if (again.ok && my === token) take(again.data); // his words are kept
+      const again = await API().round(course.id, round.id); if (again.ok && my === token) take(again.data); // his words are kept
     }
     paintPos(); paintDay();
   }
@@ -222,15 +222,15 @@
   });
 
   root.SimulatorDay = {
-    // g: the game, rid: the day, number: its place in the game, hooks: { changed(day) }
-    async show(g, rid, number, hooks) {
-      if (shown && game && game.id === g.id && round && round.id === rid) return;
+    // c: the course, rid: the day, number: its place in the course, hooks: { changed(day) }
+    async show(c, rid, number, hooks) {
+      if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; game = g; n = number; on = hooks || {}; round = null;
+      shown = true; course = c; n = number; on = hooks || {}; round = null;
       talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];
       const el = $("simDetail"); if (el) el.innerHTML = frame();
-      const r = await API().round(g.id, rid);
+      const r = await API().round(c.id, rid);
       if (my !== token) return;
       if (!r.ok) { if (el) el.innerHTML = emptyState(T.offline); return; }
       round = r.data; replay = { moment: round.moment, atEnd: true };

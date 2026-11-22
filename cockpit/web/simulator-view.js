@@ -4,7 +4,7 @@
 //   /simulator              the path (the onboarding while nothing is started)
 //   /simulator/start        the onboarding, to start over (Settings)
 //   /simulator/days/<day>   a day, in the Reviews page's frame: its panel and the chart (simulator-day.js)
-// An address of before (/simulator/g_..., /simulator/new) leads to the path. The pieces are the platform's own: .rp-head,
+// An address of before (/simulator/<an old id>, /simulator/new) leads to the path. The pieces are the platform's own: .rp-head,
 // .rp-card, .btn, the Reviews frame (.review, .review-panel, .review-chart), emptyState.
 (function (root) {
   const $ = (id) => document.getElementById(id);
@@ -51,7 +51,7 @@
     if (!fresh && days) return true;
     const r = await API().list();
     if (!r.ok) return 0;
-    const cur = r.data.games.find((x) => x.status === "locked");
+    const cur = r.data.courses.find((x) => x.status === "locked");
     course = null; days = [];
     if (cur) { // the path in full (its answers: the day's chart and sessions read them), and its days
       const [g, l] = await Promise.all([API().get(cur.id), API().rounds(cur.id)]);
@@ -100,7 +100,7 @@
     busy = true;
     const btn = $("simNewGo"); btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const key = draft.key || (draft.key = API().newKey()); // a double click or a retry: the same key, one path
-    if (again && course) { const a = await API().archive(course.id, course.version, `${key}|before`); if (!a.ok && API().kind(a.problem) !== "game-archived") { busy = false; draft.err = a.problem.detail || a.problem.title; return onboarding(again, true); } }
+    if (again && course) { const a = await API().archive(course.id, course.version, `${key}|before`); if (!a.ok && API().kind(a.problem) !== "course-archived") { busy = false; draft.err = a.problem.detail || a.problem.title; return onboarding(again, true); } }
     const r = await API().create({ name: draft.name, style: draft.style, sessions: draft.sessions }, key);
     if (r.ok) {
       const d = await API().deal(r.data.id, `${key}|first`); // its first day, under the path's own key: one first day

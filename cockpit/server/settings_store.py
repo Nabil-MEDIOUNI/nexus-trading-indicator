@@ -203,14 +203,14 @@ PERSONAL_REVIEWS_FILES = (
 )
 
 
-def _games_export():
-    """Every Simulator game's events, as its log keeps them (cockpit/data/simulator/<game>/events.jsonl): his reads,
-    positions, skips and words are his data. A line that cannot be read is left out, never the rest of the game."""
-    root, games = os.path.join(shared.JOURNAL_DIR, "simulator"), {}
+def _courses_export():
+    """Every Simulator course's events, as its log keeps them (cockpit/data/simulator/<course>/events.jsonl): his days,
+    drawings, positions and words are his data. A line that cannot be read is left out, never the rest of the course."""
+    root, courses = os.path.join(shared.JOURNAL_DIR, "simulator"), {}
     if not os.path.isdir(root):
-        return games
-    for gid in sorted(os.listdir(root)):
-        path = os.path.join(root, gid, "events.jsonl")
+        return courses
+    for cid in sorted(os.listdir(root)):
+        path = os.path.join(root, cid, "events.jsonl")
         if not os.path.isfile(path):
             continue
         events = []
@@ -222,8 +222,8 @@ def _games_export():
                     ValueError
                 ):  # UnicodeDecodeError is one: a line cut by a crash mid write
                     continue
-        games[gid] = events
-    return games
+        courses[cid] = events
+    return courses
 
 
 def export_data():
@@ -234,9 +234,9 @@ def export_data():
         )
     return {
         "exportedAt": int(time.time() * 1000),
-        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every Simulator game with its days, reads, positions and words. The market data is public and not in it.",
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every Simulator course with its days, drawings, positions and words. The market data is public and not in it.",
         "review": reviews,
-        "simulator": {"games": _games_export()},
+        "simulator": {"courses": _courses_export()},
     }
 
 
