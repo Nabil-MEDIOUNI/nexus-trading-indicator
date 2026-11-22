@@ -39,9 +39,11 @@ test("the first visit is the onboarding, its answers make the path, then /simula
   await pick(page, "London");
   await page.locator("#simNewGo").click();
   await expect(page.locator(".sim-steps li")).toHaveCount(3);
+  // each step's title on its own line, its sentence under it, a number beside (a title glued to its text: 2026-11-22)
+  expect(await page.locator(".sim-steps li").evaluateAll((l) => l.map((li) => { const b = li.querySelector("b").getBoundingClientRect(), t = li.querySelector("span").getBoundingClientRect(); return t.top >= b.bottom - 1 && Math.abs(t.left - b.left) < 1 && getComputedStyle(li, "::before").content !== "none"; }))).toEqual([true, true, true]);
   await page.locator("#simNewGo").click();
   await page.locator("#simNewGo").click();
-  await expect(page.locator("#simNewName-err")).toHaveText("Give your path a name.");
+  await expect(page.locator("#simNewName-err")).toHaveText("Give your playbook a name.");
   await page.locator("#simNewName").fill("My day trading");
   await expect(page.locator("#simNewGo")).toHaveText("Start the first day");
   await page.locator("#simNewGo").dblclick(); // a double click: one path, one first day
@@ -99,11 +101,11 @@ test("a day that ended shows on the path, the next one starts from it, and Setti
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
   // Settings: the path's answers, then Start over
   await page.goto(`/settings/simulator?asof=${ASOF}`);
-  await expect(page.locator("#setSim .set-card h3")).toHaveText(["Days", "A new path"]);
+  await expect(page.locator("#setSim .set-card h3")).toHaveText(["Days", "A new playbook"]);
   await expect(page.locator("#setSim")).toContainText("Day trading");
-  await page.locator("#setSim a", { hasText: "New path" }).click();
+  await page.locator("#setSim a", { hasText: "New playbook" }).click();
   await expect(page).toHaveURL(/\/simulator\/start/);
-  expect(await crumbs(page)).toEqual(["Simulator", "New path"]);
+  expect(await crumbs(page)).toEqual(["Simulator", "New playbook"]);
   for (let k = 0; k < 3; k++) await page.locator("#simNewGo").click();
   await page.locator("#simNewName").fill("Again");
   await page.locator("#simNewGo").click();
@@ -129,7 +131,7 @@ test("an address of before or of no day leads to the path or says so, with the w
   }
   await page.goto(`/simulator/days/r999?asof=${ASOF}`);
   await expect(page.locator(".empty-state")).toContainText("Day not found");
-  await expect(page.locator(".empty-state a")).toHaveText("Back to your path");
+  await expect(page.locator(".empty-state a")).toHaveText("Back to your playbook");
 });
 
 for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {

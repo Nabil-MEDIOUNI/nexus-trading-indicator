@@ -13,7 +13,7 @@
   const API = () => root.SimulatorApi;
   const EMPTY = {
     offline: { icon: "sim", title: "The server does not answer", text: "Check that the Cockpit is running, then reload.", action: null },
-    noDay: { icon: "sim", title: "Day not found", text: "Your path has no day at this address.", action: { label: "Back to your path", href: "/simulator" } },
+    noDay: { icon: "sim", title: "Day not found", text: "Your playbook has no day at this address.", action: { label: "Back to your playbook", href: "/simulator" } },
   };
   // how a day works, said in the onboarding
   const STEPS = [
@@ -77,15 +77,15 @@
       `<fieldset class="sim-field"><legend>How do you trade?</legend><div class="sim-choices">${STYLES.map(([v, l, t]) => choice("simStyle", v, l, t, "radio", draft.style === v)).join("")}</div></fieldset>`,
       `<fieldset class="sim-field" aria-describedby="simSessHint"><legend>Which sessions do you trade?</legend><p class="k" id="simSessHint">The replay's menu goes to each one you pick. You can still go anywhere in a day.</p><div class="sim-choices">${SESSIONS.map(([v, l, t]) => choice("simSess", v, l, t, "checkbox", draft.sessions.includes(v))).join("")}</div></fieldset>`,
       `<div class="sim-field"><p class="sim-legend">How it works</p>${steps()}</div>`,
-      `<div class="sim-field"><label for="simNewName">Name your path</label><input type="text" id="simNewName" maxlength="28" autocomplete="off" spellcheck="false" required aria-describedby="simNewName-hint simNewName-err"${draft.err ? ' aria-invalid="true"' : ""} value="${esc(draft.name)}"><p class="k" id="simNewName-hint">For example: My day trading. Up to 28 characters.</p></div>`,
+      `<div class="sim-field"><label for="simNewName">Name your playbook</label><input type="text" id="simNewName" maxlength="28" autocomplete="off" spellcheck="false" required aria-describedby="simNewName-hint simNewName-err"${draft.err ? ' aria-invalid="true"' : ""} value="${esc(draft.name)}"><p class="k" id="simNewName-hint">For example: My day trading. Up to 28 characters.</p></div>`,
     ];
-    body().innerHTML = (again ? crumbs([["Simulator", "/simulator"], ["New path"]]) : "")
-      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><div class="sim-new-top"><h2 id="simNewH">${again ? "A new path" : "Teach the system how you trade"}</h2><p class="k">Step ${k + 1} of ${STEP_NAMES.length}: ${STEP_NAMES[k]}</p>`
+    body().innerHTML = (again ? crumbs([["Simulator", "/simulator"], ["New playbook"]]) : "")
+      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><div class="sim-new-top"><h2 id="simNewH">${again ? "A new playbook" : "Teach the system how you trade"}</h2><p class="k">Step ${k + 1} of ${STEP_NAMES.length}: ${STEP_NAMES[k]}</p>`
       + `<div class="sim-progress" role="progressbar" aria-label="Your answers" aria-valuemin="1" aria-valuemax="${STEP_NAMES.length}" aria-valuenow="${k + 1}"><span style="width:${((k + 1) / STEP_NAMES.length) * 100}%"></span></div></div>`
       + parts[k] + `<p class="sim-err" id="simNewName-err" role="alert">${esc(draft.err)}</p>`
       + `<div class="sim-actions">${k ? '<button type="button" class="btn" id="simNewBack">Back</button>' : again ? '<a class="btn" href="/simulator">Cancel</a>' : ""}<button type="submit" class="btn primary" id="simNewGo">${last ? "Start the first day" : "Continue"}</button></div></form>`;
     const first = focus && body().querySelector("input:checked, input[type=text]"); if (first) first.focus();
-    if (root.setTitle) setTitle(again ? "New path" : "Simulator", again ? "Simulator" : "");
+    if (root.setTitle) setTitle(again ? "New playbook" : "Simulator", again ? "Simulator" : "");
   }
   function readStep() {
     const f = $("simNewForm"); if (!f) return;
@@ -99,7 +99,7 @@
     readStep(); draft.err = "";
     if (draft.step === 1 && !draft.sessions.length) { draft.err = "Pick one session at least."; return onboarding(again, true); }
     if (draft.step < STEP_NAMES.length - 1) { draft.step++; return onboarding(again, true); }
-    if (!draft.name) { draft.err = "Give your path a name."; return onboarding(again, true); }
+    if (!draft.name) { draft.err = "Give your playbook a name."; return onboarding(again, true); }
     busy = true;
     const btn = $("simNewGo"); btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const key = draft.key || (draft.key = API().newKey()); // a double click or a retry: the same key, one path
@@ -116,7 +116,7 @@
     }
     busy = false; draft.key = null;
     const k = API().kind(r.problem), onName = ((r.problem.errors || [])[0] || {}).pointer === "/name";
-    draft.err = k === "name-taken" ? "This name is taken by a path of before. Pick another." : k === "invalid" && onName ? "Use 1 to 28 characters, letters, digits and spaces." : r.problem.detail || r.problem.title;
+    draft.err = k === "name-taken" ? "An earlier playbook has this name. Pick another." : k === "invalid" && onName ? "Use 1 to 28 characters, letters, digits and spaces." : r.problem.detail || r.problem.title;
     onboarding(again, true);
   }
 
@@ -135,8 +135,8 @@
   const gapText = (x, g) => { const t = String(g), pre = `${x.name}: `; return t.toLowerCase().startsWith(pre.toLowerCase()) ? t.slice(pre.length).replace(/^./, (c) => c.toUpperCase()) : t; };
   const levelNow = () => Math.max(0, ((know && know.level) || 1) - 1);
   function head(title) { // the page's head: its title, the path picker when there are several, a new path
-    const pick = paths.length > 1 ? `<label class="sim-pick"><span class="sr">Your path</span><select id="simPath">${paths.map((x) => `<option value="${esc(x.id)}"${course && x.id === course.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : "";
-    return `<div class="rp-head sim-head"><h2>${esc(title)}</h2>${pick}<a class="btn" href="/simulator/start">${ic("plus", "sm")}<span>New path</span></a></div>`;
+    const pick = paths.length > 1 ? `<label class="sim-pick"><span class="sr">Your playbook</span><select id="simPath">${paths.map((x) => `<option value="${esc(x.id)}"${course && x.id === course.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : "";
+    return `<div class="rp-head sim-head"><h2>${esc(title)}</h2>${pick}<a class="btn" href="/simulator/start">${ic("plus", "sm")}<span>New playbook</span></a></div>`;
   }
   function side(withGaps = true) { // the column beside: one way on, what it misses, his days
     const open = days.find((d) => d.moment < d.end), f = figures(days), items = itemsOf(know);
@@ -166,7 +166,7 @@
     const items = itemsOf(know), used = items.filter((x) => x.observations), done = items.filter((x) => x.known), now = levelNow();
     const card = ([n, t], i) => {
       const state = i < now ? "done" : i === now ? "now" : "locked", p = i === now && used.length ? Math.round((done.length / used.length) * 100) : i < now ? 100 : 0;
-      const inner = `<span class="sim-level-n">${state === "locked" ? ic("lock", "sm") : ""}Level ${i + 1}</span><span class="sim-level-name">${n}</span><span class="sim-level-t">${t}</span>`
+      const inner = `<span class="sim-level-n">${state === "locked" ? ic("lock", "sm") : ""}Level ${i + 1}</span>${state === "now" ? '<span class="sim-here">You are here</span>' : ""}<span class="sim-level-name">${n}</span><span class="sim-level-t">${t}</span>`
         + (state === "locked" ? "" : `<span class="sim-progress" role="progressbar" aria-label="Level ${i + 1}, skills known" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><span style="width:${p}%"></span></span>`)
         + `<span class="sim-level-s">${state === "now" ? (used.length ? `${done.length} of ${used.length} skills you use are known` : "Starts with your first day") : state === "done" ? "Known" : "Opens when the level before is known"}</span>`;
       return `<li class="sim-level" data-state="${state}">${state === "locked" ? `<div class="sim-level-in" aria-disabled="true">${inner}</div>` : `<a class="sim-level-in" href="/simulator/levels/${i + 1}">${inner}</a>`}</li>`;

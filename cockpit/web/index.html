@@ -427,10 +427,10 @@
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Simulator</h2>
       <p class="help-lead">You teach the system how you trade, on real past days played without the coin or the date. You draw what you see, take positions by drawing them, and Claude asks you why. What it learns stays.</p></header>
       <section class="rp-card help-card" aria-labelledby="helpSimStartH"><div class="rp-card-h"><h3 id="helpSimStartH">Starting</h3></div>
-        <p>The first time, the Simulator asks four short things: how you trade, the sessions you trade, how a day works, and a name for your path. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
-        <p>To start over, open the Simulator part of Settings. Your path of before is kept as it was.</p></section>
+        <p>The first time, the Simulator asks four short things: how you trade, the sessions you trade, how a day works, and a name for your playbook. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
+        <p>To start over, open the Simulator part of Settings. Your playbook of before is kept as it was.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimPathH"><div class="rp-card-h"><h3 id="helpSimPathH">The levels</h3></div>
-        <p>Your path has five levels: how you read, when you act, your setups, unseen days, and the account. A level opens when the system knows everything of the one before: every tool you use in every situation it meets, and its guesses of what you would do matching what you do. No number of days opens a level. Every day you played keeps its positions and its result in R, and you can open it again.</p></section>
+        <p>Your playbook has five levels: how you read, when you act, your setups, unseen days, and the account. A level opens when the system knows everything of the one before: every tool you use in every situation it meets, and its guesses of what you would do matching what you do. No number of days opens a level. Every day you played keeps its positions and its result in R, and you can open it again.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimDayH"><div class="rp-card-h"><h3 id="helpSimDayH">A day</h3></div>
         <p>A day is a real past day of one of your markets, from 07:00 to 23:59 Berlin time. The chart shows the weekday and the time only. It opens like a trade on the Reviews page: the day's panel beside the chart.</p>
         <ul class="help-steps">
@@ -443,7 +443,7 @@
       </div>
       <div data-help-pane="cycle" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The cycle</h2>
-      <p class="help-lead">You teach the system in the Simulator. Once your path passes its last level, the system finds the trades on live days and you review them. Everything is in R.</p></header>
+      <p class="help-lead">You teach the system in the Simulator. Once your playbook passes its last level, the system finds the trades on live days and you review them. Everything is in R.</p></header>
       <!--, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
            ring of five steps, two facts in the middle. 2026-11-08, the trader: "have better layout and diagram": the picture is
            drawn at the size it shows (its words read at 13 to 16px), each step under it carries the number of its box -->
@@ -482,7 +482,7 @@
       <div class="help-cols">
       <section><h3 class="help-h">On the rail</h3>
       <ul class="help-pages">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your path: the days you teach and what the system learned</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your playbook: the days you teach and what the system learned</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-settings"/></svg></span><b>Settings</b><span>Your data and the account</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-help"/></svg></span><b>Help</b><span>This page</span></li>
@@ -527,7 +527,7 @@
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">What to do</h2>
         <!-- who does what as one drawn picture, then each step in one sentence (the screenshots were removed on 2026-11-06,
              the trader wants no pictures in the repo) -->
-        <p class="help-lead">In the Simulator you teach, at your own pace. Once your path passes its last level, the system runs by itself and you decide on each setup.</p></header>
+        <p class="help-lead">In the Simulator you teach, at your own pace. Once your playbook passes its last level, the system runs by itself and you decide on each setup.</p></header>
         <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
           <svg class="hc hf" viewBox="0 0 560 270" role="img" aria-hidden="true" focusable="false">
             <defs><marker id="hfArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
@@ -542,7 +542,7 @@
           </svg>
         </figure>
         <ol class="help-path">
-          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue on your path in the Simulator. The day waits for you at each of your sessions.</p></li>
+          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue your playbook in the Simulator. The day waits for you at each of your sessions.</p></li>
           <li><div class="hs-t"><span class="hs-n">2</span><h3>Talk it through</h3><span class="pill sm">After a position</span></div><p>Claude opens a talk on each position you place. The day's end shows what you did, in R.</p></li>
           <li><div class="hs-t"><span class="hs-n">3</span><h3>Look at Live</h3><span class="pill sm">With a system</span></div><p>A system that passed its last level alerts on live days. The green dot at the top says the detector works.</p></li>
           <li><div class="hs-t"><span class="hs-n">4</span><h3>A trade closed</h3><span class="pill sm">By itself</span></div><p>It moves to Forward at its stop or its target. Today's log says why a setup ended without one.</p></li>

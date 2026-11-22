@@ -72,7 +72,7 @@
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews and talks, and your Simulator path with its days.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews and talks, and your Simulator playbooks with their days.</p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
         </section>
         <section class="set-card set-action-card">
@@ -80,7 +80,7 @@
           <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
         </section>
         <section class="set-card set-action-card danger">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays, and so does your Simulator path: start over from the Simulator part of Settings.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays, and so do your Simulator playbooks: archive one from the Simulator part of Settings.</p></div></div>
           <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
           <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
         </section>
@@ -95,7 +95,7 @@
       <table class="set-table">
         <thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead>
         <tbody>
-          <tr><td>Your Simulator path, a log of events</td><td><code>cockpit/data/simulator</code></td></tr>
+          <tr><td>Your Simulator playbooks, a log of events each</td><td><code>cockpit/data/simulator</code></td></tr>
           <tr><td>Reviews and talks</td><td><code>cockpit/data/reviews</code></td></tr>
           <tr><td>The Cockpit's copies of them</td><td><code>cockpit/data/backups</code></td></tr>
           <tr><td>Kraken's candles and the market map</td><td><code>cockpit/data/candles.sqlite</code>, the 1m history <code>nexus-cockpit/kraken-history.sqlite</code> and everything built from it in <code>nexus-trading-indicator</code>, both in your local app data</td></tr>
@@ -105,8 +105,8 @@
     // the Simulator: his path, what he answered when it started, and a way to start over (the old path is kept as it was)
     simulator: () => `
       <h2>Simulator</h2>
-      <p class="set-lead">Your path in the Simulator and what you told it when it started.</p>
-      <div id="setSim" aria-busy="true"><p class="k">Reading your path.</p></div>`,
+      <p class="set-lead">Your playbooks in the Simulator and what you told each one when it started.</p>
+      <div id="setSim" aria-busy="true"><p class="k">Reading your playbooks.</p></div>`,
     privacy: () => `
       <h2>Privacy</h2>
       <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
@@ -159,7 +159,7 @@
     const r = await SimulatorApi.list();
     if (!box.isConnected) return;
     box.removeAttribute("aria-busy");
-    if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your path could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
+    if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your playbooks could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
     const list = (r.data.courses || []).filter((x) => x.status === "locked");
     if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "The Simulator asks four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
     const full = await Promise.all(list.map((x) => SimulatorApi.get(x.id)));
@@ -168,9 +168,9 @@
     box.innerHTML = `<div class="sim-set">${list.map((cur, i) => {
       const c = full[i].ok ? full[i].data.config : null, rows = [["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)]];
       return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3><button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button></div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
-    }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>A new path</h3><p>Your paths of now stay as they are. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/start">New path</a></section></div>`;
+    }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>A new playbook</h3><p>Your playbooks of now stay as they are. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/start">New playbook</a></section></div>`;
     box.querySelectorAll("[data-archive]").forEach((b) => b.addEventListener("click", async () => {
-      if (window.NexusConfirm && !(await NexusConfirm("Archive this path?", "It leaves your paths and is kept as it was. Its name is free again.", "Archive"))) return;
+      if (window.NexusConfirm && !(await NexusConfirm("Archive this playbook?", "It leaves your playbooks and is kept as it was. Its name is free again.", "Archive"))) return;
       const r2 = await SimulatorApi.archive(b.dataset.archive, Number(b.dataset.version), SimulatorApi.newKey());
       if (!r2.ok && SimulatorApi.kind(r2.problem) !== "course-archived") { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
       wireSim();
