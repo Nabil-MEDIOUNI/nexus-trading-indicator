@@ -324,6 +324,19 @@ def _tail(lines, c, r, talk, start=False):
     lines.append("")
     lines.append("THE DAY'S 15 MINUTE CANDLES, 07:00 TO NOW")
     lines.append(_candles(c, r, upto))
+    # the entry lives on the lower timeframe: the 5m of the last three hours (the playthrough of 2026-11-22: "I cannot
+    # see the 5m", when his reasons named a 5m CHoCH and a 5m gap)
+    lines.append("")
+    lines.append("THE 5 MINUTE CANDLES OF THE LAST THREE HOURS")
+    lines.append(
+        _candles(
+            c,
+            r,
+            upto,
+            "5m",
+            frm=max(upto - 3 * 3600000, S.day_bounds(r["date"])[0] - B.DAY),
+        )
+    )
     if talk.get("said"):
         lines.append("")
         lines.append("THE TALK SO FAR")
