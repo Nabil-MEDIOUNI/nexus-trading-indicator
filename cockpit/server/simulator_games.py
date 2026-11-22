@@ -511,9 +511,12 @@ def _fold_one(gid, g, e, seen=None):
             )
         ):
             return g  # a position the API would refuse (no level 3 day, another moment, one still open, a value): passed over
+        why = _why_in(r, d)
+        if why is False:
+            return g  # a level 4 decision with no why, or a why that is not a fact: the API refuses it too
         r.setdefault("positions", []).append(
             {k: d[k] for k in ("at", "side", "entry", "stop", "target", "base", "tick")}
-            | {"placed": e["berlin"]}
+            | {"placed": e["berlin"], "why": why}
         )
     elif t == "round.skipped":
         r = (g.get("rounds") or {}).get(d.get("round"))
@@ -528,11 +531,19 @@ def _fold_one(gid, g, e, seen=None):
             or any(x["at"] == d.get("at") for x in r.get("positions") or [])
             or S.open_position(g)
             or not isinstance(words, str)
-            or not 1 <= len(words.strip()) <= 1000
+            or not 1 <= len(words.strip()) <= (2000 if d.get("why") else 1000)
+            or (
+                isinstance(d.get("why"), dict)
+                and words.strip() != str(d["why"].get("words", "")).strip()
+            )
         ):
             return g  # a skip the API would refuse: passed over
+        why = _why_in(r, d)
+        if why is False:
+            return g  # a level 4 skip with no why: the API refuses it too
         r.setdefault("skips", []).append(
             {"at": d["at"], "words": words.strip(), "given": e["berlin"]}
+            | ({"why": why} if why else {})
         )
     elif t == "round.closed":
         r = (g.get("rounds") or {}).get(d.get("round"))
@@ -1449,6 +1460,44 @@ def _level3_day(g, rid, at, what):
     return r
 
 
+def _why_in(r, d):
+    """The fold's side of his why: the why as kept, None when there is none to keep, False when the API would refuse: no why
+    on a level 4 day, a why on a level 3 day, a why that is not a fact. A decision written before the why existed (marked
+    by its upgrade) is kept without one."""
+    level = r.get("level", 1)
+    if d.get("why") is None:
+        return None if level < 4 or d.get("before_why") else False
+    if level < 4:
+        return False  # level 3's decisions keep their shape (a review of step 1, N4)
+    why, wrong = S.why_of(d["why"])
+    return False if wrong else why
+
+
+def _need_why(r, why):
+    """A decision on a day dealt on level 4 or later carries his why, a day of level 3 none (level 4 step 1)."""
+    if r.get("level", 1) < 4 and why:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "a day of level 3 takes no why",
+            [{"pointer": "/why", "detail": "a day of level 3 takes no why"}],
+        )
+    if r.get("level", 1) >= 4 and not why:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "your why: the tools you used, your words, how sure you are",
+            [
+                {
+                    "pointer": "/why",
+                    "detail": "your why: the tools you used, your words, how sure you are",
+                }
+            ],
+        )
+
+
 def _position(g, rid, headers, read_body):
     """A position at the price of the moment (level 3): {"side": long|short, "stop", "target", "at"}, the stop and the target
     on the chart's scale. The entry is the server's price, never the page's. Locked once placed, one at a time."""
@@ -1462,6 +1511,12 @@ def _position(g, rid, headers, read_body):
     )  # without an entry: the side and the two values alone
     if not _is_int(at):
         bad.append({"pointer": "/at", "detail": "the moment it is placed at"})
+    why = None
+    if (
+        body.get("why") is not None
+    ):  # his why (level 4 step 1): needed on a level 4 day, checked as facts on any
+        why, wrong = S.why_of(body["why"])
+        bad += wrong
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
     gid = g["id"]
@@ -1479,7 +1534,8 @@ def _position(g, rid, headers, read_body):
                 ev["data"].get("at"),
                 ev["data"].get("side"),
                 ev["data"].get("given"),
-            ) != (rid, at, side, [stop, target]):
+                ev["data"].get("why"),
+            ) != (rid, at, side, [stop, target], why):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
             return (
                 200,
@@ -1487,6 +1543,7 @@ def _position(g, rid, headers, read_body):
                 _one(g, rid),
             )
         r = _level3_day(g, rid, at, "positions")
+        _need_why(r, why)
         if S.open_position(g):
             raise Problem(
                 409,
@@ -1541,6 +1598,8 @@ def _position(g, rid, headers, read_body):
                 target,
             ],  # his values on the chart's scale: a retry is compared on them
         }
+        if why:
+            data["why"] = why
         bad = S.position_problems(side, entry, data["stop"], data["target"], tick)
         if bad:
             raise Problem(
@@ -1556,8 +1615,29 @@ def _skip(g, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     words, at = body.get("words"), body.get("at")
-    bad = []
-    if not isinstance(words, str) or not 1 <= len(words.strip()) <= 1000:
+    bad, why = [], None
+    if (
+        body.get("why") is not None
+    ):  # his why (level 4 step 1): its words are the skip's words
+        why, wrong = S.why_of(body["why"])
+        bad += wrong
+        if why:
+            # the skip's words are his why's words, whole: never cut, never a second text beside (a review, N2 and N3)
+            if (
+                isinstance(words, str)
+                and words.strip()
+                and words.strip() != why["words"]
+            ):
+                bad.append(
+                    {
+                        "pointer": "/words",
+                        "detail": "with a why, the skip's words are your why's words",
+                    }
+                )
+            words = why["words"]
+    if not isinstance(words, str) or not 1 <= len(words.strip()) <= (
+        2000 if why else 1000
+    ):
         bad.append(
             {"pointer": "/words", "detail": "what was missing, 1 to 1000 characters"}
         )
@@ -1566,6 +1646,8 @@ def _skip(g, rid, headers, read_body):
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
     data = {"round": rid, "at": at, "words": words.strip()}
+    if why:
+        data["why"] = why
     gid = g["id"]
     with LOG.hold(gid):
         g = game(gid)
@@ -1579,6 +1661,7 @@ def _skip(g, rid, headers, read_body):
         if same is False:
             raise _key_reused()
         r = _level3_day(g, rid, at, "skips")
+        _need_why(r, why)
         if at not in S.stops(g, r):
             raise Problem(
                 409,
