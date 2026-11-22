@@ -207,7 +207,7 @@ document.addEventListener("click", (e) => {
 // ---------------------------------------------------------------- dialogs opened from the top bar
 function openDialog(id) { const d = $(id); if (!d.open) d.showModal(); }
 $("shortcutsBtn").addEventListener("click", () => openDialog("shortcutsDialog"));
-// Help is a page (web/help-view.js): the rail's Help and the footer's How it works open it on The cycle
+// Help is a page (web/help-view.js): the rail's Help and the footer's How it works open it on The Simulator
 $("footHelpBtn").addEventListener("click", () => { history.pushState({ nx: 1 }, "", "/help"); showView("help", false); });
 
 // ---------------------------------------------------------------- keyboard shortcuts

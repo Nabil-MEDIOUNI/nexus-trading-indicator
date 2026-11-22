@@ -127,3 +127,56 @@ for date in sorted(first)[:8]:
     play(date, AGAIN, of=first[date])
 assert G.game(gid)["level"] == 3, G.game(gid)["level"]
 print("level 3")
+
+# with a third argument "4": 40 level 3 days, each ended with one trade to its target, as the server tests write them
+# (test_simulator_deciding.write_day), so level 4 opens
+if len(sys.argv) > 3 and sys.argv[3] == "4":
+    day, n = datetime.date(2022, 1, 3), 0
+    while n < 40:
+        if day.weekday() < 5:
+            date = day.isoformat()
+            key = f"l3-{date}"
+            G._write(
+                gid, key, "round.dealt", {"kind": "blind", "coin": "ALGO", "date": date}
+            )
+            rid = rid_of(key)
+            start, last = S.day_bounds(date)
+            G._write(
+                gid,
+                f"p-{rid}",
+                "round.placed",
+                {
+                    "round": rid,
+                    "at": start,
+                    "side": "long",
+                    "entry": 1.0,
+                    "stop": 0.99,
+                    "target": 1.02,
+                    "base": 1.0,
+                    "tick": 0.0001,
+                    "given": [99, 102],
+                },
+            )
+            G._write(
+                gid, f"m-{rid}", "round.moved", {"round": rid, "to": start + 3600000}
+            )
+            G._write(
+                gid,
+                f"c-{rid}",
+                "round.closed",
+                {
+                    "round": rid,
+                    "at": start,
+                    "exit": "target",
+                    "R": 2.0,
+                    "closed_at": start + 1800000,
+                    "ran_to": start + 1800000,
+                    "mins": 30,
+                    "gap": False,
+                },
+            )
+            G._write(gid, f"e-{rid}", "round.moved", {"round": rid, "to": last})
+            n += 1
+        day += datetime.timedelta(days=1)
+    assert G.game(gid)["level"] == 4, G.game(gid)["level"]
+    print("level 4")

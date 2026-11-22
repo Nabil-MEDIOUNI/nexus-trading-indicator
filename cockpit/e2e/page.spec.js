@@ -104,7 +104,7 @@ test.describe("the desk", () => {
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
-    await expect(page.locator(".set-table tbody tr")).toHaveCount(4); // folded under the actions
+    await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions, the Simulator's games first
     await expect(page.getByRole("link", { name: "Export", exact: true })).toHaveAttribute("href", "/api/data/export");
     const del = page.locator("#setDelete");
     await expect(del).toBeDisabled();

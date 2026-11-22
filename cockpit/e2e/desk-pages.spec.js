@@ -43,14 +43,14 @@ test.describe("the desk", () => {
     await page.locator("#helpBtn").click();
     await expect(page.locator("#helpPage .help-cycle .hc-node")).toHaveCount(5);
     await expect(page.locator("#helpPage .help-cycle .hc-steps li")).toHaveCount(5);
-    await expect(page.locator("#helpPage .help-cycle .hc-steps li").first()).toContainText("Backtest");
+    await expect(page.locator("#helpPage .help-cycle .hc-steps li").first()).toContainText("Simulator"); // the loop starts in the Simulator (2026-11-22)
     for (const w of [1440, 390]) {
       await page.setViewportSize({ width: w, height: 900 });
       const got = await page.evaluate(() => { const b = document.querySelector("#helpBody"), svg = document.querySelector("#helpPage .hc"), r = svg.getBoundingClientRect(); const out = [...svg.querySelectorAll(".hc-node, .hc-labels text, .hc-mid")].filter((n) => { const x = n.getBoundingClientRect(); return x.left < r.left - 1 || x.right > r.right + 1 || x.top < r.top - 1 || x.bottom > r.bottom + 1; }).length; const boxes = [...svg.querySelectorAll(".hc-node rect, .hc-labels text, .hc-mid text")].map((n) => n.getBoundingClientRect()); const overlap = boxes.some((a, i) => boxes.slice(i + 1).some((c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1)); return { over: b.scrollWidth > b.clientWidth + 1, cut: out, arrows: svg.querySelectorAll(".hc-arrows path").length, overlap }; });
       expect(got, `${w}px`).toEqual({ over: false, cut: 0, arrows: 5, overlap: false });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator("#helpPage .help-pages:not(.help-kz) li")).toHaveCount(8); // Improve too, Accounts
+    await expect(page.locator("#helpPage .help-pages:not(.help-kz) li")).toHaveCount(11); // 4 on the rail, 7 a system's (Improve and Accounts too)
     await expect(page.locator("#helpPage .help-kz li")).toHaveCount(4); // Asia, London, NY AM, NY PM
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help"); // Help is a page
   });
@@ -98,7 +98,7 @@ test.describe("the desk", () => {
     await home(page); await seed(page);
     await page.locator("#helpBtn").click();
     await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/help");
-    await expect(page.locator('#helpNav [data-help-part="cycle"]')).toHaveAttribute("aria-current", "page");
+    await expect(page.locator('#helpNav [data-help-part="simulator"]')).toHaveAttribute("aria-current", "page"); // /help is the Simulator (the trader, 2026-11-22)
     const fams = await page.evaluate(() => fetch("/api/setups/records").then((r) => r.json()).then((j) => j.families.slice().sort((a, b) => a.rank - b.rank).map((f) => f.family)));
     expect(fams.length).toBeGreaterThan(0);
     await expect(page.locator("#helpList a")).toHaveCount(fams.length);
@@ -146,7 +146,7 @@ test.describe("the desk", () => {
       expect(got, `${w}px`).toEqual({ over: false, cut: 0, overlap: false });
     }
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(".help-path > li h4")).toHaveText(["Look at Live", "Missed something?", "A trade closed", "Learn from a trade", "Read Improve"]);
+    await expect(page.locator(".help-path > li h3")).toHaveText(["Play a day", "Read your path", "Look at Live", "A trade closed", "Learn from a trade", "Read Improve"]);
     expect(await page.locator('[data-help-pane="do"] .btn').count(), "no button drawn inside the text").toBe(0);
     for (const p of await page.locator(".help-path > li p").all()) expect((await p.innerText()).split(/\s+/).length, "one short sentence a step").toBeLessThanOrEqual(22);
     // 2026-11-06: the trader wants no pictures in the repo, the steps are words beside the one drawn picture
@@ -212,7 +212,7 @@ test.describe("the desk", () => {
     await page.goto(`/help/scout-and-bodyguard?asof=${ASOF}`);
     const pane = page.locator('#helpBody [data-help-pane="parts"]');
     await expect(pane.locator("h2")).toHaveText("Scout and bodyguard");
-    await expect(pane.locator(".hc-steps li b")).toHaveText(["The scout.", "The bodyguard.", "The firm's limits.", "One way."]);
+    await expect(pane.locator(".hc-steps li b")).toHaveText(["The scout.", "The bodyguard.", "The firm's limits.", "One way.", "In the Simulator."]);
     await expect(pane).toContainText("passes at +10%");
     await expect(pane).toContainText("floor of -6%");
     await expect(pane).toContainText("loses 3% of the balance that day started with");
