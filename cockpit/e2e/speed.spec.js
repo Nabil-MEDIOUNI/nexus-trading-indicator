@@ -70,11 +70,16 @@ test("the chart changes its timeframe and an indicator fast", async ({ page }) =
 test("the Simulator's path draws within 1,500 ms of its address, and a day's panel within 1,500 ms of a click", async ({ page }) => {
   await page.goto(`/settings?asof=${ASOF}`);
   const id = await page.evaluate(async () => (await (await fetch("/api/v1/courses", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": "speed-path" }, body: JSON.stringify({ name: "Speed", style: "day" }) })).json()).id);
-  const t0 = Date.now();
-  await page.goto(`/simulator?asof=${ASOF}`);
-  await expect(page.locator(".sim-level-name").first()).toHaveText("How you read");
-  const first = Date.now() - t0;
-  console.log(`the Simulator: the path ${first} ms`);
   expect(id).toMatch(/^c_/);
+  let t0 = Date.now();
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator(".sim-sims .sim-level-name", { hasText: "Speed" })).toBeVisible();
+  const list = Date.now() - t0;
+  t0 = Date.now();
+  await page.goto(`/simulator/${id}?asof=${ASOF}`);
+  await expect(page.locator(".sim-level-name").first()).toHaveText("Trade and explain");
+  const first = Date.now() - t0;
+  console.log(`the Simulator: the list ${list} ms, the path ${first} ms`);
+  expect(list, "the list, from its address").toBeLessThan(1500);
   expect(first, "the path, from its address").toBeLessThan(1500);
 });
