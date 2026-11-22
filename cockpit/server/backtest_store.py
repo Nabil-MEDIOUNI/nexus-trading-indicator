@@ -5,6 +5,7 @@ trader's reason or reopened. The open forward trades are ended from the stored 1
 
 import json
 import os
+import re
 import time
 
 import position_result
@@ -275,6 +276,11 @@ def _backtest_trade(x):
         "setup": _text(
             x.get("setup") or "", 300
         ),  # a setup's name carries its conditions
+        # the graduated system whose rule found it (docs/simulator.md, After graduation), None for a trade of no system
+        "system": x["system"]
+        if isinstance(x.get("system"), str)
+        and re.fullmatch(r"c_[a-z0-9]{6,24}", x["system"])
+        else None,
         "orderAt": x["orderAt"],
         "touchAt": x.get("touchAt") if _num(x.get("touchAt")) else None,
         "entry": pos["entry"],
@@ -375,17 +381,21 @@ SHOWN_LATE_MS = (
 )  # two detector runs and some: a trade shown later than this was not seen in time
 
 
-def import_backtest_trades(reviews_dir, items, source="backtest"):
+def import_backtest_trades(reviews_dir, items, source="backtest", system=None):
     """A run of one source (a posted book, the detector): its backtest trades replace the ones of the same source the
     trader has not touched yet; a backtest trade taken or set aside keeps its state, and the other source's backtest trades stay. Returns the
-    counts."""
+    counts. system: a system's own backtest, replacing only that system's trades (each row is tagged with it)."""
     if source not in BACKTEST_TRADE_SOURCES:
         raise StoreError("unknown source of backtest trades")
     # the system's four years of trades, one per take (13,070 on 2026-10-22), go in as one list
     if not isinstance(items, list) or len(items) > 50000:
         raise StoreError("backtest trades come as a list of at most 50000")
     fresh = [
-        _backtest_trade(dict(x, source=source) if isinstance(x, dict) else x)
+        _backtest_trade(
+            dict(x, source=source, **({"system": system} if system else {}))
+            if isinstance(x, dict)
+            else x
+        )
         for x in items
     ]
     with _lock:
@@ -396,6 +406,8 @@ def import_backtest_trades(reviews_dir, items, source="backtest"):
             for x in old.values()
             if x.get("status") != "new"
             or (x.get("source") or "backtest") != source
+            or x.get("system")
+            != system  # a system's trades are its own, a run of no system leaves them too
             # the forward record: a detected trade with a position stays when it leaves the detector's two day window
             or (
                 source == "live"

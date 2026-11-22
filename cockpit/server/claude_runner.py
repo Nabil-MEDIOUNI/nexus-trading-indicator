@@ -57,7 +57,7 @@ def stop_claude(body):
     return {"stopped": p is not None}
 
 
-def ask_claude(prompt, look_in=None, effort=None):
+def ask_claude(prompt, look_in=None, effort=None, raw=False):
     """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
     with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it: then HttpError 409 "stopped"."""
     call = getattr(_claude_call, "id", None)
@@ -137,4 +137,5 @@ def ask_claude(prompt, look_in=None, effort=None):
             f"Claude did not answer (exit {p.returncode}): {why[:160]}",
         )
     # no dash and no semicolon in anything the application shows, whichever prompt asked
-    return reviews_replies.plain_text(text)
+    # raw: code, whose semicolons and dashes are its own (a system's rule, system_rules.py): only words are made plain
+    return text if raw else reviews_replies.plain_text(text)

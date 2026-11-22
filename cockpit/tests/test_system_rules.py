@@ -1,0 +1,308 @@
+"""A graduated system's rules (server/system_rules.py, docs/simulator.md, After graduation).
+
+Claude, played here by a small script, writes a setup as code. The code is refused when it reaches for a file, a process or
+anything but the kit, and a draft that reads a candle after its moment can never be kept. A draft is checked against his
+own trades of the setup (how many it finds, how many more it takes) and runs in the system only once he keeps it, when
+the system's setups file lists it for the detector. A made up history (NEXUS_KRAKEN_DB). Run with: npm run test:server"""
+
+import json
+import math
+import os
+import sqlite3
+import tempfile
+import unittest
+
+import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
+import test_simulator_courses as TC
+
+import claude_runner
+import simulator_courses as C
+import system_rules as R
+
+MIN, DAY = 60000, 86400000
+TF = {
+    "5m": 5 * MIN,
+    "15m": 15 * MIN,
+    "1h": 60 * MIN,
+    "4h": 240 * MIN,
+    "1d": DAY,
+    "1w": 7 * DAY,
+}
+
+
+def price(t):
+    # two slow waves and a fast one: the fast one makes the small pivots a 5m break needs
+    return (
+        100
+        + 4 * math.sin(t / (5 * 3600000))
+        + 2 * math.sin(t / (31 * 3600000))
+        + 0.4 * math.sin(t / (11 * 60000))
+    )
+
+
+def history(path, frm, to):
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE agg (pair TEXT, tf TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL)"
+    )
+    db.execute(
+        "CREATE TABLE m1 (pair TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL)"
+    )
+    rows = []
+    for tf, ms in TF.items():
+        back = {"5m": 60, "15m": 80, "1h": 150}.get(tf, 700) * DAY
+        t = (frm - back) // ms * ms
+        while t + ms <= to:
+            o, c, mid = price(t), price(t + ms), price(t + ms / 2)
+            rows.append(
+                (
+                    "BTC",
+                    tf,
+                    t,
+                    o,
+                    max(o, c, mid) * 1.0005,
+                    min(o, c, mid) * 0.9995,
+                    c,
+                    1,
+                )
+            )
+            t += ms
+    db.executemany("INSERT INTO agg VALUES (?,?,?,?,?,?,?,?)", rows)
+    db.commit()
+    db.close()
+
+
+HONEST = """const K = require(KIT);
+exports.scan = ({ candles, now, since }) => {
+  const out = [];
+  for (const { t } of K.closes(candles, since, now)) {
+    const f = K.at(candles, t), a = f.tf["1h"], b = f.tf["5m"];
+    if (!a || !b || !b.lastBreak || b.lastBreak.dir !== 1 || b.lastBreak.at !== t) continue;
+    out.push(K.trade({ key: t, side: "long", t, entry: f.price, stop: f.price * 0.99, target: f.price * 1.02, facts: ["1H up"] }));
+  }
+  return out;
+};"""
+CHEAT = HONEST.replace(
+    "const f = K.at(candles, t)",
+    "const z = candles.b5[candles.b5.length - 1], f = K.at(candles, t)",
+).replace("if (!a ||", "if (z.close < f.price || !a ||")
+ANSWER = "```js\n{code}\n```\nSAYS: The 1H swing is up\nSAYS: A 5m break up closes now\nSAYS: Stop 1 percent under, target 2 percent over\n"
+FAKE = r"""import sys, os
+sys.stdin.read()
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "answer.txt"), encoding="utf-8") as f:
+    print(f.read())
+"""
+
+
+class Rules(TC.CoursesBase):
+    def setUp(self):
+        super().setUp()
+        self.dir = tempfile.mkdtemp(prefix="nexus-rules-")
+        self.frm = 1704672000000  # 2024-01-08 00:00 UTC
+        self.db = os.path.join(self.dir, "history.sqlite")
+        history(self.db, self.frm, self.frm + 4 * DAY)
+        self._env = os.environ.get("NEXUS_KRAKEN_DB")
+        os.environ["NEXUS_KRAKEN_DB"] = self.db
+        with open(os.path.join(self.dir, "fake.py"), "w", encoding="utf-8") as f:
+            f.write(FAKE)
+        claude_runner.CLAUDE_CMD = os.path.join(self.dir, "fake.py")
+
+    def tearDown(self):
+        claude_runner.CLAUDE_CMD = "claude"
+        if self._env is None:
+            os.environ.pop("NEXUS_KRAKEN_DB", None)
+        else:
+            os.environ["NEXUS_KRAKEN_DB"] = self._env
+        super().tearDown()
+
+    def answer(self, code):
+        with open(os.path.join(self.dir, "answer.txt"), "w", encoding="utf-8") as f:
+            f.write(ANSWER.format(code=code))
+
+    def system(self, trades):
+        """A graduated system with one setup and his trades of it, on the Berlin day of the first, written as its events."""
+        import datetime
+        from zoneinfo import ZoneInfo
+
+        date = (
+            datetime.datetime.fromtimestamp(trades[0] / 1000, ZoneInfo("Europe/Berlin"))
+            .date()
+            .isoformat()
+        )
+        c = self.create("Rules")[0]
+        cid = c["id"]
+        C._write(
+            cid, "d1", "round.dealt", {"kind": "blind", "coin": "BTC", "date": date}
+        )
+        C._write(
+            cid,
+            "s1",
+            "setup.written",
+            {
+                "id": "sabcd1234",
+                "name": "Up breaks",
+                "parts": {"entry": "a 5m break up"},
+                "trades": [],
+            },
+        )
+        C._write(cid, "g1", "course.graduated", {})
+        full = C.course(cid)
+        rid = next(iter(full["rounds"]))
+        full["rounds"][rid]["positions"] = [
+            {"at": t, "side": "long", "check": {"setup": "sabcd1234", "follows": True}}
+            for t in trades
+        ]
+        return full
+
+    def rule_trades(self):
+        """What the honest rule finds on the first Berlin day it finds two trades on."""
+        mod = os.path.join(self.dir, "honest.js")
+        code, why = R.guard(HONEST)
+        self.assertIsNone(why)
+        with open(mod, "w", encoding="utf-8") as f:
+            f.write(code)
+        for k in range(1, 4):
+            start = self.frm + k * DAY - 3600000  # a day from 00:00 Berlin
+            got = R.run(mod, [{"coin": "BTC", "from": start, "to": start + DAY}])[
+                "trades"
+            ]
+            if len(got) >= 2:
+                return got
+        return got
+
+    def test_the_guard_keeps_a_rule_to_the_kit(self):
+        self.assertIsNotNone(R.guard(HONEST)[0])
+        for bad, why in [
+            (
+                HONEST.replace("require(KIT)", 'require("fs")'),
+                "reads something other than the kit",
+            ),
+            (
+                HONEST + "\nconst x = require(KIT); require('child_process');",
+                "other than the kit",
+            ),
+            (
+                HONEST.replace("const out = [];", "const out = []; process.exit(1);"),
+                "reaches for a file",
+            ),
+            ("const K = require(KIT);", "no scan function"),
+        ]:
+            self.assertIn(why, R.guard(bad)[1])
+
+    def test_a_draft_is_checked_against_his_trades_and_kept_only_on_his_word(self):
+        found = self.rule_trades()
+        self.assertGreaterEqual(
+            len(found), 2, "the made up day holds trades of the rule"
+        )
+        far = found[0]["orderAt"] - 6 * 3600000  # one trade of his the rule never takes
+        c = self.system([found[0]["orderAt"], found[1]["orderAt"] + 10 * MIN, far])
+        self.answer(HONEST)
+        got = R.draft(c, "sabcd1234")
+        self.assertEqual(
+            got["says"],
+            [
+                "The 1H swing is up",
+                "A 5m break up closes now",
+                "Stop 1 percent under, target 2 percent over",
+            ],
+        )
+        self.assertEqual(
+            (
+                got["check"]["found"],
+                got["check"]["of"],
+                got["check"]["extra"],
+                got["check"]["lookahead"],
+            ),
+            (2, 3, len(found) - 2, False),
+        )
+        sysfile = os.path.join(R.root(), c["id"], "setups.json")
+        self.assertFalse(os.path.exists(sysfile), "a draft never runs in the system")
+        self.assertEqual(R.rules(c)[0]["state"], "draft")
+        self.assertEqual(R.keep(c, "sabcd1234"), {"kept": 1})
+        listed = json.load(open(sysfile, encoding="utf-8"))["setups"]
+        self.assertEqual(
+            [(x["key"], x["name"], x["system"]) for x in listed],
+            [("sabcd1234", "Up breaks", c["id"])],
+        )
+        self.assertTrue(os.path.exists(listed[0]["module"]))
+        r = R.rules(c)[0]
+        self.assertEqual((r["state"], r["version"], r["draft"]), ("live", 1, None))
+        self.assertIn("refused", R.keep(c, "sabcd1234"))  # nothing left to keep
+
+    def test_a_draft_that_reads_after_its_moment_is_never_kept(self):
+        found = self.rule_trades()
+        c = self.system([found[0]["orderAt"]])
+        self.answer(CHEAT)
+        got = R.draft(c, "sabcd1234")
+        self.assertTrue(got["check"]["lookahead"])
+        self.assertIn("after its moment", R.keep(c, "sabcd1234")["refused"])
+
+    def test_a_draft_reaching_for_a_file_is_refused_through_the_api(self):
+        c = self.system([self.frm + DAY])
+        self.answer(HONEST.replace("require(KIT)", 'require("fs")'))
+        st, _, body = self.req(
+            "POST", f"/api/v1/systems/{c['id']}/rules/sabcd1234/draft", {}
+        )
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (422, "rule-refused"))
+        st, _, body = self.req("GET", f"/api/v1/systems/{c['id']}/rules")
+        self.assertEqual((st, body["rules"][0]["state"]), (200, "none"))
+        st, _, body = self.req(
+            "POST", f"/api/v1/systems/{c['id']}/rules/snothing99/draft", {}
+        )
+        self.assertEqual(st, 404)
+
+
+class SystemBacktests(unittest.TestCase):
+    """Each system's backtest trades are its own: an import replaces that system's untouched trades and no other's."""
+
+    def row(self, t, sys_id=None):
+        r = {
+            "coin": "BTC",
+            "tf": "5m",
+            "kz": "London",
+            "side": 1,
+            "orderAt": t,
+            "entry": 100,
+            "stop": 99,
+            "target": 102,
+            "setup": "Up breaks",
+        }
+        return dict(r, system=sys_id) if sys_id else r
+
+    def test_an_import_replaces_its_own_system_only(self):
+        import backtest_store as B
+
+        d = tempfile.mkdtemp(prefix="nexus-bt-")
+        B.import_backtest_trades(
+            d, [self.row(1704700000000), self.row(1704700300000)], system="c_aaaaaa1111"
+        )
+        B.import_backtest_trades(d, [self.row(1704701000000)], system="c_bbbbbb2222")
+        B.import_backtest_trades(
+            d, [self.row(1704702000000)]
+        )  # a backtest of no system
+        by = lambda: sorted(
+            (x.get("system") or "", x["orderAt"]) for x in B.backtest_trades(d)
+        )  # noqa: E731
+        self.assertEqual(len(by()), 4)
+        B.import_backtest_trades(d, [self.row(1704700600000)], system="c_aaaaaa1111")
+        self.assertEqual(
+            by(),
+            sorted(
+                [
+                    ("c_aaaaaa1111", 1704700600000),
+                    ("c_bbbbbb2222", 1704701000000),
+                    ("", 1704702000000),
+                ]
+            ),
+        )
+        bad = B.import_backtest_trades(
+            d, [dict(self.row(1704703000000), system="../x")]
+        )
+        self.assertTrue(
+            all(x.get("system") != "../x" for x in B.backtest_trades(d)), bad
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

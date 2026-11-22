@@ -1705,8 +1705,87 @@ def _seen_everywhere():
     return out
 
 
-def _systems(method, rest):
-    """The systems: the courses that graduated, read only (a course graduates on his word once level 4 passed)."""
+def _rules(method, rest, read_body):
+    """A system's rules (system_rules.py): GET lists them, POST <setup>/draft has Claude write one, POST <setup>/keep
+    keeps the draft on his word."""
+    import system_rules as R
+    from http_utils import HttpError
+
+    c = course(rest[0]) if re.fullmatch(COURSE_ID, rest[0]) else None
+    if not c or c["status"] != "graduated":
+        read_body()
+        raise Problem(
+            404,
+            "system-not-found",
+            "No such system",
+            "No simulation with this id graduated.",
+        )
+    if len(rest) == 2:
+        if method != "GET":
+            read_body()
+            raise Problem(
+                405,
+                "method-not-allowed",
+                "Not allowed",
+                "The rules are read here.",
+                headers={"Allow": "GET"},
+            )
+        return 200, {}, {"rules": R.rules(c)}
+    sid = rest[2]
+    s = (c.get("setups") or {}).get(sid)
+    if len(rest) != 4 or method != "POST" or rest[3] not in ("draft", "keep"):
+        read_body()
+        raise Problem(404, "not-found", "Not found", "No such address in the API.")
+    if not s or s.get("retired"):
+        read_body()
+        raise Problem(
+            404,
+            "setup-not-found",
+            "No such setup",
+            "This system keeps no setup with this id.",
+        )
+    if rest[3] == "keep":
+        read_body()
+        got = R.keep(c, sid)
+        if got.get("refused"):
+            raise Problem(409, "rule-not-kept", "The rule was not kept", got["refused"])
+        return 200, {}, {"rules": R.rules(c)}
+    body = _body(read_body)
+    note = body.get("note")
+    if note is not None and (
+        not isinstance(note, str) or not 1 <= len(note.strip()) <= 2000
+    ):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "Your words on the draft, 1 to 2000 characters.",
+            [{"pointer": "/note", "detail": "1 to 2000 characters"}],
+        )
+    try:
+        got = R.draft(c, sid, note.strip() if note else None)
+    except HttpError as e:
+        raise Problem(
+            409 if e.code == "stopped" else 502,
+            "stopped" if e.code == "stopped" else "claude-unavailable",
+            "Claude did not answer",
+            e.message,
+        ) from None
+    if got.get("refused"):
+        raise Problem(
+            422,
+            "rule-refused",
+            "The rule was not written",
+            f"{got['refused']} Let Claude write it again.",
+        )
+    return 200, {}, {"rules": R.rules(c)}
+
+
+def _systems(method, rest, read_body=lambda: b""):
+    """The systems: the courses that graduated, read only (a course graduates on his word once level 4 passed), and
+    their rules."""
+    if len(rest) >= 2 and rest[1] == "rules":
+        return _rules(method, rest, read_body)
     if len(rest) > 1:
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     if method != "GET":
@@ -1741,7 +1820,7 @@ def handle(method, path, headers, read_body, query=""):
             method = "GET"  # the same headers, the server sends no body
         parts = [p for p in path.split("/") if p][2:]  # after /api/v1
         if parts[:1] == ["systems"]:
-            return _systems(method, parts[1:])
+            return _systems(method, parts[1:], read_body)
         if parts[:1] != ["courses"]:
             raise Problem(404, "not-found", "Not found", "No such address in the API.")
         rest = parts[1:]
