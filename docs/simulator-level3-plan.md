@@ -140,8 +140,31 @@ Built, decided on the way:
   when a result reaches the page before the day passes its exit, and when a position can be moved after it is placed.
 - **A fresh review of the level,** every browser file one at a time, then the commit.
 
+Built, decided on the way:
+
+- **The deciding test plays a real ALGO day at a phone's width** (390 px, the form): his plan, a skip and its note, a read,
+  a Place refused because the day moved on in another tab (its words, the focus kept), the position placed, a second
+  placement refused and no other verb reaching a position, a reload with its three lines, its result from the log. Then a
+  made-up player through the API until level 4 opens (67 days, 44 placed, 23 skipped, 30 trades with a result).
+- **The exit minute is checked exactly.** The day is moved to the minute the test plays as the exit (from the day's own
+  minutes) and one minute on: no result at the first, the result with that minute as its close at the second. A run with
+  only the server's guard removed passed before this, since an exit inside the still forming minute is one minute in hours.
+- **No result before its exit is guarded twice:** in `_settle` and in the fold. With only the first removed, the early write
+  is dropped and its key is spent, so the result is lost: the test fails on that too.
+- **The random entry depends on the round's id,** which is its event number. A run that writes more events before a day
+  draws other random entries for the days after. A dealt round keeps its id and its draw.
+
 ## Written down, not built in level 3
 
 - Claude's questions at the placement and the lesson talk after the result (the design's talk) come with their own step.
 - Every trade graded twice (process and result) needs his confirmed concepts: level 4.
 - Waiting orders are not part of the game (the design): a position enters at the price of the moment it is placed.
+- **Left from the review of the whole level (2026-11-22), for level 4's plan:**
+  - The accounts take every day from level 3 on, so level 3's Results measure still moves once level 4 opens. Decided: it
+    is to stay level 3's own. Level 4's plan splits the accounts by level when it adds its own.
+  - The random entry is played over gaps in the prices and counted, where his own trade over a gap is left out. It also
+    reads up to 8 weeks past its day without marking those days seen. Both to match his own trades.
+  - A "no trade" is dated by its placement, not by the minute its fill was read from.
+  - The API takes a position or a skip at a checkpoint before his read there. The page keeps the order.
+  - A day stopped by its loss shows its note only until a reload (the page does not read the accounts' day stop).
+  - The pace (days to a pass or a fail) and each account's days are in the accounts answer only as counts.

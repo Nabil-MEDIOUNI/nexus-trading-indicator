@@ -255,8 +255,9 @@
     } else if (round.moment >= round.end || waiting()) {
       html = head + (list || `<p class="k">${round.moment >= round.end ? "The day is over." : "Your read first, then your position."}</p>`);
       if (chart && chart.setLevels) chart.setLevels([]);
-    } else if (posNote && posNote.key === draftKey()) { // a skip here, or a day stopped by its loss: said once, no form to fail
-      html = head + `<p id="simPosNote">${esc(posNote.text)}</p>` + list;
+    } else if ((posNote && posNote.key === draftKey()) || skippedHere()) { // a skip here, or a day stopped by its loss: no form to fail
+      // a skip is in the round itself, so a reload says it too (a review of the level, N2)
+      html = head + `<p id="simPosNote">${esc(posNote && posNote.key === draftKey() ? posNote.text : SKIPPED)}</p>` + list;
       if (chart && chart.setLevels) chart.setLevels([]);
     } else {
       const price = await priceNow();
@@ -306,6 +307,8 @@
     if (kind === "day-loss" || kind === "skipped-here") { posNote = { key: draftKey(), text: r.problem.detail || r.problem.title }; return paintPos().then(focusPos); }
     return posError(r.problem.detail || r.problem.title, FIELD[pointer] || null);
   }
+  const SKIPPED = "Skipped here. Move the day on to take a position.";
+  const skippedHere = () => (round.skips || []).some((x) => x.at === round.moment);
   const focusPos = () => { const h = $("simPosH"); if (h) h.focus(); };
   const posWaiting = () => { const b = $("simPos"); return !b || b.getAttribute("aria-busy") === "true"; };
   async function place() {
@@ -339,7 +342,7 @@
     if (my !== token) return;
     if (!r.ok) return refused(r, my);
     round = r.data;
-    posNote = { key: draftKey(), text: "Skipped here. Move the day on to take a position." }; // no form left to fail (N1)
+    posNote = { key: draftKey(), text: SKIPPED }; // no form left to fail (N1)
     await paintPos();
     const h = $("simPosH"); if (h) h.focus(); // the keyboard never drops to the page
   }
