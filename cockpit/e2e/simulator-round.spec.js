@@ -428,12 +428,32 @@ test("level 4: his why with the position, each part asked on its field, kept aft
   await expectNoViolations(page, "the why's form");
   expect(await controlAudit(page, "#simPos")).toEqual([]);
   await page.locator("#simPosPlace").click();
+  // the questions about it (level 4 step 2): three, one on what would have made him skip, the day waiting for them
+  await expect(page.locator("#simAskForm label")).toHaveCount(3);
+  await expect(page.locator("#simAskForm")).toContainText("What would have made you skip this?");
+  await expect(page.locator("#simRoundNextName")).toHaveText("Your answers first");
+  await expect(page.locator("#simRoundNext")).toHaveAttribute("aria-disabled", "true");
+  await page.locator("#simAsk0").fill("The sweep of the Asia low.");
+  await page.reload(); // half written answers stay through a reload, in this tab (a review of step 2, N5)
+  await expect(page.locator("#simAsk0")).toHaveValue("The sweep of the Asia low.");
+  await page.locator("#simAsk2").fill("A close back under the low.");
+  await page.locator("#simAskGive").click();
+  await expect(page.locator("#simAskErr")).toHaveText("Answer each question, in a few words at least.");
+  await expect(page.locator("#simAsk1")).toBeFocused();
+  await page.locator("#simAsk1").fill("The 1H for the context, the 5m for the entry.");
+  await expectNoViolations(page, "the questions");
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+  await page.locator("#simAskGive").click();
   await expect(page.locator("#simPosNow")).toContainText(/^Long from /);
+  await expect(page.locator("#simPosH")).toBeFocused();
+  await expect(page.locator(".sim-answers dd")).toHaveText(["The sweep of the Asia low.", "The 1H for the context, the 5m for the entry.", "A close back under the low."]);
+  await expect(page.locator("#simRoundNext")).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.locator("#simPosWhyNow")).toHaveText(`Your why: ${words}`);
   const placed = JSON.parse(require("fs").readFileSync(require("path").join(app.dir, "simulator", gid, "events.jsonl"), "utf8").trim().split("\n").filter((l) => l.includes('"round.placed"')).pop());
   expect(placed.data.why).toEqual({ tools: ["liquidity", "structure"], words, sure: 2 });
   await page.reload();
   await expect(page.locator("#simPosWhyNow")).toHaveText(`Your why: ${words}`);
+  await expect(page.locator(".sim-answers dd")).toHaveCount(3); // his answers stay, after a reload too
   expect(await hasHorizontalOverflow(page)).toBe(false);
   for (const t of await page.locator("#simPos").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
   expect(errors).toEqual([]);
@@ -468,6 +488,11 @@ test("level 4: a skip carries his why, each missing part said on its field", asy
   await expect(page.locator("#simPosErr")).toHaveText("Say how sure you are.");
   await page.locator('#simPosSure [data-pos-sure="3"]').click();
   await page.locator("#simSkipGive").click();
+  // the skip's two questions before anything else
+  await expect(page.locator("#simAskForm label")).toHaveCount(2);
+  await page.locator("#simAsk0").fill("A sweep and a close back.");
+  await page.locator("#simAsk1").fill("The 15m.");
+  await page.locator("#simAskGive").click();
   await expect(page.locator("#simPosNote")).toHaveText("Skipped here. Move the day on to take a position.");
   const skipped = JSON.parse(require("fs").readFileSync(require("path").join(app.dir, "simulator", gid, "events.jsonl"), "utf8").trim().split("\n").filter((l) => l.includes('"round.skipped"')).pop());
   expect(skipped.data.why).toEqual({ tools: ["liquidity"], words, sure: 3 });

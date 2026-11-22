@@ -329,6 +329,85 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
+# the questions after a decision (level 4 step 2): the design's list, from Klein's Critical Decision Method, in plain words.
+# Never written by Claude, never a reason suggested: each asks him about his own moment of decision
+QUESTIONS = {
+    "position": (
+        "What did you notice first?",
+        "Which timeframe gave you the context, and which one the entry?",
+        "What confirmed it?",
+        "Why this entry, and not a better price later?",
+        "Why the stop there: what would it mean if price reached it?",
+        "Why that target: what draws price there?",
+        "What would have made you skip this?",
+    ),
+    "skip": (
+        "What would have made it a trade?",
+        "Which timeframe told you to wait?",
+        "What would you watch for at the next checkpoint?",
+    ),
+}
+ALWAYS = "What would have made you skip this?"  # every position asks it: the option he did not take
+
+
+def questions(gid, rid, at, kind):
+    """The questions for a decision: a position gets two drawn and ALWAYS, a skip two of its three. Drawn by the game, the
+    day and the moment, so they are the same on every answer and every reload, and never need Claude."""
+    import hashlib
+
+    seed = int(
+        hashlib.sha256(
+            f"{gid}|{rid}|{at}|{kind}|questions".encode("utf-8")
+        ).hexdigest(),
+        16,
+    )
+    pool = [q for q in QUESTIONS[kind] if q != ALWAYS]
+    picks = []
+    for _ in range(2):
+        seed, i = divmod(seed, len(pool))
+        picks.append(pool.pop(i))
+    return picks + [ALWAYS] if kind == "position" else picks
+
+
+def answers_of(answers, n):
+    """His answers to n questions: (the answers as kept, problems). One answer a question, each 1 to 2000 characters."""
+    if not isinstance(answers, list) or len(answers) != n:
+        return None, [
+            {
+                "pointer": "/answers",
+                "detail": f"one answer for each of the {n} questions",
+            }
+        ]
+    bad = [
+        {"pointer": f"/answers/{i}", "detail": "an answer of 1 to 2000 characters"}
+        for i, a in enumerate(answers)
+        if not isinstance(a, str) or not 1 <= len(a.strip()) <= 2000
+    ]
+    return (None, bad) if bad else ([a.strip() for a in answers], [])
+
+
+def decision_at(r, at):
+    """The decision of a day at a moment: ("position", it) or ("skip", it), or (None, None)."""
+    for p in r.get("positions") or []:
+        if p["at"] == at:
+            return "position", p
+    for x in r.get("skips") or []:
+        if x["at"] == at:
+            return "skip", x
+    return None, None
+
+
+def unanswered(g, r):
+    """The moments of a level 4 day's decisions still waiting for his answers."""
+    if r.get("level", 1) < 4:
+        return []
+    return [
+        x["at"]
+        for x in (r.get("positions") or []) + (r.get("skips") or [])
+        if x.get("answers") is None
+    ]
+
+
 def why_of(why):
     """His why with a decision (level 4 step 1): {"tools": level 1's units he used, at least one, "words": his own, 1 to
     2000 characters, "sure": 1 to 3}. Returns (the why as kept, problems). Facts only: never a judgement of his reason."""
@@ -545,14 +624,29 @@ def view(g, rid, r):
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
                 "why": p.get("why"),  # his why, frozen with it (level 4 step 1)
+                # the questions after it and his answers (level 4 step 2): none on a level 3 day
+                "questions": questions(g["id"], rid, p["at"], "position")
+                if r.get("level", 1) >= 4
+                else [],
+                "answers": p.get("answers"),
                 # its result once the day has passed its exit, never before (level 3 step 2)
                 "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}
                 if p.get("closed")
-                else None,  # how far it was played stays on the server
+                and (r.get("level", 1) < 4 or p.get("answers") is not None)
+                else None,  # how far it was played stays on the server, and on level 4 the result waits for his answers
             }
             for p in r.get("positions") or []
         ],
-        "skips": [dict(x) for x in r.get("skips") or []],
+        "skips": [
+            {
+                **dict(x),
+                "questions": questions(g["id"], rid, x["at"], "skip")
+                if r.get("level", 1) >= 4
+                else [],
+                "answers": x.get("answers"),
+            }
+            for x in r.get("skips") or []
+        ],
         # the mirror's prediction at a stop, only once his read there is in: shown first, it would lead him (level 2 step 2)
         "predictions": [
             {k: x.get(k) for k in ("at", "side", "p", "basis", "near", "reads")}

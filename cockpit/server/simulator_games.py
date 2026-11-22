@@ -545,6 +545,23 @@ def _fold_one(gid, g, e, seen=None):
             {"at": d["at"], "words": words.strip(), "given": e["berlin"]}
             | ({"why": why} if why else {})
         )
+    elif t == "round.answered":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        kind, dec = S.decision_at(r or {}, d.get("at"))
+        if (
+            g["status"] != "locked"
+            or not r
+            or r.get("level", 1) < 4
+            or not dec
+            or dec.get("answers") is not None
+        ):
+            return g  # answers the API would refuse: no level 4 decision there, or answered already
+        kept, bad = S.answers_of(
+            d.get("answers"), len(S.questions(g["id"], d["round"], d["at"], kind))
+        )
+        if bad:
+            return g
+        dec["answers"] = kept
     elif t == "round.closed":
         r = (g.get("rounds") or {}).get(d.get("round"))
         pos = next(
@@ -1039,6 +1056,8 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _position(g, rest[0], headers, read_body)
         if rest[1] == "skips" and method == "POST":
             return _skip(g, rest[0], headers, read_body)
+        if rest[1] == "answers" and method == "POST":
+            return _give_answers(g, rest[0], headers, read_body)
         if rest[1] == "leans" and method == "POST":
             return _lean(g, rest[0], headers, read_body)
     if method == "GET":
@@ -1204,6 +1223,15 @@ def _move(g, rid, headers, read_body):
                     "Your read first",
                     "The day waits at each checkpoint for your read before it moves on.",
                 )
+        if S.unanswered(
+            g, r
+        ):  # the questions are about his moment: answered before the day shows more (level 4 step 2)
+            raise Problem(
+                409,
+                "answer-first",
+                "Your answers first",
+                "The day waits for your answers to the questions about your decision before it moves on.",
+            )
         _write(gid, key, "round.moved", {"round": rid, "to": to})
         _settle(
             gid, rid
@@ -1471,6 +1499,71 @@ def _why_in(r, d):
         return False  # level 3's decisions keep their shape (a review of step 1, N4)
     why, wrong = S.why_of(d["why"])
     return False if wrong else why
+
+
+def _give_answers(g, rid, headers, read_body):
+    """His answers to the questions after a decision of a level 4 day: {"at": the decision's moment, "answers": one for each
+    question}. Kept once, never changed."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    at, answers = body.get("at"), body.get("answers")
+    if not _is_int(at):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "the moment of the decision",
+            [{"pointer": "/at", "detail": "the moment of the decision"}],
+        )
+    gid = g["id"]
+    with LOG.hold(gid):
+        g = game(gid)
+        if (
+            g["status"] != "locked"
+        ):  # as every decision: the fold keeps answers of a playing game only (a review, B1)
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "Only a playing game takes answers.",
+            )
+        r = g["rounds"][rid]
+        if r.get("level", 1) < 4:
+            raise Problem(
+                409,
+                "not-level-4",
+                "No questions on this day",
+                "The questions come with the decisions of a level 4 day.",
+            )
+        kind, dec = S.decision_at(r, at)
+        if not dec:
+            raise Problem(
+                409,
+                "no-decision",
+                "No decision then",
+                "There is no position or skip at this moment to answer for.",
+            )
+        kept, bad = S.answers_of(answers, len(S.questions(gid, rid, at, kind)))
+        if bad:
+            raise Problem(
+                422, "invalid", "A value is not allowed", bad[0]["detail"], bad
+            )
+        data = {"round": rid, "at": at, "answers": kept}
+        same = LOG.same_request(gid, key, "round.answered", data)
+        if same:
+            return 200, {"Idempotent-Replayed": "true"}, _one(g, rid)
+        if same is False:
+            raise _key_reused()
+        if dec.get("answers") is not None:
+            raise Problem(
+                409,
+                "already-answered",
+                "Already answered",
+                "Your answers to these questions are kept as given.",
+            )
+        _write(gid, key, "round.answered", data)
+        g = game(gid)
+    return 201, {}, _one(g, rid)
 
 
 def _need_why(r, why):

@@ -48,6 +48,7 @@
     read: (id, rid, mark, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/reads`, mark, { key }),
     lean: (id, rid, read, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/leans`, read, { key }),
     position: (id, rid, pos, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/positions`, pos, { key }),
+    answers: (id, rid, body, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/answers`, body, { key }),
     skip: (id, rid, skip, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/skips`, skip, { key }),
     move: (id, rid, to, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/moves`, { to }, { key }),
   };

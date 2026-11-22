@@ -46,6 +46,7 @@ VERSIONS = {
     "round.closed": 1,  # a position's result, written once the day has passed its exit (level 3, step 2)
     "round.placed": 2,  # a position at the price of the moment: side, entry, stop, target (level 3, step 1)
     "round.skipped": 2,  # a skip at a stop, in his words (level 3, step 1)
+    "round.answered": 1,  # his answers to the questions after a decision, before its result (level 4, step 2)
     "round.leaned": 1,  # his read at 07:00 or a checkpoint: the side, how sure, his words (level 2, step 1)
     "round.viewed": 1,  # a stretch of the chart on his screen on 1H or lower: its dates are seen (level 1, step 5)
 }
