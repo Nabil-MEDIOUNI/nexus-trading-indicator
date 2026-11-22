@@ -170,13 +170,21 @@
     if (!box.isConnected) return;
     box.removeAttribute("aria-busy");
     if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your path could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
-    const cur = (r.data.courses || []).find((x) => x.status === "locked");
-    if (!cur) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "The Simulator asks four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
-    const g = await SimulatorApi.get(cur.id);
+    const list = (r.data.courses || []).filter((x) => x.status === "locked");
+    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "The Simulator asks four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
+    const full = await Promise.all(list.map((x) => SimulatorApi.get(x.id)));
     if (!box.isConnected) return;
-    const c = g.ok ? g.data.config : null, rows = [["Name", cur.name], ["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)]];
-    box.innerHTML = `<section class="set-card"><table class="set-table"><caption class="sr">Your path</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`
-      + `<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start over</h3><p>Your path of now is kept as it was. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/start">Start over</a></section>`;
+    // one card for each path, spaced as every card of Settings is (the trader, 2026-11-22: two cards touched)
+    box.innerHTML = `<div class="sim-set">${list.map((cur, i) => {
+      const c = full[i].ok ? full[i].data.config : null, rows = [["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)]];
+      return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3><button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button></div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
+    }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>A new path</h3><p>Your paths of now stay as they are. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/start">New path</a></section></div>`;
+    box.querySelectorAll("[data-archive]").forEach((b) => b.addEventListener("click", async () => {
+      if (window.NexusConfirm && !(await NexusConfirm("Archive this path?", "It leaves your paths and is kept as it was. Its name is free again.", "Archive"))) return;
+      const r2 = await SimulatorApi.archive(b.dataset.archive, Number(b.dataset.version), SimulatorApi.newKey());
+      if (!r2.ok && SimulatorApi.kind(r2.problem) !== "course-archived") { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
+      wireSim();
+    }));
   }
   async function wireTrading() {
     if (!settings) {
