@@ -255,9 +255,10 @@
     } else if (round.moment >= round.end || waiting()) {
       html = head + (list || `<p class="k">${round.moment >= round.end ? "The day is over." : "Your read first, then your position."}</p>`);
       if (chart && chart.setLevels) chart.setLevels([]);
-    } else if ((posNote && posNote.key === draftKey()) || skippedHere()) { // a skip here, or a day stopped by its loss: no form to fail
-      // a skip is in the round itself, so a reload says it too (a review of the level, N2)
-      html = head + `<p id="simPosNote">${esc(posNote && posNote.key === draftKey() ? posNote.text : SKIPPED)}</p>` + list;
+    } else if ((posNote && posNote.key === draftKey()) || skippedHere() || dayStopped()) { // no form that could only be refused
+      // a skip and a day stopped by its loss are in the round itself, so a reload says them too (a review of the level, N2)
+      const said = posNote && posNote.key === draftKey() ? posNote.text : skippedHere() ? SKIPPED : DAY_STOPPED;
+      html = head + `<p id="simPosNote">${esc(said)}</p>` + list;
       if (chart && chart.setLevels) chart.setLevels([]);
     } else {
       const price = await priceNow();
@@ -304,10 +305,17 @@
     const kind = API().kind(r.problem), pointer = (r.problem.errors && r.problem.errors[0] && r.problem.errors[0].pointer) || "";
     // the panel is drawn again in each: the focus goes to its heading, never to the page (a review, N3)
     if (kind === "moment-moved" || kind === "position-open") return reread(my).then(() => { focusPos(); posError(r.problem.detail || r.problem.title, null); }); // drawn again, and said why
+    if (kind === "day-loss") stoppedDays.add(stopKey());
     if (kind === "day-loss" || kind === "skipped-here") { posNote = { key: draftKey(), text: r.problem.detail || r.problem.title }; return paintPos().then(focusPos); }
     return posError(r.problem.detail || r.problem.title, FIELD[pointer] || null);
   }
   const SKIPPED = "Skipped here. Move the day on to take a position.";
+  const DAY_STOPPED = "This day lost the account's daily limit, so the account ended. No new position today.";
+  // a day that lost its limit stays stopped: kept by round, since only the round's own answer says it (a move's does not)
+  const stoppedDays = new Set();
+  // keyed by the game too: every game numbers its rounds from its own log, so two games can both have an r57 (a review, F1)
+  const stopKey = () => `${game.id}|${round.id}`;
+  const dayStopped = () => { if (round.day_stopped) stoppedDays.add(stopKey()); return stoppedDays.has(stopKey()); };
   const skippedHere = () => (round.skips || []).some((x) => x.at === round.moment);
   const focusPos = () => { const h = $("simPosH"); if (h) h.focus(); };
   const posWaiting = () => { const b = $("simPos"); return !b || b.getAttribute("aria-busy") === "true"; };

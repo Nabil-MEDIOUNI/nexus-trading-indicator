@@ -98,6 +98,17 @@ test("level 3 from a day on a phone to level 4 open, no result before its exit, 
   await page.locator("#simReadGive").click();
   await expect(pos).toHaveAttribute("data-moment", String(stops[1]));
   await expect(pos).not.toHaveAttribute("aria-busy", "true");
+  // a day stopped by its loss, as the round's own answer says it on a reload: its reason, never a form that could only be
+  // refused (the review of the whole level 3, N2). The answer is rewritten here: three losses through the page are slow
+  const one = new RegExp(`/api/v1/games/${gid}/rounds/${rid}$`);
+  await page.route(one, async (q) => { const res = await q.fetch(); await q.fulfill({ response: res, json: { ...(await res.json()), day_stopped: true } }); });
+  await page.reload();
+  await expect(page.locator("#simPosNote")).toHaveText("This day lost the account's daily limit, so the account ended. No new position today.");
+  await expect(page.locator("#simPosForm")).toHaveCount(0);
+  await page.unroute(one);
+  await page.reload();
+  await expect(pos).toHaveAttribute("data-moment", String(stops[1]));
+  await expect(page.locator("#simPosForm")).toHaveCount(1);
   const fill = async () => {
     await expect(pos).toHaveAttribute("data-price", /^\d+(\.\d+)?$/); // the form's own price, not the read's wait before it
     const p = Number(await pos.getAttribute("data-price"));

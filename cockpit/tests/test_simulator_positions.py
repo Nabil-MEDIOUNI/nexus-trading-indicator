@@ -168,6 +168,20 @@ class Positions(Level3Base):
             "base", got["positions"][0]
         )  # the day's open price never leaves the server
 
+    def test_a_decision_at_a_checkpoint_waits_for_his_read_there(self):
+        # the page kept this order, the API did not (the review of the whole level 3, N7): his read first, then the
+        # position or the skip, so the mirror's prediction and his read are never led by his own trade
+        g = self.level3()
+        r = self.deal_one(g)
+        st, _, body = self.place(g, r, "p-early")
+        self.assertEqual((st, self.kind(body)), (409, "read-first"), body)
+        st, _, body = self.skip(g, r, "s-early")
+        self.assertEqual((st, self.kind(body)), (409, "read-first"), body)
+        self.assertEqual(G.game(g["id"])["rounds"][r["id"]].get("positions") or [], [])
+        self.assertEqual(self.lean(g, r, "a1")[0], 201)
+        st, _, body = self.place(g, r, "p-after")
+        self.assertEqual(st, 201, body)
+
     def test_the_risk_and_the_target_are_said_in_r(self):
         g = self.level3()
         r = self.deal_one(g)
@@ -488,6 +502,9 @@ class Playing(Level3Base):
         )
         self.assertEqual((got["exit"], got["R"]), (want["exit"], want["R"]))
         self.assertEqual(got["exit"], "target")
+        self.assertNotIn(
+            "ran_to", got
+        )  # how far it was played stays on the server (a review of level 4 step 0, F4)
         self.assertEqual(
             self.place(g, r, "p2", side="short", stop=104, target=101)[0], 201
         )  # closed: the next one may come
@@ -529,6 +546,31 @@ class Playing(Level3Base):
             (got["exit"], got["R"], got["why"]),
             ("no trade", None, "fill beyond the stop"),
         )
+
+    def test_a_no_trade_is_dated_by_the_minute_its_fill_was_read_from(self):
+        # placed at 07:00 into two hours with no candle, the first minute after them opens under the stop: the no trade is
+        # known at that minute, never at the placement (the review of the whole level 3, N6)
+        g = self.level3()
+        r = self.begin(g)
+        start = r["moment"]
+        fill = start + 2 * H
+        self.B.minutes = path(
+            lambda t: (
+                1.0 if t <= start else 0.98
+            ),  # the minute before 07:00 closes at 1.0: the base and the entry
+            holes=[(start, fill - M)],
+            opens={fill: 0.98},
+        )
+        self.open_long(g, r)
+        r = self.walk(g, r, fill, "a")  # the fill minute is still forming
+        self.assertIsNone(self.result(g, r))
+        r = self.walk(g, r, fill + 10 * M, "b")
+        got = self.result(g, r)
+        self.assertEqual((got["exit"], got["closed_at"]), ("no trade", fill))
+        closed = [
+            e for e in G.LOG.read(g["id"])["events"] if e["type"] == "round.closed"
+        ]
+        self.assertEqual(closed[0]["data"]["ran_to"], fill)
 
     def test_a_position_open_at_2359_plays_on_and_the_next_day_is_seen(self):
         g = self.level3()

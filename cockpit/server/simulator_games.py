@@ -563,6 +563,9 @@ def _fold_one(gid, g, e, seen=None):
         }
         # a position that ran past the day's end ran into the days after it: they are seen (docs/simulator.md, Seen)
         ran_to = d.get("ran_to") if _is_int(d.get("ran_to")) else closed_at
+        pos["closed"]["ran_to"] = (
+            ran_to  # how far he has seen: the random entry reads no further (a review, N5)
+        )
         if max(closed_at, ran_to) > r["end"]:
             day = S.readable_days.next_date(r["date"])
             last = S.readable_days.date_of(max(closed_at, ran_to))
@@ -1032,7 +1035,13 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
         if not rest:
             return 200, {}, {"rounds": [S.view(g, rid, r) for rid, r in rounds.items()]}
         if len(rest) == 1 and rest[0] in rounds:
-            return 200, {}, S.view(g, rest[0], rounds[rest[0]])
+            # one round as the page loads it: with whether its day lost the daily limit, so a reload says why there is no
+            # form (the review of the whole level 3, N2). Only here: it plays the book
+            return (
+                200,
+                {},
+                _one(g, rest[0]),
+            )
         raise Problem(
             404,
             "round-not-found",
@@ -1073,7 +1082,7 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
                 return (
                     200,
                     {"Idempotent-Replayed": "true"},
-                    S.view(g, rid, g["rounds"][rid]),
+                    _one(g, rid),
                 )
         if used:
             raise _key_reused()
@@ -1133,7 +1142,7 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
     return (
         201,
         {"Location": f"/api/v1/games/{gid}/rounds/{rid}"},
-        S.view(g, rid, g["rounds"][rid]),
+        _one(g, rid),
     )
 
 
@@ -1155,7 +1164,7 @@ def _move(g, rid, headers, read_body):
             return (
                 200,
                 {"Idempotent-Replayed": "true"},
-                S.view(g, rid, g["rounds"][rid]),
+                _one(g, rid),
             )  # a retry: the round as it is now
         if g["status"] != "locked":
             raise Problem(
@@ -1191,7 +1200,7 @@ def _move(g, rid, headers, read_body):
         g = _predict(
             gid, rid
         )  # landed on a stop: the mirror's read is written before the answer leaves
-    return 200, {}, S.view(g, rid, g["rounds"][rid])
+    return 200, {}, _one(g, rid)
 
 
 WEEK = 7 * 86400000
@@ -1299,7 +1308,9 @@ def _settle(gid, rid):
     if res["exit"] in ("stop", "target"):
         closed_at = ran_to = res["at"]
     elif res["exit"] == "no trade":
-        closed_at = ran_to = pos["at"]  # known at the minute it would have filled in
+        # known at the minute it would have filled in: the first minute read from the placement on, after a hole too (the
+        # review of the whole level 3, N6: it was dated by the placement)
+        closed_at = ran_to = next((x[0] for x in rows if x[0] >= pos["at"]), pos["at"])
     else:
         if not over:
             return g  # still open: nothing is said
@@ -1424,6 +1435,17 @@ def _level3_day(g, rid, at, what):
             "The day has moved on",
             "This was decided at another moment. Decide where the day is now.",
         )
+    # his read at a checkpoint comes before his decision there, as on the page (the review of the whole level 3, N7). The
+    # request's own check, like the day loss: a log written before it replays as it was
+    if r["moment"] in S.stops(g, r) and not any(
+        x["at"] == r["moment"] for x in r.get("leans") or []
+    ):
+        raise Problem(
+            409,
+            "read-first",
+            "Your read first",
+            "At a checkpoint your read comes first, then your position or your skip.",
+        )
     return r
 
 
@@ -1462,7 +1484,7 @@ def _position(g, rid, headers, read_body):
             return (
                 200,
                 {"Idempotent-Replayed": "true"},
-                S.view(g, rid, g["rounds"][rid]),
+                _one(g, rid),
             )
         r = _level3_day(g, rid, at, "positions")
         if S.open_position(g):
@@ -1526,7 +1548,7 @@ def _position(g, rid, headers, read_body):
             )
         _write(gid, key, "round.placed", data)
         g = game(gid)
-    return 201, {}, S.view(g, rid, g["rounds"][rid])
+    return 201, {}, _one(g, rid)
 
 
 def _skip(g, rid, headers, read_body):
@@ -1552,7 +1574,7 @@ def _skip(g, rid, headers, read_body):
             return (
                 200,
                 {"Idempotent-Replayed": "true"},
-                S.view(g, rid, g["rounds"][rid]),
+                _one(g, rid),
             )
         if same is False:
             raise _key_reused()
@@ -1580,7 +1602,7 @@ def _skip(g, rid, headers, read_body):
             )
         _write(gid, key, "round.skipped", data)
         g = game(gid)
-    return 201, {}, S.view(g, rid, g["rounds"][rid])
+    return 201, {}, _one(g, rid)
 
 
 def _lean(g, rid, headers, read_body):
@@ -1940,18 +1962,20 @@ def _units(gid):
 CLOCK_START = "2001-01-01"  # the game's clock: his level 3 days laid end to end from this Berlin date
 
 
-def _clock(g, extra=None, ended_only=False):
+def _clock(g, extra=None, ended_only=False, level=3):
     """[(round id, round, shift)]: his level 3 blind days in the order he played them, each moved by `shift` ms onto the
     game's own calendar, one Berlin day after the other. The shift lines up the days' 07:00 starts, never their midnights:
     the clocks change before 07:00, so a played day (07:00 to 23:59) stays on its clock day whatever the length of either
     day (a review, B1: on a 23 hour clock day, 23:00 fell on the next date). A day starts the day after the last exit
     before it, so a position held past midnight keeps its nights and nothing overlaps. The days are dealt from many years:
     the book orders by time. A repeat is left out (he may remember how it went), except `extra`, a repeat played for the
-    day loss of its own day on a copy that is never kept. `ended_only`: the days that have reached 23:59."""
+    day loss of its own day on a copy that is never kept. `ended_only`: the days that have reached 23:59. `level`: the days
+    dealt on that level only, so level 3's accounts stay as they were once level 4 opens (the review of the whole level 3,
+    N3: they kept moving with level 4's trades)."""
     out, day = [], CLOCK_START
     for rid in sorted(g.get("rounds") or {}, key=lambda x: int(x[1:])):
         r = g["rounds"][rid]
-        if r.get("level", 1) < 3 or not (r["kind"] == "blind" or rid == extra):
+        if r.get("level", 1) != level or not (r["kind"] == "blind" or rid == extra):
             continue
         if ended_only and r["moment"] < r["end"]:
             continue
@@ -1976,14 +2000,14 @@ def _account_settings(g):
     }
 
 
-def _book(g, extra=None, ended_only=False):
+def _book(g, extra=None, ended_only=False, level=3):
     """The game's accounts: his closed positions with an R (a stop or a target, never "open" or "no trade", never one
     played over a gap) played by trader_book.book, the firm's three limits and nothing else, on the game's clock. The book
     settles a trade only when asked past its exit, so it is asked at the last exit."""
     import trader_book
 
     items = []
-    for rid, r, shift in _clock(g, extra, ended_only):
+    for rid, r, shift in _clock(g, extra, ended_only, level):
         for p in r.get("positions") or []:
             c = p.get("closed")
             if c and c["exit"] in ("stop", "target") and not c.get("gap"):
@@ -2003,6 +2027,13 @@ def _book(g, extra=None, ended_only=False):
     return cfg, got["accounts"]
 
 
+def _one(g, rid):
+    """One round as every answer about it gives it: its view, with whether its day lost the daily limit, so a reload, a
+    move or a deal says why there is no form, and every answer about one round has the same fields (a repeat is never told
+    apart by them). Level 1 and 2 days answer False at once."""
+    return {**S.view(g, rid, g["rounds"][rid]), "day_stopped": _day_stopped(g, rid)}
+
+
 def _day_stopped(g, rid):
     """True when this round's day has lost the account's daily limit, on the game's clock: an account ended that day by
     its day loss, or by its floor on a day that also lost the limit (a review, N2: the day's loss decides, not the label).
@@ -2013,12 +2044,16 @@ def _day_stopped(g, rid):
     r = (g.get("rounds") or {}).get(rid)
     if not r or r.get("level", 1) < 3:
         return False
-    clock = {x[0]: x for x in _clock(g, extra=rid if r["kind"] == "repeat" else None)}
+    own = r.get("level", 1)  # judged on the accounts of the level its day was dealt on
+    clock = {
+        x[0]: x
+        for x in _clock(g, extra=rid if r["kind"] == "repeat" else None, level=own)
+    }
     if rid not in clock:
         return False
     _, _, shift = clock[rid]
     today = trader_book._day(r["moment"] + shift)
-    cfg, accounts = _book(g, extra=rid if r["kind"] == "repeat" else None)
+    cfg, accounts = _book(g, extra=rid if r["kind"] == "repeat" else None, level=own)
     for a in accounts:
         if a.get("end") is None or trader_book._day(a["end"]) != today:
             continue
@@ -2051,7 +2086,7 @@ def _accounts_answer(gid):
         (
             rid
             for rid, r in (g.get("rounds") or {}).items()
-            if r.get("level", 1) >= 3 and r["moment"] < r["end"]
+            if r.get("level", 1) == 3 and r["moment"] < r["end"]
         ),
         None,
     )
@@ -2081,7 +2116,16 @@ def _random_entry(g, rid, r, stop_pct, target_r):
     sealed = S.readable_days.midnight(
         S.sealed_from(S.TODAY(), g["config"]["days"]["sealed_months"])
     )
-    last = max(end, min(end + 8 * WEEK, sealed - B.M))
+    # never past what he has seen of the days after: the furthest his own position that day ran (a review, N5)
+    seen_to = max(
+        [end]
+        + [
+            (p.get("closed") or {}).get("ran_to") or end
+            for p in r.get("positions") or []
+            if p.get("closed")
+        ]
+    )
+    last = max(end, min(end + 8 * WEEK, sealed - B.M, seen_to))
     # the last minute it may read is in the key: an "open" or a "no trade" is fixed for it (a review, N9)
     key = (g["id"], rid, round(stop_pct, 10), round(target_r, 6), last)
     if key in _RANDOM:
@@ -2099,18 +2143,24 @@ def _random_entry(g, rid, r, stop_pct, target_r):
     target = entry * (1 + side * stop_pct * target_r)
     tick = PR.tick_of_rows(before) or entry * 1e-6
     # played as his own are: past 23:59 a week at a time, at most 8, never into the sealed months (a review, N1)
-    rows, read_to, res = [], at - B.M, None
-    for upto in sorted({end} | {min(end + (w + 1) * WEEK, last) for w in range(8)}):
+    rows, read_to, res, holes = [], at - B.M, None, []
+    for upto in sorted(
+        {min(end, last)} | {min(end + (w + 1) * WEEK, last) for w in range(8)}
+    ):
         if upto <= read_to:
             continue
-        rows.extend(
-            x for x in B.minutes(r["coin"], read_to + B.M, upto) if x[0] > read_to
-        )
+        got = B.minutes(r["coin"], read_to + B.M, upto)
+        rows.extend(x for x in got if x[0] > read_to)
+        holes += [list(h) for h in getattr(got, "holes", None) or []]
         read_to = upto
         res = PR.play_strict(rows, side, at, entry, stop, target, True, [], tick, None)
         if res["exit"] in ("stop", "target", "no trade"):
             break
-    R = res["R"] if res and res["exit"] in ("stop", "target") else None
+    ended = res["at"] if res and res["exit"] in ("stop", "target") else read_to
+    gap = any(
+        a <= ended and b >= at for a, b in holes
+    )  # played over a gap: left out, as his own (a review, N4)
+    R = res["R"] if res and res["exit"] in ("stop", "target") and not gap else None
     if res is not None:
         _RANDOM[key] = (
             R  # played to its end within `last`: fixed (only a day with no entry price is read again)
@@ -2178,7 +2228,8 @@ def _deciding(gid):
     # consistency: on each day that came back and has ended, his decision at each stop against the first play's
     stops_n = same = 0
     for r in rounds.values():
-        if r["kind"] != "repeat" or r.get("level", 1) < 3 or r["moment"] < r["end"]:
+        # level 3's days only: a repeat dealt on level 4 is level 4's (the review of step 0 of level 4, F3)
+        if r["kind"] != "repeat" or r.get("level", 1) != 3 or r["moment"] < r["end"]:
             continue
         first = rounds.get(r["of"])
         stops = S.stops(g, r)
