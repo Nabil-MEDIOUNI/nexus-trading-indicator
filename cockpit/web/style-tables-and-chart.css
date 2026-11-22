@@ -170,6 +170,10 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .dt-bar button svg { width: 24px; height: 24px; }
 .dt-bar button:hover { background: rgba(20,23,31,.06); }
 .dt-bar button[aria-pressed="true"] { background: #e3effd; color: #2962ff; }
+/* a pressed tool still answers the pointer, and every tool shows its press (the control audit on the teach day, 2026-11-22) */
+.dt-bar button[aria-pressed="true"]:hover { background: #d3e5fc; }
+.dt-bar button:active { background: rgba(20,23,31,.12); }
+.dt-bar button[aria-pressed="true"]:active { background: #c2dafb; }
 .dt-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dt-sep { height: 1px; background: var(--line); margin: 2px 4px; }
 .dt-menu { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 6px; box-shadow: 0 2px 8px rgba(19,23,34,.15); font: 13px var(--font); color: #131722; white-space: nowrap; }
@@ -182,6 +186,7 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .dt-menu select:focus-visible, .dt-menu input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .dt-menu .dt-sw { position: relative; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 4px; cursor: pointer; }
 .dt-menu .dt-sw:hover { background: #f0f3fa; }
+.dt-menu .dt-sw:active { background: #e0e3eb; } /* its press shows too (the control audit, 2026-11-22) */
 .dt-menu .dt-sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .dt-menu .dt-sw-c { width: 16px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(19,23,34,.25); pointer-events: none; }
 .dt-menu .dt-icon { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; border-radius: 4px; background: none; color: #131722; cursor: pointer; padding: 0; }

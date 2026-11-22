@@ -22,7 +22,8 @@ async function controlAudit(page, root, { skip = null } = {}) {
     if (!info) continue;
     if (info.w < 24 || info.h < 24) faults.push(`${info.name}: ${Math.round(info.w)} by ${Math.round(info.h)} px, under 24 by 24`);
     // what the eye sees: the control, and for a label its visible part (a chip's span) too
-    const look = () => h.evaluate((el, keys) => [el, el.tagName === "LABEL" ? el.querySelector("span") : null].filter(Boolean).map((x) => { const s = getComputedStyle(x); return keys.map((k) => s[k]).join("|"); }).join("||"), LOOK);
+    // an input drawn invisible over its label (a color swatch): what the eye sees is the label around it
+    const look = () => h.evaluate((el, keys) => { const seen = getComputedStyle(el).opacity === "0" && el.closest("label") ? el.closest("label") : el; return [seen, seen.tagName === "LABEL" ? seen.querySelector("span") : null].filter(Boolean).map((x) => { const s = getComputedStyle(x); return keys.map((k) => s[k]).join("|"); }).join("||"); }, LOOK);
     await page.mouse.move(0, 0);
     await h.evaluate((el) => el.blur());
     await page.waitForTimeout(150); // past the controls' transitions

@@ -454,6 +454,15 @@
 .sim-tool-why input { flex: 1 1 180px; min-width: 0; }
 .sim-tool-why[hidden] { display: none; } /* its display: flex would beat the browser's own hidden */
 /* level 3: his position, its form and its results */
+/* level 4: the lesson talk under a decision, his words and Claude's, the record above it untouched */
+.sim-talk { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.sim-talk h4 { margin: 0; font-size: var(--text-sm); }
+.sim-talk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sim-talk-list li { display: grid; gap: 2px; border: 0; padding: 0; background: none; }
+.sim-talk-list li b { font-size: var(--text-xs); color: var(--ink2); font-weight: 600; }
+.sim-talk-list li span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sim-talk-version { font-size: var(--text-xs); color: var(--ink2); }
+.sim-talk textarea { width: 100%; box-sizing: border-box; }
 /* level 4: his answers to the questions about a decision, kept under it */
 .sim-answers { margin: 10px 0 0; display: grid; gap: 4px 0; font-size: var(--text-sm); }
 .sim-answers dt { color: var(--ink2); }
@@ -492,6 +501,38 @@
 .set-toggle:active { background: var(--line); }
 /* a checked chip answers a hover too: its border darkens (its checked border outranked the plain hover) */
 .set-chip:hover input:checked + span { border-color: var(--accent-hover); color: var(--accent-hover); }
+
+/* the teach day (simulator-day.js): the Chart page's chart area (cv-wrap, dt-bar, cv-chart, rp-bar) and the Reviews talk
+   (review-conv, review-msg, review-compose) beside it. Only the frame is its own: each part keeps the look it has elsewhere */
+html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { display: none; } /* today's sessions and the detector: not a past day's */
+.sd-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: stretch; }
+.sd-wrap.cv-wrap { margin-top: 0; height: calc(100vh - 126px); min-height: 420px; }
+.sd-wrap > .rp-bar.sd-rp { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; box-sizing: border-box; transform: none; justify-content: safe center; border: 0; border-top: 1px solid #e0e3eb; border-radius: 0; box-shadow: none; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } /* overflow-x alone scrolled it a hair down too */
+.sd-wrap > .cv-chart, .sd-wrap > .dt-bar { bottom: 44px; }
+.sd-rp .sd-tf { margin: 0 4px; }
+.sd-skel-chart { display: block; width: 100%; height: 100%; border-radius: 0; }
+.sd-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; height: calc(100vh - 126px); min-height: 420px; overflow-y: auto; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.sd-side-head h2 { margin: 0; font-size: 17px; line-height: 1.35; }
+.sd-side-head .k { margin: 2px 0 0; }
+.sd-block { display: grid; gap: 8px; }
+.sd-block h3 { margin: 0; font-size: var(--text-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink3); }
+.sd-block > .k { margin: 0; line-height: 1.5; }
+.sd-skel-line { display: block; height: 14px; }
+.sd-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.sd-card.is-draft { border-style: dashed; }
+.sd-card summary { cursor: pointer; line-height: 1.5; }
+.sd-card .k { margin: 0; line-height: 1.5; }
+.sd-line { margin: 0; line-height: 1.5; }
+.sd-card > .btn { justify-self: start; }
+.sd-talk-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.review-compose .sp { flex: 1; }
+.sd-note { margin: 0; }
+.sd-next { justify-self: start; }
+@media (max-width: 1023px) {
+  .sd-main { grid-template-columns: minmax(0, 1fr); }
+  .sd-wrap.cv-wrap { height: 60vh; }
+  .sd-side { height: auto; overflow: visible; }
+}
 /* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
    server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
    so its words never move the page. The pages that fill the window leave it its room (--status-h). */

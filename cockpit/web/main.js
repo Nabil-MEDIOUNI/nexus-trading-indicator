@@ -113,27 +113,12 @@ function paintTitle() {
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
-for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); if (b.getAttribute("aria-disabled") === "true") return; showView(a.views[0][0]); }); }
-// while the desk is not ready: the rail's pages and the top bar's account, play and alerts wait, each saying why. Help and
-// Settings stay open. When it is ready, the page in the address bar opens.
-const GATE_TIP = "Opens when every market is ready";
-const GATED_TOP = ["topAcct", "pauseBtn", "alertsBtn"];
-function paintGated(ready) {
-  for (const [k, a] of Object.entries(AREAS)) {
-    const b = $(a.btn); if (!b || GATE_OPEN.has(k)) continue;
-    if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateTip != null) { b.dataset.tip = b.dataset.gateTip; delete b.dataset.gateTip; } if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
-    else { b.setAttribute("aria-disabled", "true"); if (b.dataset.gateTip == null) b.dataset.gateTip = b.dataset.tip || ""; b.dataset.tip = `${b.getAttribute("aria-label")}: ${GATE_TIP.toLowerCase()}`; if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
-  }
-  for (const id of GATED_TOP) {
-    const b = $(id); if (!b) continue;
-    if (b.tagName === "BUTTON") b.disabled = !ready;
-    else if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
-    else { b.setAttribute("aria-disabled", "true"); if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
-  }
-}
-// the address is read again only when it changes what shows: the desk turned ready (the page asked opens) or not ready (the
-// gate). A first answer that says ready changes nothing: start() opens the page once (a page opened twice broke a replay)
-if (window.DeskStatus) DeskStatus.onReady((ready, first) => { paintGated(ready); if (!first || !ready) readHash(); });
+for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
+  e.preventDefault();
+  // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
+  if (k === "simulator" && !location.pathname.startsWith("/simulator")) history.pushState({ nx: 1 }, "", "/simulator");
+  showView(a.views[0][0]);
+}); }
 $("rail").addEventListener("keydown", (e) => {
   const keys = ["simulator", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;

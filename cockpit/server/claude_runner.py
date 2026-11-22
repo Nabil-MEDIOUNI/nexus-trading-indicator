@@ -66,7 +66,7 @@ def ask_claude(prompt, look_in=None, effort=None):
             _claude_stopped.discard(call)
             raise HttpError(409, "stopped", STOPPED)
     # its working folder exists before it starts: on a fresh desk the Reviews folder is made by the first review, and the
-    # Simulator's lesson talk asks Claude before any (the talk's tests, 2026-11-22: "the directory name is invalid")
+    # Simulator's lesson talk asks Claude before any (the level 4 talk's tests, 2026-11-22: "the directory name is invalid")
     os.makedirs(look_in or shared.REVIEWS_DIR, exist_ok=True)
     try:
         p = subprocess.Popen(

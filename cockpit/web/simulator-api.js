@@ -6,14 +6,15 @@
   const newKey = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`);
   const kind = (p) => (p && p.type ? p.type.split("/").pop() : "");
 
-  async function call(method, path, body, { key, version, keepalive } = {}) {
+  async function call(method, path, body, { key, version, keepalive, claudeCall, signal } = {}) {
     const headers = { "Content-Type": "application/json" };
     if (key) headers["Idempotency-Key"] = key;
     if (version != null) headers["If-Match"] = `"${version}"`;
+    if (claudeCall) headers["X-Claude-Call"] = claudeCall; // a call of Claude the trader can stop (/api/reviews/stop)
     let res, text, tries = 0;
     for (;;) {
       try {
-        res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: !!keepalive });
+        res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", keepalive: !!keepalive, signal });
         text = await res.text(); // a connection that drops while the answer comes is a dropped request too, never a throw
         break;
       } catch (e) {
@@ -32,7 +33,8 @@
     kind,
     list: () => call("GET", "/api/v1/games"),
     get: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}`),
-    create: (name, style, key) => call("POST", "/api/v1/games", { name, style }, { key }),
+    create: (name, style, key, mode) => call("POST", "/api/v1/games", mode ? { name, style, mode } : { name, style }, { key }),
+    drawings: (id, rid, list, key, keepalive) => call("PUT", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/drawings`, { drawings: list }, { key, keepalive }),
     setPart: (id, part, value, version, key, keepalive) => call("PUT", `/api/v1/games/${encodeURIComponent(id)}/config/${part}`, value, { key, version, keepalive }),
     lock: (id, version, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/lock`, {}, { key, version }),
     archive: (id, version, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/archive`, {}, { key, version }),
@@ -48,6 +50,8 @@
     read: (id, rid, mark, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/reads`, mark, { key }),
     lean: (id, rid, read, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/leans`, read, { key }),
     position: (id, rid, pos, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/positions`, pos, { key }),
+    talk: (id, rid, body, key, claudeCall, signal) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/talk`, body, { key, claudeCall, signal }),
+    talkVersion: (id, rid, body, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/talk/versions`, body, { key }),
     answers: (id, rid, body, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/answers`, body, { key }),
     skip: (id, rid, skip, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/skips`, skip, { key }),
     move: (id, rid, to, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/moves`, { to }, { key }),

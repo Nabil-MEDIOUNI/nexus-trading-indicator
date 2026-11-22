@@ -267,17 +267,26 @@
   // the Simulator's own addresses
   function route() {
     lastPath = location.pathname;
-    const path = location.pathname.replace(/\/+$/, "") || "/simulator";
+    const own = location.pathname.startsWith("/simulator") ? location.pathname : "/simulator"; // another page's address: the home
+    const path = own.replace(/\/+$/, "") || "/simulator";
     if (!/\/setup(\/|$)|^\/simulator\/new$/.test(path) && window.SimulatorSetup) SimulatorSetup.leave(); // what a setup left waiting is sent
     if (!/\/rounds\//.test(path) && window.SimulatorRound) SimulatorRound.hide(); // a day left: its chart is let go
+    if (!/\/rounds\//.test(path) && window.SimulatorDay) SimulatorDay.hide();
     let m;
     if (path === "/simulator") return load("");
     if (path === "/simulator/new") { where(null); return SimulatorSetup.show("new"); }
     if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})\/setup(?:\/([a-z]+))?$/))) { games = null; return SimulatorSetup.show("setup", m[1], m[2] || "goal"); }
     if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})$/))) return load(m[1]);
-    if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})\/rounds\/(r[0-9]{1,9})$/))) { where(null); return SimulatorRound.show(m[1], m[2]); }
+    if ((m = path.match(/^\/simulator\/(g_[a-z0-9]{6,24})\/rounds\/(r[0-9]{1,9})$/))) { where(null); return openDay(m[1], m[2]); }
     const body = $("simulatorBody"); if (body) body.innerHTML = emptyState(EMPTY.page);
     where(null);
+  }
+  // a day of a teach game opens on the teach screen (simulator-day.js), a day of a levels game on the round screen
+  async function openDay(gid, rid) {
+    const g = await API().get(gid);
+    if (g.ok && g.data.mode === "teach" && window.SimulatorDay) { if (window.SimulatorRound) SimulatorRound.hide(); return SimulatorDay.show(gid, rid); }
+    if (window.SimulatorDay) SimulatorDay.hide();
+    return SimulatorRound.show(gid, rid);
   }
   function go(path) { history.pushState({ nx: 1 }, "", path); lastPath = path; route(); }
 
@@ -325,7 +334,7 @@
     // a second show for the address already on screen draws nothing again (the app's start called it twice: the setup then
     // read its game twice, the second time after another tab's change)
     show() { if (shown && lastPath === location.pathname) return; shown = true; lastPath = location.pathname; route(); },
-    hide() { shown = false; lastPath = ""; where(null); if (window.SimulatorRound) SimulatorRound.hide(); if (window.SimulatorSetup) SimulatorSetup.leave(); },
+    hide() { shown = false; lastPath = ""; where(null); if (window.SimulatorRound) SimulatorRound.hide(); if (window.SimulatorDay) SimulatorDay.hide(); /* a playing day stops when he leaves the page */ if (window.SimulatorSetup) SimulatorSetup.leave(); },
     // the setup's game in the top bar
     whereFor(g) { where(g, Math.max(1, num(g.level)), g.status === "draft"); },
     // draws a list of games without asking the server: the edge cases of the drawing (tests)

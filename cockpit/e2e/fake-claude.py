@@ -10,6 +10,13 @@ if "wait long" in prompt:  # a slow answer, for the Stop test
 
     time.sleep(30)
 if (
+    "You are the trader's coach in his Simulator" in prompt
+):  # the Simulator's lesson talk (server/simulator_talk.py)
+    print(
+        "Your stop sat under the sweep, where the story is wrong. What would you watch first next time?"
+    )
+    sys.exit(0)
+if (
     "CHECK THE FLAG" in prompt
 ):  # a flag checked again after its fix (/api/reviews/flags/check)
     print("GONE: the sweep check now reads the Asia low taken at 05:00.")

@@ -397,9 +397,78 @@ def decision_at(r, at):
     return None, None
 
 
+DRAWING_TOOLS = ("horzray", "path", "rect", "fib", "long", "short", "measure")
+
+
+def drawings_of(drawings):
+    """His drawings on a day as kept: (the list, problems). At most 500, each a known tool with 1 to 50 points of a time and
+    a price, an id and a style of at most 4000 characters as JSON. Facts only: never what he drew."""
+    import json
+
+    if not isinstance(drawings, list) or len(drawings) > 500:
+        return None, [
+            {"pointer": "/drawings", "detail": "a list of at most 500 drawings"}
+        ]
+    kept = []
+    for i, d in enumerate(drawings):
+        pts = d.get("points") if isinstance(d, dict) else None
+        ok = (
+            isinstance(d, dict)
+            and isinstance(d.get("id"), str)
+            and 1 <= len(d["id"]) <= 64
+            and d.get("tool") in DRAWING_TOOLS
+            and isinstance(pts, list)
+            and 1 <= len(pts) <= 50
+            and all(
+                isinstance(p, dict)
+                and isinstance(p.get("t"), (int, float))
+                and not isinstance(p.get("t"), bool)
+                and isinstance(p.get("p"), (int, float))
+                and not isinstance(p.get("p"), bool)
+                for p in pts
+            )
+            and isinstance(d.get("style", {}), dict)
+            and len(json.dumps(d.get("style", {}))) <= 4000
+        )
+        if not ok:
+            return None, [
+                {
+                    "pointer": f"/drawings/{i}",
+                    "detail": "a drawing of a known tool with its points",
+                }
+            ]
+        kept.append(
+            {
+                "id": d["id"],
+                "tool": d["tool"],
+                "points": [{"t": p["t"], "p": p["p"]} for p in pts],
+                "style": d.get("style", {}),
+                **(
+                    {"template": d["template"]}
+                    if isinstance(d.get("template"), str)
+                    else {}
+                ),
+                **({"locked": True} if d.get("locked") is True else {}),
+            }
+        )
+    return kept, []
+
+
+def talk_open(r, kind, dec):
+    """The lesson talk of a decision opens once its result is shown to him: a position answered and closed, a skip answered
+    on a day that has reached 23:59."""
+    if r.get(
+        "teach"
+    ):  # a teach day: the talk opens with the decision, Claude seeing up to the moment only
+        return True
+    if r.get("level", 1) < 4 or dec.get("answers") is None:
+        return False
+    return bool(dec.get("closed")) if kind == "position" else r["moment"] >= r["end"]
+
+
 def unanswered(g, r):
     """The moments of a level 4 day's decisions still waiting for his answers."""
-    if r.get("level", 1) < 4:
+    if r.get("level", 1) < 4 or r.get("teach"):
         return []
     return [
         x["at"]
@@ -626,9 +695,12 @@ def view(g, rid, r):
                 "why": p.get("why"),  # his why, frozen with it (level 4 step 1)
                 # the questions after it and his answers (level 4 step 2): none on a level 3 day
                 "questions": questions(g["id"], rid, p["at"], "position")
-                if r.get("level", 1) >= 4
+                if r.get("level", 1) >= 4 and not r.get("teach")
                 else [],
                 "answers": p.get("answers"),
+                "lesson": p.get(
+                    "lesson"
+                ),  # the talk after the result, apart from the record (level 4 step 3)
                 # its result once the day has passed its exit, never before (level 3 step 2)
                 "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}
                 if p.get("closed")
@@ -637,11 +709,14 @@ def view(g, rid, r):
             }
             for p in r.get("positions") or []
         ],
+        "teach": bool(r.get("teach")),  # a teach game's day (the teach plan)
+        "drawings": r.get("drawings") or [],  # his drawings on the day, as he left them
+        "talk": r.get("talk"),  # the day's own talk with Claude
         "skips": [
             {
                 **dict(x),
                 "questions": questions(g["id"], rid, x["at"], "skip")
-                if r.get("level", 1) >= 4
+                if r.get("level", 1) >= 4 and not r.get("teach")
                 else [],
                 "answers": x.get("answers"),
             }
