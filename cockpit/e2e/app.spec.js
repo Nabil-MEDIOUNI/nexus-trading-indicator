@@ -106,8 +106,9 @@ test.describe("the browser's title", () => {
       [SYS + "/accounts", `Accounts | ${APP}`],
       [SYS + "/statistics", `Statistics | ${APP}`],
       [SYS + "/improve", `Improve | ${APP}`],
-      ["/help", `The cycle | Help | ${APP}`],
-      ["/help/simulator", `The Simulator | Help | ${APP}`],
+      ["/help", `The Simulator | Help | ${APP}`],
+      ["/help/cycle", `The cycle | Help | ${APP}`],
+      ["/help/simulator", `The Simulator | Help | ${APP}`], // the address of before, forwarded to /help
       ["/help/what-to-do", `What to do | Help | ${APP}`],
       ["/help/scout-and-bodyguard", `Scout and bodyguard | Help | ${APP}`],
       ["/settings", `Trading | Settings | ${APP}`],

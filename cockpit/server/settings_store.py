@@ -7,8 +7,7 @@ import os
 import re
 import shutil
 import threading
-
-import clock
+import time
 import datetime as dt
 
 import candle_store
@@ -204,6 +203,29 @@ PERSONAL_REVIEWS_FILES = (
 )
 
 
+def _games_export():
+    """Every Simulator game's events, as its log keeps them (cockpit/data/simulator/<game>/events.jsonl): his reads,
+    positions, skips and words are his data. A line that cannot be read is left out, never the rest of the game."""
+    root, games = os.path.join(shared.JOURNAL_DIR, "simulator"), {}
+    if not os.path.isdir(root):
+        return games
+    for gid in sorted(os.listdir(root)):
+        path = os.path.join(root, gid, "events.jsonl")
+        if not os.path.isfile(path):
+            continue
+        events = []
+        with open(path, "rb") as f:
+            for line in f:
+                try:
+                    events.append(json.loads(line.decode("utf-8")))
+                except (
+                    ValueError
+                ):  # UnicodeDecodeError is one: a line cut by a crash mid write
+                    continue
+        games[gid] = events
+    return games
+
+
 def export_data():
     reviews = {}
     for name in ("trades.json", "system-notes.json"):
@@ -211,9 +233,10 @@ def export_data():
             os.path.join(shared.REVIEWS_DIR, name), []
         )
     return {
-        "exportedAt": clock.now_ms(),
-        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions and what the system missed. The market data is public and not in it.",
+        "exportedAt": int(time.time() * 1000),
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every Simulator game with its days, reads, positions and words. The market data is public and not in it.",
         "review": reviews,
+        "simulator": {"games": _games_export()},
     }
 
 

@@ -126,7 +126,7 @@
   // the chart while it is open, and its result shows once the day has passed its exit (the server never sends it sooner)
   const positioned = () => !!round && (round.level || 1) >= 3;
   const openPos = () => (round.positions || []).find((p) => !p.result);
-  let posDraft = { key: "", side: "", stop: "", target: "" }, posPrice = null, posBusy = false, posPaint = 0, posNote = null;
+  let posDraft = { key: "", side: "", stop: "", target: "", tools: [], why: "", sure: 0 }, posPrice = null, posBusy = false, posPaint = 0, posNote = null;
   let dragging = null, grab = false, placingOn = null;
   // a price as the chart shows it: 2 decimals on the percent scale, about 5 figures of a real price, so a coin under one cent
   // keeps its stop (a review, B3: 0.0815 was cut to 0.08, a PEPE price to 0). Never the 1e-7 form
@@ -226,7 +226,7 @@
     const box = $("simPos"); if (!box) return;
     const mine = ++posPaint; // a slower paint of an earlier moment never writes over a newer one (a review, N3)
     if (!positioned()) { box.hidden = true; box.innerHTML = ""; box.removeAttribute("aria-busy"); box.inert = false; if (chart && chart.setLevels) chart.setLevels([]); return; }
-    if (posDraft.key !== draftKey()) posDraft = { key: draftKey(), side: "", stop: "", target: "" };
+    if (posDraft.key !== draftKey()) posDraft = { key: draftKey(), side: "", stop: "", target: "", tools: [], why: "", sure: 0 };
     // from the move until this moment's own price is in, the panel is busy: no price of the moment before, no Place, no
     // click on the chart (the 07:30 price was still up, Place live, while 07:45 was asked: found by the browser test)
     box.setAttribute("aria-busy", "true");
@@ -250,7 +250,8 @@
       const now = await priceNow();
       if (mine !== posPaint) return;
       const k = o.side === "long" ? 1 : -1, so = now == null ? "" : ` ${fmtR((k * (now - o.entry)) / Math.abs(o.entry - o.stop))} R so far.`;
-      html = head + `<p id="simPosNow">${sideName(o.side)} from ${fmt(o.entry)}, stop ${fmt(o.stop)}, target ${fmt(o.target)} (${fmtR(o.target_r)} R).<span id="simPosSoFar">${so}</span> The R is measured from the fill, the first minute's open: it can differ a little from the price you saw.</p>` + list;
+      html = head + `<p id="simPosNow">${sideName(o.side)} from ${fmt(o.entry)}, stop ${fmt(o.stop)}, target ${fmt(o.target)} (${fmtR(o.target_r)} R).<span id="simPosSoFar">${so}</span> The R is measured from the fill, the first minute's open: it can differ a little from the price you saw.</p>`
+        + (o.why ? `<p class="k" id="simPosWhyNow">Your why: ${esc(o.why.words)}</p>` : "") + list; // his record, kept as given
       if (chart && chart.setLevels) chart.setLevels([{ price: o.entry, kind: "entry", title: "Entry" }, { price: o.stop, kind: "stop", title: "Stop" }, { price: o.target, kind: "target", title: "Target" }]);
     } else if (round.moment >= round.end || waiting()) {
       html = head + (list || `<p class="k">${round.moment >= round.end ? "The day is over." : "Your read first, then your position."}</p>`);
@@ -270,11 +271,12 @@
         + `<p class="k" id="simPosPrice">${posPrice == null ? "No price at this moment yet." : `The price now: ${fmt(posPrice)}. Pick a side, then click the chart for your stop and again for your target, and drag a line to move it. Or type them here.`}</p>`
         + (posPrice == null ? '<div class="sim-actions"><button type="button" class="btn" id="simPosRetry">Read the price again</button></div>' : "")
         + `<fieldset class="sim-field" id="simPosSide"><legend>Side</legend><div class="review-seg" role="group" aria-label="Side"><button type="button" data-pos-side="long" aria-pressed="${posDraft.side === "long"}">Long</button><button type="button" data-pos-side="short" aria-pressed="${posDraft.side === "short"}">Short</button></div></fieldset>`
+        + whyFields()
         + `<div class="sim-field"><label for="simPosStop">Stop</label><input type="number" id="simPosStop" step="any" inputmode="decimal" aria-describedby="simPosErr" value="${esc(posDraft.stop)}"></div>`
         + `<div class="sim-field"><label for="simPosTarget">Target</label><input type="number" id="simPosTarget" step="any" inputmode="decimal" aria-describedby="simPosErr" value="${esc(posDraft.target)}"></div>`
         + '<p class="k" id="simPosPlan" aria-live="polite"></p><p class="sim-err" id="simPosErr" role="alert"></p>'
         + `<div class="sim-actions"><button type="submit" class="btn primary" id="simPosPlace"${posPrice == null ? ' aria-disabled="true"' : ""}>Place</button></div></form>`
-        + (atStop ? '<form class="sim-form sim-skip-form" id="simSkipForm" novalidate><div class="sim-field"><label for="simSkipWords">Or skip this checkpoint: what is missing</label><input type="text" id="simSkipWords" maxlength="1000" autocomplete="off" aria-describedby="simPosErr"></div><div class="sim-actions"><button type="submit" class="btn" id="simSkipGive">Skip</button></div></form>' : "")
+        + (atStop ? '<form class="sim-form sim-skip-form" id="simSkipForm" novalidate><div class="sim-field"><label for="simSkipWords">Or skip this checkpoint: ${asking() ? "what is missing, kept as your why with the tools and how sure" : "what is missing"}</label><input type="text" id="simSkipWords" maxlength="${asking() ? 2000 : 1000}" autocomplete="off" aria-describedby="simPosErr"></div><div class="sim-actions"><button type="submit" class="btn" id="simSkipGive">Skip</button></div></form>' : "")
         + list;
     }
     box.innerHTML = html;
@@ -294,7 +296,24 @@
     el.textContent = risk > 0 && reward > 0 ? `Risk ${((100 * risk) / p).toFixed(2)}% of the price. Target ${(reward / risk).toFixed(1)} R.`
       : k === 1 ? "A long's stop is under the price and its target above it." : "A short's stop is above the price and its target under it.";
   }
-  const FIELD = { "/side": "simPosSide", "/stop": "simPosStop", "/target": "simPosTarget", "/words": "simSkipWords" };
+  const FIELD = { "/side": "simPosSide", "/stop": "simPosStop", "/target": "simPosTarget", "/words": "simSkipWords", "/why": "simPosTools", "/why/tools": "simPosTools", "/why/words": "simPosWhy", "/why/sure": "simPosSure" };
+  // his why on a level 4 day (docs/simulator-level4-plan.md step 1): the tools he used, his words, how sure he is. Kept
+  // with the decision and never changed. The same tools and sureness go with a skip, its words being the skip's
+  const asking = () => (round.level || 1) >= 4;
+  const WHY_SURE = [[1, "Unsure"], [2, "Fairly sure"], [3, "Sure"]];
+  function whyFields() {
+    if (!asking()) return "";
+    const R2 = root.SimulatorReads, names = (R2 && R2.NAMES) || {}, units = (R2 && R2.UNITS) || Object.keys(names);
+    return `<fieldset class="sim-field" id="simPosTools"><legend>Tools you used</legend><div class="review-seg sim-tools-seg" role="group" aria-label="Tools you used">${units.map((u) => `<button type="button" data-pos-tool="${esc(u)}" aria-pressed="${posDraft.tools.includes(u)}">${esc(names[u] || u)}</button>`).join("")}</div></fieldset>`
+      + `<div class="sim-field"><label for="simPosWhy">Why, in your words</label><textarea id="simPosWhy" rows="3" maxlength="2000" aria-describedby="simPosErr">${esc(posDraft.why)}</textarea></div>`
+      + `<fieldset class="sim-field" id="simPosSure"><legend>How sure</legend><div class="review-seg" role="group" aria-label="How sure">${WHY_SURE.map(([n, w]) => `<button type="button" data-pos-sure="${n}" aria-pressed="${posDraft.sure === n}">${w}</button>`).join("")}</div></fieldset>`;
+  }
+  // the tools and the sureness, needed by a position and a skip alike: the first one missing, said on its field
+  function whyMissing() {
+    if (!posDraft.tools.length) return ["Pick the tools you used.", "simPosTools"];
+    if (!posDraft.sure) return ["Say how sure you are.", "simPosSure"];
+    return null;
+  }
   function posError(text, focusId) {
     const e = $("simPosErr"); if (e) e.textContent = text;
     const f = focusId && $(focusId);
@@ -326,15 +345,21 @@
     if (!posDraft.side) return posError("Pick a side.", "simPosSide");
     if (!st) return posError("Give the stop.", "simPosStop");
     if (!tg) return posError("Give the target.", "simPosTarget");
+    if (asking()) {
+      const miss = whyMissing() || (!posDraft.why.trim() ? ["Write your why.", "simPosWhy"] : null);
+      if (miss) return posError(miss[0], miss[1]);
+    }
     const my = token, b = $("simPosPlace");
     posBusy = true;
     if (b) b.setAttribute("aria-disabled", "true");
-    const r = await API().position(game.id, round.id, { side: posDraft.side, stop: st, target: tg, at: round.moment }, API().newKey());
+    const body = { side: posDraft.side, stop: st, target: tg, at: round.moment };
+    if (asking()) body.why = { tools: posDraft.tools.slice(), words: posDraft.why.trim(), sure: posDraft.sure };
+    const r = await API().position(game.id, round.id, body, API().newKey());
     posBusy = false;
     if (my !== token) return;
     if (!r.ok) { if (b) b.removeAttribute("aria-disabled"); return refused(r, my); }
     round = r.data;
-    posDraft = { key: "", side: "", stop: "", target: "" };
+    posDraft = { key: "", side: "", stop: "", target: "", tools: [], why: "", sure: 0 };
     paintState();
     await paintPos();
     const h = $("simPosH"); if (h) h.focus();
@@ -343,9 +368,10 @@
     if (posBusy || posWaiting()) return; // never sent at a moment whose panel is not in yet (a review, B2)
     const w = $("simSkipWords"), words = w ? w.value.trim() : "";
     if (!words) return posError("Say what is missing.", "simSkipWords");
+    if (asking()) { const miss = whyMissing(); if (miss) return posError(miss[0], miss[1]); }
     const my = token;
     posBusy = true;
-    const r = await API().skip(game.id, round.id, { words, at: round.moment }, API().newKey());
+    const r = await API().skip(game.id, round.id, asking() ? { why: { tools: posDraft.tools.slice(), words, sure: posDraft.sure }, at: round.moment } : { words, at: round.moment }, API().newKey());
     posBusy = false;
     if (my !== token) return;
     if (!r.ok) return refused(r, my);
@@ -533,6 +559,19 @@
     }
     if (t.id === "simToolsRetry") return paintTools();
     if (t.id === "simPosRetry") return paintPos();
+    if (t.dataset.posTool) { // more than one: each one on or off
+      const u = t.dataset.posTool, on = !posDraft.tools.includes(u);
+      posDraft.tools = on ? [...posDraft.tools, u] : posDraft.tools.filter((x) => x !== u);
+      t.setAttribute("aria-pressed", String(on));
+      const f = t.closest("fieldset"); if (f) f.removeAttribute("aria-invalid");
+      return;
+    }
+    if (t.dataset.posSure) {
+      posDraft.sure = Number(t.dataset.posSure);
+      for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
+      const f = t.closest("fieldset"); if (f) f.removeAttribute("aria-invalid");
+      return;
+    }
     if (t.dataset.posSide) {
       posDraft.side = t.dataset.posSide;
       drawDraft();
@@ -565,6 +604,7 @@
   // a line being typed is no longer the empty one the page flagged
   document.addEventListener("input", (e) => {
     if (e.target.matches && e.target.matches("#simTools .sim-tool-why input") && e.target.value.trim()) e.target.removeAttribute("aria-invalid");
+    if (e.target.id === "simPosWhy") { posDraft.why = e.target.value; if (e.target.value.trim()) e.target.removeAttribute("aria-invalid"); }
     if (e.target.id === "simPosStop" || e.target.id === "simPosTarget") {
       posDraft[e.target.id === "simPosStop" ? "stop" : "target"] = e.target.value;
       drawDraft();

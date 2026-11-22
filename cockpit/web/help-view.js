@@ -6,7 +6,10 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
-  const PARTS = [["simulator", "The Simulator", "simulator"], ["cycle", "The cycle", ""], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  // the first part is /help itself: the Simulator, the home of the platform (the trader, 2026-11-22: /help opened on the
+  // cycle while the Simulator came first in the contents)
+  const PARTS = [["simulator", "The Simulator", ""], ["cycle", "The cycle", "cycle"], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  const MOVED = { simulator: "" }; // an address of before, forwarded to the part's own
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
   // Help's empty texts, each written once: the setups' list as a short line (ui-kit.js emptyLine), an unknown setup's page
@@ -32,7 +35,8 @@
   }
   // the part on screen, from the address
   function partNow() {
-    const rest = decodeURIComponent(location.pathname.replace(/^\/help\/?/, ""));
+    let rest = decodeURIComponent(location.pathname.replace(/^\/help\/?/, ""));
+    if (Object.prototype.hasOwnProperty.call(MOVED, rest)) { rest = MOVED[rest]; history.replaceState(history.state, "", `/help${rest ? "/" + rest : ""}${location.search}`); }
     if (rest.startsWith("setup/")) return { setup: rest.slice(6) };
     const p = PARTS.find(([, , s]) => s === rest) || PARTS[0];
     return { part: p[0] };
@@ -55,6 +59,11 @@
     scrollFade(nav); // below 1024px the contents are one row of links that scrolls sideways
     const list = $("helpList"); if (!list) return;
     if (!fams) { list.removeAttribute("role"); list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; } // a list only with its items (axe: aria-required-children)
+    // no setup at all (a fresh desk, no game graduated yet): no heading, no search and no line about nothing. On a phone the
+    // line stood in the row of parts as a narrow column 100px high (seen on the desk, 2026-11-22)
+    const findBox = nav.querySelector(".help-find"); if (findBox) findBox.hidden = !fams.length;
+    $("helpSetupsH").hidden = list.hidden = !fams.length;
+    if (!fams.length) { list.innerHTML = ""; list.removeAttribute("role"); return; }
     const q = find.q.trim().toLowerCase(), rows = fams.filter((x) => (!find.win || windowOf(x.family) === find.win) && (!q || x.family.toLowerCase().includes(q)));
     $("helpSetupsH").innerHTML = `Setups by rank <span class="help-n">${rows.length}</span>`;
     if (rows.length) list.setAttribute("role", "list"); else list.removeAttribute("role"); // no row: a line, not a list

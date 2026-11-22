@@ -377,3 +377,101 @@ test("level 3: a position placed by the form, drawn on the chart, kept after a r
   for (const t of await lvl3.allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
   expect(errors).toEqual([]);
 });
+
+// level 4 step 1b: on a level 4 day the position's form asks his why (the tools he used, his words, how sure), each part
+// said on its own field when missing, kept with the position and shown back after a reload. At a phone's width
+test("level 4: his why with the position, each part asked on its field, kept after a reload, at a phone's width", async ({ page, app }) => {
+  test.setTimeout(600000);
+  const { execFileSync } = require("child_process");
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  seedReadable(app, { ALGO: ["2024-01-08"] });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  execFileSync("python", [require("path").join(__dirname, "level3-game.py"), app.dir, gid, "4"], { stdio: "pipe" });
+  execFileSync("python", [require("path").join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
+  expect((await api(page, "GET", `/api/v1/games/${gid}`)).body.level).toBe(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await page.locator('#simReadSide [data-side="up"]').click();
+  await page.locator('#simReadSure [data-sure="2"]').click();
+  await page.locator("#simReadWords").fill("The daily leans up from its gap.");
+  await page.locator("#simReadGive").click();
+  const pos = page.locator("#simPos");
+  await expect(pos).toHaveAttribute("data-price", /^\d+(\.\d+)?$/);
+  await expect(page.locator("#simPosTools button")).toHaveCount(6);
+  expect(await hasHorizontalOverflow(page)).toBe(false); // six tools wrap on a phone
+  const price = Number(await pos.getAttribute("data-price"));
+  await page.locator('#simPosSide [data-pos-side="long"]').click();
+  await page.locator("#simPosStop").fill(String(Math.round(price * 0.99 * 100) / 100));
+  await page.locator("#simPosTarget").fill(String(Math.round(price * 1.02 * 100) / 100));
+  // each part missing in turn: said in words, on its field, the focus there
+  await page.locator("#simPosPlace").click();
+  await expect(page.locator("#simPosErr")).toHaveText("Pick the tools you used.");
+  await expect(page.locator("#simPosTools")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#simPosTools button").first()).toBeFocused();
+  await page.locator('#simPosTools [data-pos-tool="liquidity"]').click();
+  await page.locator('#simPosTools [data-pos-tool="structure"]').click();
+  await page.locator('#simPosTools [data-pos-tool="ema"]').click();
+  await page.locator('#simPosTools [data-pos-tool="ema"]').click(); // on, then off again
+  await expect(page.locator('#simPosTools [aria-pressed="true"]')).toHaveCount(2);
+  await page.locator("#simPosPlace").click();
+  await expect(page.locator("#simPosErr")).toHaveText("Say how sure you are.");
+  await expect(page.locator("#simPosSure button").first()).toBeFocused();
+  await page.locator('#simPosSure [data-pos-sure="2"]').click();
+  await page.locator("#simPosPlace").click();
+  await expect(page.locator("#simPosErr")).toHaveText("Write your why.");
+  await expect(page.locator("#simPosWhy")).toBeFocused();
+  const words = "The sweep of the Asia low, then a higher low on the 5m. My stop under the sweep.";
+  await page.locator("#simPosWhy").fill(words);
+  await expectNoViolations(page, "the why's form");
+  expect(await controlAudit(page, "#simPos")).toEqual([]);
+  await page.locator("#simPosPlace").click();
+  await expect(page.locator("#simPosNow")).toContainText(/^Long from /);
+  await expect(page.locator("#simPosWhyNow")).toHaveText(`Your why: ${words}`);
+  const placed = JSON.parse(require("fs").readFileSync(require("path").join(app.dir, "simulator", gid, "events.jsonl"), "utf8").trim().split("\n").filter((l) => l.includes('"round.placed"')).pop());
+  expect(placed.data.why).toEqual({ tools: ["liquidity", "structure"], words, sure: 2 });
+  await page.reload();
+  await expect(page.locator("#simPosWhyNow")).toHaveText(`Your why: ${words}`);
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+  for (const t of await page.locator("#simPos").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  expect(errors).toEqual([]);
+});
+
+// a review of 1b, B4: a skip on a level 4 day sends the same tools and sureness, its words as the why
+test("level 4: a skip carries his why, each missing part said on its field", async ({ page, app }) => {
+  test.setTimeout(600000);
+  const { execFileSync } = require("child_process");
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  seedReadable(app, { ALGO: ["2024-01-08"] });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  execFileSync("python", [require("path").join(__dirname, "level3-game.py"), app.dir, gid, "4"], { stdio: "pipe" });
+  execFileSync("python", [require("path").join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await page.locator('#simReadSide [data-side="neither"]').click();
+  await page.locator('#simReadSure [data-sure="1"]').click();
+  await page.locator("#simReadWords").fill("Nothing clear at the open.");
+  await page.locator("#simReadGive").click();
+  await expect(page.locator("#simSkipWords")).toBeVisible();
+  await expect(page.locator('label[for="simSkipWords"]')).toContainText("kept as your why");
+  const words = "No sweep of the Asia low yet, and the hour is flat.";
+  await page.locator("#simSkipWords").fill(words);
+  await page.locator("#simSkipGive").click();
+  await expect(page.locator("#simPosErr")).toHaveText("Pick the tools you used.");
+  await expect(page.locator("#simPosTools button").first()).toBeFocused();
+  await page.locator('#simPosTools [data-pos-tool="liquidity"]').click();
+  await page.locator("#simSkipGive").click();
+  await expect(page.locator("#simPosErr")).toHaveText("Say how sure you are.");
+  await page.locator('#simPosSure [data-pos-sure="3"]').click();
+  await page.locator("#simSkipGive").click();
+  await expect(page.locator("#simPosNote")).toHaveText("Skipped here. Move the day on to take a position.");
+  const skipped = JSON.parse(require("fs").readFileSync(require("path").join(app.dir, "simulator", gid, "events.jsonl"), "utf8").trim().split("\n").filter((l) => l.includes('"round.skipped"')).pop());
+  expect(skipped.data.why).toEqual({ tools: ["liquidity"], words, sure: 3 });
+  expect(skipped.data.words).toBe(words);
+  expect(errors).toEqual([]);
+});
+
