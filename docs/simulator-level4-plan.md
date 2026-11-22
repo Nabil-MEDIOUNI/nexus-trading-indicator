@@ -46,6 +46,9 @@ holds, so it is built on four rules of the design that come first:
   position, why this side, what he noticed first, which timeframe gave the context and which the entry, what confirmed it,
   why the stop there, why that target, what would have made him skip. For a skip: what was missing, what would have made it
   a trade. Picked by the game and the round (the same every time), so they never need Claude and never suggest a reason.
+  Built: his why already says why this side, and a skip's own words say what was missing, so those two are not asked again.
+  A position gets two of the rest and always "What would have made you skip this?", a skip two of: what would have made it
+  a trade, which timeframe told you to wait, what you would watch for at the next checkpoint.
 - **His answers come before the result.** A position's result is held back from every answer until his answers to its
   questions are in, even when its exit has passed. Event `round.answered`, frozen.
 

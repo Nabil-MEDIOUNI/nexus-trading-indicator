@@ -31,9 +31,9 @@
   function paintState() {
     const t = $("simRoundTime"); if (t) t.textContent = clock(round.moment);
     const done = round.moment >= round.end, next = nextStop();
-    const wait = waiting();
-    for (const id of ["simRoundStep", "simRoundNext"]) { const b = $(id); if (b) b.setAttribute("aria-disabled", String(done || busy || wait)); }
-    const n = $("simRoundNextName"); if (n) n.textContent = done ? "The day is over" : wait ? "Your read first" : `To ${next.name}, ${clock(next.at)}`;
+    const wait = waiting(), ask = !!toAnswer();
+    for (const id of ["simRoundStep", "simRoundNext"]) { const b = $(id); if (b) b.setAttribute("aria-disabled", String(done || busy || wait || ask)); }
+    const n = $("simRoundNextName"); if (n) n.textContent = done ? "The day is over" : wait ? "Your read first" : ask ? "Your answers first" : `To ${next.name}, ${clock(next.at)}`;
     const list = $("simRoundChecks");
     if (list) list.innerHTML = checkpoints().map((c) => `<li${c.at <= round.moment ? ' class="is-past"' : ""}${c.at === next.at && !done ? ' aria-current="step"' : ""}><div><b>${esc(c.name)}</b><span class="k">${esc(clock(c.at))}</span></div></li>`).join("");
   }
@@ -241,17 +241,29 @@
     if (chart && chart.setLevels) chart.setLevels([]);
     const o = openPos(), done = (round.positions || []).filter((p) => p.result);
     const head = '<div class="rp-card-h"><h3 id="simPosH" tabindex="-1">Your position</h3><p class="k">One at a time, at the price of the moment. Locked once placed.</p></div>';
-    const lines = done.map((p) => [p.at, `${esc(clock(p.at))} ${sideName(p.side)}: ${esc(resultWords(p.result))}`])
-      .concat((round.skips || []).map((x) => [x.at, `${esc(clock(x.at))} Skipped: ${esc(x.words)}`])) // his skips too, as the day's review (N10)
+    const lines = done.map((p) => [p.at, `${esc(clock(p.at))} ${sideName(p.side)}: ${esc(resultWords(p.result))}${answered(p)}`])
+      .concat((round.skips || []).map((x) => [x.at, `${esc(clock(x.at))} Skipped: ${esc(x.words)}${answered(x)}`])) // his skips too, as the day's review (N10), each with his answers (a review of level 4 step 2, N4)
       .sort((a, b) => a[0] - b[0]);
     const list = lines.length ? `<ol class="sim-pos-done">${lines.map((x) => `<li>${x[1]}</li>`).join("")}</ol>` : "";
     let html, form = false;
-    if (o) {
+    const asked = toAnswer();
+    if (asked) {
+      // the questions about his decision (level 4 step 2): answered before the day moves on or its result shows
+      const d = asked.dec, what = asked.kind === "position" ? `your ${sideName(d.side).toLowerCase()}` : "your skip";
+      if (askDraft.key !== `${round.id}|${d.at}`) askDraft = { key: `${round.id}|${d.at}`, list: askKept(d) };
+      html = head + `<form class="sim-form sim-ask-form" id="simAskForm" novalidate>`
+        + `<p class="k" id="simAskLead">About ${what} at ${esc(clock(d.at))}. Your answers are kept as you write them, and the day moves on once they are in.</p>`
+        + d.questions.map((q, i) => `<div class="sim-field"><label for="simAsk${i}">${esc(q)}</label><textarea id="simAsk${i}" rows="2" maxlength="2000" aria-describedby="simAskErr">${esc(askDraft.list[i])}</textarea></div>`).join("")
+        + '<p class="sim-err" id="simAskErr" role="alert"></p><div class="sim-actions"><button type="submit" class="btn primary" id="simAskGive">Give your answers</button></div></form>'
+        + list;
+      if (chart && chart.setLevels) chart.setLevels(o ? [{ price: o.entry, kind: "entry", title: "Entry" }, { price: o.stop, kind: "stop", title: "Stop" }, { price: o.target, kind: "target", title: "Target" }] : []);
+    } else if (o) {
       const now = await priceNow();
       if (mine !== posPaint) return;
       const k = o.side === "long" ? 1 : -1, so = now == null ? "" : ` ${fmtR((k * (now - o.entry)) / Math.abs(o.entry - o.stop))} R so far.`;
       html = head + `<p id="simPosNow">${sideName(o.side)} from ${fmt(o.entry)}, stop ${fmt(o.stop)}, target ${fmt(o.target)} (${fmtR(o.target_r)} R).<span id="simPosSoFar">${so}</span> The R is measured from the fill, the first minute's open: it can differ a little from the price you saw.</p>`
-        + (o.why ? `<p class="k" id="simPosWhyNow">Your why: ${esc(o.why.words)}</p>` : "") + list; // his record, kept as given
+        + (o.why ? `<p class="k" id="simPosWhyNow">Your why: ${esc(o.why.words)}</p>` : "")
+        + answered(o) + list; // his record, kept as given
       if (chart && chart.setLevels) chart.setLevels([{ price: o.entry, kind: "entry", title: "Entry" }, { price: o.stop, kind: "stop", title: "Stop" }, { price: o.target, kind: "target", title: "Target" }]);
     } else if (round.moment >= round.end || waiting()) {
       html = head + (list || `<p class="k">${round.moment >= round.end ? "The day is over." : "Your read first, then your position."}</p>`);
@@ -300,6 +312,55 @@
   // his why on a level 4 day (docs/simulator-level4-plan.md step 1): the tools he used, his words, how sure he is. Kept
   // with the decision and never changed. The same tools and sureness go with a skip, its words being the skip's
   const asking = () => (round.level || 1) >= 4;
+  // the decision still waiting for his answers: {kind, dec}, or null
+  function toAnswer() {
+    if (!round) return null;
+    for (const p of round.positions || []) if ((p.questions || []).length && p.answers == null) return { kind: "position", dec: p };
+    for (const x of round.skips || []) if ((x.questions || []).length && x.answers == null) return { kind: "skip", dec: x };
+    return null;
+  }
+  let askDraft = { key: "", list: [] }, askBusy = false;
+  // half written answers kept through a reload, in this tab only (a review of level 4 step 2, N5): a convenience, never the
+  // record, so a blocked storage only loses the draft
+  const askStore = (d) => `nexusAsk:${game.id}|${round.id}|${d.at}`;
+  function askKept(d) {
+    try { const v = JSON.parse(sessionStorage.getItem(askStore(d)) || "null"); if (Array.isArray(v) && v.length === d.questions.length) return v.map(String); } catch (e) { /* none kept */ }
+    return d.questions.map(() => "");
+  }
+  function askSave() { const a = toAnswer(); if (!a) return; try { sessionStorage.setItem(askStore(a.dec), JSON.stringify(askDraft.list)); } catch (e) { /* kept in memory only */ } }
+  function askForget(d) { try { sessionStorage.removeItem(askStore(d)); } catch (e) { /* nothing kept */ } }
+  const answered = (d) => (d.answers && d.answers.length ? `<dl class="sim-answers">${d.questions.map((q, i) => `<dt>${esc(q)}</dt><dd>${esc(d.answers[i])}</dd>`).join("")}</dl>` : "");
+  async function giveAnswers() {
+    const asked = toAnswer(); if (!asked || askBusy) return;
+    const empty = askDraft.list.findIndex((a) => !a.trim());
+    if (empty >= 0) {
+      const e = $("simAskErr"); if (e) e.textContent = "Answer each question, in a few words at least.";
+      const f = $(`simAsk${empty}`); if (f) { f.setAttribute("aria-invalid", "true"); f.focus(); }
+      return;
+    }
+    const my = token, b = $("simAskGive");
+    askBusy = true;
+    if (b) b.setAttribute("aria-disabled", "true");
+    const r = await API().answers(game.id, round.id, { at: asked.dec.at, answers: askDraft.list.map((a) => a.trim()) }, API().newKey());
+    askBusy = false;
+    if (my !== token) return;
+    if (!r.ok) {
+      if (b) b.removeAttribute("aria-disabled");
+      if (API().kind(r.problem) === "already-answered") { // given in another tab: said, then those answers shown
+        askForget(asked.dec);
+        if (root.toast) toast("These questions were answered in another tab. Those answers are kept.", true);
+        return reread(my);
+      }
+      const e = $("simAskErr"); if (e) e.textContent = r.problem.detail || r.problem.title;
+      return;
+    }
+    askForget(asked.dec);
+    round = r.data;
+    askDraft = { key: "", list: [] };
+    paintState();
+    await paintPos();
+    const h = $("simPosH"); if (h) h.focus();
+  }
   const WHY_SURE = [[1, "Unsure"], [2, "Fairly sure"], [3, "Sure"]];
   function whyFields() {
     if (!asking()) return "";
@@ -604,6 +665,8 @@
   // a line being typed is no longer the empty one the page flagged
   document.addEventListener("input", (e) => {
     if (e.target.matches && e.target.matches("#simTools .sim-tool-why input") && e.target.value.trim()) e.target.removeAttribute("aria-invalid");
+    const ask = /^simAsk(\d+)$/.exec(e.target.id || "");
+    if (ask) { askDraft.list[Number(ask[1])] = e.target.value; askSave(); if (e.target.value.trim()) e.target.removeAttribute("aria-invalid"); }
     if (e.target.id === "simPosWhy") { posDraft.why = e.target.value; if (e.target.value.trim()) e.target.removeAttribute("aria-invalid"); }
     if (e.target.id === "simPosStop" || e.target.id === "simPosTarget") {
       posDraft[e.target.id === "simPosStop" ? "stop" : "target"] = e.target.value;
@@ -617,6 +680,7 @@
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simReadForm") { e.preventDefault(); return giveRead(); }
     if (e.target.id === "simPosForm") { e.preventDefault(); return place(); }
+    if (e.target.id === "simAskForm") { e.preventDefault(); return giveAnswers(); }
     if (e.target.id === "simSkipForm") { e.preventDefault(); return skipHere(); }
     const f = e.target.closest && e.target.closest("#simTools form.sim-tool-why");
     if (!f) return;

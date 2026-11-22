@@ -454,6 +454,10 @@
 .sim-tool-why input { flex: 1 1 180px; min-width: 0; }
 .sim-tool-why[hidden] { display: none; } /* its display: flex would beat the browser's own hidden */
 /* level 3: his position, its form and its results */
+/* level 4: his answers to the questions about a decision, kept under it */
+.sim-answers { margin: 10px 0 0; display: grid; gap: 4px 0; font-size: var(--text-sm); }
+.sim-answers dt { color: var(--ink2); }
+.sim-answers dd { margin: 0 0 8px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* level 4: the tools he used, six of them, wrap onto two rows on a phone as the day log's do */
 .sim-tools-seg { flex-wrap: wrap; gap: 2px; height: auto; } /* .review-seg is one row high (32px): two rows spilled under the next field */
 .sim-tools-seg button { flex: 1 1 auto; min-height: 32px; } /* a finger's target on two rows (WCAG 2.5.8, axe target-size) */
