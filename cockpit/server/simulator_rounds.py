@@ -6,6 +6,7 @@ live date on. The draw is seeded by the course and the request's key, so a retry
 (the market, the date) never leaves the server while the round is blind."""
 
 import calendar
+import functools
 import hashlib
 import math
 import os
@@ -27,6 +28,87 @@ def day_bounds(date):
     seven = calendar.timegm((y, m, d, 7, 0, 0)) * 1000
     start = seven - readable_days.reviews_clock.berlin_offset_hours(seven) * H
     return start, readable_days.midnight(readable_days.next_date(date)) - M
+
+
+# ---- blind times (docs/simulator-levels-proposal.md, Blind times)
+# Every time of a round leaves the server moved by its shift, a whole number of weeks back into the shown years, and comes in
+# with the shift taken off. The events, the facts, the minutes and the player keep the true times: the shift moves the labels,
+# never which candle closed by the moment. The shown years are in the past: the chart never reads a time after the real now
+# (web/nexus-chart.js). From 1996 on Berlin keeps the EU rule the browser's own clock applies, and New York is read by the
+# rule (reviews_clock, engine/market.js) in every year, so the page works out the same sessions on a shown day as on its
+# true day.
+DAY = 24 * H
+WEEK = 7 * DAY
+SHOWN_FROM, SHOWN_TO = (1996, 1, 1), (2005, 12, 31)  # never a year the history holds
+SHOWN_BEFORE, SHOWN_AFTER = (
+    120,
+    57,
+)  # the days around a round whose clocks must match: the chart's history before, a position's 8 weeks after
+
+
+@functools.lru_cache(maxsize=32768)
+def _clocks(day):
+    """(Berlin's offset, New York's offset) at noon UTC of a UTC day (days since 1970). Both clocks change on a Sunday at
+    a fixed UTC hour, so two days with the same offsets at noon have them at every hour."""
+    noon = day * DAY + 12 * H
+    clock = readable_days.reviews_clock
+    return clock.berlin_offset_hours(noon), clock.ny_offset_hours(noon)
+
+
+def _day_of(ymd):
+    return calendar.timegm((*ymd, 0, 0, 0)) // 86400
+
+
+@functools.lru_cache(maxsize=1)
+def _shown_clocks():
+    """(the first shown UTC day, the clocks of every shown day in order)."""
+    lo, hi = _day_of(SHOWN_FROM), _day_of(SHOWN_TO)
+    return lo, [_clocks(d) for d in range(lo, hi + 1)]
+
+
+@functools.lru_cache(maxsize=4096)
+def shifts(date, before=SHOWN_BEFORE, after=SHOWN_AFTER):
+    """Every shift (ms, a whole number of weeks back) that shows a true Berlin date inside the shown years with the same
+    clocks on each day from `before` days before it to `after` days after it: the same weekday, the same Berlin offset and
+    the same New York offset, so every session lands on the same Berlin hour."""
+    lo, shown = _shown_clocks()
+    real = _day_of(tuple(int(x) for x in date.split("-")))
+    before += 1  # the day before the stretch too: its night runs into the stretch's first day until 01:00 UTC
+    want = [_clocks(real + i) for i in range(-before, after + 1)]
+    out = []
+    for k in range((lo + before - real) // 7, (lo + len(shown) - real) // 7 + 1):
+        first = (
+            real + 7 * k - before - lo
+        )  # the stretch's first day, as an index of the shown days
+        if (
+            0 <= first
+            and first + len(want) <= len(shown)
+            and shown[first : first + len(want)] == want
+        ):
+            out.append(k * WEEK)
+    return tuple(out)
+
+
+def shift_of(cid, rid, date):
+    """The round's shift in ms: one of its date's shifts, picked from the course and the round's id, so it never changes.
+    Kept on the server only. The day alone when no shift fits the whole stretch (no date of the history has none)."""
+    choices = shifts(date) or shifts(date, 1, 1)
+    seed = int(hashlib.sha256(f"{cid}|{rid}|shift".encode("utf-8")).hexdigest(), 16)
+    return choices[seed % len(choices)]
+
+
+def shift(c, rid):
+    """The shift of a course's round."""
+    return shift_of(c["id"], rid, c["rounds"][rid]["date"])
+
+
+def moved_drawing(d, by):
+    """A copy of a drawing with its moment and its points' times moved by `by` ms (the shift out, minus the shift in)."""
+    out = dict(d)
+    out["points"] = [dict(p, t=p["t"] + by) for p in d.get("points") or []]
+    if isinstance(d.get("at"), int) and not isinstance(d.get("at"), bool):
+        out["at"] = d["at"] + by
+    return out
 
 
 # the checkpoints on the New York clock the sessions are anchored to, in the day's order (web/killzones.js, the twin)
@@ -305,17 +387,22 @@ def candidates(c, key, seen=()):
 def view(c, rid, r):
     """A round as the page may see it: never the market or the date while the course hides them."""
     blind = c["config"]["blindness"]
+    s = shift(
+        c, rid
+    )  # every time of the day as shown: never its true date (Blind times)
     out = {
         "id": rid,
         "kind": r["kind"],
         "status": r.get("status", "open"),
-        "dealt_at": r["at"],
-        "moment": r["moment"],  # true times: the page never shows their date
-        "end": r["end"],
+        "dealt_at": r[
+            "at"
+        ],  # when he dealt it, on his own clock: not a time of the day
+        "moment": r["moment"] + s,
+        "end": r["end"] + s,
         # his positions, on the chart's scale: the day's open price never leaves the server
         "positions": [
             {
-                "at": p["at"],
+                "at": p["at"] + s,
                 "side": p["side"],
                 "entry": shown_price(c, p, p["entry"]),
                 "stop": shown_price(c, p, p["stop"]),
@@ -329,13 +416,18 @@ def view(c, rid, r):
                 "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
-                "result": {k: v for k, v in p["closed"].items() if k != "ran_to"}
+                "result": {
+                    k: v + s if k == "closed_at" else v
+                    for k, v in p["closed"].items()
+                    if k != "ran_to"
+                }
                 if p.get("closed")
                 else None,
             }
             for p in r.get("positions") or []
         ],
-        "drawings": r.get("drawings") or [],  # his drawings on the day, as he left them
+        # his drawings on the day, as he left them, at the shown times
+        "drawings": [moved_drawing(d, s) for d in r.get("drawings") or []],
         "talk": r.get("talk"),  # the day's own talk with Claude
     }
     if not blind["coin_hidden"]:

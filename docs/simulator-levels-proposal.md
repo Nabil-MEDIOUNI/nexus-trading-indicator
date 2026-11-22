@@ -121,23 +121,17 @@ the target (no trade).
 
 ## Blind times
 
-Not built yet. Every time the API gives is a true epoch time (the round's moment and end, the candles, the positions, the
-drawings), so the date of a blind day can be read from any answer in the browser's network panel. The page never shows it.
+Built (`server/simulator_rounds.py` `shift_of`, `tests/test_simulator_times.py`). Every time of a round leaves the server
+moved by the round's shift and comes in with it taken off, so no answer holds a true time of a blind day: the round's
+`moment` and `end`, a position's `at` and its result's `closed_at`, a drawing's `at` and its points' `t`, the candles'
+times and `moment`. A move's `to`, the candles' `from` and `to`, a position's `at`, a talk's `at` and a drawing's `at` and
+points come in shown and are kept true. The events, the facts, the minutes and the player keep the true times, so nothing
+about lookahead changes: the candles route still cuts at the round's true moment. Claude's prompts hold clock times only,
+never a date or an epoch time. The export (`settings_store._courses_export`) keeps the true times: it is his own data.
 
-The design: each round keeps a shift of a whole number of weeks, drawn when it is dealt (seeded by the course and the
-deal's key, so a retry deals the same shift) and kept only on the server. Every time leaves the server with the shift
-added (the round's `moment` and `end`, every candle's open time, a position's `at` and its result's `closed_at`, a
-drawing's `at` and its points' `t`) and comes in with it taken off (a move's `to`, the candles' `from` and `to`, a
-position's `at`, a talk's `at`, a drawing's `at` and points). The facts, the minutes and the player keep reading true
-times, so nothing about lookahead changes: a shift moves the labels, never which candle closed by the moment.
-
-A whole number of weeks keeps the weekday. It keeps the Berlin clock only when the true date and the shown date have the
-same Berlin offset and the same New York offset, since the page works out the sessions from the time it is given. So the
-shift is drawn among the week counts whose shown day has the same two offsets as the true day, on every date from the
-day before (the 1H the page reads) to the last day a position can run into (8 weeks after). A shown date never falls in
-the sealed months or after today. The weekly candle starts on a Monday, which a whole week keeps.
-
-What it touches: the fold keeps true times, so the shift is applied only in the answers (`simulator_rounds.view`, the
-candles route, the proposals) and taken off in each write route before its checks. Every test of the routes would read
-shifted times. It is left for its own step: done now, while the page is being changed at the same time, it would break
-the page's reading of every answer at once.
+The shift is a whole number of weeks back to a day between 1996 and 2005, picked by a hash of the course and the round's
+id among the week counts whose shown days have the same Berlin offset and the same New York offset as the true ones on
+every day from 121 days before the day to 57 days after it (the chart's history before, a position's 8 weeks after). So
+the weekday, the Berlin clock and every session stay the same. The shown years are in the past because the chart never
+reads a time after the real now. From 1996 on Berlin keeps the EU rule the browser's clock applies, and the page reads New
+York by the rule (engine/market.js) in every year. No page change was needed.

@@ -205,7 +205,9 @@ PERSONAL_REVIEWS_FILES = (
 
 def _courses_export():
     """Every Simulator course's events, as its log keeps them (cockpit/data/simulator/<course>/events.jsonl): his days,
-    drawings, positions and words are his data. A line that cannot be read is left out, never the rest of the course."""
+    drawings, positions and words are his data. A line that cannot be read is left out, never the rest of the course. The
+    events keep the true times and dates of his days: this is his own export, so the shift of a blind day (Blind times,
+    simulator_rounds.shift) is never applied here."""
     root, courses = os.path.join(shared.JOURNAL_DIR, "simulator"), {}
     if not os.path.isdir(root):
         return courses
