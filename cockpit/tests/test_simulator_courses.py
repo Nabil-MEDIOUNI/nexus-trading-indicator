@@ -18,6 +18,7 @@ import simulator_courses as C
 import simulator_events as E
 import simulator_facts as F
 import simulator_knowledge as K
+import simulator_rounds as S
 
 PROBLEM = "application/problem+json"
 
@@ -27,10 +28,17 @@ def _no_facts(coin, at, price=None):
 
 
 class CoursesBase(base.ServerCase):
-    """The helpers: a request with its headers, a new course, a problem checked. No test of its own."""
+    """The helpers: a request with its headers, a new course, a problem checked. No test of its own. A round's times are
+    shown at their true values here (no shift), so a test of the play, the map or the talk reads the times it wrote.
+    test_simulator_times.py holds every route to the shift (SHIFTED)."""
+
+    SHIFTED = False
 
     def setUp(self):
         super().setUp()
+        self._shift_saved = S.shift_of
+        if not self.SHIFTED:
+            S.shift_of = lambda cid, rid, date: 0
         shutil.rmtree(
             C.ROOT, ignore_errors=True
         )  # each test starts with no course (the base clears files only)
@@ -42,6 +50,7 @@ class CoursesBase(base.ServerCase):
         K.clear()
 
     def tearDown(self):
+        S.shift_of = self._shift_saved
         F.facts_at = self._facts_saved
         K.clear()
         super().tearDown()

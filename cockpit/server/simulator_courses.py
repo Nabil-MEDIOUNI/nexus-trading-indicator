@@ -886,6 +886,8 @@ def _move(c, rid, headers, read_body):
     """A round's moment, moved forward: {"to": ms}, after the moment and at the latest at 23:59 Berlin of its day."""
     key = _need_key(headers)
     to = _body(read_body).get("to")
+    if _is_int(to):
+        to -= S.shift(c, rid)  # the page's time, back to the day's true one
     cid = c["id"]
     with LOG.hold(cid):
         c = course(cid)
@@ -1057,6 +1059,8 @@ def _drawn(c, rid, headers, read_body):
     kept, bad = S.drawings_of(body.get("drawings"))
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    back = -S.shift(c, rid)
+    kept = [S.moved_drawing(d, back) for d in kept]  # kept at the day's true times
     cid = c["id"]
     data = {"round": rid, "drawings": kept}
     with LOG.hold(cid):
@@ -1121,6 +1125,8 @@ def _talk(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     at, words = body.get("at"), body.get("words")
+    if _is_int(at):
+        at -= S.shift(c, rid)  # the position's true moment
     if body.get("start") is True and words is not None:
         raise Problem(
             422,
@@ -1214,6 +1220,8 @@ def _position(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     side, stop, target, at = (body.get(k) for k in ("side", "stop", "target", "at"))
+    if _is_int(at):
+        at -= S.shift(c, rid)  # the day's true moment
     bad = S.position_problems(
         side, None, stop, target
     )  # without an entry: the side and the two values alone
@@ -1319,6 +1327,10 @@ def _round_candles(c, rid, query):
             [{"pointer": "/from", "detail": "a time"}],
         ) from err
     r = c["rounds"][rid]
+    s = S.shift(
+        c, rid
+    )  # the page asks and reads in shown times, the store answers in true ones
+    frm, to = frm - s, to - s
     moment = r["moment"]
     span = B.TF_MS[tf]
     # never more than the store answers at once, nothing after the moment: an odd range is an empty answer, not an error
@@ -1330,7 +1342,13 @@ def _round_candles(c, rid, query):
         return (
             200,
             {},
-            {"round": rid, "tf": tf, "moment": moment, "candles": [], "forming": None},
+            {
+                "round": rid,
+                "tf": tf,
+                "moment": moment + s,
+                "candles": [],
+                "forming": None,
+            },
         )
     if (
         tf == "1w"
@@ -1363,9 +1381,9 @@ def _round_candles(c, rid, query):
         {
             "round": rid,
             "tf": tf,
-            "moment": moment,
-            "candles": closed,
-            "forming": forming,
+            "moment": moment + s,
+            "candles": [[x[0] + s, *x[1:]] for x in closed],
+            "forming": [forming[0] + s, *forming[1:]] if forming else None,
         },
     )
 
