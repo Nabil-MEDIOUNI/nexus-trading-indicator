@@ -31,13 +31,13 @@
   const LEVELS = [
     ["Trade and explain", "Trade past days as you always do. After each trade, Claude asks what you saw and why you took it, and you keep your reasons in your own words."],
     ["Write your setups", "Claude groups your trades by your reasons. You name each group and write it in your words: the market around it, where you look, the entry, the stop, the target and when you pass."],
-    ["Trade by your setups", "Keep trading new days. Say which setup each trade is, and Claude checks it against what you wrote."],
-    ["Measure", "Each setup you keep is measured in R on new days and played as the Kraken account: +10 percent passes, -6 percent ends it."],
+    ["Trade by your setups", "Keep trading new days. Name the setup of each trade while it is open, and Claude checks it against what you wrote."],
+    ["Measure", "Each setup you keep is measured in R on new days and played on a Kraken account: +10 percent passes it. It ends at -6 percent, or on a day that loses 3 percent."],
   ];
   const AFTER = [
     ["backtest", "Backtest", "Your setups written as code with Claude, then tested on every past day."],
-    ["forward", "Forward test", "The system finds your setups on new days as they happen, and you compare."],
-    ["live", "Live", "Your system on the market, with every trade reviewed and the setups improved."],
+    ["forward", "Forward test", "The system finds your setups on new days as they happen, and you compare its trades with yours."],
+    ["live", "Live", "Your system on the market. You review each trade and improve your setups."],
   ];
   const PARTS = [["context", "The market around it"], ["where", "Where and when you look"], ["entry", "What makes you enter"], ["stop", "Where the stop goes"], ["target", "What draws the target"], ["pass", "When you pass"]];
   const crumbs = (list) => `<nav class="crumbs" aria-label="Breadcrumb"><ol>${list.map(([label, href], i) => (i === list.length - 1 ? `<li aria-current="page">${esc(label)}</li>` : `<li><a href="${href}">${esc(label)}</a></li>`)).join("")}</ol></nav>`;
@@ -65,6 +65,7 @@
     if (!fresh && sim && sim.id === cid && path) return true;
     const [g, l, p] = await Promise.all([API().get(cid), API().rounds(cid), API().path(cid)]);
     if (!g.ok) return g.status === 404 ? null : false;
+    if (!sim || sim.id !== cid) drafts = []; // Claude's drafts belong to the simulation they were made for
     sim = g.data; days = l.ok ? l.data.rounds : []; path = p.ok ? p.data : null;
     return !!path;
   }
@@ -74,8 +75,8 @@
   function tradeOf(key) {
     const [rid, i] = String(key).split("#"), d = days.find((x) => x.id === rid), p = d && (d.positions || [])[Number(i)];
     if (!p) return null;
-    const res = p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade" ? fmtR(p.result.R) : p.result ? "no fill" : "open";
-    return { day: d, pos: p, line: `${weekday(p.at)} ${clock(p.at)}, ${p.side}, ${res}` };
+    const res = p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade" ? fmtR(p.result.R) : p.result ? "no trade" : "open";
+    return { day: d, pos: p, res, short: `${weekday(p.at)} ${clock(p.at)} ${p.side}`, line: `${weekday(p.at)} ${clock(p.at)}, ${p.side}, ${res}` };
   }
   function dayLine(d) {
     const ps = d.positions || [], done = ps.filter((p) => p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade");
@@ -145,24 +146,24 @@
       line = done ? "Done: your reasons stopped growing." : p.explained ? `${plural(p.explained, "trade", "trades")} explained. ${p.quiet ? `The last ${plural(p.quiet, "trade", "trades")} brought no new reason.` : "Your last trade brought a new reason."} It ends after ${R.min_trades} trades, once ${R.quiet} in a row bring nothing new.` : "Starts with your first trade.";
     } else if (i === 1) {
       prog = done ? 1 : p.explained ? (p.explained - p.loose.length) / p.explained : 0;
-      line = done ? "Done: every trade you explained is in a setup." : now ? (keep.length ? `${plural(keep.length, "setup", "setups")}. ${plural(p.loose.length, "trade is", "trades are")} in no setup yet.` : "No setup written yet.") : "Opens when your reasons stop growing.";
+      line = done ? "Done: every trade you explained before your last setup is in a setup." : now ? (keep.length ? `${plural(keep.length, "setup", "setups")}. ${plural(p.loose.length, "trade is", "trades are")} in no setup yet.` : "No setup written yet.") : "Opens when your reasons stop growing.";
     } else if (i === 2) {
       prog = done ? 1 : Math.min(1, p.checks.follows / R.follow) * Math.min(1, p.checks.last / R.checks);
       line = done ? "Done: you trade by your setups." : now ? `${p.checks.follows} of your last ${p.checks.last} checked trades followed their setup. It needs ${R.follow} of ${R.checks}.` : "Opens when every trade is in a setup.";
     } else {
       const fewest = keep.length ? Math.min(...keep.map((s) => (s.measure ? s.measure.trades : 0))) : 0;
       prog = done ? 1 : Math.min(1, fewest / R.setup_trades) * 0.8 + (p.account.passed ? 0.2 : 0);
-      line = done ? "Done: ready to graduate." : now ? `The setup with the fewest has ${fewest} of ${R.setup_trades} trades. Accounts passed: ${p.account.passed}.` : "Opens when you trade by your setups.";
+      line = done ? "Done: ready to graduate." : now ? `Your setup with the fewest trades has ${fewest} of ${R.setup_trades}. Each needs an average above 0 R. Accounts passed: ${p.account.passed}.` : "Opens when you trade by your setups.";
     }
     return { state: done ? "done" : now ? "now" : "locked", line, prog: pct(prog) };
   }
   // the one next thing to do: the system takes him forward
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
-    if (path.graduated) return { h: "A system now", t: "Its Backtest, Forward and Live pages carry on from here.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    if (path.graduated) return { h: "It is a system now", t: "Its Backtest, Forward and Live pages carry on from here.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     if (open) return { h: "Your day is open", t: "Pick up where you stopped.", label: "Continue your day", href: `${home()}/days/${open.id}` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
-    if (loose) return { h: "Explain your trade", t: `Your trade on ${loose.line} has its result. Tell Claude why you took it and keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
+    if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
     if (path.done[0] && !path.done[1]) return { h: "Write your setups", t: "Your reasons stopped growing. Group your trades into setups in your words.", label: "Write your setups", href: `${home()}/levels/2` };
     if (path.can_graduate) return { h: "Ready to graduate", t: "Every setup is measured and the account passed. It becomes a system, with its own Backtest.", label: "Graduate", act: "graduate" };
     return { h: days.length ? "Your next day" : "Your first day", t: "A random past day you have never seen.", label: "Trade a new day", act: "deal" };
@@ -242,7 +243,7 @@
     const btns = draftIndex != null
       ? `<button type="button" class="btn primary" data-keep="${draftIndex}">Keep it</button><button type="button" class="btn ghost" data-leave="${draftIndex}">Leave it</button>`
       : s.retired ? "" : `<button type="button" class="btn" data-edit="${esc(s.id)}">Edit</button><button type="button" class="btn ghost" data-retire="${esc(s.id)}">Retire</button>`;
-    return `<article class="rp-card sim-card sim-setup"><div class="sim-setup-h"><h4>${esc(s.name)}</h4><span class="k">${plural(s.trades.length, "trade", "trades")}${m && m.trades ? `, measured ${m.trades}, ${fmtR(m.total_R)}` : ""}</span></div>`
+    return `<article class="rp-card sim-card sim-setup"><div class="sim-setup-h"><h4>${esc(s.name)}</h4><span class="k">${plural(s.trades.length, "trade", "trades")}${m && m.trades ? `, ${m.trades} measured, ${fmtR(m.total_R)} in total` : ""}</span></div>`
       + (parts ? `<dl class="sim-parts">${parts}</dl>` : "") + (btns ? `<div class="review-btns">${btns}</div>` : "") + `</article>`;
   }
   function setupsPart() {
@@ -258,7 +259,7 @@
     const names = Object.fromEntries(path.setups.map((s) => [s.id, s.name]));
     const rows = days.flatMap((d) => (d.positions || []).map((p) => ({ d, p }))).filter((x) => x.p.check).slice(-path.rules.checks).reverse();
     return `<section class="rp-card sim-card" aria-labelledby="simChkH"><h3 id="simChkH">Your last checked trades</h3>`
-      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup ? `${p.check.follows ? "Follows" : "Differs from"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, after you keep your reasons, say which setup the trade is.</p>`)
+      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup ? `${p.check.follows ? "Follows" : "Does not follow"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, name the setup of each trade while it is open.</p>`)
       + `</section>`;
   }
   function measurePart() {
@@ -266,7 +267,7 @@
     return `<section class="rp-card sim-card" aria-labelledby="simMeasH"><h3 id="simMeasH">Each setup, measured since level 3</h3>`
       + `<div class="sim-table-wrap" tabindex="0" role="region" aria-label="Each setup, measured"><table class="sim-table"><thead><tr><th scope="col">Setup</th><th scope="col">Trades</th><th scope="col">Average</th><th scope="col">Total</th><th scope="col">At target</th></tr></thead><tbody>`
       + keep.map((s) => { const m = s.measure || { trades: 0, total_R: 0, average_R: null, at_target: 0 }; return `<tr><th scope="row">${esc(s.name)}</th><td>${m.trades} of ${path.rules.setup_trades}</td><td>${m.average_R == null ? "" : fmtR(m.average_R)}</td><td>${fmtR(m.total_R)}</td><td>${m.at_target}</td></tr>`; }).join("")
-      + `</tbody></table></div><p class="k">The Kraken account over these trades: ${plural(a.passed, "account", "accounts")} passed, ${a.failed} ended. The one playing now stands at ${a.equity_pct > 0 ? "+" : ""}${a.equity_pct.toFixed(1)} percent.</p></section>`;
+      + `</tbody></table></div><p class="k">The Kraken account over these trades: ${plural(a.passed, "account", "accounts")} passed, ${a.failed} ended. The account in play stands at ${a.equity_pct > 0 ? "+" : ""}${a.equity_pct.toFixed(1)} percent.</p></section>`;
   }
   async function levelPage(cid, n) {
     frame(false);
@@ -291,10 +292,10 @@
       + `<fieldset class="sim-set-trades"><legend>Its trades</legend><div id="simSetTrades"></div></fieldset></div>`
       + `<p class="sim-err" id="simSetErr" role="alert"></p><div class="review-dlg-btns"><button type="button" class="btn" id="simSetCancel">Cancel</button><button type="submit" class="btn primary">Keep the setup</button></div></form></dialog>`;
   }
-  let editing = null; // { id?, draft? } of the setup in the dialog
+  let editing = null; // { id?, draft?, key } of the setup in the dialog: one key for each opening, so a double click saves once
   function openSetup(s, how) {
     const dlg = $("simSetDlg"); if (!dlg) return;
-    editing = how; $("simSetErr").textContent = "";
+    editing = { ...how, key: API().newKey() }; $("simSetErr").textContent = "";
     $("simSetName").value = s ? s.name : "";
     for (const [k] of PARTS) $(`simSet-${k}`).value = s ? s.parts[k] || "" : "";
     const mine = new Set(s ? s.trades : []), explained = days.flatMap((d) => (d.positions || []).map((p, i) => ({ key: `${d.id}#${i}`, p }))).filter((x) => x.p.reasons && x.p.reasons.length);
@@ -306,8 +307,11 @@
     const trades = [...$("simSetTrades").querySelectorAll("input:checked")].map((x) => x.value);
     if (!name) { $("simSetErr").textContent = "Give the setup a name."; return; }
     if (!Object.values(parts).some(Boolean)) { $("simSetErr").textContent = "Write one part at least, in your words."; return; }
-    const r = await API().setup(sim.id, { ...(editing && editing.id ? { id: editing.id } : {}), name, parts, trades }, API().newKey());
-    if (!r.ok) { $("simSetErr").textContent = r.problem.detail || r.problem.title; return; }
+    if (busy || !editing) return;
+    busy = true;
+    const r = await API().setup(sim.id, { ...(editing.id ? { id: editing.id } : {}), name, parts, trades }, editing.key);
+    busy = false;
+    if (!r.ok) { $("simSetErr").textContent = r.problem.detail || r.problem.title; if (API().kind(r.problem) === "idempotency-key-reused") editing.key = API().newKey(); return; }
     if (editing && editing.draft != null) drafts.splice(editing.draft, 1);
     path = r.data; $("simSetDlg").close(); editing = null; route();
   }
@@ -393,7 +397,7 @@
     if (t.dataset.edit) return openSetup(path.setups.find((s) => s.id === t.dataset.edit), { id: t.dataset.edit });
     if (t.dataset.retire) {
       const s = path.setups.find((x) => x.id === t.dataset.retire);
-      if (window.NexusConfirm && !(await NexusConfirm("Retire this setup?", `${s ? s.name : "It"} stays in the list as retired. Its trades go back to no setup.`, "Retire", "Keep it"))) return;
+      if (window.NexusConfirm && !(await NexusConfirm("Retire this setup?", `${s ? s.name : "It"} stays in the list as retired. Its trades are in no setup again, so level 2 opens again until they are in one.`, "Retire", "Keep it"))) return;
       const r = await API().retire(sim.id, t.dataset.retire, API().newKey());
       if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
       path = r.data; return route();

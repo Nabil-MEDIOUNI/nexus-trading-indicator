@@ -137,6 +137,17 @@ class Gates(unittest.TestCase):
         c["setups"] = {}  # no setup at all never passes
         self.assertFalse(self.path(c)["done"][1])
 
+    def test_an_edit_of_a_setup_never_sends_him_back_to_level_2(self):
+        # the review, 2026-11-22: a typo fixed at level 4 moved the point level 2 reads from past every later trade
+        yes = {"setup": "sa", "follows": True}
+        c = self.with_setup(20, [{"setup": None, "follows": False}] * 2 + [yes] * 18)
+        self.assertTrue(self.path(c)["done"][2])
+        c["setups"]["sa"].update(
+            n=99999, first_n=155, name="A fixed"
+        )  # edited later, first written at 155
+        p = self.path(c)
+        self.assertEqual((p["done"][1], p["done"][2], p["loose"]), (True, True, []))
+
     def with_setup(self, extra, checks, R=None):
         c = self.saturated(extra, checks=[None] * 15 + checks, R=R)
         keys = [P.trade_key(f"r{i + 1}", 0) for i in range(15)]
@@ -178,6 +189,15 @@ class Gates(unittest.TestCase):
         # a losing setup never graduates, whatever the count
         losses = [None] * 35 + [-1.0, 0.5] * 15
         p = self.path(self.with_setup(n, [yes] * n, R=losses))
+        self.assertFalse(p["can_graduate"])
+        # every trade he named the setup for counts, followed or not: a loser can never be left out
+        mixed = [None] * 35 + [1.0] * 15 + [-1.0] * 15
+        checks = [yes] * 35 + [yes] * 15 + [{"setup": "sa", "follows": False}] * 15
+        p = self.path(self.with_setup(n, checks, R=mixed))
+        self.assertEqual(
+            (p["setups"][0]["measure"]["trades"], p["setups"][0]["measure"]["total_R"]),
+            (30, 0.0),
+        )
         self.assertFalse(p["can_graduate"])
         # a graduated course cannot graduate again
         c = self.with_setup(n, [yes] * n, R=wins)
@@ -234,6 +254,17 @@ class PathBase(TT.TalkBase):
 class Reasons(PathBase):
     def test_his_reasons_are_read_from_his_words_and_kept_only_on_his_word(self):
         c, r, start = self.placed()
+        # an open trade: its reasons wait for its result, on the server too
+        st, _, body = self.req("POST", self.base(c, r) + "/reasons/read", {"at": start})
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "trade-open"))
+        st, _, body = self.req(
+            "POST",
+            self.base(c, r) + "/reasons",
+            {"at": start, "reasons": [{"words": "x"}]},
+            key="w0",
+        )
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "trade-open"))
+        self.to(c, r, start + 4 * H, "m1")  # played to its target
         # nothing said yet: nothing to read
         st, _, body = self.req("POST", self.base(c, r) + "/reasons/read", {"at": start})
         self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "no-words"))
@@ -296,6 +327,26 @@ class Reasons(PathBase):
             key="w1",
         )
         self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
+        # a reason Claude matches to one he gave before shows in his earlier words: what he keeps is what he sees
+        known = P.reason_id("London low swept")
+        self.answer_with(f"REASON: {known}: the low got taken")
+        st, _, body = self.req("POST", self.base(c, r) + "/reasons/read", {"at": start})
+        self.assertEqual(body["reasons"], [{"id": known, "words": "London low swept"}])
+        # an id made up is never kept: the words get their own
+        st, _, body = self.req(
+            "POST",
+            self.base(c, r) + "/reasons",
+            {
+                "at": start,
+                "reasons": [{"id": "wabcdef12", "words": "The 1H closed up"}],
+            },
+            key="w9",
+        )
+        self.assertEqual(st, 201, body)
+        self.assertEqual(
+            body["positions"][0]["reasons"],
+            [{"id": P.reason_id("The 1H closed up"), "words": "The 1H closed up"}],
+        )
         # a refusal names the value
         st, _, body = self.req(
             "POST",
@@ -316,6 +367,9 @@ class Reasons(PathBase):
 class Setups(PathBase):
     def explained(self):
         c, r, start = self.placed()
+        self.to(
+            c, r, start + 4 * H, "m1"
+        )  # played to its target: its reasons can be kept
         self.answer_with("ok")
         self.talk(c, r, start, "Swept the low.", "t1")
         st, _, body = self.req(
@@ -382,26 +436,32 @@ class Setups(PathBase):
         )
         self.assertEqual((st, body["errors"][0]["pointer"]), (422, "/trades"))
 
-    def test_a_trade_is_checked_against_a_setup_by_claude_or_by_his_word(self):
-        c, r, start = self.explained()
+    def test_a_trade_is_checked_while_open_and_its_setup_is_locked_at_its_result(self):
+        c, r, start = self.placed()
         st, _, p = self.req(
             "POST",
             f"/api/v1/courses/{c['id']}/setups",
             {
                 "name": "Sweep",
-                "parts": {"entry": "after the sweep"},
-                "trades": [P.trade_key(r["id"], 0)],
+                "parts": {"entry": "after the sweep", "pass": "no sweep"},
+                "trades": [],
             },
             key="s1",
         )
+        self.assertEqual(st, 201, p)
         sid = p["setups"][0]["id"]
+        self.answer_with("ok")
+        self.talk(c, r, start, "The low was swept, I entered after.", "t1")
         self.answer_with("FOLLOWS: no\nNOTE: The entry came before the sweep.")
         st, _, body = self.req(
             "POST", self.base(c, r) + "/checks", {"at": start, "setup": sid}, key="k1"
         )
         self.assertEqual(st, 201, body)
         self.assertEqual(
-            body["positions"][0]["check"],
+            {
+                k: body["positions"][0]["check"][k]
+                for k in ("setup", "follows", "note", "by")
+            },
             {
                 "setup": sid,
                 "follows": False,
@@ -409,8 +469,24 @@ class Setups(PathBase):
                 "by": "claude",
             },
         )
-        self.assertIn("after the sweep", self.prompts()[-1])
-        # his word stands over Claude's reading
+        ask = self.prompts()[-1]
+        self.assertIn("after the sweep", ask)
+        self.assertIn("when he passes", ask)
+        self.assertIn("The low was swept, I entered after.", ask)
+        self.assertNotIn("Claude:", ask)  # only his own words, never Claude's replies
+        # the same key with another request is refused, the same request answers the first
+        st, _, body = self.req(
+            "POST", self.base(c, r) + "/checks", {"at": start, "setup": None}, key="k1"
+        )
+        self.assertEqual(
+            (st, body["type"].rsplit("/", 1)[-1]), (422, "idempotency-key-reused")
+        )
+        st, h, _ = self.req(
+            "POST", self.base(c, r) + "/checks", {"at": start, "setup": sid}, key="k1"
+        )
+        self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
+        # played to its result: whether it follows may change on his word, its setup never
+        self.to(c, r, start + 4 * H, "m1")
         st, _, body = self.req(
             "POST",
             self.base(c, r) + "/checks",
@@ -425,12 +501,11 @@ class Setups(PathBase):
             ),
             (201, True, "him"),
         )
-        # none of his setups
         st, _, body = self.req(
             "POST", self.base(c, r) + "/checks", {"at": start, "setup": None}, key="k3"
         )
-        self.assertEqual((st, body["positions"][0]["check"]["follows"]), (201, False))
-        # a setup of nothing
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "setup-locked"))
+        # a setup of nothing, a retired one
         st, _, body = self.req(
             "POST",
             self.base(c, r) + "/checks",
@@ -438,6 +513,31 @@ class Setups(PathBase):
             key="k4",
         )
         self.assertEqual(st, 422, body)
+        self.req("POST", f"/api/v1/courses/{c['id']}/setups/{sid}/retire", key="s2")
+        st, _, body = self.req(
+            "POST",
+            self.base(c, r) + "/checks",
+            {"at": start, "setup": sid, "follows": False},
+            key="k5",
+        )
+        self.assertEqual(st, 422, body)
+
+    def test_a_trade_with_its_result_and_no_setup_named_stays_out(self):
+        c, r, start = self.placed()
+        st, _, p = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/setups",
+            {"name": "Sweep", "parts": {"entry": "e"}, "trades": []},
+            key="s1",
+        )
+        self.to(c, r, start + 4 * H, "m1")
+        st, _, body = self.req(
+            "POST",
+            self.base(c, r) + "/checks",
+            {"at": start, "setup": p["setups"][0]["id"], "follows": True},
+            key="k1",
+        )
+        self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "setup-locked"))
 
     def test_a_simulation_graduates_only_once_level_4_passed(self):
         c, r, start = self.explained()

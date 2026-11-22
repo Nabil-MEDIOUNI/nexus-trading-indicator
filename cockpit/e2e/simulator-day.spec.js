@@ -191,7 +191,7 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
   expect(await page.evaluate(() => [ChartView.view.coin, ChartView.view.tf])).toEqual(["ETH", "1h"]);
 });
 
-test("a trade's reasons are read from his words and kept on his word, then from level 3 it is checked against a setup", async ({ page, app }) => {
+test("from level 3 a trade's setup is named while it is open, its reasons are kept on his word once it has its result", async ({ page, app }) => {
   test.setTimeout(400000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -199,11 +199,27 @@ test("a trade's reasons are read from his words and kept on his word, then from 
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, rid, round } = await newCourse(page);
+  const s = await api(page, "POST", `/api/v1/courses/${cid}/setups`, { name: "London sweep", parts: { entry: "The 15m gap holds" }, trades: [] }, { "Idempotency-Key": "s1" });
+  expect(s.status, JSON.stringify(s.body)).toBe(201);
+  await api(page, "POST", `/api/v1/courses/${cid}/setups`, { name: "NY reversal", parts: { entry: "The NY open sweeps London" }, trades: [] }, { "Idempotency-Key": "s2" });
+  // level 3 (the path given as open there)
+  await page.route(new RegExp(`/api/v1/courses/${cid}/path$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, done: [true, true, false, false], level: 3 } }); });
   await openDay(page, cid, rid);
   await drawLong(page);
   await page.locator("#sdPlace").click();
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]);
-  await expect(page.locator(".sd-why")).toHaveCount(0); // an open trade: its reasons wait for its result
+  await expect(page.locator(".sd-pos.is-open [data-why-read]")).toHaveCount(0); // an open trade: its reasons wait for its result
+  await expect(page.locator(".sd-chk select option")).toHaveText(["London sweep", "NY reversal", "None of them"]);
+  await page.locator(".sd-chk select").selectOption({ label: "NY reversal" });
+  await page.evaluate(() => ChartView.dayGo(ChartView.day.edge)); // a repaint: his pick stays
+  await expect(page.locator(".sd-chk select")).toHaveValue(/^s/);
+  expect(await page.locator(".sd-chk select option:checked").innerText()).toBe("NY reversal");
+  await page.locator(".sd-chk select").selectOption({ label: "London sweep" });
+  await page.locator(".sd-chk button[type='submit']").click();
+  await expect(page.locator(".sd-pos.is-open .sd-why .sd-line")).toHaveText("Follows London sweep.");
+  await expect(page.locator(".sd-pos.is-open .sd-why")).toContainText("The entry came after the sweep, as you wrote.");
+  await expectNoViolations(page, "an open trade's setup");
+  expect(await controlAudit(page, "#simDetail")).toEqual([]);
   await page.locator(".sd-pos.is-open textarea").fill("London swept the Asia low and the 15m gap held.");
   await page.locator(".sd-pos.is-open button[type='submit']").click();
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
@@ -211,32 +227,26 @@ test("a trade's reasons are read from his words and kept on his word, then from 
   await openDay(page, cid, rid);
   await expect(page.locator("#sdDone")).toContainText("Keep your reasons for each trade below");
   await expect(page.locator("details.sd-pos")).toHaveAttribute("open", ""); // a trade to explain stays open
-  await page.locator("[data-why-read]").click();
+  // its result is in: the setup is locked, whether it follows is still his word
+  await expect(page.locator("[data-chk-again]")).toHaveCount(0);
+  await page.locator("[data-chk-flip]").click();
+  await expect(page.locator(".sd-why .sd-line").last()).toHaveText("Does not follow London sweep.");
+  const pos = (await day(page, cid, rid)).positions[0];
+  expect([pos.check.setup, pos.check.follows, pos.check.by]).toEqual([s.body.setups[0].id, false, "him"]);
+  // his reasons: Claude lists them from his words, nothing kept until he keeps them
+  await page.locator("[data-why-read]").click(); // List my reasons with Claude
   await expect(page.locator(".sd-why-form textarea")).toHaveCount(2);
   await expect(page.locator(".sd-why-form textarea").first()).toHaveValue("London swept the Asia low");
-  expect((await api(page, "GET", `/api/v1/courses/${cid}/path`)).body.explained).toBe(0); // Claude's reading is kept only on his word
+  expect((await api(page, "GET", `/api/v1/courses/${cid}/path`)).body.explained).toBe(0);
   await expectNoViolations(page, "his reasons to keep");
   expect(await controlAudit(page, "#simDetail")).toEqual([]);
   await page.locator(".sd-why-form textarea").nth(1).fill("The 15m FVG held on the retest");
   await page.locator(".sd-why-add").click();
   await page.locator(".sd-why-form textarea").nth(2).fill("The 4H was up");
   await page.locator(".sd-why-del").nth(0).click(); // one taken out
-  await page.locator(".sd-why-form button[type='submit']").click();
+  await page.locator(".sd-why-form button[type='submit']").dblclick(); // a double click keeps them once
   await expect(page.locator(".sd-why-kept li")).toHaveText(["The 15m FVG held on the retest", "The 4H was up"]);
   const p1 = (await api(page, "GET", `/api/v1/courses/${cid}/path`)).body;
   expect([p1.explained, p1.reasons.map((x) => x.words).sort()]).toEqual([1, ["The 15m FVG held on the retest", "The 4H was up"]]);
-  // level 3 (the path given as open there): which setup it is, Claude's check, and his word over it
-  const s = await api(page, "POST", `/api/v1/courses/${cid}/setups`, { name: "London sweep", parts: { entry: "The 15m gap holds" }, trades: [`${rid}#0`] }, { "Idempotency-Key": "s1" });
-  expect(s.status, JSON.stringify(s.body)).toBe(201);
-  await page.route(new RegExp(`/api/v1/courses/${cid}/path$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, done: [true, true, false, false], level: 3 } }); });
-  await openDay(page, cid, rid);
-  await expect(page.locator(".sd-chk select option")).toHaveText(["London sweep", "None of them"]);
-  await page.locator(".sd-chk button[type='submit']").click();
-  await expect(page.locator(".sd-why .sd-line")).toHaveText("Follows London sweep.");
-  await expect(page.locator(".sd-why").last()).toContainText("The entry came after the sweep, as you wrote.");
-  await page.locator("[data-chk-flip]").click();
-  await expect(page.locator(".sd-why .sd-line")).toHaveText("Differs from London sweep.");
-  const pos = (await day(page, cid, rid)).positions[0];
-  expect([pos.check.follows, pos.check.by]).toEqual([false, "him"]);
   expect(errors).toEqual([]);
 });

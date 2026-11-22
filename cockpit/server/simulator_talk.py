@@ -196,6 +196,10 @@ def parse_reasons(reply, c):
         if not m:
             continue
         rid, words = m.group(1).lower(), m.group(2).strip().strip("*").strip()
+        if (
+            rid in known
+        ):  # one he gave before: shown in his earlier words, so what he keeps is what he sees
+            words = known[rid]["words"]
         if words:
             out.append({"id": rid if rid in known else None, "words": words[:300]})
     return out[:8]
@@ -259,9 +263,10 @@ def parse_setups(reply, c):
     return [x for x in out if x["name"]][:8]
 
 
-CHECK = """Below is one of this trader's setups, in his words, and a trade he says is this setup, with his reasons and the
-talk. Say whether the trade follows the setup as he wrote it: its context, where he looked, the entry, the stop and the
-target. Judge only by his words and the chart's facts below, never by the trade's result. Answer in two lines:
+CHECK = """Below is one of this trader's setups, in his words, and a trade he says is this setup, with his own words about
+it. Say whether the trade follows the setup as he wrote it: the market around it, where and when he looked, the entry,
+the stop, the target, and when he passes. Judge only by his words and the candles up to the trade, never by how it ended.
+Answer in two lines:
 FOLLOWS: yes or no
 NOTE: one plain sentence naming the part that differs, or what matched. No dash and no semicolon."""
 
@@ -270,8 +275,21 @@ def check_prompt(c, r, pos, setup):
     words = {k: v["words"] for k, v in (c.get("reasons") or {}).items()}
     lines = [CHECK, "", f"THE SETUP: {setup['name']}"]
     lines += [f"{k}: {v}" for k, v in setup["parts"].items() if v]
-    lines += ["", "THE TRADE", *_trade_lines(c, r, pos), "HIS REASONS"]
-    lines += [f"- {words.get(w, '')}" for w in pos.get("reasons") or []]
+    his = [
+        x["words"]
+        for x in (pos.get("lesson") or {}).get("said") or []
+        if x["by"] == "him"
+    ]
+    lines += [
+        "",
+        "THE TRADE",
+        f"A {pos['side']} at {_clock(pos['at'])}, {abs(pos['target'] - pos['entry']) / abs(pos['entry'] - pos['stop']):.1f} R to its target.",
+        "HIS WORDS ABOUT IT",
+        *(his or ["Nothing said yet."]),
+    ]
+    if pos.get("reasons"):
+        lines.append("HIS REASONS")
+        lines += [f"- {words.get(w, '')}" for w in pos["reasons"]]
     lines += [
         "",
         "THE DAY'S 15 MINUTE CANDLES, 07:00 TO THE TRADE",
