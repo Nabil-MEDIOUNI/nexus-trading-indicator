@@ -500,3 +500,72 @@ test("level 4: a skip carries his why, each missing part said on its field", asy
   expect(errors).toEqual([]);
 });
 
+// level 4 step 3: the lesson talk under a decision whose result is shown, with Claude's stand-in (e2e/fake-claude.py)
+test.describe("the lesson talk", () => {
+  test.use({ serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
+  test("level 4: after the result he talks it through, Claude answers, a slow answer is stopped, a new version keeps the old", async ({ page, app }) => {
+    test.setTimeout(600000);
+    const { execFileSync } = require("child_process");
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    seedReadable(app, { ALGO: ["2024-01-08"] });
+    await page.goto(`/simulator?asof=${ASOF}`);
+    const gid = await game(page);
+    execFileSync("python", [require("path").join(__dirname, "level3-game.py"), app.dir, gid, "4"], { stdio: "pipe" });
+    execFileSync("python", [require("path").join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
+    await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+    await page.locator('[data-sim="continue"]').click();
+    await page.waitForURL(/rounds\/r\d+/); // the round opens after the click
+    const rid = page.url().match(/rounds\/(r\d+)/)[1];
+    await page.locator('#simReadSide [data-side="up"]').click();
+    await page.locator('#simReadSure [data-sure="2"]').click();
+    await page.locator("#simReadWords").fill("The daily leans up.");
+    await page.locator("#simReadGive").click();
+    const pos = page.locator("#simPos");
+    await expect(pos).toHaveAttribute("data-price", /^\d+(\.\d+)?$/);
+    const price = Number(await pos.getAttribute("data-price"));
+    await page.locator('#simPosSide [data-pos-side="long"]').click();
+    await page.locator("#simPosStop").fill(String(Math.round(price * 0.995 * 100) / 100));
+    await page.locator("#simPosTarget").fill(String(Math.round(price * 1.01 * 100) / 100));
+    await page.locator('#simPosTools [data-pos-tool="liquidity"]').click();
+    await page.locator('#simPosSure [data-pos-sure="2"]').click();
+    await page.locator("#simPosWhy").fill("The sweep of the Asia low.");
+    await page.locator("#simPosPlace").click();
+    for (let i = 0; i < 3; i++) await page.locator(`#simAsk${i}`).fill(`My answer ${i + 1}.`);
+    await page.locator("#simAskGive").click();
+    await expect(page.locator("#simPosNow")).toBeVisible();
+    // the day run out, his read at each checkpoint
+    let r = (await api(page, "GET", `/api/v1/games/${gid}/rounds/${rid}`)).body;
+    for (const at of r.stops.filter((x) => x > r.moment)) {
+      expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${rid}/moves`, { to: at }, { "Idempotency-Key": `m${at}` })).status).toBe(200);
+      expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${rid}/leans`, { side: "neither", sure: 1, words: "", at }, { "Idempotency-Key": `l${at}` })).status).toBe(201);
+    }
+    expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${rid}/moves`, { to: r.end }, { "Idempotency-Key": "end" })).status).toBe(200);
+    await page.reload();
+    const talk = page.locator(".sim-talk").first();
+    await expect(talk.locator("h4")).toHaveText("The lesson talk");
+    const box = talk.locator("textarea");
+    await box.fill("Why did my stop sit there?");
+    await talk.locator('.sim-talk-form button[type="submit"]').click();
+    await expect(talk.locator(".sim-talk-list li")).toHaveCount(2);
+    await expect(talk.locator(".sim-talk-list li b")).toHaveText(["You", "Claude"]);
+    await expect(talk.locator(".sim-talk-claude span")).toContainText("where the story is wrong");
+    // a slow answer, stopped: his words kept, said in one line
+    await page.locator(".sim-talk textarea").first().fill("Please wait long before you answer.");
+    await page.locator(".sim-talk").first().locator('.sim-talk-form button[type="submit"]').click();
+    await expect(page.locator(".sim-talk").first().locator("[data-talk-stop]")).toBeVisible();
+    await expect(page.locator(".sim-talk").first().locator("[data-talk-status]")).toHaveText("Claude is answering.");
+    await page.locator(".sim-talk").first().locator("[data-talk-stop]").click();
+    await expect(page.locator(".sim-talk").first().locator("[data-talk-status]")).toHaveText("Stopped. Your words are kept, Claude's answer was not.");
+    // a new version, the old one kept
+    await page.locator(".sim-talk-new summary").first().click();
+    await page.locator(".sim-talk-new input").first().fill("I read the sweep wrong the first time.");
+    await page.locator(".sim-talk-new button").first().click();
+    await expect(page.locator(".sim-talk-version").first()).toContainText("Version 2, replacing version 1: I read the sweep wrong the first time.");
+    await expectNoViolations(page, "the lesson talk");
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    for (const t of await page.locator(".sim-talk").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+    expect(errors).toEqual([]);
+  });
+});
+

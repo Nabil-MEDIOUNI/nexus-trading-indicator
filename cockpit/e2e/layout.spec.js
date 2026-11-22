@@ -90,3 +90,15 @@ test("the Simulator's screens with no game, then a game named one long word, at 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const addr of screens.slice(0, 3)) { await page.goto(`${addr}?asof=${ASOF}`); await page.waitForTimeout(200); await expectNoViolations(page, `${addr} on a phone`); }
 });
+
+// the trader, 2026-11-22: the Simulator's icon on the rail opened "Page not found" from Help (the page routed from /help)
+test("the Simulator's icon opens its home from every page", async ({ page }) => {
+  for (const from of ["/help", "/settings", "/chart", "/help/cycle"]) {
+    await page.goto(`${from}?asof=${ASOF}`);
+    await page.locator("#railSimulator").click();
+    await expect(page).toHaveURL(/\/simulator(\?|$)/);
+    await expect(page.locator("#simulatorBody")).not.toContainText("Page not found");
+    await expect(page.locator("#simulatorBody")).toBeVisible();
+  }
+});
+

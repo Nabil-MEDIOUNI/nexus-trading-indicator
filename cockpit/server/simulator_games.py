@@ -371,6 +371,7 @@ def _fold_one(gid, g, e, seen=None):
             ),  # its own copy: the log's cache of keys keeps the event as read (a review, 2026-11-21: a later change wrote into it and a retried create was refused)
             "created_at": e["berlin"],
             "created_ms": e["at"],
+            "mode": "teach" if d.get("mode") == "teach" else "levels",
             "locked_at": None,
             "archived_at": None,
             "graduated_at": None,
@@ -430,6 +431,8 @@ def _fold_one(gid, g, e, seen=None):
             "level": g.get(
                 "level", 1
             ),  # the level the day is played on, kept for the day
+            "teach": g.get("mode")
+            == "teach",  # a teach game's day: free of the level rules
         }
         if first:  # a day he played, dealt again unannounced: its date was seen with the first play (level 2 step 3)
             rounds[f"r{e['n']}"]["of"] = d["of"]
@@ -491,7 +494,7 @@ def _fold_one(gid, g, e, seen=None):
         if (
             g["status"] != "locked"
             or not r
-            or r.get("level", 1) < 3
+            or (r.get("level", 1) < 3 and not r.get("teach"))
             or d.get("at") != r["moment"]
             or r["moment"] >= r["end"]
             or S.open_position(g)
@@ -545,6 +548,57 @@ def _fold_one(gid, g, e, seen=None):
             {"at": d["at"], "words": words.strip(), "given": e["berlin"]}
             | ({"why": why} if why else {})
         )
+    elif t == "round.drawn":
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        kept, bad = S.drawings_of(d.get("drawings"))
+        if g["status"] != "locked" or not r or bad:
+            return g  # drawings the API would refuse
+        r["drawings"] = kept
+    elif t in ("lesson.said", "lesson.versioned"):
+        r = (g.get("rounds") or {}).get(d.get("round"))
+        if g["status"] != "locked" or not r:
+            return g
+        if d.get("at") is None:  # the day's own talk
+            if not r.get("teach") or t != "lesson.said":
+                return g
+            holder = r
+        else:
+            kind, dec = S.decision_at(r, d.get("at"))
+            if not dec or not S.talk_open(r, kind, dec):
+                return g  # a lesson before the result, or of no decision: the API refuses it too
+            holder = dec
+        lesson = holder.setdefault(
+            "lesson" if holder is not r else "talk",
+            {"version": 1, "versions": [], "said": []},
+        )
+        if t == "lesson.said":
+            words = d.get("words")
+            if (
+                d.get("by") not in ("him", "claude")
+                or not isinstance(words, str)
+                or not 1 <= len(words.strip()) <= 8000
+            ):
+                return g
+            lesson["said"].append(
+                {
+                    "by": d["by"],
+                    "words": words.strip(),
+                    "version": lesson["version"],
+                    "at": e["berlin"],
+                }
+            )
+        else:
+            reason = d.get("reason")
+            if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 1000:
+                return g
+            lesson["versions"].append(
+                {
+                    "n": lesson["version"] + 1,
+                    "reason": reason.strip(),
+                    "replaces": lesson["version"],
+                }
+            )
+            lesson["version"] += 1
     elif t == "round.answered":
         r = (g.get("rounds") or {}).get(d.get("round"))
         kind, dec = S.decision_at(r or {}, d.get("at"))
@@ -956,7 +1010,7 @@ def _write(gid, key, type_, data):
 def _create(headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
-    unknown = [k for k in body if k not in ("name", "style")]
+    unknown = [k for k in body if k not in ("name", "style", "mode")]
     if (
         unknown
     ):  # never a field passed over without a word ({"Style": "scalp"} made a day game)
@@ -968,8 +1022,21 @@ def _create(headers, read_body):
     goal = check_part(
         "goal", {"name": body.get("name"), "style": body.get("style", "day")}
     )
+    mode = body.get("mode", "levels")
+    if mode not in ("teach", "levels"):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "mode is teach or levels",
+            [{"pointer": "/mode", "detail": "teach or levels"}],
+        )
     gid = _id_of(key)
     data = first_game(goal["name"], goal["style"])
+    if (
+        mode == "teach"
+    ):  # he teaches freely: the level rules never apply to its days (the trader, 2026-11-22)
+        data["mode"] = "teach"
     with _CREATE, LOG.hold(gid):
         same = LOG.same_request(gid, key, "game.created", data)
         if same is False:
@@ -1043,6 +1110,10 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             "No such round",
             "This game dealt no round with this id.",
         )
+    if (
+        rest[1:] == ["talk", "versions"] and method == "POST"
+    ):  # three parts: before the two part routes below
+        return _talk_version(g, rest[0], headers, read_body)
     if len(rest) == 2:
         if rest[1] == "moves" and method == "POST":
             return _move(g, rest[0], headers, read_body)
@@ -1056,6 +1127,10 @@ def _rounds(method, gid, rest, headers, read_body, query=""):
             return _position(g, rest[0], headers, read_body)
         if rest[1] == "skips" and method == "POST":
             return _skip(g, rest[0], headers, read_body)
+        if rest[1] == "drawings" and method == "PUT":
+            return _drawn(g, rest[0], headers, read_body)
+        if rest[1] == "talk" and len(rest) == 2 and method == "POST":
+            return _talk(g, rest[0], headers, read_body)
         if rest[1] == "answers" and method == "POST":
             return _give_answers(g, rest[0], headers, read_body)
         if rest[1] == "leans" and method == "POST":
@@ -1453,7 +1528,7 @@ def _level3_day(g, rid, at, what):
             f"Only a playing game takes {what}.",
         )
     r = g["rounds"][rid]
-    if r.get("level", 1) < 3:
+    if r.get("level", 1) < 3 and not r.get("teach"):
         raise Problem(
             409,
             "not-level-3",
@@ -1476,9 +1551,11 @@ def _level3_day(g, rid, at, what):
         )
     # his read at a checkpoint comes before his decision there, as on the page (the review of the whole level 3, N7). The
     # request's own check, like the day loss: a log written before it replays as it was
-    if r["moment"] in S.stops(g, r) and not any(
-        x["at"] == r["moment"] for x in r.get("leans") or []
-    ):
+    if (
+        not r.get("teach")
+        and r["moment"] in S.stops(g, r)
+        and not any(x["at"] == r["moment"] for x in r.get("leans") or [])
+    ):  # a teach day forces no read
         raise Problem(
             409,
             "read-first",
@@ -1493,12 +1570,203 @@ def _why_in(r, d):
     on a level 4 day, a why on a level 3 day, a why that is not a fact. A decision written before the why existed (marked
     by its upgrade) is kept without one."""
     level = r.get("level", 1)
+    if r.get("teach"):  # optional on a teach day, checked as facts when given
+        if d.get("why") is None:
+            return None
+        why, wrong = S.why_of(d["why"])
+        return False if wrong else why
     if d.get("why") is None:
         return None if level < 4 or d.get("before_why") else False
     if level < 4:
         return False  # level 3's decisions keep their shape (a review of step 1, N4)
     why, wrong = S.why_of(d["why"])
     return False if wrong else why
+
+
+def _drawn(g, rid, headers, read_body):
+    """His drawings on a day, the whole list as it stands: {"drawings": [...]}. Kept with the day, read back on a reload."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    kept, bad = S.drawings_of(body.get("drawings"))
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    gid = g["id"]
+    data = {"round": rid, "drawings": kept}
+    with LOG.hold(gid):
+        g = game(gid)
+        if g["status"] != "locked":
+            raise Problem(
+                409,
+                "game-not-locked",
+                "The game is not playing",
+                "Only a playing game keeps drawings.",
+            )
+        same = LOG.same_request(gid, key, "round.drawn", data)
+        if same is False:
+            raise _key_reused()
+        if not same:
+            _write(gid, key, "round.drawn", data)
+        g = game(gid)
+    return 200, {}, _one(g, rid)
+
+
+def _lesson_of(gid, rid, at):
+    """Inside the game's hold: the round, the decision's kind and the decision, its talk open, or a Problem."""
+    g = game(gid)
+    if g["status"] != "locked":
+        raise Problem(
+            409,
+            "game-not-locked",
+            "The game is not playing",
+            "Only a playing game takes a lesson talk.",
+        )
+    r = g["rounds"][rid]
+    if at is None:  # the day's own talk, on a teach day
+        if not r.get("teach"):
+            raise Problem(
+                409,
+                "no-decision",
+                "No decision then",
+                "Name the position or the skip to talk about.",
+            )
+        return g, r, "day", None
+    kind, dec = S.decision_at(r, at)
+    if not dec:
+        raise Problem(
+            409,
+            "no-decision",
+            "No decision then",
+            "There is no position or skip at this moment to talk about.",
+        )
+    if not S.talk_open(r, kind, dec):
+        raise Problem(
+            409,
+            "after-the-result",
+            "After the result",
+            "The talk about a decision opens once your answers are in and its result is shown: a position at its exit, a skip at the day's end.",
+        )
+    return g, r, kind, dec
+
+
+_STARTING = set()  # the talks Claude is opening now: a second start waits for the first
+
+
+def _talk(g, rid, headers, read_body):
+    """His words in the lesson talk of a decision, then Claude's reply (level 4 step 3): {"at", "words"}. Both are kept, never
+    changed. Claude is asked outside the game's hold (a reply can take minutes). When Claude cannot answer, his words stay
+    and the answer says why. A retry of the same request never asks Claude twice."""
+    import claude_runner
+    import simulator_talk as T
+    from http_utils import HttpError
+
+    key = _need_key(headers)
+    body = _body(read_body)
+    at, words = body.get("at"), body.get("words")
+    start = (
+        body.get("start") is True and words is None
+    )  # Claude opens the talk: nothing of his is written
+    if (at is not None and not _is_int(at)) or (
+        not start
+        and (not isinstance(words, str) or not 1 <= len(words.strip()) <= 8000)
+    ):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "the decision's moment and your words, 1 to 8000 characters",
+            [{"pointer": "/words", "detail": "your words, 1 to 8000 characters"}],
+        )
+    gid = g["id"]
+    # a start is one per talk, whatever key asks for it: keyed by the talk itself
+    reply_key = (
+        f"{SERVER_KEY}lesson-start|{rid}|{at}" if start else f"{SERVER_KEY}lesson|{key}"
+    )
+    data = {"round": rid, "at": at, "by": "him", "words": (words or "").strip()}
+    with LOG.hold(gid):
+        g, r, kind, dec = _lesson_of(gid, rid, at)
+        if start:  # once per talk, and only while nothing is said yet
+            holder = r.get("talk") if at is None else (dec or {}).get("lesson")
+            if LOG.event_of(gid, reply_key) or (holder or {}).get("said"):
+                return 200, {"Idempotent-Replayed": "true"}, _one(g, rid)
+            if reply_key in _STARTING:
+                raise Problem(
+                    409,
+                    "talk-busy",
+                    "Claude is already answering",
+                    "Its answer shows here when it comes.",
+                )
+            same = True
+        else:
+            same = LOG.same_request(gid, key, "lesson.said", data)
+        if same is False:
+            raise _key_reused()
+        if same and LOG.event_of(gid, reply_key):
+            return (
+                200,
+                {"Idempotent-Replayed": "true"},
+                _one(g, rid),
+            )  # asked and answered: never asked again
+        if not same:
+            _write(gid, key, "lesson.said", data)
+        g = game(gid)
+        r = g["rounds"][rid]
+        kind, dec = S.decision_at(r, at) if at is not None else ("day", None)
+        ask = T.prompt(g, rid, r, kind, dec, start=start)
+        if start:  # under the same hold as the check above
+            _STARTING.add(reply_key)
+    try:
+        reply = claude_runner.ask_claude(ask)
+    except HttpError as e:
+        raise Problem(
+            409 if e.code == "stopped" else 502,
+            "stopped" if e.code == "stopped" else "claude-unavailable",
+            "Claude did not answer",
+            f"{e.message} Your words are kept.",
+        ) from None
+    finally:
+        _STARTING.discard(reply_key)
+    with LOG.hold(gid):
+        g = game(gid)
+        if not LOG.event_of(gid, reply_key):
+            _write(
+                gid,
+                reply_key,
+                "lesson.said",
+                {"round": rid, "at": at, "by": "claude", "words": reply[:8000]},
+            )
+        g = game(gid)
+    return 201, {}, _one(g, rid)
+
+
+def _talk_version(g, rid, headers, read_body):
+    """A new version of a decision's lesson, with his reason: {"at", "reason"}. The old version stays, marked replaced."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    at, reason = body.get("at"), body.get("reason")
+    if (
+        not _is_int(at)
+        or not isinstance(reason, str)
+        or not 1 <= len(reason.strip()) <= 1000
+    ):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "the decision's moment and your reason, 1 to 1000 characters",
+            [{"pointer": "/reason", "detail": "your reason, 1 to 1000 characters"}],
+        )
+    gid = g["id"]
+    data = {"round": rid, "at": at, "reason": reason.strip()}
+    with LOG.hold(gid):
+        g, r, kind, dec = _lesson_of(gid, rid, at)
+        same = LOG.same_request(gid, key, "lesson.versioned", data)
+        if same:
+            return 200, {"Idempotent-Replayed": "true"}, _one(g, rid)
+        if same is False:
+            raise _key_reused()
+        _write(gid, key, "lesson.versioned", data)
+        g = game(gid)
+    return 201, {}, _one(g, rid)
 
 
 def _give_answers(g, rid, headers, read_body):
@@ -1567,7 +1835,10 @@ def _give_answers(g, rid, headers, read_body):
 
 
 def _need_why(r, why):
-    """A decision on a day dealt on level 4 or later carries his why, a day of level 3 none (level 4 step 1)."""
+    """A decision on a day dealt on level 4 or later carries his why, a day of level 3 none (level 4 step 1). On a teach day
+    it is his to give or not: the game detects what he used."""
+    if r.get("teach"):
+        return
     if r.get("level", 1) < 4 and why:
         raise Problem(
             422,

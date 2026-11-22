@@ -241,8 +241,8 @@
     if (chart && chart.setLevels) chart.setLevels([]);
     const o = openPos(), done = (round.positions || []).filter((p) => p.result);
     const head = '<div class="rp-card-h"><h3 id="simPosH" tabindex="-1">Your position</h3><p class="k">One at a time, at the price of the moment. Locked once placed.</p></div>';
-    const lines = done.map((p) => [p.at, `${esc(clock(p.at))} ${sideName(p.side)}: ${esc(resultWords(p.result))}${answered(p)}`])
-      .concat((round.skips || []).map((x) => [x.at, `${esc(clock(x.at))} Skipped: ${esc(x.words)}${answered(x)}`])) // his skips too, as the day's review (N10), each with his answers (a review of level 4 step 2, N4)
+    const lines = done.map((p) => [p.at, `${esc(clock(p.at))} ${sideName(p.side)}: ${esc(resultWords(p.result))}${answered(p)}${talkHtml(p, p.answers != null)}`])
+      .concat((round.skips || []).map((x) => [x.at, `${esc(clock(x.at))} Skipped: ${esc(x.words)}${answered(x)}${talkHtml(x, x.answers != null && round.moment >= round.end)}`])) // his skips too, as the day's review (N10), each with his answers (a review of level 4 step 2, N4)
       .sort((a, b) => a[0] - b[0]);
     const list = lines.length ? `<ol class="sim-pos-done">${lines.map((x) => `<li>${x[1]}</li>`).join("")}</ol>` : "";
     let html, form = false;
@@ -329,6 +329,51 @@
   }
   function askSave() { const a = toAnswer(); if (!a) return; try { sessionStorage.setItem(askStore(a.dec), JSON.stringify(askDraft.list)); } catch (e) { /* kept in memory only */ } }
   function askForget(d) { try { sessionStorage.removeItem(askStore(d)); } catch (e) { /* nothing kept */ } }
+  // ---- the lesson talk (docs/simulator-level4-plan.md step 3): under a decision whose result is shown, his words and Claude's
+  // replies, kept apart from the record and never changed. A better understanding is a new version. Claude can be stopped,
+  // and when it cannot answer his words stay and the line says why
+  const talks = new Map(); // a decision's moment -> { ctrl, call } while Claude answers
+  let talkNote = {}; // a decision's moment -> the last line about its talk (why Claude did not answer)
+  function talkHtml(d, open) {
+    if (!open || (round.level || 1) < 4) return "";
+    const at = d.at, l = d.lesson || { version: 1, versions: [], said: [] }, busy = talks.has(at);
+    const said = l.said.map((x) => `<li class="sim-talk-${x.by === "claude" ? "claude" : "him"}"><b>${x.by === "claude" ? "Claude" : "You"}</b><span>${esc(x.words)}</span></li>`).join("");
+    const versions = (l.versions || []).map((v) => `<li class="sim-talk-version">Version ${v.n}, replacing version ${v.replaces}: ${esc(v.reason)}</li>`).join("");
+    return `<section class="sim-talk" aria-label="The lesson talk about ${esc(clock(at))}"><h4>The lesson talk</h4>`
+      + (said || versions ? `<ol class="sim-talk-list">${versions}${said}</ol>` : `<p class="k">Talk this decision through with Claude: what you saw, what you would do again.</p>`)
+      + `<form class="sim-form sim-talk-form" data-talk-at="${at}" novalidate><div class="sim-field"><label for="simTalk${at}">Your words</label><textarea id="simTalk${at}" rows="2" maxlength="8000"${busy ? " disabled" : ""}></textarea></div>`
+      + `<div class="sim-actions">${busy ? `<button type="button" class="btn" data-talk-stop="${at}">Stop</button>` : `<button type="submit" class="btn primary">Send</button>`}</div>`
+      + `<p class="k" role="status" data-talk-status="${at}">${busy ? "Claude is answering." : esc(talkNote[at] || "")}</p></form>`
+      + (l.said.length ? `<details class="sim-talk-new"><summary>Start a new version</summary><form class="sim-form" data-talk-version="${at}" novalidate><div class="sim-field"><label for="simTalkWhy${at}">Why a new version</label><input type="text" id="simTalkWhy${at}" maxlength="1000" autocomplete="off"></div><div class="sim-actions"><button type="submit" class="btn">Start it</button></div></form></details>` : "")
+      + `</section>`;
+  }
+  async function sendTalk(at) {
+    const t = $(`simTalk${at}`), words = t ? t.value.trim() : "";
+    if (!words || talks.has(at)) { if (t && !words) { t.setAttribute("aria-invalid", "true"); t.focus(); } return; }
+    const my = token, call = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, ctrl = new AbortController();
+    talks.set(at, { ctrl, call }); delete talkNote[at];
+    await paintPos();
+    const r = await API().talk(game.id, round.id, { at, words }, API().newKey(), call, ctrl.signal);
+    talks.delete(at);
+    if (my !== token) return;
+    if (r.ok) round = r.data;
+    else if (ctrl.signal.aborted || API().kind(r.problem) === "stopped") talkNote[at] = "Stopped. Your words are kept, Claude's answer was not.";
+    else { talkNote[at] = r.problem.detail || r.problem.title; const g2 = await API().round(game.id, round.id); if (g2.ok && my === token) round = g2.data; } // his words are kept: shown
+    await paintPos(); // the status line (role=status) says how it went
+  }
+  function stopTalk(at) {
+    const c = talks.get(at); if (!c) return;
+    c.ctrl.abort();
+    fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: c.call }), cache: "no-store" }).catch(() => {});
+  }
+  async function newVersion(at) {
+    const w = $(`simTalkWhy${at}`), reason = w ? w.value.trim() : "";
+    if (!reason) { if (w) { w.setAttribute("aria-invalid", "true"); w.focus(); } return; }
+    const my = token, r = await API().talkVersion(game.id, round.id, { at, reason }, API().newKey());
+    if (my !== token) return;
+    if (r.ok) { round = r.data; delete talkNote[at]; } else talkNote[at] = r.problem.detail || r.problem.title;
+    await paintPos();
+  }
   const answered = (d) => (d.answers && d.answers.length ? `<dl class="sim-answers">${d.questions.map((q, i) => `<dt>${esc(q)}</dt><dd>${esc(d.answers[i])}</dd>`).join("")}</dl>` : "");
   async function giveAnswers() {
     const asked = toAnswer(); if (!asked || askBusy) return;
@@ -620,6 +665,7 @@
     }
     if (t.id === "simToolsRetry") return paintTools();
     if (t.id === "simPosRetry") return paintPos();
+    if (t.dataset.talkStop) return stopTalk(Number(t.dataset.talkStop));
     if (t.dataset.posTool) { // more than one: each one on or off
       const u = t.dataset.posTool, on = !posDraft.tools.includes(u);
       posDraft.tools = on ? [...posDraft.tools, u] : posDraft.tools.filter((x) => x !== u);
@@ -681,6 +727,8 @@
     if (e.target.id === "simReadForm") { e.preventDefault(); return giveRead(); }
     if (e.target.id === "simPosForm") { e.preventDefault(); return place(); }
     if (e.target.id === "simAskForm") { e.preventDefault(); return giveAnswers(); }
+    if (e.target.dataset && e.target.dataset.talkAt) { e.preventDefault(); return sendTalk(Number(e.target.dataset.talkAt)); }
+    if (e.target.dataset && e.target.dataset.talkVersion) { e.preventDefault(); return newVersion(Number(e.target.dataset.talkVersion)); }
     if (e.target.id === "simSkipForm") { e.preventDefault(); return skipHere(); }
     const f = e.target.closest && e.target.closest("#simTools form.sim-tool-why");
     if (!f) return;

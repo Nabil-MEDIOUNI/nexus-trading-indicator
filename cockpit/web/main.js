@@ -89,7 +89,12 @@ function paintTitle() {
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
-for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
+for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
+  e.preventDefault();
+  // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
+  if (k === "simulator" && !location.pathname.startsWith("/simulator")) history.pushState({ nx: 1 }, "", "/simulator");
+  showView(a.views[0][0]);
+}); }
 $("rail").addEventListener("keydown", (e) => {
   const keys = ["simulator", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
