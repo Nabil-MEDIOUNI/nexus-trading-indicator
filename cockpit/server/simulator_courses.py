@@ -17,6 +17,9 @@ The API (tests/test_simulator_courses.py):
   PUT  .../rounds/{round}/drawings             his drawings on the day: {"drawings"}
   POST .../rounds/{round}/positions            a position at the moment's price: {"side", "stop", "target", "at"}
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
+  POST .../rounds/{round}/answers              his answer to a drawing's reading: {"drawing", "answer": "yes" | "other",
+                                               "words"} (words 1 to 500 characters, needed for other)
+  GET  /api/v1/courses/{id}/knowledge          what the system knows of his reading (simulator_knowledge.py)
   GET  /api/v1/systems[/{id}]                  the courses that graduated, read only
 Every write carries an Idempotency-Key, kept per course: a key is unique within the course it writes to, as a key is per
 resource in most APIs. If-Match with an old version is a 412. Every refusal is RFC 9457 problem details
@@ -34,6 +37,7 @@ import unicodedata
 
 import shared
 import simulator_events as E
+import simulator_knowledge as K
 import simulator_rounds as S
 
 log = logging.getLogger("nexus")
@@ -315,6 +319,9 @@ def _fold_one(cid, c, e):
         if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
             return c  # a move back, past the day or of no round is passed over: a moment only goes forward
         r["moment"] = to
+        r.setdefault("moved", []).append(
+            [e["n"], to]
+        )  # when the day reached each moment: the knowledge map's guesses read it
     elif t == "round.placed":
         r = c["rounds"].get(d.get("round"))
         if (
@@ -370,6 +377,39 @@ def _fold_one(cid, c, e):
         holder.setdefault(field, {"said": []})["said"].append(
             {"by": d["by"], "words": words.strip(), "at": e["berlin"]}
         )
+    elif t == "drawing.answered":
+        r = c["rounds"].get(d.get("round"))
+        if (
+            c["status"] != "locked"
+            or not r
+            or not isinstance(d.get("drawing"), str)
+            or d["drawing"] in (r.get("answers") or {})
+            or d.get("answer") not in ("yes", "other")
+            or not isinstance(d.get("item"), str)
+            or not d["item"]
+            or not _is_int(d.get("at"))
+            or d.get("tf") not in (None, *TIMEFRAMES)
+            or d.get("session") not in (None, *WINDOWS)
+            or d.get("htf") not in (None, *K.HTF)
+            or not isinstance(d.get("parts"), (dict, type(None)))
+        ):
+            return c  # an answer the API would refuse, or a second one: the first answer stands
+        r.setdefault("answers", {})[d["drawing"]] = {
+            k: d.get(k)
+            for k in (
+                "answer",
+                "words",
+                "read",
+                "item",
+                "parts",
+                "tf",
+                "session",
+                "htf",
+                "at",
+                "said",
+                "tool",
+            )
+        } | {"n": e["n"]}
     elif t == "round.closed":
         r = c["rounds"].get(d.get("round"))
         pos = S.position_at(r or {}, d.get("at"))
@@ -681,6 +721,8 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
+        if rest[1] == "answers" and method == "POST":
+            return _answered(c, rest[0], headers, read_body)
     if method == "GET":
         rounds = c["rounds"]
         if not rest:
@@ -735,7 +777,9 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 "A course deals its days until it is archived or graduates.",
             )
         try:
-            got = S.draw(c, key, _seen_everywhere())
+            choices, seed = S.candidates(c, key, _seen_everywhere())
+            # a day that holds what the system does not know yet, of a seeded sample (simulator_knowledge.pick)
+            got = K.pick(c, choices, seed, K.open_gaps(c)) if choices else None
         except S.NotReady as err:
             raise Problem(
                 503,
@@ -1207,8 +1251,85 @@ def _round_candles(c, rid, query):
 
 
 def _one(c, rid):
-    """One round as every answer about it gives it."""
-    return S.view(c, rid, c["rounds"][rid])
+    """One round as every answer about it gives it, with the readings of his drawings not answered yet."""
+    out = S.view(c, rid, c["rounds"][rid])
+    try:
+        out["proposals"] = K.proposals(c, c["rounds"][rid])
+    except Exception:  # noqa: BLE001 - a reading that fails never fails the round
+        log.exception("simulator: the drawings' readings failed")
+        out["proposals"] = []
+    return out
+
+
+ANSWERS = ("yes", "other")
+
+
+def _answered(c, rid, headers, read_body):
+    """His answer to how a drawing was read: {"drawing", "answer": "yes" | "other", "words"}. A yes confirms the reading, an
+    other keeps his words as a concept of his own. Once a drawing, never changed."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    drawing, answer, words = (body.get(k) for k in ("drawing", "answer", "words"))
+    bad = []
+    if set(body) - {"drawing", "answer", "words"}:
+        bad.append({"pointer": "", "detail": "drawing, answer and words only"})
+    if not isinstance(drawing, str) or not 1 <= len(drawing) <= 64:
+        bad.append({"pointer": "/drawing", "detail": "the id of a drawing of the day"})
+    if answer not in ANSWERS:
+        bad.append({"pointer": "/answer", "detail": "yes or other"})
+    if words is not None and (
+        not isinstance(words, str) or not 1 <= len(words.strip()) <= 500
+    ):
+        bad.append({"pointer": "/words", "detail": "your words, 1 to 500 characters"})
+    elif words is None and answer == "other":
+        bad.append({"pointer": "/words", "detail": "what you marked, in your words"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    words = words.strip() if isinstance(words, str) else None
+    cid = c["id"]
+    with LOG.hold(cid):
+        c = course(cid)
+        used = LOG.key_used(cid, key)
+        if used:
+            ev = LOG.event_of(cid, key)
+            d = (ev or {}).get("data") or {}
+            if used[0] != "drawing.answered" or (
+                d.get("round"),
+                d.get("drawing"),
+                d.get("answer"),
+                d.get("words"),
+            ) != (rid, drawing, answer, words):
+                raise _key_reused()
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        if c["status"] != "locked":
+            raise _not_playing("takes answers")
+        r = c["rounds"][rid]
+        d = next((x for x in r.get("drawings") or [] if x["id"] == drawing), None)
+        if not d:
+            raise Problem(
+                404,
+                "drawing-not-found",
+                "No such drawing",
+                "The day holds no drawing with this id.",
+            )
+        if drawing in (r.get("answers") or {}):
+            raise Problem(
+                409,
+                "drawing-answered",
+                "This drawing is answered",
+                "Its answer is kept and never changed.",
+            )
+        read = K.read_drawing(c, r, d, [K.READS_PER_VIEW])
+        if not read:
+            raise Problem(
+                409,
+                "drawing-not-read",
+                "This drawing is not read yet",
+                "The chart's facts at its moment could not be read. Try again soon.",
+            )
+        _write(cid, key, "drawing.answered", K.answer_data(rid, d, read, answer, words))
+        c = course(cid)
+    return 201, {}, _one(c, rid)
 
 
 def _seen_everywhere():
@@ -1287,6 +1408,20 @@ def handle(method, path, headers, read_body, query=""):
             )
         if rest[1:2] == ["rounds"]:
             return _rounds(method, cid, rest[2:], headers, read_body, query)
+        if rest[1:] == ["knowledge"]:
+            if method != "GET":
+                read_body()
+                raise Problem(
+                    405,
+                    "method-not-allowed",
+                    "Not allowed",
+                    "What the system knows is read. It grows from his answers.",
+                    headers={"Allow": "GET"},
+                )
+            c = course(cid)
+            if not c:
+                raise _not_found()
+            return 200, {}, K.knowledge(c)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

@@ -47,5 +47,8 @@
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
+    // what the system knows of his way (docs/simulator-levels-proposal.md), and his answer to what it read of a drawing
+    knowledge: (id) => call("GET", `${c(id)}/knowledge`),
+    answer: (id, rid, body, key) => call("POST", `${r(id, rid)}/answers`, body, { key }),
   };
 })(window);

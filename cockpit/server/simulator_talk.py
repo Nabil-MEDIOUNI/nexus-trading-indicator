@@ -92,8 +92,37 @@ def prompt(c, r, pos, start=False):
     return _tail(lines, c, r, pos.get("lesson") or {}, start)
 
 
+def knows(c, r):
+    """What the system knows, for Claude to ask about: the readings he confirmed on the day and the open gaps of the map.
+    Only what is kept already: the talk never waits on a facts read."""
+    import simulator_knowledge as K
+
+    out = ["WHAT IT KNOWS"]
+    answers = sorted((r.get("answers") or {}).values(), key=lambda a: a["n"])
+    for a in answers:
+        if a["answer"] == "yes":
+            out.append(f"He confirmed: {a.get('said')}")
+        else:
+            out.append(f"He said it was his own {a.get('words')}: {a.get('said')}")
+    if not answers:
+        out.append("He confirmed no reading of his drawings today.")
+    try:
+        gaps = [g for x in K.knowledge(c, reads=0)["items"] for g in x["gaps"]]
+    except Exception:  # noqa: BLE001 - a talk without the map is still a talk
+        gaps = []
+    if gaps:
+        out.append("Open gaps, situations his days showed where he marked nothing:")
+        out += gaps[:8]
+        out.append(
+            "When the day shows one of these, ask him what he sees there. Never tell him what to mark."
+        )
+    return out
+
+
 def _tail(lines, c, r, talk, start=False):
-    """The day's candles to the moment, the talk so far, and the ask."""
+    """What the system knows, the day's candles to the moment, the talk so far, and the ask."""
+    lines.append("")
+    lines += knows(c, r)
     lines.append("")
     lines.append("THE DAY'S 15 MINUTE CANDLES, 07:00 TO NOW")
     lines.append(_candles(c, r, min(r["moment"], r["end"])))

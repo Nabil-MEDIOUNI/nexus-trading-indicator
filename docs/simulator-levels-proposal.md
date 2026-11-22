@@ -69,9 +69,16 @@ replay. The replay is free in both directions. No timeline of sessions, no close
 ## Build order
 
 1. The day in the Reviews frame, the session timeline and the stops removed.
-2. Detection: each drawing read as a tool with its timeframe, session and the higher timeframe's direction.
-3. The map: items from detected drawings and his confirmed words, facets, coverage, gaps.
-4. Guesses and agreement, with the Wilson bound.
-5. Days chosen to fill gaps.
+2. Detection: each drawing read as a tool with its timeframe, session and the higher timeframe's direction. Done on the
+   server, 2026-11-22 (`server/simulator_knowledge.py`): a drawing keeps `tf` and `at`, and the round's `proposals` say
+   each reading in one plain line. He answers with `POST .../rounds/<id>/answers` (`drawing.answered`): yes confirms it,
+   other keeps his words as a concept of his own.
+3. The map: items from detected drawings and his confirmed words, facets, coverage, gaps. Done on the server
+   (`GET /api/v1/courses/<id>/knowledge`). A facet is a pair of his session and the 4H swing (up, down, range). The
+   timeframe is kept with each observation and said in its line.
+4. Guesses and agreement, with the Wilson bound. Done on the server, read from the events in order: a guess at a session
+   start only uses answers written before the day reached it and drawings saved before it began.
+5. Days chosen to fill gaps. Done on the server: a deal weighs the plain draw and a seeded sample of up to 20 days, with
+   at most 8 reads of the facts.
 6. The path: levels, the map's circles, gaps, reviews and checkpoints.
 7. Claude plays it on the desk at 1112 and writes the report.

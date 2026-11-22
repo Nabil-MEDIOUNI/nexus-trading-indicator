@@ -78,11 +78,21 @@ def position_at(r, at):
 
 
 DRAWING_TOOLS = ("horzray", "path", "rect", "fib", "long", "short", "measure")
+DRAWING_TFS = (
+    "1m",
+    "5m",
+    "15m",
+    "1h",
+    "4h",
+    "1d",
+    "1w",
+)  # the timeframes a drawing is made on (the course's chart)
 
 
 def drawings_of(drawings):
     """His drawings on a day as kept: (the list, problems). At most 500, each a known tool with 1 to 50 points of a time and
-    a price, an id and a style of at most 4000 characters as JSON. Facts only: never what he drew."""
+    a price, an id and a style of at most 4000 characters as JSON, and when the page sends them the timeframe it was drawn
+    on (tf) and the day's moment it was first saved at (at, ms). Facts only: never what he drew."""
     import json
 
     if not isinstance(drawings, list) or len(drawings) > 500:
@@ -109,6 +119,15 @@ def drawings_of(drawings):
             )
             and isinstance(d.get("style", {}), dict)
             and len(json.dumps(d.get("style", {}))) <= 4000
+            and d.get("tf", "1m") in DRAWING_TFS
+            and (
+                "at" not in d
+                or (
+                    isinstance(d["at"], int)
+                    and not isinstance(d["at"], bool)
+                    and 0 < d["at"] < 10**14
+                )
+            )
         )
         if not ok:
             return None, [
@@ -129,6 +148,8 @@ def drawings_of(drawings):
                     else {}
                 ),
                 **({"locked": True} if d.get("locked") is True else {}),
+                **({"tf": d["tf"]} if "tf" in d else {}),
+                **({"at": d["at"]} if "at" in d else {}),
             }
         )
     return kept, []
@@ -232,6 +253,12 @@ class NotReady(Exception):
 def draw(c, key, seen=()):
     """The (market, date) a deal with this key gives the course, or None when no day is left. A day is dealt from every
     market of the list. `seen`: the dates seen in every course (the trader is one person)."""
+    choices, seed = candidates(c, key, seen)
+    return choices[seed % len(choices)] if choices else None
+
+
+def candidates(c, key, seen=()):
+    """(every (market, date) a deal may give, the deal's seed): the seed picks the plain draw, choices[seed % len]."""
     path = INDEX()
     cfg = c["config"]
     coins = list(markets.COINS)
@@ -253,10 +280,8 @@ def draw(c, key, seen=()):
         seen=seen,
     )
     choices = [(coin, d) for coin in sorted(by_coin) for d in by_coin[coin]]
-    if not choices:
-        return None
     seed = int(hashlib.sha256(f"{c['id']}|{key}".encode("utf-8")).hexdigest(), 16)
-    return choices[seed % len(choices)]
+    return choices, seed
 
 
 def view(c, rid, r):

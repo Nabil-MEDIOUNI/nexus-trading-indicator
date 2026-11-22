@@ -82,6 +82,9 @@
   }
   function saveDrawings(list) {
     if (!round) return; // a day still loading: the chart's drawings are the last day's
+    // a new drawing keeps the timeframe it was drawn on and the day's moment then: what the system reads it against
+    const tf = ChartView.view && ChartView.view.tf;
+    list = list.map((d) => (Number.isFinite(d.at) ? d : { ...d, at: round.moment, ...(tf ? { tf } : {}) }));
     round.drawings = list;
     pending = { cid: course.id, rid: round.id, list, my: token };
     clearTimeout(saveTimer);
@@ -93,7 +96,9 @@
     const p = pending; pending = null;
     if (!p) return;
     const r = await API().drawings(p.cid, p.rid, p.list, API().newKey(), leaving);
-    if (!leaving && p.my === token && !r.ok && root.toast) toast(`Your drawings were not saved: ${r.problem.detail || r.problem.title}`, true);
+    if (leaving || p.my !== token) return;
+    if (!r.ok) { if (root.toast) toast(`Your drawings were not saved: ${r.problem.detail || r.problem.title}`, true); return; }
+    if (!pending) { take(r.data); paintRead(); } // what the system read of them comes back with the save
   }
   window.addEventListener("beforeunload", () => flush(true));
   window.addEventListener("pagehide", () => flush(true));
@@ -155,10 +160,27 @@
       + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
       + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="/simulator">Back to your path</a></div>`;
   }
-  function paintAll() { paintWhen(); paintPos(); paintDay(); paintDone(); }
+  // what the system read of his drawings: one line each, for his word. A yes teaches it, something else keeps his words
+  function paintRead() {
+    const box = $("sdRead"); if (!box || !round) return;
+    const list = round.proposals || [];
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.innerHTML = sec("read", "What the system read", `<ul class="sd-reads">${list.map((x) => `<li data-drawing="${esc(x.drawing)}"><p>${esc(x.words)} Is that what you marked?</p>`
+      + `<div class="review-btns"><button type="button" class="btn" data-read-yes="${esc(x.drawing)}">Yes</button><button type="button" class="btn ghost" data-read-other="${esc(x.drawing)}" aria-expanded="false">Something else</button></div>`
+      + `<form class="sd-read-other" data-read-form="${esc(x.drawing)}" hidden><label class="sr" for="sdRead-${esc(x.drawing)}">What you marked, in your words</label><input type="text" id="sdRead-${esc(x.drawing)}" maxlength="500" autocomplete="off" placeholder="What you marked, in your words"><button type="submit" class="btn">Send</button></form></li>`).join("")}</ul>`);
+  }
+  async function answer(drawing, ans, words) {
+    const my = token, r = await API().answer(course.id, round.id, { drawing, answer: ans, ...(words ? { words } : {}) }, API().newKey());
+    if (my !== token) return;
+    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
+    take(r.data); paintRead();
+  }
+  function paintAll() { paintWhen(); paintRead(); paintPos(); paintDay(); paintDone(); }
   function frame() {
     return `<header class="review-top"><p class="sim-kicker">Level 1, ${esc(on.level || "")}</p><div class="review-id"><h3>Day ${n}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p></header>`
       + `<section class="review-sec sd-done" id="sdDone" hidden></section>`
+      + `<section class="review-sec" id="sdRead" hidden></section>`
       + `<section class="review-sec" id="sdPos"><span class="skel-bar" style="width:70%"></span></section>`
       + `<section class="review-sec review-conv-sec" id="sdDay" hidden></section>`;
   }
@@ -203,6 +225,8 @@
     const t = e.target.closest && e.target.closest("#simDetail button");
     if (!t || t.disabled) return;
     if (t.id === "sdPlace") return place();
+    if (t.dataset.readYes) return answer(t.dataset.readYes, "yes");
+    if (t.dataset.readOther) { const f = document.querySelector(`[data-read-form="${CSS.escape(t.dataset.readOther)}"]`); if (f) { f.hidden = !f.hidden; t.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) f.querySelector("input").focus(); } return; }
     if (t.id === "sdNext" && on.next) return on.next();
     if (t.id === "sdNow") return ChartView.dayGo(round.moment);
     if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }
@@ -213,6 +237,11 @@
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
+  });
+  document.addEventListener("submit", (e) => { // his words for a drawing the system read wrong
+    const f = e.target; if (!shown || !round || !f.dataset || !f.dataset.readForm) return;
+    e.preventDefault();
+    const w = f.querySelector("input").value.trim(); if (w) answer(f.dataset.readForm, "other", w);
   });
   document.addEventListener("submit", (e) => {
     const f = e.target; if (!shown || !round || !f.classList || !f.classList.contains("sd-talk")) return;
