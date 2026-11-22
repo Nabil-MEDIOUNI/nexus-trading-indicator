@@ -59,5 +59,9 @@
     setup: (id, body, key) => call("POST", `${c(id)}/setups`, body, { key }),
     retire: (id, sid, key) => call("POST", `${c(id)}/setups/${encodeURIComponent(sid)}/retire`, {}, { key }),
     graduate: (id, key) => call("POST", `${c(id)}/graduate`, {}, { key }),
+    // a graduated system's rules (docs/simulator.md, After graduation): Claude writes a setup as code, he keeps it
+    rules: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/rules`),
+    draftRule: (id, sid, note, claudeCall, signal) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/draft`, note ? { note } : {}, { claudeCall, signal }),
+    keepRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/keep`, {}),
   };
 })(window);

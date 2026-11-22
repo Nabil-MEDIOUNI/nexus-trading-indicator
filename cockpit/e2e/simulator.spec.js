@@ -76,8 +76,8 @@ test("the first visit is the onboarding, its answers make the simulation, then i
   // up by the breadcrumb: the path, the level he is on open, the others and the system waiting
   await page.locator(".crumbs a", { hasText: "My day trading" }).click();
   await expect(page).toHaveURL(new RegExp(`/simulator/${courses[0].id}(\\?|$)`));
-  await expect(page.locator(".sim-level-name")).toHaveText(["Trade and explain", "Write your setups", "Trade by your setups", "Measure", "Backtest", "Forward test", "Live"]);
-  expect(await page.locator(".sim-level").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["now", "locked", "locked", "locked", "locked", "locked", "locked"]);
+  await expect(page.locator(".sim-level-name")).toHaveText(["Trade and explain", "Write your setups", "Trade by your setups", "Measure", "Your rules", "Backtest", "Forward test", "Live"]);
+  expect(await page.locator(".sim-level").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["now", "locked", "locked", "locked", "locked", "locked", "locked", "locked"]);
   await expect(page.locator(".sim-level[data-state='locked'] a")).toHaveCount(0); // a level not open is no link
   await expect(page.locator(".sim-go")).toHaveText("Continue your day"); // one way on: the open day
   await page.locator(".sim-level[data-state='now'] a").click();

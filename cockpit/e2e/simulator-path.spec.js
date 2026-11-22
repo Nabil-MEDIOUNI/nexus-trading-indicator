@@ -108,8 +108,22 @@ test("one simulation from its first trade through every level into its system", 
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
   await expect(page.locator("#simGoH")).toHaveText("Ready to graduate");
   await page.locator("#simNext").click();
-  await expect(page.locator("#simGoH")).toHaveText("It is a system now");
   expect((await api(page, "GET", `/api/v1/systems/${cid}`)).status).toBe(200);
+  // its setups as rules: Claude writes each, says it back in plain words, checks it against his trades, he keeps it
+  await expect(page.locator("#simGoH")).toHaveText("Write your rules");
+  await page.locator(".sim-go").click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/rules`));
+  await expect(page.locator(".sim-setup h4")).toHaveText(["London sweep"]);
+  expect(await page.locator("#systemRules, [data-rule-keep]").count()).toBe(0); // nothing to keep before a draft
+  await page.locator("[data-rule-write]").click();
+  await expect(page.locator(".sim-says-list li")).toHaveText(["A long at a half hour close while the 5m EMA channel is up", "Stop half a percent under the entry, target half a percent over"]);
+  await expect(page.locator(".sim-setup .k").last()).toHaveText(/^Finds \d+ of your \d+ trades of it, and takes \d+ more on those days\.$/);
+  expect(await page.evaluate(async (id) => (await (await fetch(`/api/v1/systems/${id}/rules`)).json()).rules[0].state, cid)).toBe("draft");
+  await page.locator("[data-rule-keep]").click();
+  await expect(page.locator(".sim-setup .sim-setup-h .k")).toHaveText("Kept");
+  await expect(page.locator(".sd-sub").first()).toHaveText("The rule your system runs, version 1");
+  await page.locator(".crumbs a", { hasText: "Rising longs" }).click();
+  await expect(page.locator("#simGoH")).toHaveText("It is a system now");
   await expect(page.locator(".sim-level[data-state='done'] a", { hasText: "Backtest" })).toHaveAttribute("href", `/systems/${cid}/backtest`);
   await page.locator(".sim-go").click();
   await expect(page).toHaveURL(new RegExp(`/systems/${cid}/backtest`));
