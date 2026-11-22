@@ -349,3 +349,100 @@ def _tail(lines, c, r, talk, start=False):
         else "Reply to his last words now."
     )
     return "\n".join(lines)
+
+
+RULE = """You write one of this trader's setups as code, for his system's detector and backtest. The setup is in his own
+words below. Write a JavaScript module that finds the trades this setup takes, built only on the kit described below: it
+gives what the chart showed at each 5m close, from the Cockpit's own indicators, and never a candle after that close. Use
+nothing but the kit: no other require, no file, no network, no clock. Read the chart only through K.closes, K.at and
+K.minutes (with an end no later than the close you decide at), never the candle arrays themselves.
+
+Turn each of his parts into a condition the kit can check: the market around it, where and when he looks, what makes him
+enter, where the stop goes, what draws the target, and when he passes. Where his words leave a choice open, take the
+plainest reading and say it. Never add a condition his words do not hold, and never tune a number to past results.
+A trade is a market entry at the 5m close: K.trade({ key, side, t, entry, stop, target, facts }), with entry the close's
+price, the stop and the target as prices on the right side of it, and facts his conditions in short words.
+
+Answer in this form and nothing else:
+```js
+const K = require(KIT);
+exports.scan = ({ candles, now, since }) => {
+  const out = [];
+  for (const { t } of K.closes(candles, since, now)) {
+    const f = K.at(candles, t);
+    // his conditions here
+  }
+  return out;
+};
+```
+SAYS: one line for each condition, in plain words he would use, with every number you chose
+Write the SAYS lines in plain English with no dash and no semicolon."""
+
+
+def rule_prompt(c, s, trades, note=None):
+    """The whole prompt for a setup's rule: his words, the kit, the tools as the Cockpit computes them, his last note."""
+    import os
+
+    kit = ""
+    try:
+        with open(
+            os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "..", "tools", "rule-kit.js"
+            ),
+            encoding="utf-8",
+        ) as f:
+            kit = "".join(
+                ln
+                for ln in f.read().split('"use strict"')[0].splitlines(True)
+                if ln.startswith("//")
+            )
+    except OSError:
+        pass
+    lines = [RULE, "", f"THE SETUP: {s['name']}"]
+    names = {
+        "context": "The market around it",
+        "where": "Where and when he looks",
+        "entry": "What makes him enter",
+        "stop": "Where the stop goes",
+        "target": "What draws the target",
+        "pass": "When he passes",
+    }
+    lines += [f"{names[k]}: {v}" for k, v in s["parts"].items() if v]
+    lines += ["", f"He took {len(trades)} trades of it in the Simulator."]
+    if note:
+        lines += [
+            "",
+            "HIS WORDS ON YOUR LAST DRAFT (they stand over your reading)",
+            note,
+        ]
+    lines += [
+        "",
+        "THE KIT",
+        kit,
+        "",
+        "THE TOOLS AS THE COCKPIT COMPUTES THEM",
+        tools(),
+        "",
+        "Write the module now.",
+    ]
+    return "\n".join(lines)
+
+
+def parse_rule(reply):
+    """(code, [says]) from Claude's answer: the first js block and the SAYS lines after it."""
+    import re
+
+    text = str(reply)
+    m = re.search(r"```(?:js|javascript)?\s*\n(.*?)```", text, re.S)
+    code = m.group(1).strip() if m else ""
+    rest = text[m.end() :] if m else text
+    says = []
+    for line in rest.splitlines():
+        k = re.match(r"^\W*says\W*:?\s*(.+)$", line.strip(), re.I)
+        if k and k.group(1).strip():
+            import reviews_replies
+
+            says.append(
+                reviews_replies.plain_text(k.group(1).strip())[:300]
+            )  # words he reads: made plain
+    return code, says[:20]

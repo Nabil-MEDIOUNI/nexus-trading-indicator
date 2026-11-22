@@ -8,7 +8,7 @@
 //   K.at(candles, t)                     the chart at t: {
 //       t, session ("Asia", "London", "Out1", "NYAM", "Out2", "NYPM" or "Out3"), price (the last 5m close),
 //       tf: { "5m" | "15m" | "1h" | "4h" | "1d": {
-//         swingBias (1 up, -1 down, 0), internal (the last CHoCH or BOS direction), ema ("bull", "bear", "neutral" or null),
+//         swingBias (1 up, -1 down, 0), internal (the last CHoCH or BOS direction: 1, -1, 0), ema (1 bullish, -1 bearish, 0 neutral, or null),
 //         lastBreak { kind "choch" | "bos", dir, level, at } | null,
 //         swings: the last 4 confirmed swing points [{ label "HH" | "HL" | "LH" | "LL" | "High" | "Low", side, price, at }],
 //         gaps: the fair value gaps known and not closed through, nearest first [{ dir, lo, hi, at }],
