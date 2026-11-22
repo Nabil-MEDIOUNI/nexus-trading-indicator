@@ -265,6 +265,7 @@
     self.yOfPrice = (p) => series.priceToCoordinate(p);
     // the width of the price scale at the right (the alert rows end where it starts)
     self.priceScaleWidth = () => chart.priceScale("right").width();
+    self.mainPaneHeight = () => chart.panes()[0].getHeight(); // the price pane, above a lower one such as the RSI
     self.setAlerts = (list) => {
       const l = list || [], sig = l.map((a) => `${a.id}|${a.price}|${a.name || ""}`).join(";");
       if (sig === alertSig) return;
@@ -274,6 +275,19 @@
       alertLines = l.map((a) => series.createPriceLine({ price: a.price, color: "#2962ff", lineWidth: 1, lineStyle: LWC.LineStyle.LargeDashed, axisLabelVisible: true, title: "" })); // 1px (2 was too thick, the trader), longer dashes so it reads a little stronger than a drawing
       alertById = new Map(l.map((a, i) => [a.id, alertLines[i]]));
       state.alerts = l.map((a) => ({ id: a.id, price: a.price, name: a.name || "" }));
+    };
+    // a position's levels as price lines (the Simulator's level 3): the entry grey, the stop red, the target green, TradingView's
+    // own colours. [{price, kind: entry|stop|target, title}], drawn again only when they change
+    let levelLines = [], levelSig = "";
+    state.levels = [];
+    self.setLevels = (list) => {
+      const l = list || [], sig = l.map((x) => `${x.kind}|${x.price}|${x.title || ""}`).join(";");
+      if (sig === levelSig) return;
+      levelSig = sig;
+      for (const x of levelLines) series.removePriceLine(x);
+      const colour = { entry: "#787B86", stop: "#f23645", target: "#089981" };
+      levelLines = l.map((x) => series.createPriceLine({ price: x.price, color: colour[x.kind] || "#787B86", lineWidth: 1, lineStyle: LWC.LineStyle.Solid, axisLabelVisible: true, title: x.title || "" }));
+      state.levels = l.map((x) => ({ price: x.price, kind: x.kind, title: x.title || "" }));
     };
     // the price under a y of the chart's own box (the right click's "Add alert here")
     self.priceOf = (y) => series.coordinateToPrice(y);

@@ -255,3 +255,121 @@ test("level 2: the day waits for his read at 07:00 and at London, kept as given,
   for (const t of await lvl2.allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
   expect(errors).toEqual([]);
 });
+
+// level 3 (docs/simulator-level3-plan.md step 5): a game brought to level 3 by cockpit/e2e/level3-game.py (the days a player
+// would have played, written as the server writes them). One real ALGO day: his plan, a position by the form at the
+// price the panel shows, its lines on the chart, a reload, the day run to its end, its result in words
+test("level 3: a position placed by the form, drawn on the chart, kept after a reload, its result once the day is over", async ({ page, app }) => {
+  test.setTimeout(600000);
+  const { execFileSync } = require("child_process");
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  seedReadable(app, { ALGO: ["2024-01-08"] });
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const gid = await game(page);
+  execFileSync("python", [require("path").join(__dirname, "level3-game.py"), app.dir, gid], { stdio: "pipe" });
+  // the day's real candles in the test server's own store (the history read only): the entry, the result, the chart
+  execFileSync("python", [require("path").join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
+  expect((await api(page, "GET", `/api/v1/games/${gid}`)).body.level).toBe(3);
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  await page.locator('[data-sim="continue"]').click();
+  await expect(page.locator("#simReadH")).toHaveText("Your plan for the day");
+  await page.locator('#simReadSide [data-side="up"]').click();
+  await page.locator('#simReadSure [data-sure="2"]').click();
+  await page.locator("#simReadWords").fill("The daily leans up from its gap.");
+  await page.locator("#simReadGive").click();
+  // three candles on, away from 07:00, where the day's scale makes every price 100 and a wrong price could not be told
+  const pos = page.locator("#simPos");
+  for (const t of ["07:15", "07:30"]) {
+    await page.locator("#simRoundStep").click();
+    await expect(page.locator("#simRoundTime")).toHaveText(t);
+  }
+  // the last step with the round's candles held back: until 07:45's own price is in, the panel is busy, shows no price of
+  // 07:30 and takes no Place (it once showed 07:30's price with Place live, and the stop landed above the 07:45 entry)
+  await expect(pos).not.toHaveAttribute("aria-busy", "true");
+  const old = await pos.getAttribute("data-price"); // 07:30's price, with a side picked: its Now line is on the chart
+  await page.locator('#simPosSide [data-pos-side="long"]').click();
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.map((l) => l.kind))).toEqual(["entry"]);
+  await page.route(/\/rounds\/[^/]+\/candles/, async (r) => { await new Promise((res) => setTimeout(res, 1500)); await r.continue(); });
+  await page.locator("#simRoundStep").click();
+  await expect(page.locator("#simRoundTime")).toHaveText("07:45");
+  await expect(pos).toHaveAttribute("aria-busy", "true");
+  expect(await pos.getAttribute("data-price")).toBeNull();
+  await expect(page.locator("#simPosPlace")).toHaveAttribute("aria-disabled", "true");
+  // nothing of 07:30 readable or usable: the price line names 07:45, no line on the chart, no key or click in the panel
+  await expect(page.locator("#simPosPrice")).toHaveText("Reading the price at 07:45.");
+  expect(await page.locator("#simPos").innerText()).not.toContain(`The price now: ${old}`);
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.length)).toBe(0);
+  expect(await pos.evaluate((el) => el.inert)).toBe(true);
+  await expect(pos).not.toHaveAttribute("aria-busy", "true");
+  await page.unroute(/\/rounds\/[^/]+\/candles/);
+  await expect(pos).toHaveAttribute("data-moment", String(Date.UTC(2024, 0, 8, 6, 45))); // 07:45 Berlin
+  // the position's panel: a form at the price of the moment, the risk and the target said in R before Place
+  await expect(page.locator("#simPosH")).toHaveText("Your position");
+  await expect(pos).toHaveAttribute("data-price", /^\d+(\.\d+)?$/);
+  const price = Number(await pos.getAttribute("data-price"));
+  expect(price).not.toBe(100); // the 07:45 close, a price the entry must match to the cent
+  await page.locator('#simPosSide [data-pos-side="long"]').click();
+  // the prices as the chart shows them: a coin under one cent keeps its stop, never the 1e-7 form (a review, B3)
+  expect(await page.evaluate(() => [SimulatorRound.priceText(101.378, true), SimulatorRound.priceText(0.0815, false), SimulatorRound.priceText(0.0000012345, false), SimulatorRound.priceText(64123.456, false)])).toEqual(["101.38", "0.0815", "0.0000012345", "64123.46"]);
+  // with the keyboard or a phone: the same draft by the form, its lines on the chart and its plan in R
+  await page.locator("#simPosStop").fill(String(Math.round(price * 0.99 * 100) / 100));
+  await page.locator("#simPosTarget").fill(String(Math.round(price * 1.02 * 100) / 100));
+  await expect(page.locator("#simPosPlan")).toContainText(/^Risk (0\.9\d|1\.0\d)% of the price\. Target 2\.0 R\.$/); // a 1% stop, rounded to the cent
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.map((l) => [l.kind, l.price]))).toEqual([["entry", price], ["stop", Math.round(price * 0.99 * 100) / 100], ["target", Math.round(price * 1.02 * 100) / 100]].map(([k, v], i) => [k, i ? v : expect.any(Number)]));
+  await page.locator("#simPosStop").fill("");
+  await page.locator("#simPosTarget").fill("");
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.map((l) => l.kind))).toEqual(["entry"]);
+  // on the chart with the mouse: a click for the stop, one for the target, then the target's line dragged (a review, B1)
+  await page.locator("#simRoundChart").scrollIntoViewIfNeeded(); // the steps scrolled the page down to their button
+  const box = await page.locator("#simRoundChart").boundingBox();
+  const yOf = (p) => page.evaluate((v) => SimulatorRound.chart.yOfPrice(v), p);
+  const x = box.x + box.width * 0.4;
+  // a drag still pans, a press on the price axis keeps its use: neither sets a value (a review, N1)
+  await page.mouse.move(x, box.y + (await yOf(price * 0.995)));
+  await page.mouse.down();
+  await page.mouse.move(x + 120, box.y + (await yOf(price * 0.995)), { steps: 6 });
+  await page.mouse.up();
+  await page.mouse.click(box.x + box.width - 10, box.y + (await yOf(price * 0.995)));
+  await expect(page.locator("#simPosStop")).toHaveValue("");
+  await page.mouse.click(x, box.y + (await yOf(price * 0.995)));
+  await expect(page.locator("#simPosStop")).toHaveValue(/^\d+(\.\d+)?$/);
+  await page.mouse.click(x, box.y + (await yOf(price * 1.01)));
+  await expect(page.locator("#simPosTarget")).toHaveValue(/^\d+(\.\d+)?$/);
+  const before = Number(await page.locator("#simPosTarget").inputValue());
+  await page.mouse.move(x, box.y + (await yOf(before)));
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + (await yOf(price * 1.012)), { steps: 5 });
+  await page.mouse.up();
+  const after = Number(await page.locator("#simPosTarget").inputValue());
+  expect(after).toBeGreaterThan(before); // the line moved up, and the form with it
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.map((l) => l.kind))).toEqual(["entry", "stop", "target"]);
+  await expect(page.locator("#simPosPlan")).toContainText(/^Risk 0\.\d+% of the price\. Target \d\.\d R\.$/);
+  await expectNoViolations(page, "the position's form");
+  expect(await controlAudit(page, "#simPos")).toEqual([]);
+  await page.locator("#simPosPlace").click();
+  // the entry is the price the panel showed: the close of the last minute by the moment (a review, N8)
+  await expect(page.locator("#simPosNow")).toContainText(new RegExp(`^Long from ${String(price).replace(".", "\\.")}, stop \\d+(\\.\\d+)?, target \\d+(\\.\\d+)? \\(\\d\\.\\d R\\)\\.`));
+  await expect(page.locator("#simPosNow")).toContainText("The R is measured from the fill");
+  expect(await page.evaluate(() => SimulatorRound.chart.state.levels.length)).toBe(3); // entry, stop, target
+  await page.reload();
+  await expect(page.locator("#simPosNow")).toContainText(/^Long from /);
+  // the day to its end through the API, with his read at each stop, then the result on the page
+  const r0 = (await api(page, "GET", `/api/v1/games/${gid}/rounds`)).body.rounds.pop();
+  let n = 0;
+  for (const at of r0.stops.filter((s) => s > r0.moment)) {
+    expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${r0.id}/moves`, { to: at }, { "Idempotency-Key": `m${++n}` })).status).toBe(200);
+    expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${r0.id}/leans`, { side: "neither", sure: 1, words: "", at }, { "Idempotency-Key": `l${n}` })).status).toBe(201);
+  }
+  expect((await api(page, "POST", `/api/v1/games/${gid}/rounds/${r0.id}/moves`, { to: r0.end }, { "Idempotency-Key": "end" })).status).toBe(200);
+  await page.reload();
+  await expect(page.locator(".sim-pos-done li").first()).toContainText(/^\d\d:\d\d Long: (Target, \d\.\d+ R|Stop, -\d\.\d+ R|No trade: .+|Still open after the weeks played)/);
+  for (const t of await page.locator("#simPos").allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  // the path: level 3's unit, its days and trades against the bar
+  await page.goto(`/simulator/${gid}?asof=${ASOF}`);
+  const lvl3 = page.locator('.sim-level[data-state="current"]');
+  await expect(lvl3).toContainText(/Deciding: 1 of 40 days played, [01] of 30 trades with a result\./);
+  await expect(lvl3).toContainText("Still missing: 39 more days played");
+  for (const t of await lvl3.allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]/);
+  expect(errors).toEqual([]);
+});

@@ -40,12 +40,15 @@
     // the game hides them
     units: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/units`),
     reading: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/reading`),
+    deciding: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/deciding`),
     rounds: (id) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/rounds`),
     round: (id, rid) => call("GET", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}`),
     deal: (id, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds`, { kind: "blind" }, { key }),
     view: (id, rid, stretch, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/views`, stretch, { key }),
     read: (id, rid, mark, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/reads`, mark, { key }),
     lean: (id, rid, read, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/leans`, read, { key }),
+    position: (id, rid, pos, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/positions`, pos, { key }),
+    skip: (id, rid, skip, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/skips`, skip, { key }),
     move: (id, rid, to, key) => call("POST", `/api/v1/games/${encodeURIComponent(id)}/rounds/${encodeURIComponent(rid)}/moves`, { to }, { key }),
   };
 })(window);
