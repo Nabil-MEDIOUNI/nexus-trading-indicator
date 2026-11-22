@@ -1,0 +1,80 @@
+"""A test server's own candle store filled with one market's real candles around one date, for a browser test that plays
+that day for real (a position's entry, its stop and target, its result). The Kraken history is opened read only, as every
+part but the history keeper opens it, and nothing is written there. The candles go into the test server's candles.sqlite
+through the store's own methods, with the stretches they cover, so a minute with no trade reads as quiet, never as a hole.
+
+    python cockpit/e2e/seed-candles.py <data folder> <market> <YYYY-MM-DD>"""
+
+import datetime
+import os
+import sqlite3
+import sys
+
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
+)
+
+import candle_store  # noqa: E402
+import kraken_history  # noqa: E402
+
+folder, coin, date = sys.argv[1], sys.argv[2], sys.argv[3]
+if not folder or os.path.abspath(folder) == os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "data")
+):
+    sys.exit("a test's own data folder only, never the trader's")
+DAY = 86400000
+day = int(
+    datetime.datetime.fromisoformat(date)
+    .replace(tzinfo=datetime.timezone.utc)
+    .timestamp()
+    * 1000
+)
+# the days around the date each timeframe needs: the minutes for the day and its result, more of the slower ones for the chart
+SPANS = {
+    "1m": (2, 4),
+    "5m": (30, 4),
+    "15m": (30, 4),
+    "1h": (60, 4),
+    "4h": (200, 4),
+    "1d": (400, 4),
+}
+MS = {
+    "1m": 60000,
+    "5m": 300000,
+    "15m": 900000,
+    "1h": 3600000,
+    "4h": 14400000,
+    "1d": DAY,
+}
+
+import pathlib  # noqa: E402
+
+if not os.path.exists(kraken_history.default_db()):
+    sys.exit(
+        "no Kraken history on this computer: this browser test plays a real day and needs it"
+    )
+# opened read only, by a file URI built safely (a '#' or a '%' in the path never changes what is opened)
+history = sqlite3.connect(
+    pathlib.Path(kraken_history.default_db()).as_uri() + "?mode=ro", uri=True
+)
+store = candle_store.CandleStore(os.path.join(folder, "candles.sqlite"), local=None)
+for tf, (before, after) in SPANS.items():
+    t0, t1 = day - before * DAY, day + after * DAY - MS[tf]
+    if tf == "1m":
+        rows = history.execute(
+            "SELECT t, o, h, l, c, v FROM m1 WHERE pair=? AND t>=? AND t<=? ORDER BY t",
+            (coin, t0, t1),
+        ).fetchall()
+    else:
+        rows = history.execute(
+            "SELECT t, o, h, l, c, v FROM agg WHERE pair=? AND tf=? AND t>=? AND t<=? ORDER BY t",
+            (coin, tf, t0, t1),
+        ).fetchall()
+    # the store takes Kraken's own rows: the open time in seconds, open, high, low, close, vwap, volume, count
+    n = store._insert(
+        coin, tf, [[t // 1000, o, h, lo, c, c, v, 1] for t, o, h, lo, c, v in rows], t1
+    )
+    store._add_coverage(coin, tf, t0, t1, False)
+    print(tf, n)
+store.close()
+history.close()

@@ -114,6 +114,25 @@ is and writes that difference down. Level 8 (the proof) plays Kraken's own rules
   the day passes its exit.
 - **The path:** level 3's unit with its days and positions against the bar, and the accounts on the side card.
 
+Built, decided on the way:
+
+- **The chart's position tool is three price lines,** not a long or short box: Now (grey), Stop (red), Target (green), the
+  same draft as the form. A side first, then a click sets the stop and the next the target, and a line near the pointer is
+  dragged. A click counts on its release when the pointer moved 4 px or less, so a drag still pans. Only the mouse or a pen,
+  only inside the price pane (never the price axis, never a lower pane such as the RSI): a finger scrolls the page and its
+  values go in the form.
+- **The panel belongs to one moment.** From a move until that moment's price is in, it is busy and inert: no price, plan,
+  R so far or line of the moment before, no Place and no Skip. Found by the browser test: 07:30's price was still up with
+  Place live while 07:45 was asked, and a stop drawn against it landed above the 07:45 entry. `data-moment` says whose it is.
+- **Prices keep their digits:** 2 decimals on the percent scale, about 5 figures of a real price, so a coin under one cent
+  keeps its stop.
+- **A day stopped by its loss, or a checkpoint skipped,** shows its reason in place of a form that could only be refused.
+  With no price, Place waits and the price can be asked again.
+- **The accounts on the side card are the Results measure** (passed and failed accounts) for now, not a list of accounts.
+- **The browser test plays one real ALGO day:** `e2e/level3-game.py` writes the played days of levels 1 and 2 to the
+  test's log, `e2e/seed-candles.py` copies the day's candles from the Kraken history, opened read only, into the test
+  server's own store. It places at 07:45: at 07:00 the day's scale makes every price 100, so a wrong price could not be told.
+
 ## Step 6. Level 3 played and stress tested
 
 - **The deciding test** `cockpit/e2e/simulator-level3.spec.js`: a level 3 day through the page (a position placed, the day

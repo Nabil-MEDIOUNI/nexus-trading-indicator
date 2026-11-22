@@ -62,13 +62,17 @@
       + `<div class="sim-round-chart" id="simRoundChart" role="img" aria-label="The day's chart, up to its moment"></div>`
       + `<ol class="sim-round-checks" id="simRoundChecks" aria-label="The day's checkpoints"></ol>`
       + `<section class="rp-card sim-read" id="simRead" aria-labelledby="simReadH" hidden></section>`
+      + `<section class="rp-card sim-pos" id="simPos" aria-labelledby="simPosH" hidden></section>`
       + `<section class="rp-card sim-tools" id="simTools" aria-labelledby="simToolsH"></section></div>`;
     paintState();
     if (chart) chart.destroy();
     chart = root.NexusChart.create($("simRoundChart"), { blind: true, onStatus });
+    placingOn = null;
+    watchPlacing();
     chart.load(market(), tf, { until: round.moment });
     watchViews();
     paintRead();
+    paintPos();
     paintTools();
   }
 
@@ -116,6 +120,228 @@
     return `<p class="k sim-mirror" data-same="${same}">The mirror read ${esc((SIDE_NAME[m.side] || m.side).toLowerCase())} before you, ${pct}%. ${same ? "The same as yours." : "Not the same as yours."} ${esc(why)}</p>`;
   }
 
+  // ---- level 3, deciding (docs/simulator-level3-plan.md step 5): on a day dealt on level 3 he places a position at the price
+  // of the moment. With the mouse on the chart: a side, then a click for the stop and one for the target, their lines dragged
+  // to move them. With the keyboard or a phone: the same three values in the form. Both are the same draft. Its lines stay on
+  // the chart while it is open, and its result shows once the day has passed its exit (the server never sends it sooner)
+  const positioned = () => !!round && (round.level || 1) >= 3;
+  const openPos = () => (round.positions || []).find((p) => !p.result);
+  let posDraft = { key: "", side: "", stop: "", target: "" }, posPrice = null, posBusy = false, posPaint = 0, posNote = null;
+  let dragging = null, grab = false, placingOn = null;
+  // a price as the chart shows it: 2 decimals on the percent scale, about 5 figures of a real price, so a coin under one cent
+  // keeps its stop (a review, B3: 0.0815 was cut to 0.08, a PEPE price to 0). Never the 1e-7 form
+  function priceText(v, percent) {
+    if (!(v > 0) || !isFinite(v)) return "0";
+    const d = percent ? 2 : Math.min(12, Math.max(2, 4 - Math.floor(Math.log10(v))));
+    return v.toFixed(d).replace(/\.?0+$/, "");
+  }
+  const fmt = (v) => priceText(v, !!game.config.blindness.prices_as_percent);
+  const fmtR = (v) => { const x = Math.round(v * 10) / 10; return (x === 0 ? 0 : x).toFixed(1); }; // never "-0.0"
+  const sideName = (s) => (s === "long" ? "Long" : "Short");
+  const draftKey = () => `${round.id}|${round.moment}`; // a draft belongs to its day and its moment (a review, N5)
+  function resultWords(x) {
+    const gap = x.gap ? " (played over a gap in the prices: left out of your results)" : ""; // a review, N7
+    if (x.exit === "target") return `Target, ${fmtR(x.R)} R${gap}`;
+    if (x.exit === "stop") return `Stop, ${fmtR(x.R)} R${gap}`;
+    if (x.exit === "no trade") return `No trade: the first price was already beyond the ${x.why === "fill beyond the target" ? "target" : "stop"}`;
+    return "Still open after the weeks played, no R";
+  }
+  // the close of the game's finest timeframe at the moment: its candle still forming is built from the minutes before the
+  // moment, so its close is the last minute's close, the price the server enters at (a game need not have the 1 minute chart)
+  async function priceNow() {
+    const my = token, moment = round.moment;
+    try {
+      const fine = game.config.chart.timeframes.slice().sort((x, y) => (TF_MS[x] || 9e15) - (TF_MS[y] || 9e15))[0];
+      const got = await CandleClient.get(market(), fine, moment - 30 * (TF_MS[fine] || 60000), moment, true, true);
+      const b = (got && got.bars) || [];
+      return my === token && moment === round.moment && b.length ? b[b.length - 1].close : null;
+    } catch (e) { return null; }
+  }
+  // the draft's lines while he chooses: the price now, his stop, his target
+  function drawDraft() {
+    if (!chart || !chart.setLevels || !positioned() || openPos() || !$("simPosForm")) return;
+    const l = [];
+    if (posDraft.side && posPrice) l.push({ price: posPrice, kind: "entry", title: "Now" });
+    if (Number(posDraft.stop)) l.push({ price: Number(posDraft.stop), kind: "stop", title: "Stop" });
+    if (Number(posDraft.target)) l.push({ price: Number(posDraft.target), kind: "target", title: "Target" });
+    chart.setLevels(l);
+  }
+  function setDraft(kind, price) {
+    if (!(price > 0)) return;
+    posDraft[kind] = fmt(price);
+    const i = $(kind === "stop" ? "simPosStop" : "simPosTarget");
+    if (i) { i.value = posDraft[kind]; i.removeAttribute("aria-invalid"); }
+    planLine(); drawDraft();
+  }
+  // the chart takes the draft. A click (a press released where it started) sets the stop, the next the target, a line near the
+  // pointer is dragged. Only with the mouse or a pen, inside the price pane, while the form is up and a side is picked: a
+  // drag still pans, a finger still scrolls and its values go in the form, the price axis and a lower pane keep their own
+  // use (a review, N1). Listened to before the chart's own handlers
+  function watchPlacing() {
+    const el = $("simRoundChart");
+    if (!el || placingOn === el) return;
+    placingOn = el;
+    const yOf = (e) => e.clientY - el.getBoundingClientRect().top;
+    const inPane = (e) => {
+      const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const axis = chart && chart.priceScaleWidth ? chart.priceScaleWidth() : 0, high = chart && chart.mainPaneHeight ? chart.mainPaneHeight() : r.height;
+      return x >= 0 && x < r.width - axis && y >= 0 && y < high;
+    };
+    const near = (y) => ["target", "stop"].find((k) => { const v = Number(posDraft[k]), ly = v && chart ? chart.yOfPrice(v) : null; return ly != null && Math.abs(ly - y) <= 8; }) || null;
+    const ready = () => !!chart && positioned() && !openPos() && !!$("simPosForm") && !!posDraft.side && !posBusy && !posWaiting() && posPrice != null;
+    const end = () => { dragging = null; grab = false; };
+    let press = null;
+    el.addEventListener("pointerdown", (e) => {
+      press = null;
+      if (e.button !== 0 || e.pointerType === "touch" || !ready() || !inPane(e)) return;
+      const hit = near(yOf(e));
+      if (hit) {
+        dragging = hit; grab = true;
+        e.stopPropagation(); e.preventDefault();
+        if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+        return;
+      }
+      press = { x: e.clientX, y: e.clientY }; // set on its release, if it did not move: a drag is the chart's pan
+    }, true);
+    el.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      e.stopPropagation(); e.preventDefault();
+      setDraft(dragging, chart.priceOf(yOf(e)));
+    }, true);
+    el.addEventListener("pointerup", (e) => {
+      if (dragging) return end();
+      const at = press; press = null;
+      if (!at || !ready() || !inPane(e) || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 4) return;
+      const price = chart.priceOf(yOf(e));
+      if (!Number(posDraft.stop)) setDraft("stop", price);
+      else if (!Number(posDraft.target)) setDraft("target", price);
+    }, true);
+    el.addEventListener("pointercancel", () => { press = null; end(); }, true);
+    el.addEventListener("lostpointercapture", end, true); // released outside the chart: never a grab left on (a review, N2)
+    for (const ev of ["mousedown", "mousemove", "touchstart", "touchmove"]) el.addEventListener(ev, (e) => { if (grab) e.stopPropagation(); }, true);
+  }
+  async function paintPos() {
+    const box = $("simPos"); if (!box) return;
+    const mine = ++posPaint; // a slower paint of an earlier moment never writes over a newer one (a review, N3)
+    if (!positioned()) { box.hidden = true; box.innerHTML = ""; box.removeAttribute("aria-busy"); box.inert = false; if (chart && chart.setLevels) chart.setLevels([]); return; }
+    if (posDraft.key !== draftKey()) posDraft = { key: draftKey(), side: "", stop: "", target: "" };
+    // from the move until this moment's own price is in, the panel is busy: no price of the moment before, no Place, no
+    // click on the chart (the 07:30 price was still up, Place live, while 07:45 was asked: found by the browser test)
+    box.setAttribute("aria-busy", "true");
+    delete box.dataset.price;
+    posPrice = null;
+    const was = $("simPosPlace"); if (was) was.setAttribute("aria-disabled", "true");
+    // nothing of the moment before stays readable or usable: no price, plan, R so far or line on the chart, no key or click
+    // into the panel, the skip included, until this moment's content is in (a review, B1 and B2)
+    box.inert = true;
+    const said = $("simPosPrice"); if (said) said.textContent = `Reading the price at ${clock(round.moment)}.`;
+    for (const id of ["simPosPlan", "simPosSoFar"]) { const x = $(id); if (x) x.textContent = ""; }
+    if (chart && chart.setLevels) chart.setLevels([]);
+    const o = openPos(), done = (round.positions || []).filter((p) => p.result);
+    const head = '<div class="rp-card-h"><h3 id="simPosH" tabindex="-1">Your position</h3><p class="k">One at a time, at the price of the moment. Locked once placed.</p></div>';
+    const lines = done.map((p) => [p.at, `${esc(clock(p.at))} ${sideName(p.side)}: ${esc(resultWords(p.result))}`])
+      .concat((round.skips || []).map((x) => [x.at, `${esc(clock(x.at))} Skipped: ${esc(x.words)}`])) // his skips too, as the day's review (N10)
+      .sort((a, b) => a[0] - b[0]);
+    const list = lines.length ? `<ol class="sim-pos-done">${lines.map((x) => `<li>${x[1]}</li>`).join("")}</ol>` : "";
+    let html, form = false;
+    if (o) {
+      const now = await priceNow();
+      if (mine !== posPaint) return;
+      const k = o.side === "long" ? 1 : -1, so = now == null ? "" : ` ${fmtR((k * (now - o.entry)) / Math.abs(o.entry - o.stop))} R so far.`;
+      html = head + `<p id="simPosNow">${sideName(o.side)} from ${fmt(o.entry)}, stop ${fmt(o.stop)}, target ${fmt(o.target)} (${fmtR(o.target_r)} R).<span id="simPosSoFar">${so}</span> The R is measured from the fill, the first minute's open: it can differ a little from the price you saw.</p>` + list;
+      if (chart && chart.setLevels) chart.setLevels([{ price: o.entry, kind: "entry", title: "Entry" }, { price: o.stop, kind: "stop", title: "Stop" }, { price: o.target, kind: "target", title: "Target" }]);
+    } else if (round.moment >= round.end || waiting()) {
+      html = head + (list || `<p class="k">${round.moment >= round.end ? "The day is over." : "Your read first, then your position."}</p>`);
+      if (chart && chart.setLevels) chart.setLevels([]);
+    } else if (posNote && posNote.key === draftKey()) { // a skip here, or a day stopped by its loss: said once, no form to fail
+      html = head + `<p id="simPosNote">${esc(posNote.text)}</p>` + list;
+      if (chart && chart.setLevels) chart.setLevels([]);
+    } else {
+      const price = await priceNow();
+      if (mine !== posPaint) return;
+      posPrice = price;
+      form = true;
+      const atStop = (round.stops || []).includes(round.moment) && !(round.skips || []).some((x) => x.at === round.moment);
+      html = head + '<form class="sim-form sim-pos-form" id="simPosForm" novalidate>'
+        + `<p class="k" id="simPosPrice">${posPrice == null ? "No price at this moment yet." : `The price now: ${fmt(posPrice)}. Pick a side, then click the chart for your stop and again for your target, and drag a line to move it. Or type them here.`}</p>`
+        + (posPrice == null ? '<div class="sim-actions"><button type="button" class="btn" id="simPosRetry">Read the price again</button></div>' : "")
+        + `<fieldset class="sim-field" id="simPosSide"><legend>Side</legend><div class="review-seg" role="group" aria-label="Side"><button type="button" data-pos-side="long" aria-pressed="${posDraft.side === "long"}">Long</button><button type="button" data-pos-side="short" aria-pressed="${posDraft.side === "short"}">Short</button></div></fieldset>`
+        + `<div class="sim-field"><label for="simPosStop">Stop</label><input type="number" id="simPosStop" step="any" inputmode="decimal" aria-describedby="simPosErr" value="${esc(posDraft.stop)}"></div>`
+        + `<div class="sim-field"><label for="simPosTarget">Target</label><input type="number" id="simPosTarget" step="any" inputmode="decimal" aria-describedby="simPosErr" value="${esc(posDraft.target)}"></div>`
+        + '<p class="k" id="simPosPlan" aria-live="polite"></p><p class="sim-err" id="simPosErr" role="alert"></p>'
+        + `<div class="sim-actions"><button type="submit" class="btn primary" id="simPosPlace"${posPrice == null ? ' aria-disabled="true"' : ""}>Place</button></div></form>`
+        + (atStop ? '<form class="sim-form sim-skip-form" id="simSkipForm" novalidate><div class="sim-field"><label for="simSkipWords">Or skip this checkpoint: what is missing</label><input type="text" id="simSkipWords" maxlength="1000" autocomplete="off" aria-describedby="simPosErr"></div><div class="sim-actions"><button type="submit" class="btn" id="simSkipGive">Skip</button></div></form>' : "")
+        + list;
+    }
+    box.innerHTML = html;
+    box.dataset.price = form && posPrice != null ? fmt(posPrice) : "";
+    box.dataset.moment = String(round.moment); // whose content this is, as #cvTable's data-for
+    box.removeAttribute("aria-busy");
+    box.inert = false;
+    box.hidden = false; // shown once its content is in: never an empty card that then grows (a review, N4)
+    if (form) { planLine(); drawDraft(); }
+  }
+  // the risk and the target said in R before Place, from the price now: never a money amount
+  function planLine() {
+    const el = $("simPosPlan"); if (!el) return;
+    const st = Number(posDraft.stop), tg = Number(posDraft.target), p = posPrice;
+    if (!posDraft.side || !p || !st || !tg) { el.textContent = ""; return; }
+    const k = posDraft.side === "long" ? 1 : -1, risk = k * (p - st), reward = k * (tg - p);
+    el.textContent = risk > 0 && reward > 0 ? `Risk ${((100 * risk) / p).toFixed(2)}% of the price. Target ${(reward / risk).toFixed(1)} R.`
+      : k === 1 ? "A long's stop is under the price and its target above it." : "A short's stop is above the price and its target under it.";
+  }
+  const FIELD = { "/side": "simPosSide", "/stop": "simPosStop", "/target": "simPosTarget", "/words": "simSkipWords" };
+  function posError(text, focusId) {
+    const e = $("simPosErr"); if (e) e.textContent = text;
+    const f = focusId && $(focusId);
+    if (f) { f.setAttribute("aria-invalid", "true"); (f.querySelector("button") || f).focus(); }
+  }
+  // a refusal said in the server's own words, on the field it names (a review, N2)
+  function refused(r, my) {
+    const kind = API().kind(r.problem), pointer = (r.problem.errors && r.problem.errors[0] && r.problem.errors[0].pointer) || "";
+    // the panel is drawn again in each: the focus goes to its heading, never to the page (a review, N3)
+    if (kind === "moment-moved" || kind === "position-open") return Promise.resolve(reread(my)).then(focusPos);
+    if (kind === "day-loss" || kind === "skipped-here") { posNote = { key: draftKey(), text: r.problem.detail || r.problem.title }; return paintPos().then(focusPos); }
+    return posError(r.problem.detail || r.problem.title, FIELD[pointer] || null);
+  }
+  const focusPos = () => { const h = $("simPosH"); if (h) h.focus(); };
+  const posWaiting = () => { const b = $("simPos"); return !b || b.getAttribute("aria-busy") === "true"; };
+  async function place() {
+    if (posBusy || posWaiting()) return;
+    const st = Number(posDraft.stop), tg = Number(posDraft.target);
+    if (posPrice == null) return posError("No price at this moment yet. Read it again first.", null); // never placed blind (N4)
+    if (!posDraft.side) return posError("Pick a side.", "simPosSide");
+    if (!st) return posError("Give the stop.", "simPosStop");
+    if (!tg) return posError("Give the target.", "simPosTarget");
+    const my = token, b = $("simPosPlace");
+    posBusy = true;
+    if (b) b.setAttribute("aria-disabled", "true");
+    const r = await API().position(game.id, round.id, { side: posDraft.side, stop: st, target: tg, at: round.moment }, API().newKey());
+    posBusy = false;
+    if (my !== token) return;
+    if (!r.ok) { if (b) b.removeAttribute("aria-disabled"); return refused(r, my); }
+    round = r.data;
+    posDraft = { key: "", side: "", stop: "", target: "" };
+    paintState();
+    await paintPos();
+    const h = $("simPosH"); if (h) h.focus();
+  }
+  async function skipHere() {
+    if (posBusy || posWaiting()) return; // never sent at a moment whose panel is not in yet (a review, B2)
+    const w = $("simSkipWords"), words = w ? w.value.trim() : "";
+    if (!words) return posError("Say what is missing.", "simSkipWords");
+    const my = token;
+    posBusy = true;
+    const r = await API().skip(game.id, round.id, { words, at: round.moment }, API().newKey());
+    posBusy = false;
+    if (my !== token) return;
+    if (!r.ok) return refused(r, my);
+    round = r.data;
+    posNote = { key: draftKey(), text: "Skipped here. Move the day on to take a position." }; // no form left to fail (N1)
+    await paintPos();
+    const h = $("simPosH"); if (h) h.focus(); // the keyboard never drops to the page
+  }
+
   function readError(text, focusId) {
     const e = $("simReadErr"); if (e) e.textContent = text;
     const f = focusId && $(focusId);
@@ -143,7 +369,7 @@
     }
     round.leans = [...(round.leans || []), { at, side: draft.side, sure: draft.sure, words }];
     if (r.data && r.data.prediction) round.predictions = [...(round.predictions || []).filter((y) => y.at !== at), r.data.prediction];
-    paintState(); paintRead(); paintTools();
+    paintState(); paintRead(); paintPos(); paintTools();
     const h = $("simReadH"); if (h) h.focus();
   }
 
@@ -248,6 +474,7 @@
     round = r.data; paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
     paintRead();
+    paintPos();
     paintTools();
   }
 
@@ -263,6 +490,7 @@
     paintState();
     if (chart) chart.load(market(), tf, { until: round.moment, keepView: true });
     paintRead();
+    paintPos();
     paintTools();
     if (waiting()) { const h = $("simReadH"); if (h) h.focus(); } // the buttons now wait: the keyboard goes to what they wait for
   }
@@ -290,6 +518,16 @@
       return;
     }
     if (t.id === "simToolsRetry") return paintTools();
+    if (t.id === "simPosRetry") return paintPos();
+    if (t.dataset.posSide) {
+      posDraft.side = t.dataset.posSide;
+      drawDraft();
+      for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
+      const f = t.closest("fieldset"); if (f) f.removeAttribute("aria-invalid");
+      const e = $("simPosErr"); if (e) e.textContent = "";
+      planLine();
+      return;
+    }
     if (t.dataset.side || t.dataset.sure) {
       if (t.dataset.side) draft.side = t.dataset.side; else draft.sure = Number(t.dataset.sure);
       for (const b of t.parentElement.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === t));
@@ -313,11 +551,19 @@
   // a line being typed is no longer the empty one the page flagged
   document.addEventListener("input", (e) => {
     if (e.target.matches && e.target.matches("#simTools .sim-tool-why input") && e.target.value.trim()) e.target.removeAttribute("aria-invalid");
+    if (e.target.id === "simPosStop" || e.target.id === "simPosTarget") {
+      posDraft[e.target.id === "simPosStop" ? "stop" : "target"] = e.target.value;
+      drawDraft();
+      e.target.removeAttribute("aria-invalid");
+      planLine();
+    }
     if (e.target.id === "simReadWords") { draft.words = e.target.value; if (e.target.value.trim()) e.target.removeAttribute("aria-invalid"); }
   });
   // a wrong mark's line, saved with its button or with Enter
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simReadForm") { e.preventDefault(); return giveRead(); }
+    if (e.target.id === "simPosForm") { e.preventDefault(); return place(); }
+    if (e.target.id === "simSkipForm") { e.preventDefault(); return skipHere(); }
     const f = e.target.closest && e.target.closest("#simTools form.sim-tool-why");
     if (!f) return;
     e.preventDefault();
@@ -325,6 +571,7 @@
   });
 
   root.SimulatorRound = {
+    priceText,
     async show(gid, rid) {
       shown = true;
       const my = ++token;

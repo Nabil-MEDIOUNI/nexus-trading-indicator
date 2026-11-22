@@ -167,6 +167,38 @@
     }
     return out;
   }
+  // level 3's one unit, deciding (docs/simulator-level3-plan.md step 5): his days and trades against the bar, his results
+  // in R beside the random entry's on the same days, and the measures it feeds (results, consistency)
+  const decidingOf = {};
+  const signed = (v, d) => { const x = Number(v.toFixed(d)); return (x === 0 ? 0 : x).toFixed(d); }; // never "-0.0"
+  const r1 = (v) => (v == null ? "none yet" : `${signed(v, 2)} R`);
+  function decidingWords(m) {
+    const counts = `${m.days} of ${m.needed.days} days played, ${m.trades} of ${m.needed.trades} trades with a result`;
+    const mine = m.trades ? `Your trades: ${signed(m.total_r, 1)} R in all, ${r1(m.expectancy)} a trade, ${m.win_rate}% won.` : "";
+    const rand = m.random && m.random.trades ? `A random entry on the same days, with your stop and target: ${signed(m.random.total_r, 1)} R in all, ${r1(m.random.expectancy)} a trade.` : "";
+    const miss = { days: `${m.needed.days - m.days} more days played`, trades: `${m.needed.trades - m.trades} more trades with a result` };
+    const still = m.missing.length ? ` Still missing: ${m.missing.map((k) => miss[k]).join(", ")}.` : "";
+    return `Deciding: ${counts}. ${mine} ${rand}${still}`.replace(/\s+/g, " ").trim();
+  }
+  function decidingMeasures(m) {
+    const out = {}, accounts = (m.accounts || []).filter((a) => a.result);
+    if (accounts.length) {
+      const passed = accounts.filter((a) => a.result === "passed").length;
+      out.results = [passed / accounts.length, `${passed} passed, ${accounts.length - passed} failed`];
+    }
+    const c = m.consistency || {};
+    if (c.stops) out.consistency = [c.same / c.stops, `the same take or skip at ${c.same} of ${c.stops} checkpoints on days that came back`];
+    return out;
+  }
+  async function readDeciding(gid, list, id) {
+    decidingOf[gid] = null;
+    const r = await API().deciding(gid);
+    if (!r.ok) { delete decidingOf[gid]; return; } // asked again at the next draw of the home
+    if (!shown) return;
+    decidingOf[gid] = { unit: [r.data.opens ? "done" : "now", decidingWords(r.data)], measures: decidingMeasures(r.data) };
+    if (gameId === gid || !gameId) draw(list, id);
+  }
+
   async function readReading(gid, list, id) {
     readingOf[gid] = null;
     const r = await API().reading(gid);
@@ -187,6 +219,10 @@
     const g = full(real && !found.units ? { ...found, units: Number(found.level) === 1 ? real : [], comeBack: real.filter((u) => u[0] !== "done"), days: found.rounds || 0 } : found);
     if (rd && !found.units && Number(found.level) >= 2) Object.assign(g, { measures: { ...g.measures, ...rd.measures }, days: found.rounds || 0 }); // they stay from level 3 on
     if (rd && !found.units && Number(found.level) === 2) g.units = [rd.unit];
+    const dc = decidingOf[found.id]; // level 3's unit: its measures stay from level 4 on, as level 2's
+    if (dc && !found.units && Number(found.level) >= 3) g.measures = { ...g.measures, ...dc.measures };
+    if (dc && !found.units && Number(found.level) === 3) g.units = [dc.unit];
+    if (!(found.id in decidingOf) && !found.units && found.status === "locked" && Number(found.level) >= 3) readDeciding(found.id, list, id);
     if (!(found.id in readingOf) && !found.units && found.status === "locked" && Number(found.level) >= 2) readReading(found.id, list, id);
     if (!(found.id in unitsOf) && !found.units && found.status === "locked" && (Number(found.level) === 1 || found.weak > 0)) readUnits(found.id, list, id); // once a game: null while asked
     gameId = g.id;
@@ -216,6 +252,7 @@
   async function load(id) {
     for (const k of Object.keys(unitsOf)) delete unitsOf[k]; // the home read again: each game's units read fresh
     for (const k of Object.keys(readingOf)) delete readingOf[k];
+    for (const k of Object.keys(decidingOf)) delete decidingOf[k];
     const body = $("simulatorBody");
     if (!games && body) body.innerHTML = '<div aria-busy="true" class="sim-loading"><span class="skel-bar" style="width:30%;height:22px"></span><span class="skel-bar" style="width:60%;height:14px"></span></div>';
     const r = await API().list();
