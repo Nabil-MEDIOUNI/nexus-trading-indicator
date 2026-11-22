@@ -336,6 +336,10 @@ test("level 3: a position placed by the form, drawn on the chart, kept after a r
   await expect(page.locator("#simPosStop")).toHaveValue(/^\d+(\.\d+)?$/);
   await page.mouse.click(x, box.y + (await yOf(price * 1.01)));
   await expect(page.locator("#simPosTarget")).toHaveValue(/^\d+(\.\d+)?$/);
+  // each value is the price under the pointer, within two pixels (a header or a border inside the box would shift it)
+  const px = await page.evaluate(() => Math.abs(SimulatorRound.chart.priceOf(100) - SimulatorRound.chart.priceOf(101)));
+  expect(Math.abs(Number(await page.locator("#simPosStop").inputValue()) - price * 0.995)).toBeLessThanOrEqual(2 * px + 0.005);
+  expect(Math.abs(Number(await page.locator("#simPosTarget").inputValue()) - price * 1.01)).toBeLessThanOrEqual(2 * px + 0.005);
   const before = Number(await page.locator("#simPosTarget").inputValue());
   await page.mouse.move(x, box.y + (await yOf(before)));
   await page.mouse.down();
