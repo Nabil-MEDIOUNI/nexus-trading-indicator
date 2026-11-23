@@ -226,7 +226,18 @@ class Gates(unittest.TestCase):
         yes = {"setup": "sa", "follows": True}
         p = self.path(self.with_setup(20, [pending] * 2 + [yes] * 18))
         self.assertEqual(
-            (p["checks"]["last"], p["done"][2]), (18, False), "two checks still to read"
+            (p["checks"]["last"], p["done"][2]),
+            (18, False),
+            "two open trades still to read",
+        )
+        ended = self.with_setup(
+            20, [pending] * 3 + [yes] * 17, R=[None] * 15 + [-1.0] * 3 + [None] * 17
+        )
+        p = self.path(ended)
+        self.assertEqual(
+            (p["checks"]["last"], p["checks"]["follows"]),
+            (20, 17),
+            "an ended trade never checked counts as not following",
         )
         n = 20 + 30
         c = self.with_setup(n, [yes] * n, R=[None] * 35 + [1.0] * 30)
@@ -235,6 +246,10 @@ class Gates(unittest.TestCase):
             {"setup": "sa", "n": 10**6}
         ]  # reworked after every write of its words
         self.assertFalse(self.path(c)["can_graduate"], "it waits for its new words")
+        c["setups"]["sa"]["retired"] = (
+            True  # retired instead of reworded: it waits no more (the fifth review)
+        )
+        self.assertIsNone(self.path(c)["rework"])
 
     def test_the_same_words_are_the_same_reason(self):
         self.assertEqual(

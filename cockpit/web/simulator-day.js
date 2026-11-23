@@ -123,7 +123,7 @@
   function paintPos() {
     const box = $("sdPos"); if (!box || !round) return;
     const o = openPos(), done = (round.positions || []).filter((p) => p.result), d = !o && !over() ? drawn() : null, list = [];
-    if (d && !placed(d)) {
+    if (d && !placed(d) && !on.readOnly) {
       const bars = ChartView.chart && ChartView.chart.state.bars, price = replay.atEnd && bars && bars.length ? bars[bars.length - 1].close : null;
       const k = d.tool === "long" ? 1 : -1, st = d.points[1].p, tg = d.points[2].p, ok = price != null && k * (price - st) > 0 && k * (tg - price) > 0;
       list.push(`<div class="sd-pos is-draft"><p class="sd-line"><b>${d.tool === "long" ? "Long" : "Short"}</b>, stop ${fmt(st)}, target ${fmt(tg)}</p>`
@@ -132,7 +132,7 @@
           : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
-    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}${reasonsHtml(o)}${checkHtml(o)}</div>`);
+    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${on.readOnly ? "" : `${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}${reasonsHtml(o)}${checkHtml(o)}`}</div>`);
     if (!o && !d && !over() && !on.readOnly) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     for (const p of done.slice().reverse()) {
       const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
@@ -148,7 +148,7 @@
   function paintDay() {
     const box = $("sdDay"); if (!box || !round) return;
     const any = ((ChartView.day && ChartView.day.drawings) || round.drawings || []).length || (round.positions || []).length || (round.talk && round.talk.said.length);
-    box.hidden = !any; // the talk starts once he has drawn something
+    box.hidden = !any || !!on.readOnly; // the talk starts once he has drawn something, never on a read only day
     if (any) box.innerHTML = sec("day", "The day", talkHtml("day", round.talk, "Tell Claude what you see on the day."));
   }
   // the day's end: what happened, before the path

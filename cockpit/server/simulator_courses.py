@@ -1266,6 +1266,29 @@ def _position(c, rid, headers, read_body):
                 ev["data"].get("given"),
             ) != (rid, at, side, [stop, target]):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
+            if named:
+                nk = f"{SERVER_KEY}named|{key}"
+                if not LOG.key_used(
+                    cid, nk
+                ):  # a crash between the two writes: the name is written now
+                    _write(
+                        cid,
+                        nk,
+                        "trade.checked",
+                        {
+                            "round": rid,
+                            "at": at,
+                            "setup": setup_id,
+                            "follows": False if setup_id is None else None,
+                            "note": "",
+                            "by": "him",
+                        },
+                    )
+                    c = course(cid)
+                elif (LOG.event_of(cid, nk) or {}).get("data", {}).get(
+                    "setup"
+                ) != setup_id:
+                    raise _key_reused()
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         r = _day_open(c, rid, at)
         # from level 3 on the setup is named with the trade, before any result can be seen: a loser can never be left
@@ -1741,6 +1764,7 @@ def _graduate(cid, headers, read_body):
             raise _key_reused()
         if same:
             return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
+        c = _settle_ended(cid)
         if S.open_position(c):
             raise Problem(
                 409,

@@ -76,6 +76,13 @@ def rule_of(cid, sid):
     return _read(os.path.join(rule_dir(cid, sid), "rule.json"), {}) or {}
 
 
+def rule_key(cid, sid):
+    """A kept rule's key on every page: the setup, how often it was reworked and its version. A rework resets the
+    version, so the rework count keeps a new rule apart from the faded one it replaces."""
+    r = rule_of(cid, sid)
+    return f"{sid}r{r.get('reworked') or 0}v{r.get('version') or 0}"
+
+
 FADE_TRADES = 30  # a setup fades when its last 30 forward trades average 0 R or less (docs/simulator.md, After graduation)
 
 
@@ -201,9 +208,16 @@ def run(module, spans, daily=True, timeout=600, sample=0):
             + (["--daily"] if daily else [])
             + (["--sample", str(sample)] if sample else [])
         )
-        p = subprocess.run(
-            args, capture_output=True, text=True, timeout=timeout, cwd=COCKPIT
-        )
+        try:
+            p = subprocess.run(
+                args, capture_output=True, text=True, timeout=timeout, cwd=COCKPIT
+            )
+        except subprocess.TimeoutExpired:
+            return {
+                "trades": [],
+                "errors": [f"the rule ran longer than {timeout} seconds"],
+                "differ": [],
+            }
     if p.returncode != 0:
         return {
             "trades": [],
@@ -432,7 +446,7 @@ def setups_file(c, running=None):
             continue
         out.append(
             {
-                "key": f"{s['id']}v{rule_of(c['id'], s['id']).get('version') or 0}",
+                "key": rule_key(c["id"], s["id"]),
                 "name": s["name"],
                 "module": os.path.abspath(live),
                 "system": c["id"],
