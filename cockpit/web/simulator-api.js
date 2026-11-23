@@ -64,6 +64,7 @@
     draftRule: (id, sid, note, claudeCall, signal) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/draft`, note ? { note } : {}, { claudeCall, signal }),
     backtest: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/backtest`),
     runBacktest: (id) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/backtest`, {}),
+    reworkRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/rework`, {}),
     keepRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/keep`, {}),
   };
 })(window);

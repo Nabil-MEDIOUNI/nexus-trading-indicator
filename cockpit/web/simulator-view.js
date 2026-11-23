@@ -167,10 +167,14 @@
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
     if (path.graduated && (rules || []).some((r) => r.state !== "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
+    const newest = Math.max(0, ...(rules || []).map((r) => r.kept_at || 0)), stale = bt && bt.state === "done" && (bt.started || 0) < newest;
+    if (path.graduated && stale) return { h: "Run the backtest again", t: "A rule changed since the last backtest, so its results tested other code.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `It stopped: ${bt.error || "no reason given"}. Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} markets done. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     if (path.graduated) return { h: "The backtest is done", t: btLine() || "Its trades are on the Backtest page.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
+    const rw = path.rework && path.setups.find((x) => x.id === path.rework);
+    if (rw) return { h: `Rework ${rw.name}`, t: "It faded in the forward test and came back to the Simulator. Change its words on level 2, then trade it again: it is measured afresh from your new words.", label: "Change its words", href: `${home()}/levels/2` };
     if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
     if (path.done[0] && !path.done[1]) return { h: "Write your setups", t: "Your reasons stopped growing. Group your trades into setups in your words.", label: "Write your setups", href: `${home()}/levels/2` };
     if (path.can_graduate) return { h: "Ready to graduate", t: "Every setup is measured and the account passed. It becomes a system, with its own Backtest.", label: "Graduate", act: "graduate" };
@@ -318,7 +322,12 @@
     else if (d) inner = `<p class="sd-sub">Claude's draft, in plain words</p>${says(d.says)}${checkLine(d.check)}`
       + `<form class="sim-rule-form" data-rule="${esc(r.setup)}" novalidate><label class="sd-sub" for="simRule-${esc(r.setup)}">Your words on this draft</label><textarea id="simRule-${esc(r.setup)}" rows="2" maxlength="2000" placeholder="What it got wrong, in your words">${esc(ruleNotes[r.setup] || "")}</textarea>`
       + `<div class="review-btns">${d.check && d.check.lookahead ? "" : `<button type="button" class="btn primary" data-rule-keep="${esc(r.setup)}">Keep this rule</button>`}<button type="submit" class="btn">Write it again</button></div></form>`;
-    else if (r.state === "live") inner = `<p class="sd-sub">The rule your system runs, version ${r.version}</p>${says(r.says)}${checkLine(r.check)}<div class="review-btns"><button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button></div>`;
+    else if (r.state === "live") {
+      const f = r.forward || {}, fwd = f.n ? `Forward test: ${plural(f.n, "trade", "trades")}, the last ${Math.min(f.n, 30)} at ${fmtR(f.avg_R)} on average.` : "Forward test: no trade has ended yet.";
+      inner = `<p class="sd-sub">The rule your system runs, version ${r.version}</p>${says(r.says)}${checkLine(r.check)}<p class="k">${esc(fwd)}</p>`
+        + (f.fading ? `<p class="sim-err">It is fading: its last 30 forward trades average ${fmtR(f.avg_R)}. Rework it in the Simulator rather than change it here.</p>` : "")
+        + `<div class="review-btns">${f.fading ? "" : `<button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button>`}<button type="button" class="btn${f.fading ? " primary" : " ghost"}" data-rule-rework="${esc(r.setup)}">Rework it in the Simulator</button></div>`;
+    }
     else inner = `<p class="k">No rule yet. Claude writes it from your words and says each condition back.</p><div class="review-btns"><button type="button" class="btn primary" data-rule-write="${esc(r.setup)}">Let Claude write it</button></div>`;
     return `<article class="rp-card sim-card sim-setup" data-setup="${esc(r.setup)}"><div class="sim-setup-h"><h4>${esc(r.name)}</h4><span class="k">${r.state === "live" ? "Kept" : d ? "A draft" : "No rule yet"}</span></div>`
       + (parts ? `<details class="sim-retired"><summary>Your words</summary><dl class="sim-parts">${parts}</dl></details>` : "") + inner
@@ -473,6 +482,13 @@
     if (t.id === "simDraft") return draftSetups(t);
     if (t.dataset.ruleWrite) return writeRule(t.dataset.ruleWrite, null);
     if (t.dataset.ruleKeep) return keepRule(t.dataset.ruleKeep, t);
+    if (t.dataset.ruleRework) {
+      const r = (rules || []).find((x) => x.setup === t.dataset.ruleRework);
+      if (window.NexusConfirm && !(await NexusConfirm("Rework this setup in the Simulator?", `${r ? r.name : "It"} stops running live, and its code is kept. The simulation goes back to the Simulator: change its words, trade it again, then it graduates, gets a new rule and a new backtest.`, "Rework it", "Keep it running"))) return;
+      const g = await API().reworkRule(sim.id, t.dataset.ruleRework);
+      if (!g.ok) { if (root.toast) toast(g.problem.detail || g.problem.title, true); return; }
+      sim = null; list = null; return go(`/simulator/${g.data.id}`);
+    }
     if (t.dataset.ruleStop) { const w = writing.get(t.dataset.ruleStop); if (w) { w.ctrl.abort(); fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: w.call }), cache: "no-store" }).catch(() => {}); } return; }
     if (t.id === "simWrite") return openSetup(null, {});
     if (t.id === "simSetCancel") { $("simSetDlg").close(); editing = null; return; }

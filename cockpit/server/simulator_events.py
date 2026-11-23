@@ -37,6 +37,7 @@ VERSIONS = {
     "course.created": 1,  # a course made with its whole configuration, ready to play
     "course.archived": 1,
     "course.graduated": 1,  # a course that passed its graduation: a system
+    "course.reopened": 1,  # a system back in the Simulator to rework a fading setup: {setup}
     "round.dealt": 1,  # a day dealt to a course
     "round.moved": 1,  # a round's moment moved forward
     "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target

@@ -143,5 +143,26 @@ test("one simulation from its first trade through every level into its system", 
   await expect(page.locator("#reviewsTab, #backtestTab, .review").first()).toBeVisible();
   g = await api(page, "POST", `/api/v1/courses/${cid}/graduate`, {}, key("g"));
   expect(g.status).toBe(409); // once is enough
+  // the forward test: 30 trades of the setup that ended, losing. It fades, and goes back to the Simulator on his word
+  const t0 = Date.now() + 60000, fwd = Array.from({ length: 30 }, (_, i) => ({
+    id: `live|ALGO|${sid}|f${i}`, coin: "ALGO", tf: "5m", kz: "London", side: 1, orderAt: t0 + i * 3600000, entry: 100, stop: 99, target: 101,
+    setup: "London sweep", system: cid, live: { state: "closed" }, result: { exit: i % 3 ? "stop" : "target", R: i % 3 ? -1 : 1, at: t0 + i * 3600000 + 600000 },
+  }));
+  expect((await api(page, "POST", "/api/backtest/trades/import", { trades: fwd, source: "live" })).status).toBe(200);
+  await page.goto(`/simulator/${cid}/rules?asof=${ASOF}`);
+  await expect(page.locator(".sim-setup .sim-err").first()).toHaveText(/^It is fading: its last 30 forward trades average -0\.3R\./);
+  await page.locator("[data-rule-rework]").click();
+  await page.locator("#reviewConfirmYes").click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}(\\?|$)`));
+  await expect(page.locator("#simGoH")).toHaveText("Rework London sweep");
+  expect((await api(page, "GET", `/api/v1/systems/${cid}`)).status).toBe(404); // no system while it is reworked
+  // new words: measured afresh, so it cannot graduate on the record of its old words
+  await page.locator(".sim-go").click();
+  await page.locator("[data-edit]").click();
+  await page.locator("#simSet-pass").fill("No sweep before 10:00, or a 1H close against it");
+  await page.locator("#simSetForm button[type='submit']").click();
+  await expect(page.locator("#simSetDlg")).toBeHidden();
+  p = await pathOf(page, cid);
+  expect([p.rework, p.can_graduate, p.setups[0].measure.trades]).toEqual([null, false, 0]);
   expect(errors).toEqual([]);
 });
