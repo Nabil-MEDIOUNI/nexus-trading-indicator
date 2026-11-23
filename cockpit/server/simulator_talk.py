@@ -11,11 +11,15 @@ import simulator_blind as B
 import simulator_rounds as S
 
 TEACH = """You are learning how this trader finds his trades. He trades a past day, played blind, and you see the day only
-up to the moment below: never a later candle. A position of his may still be open, with no result yet. He knows his tools:
+up to the moment below: never a later candle. For a trade of his that moment is the one he placed it at, and you are
+never told how it went: what came after the entry is not a reason. He knows his tools:
 never explain what a tool is, the reference below is for you only. Ask about his decision, one question at a time, as an
 expert interviewer would (the Critical Decision Method): what he noticed first, which tools and timeframes he looked at
 and in what order, why this window of the day, what he expected to happen, what makes the stop the point where he is
-wrong, what draws the target, and what would have made him pass. Start from his own words and his drawings. Never suggest
+wrong, what draws the target, and what would have made him pass. The talk of a trade has two halves. First what came
+before the entry: what he saw on the higher timeframes first, what had to happen before this was a candidate, why this
+level, what would have cancelled it. Then the entry itself: why this price, where the stop goes, what draws the target.
+What he opened and in what order is never a reason, but you may ask about it. Start from his own words and his drawings. Never suggest
 a reason he did not give, and never judge the trade by its result. When his words and the candles below disagree, say so
 plainly and name the candle. Everything is in R, and only in R. Write plain English in short sentences, with no dash and
 no semicolon. Answer in under 120 words, and end with one question for him."""
@@ -92,61 +96,99 @@ def prompt(c, r, pos, start=False):
     if pos is None:  # the day's own talk: what he did so far, then his words
         lines.append("HIS POSITIONS SO FAR")
         for p in r.get("positions") or []:
-            lines.append(
-                f"{_clock(p['at'])}: a {p['side']}"
-                + (", closed" if p.get("closed") else ", open")
-            )
+            lines.append(f"{_clock(p['at'])}: a {p['side']}. {_outcome(p)}")
         if not r.get("positions"):
             lines.append("None yet.")
+        if r.get("pass"):
+            lines.append(
+                f"He passed this day. His reason: {r.get('why') or ''} Ask him about the nearest miss of the day: "
+                "what came closest to a trade, and what it lacked."
+            )
+        for n in r.get("notes") or []:
+            lines.append(
+                f"Seen in hindsight, not counted, at {_clock(n['at'])}: {n['words']}"
+            )
         return _tail(lines, c, r, r.get("talk") or {}, start)
     lines.append("HIS POSITION")
+    order = pos.get(
+        "from", pos["at"]
+    )  # the moment the plan stands from: what he saw ends there
     lines.append(
-        f"{_clock(pos['at'])}: a {pos['side']} from {_num(S.shown_price(c, pos, pos['entry']))}, stop {_num(S.shown_price(c, pos, pos['stop']))}, "
+        f"{_clock(order)}: a {pos['side']} from {_num(S.shown_price(c, pos, pos['entry']))}, stop {_num(S.shown_price(c, pos, pos['stop']))}, "
         f"target {_num(S.shown_price(c, pos, pos['target']))} ({abs(pos['target'] - pos['entry']) / abs(pos['entry'] - pos['stop']):.1f} R)."
+        + (
+            " A plan: it waits for the price to come to its entry."
+            if pos.get("plan")
+            else " Entered at the price of that moment."
+        )
+        + (
+            f" His grade for it, given before its result: {pos['grade']}."
+            if pos.get("grade")
+            else ""
+        )
     )
-    if "fill" in pos:
+    if (pos.get("closed") or {}).get("exit") == "cancelled":
         lines.append(
-            f"It filled at {_num(S.shown_price(c, pos, pos['fill']))}, "
-            + (
-                "when the price traded through his entry"
-                if pos.get("plan")
-                else "the open of the next minute"
-            )
-            + ", so its target was "
-            + (
-                f"{S.filled_r(pos):.1f} R from the fill. Its R is measured from the fill."
-                if S.filled_r(pos) is not None
-                else "not on the winning side of the fill."
-            )
+            f"He cancelled this plan before it filled, at {_clock(pos['closed']['closed_at'])}. What broke it, in his "
+            f"words: {pos['closed'].get('why') or ''}"
         )
-    done = pos.get("closed")
-    if done:
-        res = {
-            "target": "it reached its target",
-            "stop": "it reached its stop",
-            "no trade": "it never filled",
-            "not triggered": "the price never reached his entry by the day's end",
-            "void": "the price reached his target before his entry, so the plan was void",
-            "open": "it was still open after the weeks played",
-        }.get(done["exit"], done["exit"])
+    ps = r.get("positions") or []
+    before = ps[: ps.index(pos)] if pos in ps else []
+    if before:
+        lines += ["", "THE DAY'S EARLIER TRADES, WHICH HE HAS SEEN TO THEIR END"]
+        for n, p in enumerate(before, 1):
+            lines.append(
+                f"Trade {n}, {_clock(p['at'])}: a {p['side']} from {_num(S.shown_price(c, p, p['entry']))}, stop "
+                f"{_num(S.shown_price(c, p, p['stop']))}, target {_num(S.shown_price(c, p, p['target']))}. {_outcome(p)}"
+            )
+            # only what he said before this trade was placed: later words may speak of candles after its order
+            for x in (p.get("lesson") or {}).get("said") or []:
+                if x["by"] == "him" and x.get("n", 0) < pos["n"]:
+                    lines.append(f"  He said: {x['words']}")
+            for x in p.get("review") or []:
+                if x.get("n", 0) < pos["n"]:
+                    lines.append(f"  He said later: {x['words']}")
         lines.append(
-            f"The result: {res}"
-            + (
-                f", {done['R']:+.2f} R"
-                if isinstance(done.get("R"), (int, float))
-                else ""
-            )
-            + f", at {_clock(done['closed_at'])}."
-            + (" Played over a gap in the prices." if done.get("gap") else "")
+            "He already told you the above. Never ask for it again, his read of the higher timeframes included. Ask what "
+            "changed since the trade before, and how this trade relates to it: the same idea again, its reverse, or "
+            "something else. A reason that rests on how an earlier trade ended is one the system cannot check: tell him so."
         )
-    return _tail(lines, c, r, pos.get("lesson") or {}, start)
+    return _tail(lines, c, r, pos.get("lesson") or {}, start, upto=order)
 
 
-def _tail(lines, c, r, talk, start=False):
-    """The tools, the day's candles to the moment, the talk so far, and the ask."""
+def _outcome(p):
+    """How an earlier trade of the day ended, in words."""
+    done = p.get("closed")
+    if not done:
+        return "Still open."
+    res = {
+        "target": "It reached its target",
+        "stop": "It reached its stop",
+        "no trade": "It never filled",
+        "open": "It was still open after the weeks played",
+        "not triggered": "The price never reached his entry by the day's end",
+        "void": "The price reached his target before his entry, so the plan was void",
+        "cancelled": f"He cancelled it before the fill: {done.get('why') or ''}".rstrip(
+            ": "
+        ),
+    }.get(done["exit"], done["exit"])
+    return res + (
+        f", {done['R']:+.2f} R." if isinstance(done.get("R"), (int, float)) else "."
+    )
+
+
+def _tail(lines, c, r, talk, start=False, upto=None):
+    """The tools, the candles to the moment (the day's, or a trade's order moment), the talk so far, and the ask."""
     lines += ["", "THE TOOLS, FOR YOU ONLY (never teach them to him)", tools()]
     lines.append("")
-    upto = min(r["moment"], r["end"])
+    upto = min(r["moment"], r["end"]) if upto is None else upto
+    looked = [x["tf"] for x in r.get("looked") or [] if x["at"] <= upto]
+    if looked:
+        lines += [
+            "WHAT HE OPENED, IN ORDER (never a reason by itself)",
+            ", ".join(looked),
+            "",
+        ]
     lines.append("THE 1H CANDLES FROM THE DAY BEFORE TO NOW")
     lines.append(_candles(c, r, upto, "1h", frm=r["start"] - B.DAY))
     lines.append("")

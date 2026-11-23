@@ -27,6 +27,16 @@ def day_from(c):
     return c["config"]["days"].get("day_from", 7)
 
 
+@functools.lru_cache(maxsize=65536)
+def whole_day(date):
+    """True when the Berlin day has 24 hours: false on the two Sundays a year the clock changes."""
+    return (
+        readable_days.midnight(readable_days.next_date(date))
+        - readable_days.midnight(date)
+        == 24 * H
+    )
+
+
 def day_bounds(date, hour):
     """A dealt day's first moment (`hour`:00 Berlin) and last (23:59 Berlin). The hour takes the offset in force then: the
     clocks change at 01:00 UTC, so on the change days the night is 23 or 25 hours long (a fresh review, 2026-11-21)."""
@@ -158,11 +168,20 @@ def _num(v):
 
 
 def position_at(r, at):
-    """The day's position placed at a moment, or None."""
-    for p in r.get("positions") or []:
+    """The day's position placed at a moment, or None. The newest when he cancelled a plan and placed another at the
+    same moment: the earlier one is over."""
+    for p in reversed(r.get("positions") or []):
         if p["at"] == at:
             return p
     return None
+
+
+def position_of(r, d):
+    """The position an event is about: by its id when the event names it, else by the moment it was placed at (an
+    event written before a position had an id of its own)."""
+    if d.get("id") is not None:
+        return next((p for p in r.get("positions") or [] if p["id"] == d["id"]), None)
+    return position_at(r, d.get("at"))
 
 
 DRAWING_TOOLS = ("horzray", "path", "rect", "fib", "long", "short", "measure")
@@ -290,6 +309,43 @@ def position_problems(side, entry, stop, target, tick=None):
     return bad
 
 
+def closed_day(r):
+    """A day he ended or set aside: nothing on it moves any more."""
+    return r.get("status") in ("done", "set aside")
+
+
+def spread(c):
+    """How the days he ended are spread: by year and by weekday, over how many markets, and how many he passed.
+    `only_passes` says every one of them was a pass: there is no trade to learn from yet. Never a market's name or a date: a day still open would be named by them."""
+    years, weekdays, markets, passed = {}, {}, set(), 0
+    names = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
+    for r in (c.get("rounds") or {}).values():
+        if r.get("status") != "done":
+            continue  # still being traded, at its last minute and not ended, or set aside
+        y, m, d = (int(x) for x in r["date"].split("-"))
+        years[str(y)] = years.get(str(y), 0) + 1
+        day = names[calendar.weekday(y, m, d)]
+        weekdays[day] = weekdays.get(day, 0) + 1
+        markets.add(r["coin"])
+        passed += 1 if r.get("pass") else 0
+    done = sum(years.values())
+    return {
+        "years": years,
+        "weekdays": weekdays,
+        "markets": len(markets),
+        "passed": passed,
+        "only_passes": done > 0 and passed == done,
+    }
+
+
 def open_position(c):
     """(round id, position) of the course's position still open, or None: one at a time, over every day."""
     for rid, r in (c.get("rounds") or {}).items():
@@ -385,7 +441,14 @@ def candidates(c, key, seen=()):
         weekends=cfg["days"]["weekends"],
         seen=seen,
     )
-    choices = [(coin, d) for coin in sorted(by_coin) for d in by_coin[coin]]
+    # a day when the clock changes is never dealt: its 23 or 25 hours would give the date away (a Sunday, so this
+    # only bites when weekends are dealt)
+    choices = [
+        (coin, d)
+        for coin in sorted(by_coin)
+        for d in by_coin[coin]
+        if not cfg["days"]["weekends"] or whole_day(d)
+    ]
     seed = int(hashlib.sha256(f"{c['id']}|{key}".encode("utf-8")).hexdigest(), 16)
     return choices, seed
 
@@ -411,6 +474,12 @@ def view(c, rid, r):
         "positions": [
             {
                 "id": p["id"],
+                "grade": p.get(
+                    "grade"
+                ),  # his grade, given when he placed it, before its result
+                "submitted": bool(
+                    p.get("submitted")
+                ),  # finished: the next trade of the day can open
                 "at": p["at"] + s,
                 "side": p["side"],
                 # a plan waits for the price to trade through its entry. Without one the entry is the price it was placed at
@@ -438,6 +507,8 @@ def view(c, rid, r):
                 "filled_at": p["filled_at"] + s if "filled_at" in p else None,
                 "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
+                # what he said about it later, in the talk of a later trade: review, never a reason
+                "review": p.get("review") or [],
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
                 "result": {
                     k: v + s if k == "closed_at" else v
@@ -452,6 +523,12 @@ def view(c, rid, r):
         # his drawings on the day, as he left them, at the shown times
         "drawings": [moved_drawing(d, s) for d in r.get("drawings") or []],
         "talk": r.get("talk"),  # the day's own talk with Claude
+        # trades he noticed afterwards: kept, never counted
+        "notes": [{**n, "at": n["at"] + s} for n in r.get("notes") or []],
+        # the timeframes he opened, in order
+        "looked": [{**x, "at": x["at"] + s} for x in r.get("looked") or []],
+        "pass": r.get("pass"),  # an ended day with no plan made, and why
+        "why": r.get("why"),
     }
     if not blind["coin_hidden"]:
         out["coin"] = r["coin"]

@@ -145,6 +145,9 @@ market. A retry of every write. Two tabs.
 
 ## Phase 3: the whole day
 
+Done on 2026-11-23, in the store and the server, with Submit the trade on the day's page. The rest of the page is
+phase 4: cancel with its reason, the grade, End the day, No trade today, I know this day, the note seen in hindsight.
+
 **Goal.** A day holds everything he does in one.
 
 **Deciding test.** `tests/test_simulator_day.py`: a day with a filled trade, a plan never reached, a plan cancelled with
@@ -163,7 +166,10 @@ its reason and a hindsight note, a day passed, a day set aside with "I know this
    added to it as review, never as a reason. A reason resting on an earlier result goes to what the system cannot check.
 8. A trade is finished, with its outcome and submitted, before "Another trade this day" is offered.
 
-**The known history grows here:** a day with missing minutes, and a week in which the clocks change.
+**The known history does not grow here.** The plan first asked for a day with missing minutes and a week in which the
+clocks change. Neither can be dealt: a day with a gap is never readable (`tests/test_readable_days.py`), and the clock
+changes on a Sunday, which is never dealt. So both are tested where they bite: the 23 and 25 hour days and the deal that
+leaves the Sunday out in `tests/test_simulator_day.py`, the weeks the clocks differ in `tests/test_simulator_times.py`.
 
 **Edge cases.** A second trade asked for while the first is open. A talk with no answer, then the next trade. A later talk
 that speaks of an earlier trade. A day when the clock changes. He plans, cancels, plans again. He changes a plan before the fill. He passes every day. Every past day

@@ -86,6 +86,8 @@ PARTS = {
 }
 
 
+GRADES = ("A", "B", "C")  # his grade of a trade, before its result
+WORDS_MAX = 2000  # a reason of his: what broke a plan, why he passed, a note
 DAY_FROM = 0  # a day is the whole Berlin day, 00:00 to 23:59 (docs/simulator-design.md, decision 39)
 
 
@@ -324,8 +326,13 @@ def _fold_one(cid, c, e):
     elif t == "round.moved":
         r = c["rounds"].get(d.get("round"))
         to = d.get("to")
-        if not r or not _is_int(to) or not r["moment"] < to <= r["end"]:
-            return c  # a move back, past the day or of no round is passed over: a moment only goes forward
+        if (
+            not r
+            or S.closed_day(r)
+            or not _is_int(to)
+            or not r["moment"] < to <= r["end"]
+        ):
+            return c  # a move back, past the day, on a day he ended or of no round is passed over
         r["moment"] = to
         r.setdefault("moved", []).append(
             [e["n"], to]
@@ -335,6 +342,7 @@ def _fold_one(cid, c, e):
         if (
             c["status"] != "locked"
             or not r
+            or S.closed_day(r)
             or d.get("at") != r["moment"]
             or r["moment"] >= r["end"]
             or S.open_position(c)
@@ -360,11 +368,99 @@ def _fold_one(cid, c, e):
                 "n": e["n"],
                 "id": f"p{e['n']}",
                 "plan": d.get("plan") is True,
+                "grade": d.get("grade") if d.get("grade") in GRADES else None,
             }
         )
+    elif t == "round.cancelled":
+        r = c["rounds"].get(d.get("round"))
+        pos = S.position_of(r or {}, d)
+        why = d.get("why")
+        if (
+            c["status"] != "locked"
+            or not pos
+            or not pos.get("plan")
+            or "fill" in pos
+            or pos.get("closed")
+            or S.closed_day(r)
+            or d.get("from") != r["moment"]
+            or not isinstance(why, str)
+            or not why.strip()
+        ):
+            return c  # a withdrawal the API would refuse: passed over
+        pos["closed"] = {
+            "exit": "cancelled",  # his own doing, with what broke it. The market's is "void"
+            "R": None,
+            "closed_at": r["moment"],
+            "mins": None,
+            "gap": False,
+            "why": why.strip(),
+            "ran_to": r["moment"],
+        }
+    elif t == "round.submitted":
+        r = c["rounds"].get(d.get("round"))
+        pos = S.position_of(r or {}, d)
+        if (
+            c["status"] != "locked"
+            or not pos
+            or not pos.get("closed")
+            or pos.get("submitted")
+        ):
+            return c  # a trade with no outcome yet, or submitted before: passed over
+        pos["submitted"] = e["berlin"]
+    elif t == "round.noted":
+        r = c["rounds"].get(d.get("round"))
+        words = d.get("words")
+        if (
+            c["status"] != "locked"
+            or not r
+            or S.closed_day(r)
+            or d.get("at") != r["moment"]
+            or not isinstance(words, str)
+            or not words.strip()
+        ):
+            return c
+        r.setdefault("notes", []).append(
+            {
+                "kind": "hindsight",
+                "words": words.strip(),
+                "at": r["moment"],
+                "said": e["berlin"],
+            }
+        )
+    elif t == "round.looked":
+        r = c["rounds"].get(d.get("round"))
+        if (
+            c["status"] != "locked"
+            or not r
+            or S.closed_day(r)
+            or d.get("tf") not in TIMEFRAMES
+            or d.get("at") != r["moment"]
+        ):
+            return c
+        r.setdefault("looked", []).append({"tf": d["tf"], "at": r["moment"]})
+    elif t == "round.ended":
+        r = c["rounds"].get(d.get("round"))
+        ps = (r or {}).get("positions") or []
+        why = d.get("why")
+        if (
+            c["status"] != "locked"
+            or not r
+            or S.closed_day(r)
+            or any(not p.get("closed") or not p.get("submitted") for p in ps)
+            or (not ps and (not isinstance(why, str) or not why.strip()))
+        ):
+            return c
+        r["status"], r["pass"] = "done", not ps
+        r["why"] = why.strip() if isinstance(why, str) and why.strip() else None
+        r["ended"] = e["berlin"]
+    elif t == "round.known":
+        r = c["rounds"].get(d.get("round"))
+        if c["status"] != "locked" or not r or S.closed_day(r) or r.get("positions"):
+            return c
+        r["status"] = "set aside"
     elif t == "round.replanned":
         r = c["rounds"].get(d.get("round"))
-        pos = S.position_at(r or {}, d.get("at"))
+        pos = S.position_of(r or {}, d)
         if (
             c["status"] != "locked"
             or not pos
@@ -390,7 +486,7 @@ def _fold_one(cid, c, e):
         pos["from"] = d["from"]
     elif t == "round.filled":
         r = c["rounds"].get(d.get("round"))
-        pos = S.position_at(r or {}, d.get("at"))
+        pos = S.position_of(r or {}, d)
         fill, filled_at = d.get("fill"), d.get("filled_at")
         if (
             not pos
@@ -405,7 +501,7 @@ def _fold_one(cid, c, e):
         pos["fill"], pos["filled_at"] = fill, filled_at
     elif t == "round.drawn":
         r = c["rounds"].get(d.get("round"))
-        if c["status"] != "locked" or not r:
+        if c["status"] != "locked" or not r or S.closed_day(r):
             return c  # drawings the API would refuse
         # only a round's last drawings that pass count: they are checked once the fold is done, from the last back (a
         # course of 20,000 events read too slowly when every list was checked)
@@ -418,7 +514,7 @@ def _fold_one(cid, c, e):
         if d.get("at") is None:  # the day's own talk
             holder, field = r, "talk"
         else:
-            holder, field = S.position_at(r, d.get("at")), "lesson"
+            holder, field = S.position_of(r, d), "lesson"
             if not holder:
                 return c  # a talk of no position: the API refuses it too
         words = d.get("words")
@@ -429,11 +525,26 @@ def _fold_one(cid, c, e):
         ):
             return c
         holder.setdefault(field, {"said": []})["said"].append(
-            {"by": d["by"], "words": words.strip(), "at": e["berlin"]}
+            {"by": d["by"], "words": words.strip(), "at": e["berlin"], "n": e["n"]}
         )
+        if d.get("about") is not None and d["by"] == "him" and field == "lesson":
+            # said in a later trade's talk about an earlier one: review of the earlier trade, after its entry
+            ps = r.get("positions") or []
+            earlier = next(
+                (p for p in ps[: ps.index(holder)] if p["id"] == d["about"]), None
+            )
+            if earlier:
+                earlier.setdefault("review", []).append(
+                    {
+                        "words": words.strip(),
+                        "from": holder["id"],
+                        "at": e["berlin"],
+                        "n": e["n"],
+                    }
+                )
     elif t == "round.closed":
         r = c["rounds"].get(d.get("round"))
-        pos = S.position_at(r or {}, d.get("at"))
+        pos = S.position_of(r or {}, d)
         closed_at, R = d.get("closed_at"), d.get("R")
         if (
             not pos
@@ -541,7 +652,9 @@ def _light(c):
             "graduated_at",
         )
     }
-    out["rounds"] = len(c.get("rounds") or {})  # counted, never listed
+    days = (c.get("rounds") or {}).values()
+    out["set_aside"] = sum(1 for r in days if r.get("status") == "set aside")
+    out["rounds"] = len(days) - out["set_aside"]  # counted, never listed
     return out
 
 
@@ -642,7 +755,10 @@ def _public(c):
     """A course as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
     out = {k: v for k, v in c.items() if k not in ("rounds", "seen", "reviews")}
-    out["rounds"] = len(c.get("rounds") or {})
+    days = (c.get("rounds") or {}).values()
+    out["set_aside"] = sum(1 for r in days if r.get("status") == "set aside")
+    out["rounds"] = len(days) - out["set_aside"]
+    out["spread"] = S.spread(c)
     return out
 
 
@@ -735,7 +851,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
     if not c:
         read_body()
         raise _not_found()
-    if len(rest) in (2, 3) and rest[0] not in c["rounds"]:
+    if len(rest) in (2, 3, 4) and rest[0] not in c["rounds"]:
         read_body()
         raise Problem(
             404,
@@ -754,6 +870,16 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
+        if rest[1] in ("notes", "looks", "end", "known") and method == "POST":
+            return _day_write(c, rest[0], rest[1], None, headers, read_body)
+    if (
+        len(rest) == 4
+        and rest[0] in c["rounds"]
+        and rest[1] == "positions"
+        and rest[3] in ("cancel", "submit")
+        and method == "POST"
+    ):
+        return _day_write(c, rest[0], rest[3], rest[2], headers, read_body)
     if len(rest) == 3 and rest[1] == "positions" and method == "PUT":
         return _replan(c, rest[0], rest[2], headers, read_body)
     if len(rest) == 3:
@@ -866,6 +992,8 @@ def _move(c, rid, headers, read_body):
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         if c["status"] != "locked":
             raise _not_playing("moves its days on")
+        if S.closed_day(r):
+            raise _day_closed(r)
         if not _is_int(to) or to % 60000 or not r["moment"] < to <= r["end"]:
             raise Problem(
                 422,
@@ -986,11 +1114,12 @@ def _settle(cid, rid):
         ):
             _write(
                 cid,
-                f"{SERVER_KEY}fill|{rid}|{pos['at']}",
+                f"{SERVER_KEY}fill|{rid}|{pos['id']}",
                 "round.filled",
                 {
                     "round": rid,
                     "at": pos["at"],
+                    "id": pos["id"],
                     "fill": info["fill"],
                     "filled_at": info["filled_at"],
                 },
@@ -1002,11 +1131,12 @@ def _settle(cid, rid):
         if first is not None and (first[0] + B.M <= r["moment"] or over):
             _write(
                 cid,
-                f"{SERVER_KEY}fill|{rid}|{pos['at']}",
+                f"{SERVER_KEY}fill|{rid}|{pos['id']}",
                 "round.filled",
                 {
                     "round": rid,
                     "at": pos["at"],
+                    "id": pos["id"],
                     "fill": first[1],
                     "filled_at": first[0],
                 },
@@ -1050,6 +1180,7 @@ def _settle(cid, rid):
     data = {
         "round": rid,
         "at": pos["at"],
+        "id": pos["id"],
         "exit": res["exit"],
         "R": res.get("R"),
         "closed_at": closed_at,
@@ -1060,8 +1191,19 @@ def _settle(cid, rid):
     }
     if res["exit"] == "not triggered":
         data["touched"] = info.get("touched") is True
-    _write(cid, f"{SERVER_KEY}close|{rid}|{pos['at']}", "round.closed", data)
+    _write(cid, f"{SERVER_KEY}close|{rid}|{pos['id']}", "round.closed", data)
     return course(cid)
+
+
+def _day_closed(r):
+    return Problem(
+        409,
+        "day-over",
+        "The day is over",
+        "You set this day aside. Another day is dealt."
+        if r.get("status") == "set aside"
+        else "You ended this day. It is kept as it is.",
+    )
 
 
 def _day_open(c, rid, at):
@@ -1069,6 +1211,8 @@ def _day_open(c, rid, at):
     if c["status"] != "locked":
         raise _not_playing("takes positions")
     r = c["rounds"][rid]
+    if S.closed_day(r):
+        raise _day_closed(r)
     if r["moment"] >= r["end"]:
         raise Problem(
             409,
@@ -1102,6 +1246,10 @@ def _drawn(c, rid, headers, read_body):
         if c["status"] != "locked":
             raise _not_playing("keeps drawings")
         r = c["rounds"][rid]
+        if S.closed_day(r) and not LOG.same_request(cid, key, "round.drawn", data):
+            raise _day_closed(
+                r
+            )  # what he draws after the day is done is never read as a reason
         first = r["start"]
         late = [
             {
@@ -1124,16 +1272,16 @@ def _drawn(c, rid, headers, read_body):
     return 200, {}, _one(c, rid)
 
 
-def _talk_of(cid, rid, at):
+def _talk_of(cid, rid, at, pid=None):
     """Inside the course's hold: the course, the round and the position the talk is about (None for the day's own talk),
     or a Problem."""
     c = course(cid)
     if c["status"] != "locked":
         raise _not_playing("takes a talk")
     r = c["rounds"][rid]
-    if at is None:
+    if at is None and pid is None:
         return c, r, None
-    pos = S.position_at(r, at)
+    pos = S.position_of(r, {"id": pid, "at": at})
     if not pos:
         raise Problem(
             409,
@@ -1159,8 +1307,24 @@ def _talk(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     at, words = body.get("at"), body.get("words")
+    pid, about = (
+        body.get("id"),
+        body.get("about"),
+    )  # the trade by its id, and an earlier trade his words are about
     if _is_int(at):
         at -= S.shift(c, rid)  # the position's true moment
+    if pid is not None:
+        named = next(
+            (p for p in c["rounds"][rid].get("positions") or [] if p["id"] == pid), None
+        )
+        if not named:
+            raise Problem(
+                404,
+                "position-not-found",
+                "No such position",
+                "This day has no position with this id.",
+            )
+        at = named["at"]
     if body.get("start") is True and words is not None:
         raise Problem(
             422,
@@ -1186,11 +1350,42 @@ def _talk(c, rid, headers, read_body):
     cid = c["id"]
     # a start is one per talk, whatever key asks for it: keyed by the talk itself
     reply_key = (
-        f"{SERVER_KEY}lesson-start|{rid}|{at}" if start else f"{SERVER_KEY}lesson|{key}"
+        f"{SERVER_KEY}lesson-start|{rid}|{pid if pid is not None else at}"
+        if start
+        else f"{SERVER_KEY}lesson|{key}"
     )
     data = {"round": rid, "at": at, "by": "him", "words": (words or "").strip()}
+    said_by_claude = {"round": rid, "at": at, "by": "claude"}
+    if pid is not None:
+        data["id"] = said_by_claude["id"] = pid
+    if about is not None:
+        data["about"] = about
     with LOG.hold(cid):
-        c, r, pos = _talk_of(cid, rid, at)
+        c, r, pos = _talk_of(cid, rid, at, pid)
+        if pos is not None and pid is None:
+            # asked by its moment: the events name the position found all the same, so a reply on its way never
+            # lands on a position placed at that moment in the meantime
+            pid = pos["id"]
+            data["id"] = said_by_claude["id"] = pid
+        if start and pos is not None:
+            reply_key = f"{SERVER_KEY}lesson-start|{rid}|{pos['id']}"
+        if S.closed_day(r) and r.get("status") == "set aside":
+            raise _day_closed(
+                r
+            )  # a day set aside is not one of his days: nothing is said on it
+        if about is not None:
+            # words about an earlier trade of the day: kept with that trade too, as review, never as a reason
+            ps = r.get("positions") or []
+            mine = ps.index(pos) if pos in ps else -1
+            if start or mine < 0 or not any(p["id"] == about for p in ps[:mine]):
+                d = "an earlier trade of this day"
+                raise Problem(
+                    422,
+                    "invalid",
+                    "A value is not allowed",
+                    d,
+                    [{"pointer": "/about", "detail": d}],
+                )
         if start:  # once per talk, and only while nothing is said yet
             holder = r.get("talk") if pos is None else pos.get("lesson")
             if LOG.event_of(cid, reply_key) or (holder or {}).get("said"):
@@ -1218,7 +1413,10 @@ def _talk(c, rid, headers, read_body):
         c = course(cid)
         r = c["rounds"][rid]
         ask = T.prompt(
-            c, r, S.position_at(r, at) if at is not None else None, start=start
+            c,
+            r,
+            S.position_of(r, {"id": pid, "at": at}) if at is not None else None,
+            start=start,
         )
         if start:  # under the same hold as the check above
             _STARTING.add(reply_key)
@@ -1239,7 +1437,7 @@ def _talk(c, rid, headers, read_body):
                 cid,
                 reply_key,
                 "lesson.said",
-                {"round": rid, "at": at, "by": "claude", "words": reply[:8000]},
+                {**said_by_claude, "words": reply[:8000]},
             )
         c = course(cid)
     return 201, {}, _one(c, rid)
@@ -1262,6 +1460,9 @@ def _position(c, rid, headers, read_body):
     )  # without an entry: the side and the two values alone
     if wanted is not None and (not S._num(wanted) or wanted <= 0):
         bad.append({"pointer": "/entry", "detail": "the entry, a price above zero"})
+    grade = body.get("grade")
+    if grade is not None and grade not in GRADES:
+        bad.append({"pointer": "/grade", "detail": "A, B or C"})
     given = [stop, target] if wanted is None else [stop, target, wanted]
     if not _is_int(at):
         bad.append({"pointer": "/at", "detail": "the moment it is placed at"})
@@ -1295,6 +1496,13 @@ def _position(c, rid, headers, read_body):
                 "A position is open",
                 "One position at a time: a new one after the open one has closed.",
             )
+        if any(not p.get("submitted") for p in r.get("positions") or []):
+            raise Problem(
+                409,
+                "trade-not-submitted",
+                "The trade before is not submitted",
+                "A trade is finished before the next one opens. Submit the trade before this one.",
+            )
         base, entry, tick, k = _prices_now(c, r, at)
         data = {
             "round": rid,
@@ -1311,6 +1519,8 @@ def _position(c, rid, headers, read_body):
         }
         if wanted is not None:
             data["plan"] = True
+        if grade is not None:
+            data["grade"] = grade
         bad = S.position_problems(
             side, data["entry"], data["stop"], data["target"], tick
         )
@@ -1321,6 +1531,183 @@ def _position(c, rid, headers, read_body):
         _write(cid, key, "round.placed", data)
         c = course(cid)
     return 201, {}, _one(c, rid)
+
+
+def _words(body, name, least=1):
+    """His words under a name of the body, trimmed, or a 422. least=0: they may be left out (None)."""
+    v = body.get(name)
+    if v is None and not least:
+        return None
+    if not isinstance(v, str) or not least <= len(v.strip()) <= WORDS_MAX:
+        d = f"your words, {max(least, 1)} to {WORDS_MAX} characters"
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            d,
+            [{"pointer": f"/{name}", "detail": d}],
+        )
+    return v.strip() or None
+
+
+def _moment_of(c, rid, body):
+    at = body.get("at")
+    if not _is_int(at):
+        d = "the day's moment"
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            d,
+            [{"pointer": "/at", "detail": d}],
+        )
+    return at - S.shift(c, rid)
+
+
+def _at_moment(r, at):
+    if at != r["moment"]:
+        raise Problem(
+            409,
+            "moment-moved",
+            "The day has moved on",
+            "The day moved on in another tab. Reload the day.",
+        )
+
+
+def _day_write(c, rid, what, pid, headers, read_body):
+    """The day's own writes, each once a key: a plan cancelled with what broke it, a trade submitted, a trade seen in
+    hindsight noted, a timeframe he opened, the day ended (a pass when no plan was made, with its reason), a day he knows
+    set aside. Each is checked inside the simulation's hold, after what the day has reached is written."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    cid = c["id"]
+    # the body's own faults first, before anything is read
+    if what == "cancel":
+        type_, data = (
+            "round.cancelled",
+            {"why": _words(body, "why"), "from": _moment_of(c, rid, body)},
+        )
+    elif what == "submit":
+        type_, data = "round.submitted", {}
+    elif what == "notes":
+        type_, data = (
+            "round.noted",
+            {"words": _words(body, "words"), "at": _moment_of(c, rid, body)},
+        )
+    elif what == "looks":
+        if body.get("tf") not in TIMEFRAMES:
+            d = f"one of {', '.join(TIMEFRAMES)}"
+            raise Problem(
+                422,
+                "invalid",
+                "A value is not allowed",
+                d,
+                [{"pointer": "/tf", "detail": d}],
+            )
+        type_, data = "round.looked", {"tf": body["tf"], "at": _moment_of(c, rid, body)}
+    elif what == "end":
+        type_, data = "round.ended", {"why": _words(body, "why", 0)}
+    else:
+        type_, data = "round.known", {}
+    data = {"round": rid, **data}
+    with LOG.hold(cid):
+        c = course(cid)
+        if pid is not None:
+            pos = next(
+                (p for p in c["rounds"][rid].get("positions") or [] if p["id"] == pid),
+                None,
+            )
+            if not pos:
+                raise Problem(
+                    404,
+                    "position-not-found",
+                    "No such position",
+                    "This day has no position with this id.",
+                )
+            data["at"], data["id"] = pos["at"], pid
+        same = LOG.same_request(cid, key, type_, data)
+        if same:
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        if same is False:
+            raise _key_reused()
+        if c["status"] != "locked":
+            raise _not_playing("changes its days")
+        r = c["rounds"][rid]
+        if not S.closed_day(r):
+            c = _settle(cid, rid)  # what the day has reached is written first
+            r = c["rounds"][rid]
+        pos = S.position_of(r, data) if pid is not None else None
+        ps = r.get("positions") or []
+        if what == "submit":
+            if not pos.get("closed"):
+                raise Problem(
+                    409,
+                    "trade-open",
+                    "The trade has no outcome yet",
+                    "A trade is submitted once it has closed, was cancelled, or the day ended without its entry.",
+                )
+            if pos.get("submitted"):
+                raise Problem(
+                    409,
+                    "trade-submitted",
+                    "The trade is submitted",
+                    "It is submitted already.",
+                )
+        else:
+            if S.closed_day(r):
+                raise _day_closed(r)
+            if what == "cancel":
+                if not pos.get("plan") or "fill" in pos:
+                    raise Problem(
+                        409,
+                        "plan-filled",
+                        "The trade is in",
+                        "A trade that filled runs to its stop or its target. Only a plan that still waits is cancelled.",
+                    )
+                if pos.get("closed"):
+                    raise Problem(
+                        409,
+                        "plan-over",
+                        "The plan is over",
+                        "This plan has ended already.",
+                    )
+                _at_moment(r, data["from"])
+            elif what in ("notes", "looks"):
+                _at_moment(r, data["at"])
+            elif what == "end":
+                if any(not p.get("closed") for p in ps):
+                    raise Problem(
+                        409,
+                        "position-open",
+                        "A position is open",
+                        "A plan that waits is cancelled first, and a trade that runs is played to its close.",
+                    )
+                if any(not p.get("submitted") for p in ps):
+                    raise Problem(
+                        409,
+                        "trade-not-submitted",
+                        "A trade is not submitted",
+                        "Submit each trade of the day, then end the day.",
+                    )
+                if not ps and not data["why"]:
+                    d = "why you made no plan this day"
+                    raise Problem(
+                        422,
+                        "invalid",
+                        "A value is not allowed",
+                        d,
+                        [{"pointer": "/why", "detail": d}],
+                    )
+            elif ps:  # known
+                raise Problem(
+                    409,
+                    "day-started",
+                    "The day has a trade",
+                    "A day is set aside before anything is placed on it.",
+                )
+        _write(cid, key, type_, data)
+        c = course(cid)
+    return (201 if what in ("notes", "looks") else 200), {}, _one(c, rid)
 
 
 def _prices_now(c, r, at):

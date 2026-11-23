@@ -26,6 +26,13 @@ M, H, DAY = 60000, 3600000, 86400000
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def date_of(row):
+    """The Berlin date of a planted day of the key."""
+    return datetime.datetime.fromtimestamp(
+        row["start"] / 1000, datetime.timezone.utc
+    ).strftime("%Y-%m-%d")
+
+
 class KnownDays(TR.RoundsBase):
     """A simulation dealt one planted day of the made up history, its minutes read from that history. No test of its own."""
 
@@ -554,7 +561,9 @@ class EdgeCases(KnownDays):
         base = d["asiaLow"] + 0.3
         self.to(600, "m1")
         self.plan("p1", "long", base + 0.1, base - 0.2, base + 0.5, 600)
-        self.to(1200, "m2")  # void: the target came first
+        got = self.to(1200, "m2")  # void: the target came first
+        url = f"/api/v1/courses/{c['id']}/rounds/{r['id']}/positions/{got['positions'][0]['id']}/submit"
+        self.assertEqual(self.req("POST", url, {}, key="s1")[0], 200)
         st, _, got = self.plan("p2", "long", base - 0.1, base - 0.6, base + 0.4, 1200)
         self.assertEqual(st, 201, got)
         self.assertEqual([p["plan"] for p in got["positions"]], [True, True])
