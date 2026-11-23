@@ -71,6 +71,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | No trade today | A day with nothing worth planning, and his reason. Counted as a day he passed |
 | Never reached the entry | A plan the price did not come to before the day's end |
 | Cancelled before the fill | A plan he withdrew, and what broke it |
+| Void | A plan whose target the price reached before its entry. It never filled and is never a trade |
 | Seen in hindsight, not counted | A trade he noticed after he had seen what came next. The one name for it |
 | I know this day | He recognises the day. It is set aside and another is dealt |
 | The system's call | What the system decided for this day, sealed before he saw the chart |
@@ -692,7 +693,8 @@ Each has a test that fails without the behaviour.
 | 50 | The first inventory is made from his standing statements, and again from his real lines | Reading his reviewed trades | There were none: the store was empty |
 | 51 | The facts are a tested list in the repo, the inventory of his lines stays out of it | The inventory as a table in the design | The repo holds platform facts, never how he trades |
 | 52 | A simulation whose log holds events this code no longer knows is "from before": read only, its file untouched, never archived. A system of that build too | Letting it play on, or deleting it | Its days were dealt and judged by other rules than today's, and no data of his is deleted |
-| 53 | Weekdays only and no entry beyond the price, both as settings, until he says otherwise | Stopping to ask | He said to pick the best and not stop for questions (2026-11-23) |
+| 53 | Weekdays only (a setting) and no entry beyond the price (refused, with no setting yet), until he says otherwise | Stopping to ask | He said to pick the best and not stop for questions (2026-11-23) |
+| 54 | A plan's entry that is a hair from the market's price step is put on it on the server, and an entry he set between two steps stays where he set it. A plan is void from the minute the price trades through its target while it waits. A touch counts for the plan as it stood at the day's end, not for an earlier one. A day moves by whole minutes. A plan is played as a limit that ends with the day's last minute and is void when the price reached its target first. The day's start hour is a setting of the simulation | Keeping the entry as the page sent it | The page shows prices on a scale where the day's first price reads 100, so an entry comes back off by a hair, and a price the market only touched would fill. Found by the phase 2 test of a touch |
 
 ## Build order
 

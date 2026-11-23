@@ -21,11 +21,17 @@ H = 3600000
 M = 60000
 
 
-def day_bounds(date):
-    """A dealt day's first moment (07:00 Berlin) and last (23:59 Berlin). 07:00 takes the offset in force at that hour: the
+def day_from(c):
+    """The Berlin hour a simulation's days start at: 0 since the day is the whole Berlin day (docs/simulator-design.md,
+    decision 39), 7 for a simulation made before that, whose settings hold no hour."""
+    return c["config"]["days"].get("day_from", 7)
+
+
+def day_bounds(date, hour):
+    """A dealt day's first moment (`hour`:00 Berlin) and last (23:59 Berlin). The hour takes the offset in force then: the
     clocks change at 01:00 UTC, so on the change days the night is 23 or 25 hours long (a fresh review, 2026-11-21)."""
     y, m, d = (int(x) for x in date.split("-"))
-    seven = calendar.timegm((y, m, d, 7, 0, 0)) * 1000
+    seven = calendar.timegm((y, m, d, hour, 0, 0)) * 1000
     start = seven - readable_days.reviews_clock.berlin_offset_hours(seven) * H
     return start, readable_days.midnight(readable_days.next_date(date)) - M
 
@@ -397,13 +403,29 @@ def view(c, rid, r):
         "dealt_at": r[
             "at"
         ],  # when he dealt it, on his own clock: not a time of the day
+        "start": r["start"]
+        + s,  # the day's first moment: 00:00 Berlin, or 07:00 on a simulation made before
         "moment": r["moment"] + s,
         "end": r["end"] + s,
         # his positions, on the chart's scale: the day's open price never leaves the server
         "positions": [
             {
+                "id": p["id"],
                 "at": p["at"] + s,
                 "side": p["side"],
+                # a plan waits for the price to trade through its entry. Without one the entry is the price it was placed at
+                "plan": bool(p.get("plan")),
+                "from": p.get("from", p["at"])
+                + s,  # the moment the plan stands from: its placement, or its last change
+                "earlier": [
+                    {
+                        "entry": shown_price(c, p, x["entry"]),
+                        "stop": shown_price(c, p, x["stop"]),
+                        "target": shown_price(c, p, x["target"]),
+                        "from": x["from"] + s,
+                    }
+                    for x in p.get("earlier") or []
+                ],
                 "entry": shown_price(c, p, p["entry"]),
                 "stop": shown_price(c, p, p["stop"]),
                 "target": shown_price(c, p, p["target"]),
@@ -413,6 +435,7 @@ def view(c, rid, r):
                 # what it filled at (the open of the minute after it was placed, as the strict player fills) and the
                 # target's R from that fill, once that minute has closed. The result's R is measured from the fill
                 "fill": shown_price(c, p, p["fill"]) if "fill" in p else None,
+                "filled_at": p["filled_at"] + s if "filled_at" in p else None,
                 "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
                 # its result once the day has passed its exit, never before. How far it was played stays on the server

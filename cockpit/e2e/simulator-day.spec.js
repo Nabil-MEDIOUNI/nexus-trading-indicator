@@ -31,29 +31,29 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, rid, round } = await newCourse(page);
   await openDay(page, cid, rid);
-  await expect(page.locator("#rpTime")).toHaveText(/^\w{3} 07:00$/);
+  await expect(page.locator("#rpTime")).toHaveText(/^\w{3} 00:00$/);
   expect(await shown(page)).toBe(round.moment);
   // Forward at the edge: the day moves a candle on the server
   await page.locator("#rpStep").click();
   await expect.poll(() => day(page, cid, rid).then((d) => d.moment)).toBe(round.moment + Q);
-  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:15$/);
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:30$/);
   // Back twice: earlier candles, the day stays where it was
   await page.locator("#rpBack").click();
   await page.locator("#rpBack").click();
-  await expect(page.locator("#rpTime")).toHaveText(/07:00$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:00$/);
   await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
   expect((await day(page, cid, rid)).moment).toBe(round.moment + 2 * Q);
   // Forward inside what was seen: free
   await page.locator("#rpStep").click();
-  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:15$/);
   expect((await day(page, cid, rid)).moment).toBe(round.moment + 2 * Q);
   // back to the latest candle: shown only while he looks back
   await expect(page.locator("#rpExit")).toBeVisible();
   await page.locator("#rpExit").click();
   await expect(page.locator("#rpExit")).toBeHidden();
-  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:30$/);
   await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
   // the sessions: London moves the day there
   await page.locator("#rpMoments").click();
@@ -122,21 +122,21 @@ test("looking back, a drawn long waits for Now, the day's talk opens with Claude
   const { cid, rid } = await newCourse(page);
   await openDay(page, cid, rid);
   await page.locator("#rpStep").click();
-  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:15$/);
   await page.locator("#rpBack").click();
   await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
   await drawLong(page);
-  await expect(page.locator(".sd-pos.is-draft")).toContainText("You are looking back at 07:00.");
+  await expect(page.locator(".sd-pos.is-draft")).toContainText("You are looking back at 00:00.");
   await expect(page.locator("#sdPlace")).toHaveCount(0);
   await page.locator("#sdNow").click();
-  await expect(page.locator("#rpTime")).toHaveText(/07:15$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:15$/);
   await expect(page.locator(".sd-pos.is-draft")).not.toContainText("looking back");
   // the day's talk: Claude starts it, his unsent words stay through a step
   await page.locator('#sdDay [data-talk-start="day"]').click();
   await expect(page.locator("#sdDay .review-msg .who")).toHaveText(["Claude"]);
   await page.locator("#sdTalk-day").fill("half typed");
   await page.locator("#rpStep").click();
-  await expect(page.locator("#rpTime")).toHaveText(/07:30$/);
+  await expect(page.locator("#rpTime")).toHaveText(/00:30$/);
   await expect(page.locator("#sdTalk-day")).toHaveValue("half typed");
   expect((await day(page, cid, rid)).positions).toEqual([]);
 });
@@ -202,12 +202,12 @@ test("two tabs of one day: the one left behind is told the day moved on and relo
   await other.setViewportSize({ width: 1440, height: 900 });
   await openDay(other, cid, rid);
   expect((await api(other, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.moment + 30 * 60000 }, { "Idempotency-Key": "tab-b" })).status).toBe(200);
-  await drawLong(page); // the first tab still stands at 07:00
+  await drawLong(page); // the first tab still stands at 00:00
   await page.locator("#sdPlace").click();
   await expect(page.locator("#sdPlaceErr")).toContainText("Another tab moved this day on.");
   expect((await day(page, cid, rid)).positions).toEqual([]);
   await page.locator("#sdReload").click();
-  await expect(page.locator("#sdWhen")).toHaveText(/07:30/);
+  await expect(page.locator("#sdWhen")).toHaveText(/00:30/);
   await other.close();
 });
 

@@ -40,7 +40,7 @@ public history holds the last 5,000 hours) and counts how often a stop or a targ
 
 ### A day
 
-A day runs from 07:00 to 23:59 Berlin, on a random unseen day of one market, the coin, the date and the price level hidden
+A day runs from 00:00 to 23:59 Berlin (from 07:00 on a simulation made before 23 November 2026), on a random unseen day of one market, the coin, the date and the price level hidden
 (prices as percent from the day's open). The server knows all three and never sends them. All the history before the day
 is visible on every timeframe. The day moves only forward. His replay can go back freely up to the day's moment.
 

@@ -70,6 +70,7 @@ PARTS = {
         "sealed_months": ("int", 6, 24),
         "watched_live_from": ("date",),
         "weekends": ("bool",),
+        "day_from": ("int", 0, 23),  # the Berlin hour a day starts at
     },
     "windows": {"checkpoints": ("set", WINDOWS, 1), "context": ("set", ["asia"], 0)},
     "chart": {
@@ -85,6 +86,9 @@ PARTS = {
 }
 
 
+DAY_FROM = 0  # a day is the whole Berlin day, 00:00 to 23:59 (docs/simulator-design.md, decision 39)
+
+
 def first_course(name, style="day"):
     """A new course: the settings of the design."""
     return {
@@ -95,6 +99,7 @@ def first_course(name, style="day"):
                 "sealed_months": 12,
                 "watched_live_from": None,
                 "weekends": False,
+                "day_from": DAY_FROM,
             },
             "windows": {"checkpoints": list(WINDOWS), "context": ["asia"]},
             "chart": {
@@ -275,14 +280,17 @@ def _fold_one(cid, c, e):
             or set(d["config"]) != set(PARTS)
         ):
             raise TypeError("a created event without its configuration")
-        for part, value in d["config"].items():
+        config = json.loads(json.dumps(d["config"]))
+        if isinstance(config.get("days"), dict):
+            # a simulation made before the day started at 00:00 has no hour in its settings: it keeps 07:00, so its
+            # saved moments and prices stay where they were
+            config["days"].setdefault("day_from", 7)
+        for part, value in config.items():
             check_part(part, value)
         return {
             "id": cid,
             "status": "locked",  # made ready to play: its settings never change
-            "config": json.loads(
-                json.dumps(d["config"])
-            ),  # its own copy: the log's cache of keys keeps the event as read (a review, 2026-11-21: a later change wrote into it and a retried create was refused)
+            "config": config,  # its own copy: the log's cache of keys keeps the event as read (a review, 2026-11-21: a later change wrote into it and a retried create was refused)
             "created_at": e["berlin"],
             "created_ms": e["at"],
             "archived_at": None,
@@ -302,12 +310,13 @@ def _fold_one(cid, c, e):
     elif t == "round.dealt":
         if c["status"] != "locked" or d.get("kind") != "blind":
             return c  # a round of a course that is not playing, or of a kind this code does not know, is passed over
-        start, end = S.day_bounds(str(d["date"]))
+        start, end = S.day_bounds(str(d["date"]), S.day_from(c))
         c["rounds"][f"r{e['n']}"] = {
             "kind": "blind",
             "coin": str(d["coin"]),
             "date": str(d["date"]),
             "at": e["berlin"],
+            "start": start,
             "moment": start,
             "end": end,
         }
@@ -346,8 +355,39 @@ def _fold_one(cid, c, e):
             return c  # a position the API would refuse (another moment, one still open, a value): passed over
         r.setdefault("positions", []).append(
             {k: d[k] for k in ("at", "side", "entry", "stop", "target", "base", "tick")}
-            | {"placed": e["berlin"], "n": e["n"]}
+            | {
+                "placed": e["berlin"],
+                "n": e["n"],
+                "id": f"p{e['n']}",
+                "plan": d.get("plan") is True,
+            }
         )
+    elif t == "round.replanned":
+        r = c["rounds"].get(d.get("round"))
+        pos = S.position_at(r or {}, d.get("at"))
+        if (
+            c["status"] != "locked"
+            or not pos
+            or not pos.get("plan")
+            or "fill" in pos
+            or pos.get("closed")
+            or d.get("from") != r["moment"]
+            or r["moment"] >= r["end"]
+            or S.position_problems(
+                pos["side"], d.get("entry"), d.get("stop"), d.get("target"), pos["tick"]
+            )
+        ):
+            return c  # a change the API would refuse (filled, over, another moment, a value): passed over
+        pos.setdefault("earlier", []).append(
+            {
+                "entry": pos["entry"],
+                "stop": pos["stop"],
+                "target": pos["target"],
+                "from": pos.get("from", pos["at"]),
+            }
+        )
+        pos["entry"], pos["stop"], pos["target"] = d["entry"], d["stop"], d["target"]
+        pos["from"] = d["from"]
     elif t == "round.filled":
         r = c["rounds"].get(d.get("round"))
         pos = S.position_at(r or {}, d.get("at"))
@@ -362,7 +402,7 @@ def _fold_one(cid, c, e):
             or not (filled_at + S.M <= r["moment"] or r["moment"] >= r["end"])
         ):
             return c  # a fill the day has not reached, a second one, or of no position: passed over
-        pos["fill"] = fill
+        pos["fill"], pos["filled_at"] = fill, filled_at
     elif t == "round.drawn":
         r = c["rounds"].get(d.get("round"))
         if c["status"] != "locked" or not r:
@@ -398,7 +438,8 @@ def _fold_one(cid, c, e):
         if (
             not pos
             or pos.get("closed")
-            or d.get("exit") not in ("stop", "target", "no trade", "open")
+            or d.get("exit")
+            not in ("stop", "target", "no trade", "open", "not triggered", "void")
             or not _is_int(closed_at)
             or closed_at < pos["at"]
             or not (
@@ -415,6 +456,9 @@ def _fold_one(cid, c, e):
             "gap": bool(d.get("gap")),
             "why": d.get("why"),
         }
+        if d["exit"] == "not triggered":
+            # the price came to the entry and did not trade through it: said, never counted as a trade
+            pos["closed"]["touched"] = d.get("touched") is True
         # a position that ran past the day's end ran into the days after it: they are seen (docs/simulator.md, Seen)
         ran_to = d.get("ran_to") if _is_int(d.get("ran_to")) else closed_at
         pos["closed"]["ran_to"] = ran_to  # how far he has seen
@@ -691,7 +735,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
     if not c:
         read_body()
         raise _not_found()
-    if len(rest) == 2 and rest[0] not in c["rounds"]:
+    if len(rest) in (2, 3) and rest[0] not in c["rounds"]:
         read_body()
         raise Problem(
             404,
@@ -710,6 +754,17 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
+    if len(rest) == 3 and rest[1] == "positions" and method == "PUT":
+        return _replan(c, rest[0], rest[2], headers, read_body)
+    if len(rest) == 3:
+        read_body()
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "A plan is changed, with PUT, at its own address.",
+            headers={"Allow": "PUT"},
+        )
     if method == "GET":
         rounds = c["rounds"]
         if not rest:
@@ -811,7 +866,7 @@ def _move(c, rid, headers, read_body):
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         if c["status"] != "locked":
             raise _not_playing("moves its days on")
-        if not _is_int(to) or not r["moment"] < to <= r["end"]:
+        if not _is_int(to) or to % 60000 or not r["moment"] < to <= r["end"]:
             raise Problem(
                 422,
                 "invalid",
@@ -858,6 +913,10 @@ def _settle(cid, rid):
         return c
     over = r["moment"] >= r["end"]
     side = 1 if pos["side"] == "long" else -1
+    plan = bool(pos.get("plan"))
+    frm = pos.get(
+        "from", pos["at"]
+    )  # a plan stands from its placement, or from its last change
     if not over:
         ends = [r["moment"]]
     else:
@@ -867,7 +926,7 @@ def _settle(cid, rid):
         )
         last = max(r["end"], min(r["end"] + 8 * WEEK, sealed - B.M))
         ends = sorted({min(r["end"] + (w + 1) * WEEK, last) for w in range(8)})
-    res, rows, holes, read_to = None, [], [], pos["at"] - B.M
+    res, rows, holes, read_to, info = None, [], [], frm - B.M, {}
     for upto in ends:
         if upto <= read_to:
             continue
@@ -877,21 +936,67 @@ def _settle(cid, rid):
         rows.extend(x for x in got if x[0] > read_to)
         holes += [list(h) for h in getattr(got, "holes", None) or []]
         read_to = upto
+        info = {}
         res = PR.play_strict(
             rows,
             side,
-            pos["at"],
+            frm,
             pos["entry"],
             pos["stop"],
             pos["target"],
-            True,
+            not plan,
             [],
             pos["tick"],
             None,
+            # a plan: void when the price reached its target first, and over with the day (its last minute still fills)
+            cancel_on_target=plan,
+            expires_at=r["end"] + B.M if plan else None,
+            info=info,
         )
-        if res["exit"] in ("stop", "target", "no trade"):
+        if res["exit"] in ("stop", "target", "no trade", "cancelled") or (
+            over and res["exit"] == "not triggered"
+        ):
             break
-    if "fill" not in pos:
+    # a plan is void from the first minute that trades a tick through its target while it waits (the player's own rule,
+    # cancel_on_target: the minutes from the order to the one before the fill). Said in that minute, not when the price
+    # later comes back to the entry, and never after the day's last minute
+    void_at = None
+    if plan and "fill" not in pos and res is not None:
+        thr = pos["tick"] * (1 - PR.EPS)
+        for x in rows:
+            if x[0] < frm:
+                continue
+            if x[0] >= r["end"] + B.M or x[0] >= info.get("filled_at", x[0] + 1):
+                break
+            if side * ((x[2] if side == 1 else x[3]) - pos["target"]) >= thr:
+                void_at = x[0]
+                break
+        if void_at is None and res["exit"] == "cancelled":
+            void_at = info.get(
+                "filled_at", frm
+            )  # the player says so: never without its minute
+    if plan and "fill" not in pos:
+        # a plan fills in the minute that trades through its entry: said once that minute has closed, never sooner
+        if (
+            res is not None
+            and void_at is None
+            and info.get("fill") is not None
+            and res["exit"] not in ("cancelled", "no trade")
+            and (info["filled_at"] + B.M <= r["moment"] or over)
+        ):
+            _write(
+                cid,
+                f"{SERVER_KEY}fill|{rid}|{pos['at']}",
+                "round.filled",
+                {
+                    "round": rid,
+                    "at": pos["at"],
+                    "fill": info["fill"],
+                    "filled_at": info["filled_at"],
+                },
+            )
+            c = course(cid)
+    elif "fill" not in pos:
         # a position fills at the open of its first minute (play_strict): said once that minute has closed, never sooner
         first = next((x for x in rows if pos["at"] <= x[0] < pos["at"] + B.M), None)
         if first is not None and (first[0] + B.M <= r["moment"] or over):
@@ -909,11 +1014,29 @@ def _settle(cid, rid):
             c = course(cid)
     if res is None:
         return c
-    if res["exit"] in ("stop", "target"):
+    if void_at is not None:
+        closed_at = ran_to = void_at
+        res = {
+            "exit": "void",
+            "R": None,
+            "mins": None,
+            "why": "the target reached before the entry",
+        }
+    elif res["exit"] in ("stop", "target"):
         closed_at = ran_to = res["at"]
+    elif plan and res["exit"] in ("no trade", "cancelled"):
+        closed_at = ran_to = info.get(
+            "filled_at", frm
+        )  # known in the minute that reached its entry
     elif res["exit"] == "no trade":
         # known at the minute it would have filled in: the first minute read from the placement on, after a hole too
         closed_at = ran_to = next((x[0] for x in rows if x[0] >= pos["at"]), pos["at"])
+    elif res["exit"] == "not triggered":
+        if not over:
+            return c  # the plan still waits
+        closed_at = ran_to = r[
+            "end"
+        ]  # the price never traded through it: it ends with the day
     else:
         if not over:
             return c  # still open: nothing is said
@@ -935,6 +1058,8 @@ def _settle(cid, rid):
         "gap": gap,
         "why": res.get("why"),
     }
+    if res["exit"] == "not triggered":
+        data["touched"] = info.get("touched") is True
     _write(cid, f"{SERVER_KEY}close|{rid}|{pos['at']}", "round.closed", data)
     return course(cid)
 
@@ -977,11 +1102,11 @@ def _drawn(c, rid, headers, read_body):
         if c["status"] != "locked":
             raise _not_playing("keeps drawings")
         r = c["rounds"][rid]
-        first = S.day_bounds(r["date"])[0]
+        first = r["start"]
         late = [
             {
                 "pointer": f"/drawings/{i}/at",
-                "detail": "a moment of the day, from 07:00 to where the day is now",
+                "detail": "a moment of the day, from its start to where the day is now",
             }
             for i, d in enumerate(kept)
             if "at" in d and not first <= d["at"] <= r["moment"]
@@ -1121,19 +1246,23 @@ def _talk(c, rid, headers, read_body):
 
 
 def _position(c, rid, headers, read_body):
-    """A position at the price of the moment: {"side": long|short, "stop", "target", "at"}, the stop and the target on the
-    chart's scale. The entry is the server's price, never the page's. Locked once placed, one at a time."""
-    import position_result as PR
-    import simulator_blind as B
+    """A position: {"side": long|short, "stop", "target", "at"} and, for a plan, {"entry"}, on the chart's scale. Without
+    an entry it is in at the price of the moment, the server's price, never the page's. With one it is a plan: it waits
+    for the price to trade through its entry, on the side the price has to come back to (a long under the price now, a
+    short above it). An entry on the other side is refused. One at a time."""
 
     key = _need_key(headers)
     body = _body(read_body)
     side, stop, target, at = (body.get(k) for k in ("side", "stop", "target", "at"))
+    wanted = body.get("entry")  # his own entry: a plan
     if _is_int(at):
         at -= S.shift(c, rid)  # the day's true moment
     bad = S.position_problems(
         side, None, stop, target
     )  # without an entry: the side and the two values alone
+    if wanted is not None and (not S._num(wanted) or wanted <= 0):
+        bad.append({"pointer": "/entry", "detail": "the entry, a price above zero"})
+    given = [stop, target] if wanted is None else [stop, target, wanted]
     if not _is_int(at):
         bad.append({"pointer": "/at", "detail": "the moment it is placed at"})
     if bad:
@@ -1155,7 +1284,7 @@ def _position(c, rid, headers, read_body):
                 ev["data"].get("at"),
                 ev["data"].get("side"),
                 ev["data"].get("given"),
-            ) != (rid, at, side, [stop, target]):
+            ) != (rid, at, side, given):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         r = _day_open(c, rid, at)
@@ -1166,38 +1295,25 @@ def _position(c, rid, headers, read_body):
                 "A position is open",
                 "One position at a time: a new one after the open one has closed.",
             )
-        start = S.day_bounds(r["date"])[0]
-        base = B.day_base(B.minutes(r["coin"], start - B.DAY, start), start)
-        ones = [
-            m for m in B.minutes(r["coin"], at - B.DAY, at) if m[0] + B.M <= at
-        ]  # ended by the moment
-        entry = B.day_base(ones, at)
-        tick = PR.tick_of_rows(
-            ones
-        )  # the market's step, from the same minutes (a review, B1)
-        if not base or not entry or not tick:
-            raise Problem(
-                409,
-                "no-price",
-                "No price now",
-                "The market has no price at this moment. Move the day on and place it then.",
-            )
-        k = base / 100 if c["config"]["blindness"]["prices_as_percent"] else 1.0
+        base, entry, tick, k = _prices_now(c, r, at)
         data = {
             "round": rid,
             "at": at,
             "side": side,
-            "entry": entry,
+            "entry": entry
+            if wanted is None
+            else _plan_entry(side, wanted * k, entry, tick),
             "stop": stop * k,
             "target": target * k,
             "base": base,
             "tick": tick,
-            "given": [
-                stop,
-                target,
-            ],  # his values on the chart's scale: a retry is compared on them
+            "given": given,  # his values on the chart's scale: a retry is compared on them
         }
-        bad = S.position_problems(side, entry, data["stop"], data["target"], tick)
+        if wanted is not None:
+            data["plan"] = True
+        bad = S.position_problems(
+            side, data["entry"], data["stop"], data["target"], tick
+        )
         if bad:
             raise Problem(
                 422, "invalid", "A value is not allowed", bad[0]["detail"], bad
@@ -1207,9 +1323,161 @@ def _position(c, rid, headers, read_body):
     return 201, {}, _one(c, rid)
 
 
+def _prices_now(c, r, at):
+    """(the day's base price, the price now, the market's step, the page's scale) at a moment of a day, or a 409."""
+    import position_result as PR
+    import simulator_blind as B
+
+    start = r["start"]
+    base = B.day_base(B.minutes(r["coin"], start - B.DAY, start), start)
+    ones = [
+        m for m in B.minutes(r["coin"], at - B.DAY, at) if m[0] + B.M <= at
+    ]  # ended by the moment
+    now = B.day_base(ones, at)
+    tick = PR.tick_of_rows(
+        ones
+    )  # the market's step, from the same minutes (a review, B1)
+    if not base or not now or not tick:
+        raise Problem(
+            409,
+            "no-price",
+            "No price now",
+            "The market has no price at this moment. Move the day on and place it then.",
+        )
+    return (
+        base,
+        now,
+        tick,
+        (base / 100 if c["config"]["blindness"]["prices_as_percent"] else 1.0),
+    )
+
+
+def _plan_entry(side, entry, now, tick):
+    """A plan's entry in the market's prices. One that is a hair from the market's price step is put on it: the page's
+    scale brings it back off by a hair, and a price the market only touched must stay a touch. Refused when it is not on the side the price has to
+    come back to: that would be an order that fills as the price runs away, which a plan is not (decision 53)."""
+    on_step = round(round(entry / tick) * tick, 10)
+    if abs(on_step - entry) <= tick * 1e-3:
+        entry = on_step  # the scale's hair, nothing more: an entry he set between two steps stays where he set it
+    if not (now - entry if side == "long" else entry - now) >= tick * 0.98:
+        raise Problem(
+            422,
+            "entry-beyond-price",
+            "The entry is not on the pullback side",
+            "A long waits under the price now and a short above it. For an entry at the price now, place it without an entry of your own.",
+            [
+                {
+                    "pointer": "/entry",
+                    "detail": "under the price now for a long, above it for a short",
+                }
+            ],
+        )
+    return entry
+
+
+def _replan(c, rid, pid, headers, read_body):
+    """A plan changed before it filled: PUT {"entry", "stop", "target", "at"} on the chart's scale. The plan as it stood
+    is kept under it. From its fill on nothing of a position moves."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    entry, stop, target, at = (body.get(k) for k in ("entry", "stop", "target", "at"))
+    seen = body.get("earlier", 0)  # how many earlier plans the tab that sends this saw
+    if _is_int(at):
+        at -= S.shift(c, rid)
+    bad = [
+        {"pointer": f"/{n}", "detail": f"the {n}, a price above zero"}
+        for n, v in (("entry", entry), ("stop", stop), ("target", target))
+        if not S._num(v) or v <= 0
+    ]
+    if not _is_int(seen) or seen < 0:
+        bad.append({"pointer": "/earlier", "detail": "how many earlier plans you saw"})
+    if not _is_int(at):
+        bad.append({"pointer": "/at", "detail": "the moment it is changed at"})
+    if bad:
+        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
+    cid = c["id"]
+    given = [stop, target, entry]
+    with LOG.hold(cid):
+        c = course(cid)
+        used = LOG.key_used(cid, key)
+        if used:
+            ev = LOG.event_of(cid, key)
+            if (
+                used[0] != "round.replanned"
+                or not ev
+                or (
+                    ev["data"].get("round"),
+                    ev["data"].get("id"),
+                    ev["data"].get("from"),
+                    ev["data"].get("given"),
+                )
+                != (rid, pid, at, given)
+            ):
+                raise _key_reused()
+            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
+        if c["status"] != "locked":
+            raise _not_playing("changes a plan")
+        c = _settle(
+            cid, rid
+        )  # what the day has reached is written first: a plan that filled is no longer changed
+        pos = next(
+            (p for p in c["rounds"][rid].get("positions") or [] if p["id"] == pid), None
+        )
+        if not pos:
+            raise Problem(
+                404,
+                "position-not-found",
+                "No such position",
+                "This day has no position with this id.",
+            )
+        if not pos.get("plan") or "fill" in pos:
+            raise Problem(
+                409,
+                "plan-filled",
+                "The trade is in",
+                "From its fill on, the entry, the stop and the target stay where they are.",
+            )
+        if pos.get("closed"):
+            raise Problem(
+                409,
+                "plan-over",
+                "The plan is over",
+                "This plan has ended. A new one is placed at the day's moment.",
+            )
+        r = _day_open(c, rid, at)
+        if len(pos.get("earlier") or []) != seen:
+            raise Problem(
+                409,
+                "plan-changed",
+                "The plan changed",
+                "The plan changed in another tab. Reload the day.",
+            )
+        base, now, tick, k = _prices_now(c, r, at)
+        data = {
+            "round": rid,
+            "at": pos["at"],
+            "id": pid,
+            "from": at,
+            "entry": _plan_entry(pos["side"], entry * k, now, pos["tick"]),
+            "stop": stop * k,
+            "target": target * k,
+            "given": given,
+        }
+        bad = S.position_problems(
+            pos["side"], data["entry"], data["stop"], data["target"], pos["tick"]
+        )
+        if bad:
+            raise Problem(
+                422, "invalid", "A value is not allowed", bad[0]["detail"], bad
+            )
+        _write(cid, key, "round.replanned", data)
+        c = course(cid)
+    return 200, {}, _one(c, rid)
+
+
 def _round_candles(c, rid, query):
     """The round's candles of one timeframe up to its moment, blinded: never a candle after the moment, the market never
-    named, prices from 100 at the day's 07:00 open when the course says so."""
+    named, prices from 100 at the day's first price when the course says so."""
     import urllib.parse
 
     import simulator_blind as B
@@ -1275,14 +1543,14 @@ def _round_candles(c, rid, query):
         ones = B.minutes(r["coin"], start, moment) if start is not None else []
         closed, forming = B.clip(rows, ones, tf, moment)
     if c["config"]["blindness"]["prices_as_percent"]:
-        day_start = S.day_bounds(r["date"])[0]
+        day_start = r["start"]
         base = B.day_base(B.minutes(r["coin"], day_start - B.DAY, day_start), day_start)
         if not base:  # never the raw prices: they would name the market
             raise Problem(
                 409,
                 "no-open-price",
-                "This day has no price at 07:00",
-                "This day has no price at 07:00, so it cannot be shown. Open a new day.",
+                "This day has no price at its start",
+                "This day has no price at its start, so it cannot be shown. Open a new day.",
             )
         closed = B.scale(closed, base)
         forming = B.scale([forming], base)[0] if forming else None

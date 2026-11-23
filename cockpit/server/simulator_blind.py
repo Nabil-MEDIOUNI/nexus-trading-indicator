@@ -2,7 +2,7 @@
 
 A round's chart gets nothing after its moment: a candle is sent closed only when it closed at or before the moment, and the
 candle the moment is inside is built from the 1 minute candles that closed before it (the project's no lookahead rule, kept
-on the server). Prices are scaled so the day's 07:00 open is 100: a scale, never a shift, so every feature that reads a ratio
+on the server). Prices are scaled so the day's first price is 100: a scale, never a shift, so every feature that reads a ratio
 reads the same. Rows are [open time ms, open, high, low, close, volume]."""
 
 M = 60000
@@ -63,9 +63,9 @@ DAY = 1440 * M
 
 
 def day_base(ones, at):
-    """The price the scale counts from: the close of the last 1 minute candle that ended at or before `at` (the day's 07:00),
+    """The price the scale counts from: the close of the last 1 minute candle that ended at or before `at` (the day's start),
     a price known at that moment, never one after it. None when the day before holds none (a fresh review, 2026-11-21: the
-    first minute after 07:00 was a price from after the moment when the 07:00 minute was missing)."""
+    first minute after the start was a price from after the moment when the minute before it was missing)."""
     best = None
     for m in ones:
         if at - DAY <= m[0] and m[0] + M <= at and (best is None or m[0] > best[0]):

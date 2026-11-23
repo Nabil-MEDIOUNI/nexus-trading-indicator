@@ -62,6 +62,32 @@ test("the minutes hold every number of the key", () => {
   }
 });
 
+test("the evening holds what the key plants: an open away from the last close, a fast minute, the Berlin day's last minute", () => {
+  for (const d of built.days) {
+    const e = d.evening, name = `${d.coin} ${new Date(d.start).toISOString().slice(0, 10)} ${e.kind}`;
+    const [before, m, after] = minutes(d.coin, e.at - H.MIN, e.at + 2 * H.MIN);
+    if (e.kind === "open away") {
+      assert.deepStrictEqual([before.c, m.o], [e.from, e.to], `${name}: the last close, then the open away from it`);
+      assert.ok(e.from - e.to > 0.19, "far enough for an entry to sit between them");
+      assert.strictEqual(d.kind, "taken");
+    } else if (e.kind === "fast") {
+      assert.deepStrictEqual([m.o, m.h, m.l, m.c], [e.from, e.from, e.to, e.to], `${name}: one minute, all the way down`);
+      assert.strictEqual(after.c, e.from, "and back in the next");
+      assert.strictEqual(d.kind, "near");
+    } else {
+      assert.deepStrictEqual([m.o, m.c], [e.from, e.to], name);
+      assert.strictEqual(e.at + H.MIN, d.berlinStart + H.DAY, "the last minute of the Berlin day");
+      assert.strictEqual(d.kind, "none");
+    }
+  }
+  // every other minute of the span opens where the one before closed: the open away is the only one that does not
+  for (const coin of built.markets) {
+    const all = minutes(coin, built.from, built.to), away = [];
+    for (let i = 1; i < all.length; i++) if (all[i].o !== all[i - 1].c) away.push(all[i].t);
+    assert.deepStrictEqual(away, built.days.filter((d) => d.coin === coin && d.evening.kind === "open away").map((d) => d.evening.at), coin);
+  }
+});
+
 test("every candle of the span is its own minutes, on every timeframe", () => {
   for (const coin of built.markets) {
     const all = minutes(coin, built.from, built.to), first = all[0].t;

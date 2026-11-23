@@ -27,10 +27,14 @@ class CoursesBase(base.ServerCase):
     test_simulator_times.py holds every route to the shift (SHIFTED)."""
 
     SHIFTED = False
+    DAY_FROM = 7
 
     def setUp(self):
         super().setUp()
         self._shift_saved = S.shift_of
+        # the tests written before the day became the whole Berlin day keep the day from 07:00, the setting a simulation
+        # made before has. test_simulator_plan.py plays the day from 00:00
+        self._day_from_saved, C.DAY_FROM = C.DAY_FROM, self.DAY_FROM
         if not self.SHIFTED:
             S.shift_of = lambda cid, rid, date: 0
         shutil.rmtree(
@@ -41,6 +45,7 @@ class CoursesBase(base.ServerCase):
 
     def tearDown(self):
         S.shift_of = self._shift_saved
+        C.DAY_FROM = self._day_from_saved
         super().tearDown()
 
     def req(self, method, path, body=None, key=None, match=None, raw=None):
@@ -116,6 +121,7 @@ class Courses(CoursesBase):
                 "sealed_months": 12,
                 "watched_live_from": None,
                 "weekends": False,
+                "day_from": 7,  # these tests keep the day of before (CoursesBase.DAY_FROM)
             },
         )
         self.assertEqual(c["config"]["windows"]["checkpoints"], C.WINDOWS)

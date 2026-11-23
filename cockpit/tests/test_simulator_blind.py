@@ -294,7 +294,7 @@ class AfterTheReview(unittest.TestCase):
             ("2025-01-14", 6),
             ("2025-07-14", 5),
         ):
-            start, end = S.day_bounds(date)
+            start, end = S.day_bounds(date, 7)
             y, m, d = (int(x) for x in date.split("-"))
             import calendar
 

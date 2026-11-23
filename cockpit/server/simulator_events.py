@@ -39,7 +39,8 @@ VERSIONS = {
     "course.graduated": 1,  # a simulation he made a system
     "round.dealt": 1,  # a day dealt to a course
     "round.moved": 1,  # a round's moment moved forward
-    "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target
+    "round.placed": 1,  # a position: side, entry, stop, target, at the price of the moment or as a plan that waits
+    "round.replanned": 1,  # a plan changed before it filled: its new entry, stop and target, from the day's moment
     "round.filled": 1,  # where a position filled (the open of its first minute), written once that minute has closed
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands

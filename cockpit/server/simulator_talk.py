@@ -51,8 +51,8 @@ def _num(v):
 
 
 def _candles(c, r, upto, tf="15m", frm=None):
-    """The candles of tf closed by the moment, from 07:00 (or from `frm`), as the chart shows them, one line each."""
-    start = S.day_bounds(r["date"])[0]
+    """The candles of tf closed by the moment, from the day's start (or from `frm`), as the chart shows them, one line each."""
+    start = r["start"]
     try:
         rows = [
             x
@@ -83,7 +83,7 @@ def prompt(c, r, pos, start=False):
     lines.append(
         "A past day of a market, its name and date hidden."
         + (
-            " Prices read as a percent of the day's 07:00 open (100)."
+            f" Prices read as a percent of the day's {S.day_from(c):02d}:00 open (100)."
             if c["config"]["blindness"]["prices_as_percent"]
             else ""
         )
@@ -106,7 +106,13 @@ def prompt(c, r, pos, start=False):
     )
     if "fill" in pos:
         lines.append(
-            f"It filled at {_num(S.shown_price(c, pos, pos['fill']))}, the open of the next minute, so its target was "
+            f"It filled at {_num(S.shown_price(c, pos, pos['fill']))}, "
+            + (
+                "when the price traded through his entry"
+                if pos.get("plan")
+                else "the open of the next minute"
+            )
+            + ", so its target was "
             + (
                 f"{S.filled_r(pos):.1f} R from the fill. Its R is measured from the fill."
                 if S.filled_r(pos) is not None
@@ -119,6 +125,8 @@ def prompt(c, r, pos, start=False):
             "target": "it reached its target",
             "stop": "it reached its stop",
             "no trade": "it never filled",
+            "not triggered": "the price never reached his entry by the day's end",
+            "void": "the price reached his target before his entry, so the plan was void",
             "open": "it was still open after the weeks played",
         }.get(done["exit"], done["exit"])
         lines.append(
@@ -140,9 +148,9 @@ def _tail(lines, c, r, talk, start=False):
     lines.append("")
     upto = min(r["moment"], r["end"])
     lines.append("THE 1H CANDLES FROM THE DAY BEFORE TO NOW")
-    lines.append(_candles(c, r, upto, "1h", frm=S.day_bounds(r["date"])[0] - B.DAY))
+    lines.append(_candles(c, r, upto, "1h", frm=r["start"] - B.DAY))
     lines.append("")
-    lines.append("THE DAY'S 15 MINUTE CANDLES, 07:00 TO NOW")
+    lines.append(f"THE DAY'S 15 MINUTE CANDLES, {S.day_from(c):02d}:00 TO NOW")
     lines.append(_candles(c, r, upto))
     # the entry lives on the lower timeframe: the 5m of the last three hours (the playthrough of 2026-11-22: "I cannot
     # see the 5m", when his reasons named a 5m CHoCH and a 5m gap)
@@ -154,7 +162,7 @@ def _tail(lines, c, r, talk, start=False):
             r,
             upto,
             "5m",
-            frm=max(upto - 3 * 3600000, S.day_bounds(r["date"])[0] - B.DAY),
+            frm=max(upto - 3 * 3600000, r["start"] - B.DAY),
         )
     )
     if talk.get("said"):
