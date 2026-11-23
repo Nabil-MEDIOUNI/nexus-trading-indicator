@@ -31,7 +31,7 @@
   const LEVELS = [
     ["Trade and explain", "Trade past days as you always do. After each trade, Claude asks what you saw and why you took it, and you keep your reasons in your own words."],
     ["Write your setups", "Claude groups your trades by your reasons. You name each group and write it in your words: the market around it, where you look, the entry, the stop, the target and when you pass."],
-    ["Trade by your setups", "Keep trading new days. Name the setup of each trade while it is open, and Claude checks it against what you wrote."],
+    ["Trade by your setups", "Keep trading new days. Name the setup of each trade before you place it, and Claude checks it against what you wrote."],
     ["Measure", "Each setup you keep is measured in R on new days and played on a Kraken account. The account passes at +10 percent and ends at -6 percent, or on a day that loses 3 percent."],
   ];
   const AFTER = [
@@ -174,7 +174,7 @@
     if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} done, each one rule on one market. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     // a backtest that is not whole never leads on to Live: what is missing is said, and the rule is written again
     if (path.graduated && bt && bt.state === "done" && bt.lookahead) return { h: "A rule reads after its moment", t: "The backtest found a rule whose trades change when the history is cut at their moment. Let Claude write it again, then run the backtest again.", label: "Open your rules", href: `${home()}/rules` };
-    if (path.graduated && bt && bt.state === "done" && (bt.error_markets || []).length) return { h: "The backtest is not whole", t: `${plural(bt.error_markets.length, "market", "markets")} stopped with an error, so their trades are missing. Let Claude write the rule again, then run the backtest again.`, label: "Open your rules", href: `${home()}/rules` };
+    if (path.graduated && bt && bt.state === "done" && (bt.error_markets || []).length) return { h: "The backtest is not whole", t: `${plural(bt.error_markets.length, "market", "markets")} stopped with an error, so their trades are missing: ${(bt.errors || [])[0] || "no reason given"}. If the rule caused it, let Claude write it again, then run the backtest again.`, label: "Open your rules", href: `${home()}/rules` };
     const fading = path.graduated && (rules || []).find((r) => r.forward && r.forward.fading);
     if (fading) return { h: `${fading.name} is fading`, t: "Its last 30 forward trades average 0 R or less. Send it back to the Simulator, or keep it running.", label: "Open your rules", href: `${home()}/rules` };
     if (path.graduated && !(rules || []).some((r) => r.forward && r.forward.n)) return { h: "The backtest is done", t: `${btLine() || "Its trades are on the Backtest page."} Next, the forward test: Live starts paused, start it there.`, label: "Open Live", href: `/systems/${sim.id}/live` };
@@ -288,9 +288,9 @@
   }
   function checksPart() {
     const names = Object.fromEntries(path.setups.map((s) => [s.id, s.name]));
-    const rows = days.flatMap((d) => (d.positions || []).map((p) => ({ d, p }))).filter((x) => x.p.check).slice(-path.rules.checks).reverse();
+    const rows = days.flatMap((d) => (d.positions || []).map((p) => ({ d, p }))).filter((x) => x.p.check && x.p.check.follows != null).slice(-path.rules.checks).reverse();
     return `<section class="rp-card sim-card" aria-labelledby="simChkH"><h3 id="simChkH">Your last checked trades</h3>`
-      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup ? `${p.check.follows ? "Follows" : "Does not follow"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, name the setup of each trade while it is open.</p>`)
+      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup ? `${p.check.follows ? "Follows" : "Does not follow"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, name the setup of each trade before you place it.</p>`)
       + `</section>`;
   }
   function measurePart() {

@@ -121,7 +121,9 @@ def path(c, account=None):
         [
             t
             for t in ts
-            if t["check"] and t["check"].get("follows") is not None and t["n"] > pass1
+            if t["check"]
+            and (t["check"].get("follows") is not None or t["closed_at"] is not None)
+            and t["n"] > pass1
         ]
         if done2
         else []
@@ -184,6 +186,7 @@ def path(c, account=None):
                 w["setup"]
                 for w in reversed(c.get("reworks") or [])
                 if w["setup"] in (c.get("setups") or {})
+                and not c["setups"][w["setup"]].get("retired")
                 and c["setups"][w["setup"]].get("parts_n", c["setups"][w["setup"]]["n"])
                 <= w["n"]
             ),
@@ -249,7 +252,7 @@ def _rework_pending(c):
     """A reworked setup whose words have not changed since its rework."""
     for w in reversed(c.get("reworks") or []):
         s = (c.get("setups") or {}).get(w["setup"])
-        if s and s.get("parts_n", s["n"]) <= w["n"]:
+        if s and not s.get("retired") and s.get("parts_n", s["n"]) <= w["n"]:
             return True
     return False
 

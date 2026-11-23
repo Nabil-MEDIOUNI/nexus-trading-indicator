@@ -247,7 +247,7 @@ class Rules(TC.CoursesBase):
         listed = R._read(sysfile)["setups"]
         self.assertEqual(
             [(x["key"], x["name"], x["system"]) for x in listed],
-            [("sabcd1234v1", "Up breaks", c["id"])],
+            [("sabcd1234r0v1", "Up breaks", c["id"])],
         )
         self.assertTrue(os.path.exists(listed[0]["module"]))
         r = R.rules(c)[0]
@@ -398,6 +398,7 @@ class Rework(Rules):
         fwd = R.rules(c)[0]["forward"]
         self.assertEqual((fwd["n"], fwd["fading"]), (30, True))
         self.assertLess(fwd["avg_R"], 0)
+        faded = R.rule_key(c["id"], "sabcd1234")
         st, _, body = self.req(
             "POST", f"/api/v1/systems/{c['id']}/rules/sabcd1234/rework"
         )
@@ -411,6 +412,10 @@ class Rework(Rules):
             open(os.path.join(R.root(), c["id"], "setups.json"), encoding="utf-8")
         )["setups"]
         self.assertEqual(listed, [], "the reworked rule runs no more")
+        # the next rule kept is version 1 again: its key never matches the faded rule's (the fifth review, blocker 1)
+        path = os.path.join(d, "rule.json")
+        R._write(path, {**R.rule_of(c["id"], "sabcd1234"), "version": 1})
+        self.assertNotEqual(R.rule_key(c["id"], "sabcd1234"), faded)
         st, _, body = self.req("GET", f"/api/v1/systems/{c['id']}/rules")
         self.assertEqual(
             st, 404
