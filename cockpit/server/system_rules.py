@@ -286,3 +286,185 @@ def setups_file(c):
         )
     _write(os.path.join(root(), c["id"], "setups.json"), {"setups": out})
     return out
+
+
+# ---- the system's backtest (docs/simulator.md, After graduation, 2): every kept rule over every readable day before the
+# sealed months, one market at a time in the background, each trade played by the one strict player and imported under
+# the system. Two bars: all readable years, and the last 5 years alone. The sealed months stay unread here.
+SPAN_DAYS = 365  # one span a year: the kit builds its facts once a span (a year of BTC 5m closes: 4.8 s, 2026-11-23)
+PLAY_DAYS = (
+    56  # a trade is played up to 8 weeks from its order, as a position of the Simulator
+)
+_RUNNING = set()  # the systems whose backtest runs now
+
+
+def backtest_path(cid):
+    return os.path.join(root(), cid, "backtest.json")
+
+
+def backtest_state(cid):
+    return _read(backtest_path(cid), {"state": "none"}) or {"state": "none"}
+
+
+def spans_of(dates):
+    """A market's readable dates as spans of at most SPAN_DAYS days, each from a Berlin midnight to one, oldest first."""
+    import readable_days
+
+    out, cur = [], None
+    for d in dates:
+        a = readable_days.midnight(d)
+        z = readable_days.midnight(readable_days.next_date(d))
+        if (
+            cur
+            and a - cur["from"] < SPAN_DAYS * 86400000
+            and a <= cur["to"] + 3 * 86400000
+        ):
+            cur["to"] = z
+        else:
+            cur = {"from": a, "to": z}
+            out.append(cur)
+    return out
+
+
+def play(f, now):
+    """A rule's trade played by the server's one strict player on the stored minutes: its result, or None while unknown.
+    Most trades end within hours: the minutes are read a day first, then a week, then 8 weeks, only while it runs on."""
+    import backtest_store
+    import simulator_blind as B
+
+    for days in (1, 7, PLAY_DAYS):
+        end = min(now, f["orderAt"] + days * 86400000)
+        got = backtest_store.outcome_from_minutes(
+            f, B.minutes(f["coin"], f["orderAt"], end), now
+        )
+        if got and got.get("exit") in ("stop", "target"):
+            return {"exit": got["exit"], "R": got["R"], "at": got["at"]}
+        if got and got.get("exit") == "no trade":
+            return None
+        if end >= now:
+            break
+    return None
+
+
+def summary(trades, five_from):
+    """{n, avg_R, total_R, win} of the played trades, all years and from five_from on."""
+
+    def one(rows):
+        rs = [x["result"]["R"] for x in rows]
+        return {
+            "n": len(rs),
+            "avg_R": round(sum(rs) / len(rs), 3) if rs else None,
+            "total_R": round(sum(rs), 2),
+            "win": round(sum(1 for r in rs if r > 0) / len(rs), 3) if rs else None,
+        }
+
+    played = [x for x in trades if x.get("result")]
+    return {
+        "all": one(played),
+        "last5": one([x for x in played if x["orderAt"] >= five_from]),
+    }
+
+
+def run_backtest(c):
+    """The backtest itself, in the calling thread: writes its progress and its result to backtest.json, imports the trades."""
+    import time
+
+    import backtest_store
+    import markets
+    import readable_days
+    import simulator_rounds as S
+
+    import console_log
+
+    say = console_log.job("backtest")
+    cid = c["id"]
+    kept = [
+        (s["id"], s["name"], os.path.join(rule_dir(cid, s["id"]), "live.js"))
+        for s in (c.get("setups") or {}).values()
+        if not s.get("retired")
+        and os.path.exists(os.path.join(rule_dir(cid, s["id"]), "live.js"))
+    ]
+    say("%s: %d rules to run, reading the readable days", cid, len(kept))
+    cfg = c["config"]["days"]
+    today = S.TODAY()
+    sealed = S.sealed_from(today, cfg["sealed_months"])
+    by_coin = readable_days.pool(
+        S.INDEX(),
+        sorted(markets.COINS),
+        pct=cfg["readable_pct"],
+        before=sealed,
+        weekends=cfg["weekends"],
+    )
+    by_coin = {
+        k: v for k, v in by_coin.items() if v
+    }  # a market with no readable day has nothing to run
+    say("%s: %d markets with readable days before %s", cid, len(by_coin), sealed)
+    state = {
+        "state": "running",
+        "started": int(time.time() * 1000),
+        "done": 0,
+        "of": len(kept) * len(by_coin),
+        "sealed_from": sealed,
+        "errors": [],
+    }
+    _write(backtest_path(cid), state)
+    now = int(time.time() * 1000)
+    trades = []
+    for sid, name, module in kept:
+        for coin, dates in sorted(by_coin.items()):
+            spans = [{"coin": coin, **sp} for sp in spans_of(dates)]
+            if spans:
+                got = run(module, spans, daily=False, timeout=3600)
+                state["errors"] += (got.get("errors") or [])[:2]
+                for f in got.get("trades") or []:
+                    f = dict(f, setup=name, rule=sid)
+                    f["result"] = play(f, now)
+                    trades.append(f)
+            state["done"] += 1
+            _write(backtest_path(cid), state)
+            say("%s: %s %s done, %d trades so far", cid, name, coin, len(trades))
+    imported = backtest_store.import_backtest_trades(
+        shared.REVIEWS_DIR, trades[:50000], source="backtest", system=cid
+    )
+    five = readable_days.midnight(f"{int(today[:4]) - 5}{today[4:]}")
+    state.update(
+        state="done",
+        ended=int(time.time() * 1000),
+        trades=len(trades),
+        imported=imported,
+        setups={
+            name: summary([t for t in trades if t["setup"] == name], five)
+            for _, name, _ in kept
+        },
+    )
+    _write(backtest_path(cid), state)
+    return state
+
+
+def start_backtest(c):
+    """The backtest started in the background, once: the state as it stands."""
+    cid = c["id"]
+    with _LOCK:
+        if cid in _RUNNING:
+            return backtest_state(cid)
+        if not any(r["state"] == "live" for r in rules(c)):
+            return {"refused": "Keep one rule at least before the backtest."}
+        _RUNNING.add(cid)
+        _write(
+            backtest_path(cid), {"state": "running", "done": 0, "of": 0, "errors": []}
+        )
+
+    def go():
+        try:
+            run_backtest(c)
+        except Exception as e:  # noqa: BLE001 - a failed run says so on the page, never takes the server down
+            import console_log
+
+            console_log.job("backtest")("%s: the backtest failed: %s", cid, e)
+            _write(backtest_path(cid), {"state": "failed", "error": str(e)[:300]})
+        finally:
+            with _LOCK:
+                _RUNNING.discard(cid)
+
+    threading.Thread(target=go, name=f"backtest-{cid}", daemon=True).start()
+    return backtest_state(cid)

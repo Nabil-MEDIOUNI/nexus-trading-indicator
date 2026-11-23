@@ -253,6 +253,79 @@ class Rules(TC.CoursesBase):
         self.assertEqual(st, 404)
 
 
+class Backtest(Rules):
+    """A system's backtest: every kept rule over the readable days, each trade played by the one strict player on the stored
+    minutes and imported under the system, with the two bars."""
+
+    def setUp(self):
+        super().setUp()
+        import readable_days
+        import simulator_blind as B
+        import simulator_rounds as S
+
+        self.saved = (readable_days.pool, B.minutes, S.TODAY)
+        readable_days.pool = lambda *a, **k: {
+            "BTC": ["2024-01-08", "2024-01-09", "2024-01-10"]
+        }
+        S.TODAY = lambda: "2027-12-01"
+
+        def minutes(coin, frm, to):
+            rows, t = [], frm - frm % MIN
+            while t <= min(to, self.frm + 5 * DAY):
+                o, c = price(t), price(t + MIN)
+                rows.append([t, o, max(o, c) * 1.0002, min(o, c) * 0.9998, c, 1])
+                t += MIN
+            return rows
+
+        B.minutes = minutes
+
+    def tearDown(self):
+        import readable_days
+        import simulator_blind as B
+        import simulator_rounds as S
+
+        readable_days.pool, B.minutes, S.TODAY = self.saved
+        super().tearDown()
+
+    def test_the_backtest_plays_every_trade_of_the_kept_rules_under_the_system(self):
+        import backtest_store
+
+        found = self.rule_trades()
+        c = self.system([found[0]["orderAt"]])
+        st, _, body = self.req("POST", f"/api/v1/systems/{c['id']}/backtest")
+        self.assertEqual(
+            (st, body["type"].rsplit("/", 1)[-1]), (409, "no-rule")
+        )  # no rule kept yet
+        self.answer(HONEST)
+        R.draft(c, "sabcd1234")
+        R.keep(c, "sabcd1234")
+        st, _, body = self.req("GET", f"/api/v1/systems/{c['id']}/backtest")
+        self.assertEqual((st, body["state"]), (200, "none"))
+        state = R.run_backtest(C.course(c["id"]))
+        self.assertEqual((state["state"], state["done"], state["of"]), ("done", 1, 1))
+        self.assertGreater(state["trades"], 3)
+        rows = [
+            x
+            for x in backtest_store.backtest_trades(C.shared.REVIEWS_DIR)
+            if x.get("system") == c["id"]
+        ]
+        self.assertEqual(len(rows), state["trades"])
+        self.assertTrue(
+            all(x["setup"] == "Up breaks" and x["source"] == "backtest" for x in rows)
+        )
+        played = [
+            x for x in rows if (x.get("result") or {}).get("exit") in ("stop", "target")
+        ]
+        self.assertTrue(played, "the strict player ended trades on the stored minutes")
+        self.assertEqual(state["setups"]["Up breaks"]["all"]["n"], len(played))
+        # the last 5 years of 2027-12-01 start on 2022-12-01: every 2024 trade is in both bars
+        self.assertEqual(state["setups"]["Up breaks"]["last5"]["n"], len(played))
+        st, _, body = self.req("GET", f"/api/v1/systems/{c['id']}/backtest")
+        self.assertEqual(
+            (st, body["state"], body["trades"]), (200, "done", state["trades"])
+        )
+
+
 class SystemBacktests(unittest.TestCase):
     """Each system's backtest trades are its own: an import replaces that system's untouched trades and no other's."""
 
