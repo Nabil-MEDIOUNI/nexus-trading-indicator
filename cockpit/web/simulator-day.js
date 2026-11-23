@@ -108,9 +108,9 @@
   // ---- the panel
   const sec = (part, title, inner) => `<h4 class="review-sec-h"><button type="button" class="review-fold" data-fold="${part}" aria-expanded="${!folds[part]}">${IC.chev}<span>${title}</span></button></h4><div class="review-body"${folds[part] ? " hidden" : ""}>${inner}</div>`;
   function talkHtml(key, lesson, ask) {
-    const said = (lesson && lesson.said) || [], busyNow = talks.has(key);
+    const said = (lesson && lesson.said) || [], busyNow = talks.has(key) || late.has(key);
     const conv = said.map((x) => `<div class="review-msg ${x.by === "claude" ? "claude" : "trader"}"><span class="who">${x.by === "claude" ? "Claude" : "You"}</span><div class="txt">${esc(x.words)}</div></div>`).join("")
-      + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div><button type="button" class="btn ghost sm review-stop" data-talk-stop="${key}">Stop</button></div>` : "");
+      + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div>${talks.has(key) ? `<button type="button" class="btn ghost sm review-stop" data-talk-stop="${key}">Stop</button>` : ""}</div>` : "");
     return `<div class="review-conv" aria-live="polite">${conv}</div>${notes[key] ? `<p class="k sd-note" role="status">${esc(notes[key])}</p>` : ""}`
       + `<form class="sd-talk" data-talk="${key}" novalidate><label class="sr" for="sdTalk-${key}">Your message to Claude</label><textarea id="sdTalk-${key}" rows="2" maxlength="8000" placeholder="${esc(said.length ? "Answer Claude or ask it." : ask)}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
       + `<div class="review-compose">${!said.length && !busyNow ? `<button type="button" class="btn ghost" data-talk-start="${key}">Let Claude start</button>` : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
@@ -250,7 +250,11 @@
     if (ChartView.chart) ChartView.chart.replay.pause();
     const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
     if (my !== token) return;
-    if (!r.ok) { const e = $("sdPlaceErr"); if (e) e.textContent = r.problem.detail || r.problem.title; return; }
+    if (!r.ok) {
+      const e = $("sdPlaceErr"), moved = API().kind(r.problem) === "moment-moved";
+      if (e) e.innerHTML = moved ? `Another tab moved this day on. <button type="button" class="btn sm" id="sdReload">Reload the day</button>` : esc(r.problem.detail || r.problem.title);
+      return;
+    }
     take(r.data);
     const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true } : x)); // placed: it stays as placed
     if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
@@ -273,6 +277,36 @@
     }
     paintPos(); paintDay();
   }
+  // his words with no reply after them, said under 3 minutes ago: Claude may still be answering (a reload in the middle
+  // of a call). The day is read again every 4 seconds until the reply is in or 3 minutes have passed
+  const LATE = 180000;
+  function pendingKeys() {
+    if (!round) return [];
+    const last = (t) => { const said = (t && t.said) || []; return said[said.length - 1]; };
+    const out = [];
+    const waiting = (x) => x && x.by === "him" && Date.now() - Date.parse(x.at) < LATE;
+    if (waiting(last(round.talk))) out.push("day");
+    for (const p of round.positions || []) if (waiting(last(p.lesson))) out.push(String(p.at));
+    return out.filter((k) => !talks.has(k));
+  }
+  let pendingTimer = null;
+  function watchPending() {
+    clearTimeout(pendingTimer);
+    const keys = pendingKeys();
+    for (const k of keys) late.add(k);
+    if (!keys.length) { late.clear(); return; }
+    const my = token;
+    pendingTimer = setTimeout(async () => {
+      if (my !== token || !round) return;
+      const r = await API().round(course.id, round.id);
+      if (my !== token) return;
+      if (r.ok) take(r.data);
+      watchPending(); // first: a reply that came clears its waiting line before the panel paints
+      paintPos(); paintDay();
+    }, 4000);
+  }
+  const late = new Set(); // the talks whose reply is still coming after a reload
+
   function stopTalk(key) {
     const c = talks.get(key); if (!c) return;
     c.ctrl.abort();
@@ -284,6 +318,7 @@
     const t = e.target.closest && e.target.closest("#simDetail button");
     if (!t || t.disabled) return;
     if (t.id === "sdPlace") return place();
+    if (t.id === "sdReload") return location.reload();
     if (t.dataset.whyRead) return readWhy(t.dataset.whyRead);
     if (t.dataset.whyWrite) { why[t.dataset.whyWrite] = [{ id: null, words: "", was: "" }]; paintPos(); return; }
     if (t.dataset.whyEdit) { const p = (round.positions || []).find((x) => String(x.at) === t.dataset.whyEdit); why[t.dataset.whyEdit] = (p.reasons || []).map((x) => ({ id: x.id, words: x.words, was: x.words })); paintPos(); return; }
@@ -331,6 +366,7 @@
       if (my !== token) return;
       if (!r.ok) { if (el) el.innerHTML = emptyState(T.offline); return; }
       round = r.data; replay = { moment: round.moment, atEnd: true };
+      watchPending();
       paintAll(); openChart();
     },
     hide() {
