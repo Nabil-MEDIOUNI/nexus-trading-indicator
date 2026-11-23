@@ -43,6 +43,12 @@ VERSIONS = {
     "round.replanned": 1,  # a plan changed before it filled: its new entry, stop and target, from the day's moment
     "round.filled": 1,  # where a position filled (the open of its first minute), written once that minute has closed
     "round.closed": 1,  # a position's result, written once the day has passed its exit
+    "round.cancelled": 1,  # a plan he withdrew before it filled, with what broke it
+    "round.submitted": 1,  # a trade finished: it has its outcome and he submitted it
+    "round.noted": 1,  # a trade he noticed afterwards: seen in hindsight, not counted
+    "round.looked": 1,  # a timeframe he opened, in the order he opened them: never a reason
+    "round.ended": 1,  # the day ended by him. With no plan made it is a pass, with its reason
+    "round.known": 1,  # a day he recognised: set aside, another is dealt
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }

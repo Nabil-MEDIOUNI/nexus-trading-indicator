@@ -356,9 +356,20 @@ class Playing(DayBase):
         self.assertNotIn(
             "ran_to", got
         )  # how far it was played stays on the server (a review, F4)
+        day = f"/api/v1/courses/{course['id']}/rounds/{r['id']}"
+        first = self.req("GET", day)[2]["positions"][0]["id"]
+        self.assertEqual(
+            self.kind(
+                self.place(course, r, "p2", side="short", stop=104, target=101)[2]
+            ),
+            "trade-not-submitted",
+        )  # closed, and not finished yet
+        self.assertEqual(
+            self.req("POST", f"{day}/positions/{first}/submit", {}, key="s1")[0], 200
+        )
         self.assertEqual(
             self.place(course, r, "p2", side="short", stop=104, target=101)[0], 201
-        )  # closed: the next one may come
+        )  # finished: the next one may come
 
     def test_the_fill_and_its_r_are_shown_once_the_fill_minute_has_closed(self):
         """The playthrough, B3: a position showed its entry and 3.43 R, and was paid 2.45 R from a fill it never showed."""

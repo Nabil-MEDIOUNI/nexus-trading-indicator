@@ -92,7 +92,7 @@ class Talk(TalkBase):
         self.assertNotIn("The result:", self.prompts()[0])
         self.assertIsNone(body["positions"][0]["result"])
 
-    def test_his_words_and_claudes_reply_are_kept_and_claude_sees_the_result_once_shown(
+    def test_his_words_and_claudes_reply_are_kept_and_claude_is_never_told_the_result(
         self,
     ):
         c, r, start = self.placed()
@@ -117,7 +117,9 @@ class Talk(TalkBase):
             five and all(x.startswith(("today ", "the day before ")) for x in five),
             five[:3],
         )
-        self.assertIn("The result: it reached its target", p)
+        # what came after the entry is not a reason: the talk of a trade never holds its result (decision 13)
+        self.assertNotIn("reached its target", p)
+        self.assertNotIn("The result:", p)
         self.assertIn(" R", p)
         for word in ("USD", "$", "fee", "money"):
             self.assertNotIn(word, p)

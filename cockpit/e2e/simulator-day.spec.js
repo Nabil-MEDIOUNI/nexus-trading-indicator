@@ -234,3 +234,24 @@ test("a reload while Claude answers keeps his words and shows the reply when it 
   await expect(page.locator(".sd-pos.is-open .review-msg:not(.thinking) .who")).toHaveText(["Claude", "You", "Claude"], { timeout: 60000 });
   await expect(page.locator(".sd-pos.is-open .review-msg.thinking")).toHaveCount(0); // the reply in, the waiting line gone
 });
+
+test("a trade is finished before the next: a cancelled plan says why, Submit the trade ends it, then the next can be drawn", async ({ page, app }) => {
+  test.setTimeout(300000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page, "One at a time");
+  const base = `/api/v1/courses/${cid}/rounds/${rid}`, k = (s) => ({ "Idempotency-Key": `oat-${s}` });
+  // a plan far under the price, then withdrawn: the page has no way to plan with an entry yet, so the request is made by hand
+  const p = await api(page, "POST", `${base}/positions`, { side: "long", entry: 90, stop: 85, target: 110, at: round.moment, grade: "B" }, k("p"));
+  expect(p.status, JSON.stringify(p.body)).toBe(201);
+  const x = await api(page, "POST", `${base}/positions/${p.body.positions[0].id}/cancel`, { why: "The level broke before the price came.", at: round.moment }, k("x"));
+  expect(x.status, JSON.stringify(x.body)).toBe(200);
+  await openDay(page, cid, rid);
+  const pos = page.locator("#sdPos .sd-pos");
+  await expect(pos.locator("summary")).toContainText("cancelled before the fill: The level broke before the price came.");
+  await expect(page.locator("#sdPos [data-tool]")).toHaveCount(0); // the next trade is not offered yet
+  await pos.getByRole("button", { name: "Submit the trade" }).click();
+  await expect(page.locator("#sdPos [data-submit]")).toHaveCount(0);
+  await expect(page.locator("#sdPos [data-tool]")).toHaveCount(2); // Draw a long, Draw a short
+  expect((await day(page, cid, rid)).positions[0].submitted).toBe(true);
+});

@@ -46,6 +46,7 @@
     move: (id, rid, to, key) => call("POST", `${r(id, rid)}/moves`, { to }, { key }),
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
+    submit: (id, rid, pid, key) => call("POST", `${r(id, rid)}/positions/${pid}/submit`, {}, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
   };
 })(window);

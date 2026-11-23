@@ -33,7 +33,7 @@
   const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
   const market = () => `round:${course.id}:${round.id}`;
-  const over = () => round.moment >= round.end;
+  const over = () => round.moment >= round.end || (!!round.status && round.status !== "open"); // at its last minute, ended or set aside
   const openPos = () => (round.positions || []).find((p) => !p.result);
   const drawn = () => ((ChartView.day && ChartView.day.drawings) || round.drawings || []).filter((d) => (d.tool === "long" || d.tool === "short") && !d.locked).pop();
   // a drawing already placed is locked on the chart, and the day's positions say so after a reload too
@@ -130,12 +130,13 @@
           : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
-    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">${on.readOnly ? "Open. It has no result." : "Open. Its result shows when the day reaches its stop or its target."}</p>${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}</div>`);
-    if (!o && !d && !over() && !on.readOnly) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
+    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">${on.readOnly ? "Open. It has no result." : "Open. Its result shows when the day reaches its stop or its target."}</p>${talkHtml(o.id, o.lesson, "Tell Claude why you took it.")}</div>`);
+    const unsubmitted = done.some((p) => !p.submitted); // a trade is finished before the next one is offered
+    if (!o && !d && !over() && !on.readOnly && !unsubmitted) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     for (const p of done.slice().reverse()) {
-      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : x.exit === "not triggered" ? `never reached the entry${x.touched ? ": the price touched it and did not trade through" : ""}` : x.exit === "void" ? "void: the price reached the target before the entry" : "still open after the weeks played";
-      const open = !["no trade", "not triggered", "void"].includes(p.result.exit) && !((p.lesson || {}).said || []).some((x) => x.by === "him"); // a trade he has not talked about yet stays open
-      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}</details>`);
+      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : x.exit === "not triggered" ? `never reached the entry${x.touched ? ": the price touched it and did not trade through" : ""}` : x.exit === "void" ? "void: the price reached the target before the entry" : x.exit === "cancelled" ? `cancelled before the fill: ${x.why || ""}` : "still open after the weeks played";
+      const open = !["no trade", "not triggered", "void", "cancelled"].includes(p.result.exit) && !((p.lesson || {}).said || []).some((x) => x.by === "him") || (!p.submitted && !on.readOnly); // a trade he has not talked about or not submitted yet stays open
+      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(p.id, p.lesson, "Tell Claude why you took it.")}${p.submitted || on.readOnly ? "" : `<div class="review-btns"><button type="button" class="btn" data-submit="${esc(p.id)}">Submit the trade</button></div><p class="sim-err" data-submit-err="${esc(p.id)}" role="alert"></p>`}</details>`);
     }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
     const openNow = [...box.querySelectorAll("details[open] summary")].map((s) => s.textContent);
@@ -169,6 +170,15 @@
   }
 
   // ---- placing, talking
+  async function submitTrade(pid) {
+    const my = token, r = await API().submit(course.id, round.id, pid, API().newKey());
+    if (my !== token) return;
+    if (!r.ok) {
+      if (API().kind(r.problem) === "trade-submitted") { const again = await API().round(course.id, round.id); if (again.ok && my === token) { take(again.data); paintPos(); } return; } // submitted in another tab
+      const e = document.querySelector(`[data-submit-err="${pid}"]`); if (e) e.textContent = r.problem.detail || r.problem.title; return;
+    }
+    take(r.data); paintPos();
+  }
   async function place() {
     const d = drawn(); if (!d || !replay.atEnd) return;
     if (ChartView.chart) ChartView.chart.replay.pause();
@@ -183,14 +193,15 @@
     const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true } : x)); // placed: it stays as placed
     if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
     saveDrawings(list);
-    talk(String(round.moment), null, true); // Claude opens the position's talk
+    const mine = (round.positions || [])[(round.positions || []).length - 1];
+    if (mine) talk(mine.id, null, true); // Claude opens the position's talk
   }
   async function talk(key, words, start) {
     if (talks.has(key)) return;
     const my = token, call = `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, ctrl = new AbortController();
     talks.set(key, { ctrl, call }); delete notes[key];
     paintPos(); paintDay();
-    const body = { ...(key === "day" ? {} : { at: Number(key) }), ...(start ? { start: true } : { words }) };
+    const body = { ...(key === "day" ? {} : { id: key }), ...(start ? { start: true } : { words }) };
     const r = await API().talk(course.id, round.id, body, API().newKey(), call, ctrl.signal);
     if (my !== token) return;
     talks.delete(key);
@@ -210,7 +221,7 @@
     const out = [];
     const waiting = (x) => x && x.by === "him" && Date.now() - Date.parse(x.at) < LATE;
     if (waiting(last(round.talk))) out.push("day");
-    for (const p of round.positions || []) if (waiting(last(p.lesson))) out.push(String(p.at));
+    for (const p of round.positions || []) if (waiting(last(p.lesson))) out.push(p.id);
     return out.filter((k) => !talks.has(k));
   }
   let pendingTimer = null;
@@ -243,6 +254,7 @@
     if (!t || t.disabled) return;
     if (t.id === "sdPlace") return place();
     if (t.id === "sdReload") return location.reload();
+    if (t.dataset.submit) return submitTrade(t.dataset.submit);
     if (t.id === "sdNext" && on.next) return on.next();
     if (t.id === "sdNow") return ChartView.dayGo(round.moment);
     if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }
