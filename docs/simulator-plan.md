@@ -1,0 +1,333 @@
+# The Simulator: build plan
+
+How `docs/simulator-design.md` gets built. The design says what and why. This file says in what order, how each step is
+proven, and where the work stands. The wireframes are the reference for every page:
+https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
+
+## Where it stands
+
+| Phase | What | Deciding test | State |
+|---|---|---|---|
+| 0 | The facts and the known history | `tests/test_fact_inventory.py`, `tests/known-history.test.js` | Not started |
+| 1 | Clear the ground | `tests/test_clean_ground.py` | Not started |
+| 2 | One planned trade a day | `tests/test_simulator_plan.py` | Not started |
+| 3 | The whole day | `tests/test_simulator_day.py` | Not started |
+| 4 | The pages | `e2e/simulator-day.spec.js` | Not started |
+| 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Not started |
+| 6 | Conditions and their reader | `tests/condition-reader.test.js` | Not started |
+| 7 | The check | `e2e/simulator-check.spec.js` | Not started |
+| 8 | The scout on history | `e2e/simulator-scout.spec.js` | Not started |
+| 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Not started |
+| 10 | The bodyguard | `e2e/simulator-account.spec.js` | Not started |
+| 11 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
+| 12 | The whole thing under stress | `e2e/simulator-whole.spec.js` | Not started |
+
+A phase is done when its deciding test passes, its edge cases each have a test, the full suites are green, its pages were
+looked at rendered at 1280 and 390 wide, and one fresh review of its diff found nothing blocking. Then it is committed on
+`simulator` and the desk on 1112 is moved to that commit.
+
+**Waiting on the trader before their phase:** whether weekends are dealt, and whether he ever enters beyond the price (a
+stop entry), both before phase 2 and both with a default that holds until he says otherwise (weekdays only, limits and
+entries at the price now only). The two rules of `CLAUDE.md` the bodyguard changes (phase 10). Every bar is his and is asked when its number first exists (phases 7 to 10).
+
+## How the work is done
+
+**The design is the source.** Nothing is built that the design does not say. When the build shows the design is wrong, the
+design's decision log gets a new row first, with what was rejected and why, then the code follows. A change that touches
+what the trader decided is his to make: it is asked, never assumed.
+
+**Each phase starts with its deciding test.** It is written first, seen to fail, and it plays the phase the way he would
+use it, in the browser, on a made up history where the right answer is known.
+
+**Three tiers of checks** (the until-done skill, Keeping it fast):
+
+| Tier | When | What runs |
+|---|---|---|
+| 1 | After each change | The tests of the touched files, lint. Seconds |
+| 2 | After each task | The phase's deciding test. A minute or two |
+| 3 | Once, at the end of the phase | Unit, server, every browser file the phase reaches, one fresh review of the diff |
+
+After a review only what the fixes touch runs again, with the deciding test. The full suites run one more time at the
+phase's last cycle. Three review cycles a phase at most, then what is left goes to the trader.
+
+**Edge cases and stress belong to the phase that owns them.** Each phase below lists its own. None is left for the end.
+Phase 12 is for what only shows when everything runs together.
+
+**Fast for him too.** A day takes him minutes. What the system does after a submit (reading the story, counting, the check)
+runs behind and never holds the next day back. Nothing is computed twice.
+
+**Facts before code.** A step that rests on something outside the repo (how fills are judged, how agreement is measured,
+how a holdout is kept honest) names its source in the design. A step that has none gets one found first.
+
+**One name for one thing.** Every label on a page, in a prompt and in the code is from the design's list, The words. A new
+label is added there first.
+
+**No generated look, in pages or in words.** The pages follow the wireframes: tables and hairlines, one accent, numbers in
+columns, no pill on everything, no card around every block. Every page is rendered at both widths and looked at before it
+is shown. Text is plain English with no dash and no semicolon, goes through `plainText`, and says exactly what is there. A
+name or a number that is not his is never shown as his.
+
+**The platform's rules hold throughout** (`CLAUDE.md`): the trader's server on 1111 is never touched, R only, Berlin time,
+no lookahead, one code for the backtest, the forward test and Live, the scout and the bodyguard, nothing moves by itself.
+His conditions and setups are his data and live in `cockpit/data`, never in the repo.
+
+## Phase 0: the facts and the known history
+
+**Goal.** Know, before anything is built, whether his way of trading can be said in the engine's facts, and have a history
+where every right answer is known.
+
+**Deciding test.** `tests/test_fact_inventory.py` holds the inventory as data and fails when a line marked expressible has
+no fact behind it. `tests/known-history.test.js` proves the made up history holds exactly the setups planted in it.
+
+1. Read his existing reviewed trades and their reasons, and the days of the old simulations, read only. Write each reason
+   as a line and mark it: a fact exists, a fact is missing, cannot be a fact.
+2. The missing facts, written down with what each needs. Known already: a session high or low not taken yet, the previous
+   day's levels, a closed candle of a timeframe.
+3. The made up history: a few markets and weeks with planted setups, plans that never fill, days to pass. It grows with
+   each phase and is the ground of every deciding test.
+
+**Edge cases.** A reason that is two reasons. A reason said once. A reason about what came after the entry.
+
+**Done when.** The inventory is in the design as a short table, and the trader has seen what the engine cannot say.
+
+## Phase 1: clear the ground
+
+**Goal.** The folder holds only what the design uses, and everything still runs.
+
+**Deciding test.** `tests/test_clean_ground.py`: the removed modules and routes are gone, no kept file imports one, and the
+server starts and serves the first page.
+
+1. Commit the uncommitted rule sandbox work as it is, in a commit of its own, so nothing is lost.
+2. Remove the four levels: `simulator_path.py`, its routes, the level pages and forms, their tests and browser files.
+3. Remove the generated rules: `rule-child.js`, `rule-host.js`, `rule-run.js`, the code parts of `system_rules.py`, the
+   system branch of `detect-live.js` and `live_detect.py`, their tests.
+4. What replaces graduation: a simulation becomes a system when he says so, once a setup has earned its place (phase 10). Until then the
+   system pages stay as they are for the test system every browser server holds.
+5. Old simulations and their events open read only and say they are from before. No data file of his is deleted.
+6. `docs/simulator.md` becomes a short pointer to the design. `CLAUDE.md` and Help say what is true now.
+
+**Done when.** The suites are green with the smaller code, and `git grep` finds no name of a removed part.
+
+## Phase 2: one planned trade a day
+
+**Goal.** In the store and the server: a blind day with one plan that fills, misses or expires, played by the strict
+player.
+
+**Deciding test.** `tests/test_simulator_plan.py`, on the known history: a buy planned under the price fills when the price
+trades through it, a touch does not fill, an entry beyond the price is refused, a plan not reached by the day's end
+expires, and a filled trade runs past the day.
+
+1. A position has an id. A plan has an entry price apart from the price now, and its versions.
+2. `play_strict` plays it, with the plans the price only touched as a new output.
+3. The day's hours as a setting of the simulation: 00:00 to 23:59 Berlin. `day_bounds` reads the setting, and a simulation
+   from before keeps 07:00. Four places hang on 07:00 today: the price scale (`simulator_blind.day_base`), the talk's
+   prompt (`simulator_talk._candles` and its texts), two error texts in `simulator_courses.py`, and `web/simulator-day.js`.
+4. The days of the week and the windows as settings that bind the system too. Weekdays only until he says otherwise.
+5. A plan is a limit on the pullback side or an entry at the price now. A stop entry is refused.
+6. The day's moment never goes back. A new plan is at the day's moment.
+
+**Edge cases.** The price gaps through the entry. The target reached before the entry. The entry and the stop in one
+minute. A fill in the day's last minute. A trade that runs for days: the days it ran through are never dealt for that
+market. A retry of every write. Two tabs.
+
+## Phase 3: the whole day
+
+**Goal.** A day holds everything he does in one.
+
+**Deciding test.** `tests/test_simulator_day.py`: a day with a filled trade, a plan never reached, a plan cancelled with
+its reason and a hindsight note, a day passed, a day set aside with "I know this day".
+
+1. Several trades: a new one after the one before closed or was cancelled. While a plan waits he can cancel it and plan
+   again. "Never reached the entry" is the day's end only. A trade past the day ends the day.
+2. Cancel with its reason. "Seen in hindsight, not counted". The pass with its reason.
+3. The grade before the result.
+4. "I know this day". Days dealt at random across years and markets, with how his days are spread.
+5. What he opened and in what order, recorded, never a reason.
+6. The talk in two halves, on `simulator_talk.py`. The candles Claude is given end at the trade's order moment, where
+   today's prompt gives them to the day's moment with the position's result.
+7. A talk a trade. A later talk is given the day's earlier trades: plans, stories, what was kept, outcomes. It asks what
+   changed and how the trades relate, and never asks twice for what he already said. Words about an earlier trade are
+   added to it as review, never as a reason. A reason resting on an earlier result goes to what the system cannot check.
+8. A trade is finished, with its outcome and submitted, before "Another trade this day" is offered.
+
+**Edge cases.** A second trade asked for while the first is open. A talk with no answer, then the next trade. A later talk
+that speaks of an earlier trade. A day when the clock changes. He plans, cancels, plans again. He changes a plan before the fill. He passes every day. Every past day
+dealt. A day never dealt twice. A day with a gap never dealt. The clock change weeks. Claude down, slow, stopped mid
+answer.
+
+**Stress.** A day with 20 trades. 500 days in one simulation.
+
+## Phase 4: the pages
+
+**Goal.** The first page, a new simulation and the day, as the wireframes draw them.
+
+**Deciding test.** `e2e/simulator-day.spec.js`: from "New simulation" through a day of several trades to the saved day, in
+the browser, with the fake Claude.
+
+1. The first page as a table: empty state, rows, "Trade day N", "Continue day N".
+2. New simulation: name, style, windows all on, chart layers with RSI, S/R channels and Volume off.
+3. The day: plan, Go, the story, several trades, no trade, saved, on the Reviews page's web parts.
+4. The saved day: results, the market and the date, edit with the earlier one kept.
+5. A test that fails when a page shows a label that is not in the design's list, The words.
+
+**Edge cases.** A day left open and continued. The browser closed after Go. A reload during Go, the talk, submit.
+
+**Stress.** 500 days on the first page inside its speed budget. Every page at 320, 390, 768, 1280 and 1920 wide.
+
+## Phase 5: how you trade, setups, families
+
+**Goal.** The simulation's page says back how he trades, in his words, with what each line rests on.
+
+**Deciding test.** `e2e/simulator-how.spec.js`: after a scripted run of days the page shows the right lines with the right
+counts, proposes one setup at 3 alike and one family, lists the trade that fits none and what was never a reason.
+
+1. The lines, in six parts, proposed by Claude from what he said and drew, each with its evidence. He confirms each.
+2. "Correct it" on a line, "Fix this" on a saved day.
+3. A setup proposed at 3 alike, shown side by side, named by him. It starts from what the three share, the rest is listed
+   as "varies". A family at 2 setups of one idea, holding their shared lines once.
+4. Trades that fit no setup: point it to a setup, a new setup, not my way.
+5. What is on his chart and was never a reason.
+6. A saved day, a line and a plan each keep their earlier ones, with their dates and what caused each.
+7. "Its lines settle": a setup's new days add nothing new, confirmed by 2 or 3 more. Claude proposes it, he confirms.
+
+**Edge cases.** A setup that never reaches 3. Two setups merged. A setup renamed. A trade moved to another setup: the
+evidence of both is counted again. A setup moved to another family. A line that stops holding. Two setups
+that fit one trade. An edit of an old day changes the counts. Claude down while the lines are read.
+
+**Stress.** 300 days and 12 setups on the page inside its budget.
+
+## Phase 6: conditions and their reader
+
+**Goal.** A confirmed line is a condition the engine checks, the same way everywhere.
+
+**Deciding test.** `tests/condition-reader.test.js`, on the known history: the reader finds every planted setup with its
+forming, its entry and its cancel, and a run cut at any moment equals the whole run up to that moment.
+
+1. The format: checks and levels. A setup as steps in order, each with how long it may wait.
+2. The reader with memory, its state rebuilt from the candles alone. One reader for the check, the backtest and Live.
+3. The facts phase 0 found missing, each with its no lookahead test.
+4. A line to a condition, proposed once by Claude, said back in plain words, kept or corrected by him.
+5. "What the system cannot check yet", counted as a gap.
+6. The count with no outcomes, as a rate a year and a market, each run counted as a version.
+7. The lock: the fingerprint as the design defines it, the moment, what it was checked on. A version is a new fingerprint.
+   A try is a fingerprint that produced a number. "Exploring" runs on a copy, marked and counted.
+8. A family's line with one open value that each setup fills.
+9. His bar for a plausible count, asked before the count is first shown.
+
+**Edge cases.** A condition asked about a time after its close is refused. The hours, the days of the week and the windows
+bind the reader. The reader's memory carries over midnight, and a setup still standing at the next day's first close
+forms there as a new plan. "The previous day" is the Berlin day. The same setup locked again unchanged is nothing new. A
+locked setup is changed on a copy. A family line corrected gives every setup under it a new version. A cancel at a
+5m close against a fill on a 1m candle: the earlier minute wins.
+
+**Stress.** The reader over ten years of one market inside a time budget, the same answer twice.
+
+## Phase 7: the check
+
+**Goal.** The system's own call, sealed before he sees a day, compared with his.
+
+**Deciding test.** `e2e/simulator-check.spec.js`: the seal is written before the day's chart is served, the agreement shows
+trades found, passes left alone and the forming, sealed apart from rerun, each with its range.
+
+1. The sealed call for each new day: forming, entry, cancel or nothing, stored with the version of the conditions.
+2. Plans and calls matched one to one. The window, with the spread of his real gaps beside it.
+3. Sealed and rerun, never mixed. Only sealed moves a setup forward.
+4. His bars: asked before a number is first shown, written with their time.
+5. He says the system is right on a day.
+
+**Edge cases.** The conditions change mid simulation: a seal already written stays and counts for its version. A day
+dealt before a change and finished after it. He ends a day early: the day must reach its end to count. A call made while
+his position was open is counted apart.
+
+## Phase 8: the scout on history
+
+**Goal.** His way, run on every past day before the sealed 12 months.
+
+**Deciding test.** `e2e/simulator-scout.spec.js`: a scripted simulation whose backtest numbers are known in advance, by
+setup and by year, his own days reported apart.
+
+1. The backtest protocol of the design, step by step: the scout locked, his bars written, the history's stamp recorded.
+2. The report a setup: by year, by market, by window, with ranges, his own days apart, "too few" where it is.
+3. Against chance: the random baseline of the same side, windows and years, a fixed seed.
+4. Fast: a market's facts built once. A pool with a named memory floor, built here as `cockpit/tools/pool.js` with its own
+   test. The baseline on the engine's own strict player, with its own time budget. A run kept under its fingerprint and
+   the history's stamp (each market's minute count, the exam year's first date), stop and pick up.
+5. Numbers out of date after an edit or a corrected line, said on the page.
+
+**Edge cases.** A setup with few trades shows no number. A backtest that loses a market to an error says so. The history
+grows while it runs. It is stopped half way. The baseline run twice gives the same answer.
+
+**Stress.** 50,000 trades: the page lists the newest, the numbers count all. A reload during the backtest. Every market
+over ten years inside a time budget and under the memory floor. The same locked setup asked twice is computed once.
+
+## Phase 9: the honesty checks
+
+**Goal.** The numbers of phase 8 cannot be fooled, by him or by the system.
+
+**Deciding test.** `tests/test_exam_ledger.py`: the sealed months are taken once, and a copy, a rename, a merge and a
+second simulation are refused. `e2e/simulator-mine.spec.js`: a marked trade's result is never shown.
+
+1. One exam ledger for the trader, keyed by the conditions, its two dates written at the freeze.
+2. Mine or not mine: a random sample, cut at the order moment, only the totals shown.
+3. Each number of a condition moved one step up and down.
+4. The count of tries, a family: every version and every variant, shown.
+5. An edit never changes a frozen version.
+
+**Edge cases.** The newest 12 months move as real time passes. Days he watched live are left out of an exam. A family with
+one earned setup and one still learning. A setup moved to another family keeps its tries.
+
+**Stress.** 40 versions of one setup: the page still shows which number belongs to which, and the count of tries.
+
+## Phase 10: the bodyguard
+
+**Before it starts:** the trader's word on the two rules of `CLAUDE.md` it changes.
+
+**Goal.** The account played the way he trades it, from setups that earned their place.
+
+**Deciding test.** `e2e/simulator-account.spec.js`, on a known trade list: one trade at a time, only earned setups, each
+skipped trade logged with its reason, and the accounts started on every day give the known share passed.
+
+1. The three states of a setup. Earned on his word, against his bar.
+2. The choosing as a layer above `trader_book.py`, which stays as it is.
+3. One trade at a time. Two earned at one moment: the stronger record.
+4. The log of what it left out, with how those trades did.
+5. Accounts started on every day, the daily limit included, labelled "on the years it was chosen from".
+6. Against no choice. Shuffled orders. Set on older years, tested on later ones.
+7. "Make it a system", on his word, once a setup has earned its place: a release.
+
+**Edge cases.** No setup has earned its place. An earned setup falls away. An account that ends on a day's loss.
+
+**Stress.** An account started on every day of ten years inside a time budget, the same result twice.
+
+## Phase 11: forward and Live
+
+**Goal.** The frozen pair on new days, as alerts he trades by hand.
+
+**Deciding test.** `e2e/simulator-live.spec.js`: a forming alert in his terms, an entry, a cancel, "not my trade" turning
+into a day to talk through, and a setup that falls away sent back on his word.
+
+1. Live paused until he starts it. Forming, entry and cancel as alerts, each in his terms.
+2. Its numbers beside what the backtest said to expect.
+3. "Not my trade". A setup that falls away: back on watch, or back to the Simulator.
+4. A change to a system is a new release, and its forward record starts again.
+
+**Edge cases.** The prop desk's price differs from Kraken's. The history has a gap. The computer slept.
+
+## Phase 12: the whole thing under stress
+
+**Goal.** Everything together, the way he will use it for weeks.
+
+**Deciding test.** `e2e/simulator-whole.spec.js`: one simulation from its first day to a system with a live alert, in the
+browser, on the known history.
+
+1. Every edge case of the design's table has a test, and the table says which.
+2. Every stress test of the design's list.
+3. Help and Settings say what is true.
+4. A walk of every page at 320, 390, 768, 1280 and 1920 wide.
+5. One fresh review of the whole.
+
+## What can stop the work
+
+Only these: a decision that is his (a threshold, a name, a look, a change to what he decided), a design row that the build
+proves wrong and that touches his decisions, or a phase whose third review cycle still finds something blocking.
+Everything else is decided from evidence and written in the ledger.
