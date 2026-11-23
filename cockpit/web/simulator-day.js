@@ -179,9 +179,10 @@
   // from level 3 the setup is named with the trade, before it is placed: never after any result can be seen
   function namePick() {
     const path = on.path && on.path();
-    if (!path || !path.done[1]) return "";
-    const keep = path.setups.filter((s) => !s.retired), pick = picks.draft != null ? picks.draft : keep.length ? keep[0].id : "";
-    return `<label class="sd-sub" for="sdName">Which setup is it?</label><select id="sdName" data-pick="draft">${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`;
+    const keep = path ? path.setups.filter((s) => !s.retired) : [];
+    if (!path || !path.done[0] || !keep.length) return "";
+    const pick = picks.draft != null ? picks.draft : ""; // nothing picked for him: a careless click never names a setup
+    return `<label class="sd-sub" for="sdName">Which setup is it?</label><select id="sdName" data-pick="draft"><option value=""${pick === "" ? " selected" : ""}>Pick one</option>${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value="-"${pick === "-" ? " selected" : ""}>None of them</option></select>`;
   }
   // from level 3: which of his setups the trade is, named while it is open (never after its result, so a loser is
   // never left out of the measure), and whether it follows it, which he may change later
@@ -199,7 +200,7 @@
       return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(line)}</p>${c.note && c.setup ? `<p class="k">${esc(c.note)}</p>` : ""}`
         + `<div class="review-btns">${kept ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "Mark as not following" : "Mark as following"}</button>` : ""}</div>${err}</div>`;
     }
-    if (p.result) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="k">No setup was named before its result, so it stays out of the measure.</p></div>`;
+    if (p.result || round.moment > p.at) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="k">No setup was named when it was placed, so it stays out of the measure.</p></div>`;
     if (!keep.length) return "";
     const pick = picks[key] != null ? picks[key] : keep[0].id;
     return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it? Name it before its result.</label><select id="sdChk-${key}" data-pick="${key}">${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`
@@ -256,7 +257,9 @@
   async function place() {
     const d = drawn(); if (!d || !replay.atEnd) return;
     if (ChartView.chart) ChartView.chart.replay.pause();
-    const naming = !!document.getElementById("sdName"), named = naming ? (document.getElementById("sdName").value || null) : undefined;
+    const naming = !!document.getElementById("sdName"), chosen = naming ? document.getElementById("sdName").value : "";
+    if (naming && !chosen) { const e = document.getElementById("sdPlaceErr"); if (e) e.textContent = "Pick its setup first, or None of them."; return; }
+    const named = chosen === "-" ? null : chosen;
     const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment, ...(naming ? { setup: named } : {}) }, API().newKey());
     if (my !== token) return;
     if (!r.ok) {

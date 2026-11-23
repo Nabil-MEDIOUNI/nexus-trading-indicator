@@ -172,11 +172,11 @@
     if (path.graduated && stale) return { h: "Run the backtest again", t: "A rule changed since the last backtest, so its results tested other code.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `${bt.error || "It stopped."} Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} done, each one rule on one market. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    const fading = path.graduated && (rules || []).find((r) => r.forward && r.forward.fading);
+    if (fading) return { h: `${fading.name} is fading`, t: "Its last 30 forward trades average 0 R or less. Send it back to the Simulator, or keep it running.", label: "Open your rules", href: `${home()}/rules` };
     // a backtest that is not whole never leads on to Live: what is missing is said, and the rule is written again
     if (path.graduated && bt && bt.state === "done" && bt.lookahead) return { h: "A rule reads after its moment", t: "The backtest found a rule whose trades change when the history is cut at their moment. Let Claude write it again, then run the backtest again.", label: "Open your rules", href: `${home()}/rules` };
     if (path.graduated && bt && bt.state === "done" && (bt.error_markets || []).length) return { h: "The backtest is not whole", t: `${plural(bt.error_markets.length, "market", "markets")} stopped with an error, so their trades are missing: ${(bt.errors || [])[0] || "no reason given"}. If the rule caused it, let Claude write it again, then run the backtest again.`, label: "Open your rules", href: `${home()}/rules` };
-    const fading = path.graduated && (rules || []).find((r) => r.forward && r.forward.fading);
-    if (fading) return { h: `${fading.name} is fading`, t: "Its last 30 forward trades average 0 R or less. Send it back to the Simulator, or keep it running.", label: "Open your rules", href: `${home()}/rules` };
     if (path.graduated && !(rules || []).some((r) => r.forward && r.forward.n)) return { h: "The backtest is done", t: `${btLine() || "Its trades are on the Backtest page."} Next, the forward test: Live starts paused, start it there.`, label: "Open Live", href: `/systems/${sim.id}/live` };
     if (path.graduated) return { h: "Your system runs", t: btLine() || "Its trades are on the Backtest page.", label: "Open Live", href: `/systems/${sim.id}/live` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
@@ -288,9 +288,9 @@
   }
   function checksPart() {
     const names = Object.fromEntries(path.setups.map((s) => [s.id, s.name]));
-    const rows = days.flatMap((d) => (d.positions || []).map((p) => ({ d, p }))).filter((x) => x.p.check && x.p.check.follows != null).slice(-path.rules.checks).reverse();
+    const rows = days.flatMap((d) => (d.positions || []).map((p) => ({ d, p }))).filter((x) => x.p.check && (x.p.check.follows != null || x.p.result)).slice(-path.rules.checks).reverse();
     return `<section class="rp-card sim-card" aria-labelledby="simChkH"><h3 id="simChkH">Your last checked trades</h3>`
-      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup ? `${p.check.follows ? "Follows" : "Does not follow"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, name the setup of each trade before you place it.</p>`)
+      + (rows.length ? `<ol class="sim-rows">${rows.map(({ d, p }) => `<li><a href="${home()}/days/${esc(d.id)}">${esc(weekday(p.at))} ${esc(clock(p.at))}, ${esc(p.side)}</a><span class="k">${p.check.setup && p.check.follows == null ? `${esc(names[p.check.setup] || "A setup")}: not checked, counts as not following` : p.check.setup ? `${p.check.follows ? "Follows" : "Does not follow"} ${esc(names[p.check.setup] || "a setup")}` : "No setup"}</span></li>`).join("")}</ol>` : `<p class="k">No trade checked yet. On a day, name the setup of each trade before you place it.</p>`)
       + `</section>`;
   }
   function measurePart() {

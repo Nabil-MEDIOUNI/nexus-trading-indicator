@@ -217,6 +217,7 @@ def run(module, spans, daily=True, timeout=600, sample=0):
                 "trades": [],
                 "errors": [f"the rule ran longer than {timeout} seconds"],
                 "differ": [],
+                "timeout": True,
             }
     if p.returncode != 0:
         return {
@@ -611,6 +612,10 @@ def run_backtest(c):
             spans = [{"coin": coin, **sp} for sp in spans_of(dates)]
             if spans:
                 got = run(module, spans, daily=False, timeout=3600, sample=50)
+                if got.get(
+                    "timeout"
+                ):  # a rule that hangs ends the backtest at once, never an hour a market
+                    raise RuntimeError(f"{name} ran longer than an hour on {coin}")
                 if got.get("errors"):
                     state["errors"] += got["errors"][:2]
                     state.setdefault("error_markets", []).append(coin)
@@ -634,7 +639,12 @@ def run_backtest(c):
             _write(backtest_path(cid), state)
             say("%s: %s %s done, %d trades so far", cid, name, coin, len(trades))
     # the Backtest page holds 50000 trades at most: the latest are listed, the numbers below count them all
-    listed = sorted(trades, key=lambda x: x["orderAt"])[-50000:]
+    # a rule that reads after its moment lists no trade: its numbers are not honest (its old rows are cleared too)
+    listed = (
+        []
+        if state.get("lookahead")
+        else sorted(trades, key=lambda x: x["orderAt"])[-50000:]
+    )
     imported = backtest_store.import_backtest_trades(
         shared.REVIEWS_DIR, listed, source="backtest", system=cid
     )

@@ -207,7 +207,9 @@ test("from level 3 a trade's setup is named while it is open, its reasons are ke
   await openDay(page, cid, rid);
   await drawLong(page);
   // from level 3 the setup is named before the trade is placed: never after its result can be seen
-  await expect(page.locator("#sdName option")).toHaveText(["London sweep", "NY reversal", "None of them"]);
+  await expect(page.locator("#sdName option")).toHaveText(["Pick one", "London sweep", "NY reversal", "None of them"]);
+  await page.locator("#sdPlace").click(); // nothing picked: never placed with a setup he did not choose
+  await expect(page.locator("#sdPlaceErr")).toHaveText("Pick its setup first, or None of them.");
   await page.locator("#sdName").selectOption({ label: "NY reversal" });
   await page.evaluate(() => ChartView.dayGo(ChartView.day.edge)); // a repaint: his pick stays
   expect(await page.locator("#sdName option:checked").innerText()).toBe("NY reversal");
