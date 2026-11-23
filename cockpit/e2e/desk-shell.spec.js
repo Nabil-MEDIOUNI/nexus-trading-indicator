@@ -494,7 +494,7 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/settings?asof=${ASOF}`);
     const nav = page.locator("#settingsBody .set-nav");
-    await expect(nav.locator("a")).toHaveCount(6);
+    await expect(nav.locator("a")).toHaveCount(5); // home: what every simulation shares (decision 57)
     let links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
     for (const r of links) expect(r.height).toBeGreaterThanOrEqual(44);
@@ -512,18 +512,23 @@ test.describe("round 5: dialogs, the top bar and Settings on every device", () =
 
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto(`/settings?asof=${ASOF}`);
-    await expect(nav.locator("a")).toHaveCount(6);
+    await expect(nav.locator("a")).toHaveCount(5); // home: what every simulation shares (decision 57)
     links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.top))).size).toBe(1);
     expect(await nav.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(false); // every part in view on a tablet
-    await page.evaluate(() => window.scrollTo(0, 600));
+    // the menu sticks over a part long enough to scroll: Your data, its table of where things are kept open, on a short window
+    await page.setViewportSize({ width: 768, height: 500 });
+    await page.goto(`/settings/data?asof=${ASOF}`);
+    await page.locator("#settingsBody .set-where summary").click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     const top = await nav.evaluate((n) => n.getBoundingClientRect().top - document.querySelector(".topbar").getBoundingClientRect().bottom);
     expect(top).toBeGreaterThanOrEqual(0);
     expect(top).toBeLessThanOrEqual(16);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/settings?asof=${ASOF}`);
-    await expect(nav.locator("a")).toHaveCount(6);
+    await expect(nav.locator("a")).toHaveCount(5); // home: what every simulation shares (decision 57)
     links = await nav.locator("a").evaluateAll((as) => as.map((a) => a.getBoundingClientRect().toJSON()));
     expect(new Set(links.map((r) => Math.round(r.left))).size).toBe(1); // one under the other
   });

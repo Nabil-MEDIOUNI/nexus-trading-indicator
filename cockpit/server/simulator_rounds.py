@@ -461,6 +461,10 @@ def view(c, rid, r):
     )  # every time of the day as shown: never its true date (Blind times)
     out = {
         "id": rid,
+        "v": c.get(
+            "version"
+        ),  # the simulation's last event: the page keeps the newest answer of two that cross
+        "n": r.get("n"),  # Day N
         "kind": r["kind"],
         "status": r.get("status", "open"),
         "dealt_at": r[
@@ -529,9 +533,13 @@ def view(c, rid, r):
         "looked": [{**x, "at": x["at"] + s} for x in r.get("looked") or []],
         "pass": r.get("pass"),  # an ended day with no plan made, and why
         "why": r.get("why"),
+        "earlier": r.get("earlier")
+        or [],  # the day as it was saved before he edited it
     }
-    if not blind["coin_hidden"]:
+    # the market and the date stay hidden until the day is done: he ended it (a day set aside never names them)
+    done = r.get("status") == "done"
+    if done or not blind["coin_hidden"]:
         out["coin"] = r["coin"]
-    if not blind["date_hidden"]:
+    if done or not blind["date_hidden"]:
         out["date"] = r["date"]
     return out

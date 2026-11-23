@@ -120,6 +120,47 @@ OLD_PAGE_TREES = (
 )
 # a system's page: /systems/<a course's id> and what follows. /systems alone or with an id of another shape leads home.
 SYSTEM_PAGE = re.compile(r"^/systems/c_[a-z0-9]{6,24}(/|$)")
+# the names of the desk's pages: the first part of their address
+PAGE_NAMES = ("simulator", "settings", "help", "chart", "systems")
+# a system's own pages, the part after /systems/<id>/ (with the addresses of before that still lead to them)
+SYSTEM_PAGE_NAMES = (
+    "live",
+    "forward",
+    "backtest",
+    "reviews",
+    "statistics",
+    "improve",
+    "accounts",
+    "trade",
+    "stats",
+    "review",
+)
+SYSTEM_PAGE_KNOWN = re.compile(
+    r"^/systems/c_[a-z0-9]{6,24}/?($|(" + "|".join(SYSTEM_PAGE_NAMES) + r")(/|$))"
+)
+
+
+def _capitals(path):
+    """The address with its names in small letters when one of them was written with capitals, else None. Only the
+    names are lowered: a page's name, a system's id and its page's name, the parts of Settings and Help, a
+    simulation's id and its day. A trade's id (its coin in capitals) and a coin on the Chart keep their letters."""
+    parts = path.split("/")
+    if len(parts) < 2:
+        return None
+    first = parts[1].lower()
+    if first in ("settings", "help", "simulator"):
+        to = path.lower()  # every part of these is a name in small letters
+    elif first == "systems":
+        to = "/".join(
+            p.lower() if i <= 3 else p for i, p in enumerate(parts)
+        )  # /systems/<id>/<page>, the rest kept
+    elif first == "chart" or first in SYSTEM_PAGE_NAMES:
+        to = (
+            "/" + first + path[len(parts[1]) + 1 :]
+        )  # the page's name only: a coin, a trade's id keep theirs
+    else:
+        return None
+    return to if to != path else None
 
 
 class AppHandler(
@@ -311,12 +352,18 @@ class AppHandler(
         self._send(p.status, head, body)
 
     def _v1(self, parsed):
+        read = {"done": False}
+
+        def body():
+            read["done"] = True
+            return self.read_json_body()
+
         try:
             status, head, payload = simulator_courses.handle(
                 self.command,
                 parsed.path,
                 self.headers,
-                self.read_json_body,
+                body,
                 parsed.query,
             )
         except HttpError:
@@ -332,6 +379,13 @@ class AppHandler(
                 )
             )
         if isinstance(payload, simulator_courses.Problem):
+            if not read["done"]:
+                # a refusal before the body was read (an address of nothing): it is read first, or the connection is
+                # cut while the client still sends it and the client sees no answer at all
+                try:
+                    http_utils.read_body(self.headers, self.rfile)
+                except HttpError:
+                    pass  # too large to read: the connection closes after the answer, as before
             return self._send_problem(payload)
         self._send(
             status,
@@ -582,6 +636,16 @@ class AppHandler(
             self.serve_dev_reload()
         elif parsed.path.startswith("/api/"):
             self._json(404, {"error": "not found", "code": "not_found"})
+        elif _capitals(parsed.path):
+            # a page's name in capitals is that page: only its first part is the page's name (a coin keeps its case)
+            self._send(
+                301,
+                {
+                    "Location": _capitals(parsed.path)
+                    + ("?" + parsed.query if parsed.query else ""),
+                    "Cache-Control": "no-store",
+                },
+            )
         elif (
             parsed.path.rstrip("/") in OLD_PAGES
             or parsed.path.startswith(OLD_PAGE_TREES)
@@ -620,8 +684,13 @@ class AppHandler(
                 "/chart/"
             )  # the Chart at a coin, a timeframe and a replay moment
         ):
-            # the desk's pages: the app
-            self.serve_static("/index.html")
+            # the desk's pages: the app. A system's address with no page of its own is an address of nothing
+            if parsed.path.startswith("/systems/") and not SYSTEM_PAGE_KNOWN.match(
+                parsed.path
+            ):
+                self.serve_not_found_page()
+            else:
+                self.serve_static("/index.html")
         else:
             self.serve_static(parsed.path)
 

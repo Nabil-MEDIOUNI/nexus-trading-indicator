@@ -63,6 +63,21 @@ class RoundsBase(T.CoursesBase):
         return (last["coin"], last["date"])
 
     def deal(self, cid, key, kind="blind"):
+        """A day dealt. A simulation deals no day beside one left open (test_simulator_pages.py holds that rule), so a
+        day these tests left open with nothing placed on it is ended first, as a pass: they are about the dealing."""
+        c = C.course(cid) or {}
+        for rid, r in (c.get("rounds") or {}).items():
+            if (
+                c.get("status") == "locked"
+                and not r.get("status")
+                and not r.get("positions")
+            ):
+                self.req(
+                    "POST",
+                    f"/api/v1/courses/{cid}/rounds/{rid}/end",
+                    {"why": "Ended by the test: the next day is what it deals."},
+                    key=f"end-{rid}-{key}",
+                )
         return self.req(
             "POST", f"/api/v1/courses/{cid}/rounds", {"kind": kind}, key=key
         )

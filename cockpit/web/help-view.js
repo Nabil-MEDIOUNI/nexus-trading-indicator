@@ -8,7 +8,13 @@
   const said = (s) => (typeof plainText === "function" ? plainText(s) : String(s == null ? "" : s));
   // the first part is /help itself: the Simulator, the home of the platform (the trader, 2026-11-22: /help opened on the
   // cycle while the Simulator came first in the contents)
-  const PARTS = [["simulator", "The Simulator", ""], ["cycle", "The cycle", "cycle"], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  // what every page has (the Simulator at /help itself, the Chart), and the parts of a system, shown only from inside one
+  // (docs/simulator-design.md, decision 57)
+  const HOME_PARTS = [["simulator", "The Simulator", ""], ["chart", "The Chart", "chart"]];
+  const SYS_PARTS = [["cycle", "The cycle", "cycle"], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
+  const sysNow = () => (root.SystemPath ? SystemPath.inside() : "");
+  const partsNow = () => (sysNow() ? SYS_PARTS.concat(HOME_PARTS) : HOME_PARTS);
+  const PARTS = SYS_PARTS.concat(HOME_PARTS); // every part, for the addresses
   const MOVED = { simulator: "" }; // an address of before, forwarded to the part's own
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const pct = (x) => `${Math.round(100 * x)}%`;
@@ -35,10 +41,14 @@
   }
   // the part on screen, from the address
   function partNow() {
-    let rest = decodeURIComponent(location.pathname.replace(/^\/help\/?/, ""));
+    let rest = "";
+    try { rest = decodeURIComponent(location.pathname.replace(/^\/help\/?/, "")).replace(/\/+$/, ""); } catch (e) { rest = "\u0000"; } // a broken address: no part
     if (Object.prototype.hasOwnProperty.call(MOVED, rest)) { rest = MOVED[rest]; history.replaceState(history.state, "", `/help${rest ? "/" + rest : ""}${location.search}`); }
+    // a part that is not here (a system's part at home, a part of nothing): Help's first page, /help
+    const here = rest.startsWith("setup/") ? !!sysNow() : partsNow().some(([, , s]) => s === rest);
+    if (!here) { if (/^\/help\/./.test(location.pathname)) history.replaceState(history.state, "", `/help${location.search}`); return { part: "simulator" }; } // only Help's own address is rewritten
     if (rest.startsWith("setup/")) return { setup: rest.slice(6) };
-    const p = PARTS.find(([, , s]) => s === rest) || PARTS[0];
+    const p = partsNow().find(([, , s]) => s === rest) || HOME_PARTS[0];
     return { part: p[0] };
   }
   const hrefOf = (k) => (k.setup ? `/help/setup/${encodeURIComponent(slug(k.setup))}` : `/help${(PARTS.find(([p]) => p === k.part) || PARTS[0])[2] ? "/" + PARTS.find(([p]) => p === k.part)[2] : ""}`);
@@ -47,17 +57,23 @@
   function paintNav(now) {
     const nav = $("helpNav"); if (!nav) return;
     const wins = fams ? [...new Set(fams.map((x) => windowOf(x.family)))] : [];
-    if (!$("helpQ")) {
-      nav.innerHTML = `<h2 class="rs-shelf">How it works</h2>${PARTS.map(([p, w]) => `<a href="${hrefOf({ part: p })}" data-help-part="${p}">${esc(w)}</a>`).join("")}
+    if (nav.dataset.system !== sysNow()) nav.innerHTML = ""; // home or a system: the menu is written again
+    if (!nav.querySelector("a")) {
+      // inside a system: its parts and its setups under its name, then what every page has. At home one group, no heading
+      const sys = sysNow(), link = ([p, w]) => `<a href="${hrefOf({ part: p })}" data-help-part="${p}">${esc(w)}</a>`;
+      const sysName = sys ? (root.SystemPath && SystemPath.name(sys)) || "This system" : "";
+      nav.innerHTML = (sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}
         <h2 class="rs-shelf" id="helpSetupsH">Setups by rank</h2>
         <div class="help-find"><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
-        <div id="helpList" class="help-list" role="list"></div>`;
+        <div id="helpList" class="help-list" role="list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.map(link).join("");
+      nav.dataset.system = sys;
+      if (sys && !(root.SystemPath && SystemPath.name(sys)) && root.SystemPath) SystemPath.ready().then(() => { if (shown && SystemPath.name(sys)) { nav.innerHTML = ""; paintNav(partNow()); } });
     }
     const sel = $("helpWin"); if (sel && sel.options.length !== wins.length + 1) sel.innerHTML = `<option value="">Every window</option>${wins.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join("")}`;
     if (sel) sel.value = find.win;
     for (const a of nav.querySelectorAll("[data-help-part]")) { if (!now.setup && a.dataset.helpPart === now.part) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
     scrollFade(nav); // below 1024px the contents are one row of links that scrolls sideways
-    const list = $("helpList"); if (!list) return;
+    const list = $("helpList"); if (!list) { scrollFade(nav); return; } // home: no setup list
     if (!fams) { list.removeAttribute("role"); list.innerHTML = '<span class="skel-bar" style="width:80%;margin:8px 12px"></span>'.repeat(6); return; } // a list only with its items (axe: aria-required-children)
     // no setup at all (a fresh desk, no course graduated yet): no heading, no search and no line about nothing. On a phone the
     // line stood in the row of parts as a narrow column 100px high (seen on the desk, 2026-11-22)
@@ -104,7 +120,7 @@
       box.innerHTML = f ? setupHtml(f) : `<h2 class="sr" tabindex="-1">${esc(EMPTY.notFound.title)}</h2>${emptyState(EMPTY.notFound)}`;
       setTitle(f ? said(f.family) : EMPTY.notFound.title, "Help");
     } else {
-      setTitle((PARTS.find(([p]) => p === now.part) || PARTS[0])[1], "Help");
+      setTitle((PARTS.find(([p]) => p === now.part) || HOME_PARTS[0])[1], "Help");
       if (!fams) load().then(() => { if (shown) paintNav(partNow()); });
     }
     const body = $("helpBody"); if (body) body.scrollTop = 0; // a new part opens at its top; the contents column keeps its place
@@ -124,4 +140,5 @@
   addEventListener("popstate", () => { if (shown && location.pathname.startsWith("/help")) render(); });
 
   root.HelpView = { show() { shown = true; render(); }, hide() { shown = false; } };
+  document.addEventListener("nexus-context", () => { if (shown) render(); }); // home or a system while Help is on screen
 })(typeof window !== "undefined" ? window : globalThis);

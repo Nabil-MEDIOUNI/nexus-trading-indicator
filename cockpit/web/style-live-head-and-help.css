@@ -276,7 +276,7 @@ html.rail-icons { --rail-w: 68px; }
 .rail-group:has(+ .rail-foot), html:not(.in-system) .rail-group:has(+ .sys-rail + .rail-foot) { margin-bottom: 18px; }
 /* a graduated system's own controls (the rail's System group, Pause, the account): only on its pages (docs/simulator.md
    and system-path.js, which sets html.on-system) */
-html:not(.on-system) .sys-only { display: none !important; }
+html:not(.in-system) .sys-only { display: none !important; } /* Pause and the account: on every page inside a system, a tool opened from it too (decision 57) */
 /* the system's rail: on its pages and on a tool opened from it (html.in-system) */
 html:not(.in-system) .sys-rail { display: none !important; }
 .rail .rail-fold { color: var(--ink3); font-weight: 400; }
@@ -301,6 +301,9 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 #helpTab .help.rs-wrap { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0; box-sizing: border-box; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: stretch; }
 #helpTab .help .rs-nav { position: static; top: auto; height: 100%; max-height: none; box-sizing: border-box; padding: 4px 8px 16px 0; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 #helpTab .help .rs-body { height: 100%; min-height: 0; max-width: none; box-sizing: border-box; padding: 0 6px 24px 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.set-nav .rs-shelf { margin: 18px 0 6px; padding: 0 12px; font: 600 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); } /* Settings opened from a system: its part, then what every simulation shares */
+.set-nav .rs-shelf:first-child { margin-top: 4px; }
+@media (max-width: 1023px) { .set-nav .rs-shelf { display: none; } } /* a phone and a tablet: one row of parts, the system's first */
 .help .rs-shelf { margin: 22px 0 6px; padding: 0 12px; font: 600 11px/16px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
 .help .rs-shelf:first-child { margin-top: 0; }
 .help .rs-nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--ink2); font-size: var(--text-sm); line-height: 1.35; text-decoration: none; }

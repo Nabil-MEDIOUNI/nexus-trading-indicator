@@ -109,9 +109,25 @@ class StaticRoutes:
             root, url_path = shared.ENGINE_DIR, url_path[len("/engine") :]
         full = http_utils.resolve_static(root, url_path)
         if full is None:
+            # an address of nothing that reads as a page (no file's extension in its last part): the app at that
+            # address, answered 404, and the app says so with the way home (docs/simulator-design.md, decision 57). A
+            # missing file stays a short 404
+            if "." not in url_path.rsplit("/", 1)[-1] and self.serve_not_found_page():
+                return
             self._json(404, {"error": "not found", "code": "not_found"})
             return
         self._send_file(full)
+
+    def serve_not_found_page(self):
+        """The app, answered 404: it says the address leads nowhere, with the way home. False when it cannot be read."""
+        page = http_utils.resolve_static(static_root(), "/index.html")
+        if not page:
+            return False
+        status, headers, body = http_utils.file_response(page, {}, self.command, None)
+        if status != 200:
+            return False
+        self._send(404, {**headers, "Cache-Control": "no-store"}, body)
+        return True
 
     def serve_dev_reload(self):
         """Server-sent events: one 'reload' or 'css' event whenever an app file changes. Ends when the browser leaves."""

@@ -1,19 +1,24 @@
-// Settings: the trader's data (what is kept and where, export everything, delete everything on a
-// typed word, clear this browser), privacy, terms, about and credits. Each part at its own address: /settings/data (the
-// first), /settings/privacy, /settings/terms, /settings/about. Plain text: what is true of this app, nothing more.
+// Settings: his simulations, the trader's data (what is kept and where, export everything, delete everything on a typed
+// word, clear this browser), privacy, terms, about and credits, and inside a system its own Trading part first. Each part
+// at its own address: /settings/simulator (the first at home), /settings/trading (the first inside a system),
+// /settings/data, /settings/privacy, /settings/terms, /settings/about. Plain text: what is true of this app, nothing more.
 (function (root) {
-  const PARTS = [
-    ["trading", "Trading"],
+  // what every simulation shares, and the part of the system he is in (docs/simulator-design.md, decision 57). The
+  // system's part is shown only from inside it: its alerts, Pause, the account, the coins it watches, its retired setups
+  const HOME_PARTS = [
     ["simulator", "Simulator"],
     ["data", "Your data"],
     ["privacy", "Privacy"],
     ["terms", "Terms"],
     ["about", "About and credits"],
   ];
+  const SYS_PARTS = [["trading", "Trading"]];
+  const sysNow = () => (window.SystemPath ? SystemPath.inside() : "");
+  const partsNow = () => (sysNow() ? SYS_PARTS.concat(HOME_PARTS) : HOME_PARTS);
   const NAV_IC = { simulator: "i-sim", trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)/); return m && PARTS.some(([k]) => k === m[1]) ? m[1] : "trading"; };
+  const partNow = () => { const m = location.pathname.match(/^\/settings\/([a-z]+)\/?$/); return m && partsNow().some(([k]) => k === m[1]) ? m[1] : partsNow()[0][0]; };
   const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
   // the trader's settings, one file on the server (`/api/settings`), read by every page
@@ -63,7 +68,15 @@
         </section>
         </div>
         <button type="submit" id="stSave" hidden>Save</button>
-      </form>` : '<div aria-busy="true">' + '<span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span>'.repeat(5) + '</div>'}`;
+      </form>
+      <div class="set-cards set-cards-2 set-fresh">
+        <section class="set-card set-action-card danger" id="setFreshCard">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
+          <label class="set-confirm-l" for="setFreshWord">Type START FRESH to confirm</label>
+          <div class="set-confirm"><input id="setFreshWord" autocomplete="off" spellcheck="false" placeholder="START FRESH"><button type="button" class="btn danger" id="setFresh" disabled>Start fresh</button></div>
+          <p class="set-note" id="setFreshNote" role="status" aria-live="polite"></p>
+        </section>
+      </div>` : '<div aria-busy="true">' + '<span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span>'.repeat(5) + '</div>'}`;
     },
     // Your data in three cards (export, clear this browser, delete everything), each one line; where each thing is kept
     // folds under them
@@ -82,7 +95,7 @@
       </section>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews and talks, and your simulations with their days.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your simulations and their days, and every system's trades, reviews and talks.</p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
         </section>
         <section class="set-card set-action-card">
@@ -90,14 +103,9 @@
           <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
         </section>
         <section class="set-card set-action-card danger">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Your trades, reviews and backups, for good. The market data stays, and so do your simulations: archive one from the Simulator part of Settings.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Every system's trades and reviews, and the backups, for good. The market data stays, and so do your simulations: archive one from the Simulator part of Settings.</p></div></div>
           <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
           <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
-        </section>
-        <section class="set-card set-action-card danger" id="setFreshCard">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
-          <label class="set-confirm-l" for="setFreshWord">Type START FRESH to confirm</label>
-          <div class="set-confirm"><input id="setFreshWord" autocomplete="off" spellcheck="false" placeholder="START FRESH"><button type="button" class="btn danger" id="setFresh" disabled>Start fresh</button></div>
         </section>
       </div>
       <p class="set-note" id="setNote" role="status" aria-live="polite"></p>
@@ -153,17 +161,27 @@
   };
 
   function render() {
-    const part = partNow(), el = $("settingsBody"); if (!el) return;
-    el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${PARTS.map(([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${esc(t)}</a>`).join("")}</nav><article class="set-body">${BODY[part]()}</article></div>`;
-    setTitle(PARTS.find(([k]) => k === part)[1], "Settings");
+    const el = $("settingsBody"); if (!el) return;
+    // an address of a part that is not here (a system's part at home, a part of nothing): Settings' first part
+    const asked = (location.pathname.match(/^\/settings\/([^/]+)\/?$/) || [])[1];
+    if (asked && !partsNow().some(([k]) => k === asked)) history.replaceState(history.state, "", "/settings" + location.search);
+    const part = partNow(), sys = sysNow();
+    const link = ([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${t}</a>`;
+    const sysName = sys ? (window.SystemPath && SystemPath.name(sys)) || "This system" : "";
+    const navHtml = sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}<h2 class="rs-shelf">Everywhere</h2>${HOME_PARTS.map(link).join("")}` : HOME_PARTS.map(link).join("");
+    if (sys && !(window.SystemPath && SystemPath.name(sys)) && window.SystemPath) SystemPath.ready().then(() => { if (SystemPath.name(sys) && el.isConnected && !$("settingsTab").hidden) render(); });
+    el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${navHtml}</nav><article class="set-body">${BODY[part]()}</article></div>`;
+    setTitle(partsNow().find(([k]) => k === part)[1], "Settings");
     const nav = el.querySelector(".set-nav"); scrollFade(nav, nav.querySelector('[aria-current="page"]')); // a phone: one row that scrolls sideways
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
-    if (part === "trading") wireTrading();
+    if (part === "trading") { wireTrading(); wireFresh(); }
     if (part === "simulator") wireSim();
   }
   const STYLE_NAME = { scalp: "Scalping", day: "Day trading", swing: "Swing trading" };
-  const SESSION_NAME = { london: "London", after_london: "After London", ny_am: "NY AM", ny_midday: "NY midday", ny_pm: "NY PM" };
+  const SESSION_NAME = { asia: "Asia", london: "London", after_london: "After London", ny_am: "NY AM", ny_midday: "NY midday", ny_pm: "NY PM", after_ny_pm: "After NY PM" };
+  // where a simulation stands, in the first page's words (simulator-view.js)
+  const stands = (x) => (x.status === "before" ? "From before, read only" : x.status === "graduated" ? "A system" : x.open ? `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}` : "Learning how you trade");
   async function wireSim() {
     const box = $("setSim"); if (!box || !window.SimulatorApi) return;
     const r = await SimulatorApi.list();
@@ -171,18 +189,20 @@
     box.removeAttribute("aria-busy");
     if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your simulations could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
     const list = (r.data.courses || []).filter((x) => x.status !== "archived");
-    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "Nothing started yet", text: "A simulation starts with four short questions, then your first day opens.", action: { label: "Open the Simulator", href: "/simulator" } }); return; }
+    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No simulation yet", text: "A new simulation asks for its name, its style, its windows and what is on the chart. Then your first day opens.", action: { label: "New simulation", href: "/simulator/new" } }); return; }
     const full = await Promise.all(list.map((x) => SimulatorApi.get(x.id)));
     if (!box.isConnected) return;
     // one card for each simulation, spaced as every card of Settings is (the trader, 2026-11-22: two cards touched)
     box.innerHTML = `<div class="sim-set">${list.map((cur, i) => {
-      const c = full[i].ok ? full[i].data.config : null, rows = [["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)], ["The system is", cur.status === "graduated" ? "A system" : cur.status === "before" ? "From before, read only" : "A simulation"]];
+      const c = full[i].ok ? full[i].data.config : null, rows = [["Style", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Windows", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days", String(cur.days || 0)], ["The system is", stands(cur)]];
       return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3>${cur.status === "before" ? "" : `<button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button>`}</div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
-    }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>A new simulation</h3><p>Your simulations stay as they are. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/new">New simulation</a></section></div>`;
+    }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>New simulation</h3><p>Your simulations stay as they are. A new one has its own name, style, windows and chart.</p></div></div><a class="btn" href="/simulator/new">New simulation</a></section></div>`;
     box.querySelectorAll("[data-archive]").forEach((b) => b.addEventListener("click", async () => {
       if (window.NexusConfirm && !(await NexusConfirm("Archive this simulation?", "It leaves your list and is kept as it was. If it is a system, its rules stop running live. Its name is free again.", "Archive", "Keep it"))) return;
       const r2 = await SimulatorApi.archive(b.dataset.archive, Number(b.dataset.version), SimulatorApi.newKey());
       if (!r2.ok && SimulatorApi.kind(r2.problem) !== "course-archived") { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
+      // the system he is in, archived: home again at once, its part of Settings goes
+      if (window.SystemPath) { SystemPath.forget(b.dataset.archive); SystemPath.refresh(); }
       wireSim();
     }));
   }
@@ -352,7 +372,16 @@
         word.value = ""; say(`Deleted: ${(b.deleted || []).join(", ") || "there was nothing to delete"}.${b.kept && b.kept.length ? ` Not deleted, another program holds them: ${b.kept.join(", ")}. Close it and delete again.` : " Reload the page to start empty."}`);
       } catch (e) { say("Not deleted: " + e.message); del.disabled = false; }
     });
-    const fw = $("setFreshWord"), fb = $("setFresh");
+    $("setClearBrowser").addEventListener("click", () => {
+      try { Object.keys(localStorage).filter((k) => k.startsWith("nexus")).forEach((k) => localStorage.removeItem(k)); say("This browser's settings are back to their defaults. Reload the page to see it."); }
+      catch (e) { say("This browser does not let the page clear its storage."); }
+    });
+  }
+  // Start fresh, in a system's part of Settings: its forward test, reviews and accounts go, a copy is kept first
+  function wireFresh() {
+    const fw = $("setFreshWord"), fb = $("setFresh"); if (!fw || !fb || fb.dataset.wired) return;
+    fb.dataset.wired = "1";
+    const say = (t) => { const n = $("setFreshNote"); if (n) n.textContent = t; };
     fw.addEventListener("input", () => { fb.disabled = fw.value.trim().toUpperCase() !== "START FRESH"; });
     fb.addEventListener("click", async () => {
       if (fw.value.trim().toUpperCase() !== "START FRESH") return;
@@ -366,10 +395,6 @@
         document.dispatchEvent(new CustomEvent("nexus-fresh", { detail: b }));
       } catch (e) { say("Not done: " + e.message); fb.disabled = false; }
     });
-    $("setClearBrowser").addEventListener("click", () => {
-      try { Object.keys(localStorage).filter((k) => k.startsWith("nexus")).forEach((k) => localStorage.removeItem(k)); say("This browser's settings are back to their defaults. Reload the page to see it."); }
-      catch (e) { say("This browser does not let the page clear its storage."); }
-    });
   }
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest(".set-nav a[data-part]"); if (!a) return;
@@ -378,4 +403,6 @@
     render(); const h = document.querySelector(".set-body h2"); if (h) { h.tabIndex = -1; h.focus(); }
   });
   root.SettingsView = { show: render };
+  // home or a system while Settings is on screen (a tool keeps the system it was opened from): its parts look again
+  document.addEventListener("nexus-context", () => { const t = $("settingsTab"); if (t && !t.hidden) render(); });
 })(window);

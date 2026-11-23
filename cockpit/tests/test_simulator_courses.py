@@ -745,7 +745,7 @@ class TheFrame(base.ServerCase):
             "/accounts/x7",
             "/systems",  # no system named
             "/systems/",
-            "/systems/ABC/live",  # an id of another shape
+            "/systems/abc/live",  # an id of another shape (in capitals it is first written small: test_server_http)
         ]:
             st, h = self.get(p + "?asof=1")
             self.assertEqual((p, st), (p, 302))

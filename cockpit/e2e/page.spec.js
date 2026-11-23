@@ -99,9 +99,9 @@ test.describe("the desk", () => {
 
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
     // the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
-    await page.goto("/settings?asof=1789806660000");
-    await expect(page.locator(".set-nav a")).toHaveText(["Trading", "Simulator", "Your data", "Privacy", "Terms", "About and credits"]); // Trading first, then the Simulator's path
-    await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Trading");
+    await page.goto("/settings?asof=1789806660000"); // home: what every simulation shares (decision 57)
+    await expect(page.locator(".set-nav a")).toHaveText(["Simulator", "Your data", "Privacy", "Terms", "About and credits"]);
+    await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Simulator");
     await page.locator('.set-nav a[data-part="data"]').click();
     await expect(page.locator('.set-nav a[aria-current="page"]')).toHaveText("Your data");
     await expect(page.locator(".set-table tbody tr")).toHaveCount(5); // folded under the actions, the Simulator's path first
@@ -395,6 +395,7 @@ test.describe("the old address and the Plan", () => {
   });
 
   test("the Chart's Plan of the day: the day's windows one row each, your day from the book, the setups now, and nothing that spills out of the panel", async ({ page }) => {
+    await page.goto(`${SYS}/live?asof=1789806660000`); // a system's panel: the Chart opened from inside the system (decision 57)
     await page.goto("/chart?asof=1789806660000"); // the Plan page lives in the Chart's right rail
     await page.locator('#cvRail [data-panel="plan"]').click();
     await expect(page.locator('#cvRail [data-panel="plan"]')).toHaveAttribute("aria-pressed", "true");
@@ -415,6 +416,7 @@ test.describe("the old address and the Plan", () => {
   });
 
   test("Settings, Trading: sounds, the account, risk and the coins watched save and come back, in the shared look", async ({ page }) => {
+    await page.goto(`${SYS}/live?asof=1789806660000`); // a system's part of Settings: opened from inside the system (decision 57)
     await page.goto("/settings/trading?asof=1789806660000");
     await expect(page.locator("#setTrading")).toBeVisible();
     await expect(page.locator("#stSounds")).toBeChecked();

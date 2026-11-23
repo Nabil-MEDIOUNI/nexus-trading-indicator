@@ -594,7 +594,9 @@ class Playing(DayBase):
             course["id"], "crash", "round.moved", {"round": r["id"], "to": r["end"]}
         )  # the move, and no result after it
         self.assertIsNone(self.result(course, r))
-        self.assertEqual(self.deal(course["id"], "next")[0], 201)
+        # the next deal is refused while this day is open, and the day got its result all the same
+        st, _, got = self.deal(course["id"], "next")
+        self.assertEqual((st, got["day"]), (409, r["id"]))
         self.assertEqual(self.result(course, r)["exit"], "target")
 
     def test_a_short_is_played_as_a_short(self):

@@ -3,7 +3,7 @@
 // width, with a path whose name is one long word, and with none: nothing wider than the window, no two pieces of text or
 // controls on top of each other, no axe violation.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/layout.spec.js
-const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, ASOF, SYS, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 
 test.use({ system: false });
 
@@ -41,17 +41,35 @@ async function check(page, label) {
 
 const WIDTHS = [[390, 844], [768, 1024], [1280, 900]];
 
+test.describe("a system's own parts of Help and Settings", () => {
+  test.use({ system: true });
+  test("opened from inside the system, at three widths", async ({ page }) => {
+    test.setTimeout(300000);
+    const parts = [["/help/cycle", '[data-help-pane="cycle"]'], ["/help/what-to-do", '[data-help-pane="do"]'], ["/help/scout-and-bodyguard", '[data-help-pane="parts"]'], ["/settings/trading", "#setTrading"]];
+    for (const [w, h] of WIDTHS) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(`${SYS}/live?asof=${ASOF}`); // Help and Settings opened from inside it (decision 57)
+      for (const [addr, sel] of parts) {
+        await page.goto(`${addr}?asof=${ASOF}`);
+        await expect(page.locator(sel).first(), `${addr} at ${w}px`).toBeVisible();
+        await check(page, `${addr} at ${w}px`);
+      }
+    }
+  });
+});
+
 test("Help and Settings, every part, at three widths", async ({ page }) => {
   test.setTimeout(600000);
   const parts = [
-    ["/help", '[data-help-pane="simulator"]'], ["/help/cycle", '[data-help-pane="cycle"]'], ["/help/what-to-do", '[data-help-pane="do"]'], ["/help/scout-and-bodyguard", '[data-help-pane="parts"]'],
+    ["/help", '[data-help-pane="simulator"]'], ["/help/chart", '[data-help-pane="chart"]'],
+
     ["/settings", "#settingsBody .set-body"], ["/settings/simulator", "#setSim"], ["/settings/data", "#settingsBody .set-body"], ["/settings/privacy", "#settingsBody .set-body"], ["/settings/terms", "#settingsBody .set-body"], ["/settings/about", "#settingsBody .set-body"],
   ];
   for (const [w, h] of WIDTHS) {
     await page.setViewportSize({ width: w, height: h });
     for (const [addr, sel] of parts) {
       await page.goto(`${addr}?asof=${ASOF}`);
-      await expect(page.locator(sel).first()).toBeVisible();
+      await expect(page.locator(sel).first(), `${addr} at ${w}px`).toBeVisible();
       if (addr === "/settings/simulator") await expect(page.locator("#setSim")).not.toHaveAttribute("aria-busy", "true"); // the path read
       await check(page, `${addr} at ${w}px`);
     }

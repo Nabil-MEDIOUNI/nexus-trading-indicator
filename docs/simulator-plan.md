@@ -180,6 +180,11 @@ answer.
 
 ## Phase 4: the pages
 
+Done on 2026-11-23, with the frame split into home and a system (decision 57): every address leads somewhere, and
+`e2e/shell-context.spec.js` walks each place in three contexts. Left for the phases that make them: the system's call
+and what was kept from a day on the saved day (phases 5 to 7), and the steps of a simulation's page after its days (how
+you trade, the check, the backtest).
+
 **Goal.** The first page, a new simulation and the day, as the wireframes draw them.
 
 **Deciding test.** `e2e/simulator-day.spec.js`: from "New simulation" through a day of several trades to the saved day, in

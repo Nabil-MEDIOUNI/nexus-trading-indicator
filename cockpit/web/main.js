@@ -97,9 +97,13 @@ function showTab(name, push) {
   paintRail();
   if (push !== false) writeHash();
 }
+// an address of nothing (the server answered it 404 with the page): its page says so and no rail item is lit
+const KNOWN_PATH = /^\/($|simulator(\/|$)|chart(\/|$)|settings(\/|$)|help(\/|$))/;
+const SIM_PATH = /^\/simulator(\/(new|start|(levels|days|path)(\/.*)?|c_[a-z0-9]{6,24}(\/.*)?))?\/?$/; // the Simulator's own addresses (simulator-view.js routes them, index.html's first frame reads the same)
+const nowhere = () => (window.SystemPath && SystemPath.system() ? !SystemPath.isPage(SystemPath.path()) : (!KNOWN_PATH.test(location.pathname) || (/^\/simulator\//.test(location.pathname) && !SIM_PATH.test(location.pathname))) && !(window.SystemPath && SystemPath.isPage(SystemPath.path())));
 // the rail follows the panel on screen
 function paintRail() {
-  const area = areaOf(viewNow());
+  const area = nowhere() ? "" : areaOf(viewNow());
   document.documentElement.dataset.area = area;
   for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (!b) continue; if (k === area) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
   paintTitle();
@@ -111,6 +115,7 @@ function paintTitle() {
   if (!$("gateTab").hidden) return setTitle("Getting ready"); // a view that reads the address never names itself over the gate
   const tab = tabNow();
   if (tab === "settings" || tab === "help") return; // these pages name their part themselves
+  if (nowhere()) return setTitle("Page not found");
   if (tab === "chart") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
@@ -177,7 +182,7 @@ function readHash() {
     const byPath = (path === "/" && p.get("tab") ? null : PATH_VIEW[path]) || (path.startsWith("/settings/") ? "settings" : null) || (path === "/help" || path.startsWith("/help/") ? "help" : null) || (path.startsWith("/chart/") ? "chart" : null) || (path.startsWith("/simulator/") ? "simulator" : null) || PAGE_ALIAS[path]; // /chart/<coin>/<tf>
     const tabAsked = OLD_TABS[p.get("tab")] || p.get("tab");
     const legacy = path === "/" && tabAsked && MAIN_TABS.some((t) => t[0] === tabAsked) && (onSystem() || !SYSTEM_AREAS.includes(tabAsked)) ? tabAsked : onSystem() ? "live" : "simulator";
-    const view = tradePage || byPath || legacy;
+    const view = nowhere() ? "simulator" : tradePage || byPath || legacy; // an address of nothing: the Simulator's panel says so
     if (view.startsWith("reviews:")) showView(view, false); else showTab(view, false);
     if (tradePage) ReviewsView.route(path); else if (view === "reviews:all") ReviewsView.route("/trade/"); // your trades open on the newest // /review of before: your newest trade
   } finally { applying = false; }
@@ -191,15 +196,24 @@ window.addEventListener("popstate", () => readHash());
 // a system's address is checked once with the server: an id that never graduated leads to the Simulator and says why
 const systemsSeen = new Map();
 async function checkSystem() {
+  // a tool opened from a system that has gone since (archived, a reset): home again, said once
+  const inside = window.SystemPath && !SystemPath.system() ? SystemPath.inside() : "";
+  if (inside) {
+    if (!systemsSeen.has(inside)) systemsSeen.set(inside, fetch(`/api/v1/systems/${encodeURIComponent(inside)}`, { cache: "no-store" }).then((r) => r.status !== 404).catch(() => true));
+    if (!(await systemsSeen.get(inside))) { SystemPath.forget(inside); SystemPath.paint(); }
+  }
   const id = window.SystemPath ? SystemPath.system() : "";
   if (!id) return;
   if (!systemsSeen.has(id)) systemsSeen.set(id, fetch(`/api/v1/systems/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => r.status !== 404).catch(() => true)); // no answer: the page stays
   if (await systemsSeen.get(id)) return;
-  SystemPath.forget(id); // the dead id is never used again in this tab
+  // a simulation that is not a system: its own page says where it stands, and the toast says why it is not a system. Read
+  // first: the id is forgotten and its address left in one step, or a repaint in between keeps the dead id again
+  const sim = await fetch(`/api/v1/courses/${encodeURIComponent(id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (SystemPath.system() !== id) return;
-  history.replaceState(history.state, "", "/simulator");
+  SystemPath.forget(id); // the dead id is never used again in this tab
+  history.replaceState(history.state, "", sim ? `/simulator/${id}` : "/simulator");
   readHash();
-  toast("There is no system at this address.");
+  toast(!sim ? "There is no system at this address." : sim.status === "archived" ? "This system is archived. It is kept as it was." : sim.status === "before" ? "An earlier build made this simulation. It is read only." : "This simulation is not a system yet.");
 }
 
 // ---------------------------------------------------------------- links inside the desk stay inside it
@@ -213,7 +227,13 @@ document.addEventListener("click", (e) => {
   if (a.getAttribute("href").startsWith("#")) return; // an anchor on the page
   e.preventDefault();
   if (a.href === location.href) return;
-  history.pushState({ nx: 1 }, "", a.pathname + a.search + a.hash);
+  const to = a.pathname + a.search + a.hash;
+  // a link to a system's page before the page knows which system: it waits for the list of systems (system-path.js)
+  if (window.SystemPath && !SystemPath.system() && SystemPath.isPage(p) && SystemPath.withPrefix(to) === to) {
+    SystemPath.ready().then(() => { history.pushState({ nx: 1 }, "", to); readHash(); });
+    return;
+  }
+  history.pushState({ nx: 1 }, "", to);
   readHash();
   if (a.hash && a.hash.includes("coin=") && typeof ChartView !== "undefined" && ChartView.openCoinFromHash) ChartView.openCoinFromHash();
 });

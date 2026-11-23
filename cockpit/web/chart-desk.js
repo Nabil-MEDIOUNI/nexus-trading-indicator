@@ -33,9 +33,12 @@
   };
   let nowRows = [], nowFams = new Map(), nowTimer = 0, nowLoaded = false; // before the first showPanel (a narrow window calls it at once)
   function paintRail() { if (rail) rail.querySelectorAll("button[data-panel]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.panel === panel))); }
+  const sysPanel = (n) => n === "now" || n === "plan"; // Live trades and Plan of the day read a system
+  const inSystem = () => document.documentElement.classList.contains("in-system");
   function showPanel(name) {
     if (!side || !tab) return;
     if (name === panel) name = null; // the pressed panel again closes the side: the chart takes the width
+    if (sysPanel(name) && !inSystem()) name = "watchlist"; // a system's panel with no system on screen: the watchlist
     if (panel === "now" && name !== "now" && typeof ChartView !== "undefined" && ChartView.clearPosition) ChartView.clearPosition(); // out of Live trades, the chart is yours again
     panel = name;
     tab.classList.toggle("no-side", !name);
@@ -50,6 +53,7 @@
     window.dispatchEvent(new Event("resize")); // the chart takes the new width
   }
   if (rail) rail.addEventListener("click", (e) => { const b = e.target.closest("button[data-panel]"); if (b) showPanel(b.dataset.panel); });
+  document.addEventListener("nexus-context", () => { if (sysPanel(panel) && !inSystem()) showPanel("watchlist"); }); // home again: the system's panel gives way
   // a narrow window opens the chart with the side closed, as TradingView does; the rail opens a panel
   if (window.innerWidth < 1280) showPanel("watchlist");
   // a phone (2026-11-08, round 2): the panel is a sheet over the chart. Its close button, a coin picked in the watchlist or a

@@ -23,7 +23,7 @@ async function drawLong(page) {
 }
 
 test("the replay: Back is free, Forward and Play past the day's moment move it on the server, Now and London go where they say", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -57,7 +57,7 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
   // the sessions: London moves the day there
   await page.locator("#rpMoments").click();
-  await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^After London\s*11:00$/, /^NY AM\s*15:30$/, /^NY midday\s*17:00$/, /^NY PM\s*19:30$/, /^The day's end\s*23:59$/]); // a course made without his sessions: all five
+  await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^Asia\s*02:00$/, /^London\s*08:00$/, /^After London\s*11:00$/, /^NY AM\s*15:30$/, /^NY midday\s*17:00$/, /^NY PM\s*19:30$/, /^After NY PM\s*22:00$/, /^The day's end\s*23:59$/]); // a course made without his sessions: all five
   await page.locator("#rpMomentsMenu .menu-item", { hasText: /^London/ }).click();
   await expect(page.locator("#rpTime")).toHaveText(/08:00$/);
   await expect(page.locator("#sdWhen")).toHaveText(/08:00, London/);
@@ -82,7 +82,7 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
 });
 
 test("a long drawn at the price now is placed in one click, Claude opens its talk, and a reload never offers it again", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -91,15 +91,19 @@ test("a long drawn at the price now is placed in one click, Claude opens its tal
   const { cid, rid } = await newCourse(page);
   await openDay(page, cid, rid);
   await expect(page.locator("#sdDay")).toBeHidden(); // the talk starts once he has drawn something
-  await expect(page.locator("#sdPos .review-nopos")).toContainText("Draw a long or a short on the chart where you enter.");
+  await expect(page.locator("#sdPos .review-nopos")).toContainText("Draw a long or a short on the chart where you would take it");
   await drawLong(page);
-  await expect(page.locator("#sdPlace")).toHaveText("Place it");
+  await expect(page.locator("#sdGo")).toHaveText("Go");
+  await expect(page.locator(".sd-pos.is-draft")).toContainText("It enters at the price now"); // drawn at the latest candle: no plan to wait for
+  await page.locator(".sd-grade [data-grade=A]").click();
+  await expect(page.locator(".sd-grade [data-grade=A]")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#sdDay")).toBeVisible();
   await expectNoViolations(page, "a day with a long drawn");
   expect(await controlAudit(page, "#simDetail")).toEqual([]);
   expect(await hasHorizontalOverflow(page)).toBe(false);
-  await page.locator("#sdPlace").click();
-  await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Long from /);
+  await page.locator("#sdGo").click();
+  await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Buy/);
+  await expect(page.locator(".sd-pos.is-open .sd-nums")).toContainText("Your grade");
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]); // Claude spoke first
   await expect.poll(() => day(page, cid, rid).then((d) => d.drawings.filter((x) => x.tool === "long" && x.locked).length)).toBe(1); // placed: locked on the chart
   await page.locator(".sd-pos.is-open textarea").fill("Why is my stop there?");
@@ -110,12 +114,12 @@ test("a long drawn at the price now is placed in one click, Claude opens its tal
   await openDay(page, cid, rid);
   await expect(page.locator(".sd-pos.is-open")).toHaveCount(1);
   await expect(page.locator(".sd-pos.is-draft")).toHaveCount(0);
-  await expect(page.locator("#sdPlace")).toHaveCount(0);
+  await expect(page.locator("#sdGo")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test("looking back, a drawn long waits for Now, the day's talk opens with Claude, unsent words stay through a candle", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
@@ -127,7 +131,7 @@ test("looking back, a drawn long waits for Now, the day's talk opens with Claude
   await expect(page.locator("#sdWhen")).toHaveText(/looking back/);
   await drawLong(page);
   await expect(page.locator(".sd-pos.is-draft")).toContainText("You are looking back at 00:00.");
-  await expect(page.locator("#sdPlace")).toHaveCount(0);
+  await expect(page.locator("#sdGo")).toHaveCount(0);
   await page.locator("#sdNow").click();
   await expect(page.locator("#rpTime")).toHaveText(/00:15$/);
   await expect(page.locator(".sd-pos.is-draft")).not.toContainText("looking back");
@@ -142,7 +146,7 @@ test("looking back, a drawn long waits for Now, the day's talk opens with Claude
 });
 
 test("a day names no coin and no date anywhere, and leaving it gives the Chart page its own chart back", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
@@ -171,7 +175,7 @@ test("a day names no coin and no date anywhere, and leaving it gives the Chart p
 });
 
 test("browser Back from a day to a Chart address keeps that address, and the Chart page names no day", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
@@ -192,7 +196,7 @@ test("browser Back from a day to a Chart address keeps that address, and the Cha
 });
 
 test("two tabs of one day: the one left behind is told the day moved on and reloads it, nothing placed twice", async ({ page, app, context }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
@@ -203,8 +207,8 @@ test("two tabs of one day: the one left behind is told the day moved on and relo
   await openDay(other, cid, rid);
   expect((await api(other, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.moment + 30 * 60000 }, { "Idempotency-Key": "tab-b" })).status).toBe(200);
   await drawLong(page); // the first tab still stands at 00:00
-  await page.locator("#sdPlace").click();
-  await expect(page.locator("#sdPlaceErr")).toContainText("Another tab moved this day on.");
+  await page.locator("#sdGo").click();
+  await expect(page.locator("#sdErr")).toContainText("Another tab moved this day on.");
   expect((await day(page, cid, rid)).positions).toEqual([]);
   await page.locator("#sdReload").click();
   await expect(page.locator("#sdWhen")).toHaveText(/00:30/);
@@ -212,14 +216,14 @@ test("two tabs of one day: the one left behind is told the day moved on and relo
 });
 
 test("a reload while Claude answers keeps his words and shows the reply when it comes", async ({ page, app }) => {
-  test.setTimeout(400000);
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, rid } = await newCourse(page);
   await openDay(page, cid, rid);
   await drawLong(page);
-  await page.locator("#sdPlace").click();
+  await page.locator("#sdGo").click();
   await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]);
   await page.locator(".sd-pos.is-open textarea").fill("Please wait long, why is my stop there?"); // the stand-in takes 30 s
   await page.locator(".sd-pos.is-open button[type='submit']").click();
@@ -248,10 +252,222 @@ test("a trade is finished before the next: a cancelled plan says why, Submit the
   expect(x.status, JSON.stringify(x.body)).toBe(200);
   await openDay(page, cid, rid);
   const pos = page.locator("#sdPos .sd-pos");
-  await expect(pos.locator("summary")).toContainText("cancelled before the fill: The level broke before the price came.");
+  await expect(pos.locator("summary")).toContainText("cancelled before the fill");
+  await expect(pos).toContainText("What broke it: The level broke before the price came.");
   await expect(page.locator("#sdPos [data-tool]")).toHaveCount(0); // the next trade is not offered yet
   await pos.getByRole("button", { name: "Submit the trade" }).click();
   await expect(page.locator("#sdPos [data-submit]")).toHaveCount(0);
   await expect(page.locator("#sdPos [data-tool]")).toHaveCount(2); // Draw a long, Draw a short
   expect((await day(page, cid, rid)).positions[0].submitted).toBe(true);
+});
+
+// a long drawn with the mouse under the price now: its entry where clicked, a plan that waits for the price to come down
+async function drawLongUnder(page, part) {
+  const box = await page.locator("#cvChart").boundingBox();
+  const y = await page.evaluate((k) => { const b = ChartView.chart.state.bars; return ChartView.chart.yOfPrice(b[b.length - 1].close * k); }, part);
+  await page.locator("#sdPos [data-tool='long']").click();
+  await page.mouse.click(box.x + box.width * 0.7, box.y + y);
+}
+
+test("from New simulation through a day of several trades to the saved day: a plan changed and cancelled, a trade taken, a note, the day ended and edited", async ({ page, app }) => {
+  test.setTimeout(240000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator/new?asof=${ASOF}`);
+  await page.locator("#simNewName").fill("Simulation A");
+  await page.locator("#simNewGo").click();
+  await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
+  const [, cid, rid] = page.url().match(/simulator\/(c_[a-z0-9]+)\/days\/(r\d+)/);
+  await openDay(page, cid, rid);
+  const pos = page.locator("#sdPos");
+  await expect(pos.getByRole("button", { name: "No trade today" })).toBeVisible();
+  await expect(pos.getByRole("button", { name: "I know this day" })).toBeVisible();
+
+  // 1. a plan under the price: it waits, with his grade
+  await drawLongUnder(page, 0.996);
+  await expect(pos.locator(".is-draft")).toContainText("The entry waits for it to come down to");
+  await pos.locator("[data-grade=B]").click();
+  await pos.locator("#sdGo").click();
+  const open = pos.locator(".sd-pos.is-open");
+  await expect(open.locator(".sd-line")).toContainText(/^Buy\s*Order placed 00:00/);
+  await expect(open.locator(".sd-nums")).toContainText("Your grade");
+  await expect(open.locator(".review-msg .who")).toHaveText(["Claude"]); // Claude opens the story
+  const first = (await day(page, cid, rid)).positions[0];
+  expect([first.plan, first.grade, first.fill]).toEqual([true, "B", null]);
+  // a reload after Go: the plan is there, nothing is offered twice
+  await page.reload();
+  await openDay(page, cid, rid);
+  await expect(open).toHaveCount(1);
+  await expect(pos.locator(".is-draft, [data-tool]")).toHaveCount(0);
+
+  // 2. the plan changed: the earlier one is kept
+  await open.getByRole("button", { name: "Change the plan" }).click();
+  const entry = open.locator(".sd-change input[name=entry]");
+  await entry.fill(String(Math.round(first.entry * 0.999 * 1e4) / 1e4));
+  await open.locator(".sd-change button[type=submit]").click();
+  await expect(open).toContainText("An earlier one: entry");
+  expect((await day(page, cid, rid)).positions[0].earlier.length).toBe(1);
+
+  // 3. the plan cancelled with what broke it, then submitted: only then is another trade offered
+  await open.getByRole("button", { name: "Cancel the plan" }).click();
+  await page.locator("#sdAsk").fill("The 15m closed under the level I wanted to hold.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  const trades = pos.locator(".sd-trades > li");
+  await expect(trades).toHaveCount(1);
+  await expect(trades.nth(0).locator("summary")).toContainText("cancelled before the fill");
+  await expect(trades.nth(0)).toContainText("What broke it: The 15m closed under the level I wanted to hold.");
+  await expect(pos.locator("[data-tool]")).toHaveCount(0);
+  await trades.nth(0).getByRole("button", { name: "Submit the trade" }).click();
+  await expect(pos.locator(".review-nopos")).toContainText("Another trade this day.");
+  await expect(pos.getByRole("button", { name: "End the day" })).toBeVisible();
+  await expect(pos.getByRole("button", { name: "No trade today" })).toHaveCount(0); // a day with a plan made is not a pass
+
+  // 4. a second trade at the price now, its own story, which knows the first
+  await drawLong(page);
+  await expect(pos.locator(".is-draft")).toContainText("It enters at the price now");
+  await pos.locator("#sdGo").click();
+  await expect(open.locator(".review-msg .who")).toHaveText(["Claude"]);
+  await open.locator("textarea").fill("Same idea, entered at the market.");
+  await open.locator(".sd-talk button[type=submit]").click();
+  await expect(open.locator(".review-msg .who")).toHaveText(["Claude", "You", "Claude"]);
+  // the day played to its last minute: the trade has its outcome
+  await page.locator("#rpMoments").click();
+  await page.locator("#rpMomentsMenu .menu-item", { hasText: /^The day's end/ }).click();
+  await expect(trades).toHaveCount(2);
+  await expect(trades.nth(1)).toContainText("Earlier today, Claude has these: 1 Buy, cancelled before the fill.");
+  await expect(pos.getByRole("button", { name: "End the day" })).toBeDisabled(); // a trade is not submitted yet
+
+  // 5. a trade seen afterwards: kept, never counted
+  await page.locator("#sdHind [data-ask=note]").click();
+  await page.locator("#sdAsk").fill("11:00 looked like a buy too, I saw it after.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  await expect(page.locator("#sdHind .sd-notes li")).toContainText("11:00 looked like a buy too, I saw it after.");
+  await expect(trades).toHaveCount(2);
+
+  // 6. the trade submitted, the day ended: saved, with its market and its date
+  await trades.nth(1).getByRole("button", { name: "Submit the trade" }).click();
+  await pos.getByRole("button", { name: "End the day" }).click();
+  await expect(page.locator("#sdDone")).toContainText("The day is done");
+  await expect(page.locator("#sdKicker")).toHaveText("ALGO, Mon 8 Jan 2024");
+  await expect(page.locator("#sdBlind")).toBeHidden();
+  await expect(page.locator("#sdDone .sd-figs li b")).toHaveText(["2", "1", /R$/]);
+  await expect(page.locator("#sdNext")).toHaveText("Trade day 2");
+  await expect(pos.locator("[data-tool], [data-ask], [data-submit], #sdEnd, .sd-ask")).toHaveCount(0); // nothing more is placed on it
+  await expect(pos.locator("form.sd-talk")).toHaveCount(2); // each trade's talk can still be finished
+  const saved = await day(page, cid, rid);
+  expect([saved.status, saved.pass, saved.positions.map((p) => p.submitted), saved.notes.length]).toEqual(["done", false, [true, true], 1]);
+
+  // 7. the saved day edited: the earlier one is kept
+  await page.locator("#sdDone [data-ask=edit]").click();
+  await page.locator("#sdAsk").fill("Two tries at the same low.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  await expect(page.locator("#sdDone .sd-reason")).toHaveText("Two tries at the same low.");
+  await page.locator("#sdDone [data-ask=edit]").click();
+  await page.locator("#sdAsk").fill("Two tries at the same low, the second at the market.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  await expect(page.locator("#sdDone")).toContainText("An earlier one: Two tries at the same low.");
+  await expectNoViolations(page, "a saved day");
+  expect(await controlAudit(page, "#simDetail")).toEqual([]);
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+
+  // 8. its simulation's page and the first page say the same
+  await page.locator("#sdDone a", { hasText: "Simulation A" }).click();
+  await expect(page.locator("#simDays tbody tr th")).toHaveText("Day 1");
+  await expect(page.locator("#simDays tbody tr td").first()).toHaveText("Buy"); // one trade: its side. The cancelled plan is a plan, not a trade
+  await expect(page.locator("#simCount")).toContainText("1 day traded: 1 trade, 0 passes");
+  expect(errors).toEqual([]);
+});
+
+test("no trade today: a pass needs its reason, and a day he knows is set aside and counted nowhere", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page, "Passing");
+  await openDay(page, cid, rid);
+  const pos = page.locator("#sdPos");
+  await pos.getByRole("button", { name: "No trade today" }).click();
+  await page.locator(".sd-ask button[type=submit]").click(); // no reason given
+  await expect(page.locator("#sdErr")).toHaveText("Say why you made no plan this day.");
+  await expect(page.locator("#sdAsk")).toBeVisible(); // the form stays, with his words
+  await page.locator("#sdAsk").fill("Half a reason");
+  await page.evaluate(() => window.dispatchEvent(new Event("resize"))); // any repaint
+  await page.locator("#rpBack, [aria-label='One candle back']").first().click().catch(() => {});
+  await expect(page.locator("#sdAsk")).toHaveValue("Half a reason"); // a repaint never wipes what he typed
+  await page.locator("#sdAsk").fill("");
+  expect((await day(page, cid, rid)).status).toBe("open");
+  await pos.getByRole("button", { name: "Back to the chart" }).click();
+  await expect(pos.getByRole("button", { name: "No trade today" })).toBeVisible();
+  await pos.getByRole("button", { name: "No trade today" }).click();
+  await page.locator("#sdAsk").fill("London never took the Asia low, so there was nothing to trade against.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  await expect(page.locator("#sdDone h4")).toHaveText("No trade today");
+  await expect(page.locator("#sdDone .sd-reason")).toHaveText("London never took the Asia low, so there was nothing to trade against.");
+  const saved = await day(page, cid, rid);
+  expect([saved.status, saved.pass]).toEqual(["done", true]);
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await expect(page.locator("#simCount")).toHaveText("Day trading. 1 day traded: 0 trades, 1 pass");
+  expect(await page.locator("#simDays tbody tr").locator("th, td").allInnerTexts()).toEqual(["Day 1", "No trade", "pass"]);
+});
+
+test("I know this day: the day is set aside, counted nowhere, and its number goes to the next one", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page, "Known");
+  await openDay(page, cid, rid);
+  await page.locator("#sdPos").getByRole("button", { name: "I know this day" }).click();
+  await expect(page.locator("#sdDone h4")).toHaveText("I know this day");
+  await expect(page.locator("#sdKicker")).toHaveText("Hidden market"); // a day set aside never names its market
+  await expect(page.locator("#sdPos [data-tool], #sdPos [data-ask], #sdKnown")).toHaveCount(0);
+  expect((await day(page, cid, rid)).status).toBe("set aside");
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await expect(page.locator("#simCount")).toHaveText("Day trading. 0 days traded: 0 trades, 0 passes");
+  await expect(page.locator("#simDays")).toHaveCount(0);
+  await expect(page.locator(".empty-state")).toContainText("No day ended yet");
+  await expect(page.locator(".sim-head button.btn")).toHaveText("Trade day 1");
+});
+
+test("a day left open is continued as it was: a plan waiting, a reload after Go and during a submit, and the title never names the market", async ({ page, app }) => {
+  test.setTimeout(240000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page, "Left open");
+  await openDay(page, cid, rid);
+  const titles = [await page.title()];
+  // Go, and a reload at once: one plan, shown waiting, nothing offered twice
+  await drawLongUnder(page, 0.996);
+  await page.locator("#sdGo").click();
+  await page.reload();
+  await openDay(page, cid, rid);
+  titles.push(await page.title());
+  await expect(page.locator("#sdPos .sd-pos.is-open")).toHaveCount(1);
+  await expect(page.locator("#sdPos .is-draft, #sdPos [data-tool]")).toHaveCount(0);
+  expect((await day(page, cid, rid)).positions.length).toBe(1);
+  // the first page and the simulation's page say where it stands, and Continue opens it as it was
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simList .sim-stands")).toHaveText("Day 1 is open, its position placed");
+  await page.locator("#simList a", { hasText: "Continue day 1" }).click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/${rid}`));
+  await openDay(page, cid, rid);
+  await expect(page.locator("#sdPos .sd-pos.is-open .sd-line")).toContainText("Order placed");
+  // cancelled, then a reload while its submit is on its way: submitted once, the panel agrees with the server
+  await page.locator("#sdPos [data-ask=cancel]").click();
+  await page.locator("#sdAsk").fill("The level broke.");
+  await page.locator(".sd-ask button[type=submit]").click();
+  await expect(page.locator("#sdPos [data-submit]")).toBeVisible();
+  await page.locator("#sdPos [data-submit]").click();
+  await page.reload();
+  await openDay(page, cid, rid);
+  titles.push(await page.title());
+  const after = await day(page, cid, rid);
+  await expect(page.locator("#sdPos [data-submit]")).toHaveCount(after.positions[0].submitted ? 0 : 1);
+  expect(after.positions.length).toBe(1);
+  // blind all along: no title names the market or the date
+  for (const t of titles) expect(t).not.toMatch(/ALGO|2024|Jan/);
+  await expect(page.locator("#sdKicker")).toHaveText("Hidden market");
 });

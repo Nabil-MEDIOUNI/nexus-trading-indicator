@@ -56,10 +56,10 @@ test.describe("the frame", () => {
     }
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${SYS}/accounts(\\?|$)`));
-    // a tool opened from the system (the Chart): its rail stays a click away, its own controls (Pause) go
+    // a tool opened from the system (the Chart): its rail, Pause and the account stay (decision 57)
     await page.locator("#railChart").click();
     await expect(page).toHaveURL(/\/chart/);
-    await expect(page.locator("#pauseBtn")).toBeHidden();
+    await expect(page.locator("#pauseBtn")).toBeVisible();
     await expect(page.locator("#railLive")).toBeVisible();
     await page.locator("#railReviews").click();
     await expect(page).toHaveURL(new RegExp(`${SYS}/reviews(\\?|$)`));

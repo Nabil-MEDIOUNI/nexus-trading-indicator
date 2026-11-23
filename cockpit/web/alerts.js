@@ -92,7 +92,7 @@ const NexusAlerts = (function () {
   // the empty states of the inbox and the price alerts, each written once (ui-kit.js emptyState draws them). The Chart's
   // Alerts panel shows the same one (chart-desk.js reads NexusAlerts.EMPTY)
   const EMPTY = {
-    inbox: { icon: "bell", title: "No notifications", text: "Setups that form, trades that enter or close and price alerts that fire show here." },
+    inbox: { icon: "bell", title: "No notifications", text: "Price alerts that fire show here, and a system's setups and trades once you have one." },
     inboxFiltered: { icon: "filter", title: "No notification of this kind", text: "All shows every notification." },
     alerts: { icon: "bell", title: "No price alert", text: "Each alert set at a price shows here. A right click on the chart sets one too." },
   };
@@ -133,7 +133,8 @@ const NexusAlerts = (function () {
     const body = $("inboxList"); if (!body) return;
     const unread = inbox.filter((x) => !x.read).length;
     $("inboxN").textContent = unread ? `${unread} unread` : "";
-    $("inboxSeg").innerHTML = FILTERS.map(([k, w]) => { const n = k === "unread" ? unread : k ? inbox.filter((x) => kindOf(x)[0] === k).length : inbox.length; return `<button type="button" data-inbox-filter="${k}" aria-pressed="${inboxFilter === k}">${w}${n ? ` <span class="n">${n}</span>` : ""}</button>`; }).join("");
+    const sys = document.documentElement.classList.contains("has-system"); // with no system there is no setup and no trade to filter
+    $("inboxSeg").innerHTML = FILTERS.filter(([k]) => sys || (k !== "setup" && k !== "trade")).map(([k, w]) => { const n = k === "unread" ? unread : k ? inbox.filter((x) => kindOf(x)[0] === k).length : inbox.length; return `<button type="button" data-inbox-filter="${k}" aria-pressed="${inboxFilter === k}">${w}${n ? ` <span class="n">${n}</span>` : ""}</button>`; }).join("");
     const list = inbox.filter((x) => (inboxFilter === "unread" ? !x.read : !inboxFilter || kindOf(x)[0] === inboxFilter));
     let day = "", html = "";
     for (const x of list) {
