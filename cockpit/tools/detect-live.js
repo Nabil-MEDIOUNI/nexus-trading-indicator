@@ -104,6 +104,7 @@ function run(opts = {}) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), get = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
+  if (SYSTEMS_DIR) { require("./rule-kit.js"); require("./rule-lock.js").lock([SYSTEMS_DIR]); } // the systems' run: their rules get nothing of node's own
   const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined, since: get("--since") ? +get("--since") : undefined });
   process.stdout.write(JSON.stringify(res));
 }

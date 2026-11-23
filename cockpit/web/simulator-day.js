@@ -193,6 +193,7 @@
     const keep = path.setups.filter((s) => !s.retired), find = (id) => path.setups.find((s) => s.id === id), name = (id) => (find(id) || {}).name || "a setup";
     if (busyKey.get(key) === "check") return `<div class="sd-why"><div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Checking it against your setup.</div></div></div>`;
     const c = p.check, err = `<p class="sim-err" role="alert">${esc(notes[`chk${key}`] || "")}</p>`;
+    if (c && c.setup && c.follows == null && (find(c.setup) || {}).retired) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(name(c.setup))}, retired before it was checked. It counts as not following.</p></div>`;
     if (c && c.setup && c.follows == null) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(name(c.setup))}, not checked yet.</p><div class="review-btns"><button type="button" class="btn" data-chk-run="${key}">Check it</button></div>${err}</div>`;
     if (c && !(why[`chk${key}`] && !p.result)) {
       const line = !c.setup ? "None of your setups." : c.follows ? `Follows ${name(c.setup)}.` : `Does not follow ${name(c.setup)}.`;
@@ -202,8 +203,8 @@
     }
     if (p.result || round.moment > p.at) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="k">No setup was named when it was placed, so it stays out of the measure.</p></div>`;
     if (!keep.length) return "";
-    const pick = picks[key] != null ? picks[key] : keep[0].id;
-    return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it? Name it before its result.</label><select id="sdChk-${key}" data-pick="${key}">${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`
+    const pick = picks[key] != null ? picks[key] : "?";
+    return `<form class="sd-why sd-chk" data-chk="${key}" novalidate><label class="sd-sub" for="sdChk-${key}">Which setup is it? Name it before its result.</label><select id="sdChk-${key}" data-pick="${key}"><option value="?"${pick === "?" ? " selected" : ""}>Pick one</option>${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`
       + `<div class="review-btns"><button type="submit" class="btn">Name it</button></div>${err}</form>`;
   }
   async function readWhy(key) {
@@ -264,6 +265,7 @@
     if (my !== token) return;
     if (!r.ok) {
       const e = $("sdPlaceErr"), moved = API().kind(r.problem) === "moment-moved";
+      if (API().kind(r.problem) === "setup-needed" && on.refresh) { await on.refresh(); paintPos(); const e2 = $("sdPlaceErr"); if (e2) e2.textContent = "Pick its setup first, or None of them."; return; }
       if (e) e.innerHTML = moved ? `Another tab moved this day on. <button type="button" class="btn sm" id="sdReload">Reload the day</button>` : esc(r.problem.detail || r.problem.title);
       return;
     }
@@ -356,7 +358,7 @@
   document.addEventListener("submit", (e) => { // his reasons kept, a trade checked against a setup
     const f = e.target; if (!shown || !round || !f.dataset) return;
     if (f.dataset.why) { e.preventDefault(); return keepWhy(f.dataset.why); }
-    if (f.dataset.chk) { e.preventDefault(); const v = f.querySelector("select").value; return checkIt(f.dataset.chk, v || null); }
+    if (f.dataset.chk) { e.preventDefault(); const v = f.querySelector("select").value; if (v === "?") { notes[`chk${f.dataset.chk}`] = "Pick its setup first, or None of them."; paintPos(); return; } return checkIt(f.dataset.chk, v || null); }
   });
   document.addEventListener("submit", (e) => {
     const f = e.target; if (!shown || !round || !f.classList || !f.classList.contains("sd-talk")) return;

@@ -1268,9 +1268,8 @@ def _position(c, rid, headers, read_body):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
             if named:
                 nk = f"{SERVER_KEY}named|{key}"
-                if not LOG.key_used(
-                    cid, nk
-                ):  # a crash between the two writes: the name is written now
+                if not LOG.key_used(cid, nk) and not c["rounds"][rid]["moment"] > at:
+                    # a crash between the two writes: the name is written now, never once the day moved past the trade
                     _write(
                         cid,
                         nk,
