@@ -117,7 +117,15 @@ def path(c, account=None):
     loose = [t["key"] for t in before if t["key"] not in in_setup]
     done2 = done1 and bool(keep) and all(t["key"] in in_setup for t in before)
     # level 3: the trades checked against a setup since level 1 passed, the last CHECKS of them
-    checked = [t for t in ts if t["check"] and t["n"] > pass1] if done2 else []
+    checked = (
+        [
+            t
+            for t in ts
+            if t["check"] and t["check"].get("follows") is not None and t["n"] > pass1
+        ]
+        if done2
+        else []
+    )
     follows, passed3_at = 0, None
     for i in range(len(checked)):
         window = checked[max(0, i + 1 - CHECKS) : i + 1]
@@ -183,7 +191,9 @@ def path(c, account=None):
         )
         if c.get("status") == "locked"
         else None,
-        "can_graduate": done4 and c.get("status") == "locked",
+        "can_graduate": done4
+        and c.get("status") == "locked"
+        and not _rework_pending(c),
         "trades": len(ts),
         "explained": len(explained),
         "to_explain": [t["key"] for t in ts if not t["reasons"] and t["R"] is not None],
@@ -233,6 +243,15 @@ def summary(c):
         "reasons": len(p["reasons"]),
         "setups": sum(1 for s in p["setups"] if not s["retired"]),
     }
+
+
+def _rework_pending(c):
+    """A reworked setup whose words have not changed since its rework."""
+    for w in reversed(c.get("reworks") or []):
+        s = (c.get("setups") or {}).get(w["setup"])
+        if s and s.get("parts_n", s["n"]) <= w["n"]:
+            return True
+    return False
 
 
 def _account(measured, account=None):

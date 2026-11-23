@@ -172,6 +172,9 @@
     if (path.graduated && stale) return { h: "Run the backtest again", t: "A rule changed since the last backtest, so its results tested other code.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `${bt.error || "It stopped."} Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} done, each one rule on one market. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    // a backtest that is not whole never leads on to Live: what is missing is said, and the rule is written again
+    if (path.graduated && bt && bt.state === "done" && bt.lookahead) return { h: "A rule reads after its moment", t: "The backtest found a rule whose trades change when the history is cut at their moment. Let Claude write it again, then run the backtest again.", label: "Open your rules", href: `${home()}/rules` };
+    if (path.graduated && bt && bt.state === "done" && (bt.error_markets || []).length) return { h: "The backtest is not whole", t: `${plural(bt.error_markets.length, "market", "markets")} stopped with an error, so their trades are missing. Let Claude write the rule again, then run the backtest again.`, label: "Open your rules", href: `${home()}/rules` };
     const fading = path.graduated && (rules || []).find((r) => r.forward && r.forward.fading);
     if (fading) return { h: `${fading.name} is fading`, t: "Its last 30 forward trades average 0 R or less. Send it back to the Simulator, or keep it running.", label: "Open your rules", href: `${home()}/rules` };
     if (path.graduated && !(rules || []).some((r) => r.forward && r.forward.n)) return { h: "The backtest is done", t: `${btLine() || "Its trades are on the Backtest page."} Next, the forward test: Live starts paused, start it there.`, label: "Open Live", href: `/systems/${sim.id}/live` };
@@ -465,7 +468,7 @@
     $("simCrumbs").innerHTML = crumbs([["Simulator", "/simulator"], [sim.name, home()], [name]]);
     const lvl = path.graduated ? 4 : path.level;
     root.SimulatorDay.show(sim, rid, {
-      title: name, kicker: path.graduated ? "Graduated: read only" : `Level ${lvl}: ${LEVELS[lvl - 1][0]}`, home: home(), homeName: sim.name, readOnly: !!path.graduated,
+      title: name, kicker: path.graduated ? "Graduated: read only" : `Level ${lvl}: ${LEVELS[lvl - 1][0]}`, home: home(), homeName: sim.name, readOnly: !!path.graduated || sim.status === "archived",
       path: () => path, refresh: refreshPath,
       changed: (x) => { const k = days.findIndex((y) => y.id === x.id); if (k >= 0) days[k] = x; },
       next: () => act("deal"),

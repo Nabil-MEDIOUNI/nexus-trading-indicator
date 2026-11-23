@@ -247,7 +247,7 @@ class Rules(TC.CoursesBase):
         listed = R._read(sysfile)["setups"]
         self.assertEqual(
             [(x["key"], x["name"], x["system"]) for x in listed],
-            [("sabcd1234", "Up breaks", c["id"])],
+            [("sabcd1234v1", "Up breaks", c["id"])],
         )
         self.assertTrue(os.path.exists(listed[0]["module"]))
         r = R.rules(c)[0]
@@ -506,6 +506,45 @@ class ArchivedSystem(ReviewFixes):
         self.assertEqual(
             R._read(f)["setups"], [], "no rule of it runs where no page shows it"
         )
+
+
+class FinalReview(ReviewFixes):
+    """The final review (2026-11-23): a backtest with a market that stopped says so."""
+
+    def test_a_backtest_says_which_markets_stopped_with_an_error(self):
+        c = self.kept_system()
+        saved = R.run
+
+        def broken(module, spans, daily=True, timeout=600, sample=0):
+            return {"trades": [], "errors": ["BTC: boom"], "differ": []}
+
+        R.run = broken
+        try:
+            state = R.run_backtest(c)
+        finally:
+            R.run = saved
+        self.assertEqual((state["state"], state["error_markets"]), ("done", ["BTC"]))
+
+
+class WindowsHolds(unittest.TestCase):
+    def test_a_write_waits_while_windows_holds_the_file(self):
+        # the page reading backtest.json as the run replaced it: "Access is denied" on Windows killed the backtest
+        d = tempfile.mkdtemp(prefix="nexus-hold-")
+        path = os.path.join(d, "backtest.json")
+        real, calls = os.replace, []
+
+        def held(a, b):
+            calls.append(1)
+            if len(calls) <= 2:
+                raise PermissionError(5, "Access is denied")
+            real(a, b)
+
+        R.os.replace = held
+        try:
+            R._write(path, {"state": "running"})
+        finally:
+            R.os.replace = real
+        self.assertEqual((R._read(path), len(calls)), ({"state": "running"}, 3))
 
 
 class SystemBacktests(unittest.TestCase):

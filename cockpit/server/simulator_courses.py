@@ -472,7 +472,7 @@ def _fold_one(cid, c, e):
         if (
             c["status"] != "locked"
             or not pos
-            or not isinstance(d.get("follows"), bool)
+            or not (isinstance(d.get("follows"), bool) or d.get("follows") is None)
             or (
                 d.get("setup") is not None
                 and (
@@ -482,11 +482,9 @@ def _fold_one(cid, c, e):
             )
             or d.get("by") not in ("him", "claude")
             or not isinstance(d.get("note", ""), str)
-            # once the trade has its result its setup is locked: only whether it follows may change
-            or (
-                pos.get("closed")
-                and (not pos.get("check") or pos["check"]["setup"] != d.get("setup"))
-            )
+            # a setup named once is fixed, and none is named after the result: only whether it follows may change
+            or (pos.get("check") and pos["check"]["setup"] != d.get("setup"))
+            or (pos.get("closed") and not pos.get("check"))
         ):
             return c  # a check the API would refuse
         pos["check"] = {
@@ -768,6 +766,11 @@ def _archive(cid, headers, read_body):
         c = course(cid)
         same = LOG.same_request(cid, key, "course.archived", {})
         if same:  # a retry of a change already made answers it, whatever happened to the course since
+            import system_rules
+
+            system_rules.setups_file(
+                c
+            )  # a retry still stops the archived system's rules
             return _answer(200, c, True)
         if same is False:
             raise _key_reused()
@@ -1236,6 +1239,7 @@ def _position(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     side, stop, target, at = (body.get(k) for k in ("side", "stop", "target", "at"))
+    named, setup_id = "setup" in body, body.get("setup")
     if _is_int(at):
         at -= S.shift(c, rid)  # the day's true moment
     bad = S.position_problems(
@@ -1264,6 +1268,25 @@ def _position(c, rid, headers, read_body):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         r = _day_open(c, rid, at)
+        # from level 3 on the setup is named with the trade, before any result can be seen: a loser can never be left
+        # out by naming it later (the final review, 2026-11-23)
+        if P.path(c, account=False)["done"][1]:
+            kept = {
+                k for k, s in (c.get("setups") or {}).items() if not s.get("retired")
+            }
+            if not named or (setup_id is not None and setup_id not in kept):
+                raise Problem(
+                    422,
+                    "setup-needed",
+                    "Name its setup first",
+                    "Say which of your setups this trade is, or none of them, before you place it.",
+                    [
+                        {
+                            "pointer": "/setup",
+                            "detail": "one of the setups you keep, or null",
+                        }
+                    ],
+                )
         if S.open_position(c):
             raise Problem(
                 409,
@@ -1308,6 +1331,20 @@ def _position(c, rid, headers, read_body):
                 422, "invalid", "A value is not allowed", bad[0]["detail"], bad
             )
         _write(cid, key, "round.placed", data)
+        if named:
+            _write(
+                cid,
+                f"{SERVER_KEY}named|{key}",
+                "trade.checked",
+                {
+                    "round": rid,
+                    "at": at,
+                    "setup": setup_id,
+                    "follows": False if setup_id is None else None,
+                    "note": "",
+                    "by": "him",
+                },
+            )
         c = course(cid)
     return 201, {}, _one(c, rid)
 
@@ -1561,12 +1598,14 @@ def _checked(c, rid, headers, read_body):
                 "Pick one of the setups you keep, or none of them.",
                 [{"pointer": "/setup", "detail": "one of the setups you keep"}],
             )
-        if pos.get("closed") and (not pos.get("check") or pos["check"]["setup"] != sid):
+        if (pos.get("check") and pos["check"]["setup"] != sid) or (
+            pos.get("closed") and not pos.get("check")
+        ):
             raise Problem(
                 409,
                 "setup-locked",
-                "The trade has its result",
-                "A trade's setup is named while it is open. Now only whether it follows can change.",
+                "Its setup is fixed",
+                "A trade's setup is named when it is placed. Now only whether it follows can change.",
             )
         return pos, setup
 
@@ -1702,6 +1741,13 @@ def _graduate(cid, headers, read_body):
             raise _key_reused()
         if same:
             return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
+        if S.open_position(c):
+            raise Problem(
+                409,
+                "trade-open",
+                "A trade is still open",
+                "Let the day reach that trade's end first, then graduate.",
+            )
         if not P.path(c)["can_graduate"]:
             raise Problem(
                 409,
