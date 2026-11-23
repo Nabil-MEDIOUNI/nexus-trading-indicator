@@ -150,10 +150,10 @@ def guard(code):
     if len(code) > CODE_MAX:
         return None, "The rule's code is too long."
     if "exports.scan" not in code:
-        return None, "The rule has no scan function."
+        return None, "Claude's code is not complete."
     reqs = re.findall(r"require\s*\(([^)]*)\)", code)
     if any(r.strip() != "KIT" for r in reqs):
-        return None, "The rule reads something other than the kit."
+        return None, "Claude's code reads something a rule may not read."
     if FORBIDDEN.search(code):
         return None, "The rule reaches for a file, a process or the network."
     return code.replace("require(KIT)", "require(" + json.dumps(KIT) + ")"), None
@@ -396,14 +396,20 @@ def rework(c, sid):
         r.pop("says", None)
         r.pop("check", None)
         _write(os.path.join(d, "rule.json"), r)
-        setups_file(c)
+        setups_file(
+            c, running=False
+        )  # the whole system leaves its pages until it graduates again
     return {}
 
 
-def setups_file(c):
-    """cockpit/data/systems/<system>/setups.json: every kept rule in the detector's format."""
+def setups_file(c, running=None):
+    """cockpit/data/systems/<system>/setups.json: every kept rule in the detector's format, while the simulation is a
+    system. Reworked (back in the Simulator) or archived, the file is empty: no rule of it runs live where no page shows
+    it (a review, 2026-11-23)."""
     out = []
-    for s in (c.get("setups") or {}).values():
+    if running is None:
+        running = c.get("status") == "graduated"
+    for s in (c.get("setups") or {}).values() if running else []:
         live = os.path.join(rule_dir(c["id"], s["id"]), "live.js")
         if s.get("retired") or not os.path.exists(live):
             continue

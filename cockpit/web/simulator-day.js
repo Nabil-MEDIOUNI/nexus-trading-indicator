@@ -133,7 +133,7 @@
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
     if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">Open. Its result shows when the day reaches its stop or its target.</p>${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}${reasonsHtml(o)}${checkHtml(o)}</div>`);
-    if (!o && !d && !over()) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
+    if (!o && !d && !over() && !on.readOnly) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     for (const p of done.slice().reverse()) {
       const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
       const open = p.result.exit !== "no trade" && !(p.reasons || []).length; // a trade still to explain stays open
@@ -161,7 +161,7 @@
     el.innerHTML = `<h4 class="sd-done-h">The day is over</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
       + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
       + (ps.some((p) => p.result && p.result.exit !== "no trade" && !(p.reasons || []).length) ? `<p class="k">Keep your reasons for each trade below, so the system learns them.</p>` : "")
-      + `<div class="review-btns"><button type="button" class="btn primary" id="sdNext">Next day</button><a class="btn" href="${esc(on.home || "/simulator")}">Back to ${esc(on.homeName || "the simulation")}</a></div>`;
+      + `<div class="review-btns">${on.readOnly ? "" : '<button type="button" class="btn primary" id="sdNext">Next day</button>'}<a class="btn" href="${esc(on.home || "/simulator")}">Back to ${esc(on.homeName || "the simulation")}</a></div>`;
   }
   // his reasons for a trade: kept ones, or Claude's reading of his words to edit, or what to do first
   function reasonsHtml(p) {

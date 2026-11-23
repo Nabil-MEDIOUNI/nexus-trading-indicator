@@ -176,17 +176,17 @@ class Rules(TC.CoursesBase):
         for bad, why in [
             (
                 HONEST.replace("require(KIT)", 'require("fs")'),
-                "reads something other than the kit",
+                "may not read",
             ),
             (
                 HONEST + "\nconst x = require(KIT); require('child_process');",
-                "other than the kit",
+                "may not read",
             ),
             (
                 HONEST.replace("const out = [];", "const out = []; process.exit(1);"),
                 "reaches for a file",
             ),
-            ("const K = require(KIT);", "no scan function"),
+            ("const K = require(KIT);", "not complete"),
         ]:
             self.assertIn(why, R.guard(bad)[1])
 
@@ -244,7 +244,7 @@ class Rules(TC.CoursesBase):
         self.assertFalse(os.path.exists(sysfile), "a draft never runs in the system")
         self.assertEqual(R.rules(c)[0]["state"], "draft")
         self.assertEqual(R.keep(c, "sabcd1234"), {"kept": 1})
-        listed = json.load(open(sysfile, encoding="utf-8"))["setups"]
+        listed = R._read(sysfile)["setups"]
         self.assertEqual(
             [(x["key"], x["name"], x["system"]) for x in listed],
             [("sabcd1234", "Up breaks", c["id"])],
@@ -487,6 +487,24 @@ class ReviewFixes(Backtest):
         self.assertIsNone(R.rules(c)[0]["draft"], "a draft of the old words is gone")
         self.assertFalse(
             os.path.exists(os.path.join(R.rule_dir(c["id"], "sabcd1234"), "draft.js"))
+        )
+
+
+class ArchivedSystem(ReviewFixes):
+    def test_an_archived_system_stops_its_rules_running_live(self):
+        c = self.kept_system()
+        f = os.path.join(R.root(), c["id"], "setups.json")
+        self.assertEqual(len(R._read(f)["setups"]), 1)
+        st, _, body = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/archive",
+            {},
+            key="a1",
+            match=f'"{c["version"]}"',
+        )
+        self.assertEqual(st, 200, body)
+        self.assertEqual(
+            R._read(f)["setups"], [], "no rule of it runs where no page shows it"
         )
 
 

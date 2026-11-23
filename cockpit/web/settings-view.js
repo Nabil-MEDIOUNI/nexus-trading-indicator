@@ -166,11 +166,11 @@
     if (!box.isConnected) return;
     // one card for each simulation, spaced as every card of Settings is (the trader, 2026-11-22: two cards touched)
     box.innerHTML = `<div class="sim-set">${list.map((cur, i) => {
-      const c = full[i].ok ? full[i].data.config : null, rows = [["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)]];
+      const c = full[i].ok ? full[i].data.config : null, rows = [["How you trade", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Your sessions", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days played", String(cur.rounds || 0)], ["Where it stands", cur.status === "graduated" ? "Graduated: a system" : `Level ${(cur.path || {}).level || 1}`]];
       return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3><button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button></div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
     }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>A new simulation</h3><p>Your simulations stay as they are. A new one starts from the four questions.</p></div></div><a class="btn" href="/simulator/new">New simulation</a></section></div>`;
     box.querySelectorAll("[data-archive]").forEach((b) => b.addEventListener("click", async () => {
-      if (window.NexusConfirm && !(await NexusConfirm("Archive this simulation?", "It leaves your list and is kept as it was. Its name is free again.", "Archive", "Keep it"))) return;
+      if (window.NexusConfirm && !(await NexusConfirm("Archive this simulation?", "It leaves your list and is kept as it was. If it is a system, its rules stop running live. Its name is free again.", "Archive", "Keep it"))) return;
       const r2 = await SimulatorApi.archive(b.dataset.archive, Number(b.dataset.version), SimulatorApi.newKey());
       if (!r2.ok && SimulatorApi.kind(r2.problem) !== "course-archived") { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
       wireSim();

@@ -427,7 +427,7 @@
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Simulator</h2>
       <p class="help-lead">The system learns how you find your trades. You trade real past days with the coin and the date hidden, Claude asks why you took each trade, and your reasons become setups that are checked and measured. It never teaches you a tool: you know your tools, it learns how you use them.</p></header>
       <section class="rp-card help-card" aria-labelledby="helpSimStartH"><div class="rp-card-h"><h3 id="helpSimStartH">Starting</h3></div>
-        <p>A simulation learns one way you trade. It starts with four short things: how you trade, the sessions you trade, how a day works, and its name. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
+        <p>A simulation learns one way you trade. It starts with four short things: how you trade, the sessions you trade, how it works, and its name. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
         <p>You can run several simulations, one for each way you trade. New simulation on the Simulator's page starts one. Settings lists them and archives one you no longer use.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimPathH"><div class="rp-card-h"><h3 id="helpSimPathH">The levels</h3></div>
         <p>Each simulation follows the same four levels. No number of days opens a level, only what you showed.</p>
@@ -435,15 +435,15 @@
           <li><b>1. Trade and explain.</b> After each trade, Claude asks what you saw, why there and what would have made you pass. You keep your reasons in your own words. It ends when your reasons stop growing: 15 trades at least, and the last 8 in a row with no new reason.</li>
           <li><b>2. Write your setups.</b> Claude groups your trades by your reasons, and you write each setup in your words: the market around it, where you look, the entry, the stop, the target, and when you pass. It ends when every trade you explained before your last setup is in a setup.</li>
           <li><b>3. Trade by your setups.</b> On new days you name the setup of each trade while it is open, and Claude checks it against what you wrote. Your word stands over its check. It ends when 18 of your last 20 checked trades follow their setup.</li>
-          <li><b>4. Measure.</b> Each setup you keep is measured in R on every trade you named it for, and the trades are played on a Kraken account. It ends when every setup has 30 trades or more with a result above 0 R, and an account passed.</li>
+          <li><b>4. Measure.</b> Each setup you keep is measured in R on every trade you named it for, and the trades are played on a Kraken account. It ends when every setup you keep has 30 trades or more since level 3 passed, with an average above 0 R, and an account passed. A setup whose words you change is measured again from that change.</li>
         </ul>
-        <p>Then the simulation can graduate: it becomes a system, and its Backtest, Forward and Live pages carry on from there.</p></section>
+        <p>Then the simulation can graduate, on your word. Claude writes each setup as a rule in code, says it back in plain words and checks it against your own trades. You keep each rule. Your kept rules are backtested on every past day before the newest 12 months, then run on Live, which starts paused until you start it. A setup whose last 30 forward trades average 0 R or less is fading: your rules page offers to send it back to the Simulator, and nothing goes back without your word.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimDayH"><div class="rp-card-h"><h3 id="helpSimDayH">A day</h3></div>
         <p>A day is a real past day of one of your markets, from 07:00 to 23:59 Berlin time. The chart shows the weekday and the time only. It opens like a trade on the Reviews page: the day's panel beside the chart.</p>
         <ul class="help-steps">
           <li><b>The replay.</b> The Chart page's replay, free both ways. Back is always free and never moves the day. Forward and Play show the next candles. The menu beside them goes to any of your sessions. When you look back, Back to the latest candle takes you to the day's last one.</li>
           <li><b>Your drawings.</b> The Chart page's drawing tools. Your drawings stay with the day.</li>
-          <li><b>A position.</b> A long or a short drawn on the chart. Place it in one click, at the price of the day's latest candle. It is locked once placed and plays out on the real candles, with its result in R when the day reaches its stop or its target.</li>
+          <li><b>A position.</b> A long or a short drawn on the chart. Place it in one click. It fills at the open of the next minute, and its R is measured from that fill. It is locked once placed and plays out on the real candles, with its result in R when the day reaches its stop or its target.</li>
           <li><b>The talks.</b> Claude opens a talk on each position you place, and the day has its own talk once you draw. Claude reads your drawings and the candles up to the day's latest one, never a later candle.</li>
           <li><b>Your reasons.</b> Once a trade has its result, List my reasons with Claude reads them from what you said. You edit them and keep them. Nothing is kept without your word.</li>
           <li><b>Its setup.</b> From level 3 you name the setup of a trade while it is open. Once it has its result the setup is locked, so every trade counts in the measure, the losers too.</li>
@@ -452,7 +452,7 @@
       </div>
       <div data-help-pane="cycle" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The cycle</h2>
-      <p class="help-lead">You teach the system in the Simulator. Once a simulation passes its last level, the system finds the trades on live days and you review them. Everything is in R.</p></header>
+      <p class="help-lead">You teach the system in the Simulator. Once a simulation graduates, Claude writes your setups as rules, they are backtested, and they find trades on the live market. Everything is in R.</p></header>
       <!--, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
            ring of five steps, two facts in the middle. 2026-11-08, the trader: "have better layout and diagram": the picture is
            drawn at the size it shows (its words read at 13 to 16px), each step under it carries the number of its box -->
@@ -464,7 +464,7 @@
           <g class="hc-arrows"><path d="M496.3 56.6 A262 160 0 0 1 600.8 113.9" marker-end="url(#hcArrow)"/><path d="M641.3 188.1 A262 160 0 0 1 594.4 292.0" marker-end="url(#hcArrow)"/><path d="M417.7 358.3 A262 160 0 0 1 342.3 358.3" marker-end="url(#hcArrow)"/><path d="M165.6 292.0 A262 160 0 0 1 118.7 188.1" marker-end="url(#hcArrow)"/><path d="M159.2 113.9 A262 160 0 0 1 263.7 56.6" marker-end="url(#hcArrow)"/></g>
           <g class="hc-mid" transform="translate(380,194)"><text y="-10">Every trade in R</text><text class="hc-s" y="14">nothing moves by itself</text></g>
           <g class="hc-node" transform="translate(380,40)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">1</text><text class="hc-t" x="-68" y="-5">Simulator</text><text class="hc-s" x="-68" y="16">it learns how you trade</text></g>
-          <g class="hc-node" transform="translate(629,151)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">2</text><text class="hc-t" x="-68" y="-5">Backtest</text><text class="hc-s" x="-68" y="16">days you never saw</text></g>
+          <g class="hc-node" transform="translate(629,151)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">2</text><text class="hc-t" x="-68" y="-5">Backtest</text><text class="hc-s" x="-68" y="16">every past day</text></g>
           <g class="hc-node" transform="translate(534,329)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">3</text><text class="hc-t" x="-68" y="-5">Live</text><text class="hc-s" x="-68" y="16">every trade it enters</text></g>
           <g class="hc-node" transform="translate(226,329)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">4</text><text class="hc-t" x="-68" y="-5">Forward</text><text class="hc-s" x="-68" y="16">each trade to its end</text></g>
           <g class="hc-node" transform="translate(131,151)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">5</text><text class="hc-t" x="-68" y="-5">Review</text><text class="hc-s" x="-68" y="16">you decide what changes</text></g>
@@ -473,7 +473,7 @@
           <defs><marker id="hcArrowCol" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           <g class="hc-arrows"><path d="M140 61 V87" marker-end="url(#hcArrowCol)"/><path d="M140 147 V173" marker-end="url(#hcArrowCol)"/><path d="M140 233 V259" marker-end="url(#hcArrowCol)"/><path d="M140 319 V345" marker-end="url(#hcArrowCol)"/><path d="M273 375 H326 V31 H273.5" marker-end="url(#hcArrowCol)"/></g>
           <g class="hn-node" transform="translate(8,2)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">1</text><text class="hc-t" x="46" y="25">Simulator</text><text class="hc-s" x="46" y="44">it learns how you trade</text></g>
-          <g class="hn-node" transform="translate(8,88)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">2</text><text class="hc-t" x="46" y="25">Backtest</text><text class="hc-s" x="46" y="44">days you never saw</text></g>
+          <g class="hn-node" transform="translate(8,88)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">2</text><text class="hc-t" x="46" y="25">Backtest</text><text class="hc-s" x="46" y="44">every past day</text></g>
           <g class="hn-node" transform="translate(8,174)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">3</text><text class="hc-t" x="46" y="25">Live</text><text class="hc-s" x="46" y="44">every trade it enters</text></g>
           <g class="hn-node" transform="translate(8,260)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">4</text><text class="hc-t" x="46" y="25">Forward</text><text class="hc-s" x="46" y="44">each trade to its end</text></g>
           <g class="hn-node" transform="translate(8,346)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">5</text><text class="hc-t" x="46" y="25">Review</text><text class="hc-s" x="46" y="44">you decide what changes</text></g>
@@ -482,10 +482,10 @@
         </div>
         <ol class="hc-steps">
           <li><b>Simulator.</b> You trade past days blind, explain each trade and write your setups, until they are measured and the simulation graduates.</li>
-          <li><b>Backtest.</b> A system's setups run on the days you never saw, every year. The Backtest page holds those trades.</li>
-          <li><b>Live.</b> The detector watches every setup on every coin, every five minutes: near the level, setting up, then in trade. It starts paused, and you start it. Every trade it enters counts.</li>
+          <li><b>Backtest.</b> A system's kept rules run on every past day before the newest 12 months, one market at a time. Two results: all years, and the last 5 years alone. The Backtest page holds those trades.</li>
+          <li><b>Live.</b> The detector runs every kept rule on every coin, every five minutes. It starts paused, and you start it. Every trade it enters counts.</li>
           <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
-          <li><b>Review.</b> You review the trades you choose, and Improve shows each setup's backtest and forward record side by side. Nothing changes a setup by itself.</li>
+          <li><b>Review.</b> You review the trades you choose, and Improve shows each setup's backtest and forward record side by side. Nothing changes a setup by itself. A setup whose last 30 forward trades average 0 R or less is fading: your rules page offers to send it back to the Simulator.</li>
         </ol>
       </figure>
       <div class="help-cols">
@@ -536,7 +536,7 @@
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">What to do</h2>
         <!-- who does what as one drawn picture, then each step in one sentence (the screenshots were removed on 2026-11-06,
              the trader wants no pictures in the repo) -->
-        <p class="help-lead">In the Simulator you teach, at your own pace. Once a simulation passes its last level, the system runs by itself and you decide on each setup.</p></header>
+        <p class="help-lead">In the Simulator you teach, at your own pace. Once a simulation graduates, its rules run by themselves and you decide on each setup.</p></header>
         <figure class="help-flow" aria-label="Live finds the trades and Forward ends them by themselves. You review a trade if you want and improve the setups on the Improve page, and the better setups run live.">
           <svg class="hc hf" viewBox="0 0 560 270" role="img" aria-hidden="true" focusable="false">
             <defs><marker id="hfArrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>

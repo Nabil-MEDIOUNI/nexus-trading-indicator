@@ -347,7 +347,8 @@ html[data-tab="simulator"] #kzPill, html[data-tab="simulator"] #liveChip { displ
 .sim-home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .sim-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
 .sim-aside { display: grid; gap: 16px; min-width: 0; } /* scrolls with the page: nothing sticks over the content */
-@media (max-width: 1023px) { .sim-home { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) { .sim-home { grid-template-columns: minmax(0, 1fr); } .sim-aside { order: -1; } } /* on a phone the next step comes first */
+.sim-home { max-width: 1280px; } /* a wide screen keeps the cards readable */
 /* the levels at a glance: one wide card each, the one he is on in the accent, the ones to come quiet */
 .sim-levels { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .sim-level-in { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
@@ -366,7 +367,7 @@ a.sim-level-in:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .sim-level-t, .sim-level-s { font-size: var(--text-sm); line-height: 1.45; color: var(--ink2); }
 .sim-level .sim-progress { margin: 4px 0 0; }
 .sim-card { display: grid; gap: 10px; }
-.sim-card h3 { margin: 0; font-size: 17px; }
+.sim-card h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .sim-go { justify-content: center; min-height: 44px; font-size: 15px; }
 .sim-days:not([open]) { gap: 0; }
 .sim-level[data-state="locked"] .sim-level-in { gap: 4px; padding: 12px 18px; }

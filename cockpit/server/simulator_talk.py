@@ -345,7 +345,7 @@ def _tail(lines, c, r, talk, start=False):
             lines.append(f"{'He' if x['by'] == 'him' else 'You'}: {x['words']}")
     lines.append("")
     lines.append(
-        "He has not written yet. Open the talk: in two sentences say what you see in what he just did, from the candles above, then ask him one question."
+        "He has not written yet. Open the talk: in one sentence say what he placed (the side, and the stop and the target in R) without guessing why, then ask him what he noticed first."
         if start
         else "Reply to his last words now."
     )
