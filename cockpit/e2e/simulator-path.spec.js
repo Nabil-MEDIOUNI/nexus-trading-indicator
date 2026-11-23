@@ -108,6 +108,7 @@ test("one simulation from its first trade through every level into its system", 
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
   await expect(page.locator("#simGoH")).toHaveText("Ready to graduate");
   await page.locator("#simNext").click();
+  await page.locator("#reviewConfirmYes").click(); // graduating asks first: its setups are fixed from then on
   expect((await api(page, "GET", `/api/v1/systems/${cid}`)).status).toBe(200);
   // its setups as rules: Claude writes each, says it back in plain words, checks it against his trades, he keeps it
   await expect(page.locator("#simGoH")).toHaveText("Write your rules");
@@ -117,7 +118,7 @@ test("one simulation from its first trade through every level into its system", 
   expect(await page.locator("#systemRules, [data-rule-keep]").count()).toBe(0); // nothing to keep before a draft
   await page.locator("[data-rule-write]").click();
   await expect(page.locator(".sim-says-list li")).toHaveText(["A long at a half hour close while the 5m EMA channel is up", "Stop half a percent under the entry, target half a percent over"]);
-  await expect(page.locator(".sim-setup .k").last()).toHaveText(/^Finds \d+ of your \d+ trades of it, and takes \d+ more on those days\.$/);
+  await expect(page.locator(".sim-setup .k").last()).toHaveText(/^It finds \d+ of your \d+ trades of this setup, and \d+ more on those days\.$/);
   expect(await page.evaluate(async (id) => (await (await fetch(`/api/v1/systems/${id}/rules`)).json()).rules[0].state, cid)).toBe("draft");
   await page.locator("[data-rule-keep]").click();
   await expect(page.locator(".sim-setup .sim-setup-h .k")).toHaveText("Kept");
@@ -143,7 +144,9 @@ test("one simulation from its first trade through every level into its system", 
   expect([bt.state, bt.done, bt.of, Object.keys(bt.setups)]).toEqual(["done", bt.of, bt.of, ["London sweep"]]);
   expect(bt.of).toBeGreaterThan(0);
   await expect(page.locator(".sim-level[data-state='done'] a", { hasText: "Backtest" })).toHaveAttribute("href", `/systems/${cid}/backtest`);
-  await page.locator(".sim-go").click();
+  await expect(page.locator(".sim-go")).toHaveText("Open Live"); // next, the forward test: Live starts paused
+  await expect(page.locator(".sim-go")).toHaveAttribute("href", `/systems/${cid}/live`);
+  await page.locator(".sim-level[data-state='done'] a", { hasText: "Backtest" }).click();
   await expect(page).toHaveURL(new RegExp(`/systems/${cid}/backtest`));
   await expect(page.locator("#reviewsTab, #backtestTab, .review").first()).toBeVisible();
   g = await api(page, "POST", `/api/v1/courses/${cid}/graduate`, {}, key("g"));

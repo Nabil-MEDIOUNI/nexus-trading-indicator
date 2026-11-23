@@ -146,6 +146,7 @@ test("his reasons fill level 1, then the next step leads him on: explain a trade
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
   await expect(page.locator("#simGoH")).toHaveText("Ready to graduate");
   await page.locator("#simNext").click();
+  await page.locator("#reviewConfirmYes").click(); // graduating asks first
   await expect(page.locator("#toast")).toContainText("A simulation graduates once level 4 has passed");
 });
 

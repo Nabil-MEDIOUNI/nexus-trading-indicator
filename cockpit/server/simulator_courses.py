@@ -171,8 +171,8 @@ def _not_playing(what):
     return Problem(
         409,
         "course-not-locked",
-        "The simulation is not playing",
-        f"Only a playing simulation {what}.",
+        "This simulation is read only now",
+        "A graduated simulation keeps its days and setups as they are, and an archived one is kept as it was.",
     )
 
 
@@ -678,7 +678,7 @@ def _match(headers, c):
             412,
             "version-changed",
             "The simulation changed since you saw it",
-            f"The simulation is at version {c['version']}. Read it again before this change.",
+            "It changed in another tab. Reload the page, then try again.",
         )
 
 
@@ -691,7 +691,7 @@ def _name_free(name):
                 "name-taken",
                 "Another simulation has this name",
                 f"{c['name']} is the name of a course you have. Pick another name.",
-                [{"pointer": "/name", "detail": "the name of another course"}],
+                [{"pointer": "/name", "detail": "the name of another simulation"}],
             )
 
 
@@ -780,6 +780,11 @@ def _archive(cid, headers, read_body):
                 "It is archived already.",
             )
         _write(cid, key, "course.archived", {})
+    import system_rules
+
+    system_rules.setups_file(
+        course(cid)
+    )  # an archived system's rules stop running live
     return _answer(200, course(cid))
 
 
@@ -866,7 +871,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 409,
                 "course-not-locked",
                 "The simulation is not playing",
-                "A simulation deals its days until it is archived or graduates.",
+                "This simulation graduated or is archived. Its days are read only.",
             )
         try:
             choices, seed = S.candidates(c, key, _seen_everywhere())
@@ -878,14 +883,14 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 503,
                 "days-not-ready",
                 "The days are being counted",
-                "The readable days of each market are still being counted from the Kraken history. Try again soon. A Cockpit without the history on this computer has no days to deal.",
+                "The past days are still being counted. Try again in a minute. A Cockpit without the Kraken history on this computer has no days to show.",
             ) from err
         if not got:
             raise Problem(
                 409,
                 "no-day-left",
                 "No day left",
-                "Every readable day of the markets before the sealed months has been seen.",
+                "You have seen every past day there is. The newest 12 months are kept back.",
             )
         _write(cid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
         rid = f"r{LOG.event_of(cid, key)['n']}"  # the event this deal wrote, never the newest of the list
@@ -1058,7 +1063,7 @@ def _day_open(c, rid, at):
             409,
             "moment-moved",
             "The day has moved on",
-            "This was decided at another moment. Decide where the day is now.",
+            "The day moved on in another tab. Reload the day.",
         )
     return r
 
@@ -1382,7 +1387,7 @@ def _round_candles(c, rid, query):
                 409,
                 "no-open-price",
                 "This day has no price at 07:00",
-                "Its history holds no candle in the day before 07:00, so its prices cannot be shown from the open. Deal another day.",
+                "This day has no price at 07:00, so it cannot be shown. Open a new day.",
             )
         closed = B.scale(closed, base)
         forming = B.scale([forming], base)[0] if forming else None
@@ -1705,6 +1710,11 @@ def _graduate(cid, headers, read_body):
                 "A simulation graduates once level 4 has passed: every setup you keep measured on enough trades, and the account passed.",
             )
         _write(cid, key, "course.graduated", {})
+        import system_rules
+
+        system_rules.setups_file(
+            course(cid)
+        )  # a system again: its kept rules run live again
         c = course(cid)
     return _answer(200, c)
 

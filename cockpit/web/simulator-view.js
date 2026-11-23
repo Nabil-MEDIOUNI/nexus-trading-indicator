@@ -22,7 +22,7 @@
   const STEPS = [
     ["Trade past days", "A real day of one of your markets, with the coin and the date hidden. Replay it and draw as you always do. A long or a short you draw is your trade."],
     ["Explain each trade", "Claude asks what you saw, why there, and what would have made you pass. You keep your reasons in your own words."],
-    ["Turn them into setups", "Your reasons become setups you write. They are checked on new days, measured in R and played as the Kraken account. A simulation that passes becomes a system."],
+    ["Turn them into setups", "Your reasons become setups you write. They are checked on new days, measured in R and played as the Kraken account. A simulation that graduates becomes a system."],
   ];
   const steps = () => `<ol class="sim-steps">${STEPS.map(([h, t]) => `<li><b>${h}</b><span>${t}</span></li>`).join("")}</ol>`;
   const STYLES = [["scalp", "Scalping", "Trades of minutes. A day opens on the 5m chart."], ["day", "Day trading", "In and out the same day. A day opens on the 15m chart."], ["swing", "Swing trading", "Trades that run for days. A day opens on the 1H chart."]];
@@ -32,13 +32,13 @@
     ["Trade and explain", "Trade past days as you always do. After each trade, Claude asks what you saw and why you took it, and you keep your reasons in your own words."],
     ["Write your setups", "Claude groups your trades by your reasons. You name each group and write it in your words: the market around it, where you look, the entry, the stop, the target and when you pass."],
     ["Trade by your setups", "Keep trading new days. Name the setup of each trade while it is open, and Claude checks it against what you wrote."],
-    ["Measure", "Each setup you keep is measured in R on new days and played on a Kraken account: +10 percent passes it. It ends at -6 percent, or on a day that loses 3 percent."],
+    ["Measure", "Each setup you keep is measured in R on new days and played on a Kraken account. The account passes at +10 percent and ends at -6 percent, or on a day that loses 3 percent."],
   ];
   const AFTER = [
     ["rules", "Your rules", "Each setup written as code with Claude, said back in plain words, checked against your own trades, kept on your word."],
-    ["backtest", "Backtest", "Your rules tested on every past day, then judged on the year they never saw."],
-    ["forward", "Forward test", "The system finds your setups on new days as they happen, and you compare its trades with yours."],
-    ["live", "Live", "Your system on the market. You review each trade and improve your setups."],
+    ["backtest", "Backtest", "Your rules tested on every past day before the newest 12 months: all years, and the last 5 years alone."],
+    ["forward", "Forward test", "Your kept rules on new days as they happen, once you start Live. Each trade that ends is the forward test."],
+    ["live", "Live", "Your system on the market, paused until you start it. A fading setup goes back to the Simulator on your word."],
   ];
   const PARTS = [["context", "The market around it"], ["where", "Where and when you look"], ["entry", "What makes you enter"], ["stop", "Where the stop goes"], ["target", "What draws the target"], ["pass", "When you pass"]];
   const crumbs = (list) => `<nav class="crumbs" aria-label="Breadcrumb"><ol>${list.map(([label, href], i) => (i === list.length - 1 ? `<li aria-current="page">${esc(label)}</li>` : `<li><a href="${href}">${esc(label)}</a></li>`)).join("")}</ol></nav>`;
@@ -81,7 +81,7 @@
   function tradeOf(key) {
     const [rid, i] = String(key).split("#"), d = days.find((x) => x.id === rid), p = d && (d.positions || [])[Number(i)];
     if (!p) return null;
-    const res = p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade" ? fmtR(p.result.R) : p.result ? "no trade" : "open";
+    const res = p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade" ? fmtR(p.result.R) : p.result ? "no fill" : "open";
     return { day: d, pos: p, res, short: `${weekday(p.at)} ${clock(p.at)} ${p.side}`, line: `${weekday(p.at)} ${clock(p.at)}, ${p.side}, ${res}` };
   }
   function dayLine(d) {
@@ -166,12 +166,16 @@
   // the one next thing to do: the system takes him forward
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
-    if (path.graduated && !(rules || []).some((r) => r.state === "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
+    const bare = path.graduated && (rules || []).find((r) => r.state !== "live");
+    if (bare) return { h: (rules || []).some((r) => r.state === "live") ? `Write the rule for ${bare.name}` : "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Open your rules", href: `${home()}/rules` };
     const newest = Math.max(0, ...(rules || []).map((r) => r.kept_at || 0)), stale = bt && bt.state === "done" && (bt.started || 0) < newest;
     if (path.graduated && stale) return { h: "Run the backtest again", t: "A rule changed since the last backtest, so its results tested other code.", label: "Run the backtest", act: "backtest" };
     if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `${bt.error || "It stopped."} Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
-    if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} runs done, one rule on one market each. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
-    if (path.graduated) return { h: "The backtest is done", t: btLine() || "Its trades are on the Backtest page.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} done, each one rule on one market. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    const fading = path.graduated && (rules || []).find((r) => r.forward && r.forward.fading);
+    if (fading) return { h: `${fading.name} is fading`, t: "Its last 30 forward trades average 0 R or less. Send it back to the Simulator, or keep it running.", label: "Open your rules", href: `${home()}/rules` };
+    if (path.graduated && !(rules || []).some((r) => r.forward && r.forward.n)) return { h: "The backtest is done", t: `${btLine() || "Its trades are on the Backtest page."} Next, the forward test: Live starts paused, start it there.`, label: "Open Live", href: `/systems/${sim.id}/live` };
+    if (path.graduated) return { h: "Your system runs", t: btLine() || "Its trades are on the Backtest page.", label: "Open Live", href: `/systems/${sim.id}/live` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
     const rw = path.rework && path.setups.find((x) => x.id === path.rework);
     if (rw) return { h: `Rework ${rw.name}`, t: "It came back to the Simulator. Change its words on level 2, then trade it again: it is measured afresh from your new words.", label: "Change its words", href: `${home()}/levels/2` };
@@ -230,6 +234,7 @@
     const my = ++token;
     if (!sim || sim.id !== cid) body().innerHTML = waiting("Simulator");
     if (!(await ready(my, cid))) return;
+    if (sim.status === "archived") { body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + emptyState({ icon: "sim", title: "Archived", text: "This simulation is archived and kept as it was.", action: { label: "Your simulations", href: "/simulator" } }); return; }
     const card = ([name, text], i) => {
       const s = levelState(i);
       const inner = `<span class="sim-level-n">${s.state === "locked" ? ic("lock", "sm") : ""}Level ${i + 1}</span>${s.state === "now" ? '<span class="sim-here">You are here</span>' : ""}<span class="sim-level-name">${name}</span><span class="sim-level-t">${text}</span>`
@@ -264,13 +269,14 @@
     const m = s.measure;
     const btns = draftIndex != null
       ? `<button type="button" class="btn primary" data-keep="${draftIndex}">Keep it</button><button type="button" class="btn ghost" data-leave="${draftIndex}">Leave it</button>`
-      : s.retired ? "" : `<button type="button" class="btn" data-edit="${esc(s.id)}">Edit</button><button type="button" class="btn ghost" data-retire="${esc(s.id)}">Retire</button>`;
+      : s.retired || path.graduated ? "" : `<button type="button" class="btn" data-edit="${esc(s.id)}">Edit</button><button type="button" class="btn ghost" data-retire="${esc(s.id)}">Retire</button>`;
     return `<article class="rp-card sim-card sim-setup"><div class="sim-setup-h"><h4>${esc(s.name)}</h4><span class="k">${plural(s.trades.length, "trade", "trades")}${m && m.trades ? `, ${m.trades} measured, ${fmtR(m.total_R)} in total` : ""}</span></div>`
       + (parts ? `<dl class="sim-parts">${parts}</dl>` : "") + (btns ? `<div class="review-btns">${btns}</div>` : "") + `</article>`;
   }
   function setupsPart() {
     const keep = path.setups.filter((s) => !s.retired), gone = path.setups.filter((s) => s.retired), loose = path.loose.map(tradeOf).filter(Boolean);
-    return `<section class="sim-group" aria-labelledby="simSetH"><div class="sim-setup-h"><h3 class="sim-group-h" id="simSetH">Your setups</h3><span class="review-btns">${path.explained ? `<button type="button" class="btn" id="simDraft">Draft them with Claude</button>` : ""}<button type="button" class="btn" id="simWrite">${ic("plus", "sm")}<span>Write a setup</span></button></span></div>`
+    return `<section class="sim-group" aria-labelledby="simSetH"><div class="sim-setup-h"><h3 class="sim-group-h" id="simSetH">Your setups</h3>${path.graduated ? "" : `<span class="review-btns">${path.explained ? `<button type="button" class="btn" id="simDraft">Draft them with Claude</button>` : ""}<button type="button" class="btn" id="simWrite">${ic("plus", "sm")}<span>Write a setup</span></button></span>`}</div>`
+      + (path.graduated ? `<p class="k">Its setups are fixed now. To change one, send it back to the Simulator from Your rules.</p>` : "")
       + `<div id="simDrafts">${drafts.map((d, i) => setupCard(d, i)).join("")}</div>`
       + (keep.length ? keep.map((s) => setupCard(s)).join("") : drafts.length ? "" : `<p class="k">No setup yet. Let Claude draft them from your reasons, or write one yourself.</p>`)
       + (gone.length ? `<details class="sim-retired"><summary>Retired <span class="k">${gone.length}</span></summary>${gone.map((s) => setupCard(s)).join("")}</details>` : "")
@@ -286,7 +292,7 @@
   }
   function measurePart() {
     const keep = path.setups.filter((s) => !s.retired), a = path.account;
-    return `<section class="rp-card sim-card" aria-labelledby="simMeasH"><h3 id="simMeasH">Each setup, measured since level 3</h3>`
+    return `<section class="rp-card sim-card" aria-labelledby="simMeasH"><h3 id="simMeasH">Each setup, measured since level 3 or since you last changed its words</h3>`
       + `<div class="sim-table-wrap" tabindex="0" role="region" aria-label="Each setup, measured"><table class="sim-table"><thead><tr><th scope="col">Setup</th><th scope="col">Trades</th><th scope="col">Average</th><th scope="col">Total</th><th scope="col">At target</th></tr></thead><tbody>`
       + keep.map((s) => { const m = s.measure || { trades: 0, total_R: 0, average_R: null, at_target: 0 }; return `<tr><th scope="row">${esc(s.name)}</th><td>${m.trades} of ${path.rules.setup_trades}</td><td>${m.average_R == null ? "" : fmtR(m.average_R)}</td><td>${fmtR(m.total_R)}</td><td>${m.at_target}</td></tr>`; }).join("")
       + `</tbody></table></div><p class="k">The Kraken account over these trades: ${plural(a.passed, "account", "accounts")} passed, ${a.failed} ended. The account in play stands at ${a.equity_pct > 0 ? "+" : ""}${a.equity_pct.toFixed(1)} percent.</p></section>`;
@@ -313,7 +319,7 @@
     if (!k) return "";
     if (k.lookahead) return `<p class="sim-err">This draft reads candles after its moment, so it cannot be kept. Let Claude write it again.</p>`;
     if ((k.errors || []).length) return `<p class="sim-err">This draft stops with an error on your days, so it cannot be kept. Let Claude write it again.</p>`;
-    const of = k.of ? `Finds ${k.found} of your ${plural(k.of, "trade", "trades")} of it, and takes ${k.extra} more on those days.` : "You have no trade of it yet to check it against.";
+    const of = k.of ? `It finds ${k.found} of your ${plural(k.of, "trade", "trades")} of this setup, and ${k.extra} more on those days.` : "You have no trade of this setup yet to check it against.";
     return `<p class="k">${esc(of)}</p>`;
   }
   function ruleCard(r) {
@@ -330,7 +336,7 @@
       + `<div class="review-btns">${d.check && (d.check.lookahead || (d.check.errors || []).length) ? "" : `<button type="button" class="btn primary" data-rule-keep="${esc(r.setup)}">Keep this rule</button>`}<button type="submit" class="btn">Write it again</button><button type="button" class="btn ghost" data-rule-discard="${esc(r.setup)}">Drop this draft</button></div></form>`;
     else if (r.state === "live") inner = liveBlock + `<div class="review-btns">${f.fading ? "" : `<button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button>`}${reworkBtn}</div>`;
     else inner = `<p class="k">No rule yet. Claude writes it from your words and says each condition back.</p><div class="review-btns"><button type="button" class="btn primary" data-rule-write="${esc(r.setup)}">Let Claude write it</button></div>`;
-    return `<article class="rp-card sim-card sim-setup" data-setup="${esc(r.setup)}"><div class="sim-setup-h"><h4>${esc(r.name)}</h4><span class="k">${r.state === "live" ? "Kept" : d ? "A draft" : "No rule yet"}</span></div>`
+    return `<article class="rp-card sim-card sim-setup" data-setup="${esc(r.setup)}"><div class="sim-setup-h"><h4>${esc(r.name)}</h4><span class="k">${r.state === "live" && d ? "Kept, with a new draft" : r.state === "live" ? "Kept" : d ? "A draft" : "No rule yet"}</span></div>`
       + (parts ? `<details class="sim-retired"><summary>Your words</summary><dl class="sim-parts">${parts}</dl></details>` : "") + inner
       + `<p class="sim-err" role="alert">${esc(ruleNotes[`err${r.setup}`] || "")}</p></article>`;
   }
@@ -431,6 +437,7 @@
       if (!b.ok) { if (root.toast) toast(b.problem.detail || b.problem.title, true); return; }
       bt = b.data; return route();
     }
+    if (what === "graduate" && window.NexusConfirm && !(await NexusConfirm("Graduate this simulation?", "Its setups are fixed from now on. Claude writes each one as a rule. To change a setup later, you send it back to the Simulator.", "Graduate", "Not yet"))) { busy = false; if (btn) btn.removeAttribute("aria-disabled"); return; }
     const r = what === "graduate" ? await API().graduate(sim.id, API().newKey()) : await API().deal(sim.id, API().newKey());
     busy = false; if (btn) btn.removeAttribute("aria-disabled");
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
@@ -458,7 +465,7 @@
     $("simCrumbs").innerHTML = crumbs([["Simulator", "/simulator"], [sim.name, home()], [name]]);
     const lvl = path.graduated ? 4 : path.level;
     root.SimulatorDay.show(sim, rid, {
-      title: name, kicker: `Level ${lvl}: ${LEVELS[lvl - 1][0]}`, home: home(), homeName: sim.name,
+      title: name, kicker: path.graduated ? "Graduated: read only" : `Level ${lvl}: ${LEVELS[lvl - 1][0]}`, home: home(), homeName: sim.name, readOnly: !!path.graduated,
       path: () => path, refresh: refreshPath,
       changed: (x) => { const k = days.findIndex((y) => y.id === x.id); if (k >= 0) days[k] = x; },
       next: () => act("deal"),
@@ -495,7 +502,7 @@
     if (t.dataset.ruleDiscard) return discardRule(t.dataset.ruleDiscard);
     if (t.dataset.ruleRework) {
       const r = (rules || []).find((x) => x.setup === t.dataset.ruleRework);
-      if (window.NexusConfirm && !(await NexusConfirm("Rework this setup in the Simulator?", `${r ? r.name : "It"} stops running live, and its code is kept. The simulation goes back to the Simulator: change its words, trade it again, then it graduates, gets a new rule and a new backtest.`, "Rework it", "Keep it running"))) return;
+      if (window.NexusConfirm && !(await NexusConfirm("Rework this setup in the Simulator?", `${r ? r.name : "It"} stops running live, and its code is kept. The whole system goes back to the Simulator: change its words on level 2, then trade it again until it has 30 new trades. Then it graduates again, with a new rule and a new backtest.`, "Rework it", "Keep it running"))) return;
       const g = await API().reworkRule(sim.id, t.dataset.ruleRework);
       if (!g.ok) { if (root.toast) toast(g.problem.detail || g.problem.title, true); return; }
       sim = null; list = null; return go(`/simulator/${g.data.id}`);
@@ -508,7 +515,7 @@
     if (t.dataset.edit) return openSetup(path.setups.find((s) => s.id === t.dataset.edit), { id: t.dataset.edit });
     if (t.dataset.retire) {
       const s = path.setups.find((x) => x.id === t.dataset.retire);
-      if (window.NexusConfirm && !(await NexusConfirm("Retire this setup?", `${s ? s.name : "It"} stays in the list as retired. Its trades are in no setup again, so level 2 opens again until they are in one.`, "Retire", "Keep it"))) return;
+      if (window.NexusConfirm && !(await NexusConfirm("Retire this setup?", `${s ? s.name : "It"} stays in the list as retired. Its trades are in no setup again, so level 2 opens again. Levels 3 and 4 wait until those trades are in a setup.`, "Retire", "Keep it"))) return;
       const r = await API().retire(sim.id, t.dataset.retire, API().newKey());
       if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
       path = r.data; return route();
