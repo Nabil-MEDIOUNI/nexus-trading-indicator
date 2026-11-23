@@ -47,10 +47,15 @@
     var areas = { simulator: "simulator", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings", help: "help" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
     d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "simulator";
+    /* an address of nothing: the Simulator's panel says so, and no rail item is lit (main.js, nowhere) */
+    var sysPages = /^\/(live|forward|backtest|reviews|statistics|improve|accounts|trade|stats|review)(\/|$)/;
+    var simPath = /^\/simulator(\/(new|start|(levels|days|path)(\/.*)?|c_[a-z0-9]{6,24}(\/.*)?))?\/?$/; /* the Simulator's own addresses, as main.js reads them */
+    if (sys ? !sysPages.test(path) : !/^\/($|simulator(\/|$)|chart(\/|$)|settings(\/|$)|help(\/|$))/.test(location.pathname) || (location.pathname.indexOf("/simulator/") === 0 && !simPath.test(location.pathname))) { d.dataset.tab = "simulator"; d.dataset.area = ""; }
     if (d.dataset.tab === "reviews" || /^\/simulator\/c_[a-z0-9]+\/days\//.test(path)) d.classList.add("review-on"); // its full-width layout from the first frame (a Simulator day has the Reviews frame)
     /* 2026-11-18, the trader: the rail has two states, its icons only (the default) or open with the names, and only his click
        on the fold button changes it (remembered as "full" or "mini"). No page and no width folds or opens it. A phone shows its
        own bar at the bottom, the class only counts from 768px wide (the CSS). */
+    try { if (sessionStorage.getItem("nexusHasSystem") === "1") d.classList.add("has-system"); } catch (e) { /* storage blocked: system-path.js says it */ }
     var railPref = ""; try { railPref = localStorage.getItem("nexusRail") || ""; } catch (e) { /* storage blocked: the default */ }
     if (railPref !== "full") d.classList.add("rail-icons");
   } catch (e) { /* the app still starts on Live */ }
@@ -425,21 +430,45 @@
       <!-- how the Simulator works, in the words of docs/simulator-design.md -->
       <div data-help-pane="simulator" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Simulator</h2>
-      <p class="help-lead">You trade real past days with the coin and the date hidden, and Claude asks why you took each trade. Your days and your words are kept. It never teaches you a tool: you know your tools, it learns how you use them.</p></header>
+      <p class="help-lead">You trade real past days with the market and the date hidden, and Claude asks why you took each trade. Your days and your words are kept. It never teaches you a tool: you know your tools, it learns how you use them.</p></header>
       <section class="rp-card help-card" aria-labelledby="helpSimStartH"><div class="rp-card-h"><h3 id="helpSimStartH">Starting</h3></div>
-        <p>A simulation learns one way you trade. It starts with four short things: how you trade, the sessions you trade, how it works, and its name. How you trade sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. Your sessions are the stops in the replay's menu.</p>
-        <p>You can run several simulations, one for each way you trade. New simulation on the Simulator's page starts one. Settings lists them and archives one you no longer use. A simulation an earlier build of the Simulator made says From before, read only: its days are kept as they were and nothing in it can change.</p></section>
+        <p>A simulation learns one way you trade. New simulation asks for its name, its style, its windows and what is on the chart. The style sets the chart a day opens on: 5m for scalping, 15m for day trading, 1H for swing trading. The windows are the stretches of the day you trade, and the stops in the replay's menu. All seven are on at the start. On the chart, RSI, S/R channels and Volume start off.</p>
+        <p>You can run several simulations, one for each way you trade. The Simulator's first page has one row for each, with its days, trades, passes and result in R, and the one thing to do next: Trade day N, or Continue day N while a day is open. No other day opens beside an open one. Settings lists them and archives one you no longer use. A simulation an earlier build of the Simulator made says From before, read only: its days are kept as they were and nothing in it can change.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimPageH"><div class="rp-card-h"><h3 id="helpSimPageH">A simulation's page</h3></div>
-        <p>It shows one way on: your open day, or the next day once a day is over. Under it are your days, each with what you did and its result in R. A day opens again from that list.</p></section>
+        <p>It shows the same next step, and under it your days, the newest first, each with what you did and its result in R. A day opens again from that list.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpSimDayH"><div class="rp-card-h"><h3 id="helpSimDayH">A day</h3></div>
         <p>A day is a real past day of one of your markets, from 00:00 to 23:59 Berlin time. The chart shows the weekday and the time only. It opens like a trade on the Reviews page: the day's panel beside the chart.</p>
         <ul class="help-steps">
-          <li><b>The replay.</b> The Chart page's replay, free both ways. Back is always free and never moves the day. Forward and Play show the next candles. The menu beside them goes to any of your sessions. When you look back, Back to the latest candle takes you to the day's last one.</li>
+          <li><b>The replay.</b> The Chart page's replay, free both ways. Back is always free and never moves the day. Forward and Play show the next candles. The menu beside them goes to any of your windows. When you look back, Back to the latest candle takes you to the day's last one.</li>
           <li><b>Your drawings.</b> The Chart page's drawing tools. Your drawings stay with the day.</li>
-          <li><b>A position.</b> A long or a short drawn on the chart. Place it in one click. It fills at the open of the next minute, and its R is measured from that fill. It is locked once placed and plays out on the real candles, with its result in R when the day reaches its stop or its target.</li>
-          <li><b>The talks.</b> Claude opens a talk on each position you place, and the day has its own talk once you draw. Claude reads your drawings and the candles up to the day's latest one, never a later candle.</li>
-          <li><b>The day's end.</b> At 23:59 the panel shows what you did and the day's result in R, and Next day opens the next one.</li>
+          <li><b>A plan.</b> A long or a short drawn on the chart where you would take it. Drawn away from the price, on the side the price has to come back to, it waits: it fills only when the price trades through its entry, never on a touch. Drawn at the price, or past it on the far side, it enters at the price now. Give it your grade, A, B or C, then Go. Until it fills you can change it or cancel it with what broke it. From the fill the stop and the target never move, and its R is measured from the fill.</li>
+          <li><b>One trade at a time.</b> A trade is finished when it has its outcome and you pressed Submit the trade. Then another trade this day is offered, or End the day. A plan the price never reached ends with the day. A plan whose target came first is void.</li>
+          <li><b>The story.</b> Claude opens a talk on each trade. It reads your drawings and the candles up to the moment you placed that trade, never a later candle and never its result. A later trade's talk knows the day's earlier trades. The day has its own talk too. A talk Claude could not answer does not hold you: your words are kept and the trade can be submitted.</li>
+          <li><b>Seen in hindsight, not counted.</b> A trade you noticed after you had seen what came next. It is kept with the day and never counted.</li>
+          <li><b>The day's end.</b> End the day closes it. With no plan made it is No trade today, a pass, and asks why. The day then shows its market, its date and its result in R. Edit the day changes its words, and the earlier ones are kept. I know this day sets a day you recognise aside: it is counted nowhere, and Trade day N opens another.</li>
         </ul></section>
+      </div>
+      <!-- the Chart, in the words of what it does (web/chart-view.js, web/alerts.js). Every page has it -->
+      <div data-help-pane="chart" hidden>
+      <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The Chart</h2>
+      <p class="help-lead">The live chart of your markets, with Kraken's prices and the Nexus indicator.</p></header>
+      <section class="rp-card help-card" aria-labelledby="helpChartUseH"><div class="rp-card-h"><h3 id="helpChartUseH">The chart</h3></div>
+        <p>Pick a market in the watchlist and a timeframe from 1 minute to a month. The Nexus indicator draws the structure, the CHoCH and the BOS, the EMA channel, the sessions, the levels of earlier days, the fair value gaps and the liquidity swings. RSI and S/R channels stay off until you switch them on.</p></section>
+      <section class="rp-card help-card" aria-labelledby="helpChartDrawH"><div class="rp-card-h"><h3 id="helpChartDrawH">Drawing and the replay</h3></div>
+        <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it.</p></section>
+      <section class="rp-card help-card" aria-labelledby="helpChartAlertH"><div class="rp-card-h"><h3 id="helpChartAlertH">Price alerts</h3></div>
+        <p>A right click on the chart sets an alert at that price. The bell at the top lists them. An alert rings once, when the price reaches its level.</p></section>
+      <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
+           (web/killzones.js), which are one hour earlier in the weeks the US and Europe are on different clocks -->
+      <section class="rp-card help-card" aria-labelledby="helpKzH"><div class="rp-card-h"><h3 id="helpKzH">Killzones, Berlin time</h3></div>
+      <ul class="help-pages help-kz" id="helpKz">
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono" data-kz="Asia">02:00 to 06:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono" data-kz="London">08:00 to 11:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono" data-kz="NYAM">15:30 to 17:00</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono" data-kz="NYPM">19:30 to 22:00</span></li>
+      </ul>
+      <p class="k help-kz-note">Today's hours. They are one hour earlier in the weeks when the US and Europe change their clocks on different dates: in March, and from late October to early November.</p>
+      </section>
       </div>
       <div data-help-pane="cycle" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The cycle</h2>
@@ -498,17 +527,6 @@
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-improve"/></svg></span><b>Improve</b><span>Each setup's record</span></li>
       </ul>
       </section>
-      <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
-           (web/killzones.js), which are one hour earlier in the weeks the US and Europe are on different clocks -->
-      <section><h3 class="help-h">Killzones, Berlin time</h3>
-      <ul class="help-pages help-kz" id="helpKz">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>Asia</b><span class="mono" data-kz="Asia">02:00 to 06:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>London</b><span class="mono" data-kz="London">08:00 to 11:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY AM</b><span class="mono" data-kz="NYAM">15:30 to 17:00</span></li>
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-clock"/></svg></span><b>NY PM</b><span class="mono" data-kz="NYPM">19:30 to 22:00</span></li>
-      </ul>
-      <p class="k help-kz-note">Today's hours. They are one hour earlier in the weeks when the US and Europe change their clocks on different dates: in March, and from late October to early November.</p>
-      </section>
       </div>
       </div>
       <!-- the two parts of the system in words: the scout measures, the bodyguard plays the account against the firm's
@@ -542,8 +560,8 @@
           </svg>
         </figure>
         <ol class="help-path">
-          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue a simulation. The day waits for you at each of your sessions.</p></li>
-          <li><div class="hs-t"><span class="hs-n">2</span><h3>Talk it through</h3><span class="pill sm">After a position</span></div><p>Claude opens a talk on each position you place. The day's end shows what you did, in R.</p></li>
+          <li><div class="hs-t"><span class="hs-n">1</span><h3>Play a day</h3><span class="pill sm">When you want</span></div><p>Continue a simulation's open day, or trade its next one. The replay's menu goes to each of your windows.</p></li>
+          <li><div class="hs-t"><span class="hs-n">2</span><h3>Talk it through</h3><span class="pill sm">After Go</span></div><p>Claude opens a talk on each trade you place. Submit the trade when it has its outcome, then end the day.</p></li>
           <li><div class="hs-t"><span class="hs-n">3</span><h3>Look at Live</h3><span class="pill sm">With a system</span></div><p>A system alerts on live days. The green dot at the top says the detector works.</p></li>
           <li><div class="hs-t"><span class="hs-n">4</span><h3>A trade closed</h3><span class="pill sm">By itself</span></div><p>It moves to Forward at its stop or its target. Today's log says why a setup ended without one.</p></li>
           <li><div class="hs-t"><span class="hs-n">5</span><h3>Learn from a trade</h3><span class="pill sm">If you want</span></div><p>Press Add to review. In Reviews Claude talks it through with you. <span class="help-claude">uses Claude</span></p></li>
@@ -582,19 +600,21 @@
         <tbody>
           <tr><td><span class="kbd">?</span></td><td>Open this list</td></tr>
           <tr><td><span class="kbd">Esc</span></td><td>Close a dialog</td></tr>
+          <tr><th scope="row" colspan="2" class="keys-group">On the chart</th></tr>
           <tr><td><span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> on the chart</td><td>Pan time and price</td></tr>
           <tr><td><span class="kbd">+</span> / <span class="kbd">-</span> on the chart</td><td>Zoom time. With <span class="kbd">Shift</span> zoom price</td></tr>
           <tr><td><span class="kbd">0</span> / <span class="kbd">f</span> on the chart</td><td>Reset the view, fit the price range</td></tr>
           <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Jump to the oldest or the newest candle</td></tr>
           <tr><td><span class="kbd">Ctrl</span> held while drawing</td><td>The magnet lets go: the point goes exactly where the pointer is</td></tr>
-          <tr><th scope="row" colspan="2" class="keys-group">In Review</th></tr>
-          <tr><td><span class="kbd">j</span> / <span class="kbd">k</span></td><td>Next or previous trade</td></tr>
+          <tr><th scope="row" colspan="2" class="keys-group">In a replay</th></tr>
           <tr><td><span class="kbd">Space</span></td><td>Play or pause the replay</td></tr>
-          <tr><td><span class="kbd">Shift</span> <span class="kbd">→</span></td><td>One candle forward</td></tr>
-          <tr><td><span class="kbd">e</span></td><td>Back to the entry</td></tr>
-          <tr><td><span class="kbd">n</span> <span class="kbd">m</span></td><td>Go to the name or your message to Claude</td></tr>
-          <tr><td><span class="kbd">/</span></td><td>Search the trades</td></tr>
-          <tr><td><span class="kbd">Esc</span> in a field</td><td>Leave the field</td></tr>
+          <tr><td><span class="kbd">Shift</span> <span class="kbd">→</span> / <span class="kbd">Shift</span> <span class="kbd">←</span></td><td>One candle forward or back</td></tr>
+          <tr class="keys-sys"><th scope="row" colspan="2" class="keys-group">In Reviews</th></tr>
+          <tr class="keys-sys"><td><span class="kbd">j</span> / <span class="kbd">k</span></td><td>Next or previous trade</td></tr>
+          <tr class="keys-sys"><td><span class="kbd">e</span></td><td>Back to the entry</td></tr>
+          <tr class="keys-sys"><td><span class="kbd">n</span> <span class="kbd">m</span></td><td>Go to the name or your message to Claude</td></tr>
+          <tr class="keys-sys"><td><span class="kbd">/</span></td><td>Search the trades</td></tr>
+          <tr class="keys-sys"><td><span class="kbd">Esc</span> in a field</td><td>Leave the field</td></tr>
         </tbody>
       </table>
     </div>

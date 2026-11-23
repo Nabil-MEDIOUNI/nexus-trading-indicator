@@ -15,8 +15,25 @@
   // Simulator (the server forwards it). With no system at all, the address stays as it is and leads to the Simulator too.
   let last = "";
   try { last = sessionStorage.getItem("nexusSystem") || ""; } catch (e) { /* storage blocked: found again below */ }
-  const firstGraduated = () => fetch("/api/v1/systems", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!last && j && j.systems && j.systems[0]) last = j.systems[0].id; }).catch(() => {});
-  if (!last) firstGraduated();
+  // the systems there are (docs/simulator-design.md, decision 57): whether any exists (html.has-system: the bell's
+  // filters of a system's setups and trades), their names (Settings and Help name the one he is in), and the first one
+  // for a page's link when none is on screen. Read once a page, again when an id turns out dead
+  const names = new Map();
+  let ready = null;
+  function load() {
+    ready = fetch("/api/v1/systems", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      const list = (j && j.systems) || [];
+      names.clear();
+      for (const s of list) names.set(s.id, s.name);
+      document.documentElement.classList.toggle("has-system", list.length > 0);
+      try { if (list.length) sessionStorage.setItem("nexusHasSystem", "1"); else sessionStorage.removeItem("nexusHasSystem"); } catch (e) { /* storage blocked: the class alone */ }
+      if (!last && list[0]) { last = list[0].id; try { sessionStorage.setItem("nexusSystem", last); } catch (e) { /* storage blocked: this page only */ } } // the next page knows it at once
+      document.dispatchEvent(new CustomEvent("nexus-systems", { detail: { list } }));
+      return list;
+    }).catch(() => []);
+    return ready;
+  }
+  load();
   // a system page's address with the system on screen before it, anything else as it is
   function withPrefix(url, id = system() || last) {
     if (!id || url == null) return url;
@@ -26,8 +43,12 @@
   }
   const push = history.pushState.bind(history), replace = history.replaceState.bind(history);
   // every address written repaints the frame: leaving a system by a rail link takes its controls away at once
-  history.pushState = (state, title, url) => { push(state, title, withPrefix(url)); paint(); };
-  history.replaceState = (state, title, url) => { replace(state, title, withPrefix(url)); paint(); };
+  // the system a tool was opened from rides in the history entry: Back to a Settings page opened in a system is that
+  // system's Settings again (a review of phase 4, 2026-11-23)
+  const withSys = (state, url) => { const to = new URL(String(url == null ? location.href : url), location.href); const id = system() || (TOOL.test(to.pathname) ? visited : ""); return id && state && typeof state === "object" ? { ...state, nexusSys: id } : id ? { nexusSys: id, ...(state || {}) } : state; };
+  history.pushState = (state, title, url) => { push(withSys(state, url), title, withPrefix(url)); paint(); };
+  history.replaceState = (state, title, url) => { replace(withSys(state, url), title, withPrefix(url)); paint(); };
+  addEventListener("popstate", () => { const id = history.state && history.state.nexusSys; if (TOOL.test(location.pathname)) { visited = id || ""; keep("nexusInSystem", visited); } paint(); }); // before main.js reads the address
   // a tool the trader opens from inside a system (the Chart, Settings, Help) keeps the system's rail: a detour to a tool never
   // costs his place. The Simulator's pages are home, outside every system.
   const TOOL = /^\/(chart|settings|help)(\/|$)/;
@@ -40,7 +61,7 @@
   // html.on-system: a system's own page (Pause, the account). html.in-system: its rail too, also on a tool opened from it.
   // The rail's system entries and every link marked data-sys-href lead into that system.
   function paint() {
-    const id = system(), d = document.documentElement;
+    const id = system(), d = document.documentElement, was = d.classList.contains("in-system");
     if (id && id !== last) { last = id; keep("nexusSystem", id); }
     if (id && id !== visited) { visited = id; keep("nexusInSystem", id); }
     if (!id && visited && HOME.test(location.pathname)) { visited = ""; keep("nexusInSystem", ""); }
@@ -49,6 +70,8 @@
     d.classList.toggle("in-system", !!inside);
     if (inside) d.dataset.system = inside; else delete d.dataset.system;
     for (const a of document.querySelectorAll("[data-sys-href]")) a.setAttribute("href", inside ? `/systems/${inside}${a.dataset.sysHref}` : "/simulator");
+    // home or a system: the parts that differ (the Chart's panels, Settings, Help) look again
+    if (was !== !!inside) document.dispatchEvent(new CustomEvent("nexus-context", { detail: { system: inside } }));
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paint); else paint();
   // a link the pages write to a system page (/live/trade/<id>, /backtest?setup=) gets its system before the hand or the keyboard
@@ -63,8 +86,8 @@
   for (const t of ["pointerover", "focusin", "contextmenu", "auxclick"]) document.addEventListener(t, arm, true);
   // an id the server says is no system (a mistyped address, data from before a reset): never used again
   function forget(id) {
-    if (last === id) { last = ""; keep("nexusSystem", ""); firstGraduated(); }
+    if (last === id) { last = ""; keep("nexusSystem", ""); load(); }
     if (visited === id) { visited = ""; keep("nexusInSystem", ""); }
   } // no paint here: the dead address is still on screen and would be kept again. The move to the Simulator paints.
-  root.SystemPath = { system, path, isPage, withPrefix, paint, forget, inside: () => document.documentElement.dataset.system || "" };
+  root.SystemPath = { system, path, isPage, withPrefix, paint, forget, inside: () => document.documentElement.dataset.system || "", name: (id) => names.get(id) || "", ready: () => ready || load(), refresh: () => { load(); paint(); } };
 })(window);

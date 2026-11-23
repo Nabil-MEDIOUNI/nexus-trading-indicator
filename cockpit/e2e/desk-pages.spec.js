@@ -5,6 +5,7 @@ const { AT, FAM, live, BACK, seed, home, path, current, IMPROVE_FULL, setAcct } 
 
 test.describe("the desk", () => {
   test("Settings: every coin shows checked when none is picked, the setups list is gone, a save keeps what is checked", async ({ page }) => {
+    await page.goto(`${SYS}/live?asof=${ASOF}`); // a system's part of Settings: opened from inside it (decision 57)
     await page.goto(`/settings?asof=${ASOF}`);
     const boxes = page.locator('#stCoins input[name="coin"]');
     await expect(boxes.first()).toBeVisible();
@@ -285,13 +286,14 @@ test.describe("the desk", () => {
     const counts = () => page.evaluate(() => fetch("/api/backtest/trades?archived=1").then((r) => r.json()).then((j) => ({ live: j.trades.filter((f) => f.source === "live").length, other: j.trades.filter((f) => f.source !== "live").length })));
     const before = await counts();
     expect(before.live).toBeGreaterThan(0);
-    await page.goto(`/settings/data?asof=${ASOF}`);
+    await page.goto(`${SYS}/live?asof=${ASOF}`); // Start fresh is a system's: its part of Settings, opened from inside it (decision 57)
+    await page.goto(`/settings/trading?asof=${ASOF}`);
     const btn = page.locator("#setFresh");
     await expect(btn).toBeDisabled();
     await page.locator("#setFreshWord").fill("start fresh");
     await expect(btn).toBeEnabled();
     await btn.click();
-    await expect(page.locator("#setNote")).toContainText("Started fresh");
+    await expect(page.locator("#setFreshNote")).toContainText("Started fresh");
     const after = await counts();
     expect(after).toEqual({ live: 0, other: before.other });
     const start = await page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.account.startAt));
@@ -302,6 +304,7 @@ test.describe("the desk", () => {
     // the trader, 2026-10-24: "in settings page elements are not well aligned, inputs and content"
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${SYS}/live?asof=${ASOF}`); // the account's fields: a system's part of Settings (decision 57)
       await page.goto(`/settings?asof=${ASOF}`);
       await expect(page.locator("#stSize")).toBeVisible();
       const r = await page.evaluate(() => {
@@ -364,6 +367,7 @@ test.describe("the desk", () => {
     await page.route("**/api/setups/records", (r) => r.fulfill({ json: { families: [{ family: "Setup A", backtest: { n: 1567, won: 814, R: 158.56, win: 0.5195 }, forward: { n: 0, won: 0, R: 0, win: null } }] } }));
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
+      await page.goto(`${SYS}/live?asof=${ASOF}`); // a setup's page: a system's part of Help (decision 57)
       await page.goto("/help/setup/setup-a");
       await expect(page.locator("#helpSetup")).toBeVisible();
       await expect(page.locator("#helpSetup .ix-code")).toHaveCount(0);

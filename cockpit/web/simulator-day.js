@@ -1,10 +1,11 @@
 // A day of a simulation (docs/simulator-design.md, A day), in the Reviews page's frame: the day in the panel, the Chart page's own
 // chart in the chart column (ChartView.openDay: blind, its toolbar, its drawing tools and its replay bar, whose moments menu
-// holds his sessions). The replay is free both ways: forward past the day's moment moves the day on the server first, so no
+// holds his windows). The replay is free both ways: forward past the day's moment moves the day on the server first, so no
 // candle after that moment ever reaches the page.
-// A long or a short he draws is his position, placed in one click. Claude opens a talk on each position, and the day has
-// its own talk once he has drawn something. The panel's pieces are the Reviews page's (review-top,
-// review-sec, review-nopos, review-conv, review-msg, review-compose).
+// A long or a short he draws is his plan: its entry where he drew it when the price has to come back to it, else the price
+// now. Go commits it. Each trade has its own talk, and is submitted before the next one is offered. The day is ended by
+// him, or passed with its reason. The panel's pieces are the Reviews page's (review-top, review-sec, review-nopos,
+// review-conv, review-msg, review-compose, review-seg). Every label is from the design's list, The words.
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const plain = (s) => (root.NexusText ? NexusText.plainText(s) : s == null ? "" : String(s));
@@ -12,40 +13,51 @@
   const API = () => root.SimulatorApi;
   const T = {
     offline: { icon: "sim", title: "The day could not be read", text: "Check that the Cockpit is running, then reload.", action: null },
-    drawIt: "Draw a long or a short on the chart where you enter. It becomes your position.",
-    back: (t) => `You are looking back at ${t}. Your position enters at the day's latest candle.`,
+    blind: "A blind day, 00:00 to 23:59 Berlin. The market and the date stay hidden until the day is done.",
+    drawIt: "Draw a long or a short on the chart where you would take it: its entry, its stop and its target.",
+    back: (t) => `You are looking back at ${t}. A plan is placed at the latest candle you have seen.`,
+    go: "Go commits the position. Move it as you like until then. After Go the stop and the target never move.",
     answering: "Claude is reading the chart and your drawings.",
     stopped: "Stopped. Your words are kept, Claude's answer was not.",
+    moved: "Another tab moved this day on.",
   };
   const fmt = (v) => (v == null ? "" : String(Math.round(v * 1e4) / 1e4));
   const fmtR = (v) => { const x = Math.round(v * 10) / 10; return `${x > 0 ? "+" : ""}${(x === 0 ? 0 : x).toFixed(1)}R`; };
   const clock = (ms) => (root.NexusKillzones ? NexusKillzones.berlinTime(ms) : "");
   const weekday = (ms) => new Date(ms).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short" });
+  const dateName = (d) => { const [y, m, day] = String(d).split("-").map(Number); return new Date(Date.UTC(y, m - 1, day, 12)).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", ""); }; // "Mon 8 Jan 2024"
   const near = (a, b) => Math.abs(a - b) <= Math.abs(b) * 1e-9 + 1e-12;
   const IC = { chev: '<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>' };
   const TF_OF = { scalp: "5m", day: "15m", swing: "1h" }; // the chart a day opens on, by how he trades
-  const SESS_OF = { london: "London", after_london: "Out1", ny_am: "NYAM", ny_midday: "Out2", ny_pm: "NYPM" }; // his sessions, as the clock names them
+  const SESS_OF = { asia: "Asia", london: "London", after_london: "Out1", ny_am: "NYAM", ny_midday: "Out2", ny_pm: "NYPM", after_ny_pm: "Out3" }; // his windows, as the clock names them
+  // the simulation's chart layers, as the chart names its parts
+  const LAYER_OF = { structure: "swings", choch_bos: "breaks", ema: "ema", sessions: "sessions", previous_levels: "levels", equal_levels: "equal", direction_table: "table", fvg: "fvg", liquidity_swings: "liquidity", volume: "volume", sr_channels: "srchannel", rsi: "rsi" };
+  const SIDE = { long: "Buy", short: "Sell" };
   const MIN = 60000;
-  const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
   let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
   let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
-  const talks = new Map(); // a talk's key ("day" or a position's moment) -> { ctrl, call } while Claude answers
+  const talks = new Map(); // a talk's key ("day" or a trade's id) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
+  let ask = null, grade = null, err = "", errAt = ""; // the small form open in the panel, his grade for the plan, the last refusal and the place it belongs to
+  const asked_ = {}; // the small forms' unsent values, kept through every repaint as the talk's are (a form: its words, the change: its three numbers)
+  let moving = null; // a move of the day on its way to the server: Go waits for it, so it places at the day's real moment
   const market = () => `round:${course.id}:${round.id}`;
-  const over = () => round.moment >= round.end || (!!round.status && round.status !== "open"); // at its last minute, ended or set aside
+  const ended = () => !!round.status && round.status !== "open"; // he ended it or set it aside
+  const over = () => round.moment >= round.end || ended(); // at its last minute, ended or set aside: nothing new is placed
   const openPos = () => (round.positions || []).find((p) => !p.result);
   const drawn = () => ((ChartView.day && ChartView.day.drawings) || round.drawings || []).filter((d) => (d.tool === "long" || d.tool === "short") && !d.locked).pop();
   // a drawing already placed is locked on the chart, and the day's positions say so after a reload too
   const placed = (d) => (round.positions || []).some((p) => p.side === d.tool && near(p.stop, d.points[1].p) && near(p.target, d.points[2].p));
+  const priceNow = () => { const bars = ChartView.chart && ChartView.chart.state.bars; return replay.atEnd && bars && bars.length ? bars[bars.length - 1].close : null; };
   function session(ms) {
     const w = root.NexusKillzones ? NexusKillzones.day(ms).find((x) => !x.gap && x.start <= ms && ms < x.end) : null;
     return w ? w.name : "";
   }
-  // the replay's moments menu: the day's sessions by name and hour, and its end (one past the day's moment moves the day)
+  // the replay's moments menu: the day's windows by name and hour, and its end (one past the day's moment moves the day)
   function moments() {
     if (!round) return [];
-    const at = replay.moment || round.moment, start = round.start; // the day's first moment, as the server says it (00:00 Berlin, 07:00 on a simulation made before)
+    const at = replay.moment || round.moment, start = round.start; // the day's first moment, as the server says it
     const mine = new Set(((course.config.windows || {}).checkpoints || Object.keys(SESS_OF)).map((k) => SESS_OF[k]));
     const day = root.NexusKillzones ? NexusKillzones.day(round.end - MIN) : [];
     return day.filter((w) => mine.has(w.sess) && w.start > start && w.start < round.end).map((w) => ({ time: w.start, label: w.name, current: w.start <= at && at < w.end }))
@@ -53,16 +65,41 @@
   }
   // the server's answer replaces the day only when it is not older than the one on screen (a move and a talk cross)
   function take(data) {
-    if (!round || !data || data.id !== round.id || data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
+    if (!round || !data || data.id !== round.id) return false;
+    // two answers that cross: the one written after the other wins (the simulation's last event, v), never the moment
+    if (data.v != null && round.v != null ? data.v < round.v : data.moment < round.moment || (data.positions || []).length < (round.positions || []).length) return false;
     round = { ...data, drawings: round.drawings };
     if (on.changed) on.changed(round);
     return true;
   }
+  // a refusal said in the panel, at the place it came from. A day another tab moved on offers its reload
+  const SAID = {
+    "entry-beyond-price": "Too close to the price to wait. Move the entry further away, or onto the price to enter now.",
+    "plan-filled": "The plan filled meanwhile. From the fill the stop and the target never move.",
+    "plan-changed": "The plan changed in another tab. It shows here as it is now.",
+  };
+  // a refusal that says the day changed elsewhere: the day is read again, so the panel offers what is true now
+  const STALE = ["plan-filled", "plan-changed", "plan-over", "trade-submitted", "position-open", "trade-not-submitted", "day-over"];
+  async function refused(problem, at) {
+    const k = API().kind(problem);
+    err = k === "moment-moved" ? "moved" : SAID[k] || problem.detail || problem.title;
+    errAt = at || ask || "next";
+    if (STALE.includes(k)) {
+      const my = token, again = await API().round(course.id, round.id);
+      if (my !== token) return;
+      if (again.ok) { take(again.data); ask = null; errAt = openPos() ? "open" : "next"; }
+    }
+    paintAll();
+    const e = $("sdErr"); if (e && e.scrollIntoView) e.scrollIntoView({ block: "nearest" });
+  }
+  const errLine = (at) => (err && errAt === at ? `<p class="sim-err" id="sdErr" role="alert">${errHtml()}</p>` : "");
+  const errHtml = () => (err === "moved" ? `${T.moved} <button type="button" class="btn sm" id="sdReload">Reload the day</button>` : esc(err));
 
   // ---- the chart: the Chart page's own, in the chart column
   function openChart() {
     ChartView.mount($("simChart")); mounted = true;
-    ChartView.openDay({ market: market(), moment: round.moment, tf: TF_OF[(course.config.goal || {}).style] || "15m", drawings: round.drawings || [] }, {
+    const layers = (((course.config || {}).chart || {}).indicators || []).map((k) => LAYER_OF[k]).filter(Boolean);
+    ChartView.openDay({ market: market(), moment: round.moment, tf: TF_OF[(course.config.goal || {}).style] || "15m", drawings: round.drawings || [], layers }, {
       forward: forward,
       drawn: saveDrawings,
       moments,
@@ -72,19 +109,23 @@
   }
   async function forward(to) {
     if (!round || over() || on.readOnly) return null;
-    const my = token, r = await API().move(course.id, round.id, Math.min(to, round.end), API().newKey());
+    err = ""; errAt = "";
+    const my = token, call = API().move(course.id, round.id, Math.min(to, round.end), API().newKey());
+    moving = call;
+    const r = await call;
+    if (moving === call) moving = null;
     if (my !== token) return null;
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return null; }
     take(r.data); paintAll();
-    if (over()) paintDone();
     return round.moment;
   }
   function saveDrawings(list) {
-    if (!round || on.readOnly) return; // a day still loading, or read only: nothing is saved
+    if (!round || on.readOnly || ended()) return; // a day still loading, read only or ended: nothing is saved
     // a new drawing keeps the timeframe it was drawn on and the day's moment then: what the system reads it against
     const tf = ChartView.view && ChartView.view.tf;
     list = list.map((d) => (Number.isFinite(d.at) ? d : { ...d, at: round.moment, ...(tf ? { tf } : {}) }));
     round.drawings = list;
+    if (errAt === "draft") { err = ""; errAt = ""; } // a plan moved on the chart: its last refusal no longer fits it
     pending = { cid: course.id, rid: round.id, list, my: token };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => flush(false), 700);
@@ -101,100 +142,247 @@
   }
   window.addEventListener("beforeunload", () => flush(true));
   window.addEventListener("pagehide", () => flush(true));
+  // the timeframes he opens, in order: kept with the day, never a reason
+  let lookedTf = null;
+  function looked() {
+    const tf = ChartView.view && ChartView.view.tf;
+    if (!round || !tf || tf === lookedTf || on.readOnly || ended()) return;
+    lookedTf = tf;
+    if (tf === "1M") return; // the month is not one of the day's timeframes
+    API().look(course.id, round.id, { tf, at: round.moment }, API().newKey()).then((r) => { if (r.ok) take(r.data); });
+  }
 
   // ---- the panel
-  const sec = (part, title, inner) => `<h4 class="review-sec-h"><button type="button" class="review-fold" data-fold="${part}" aria-expanded="${!folds[part]}">${IC.chev}<span>${title}</span></button></h4><div class="review-body"${folds[part] ? " hidden" : ""}>${inner}</div>`;
-  function talkHtml(key, lesson, ask) {
+  const sec = (part, title, inner, side) => `<h4 class="review-sec-h"><button type="button" class="review-fold" data-fold="${part}" aria-expanded="${!folds[part]}">${IC.chev}<span>${title}</span></button>${side ? `<span class="k sd-side">${esc(side)}</span>` : ""}</h4><div class="review-body"${folds[part] ? " hidden" : ""}>${inner}</div>`;
+  function talkHtml(key, lesson, hint) {
     const said = (lesson && lesson.said) || [], busyNow = talks.has(key) || late.has(key);
     const conv = said.map((x) => `<div class="review-msg ${x.by === "claude" ? "claude" : "trader"}"><span class="who">${x.by === "claude" ? "Claude" : "You"}</span><div class="txt">${esc(x.words)}</div></div>`).join("")
-      + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div>${talks.has(key) ? `<button type="button" class="btn ghost sm review-stop" data-talk-stop="${key}">Stop</button>` : ""}</div>` : "");
+      + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div>${talks.has(key) ? `<button type="button" class="btn ghost sm review-stop" data-talk-stop="${esc(key)}">Stop</button>` : ""}</div>` : "");
     if (on.readOnly) return said.length ? `<div class="review-conv">${conv}</div>` : ""; // read only: what was said, nothing to send
     return `<div class="review-conv" aria-live="polite">${conv}</div>${notes[key] ? `<p class="k sd-note" role="status">${esc(notes[key])}</p>` : ""}`
-      + `<form class="sd-talk" data-talk="${key}" novalidate><label class="sr" for="sdTalk-${key}">Your message to Claude</label><textarea id="sdTalk-${key}" rows="2" maxlength="8000" placeholder="${esc(said.length ? "Answer Claude or ask it." : ask)}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
-      + `<div class="review-compose">${!said.length && !busyNow ? `<button type="button" class="btn ghost" data-talk-start="${key}">Let Claude start</button>` : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
+      + `<form class="sd-talk" data-talk="${esc(key)}" novalidate><label class="sr" for="sdTalk-${esc(key)}">Write to Claude</label><textarea id="sdTalk-${esc(key)}" rows="2" maxlength="8000" placeholder="${esc(said.length ? "Write to Claude" : hint)}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
+      + `<div class="review-compose">${!said.length && !busyNow ? `<button type="button" class="btn ghost" data-talk-start="${esc(key)}">Let Claude start</button>` : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
   }
   function paintWhen() {
     const el = $("sdWhen"); if (!el || !round) return;
     const at = replay.moment || round.moment;
-    el.textContent = over() && replay.atEnd ? "Day over" : `${weekday(at)} ${clock(at)}${session(at) ? `, ${session(at)}` : ""}${replay.atEnd ? "" : ", looking back"}`;
+    el.textContent = ended() && replay.atEnd ? (round.status === "done" ? "Day done" : "Set aside") : `${weekday(at)} ${clock(at)}${session(at) ? `, ${session(at)}` : ""}${replay.atEnd ? "" : ", looking back"}`;
+    const k = $("sdKicker"); if (k) k.textContent = round.coin ? `${round.coin}, ${dateName(round.date)}` : on.readOnly ? "Read only" : "Hidden market";
+    const b = $("sdBlind"); if (b) b.hidden = !!round.coin || ended(); // said while the day is blind, not after
+  }
+  // the numbers of a plan, one row
+  const nums = (rows) => `<div class="review-nums sd-nums">${rows.map(([k, v]) => `<div><span class="k">${k}</span><b>${esc(v)}</b></div>`).join("")}</div>`; // the Reviews page's own row of numbers
+  const reward = (e, s, t) => fmtR(Math.abs(t - e) / Math.abs(e - s)).replace("+", "");
+  function outcome(p) {
+    const x = p.result;
+    return x.exit === "target" || x.exit === "stop" ? fmtR(x.R) : x.exit === "no trade" ? "no trade" : x.exit === "not triggered" ? "never reached the entry" : x.exit === "void" ? "void" : x.exit === "cancelled" ? "cancelled before the fill" : "still open";
+  }
+  function outcomeLine(p) {
+    const x = p.result;
+    return x.exit === "target" ? `It reached its target at ${clock(x.closed_at)}.` : x.exit === "stop" ? `It reached its stop at ${clock(x.closed_at)}.`
+      : x.exit === "no trade" ? "The price was already past the stop or the target."
+      : x.exit === "not triggered" ? `The price never traded through the entry before the day's end.${x.touched ? " It touched it once." : ""}`
+      : x.exit === "void" ? "The price reached the target before the entry, so the plan never became a trade."
+      : x.exit === "cancelled" ? `What broke it: ${x.why || ""}` : "Still open after the weeks played.";
+  }
+  // the small forms of the panel: one at a time
+  const small = (id, label, hint, button, value) => `<form class="sd-ask" data-ask="${id}" novalidate><label for="sdAsk">${label}</label><textarea id="sdAsk" rows="2" maxlength="2000" placeholder="${esc(hint)}">${esc(asked_[id] != null ? asked_[id] : value || "")}</textarea>${errLine(id)}<div class="review-btns"><button type="submit" class="btn primary">${button}</button><button type="button" class="btn" data-ask-off>Back to the chart</button></div></form>`;
+  // the one way on that fits the day now: End the day once a plan was made, else No trade today and I know this day
+  function nextRow(all, last, unsubmitted) {
+    if (all.length) return `<div class="review-btns"><button type="button" class="btn${last ? " primary" : ""}" id="sdEnd"${unsubmitted ? ' aria-disabled="true" aria-describedby="sdEndWhy"' : ""}>End the day</button></div>${unsubmitted ? '<p class="k" id="sdEndWhy">Submit each trade first.</p>' : ""}`;
+    return `<div class="review-btns"><button type="button" class="btn${last ? " primary" : ""}" data-ask="pass">No trade today</button>${last ? "" : '<button type="button" class="btn ghost" id="sdKnown">I know this day</button>'}</div>`;
+  }
+
+  function draftHtml(d) {
+    const price = priceNow(), k = d.tool === "long" ? 1 : -1, en = d.points[0].p, st = d.points[1].p, tg = d.points[2].p;
+    const head = `<p class="sd-line"><b>${SIDE[d.tool]}</b><span class="k">not placed yet</span></p>`;
+    if (!replay.atEnd) return `<div class="sd-pos is-draft">${head}<p class="k">${esc(T.back(clock(replay.moment)))}</p><div class="review-btns"><button type="button" class="btn" id="sdNow">Back to the latest candle</button></div></div>`;
+    // an entry the price has to come back to is a plan. One at the price, or beyond it, enters at the price now
+    const plan = price != null && k * (price - en) > Math.abs(price) * 1e-4, entry = plan ? en : price;
+    const ok = entry != null && k * (entry - st) > 0 && k * (tg - entry) > 0;
+    const says = price == null ? "" : plan ? `The price is at ${fmt(price)}. The entry waits for it to come ${k > 0 ? "down" : "up"} to ${fmt(en)}.` : `It enters at the price now, ${fmt(price)}.`;
+    return `<div class="sd-pos is-draft" data-plan="${plan ? "1" : ""}">${head}`
+      + (ok ? nums([["Entry", fmt(entry)], ["Stop", fmt(st)], ["Target", fmt(tg)], ["Reward", reward(entry, st, tg)]]) + `<p class="k">${esc(says)}</p>`
+        + `<fieldset class="sd-grade" aria-describedby="sdGradeHint"><legend>Your grade</legend><p class="k" id="sdGradeHint">Given before the result, A, B or C.</p><div class="review-seg" role="group">${["A", "B", "C"].map((g) => `<button type="button" data-grade="${g}" aria-pressed="${grade === g}">${g}</button>`).join("")}</div></fieldset>`
+        + `<div class="review-btns"><button type="button" class="btn primary" id="sdGo">Go</button></div><p class="k">${esc(T.go)}</p>`
+        : `<p class="k">${d.tool === "long" ? "A buy has its stop under the entry and its target above it." : "A sell has its stop above the entry and its target under it."} Drag them on the chart.</p>`)
+      + `${errLine("draft")}</div>`;
+  }
+  // the change form's three numbers: what he typed for this plan, else the plan's own
+  function changeFields(o) {
+    const typed = (n) => (asked_.change && asked_.change.id === o.id ? asked_.change[n] : null);
+    return [["Entry", "entry", o.entry], ["Stop", "stop", o.stop], ["Target", "target", o.target]]
+      .map(([l, n, v]) => `<label for="sdCh-${n}">${l}<input type="number" step="any" id="sdCh-${n}" name="${n}" value="${esc(typed(n) != null ? typed(n) : fmt(v))}" inputmode="decimal"></label>`).join("");
+  }
+  function openHtml(o) {
+    const waits = o.plan && o.fill == null, price = priceNow();
+    const side = waits ? `Order placed ${clock(o.from)}` : `Order ${clock(o.at)}, filled ${clock(o.filled_at != null ? o.filled_at : o.at)}`;
+    const change = !waits || on.readOnly ? "" : ask === "cancel" ? small("cancel", "What broke it?", "What you saw that made you withdraw the plan", "Cancel the plan")
+      : ask === "change" ? `<form class="sd-ask sd-change" data-ask="change" novalidate>${changeFields(o)}${errLine("change")}<div class="review-btns"><button type="submit" class="btn primary">Change the plan</button><button type="button" class="btn" data-ask-off>Back to the chart</button></div></form>`
+      : `<div class="review-btns"><button type="button" class="btn" data-ask="change">Change the plan</button><button type="button" class="btn" data-ask="cancel">Cancel the plan</button></div>`;
+    return `<div class="sd-pos is-open"><p class="sd-line"><b>${SIDE[o.side]}</b><span class="k">${esc(side)}</span></p>`
+      + nums([["Entry", fmt(o.fill != null ? o.fill : o.entry)], ["Stop", fmt(o.stop)], ["Target", fmt(o.target)], o.grade ? ["Your grade", o.grade] : ["Reward", reward(o.entry, o.stop, o.target)]])
+      + `<p class="k">${on.readOnly ? "It has no outcome." : waits ? (price == null ? "The plan waits for the price to trade through its entry." : `The price is at ${fmt(price)}. The entry waits for it to come ${o.side === "long" ? "down" : "up"} to ${fmt(o.entry)}.`) : "Filled. Its result shows when the day reaches its stop or its target."}</p>`
+      + (o.earlier && o.earlier.length ? `<p class="k">${o.earlier.length === 1 ? "An earlier one" : `${o.earlier.length} earlier ones`}: entry ${o.earlier.map((x) => fmt(x.entry)).join(", ")}.</p>` : "")
+      + change + errLine("open")
+      + `<h5 class="sd-sub">The story</h5>${talkHtml(o.id, o.lesson, "Tell the story in your words: what did you see before the entry?")}</div>`;
+  }
+  // the small form open must fit the day as it is now: a plan that filled has no cancel, a day with a plan has no pass
+  function fixAsk() {
+    if (!round || !ask) return;
+    const all = round.positions || [], o = openPos();
+    const fits = { pass: !all.length && !ended() && !on.readOnly, cancel: !!(o && o.plan && o.fill == null), change: !!(o && o.plan && o.fill == null), note: !on.readOnly && !ended() && all.length > 0, edit: round.status === "done" && !on.readOnly };
+    if (!fits[ask]) { if (errAt === ask) { err = ""; errAt = ""; } delete asked_[ask]; ask = null; }
   }
   function paintPos() {
     const box = $("sdPos"); if (!box || !round) return;
-    const o = openPos(), done = (round.positions || []).filter((p) => p.result), d = !o && !over() ? drawn() : null, list = [];
-    if (d && !placed(d) && !on.readOnly) {
-      const bars = ChartView.chart && ChartView.chart.state.bars, price = replay.atEnd && bars && bars.length ? bars[bars.length - 1].close : null;
-      const k = d.tool === "long" ? 1 : -1, st = d.points[1].p, tg = d.points[2].p, ok = price != null && k * (price - st) > 0 && k * (tg - price) > 0;
-      list.push(`<div class="sd-pos is-draft"><p class="sd-line"><b>${d.tool === "long" ? "Long" : "Short"}</b>, stop ${fmt(st)}, target ${fmt(tg)}</p>`
-        + (!replay.atEnd ? `<p class="k">${esc(T.back(clock(replay.moment)))}</p><div class="review-btns"><button type="button" class="btn" id="sdNow">Back to now</button></div>`
-          : ok ? `<p class="k">It enters at ${fmt(price)}, the price now: ${fmtR(Math.abs(tg - price) / Math.abs(price - st)).replace("+", "")} to the target.</p><div class="review-btns"><button type="button" class="btn primary" id="sdPlace">Place it</button></div>`
-          : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
-        + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
+    fixAsk();
+    const all = round.positions || [], o = openPos(), done = all.filter((p) => p.result), d = !o && !over() ? drawn() : null, list = [];
+    const unsubmitted = done.some((p) => !p.submitted), free = !o && !over() && !on.readOnly && !unsubmitted; // a trade is finished before the next one is offered
+    const last = !on.readOnly && !ended() && round.moment >= round.end && !o;
+    if ((on.readOnly || ended()) && !all.length) list.push(emptyLine("Nothing was placed on this day."));
+    if (d && !placed(d) && free) list.push(draftHtml(d));
+    if (o) list.push(openHtml(o));
+    if (done.length) {
+      list.push(`<ol class="sd-trades">${done.map((p) => {
+        const k = all.indexOf(p) + 1, open = !p.submitted && !on.readOnly;
+        const earlier = all.slice(0, k - 1).filter((q) => q.result);
+        return `<li><details class="sd-pos"${open ? " open" : ""} data-trade="${esc(p.id)}"><summary><span class="sd-n">${k}</span><b>${SIDE[p.side]}</b><span>${esc(p.fill != null ? clock(p.filled_at != null ? p.filled_at : p.at) : `order ${clock(p.from != null ? p.from : p.at)}`)}</span><span class="sd-out">${esc(outcome(p))}</span></summary>`
+          + nums([["Entry", fmt(p.fill != null ? p.fill : p.entry)], ["Stop", fmt(p.stop)], ["Target", fmt(p.target)], p.grade ? ["Your grade", p.grade] : ["Reward", reward(p.entry, p.stop, p.target)]])
+          + `<p class="k">${esc(outcomeLine(p))}</p>`
+          + (earlier.length && !on.readOnly ? `<p class="k">Earlier today, Claude has these: ${esc(earlier.map((q) => `${all.indexOf(q) + 1} ${SIDE[q.side]}, ${outcome(q)}`).join(". "))}.</p>` : "")
+          + `<h5 class="sd-sub">The story</h5>${talkHtml(p.id, p.lesson, "Tell the story in your words: what did you see before the entry?")}`
+          + (p.review && p.review.length ? `<h5 class="sd-sub">Said later</h5><ul class="sd-notes">${p.review.map((x) => `<li>${esc(x.words)}</li>`).join("")}</ul>` : "")
+          + (open ? `<div class="review-btns"><button type="button" class="btn primary" data-submit="${esc(p.id)}">Submit the trade</button></div><p class="k">${round.moment >= round.end ? "Then end the day." : "Then another trade this day, or end the day."}</p>${errLine("submit:" + p.id)}` : "")
+          + `</details></li>`;
+      }).join("")}</ol>`);
     }
-    if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">${on.readOnly ? "Open. It has no result." : "Open. Its result shows when the day reaches its stop or its target."}</p>${talkHtml(o.id, o.lesson, "Tell Claude why you took it.")}</div>`);
-    const unsubmitted = done.some((p) => !p.submitted); // a trade is finished before the next one is offered
-    if (!o && !d && !over() && !on.readOnly && !unsubmitted) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
-    for (const p of done.slice().reverse()) {
-      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : x.exit === "not triggered" ? `never reached the entry${x.touched ? ": the price touched it and did not trade through" : ""}` : x.exit === "void" ? "void: the price reached the target before the entry" : x.exit === "cancelled" ? `cancelled before the fill: ${x.why || ""}` : "still open after the weeks played";
-      const open = !["no trade", "not triggered", "void", "cancelled"].includes(p.result.exit) && !((p.lesson || {}).said || []).some((x) => x.by === "him") || (!p.submitted && !on.readOnly); // a trade he has not talked about or not submitted yet stays open
-      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(p.id, p.lesson, "Tell Claude why you took it.")}${p.submitted || on.readOnly ? "" : `<div class="review-btns"><button type="button" class="btn" data-submit="${esc(p.id)}">Submit the trade</button></div><p class="sim-err" data-submit-err="${esc(p.id)}" role="alert"></p>`}</details>`);
+    // what comes next: a first plan, another trade, or the end of the day. Beside a draft only the way to end the day
+    const passForm = () => `<div class="review-nopos"><h5 class="sd-sub">No trade today</h5>${small("pass", "Why not?", "What the day lacked for a trade of yours", "Submit the pass")}</div>`;
+    if (free && ask === "pass") list.push(passForm());
+    else if (free && d && !placed(d)) list.push(`<div class="review-nopos sd-next">${nextRow(all, false, false)}${errLine("next")}</div>`);
+    else if (free) {
+      list.push(`<div class="review-nopos"><p>${all.length ? `<b>Another trade this day.</b> A new trade starts at ${esc(clock(round.moment))} or later, the latest candle you have seen today. ` : ""}${esc(T.drawIt)}</p>`
+        + `<div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div>`
+        + `${nextRow(all, false, false)}${errLine("next")}</div>`);
+    } else if (last && ask === "pass") list.push(passForm());
+    else if (last) {
+      // the day's last minute: nothing new is placed. Each trade is submitted, then the day is ended, or passed with its reason
+      list.push(`<div class="review-nopos"><p>The day has reached its last minute.</p>${nextRow(all, true, unsubmitted)}${errLine("next")}</div>`);
     }
-    const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
-    const openNow = [...box.querySelectorAll("details[open] summary")].map((s) => s.textContent);
-    box.innerHTML = sec("positions", "Positions", list.join(""));
-    for (const s of box.querySelectorAll("details summary")) if (openNow.includes(s.textContent)) s.parentElement.open = true;
+    const had = document.activeElement && box.contains(document.activeElement), keep = had ? document.activeElement.id : null;
+    const openNow = [...box.querySelectorAll("details[open]")].map((s) => s.dataset.trade), shut = [...box.querySelectorAll("details:not([open])")].map((s) => s.dataset.trade);
+    box.innerHTML = sec("positions", "This day's trades", list.join(""), all.length ? `${all.length} ${all.length === 1 ? "plan" : "plans"} so far` : ""); // a trade is a plan that filled: each item is a plan
+    for (const s of box.querySelectorAll("details")) { if (openNow.includes(s.dataset.trade)) s.open = true; else if (shut.includes(s.dataset.trade) && !s.querySelector("[data-submit]")) s.open = false; }
     if (keep && $(keep)) $(keep).focus();
+    else if (had) { const f = box.querySelector(".review-fold"); if (f) f.focus(); } // its form went: the section's heading
   }
   function paintDay() {
-    const box = $("sdDay"); if (!box || !round) return;
+    const box = $("sdDay"), hind = $("sdHind"); if (!box || !round) return;
+    fixAsk();
     const any = ((ChartView.day && ChartView.day.drawings) || round.drawings || []).length || (round.positions || []).length || (round.talk && round.talk.said.length);
-    box.hidden = on.readOnly ? !(round.talk && round.talk.said.length) : !any; // the talk starts once he has drawn something. A read only day shows it only when something was said
-    if (any) box.innerHTML = sec("day", "The day", talkHtml("day", round.talk, "Tell Claude what you see on the day."));
+    box.hidden = on.readOnly || ended() ? !(round.talk && round.talk.said.length) : !any; // the talk starts once he has drawn something. A day that is done shows it only when something was said
+    if (!box.hidden) box.innerHTML = sec("day", "The talk", on.readOnly || ended() ? talkHtml("day", round.talk, "").replace(/<form[\s\S]*<\/form>/, "") : talkHtml("day", round.talk, "Tell Claude what you see on the day."));
+    // trades he noticed afterwards: kept, never counted
+    const ns = round.notes || [], can = !on.readOnly && !ended() && (round.positions || []).length > 0;
+    hind.hidden = !ns.length && !can;
+    if (!hind.hidden) hind.innerHTML = sec("hind", "Seen in hindsight, not counted", (ns.length ? `<ul class="sd-notes">${ns.map((n) => `<li><span class="k">${esc(clock(n.at))}</span> ${esc(n.words)}</li>`).join("")}</ul>` : "")
+      + (!can ? "" : ask === "note" ? small("note", "Seen in hindsight, not counted", "What you saw, and when", "Keep it") : `<div class="review-btns"><button type="button" class="btn ghost" data-ask="note">Add one</button></div>`));
   }
-  // the day's end: what happened
+  // the day once he ended it: what happened, its market and date, and the way on
   function paintDone() {
     const el = $("sdDone"); if (!el || !round) return;
-    el.hidden = !over();
-    if (!over()) return;
-    const ps = round.positions || [], done = ps.filter((p) => p.result && Number.isFinite(p.result.R) && p.result.exit !== "no trade");
-    const R = done.reduce((a, p) => a + p.result.R, 0), hit = done.filter((p) => p.result.exit === "target").length;
-    el.innerHTML = `<h4 class="sd-done-h">The day is over</h4><ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "position" : "positions"}</span></li><li><b>${done.length ? `${hit} of ${done.length}` : "0"}</b><span>at the target</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${done.length ? fmtR(R) : "0.0R"}</b><span>the day's result</span></li></ul>`
-      + (ps.some((p) => !p.result) ? `<p class="k">${plural(ps.filter((p) => !p.result).length, "position plays", "positions play")} on to its stop or its target.</p>` : "")
-      + `<div class="review-btns">${on.readOnly ? "" : '<button type="button" class="btn primary" id="sdNext">Next day</button>'}<a class="btn" href="${esc(on.home || "/simulator")}">Back to ${esc(on.homeName || "the simulation")}</a></div>`;
+    fixAsk();
+    el.hidden = !ended();
+    if (el.hidden) return;
+    if (round.status === "set aside") { el.innerHTML = `<h4 class="sd-done-h">I know this day</h4><p class="k">You set this day aside. It is counted nowhere.</p><div class="review-btns">${on.readOnly ? "" : `<button type="button" class="btn primary" id="sdNext">${esc(nextLabel())}</button>`}<a class="btn" href="${esc(on.home || "/simulator")}">${esc(on.homeName || "Simulator")}</a></div>`; return; }
+    const ps = round.positions || [], rs = ps.filter((p) => p.result && Number.isFinite(p.result.R)), R = rs.reduce((a, p) => a + p.result.R, 0);
+    const was = (round.earlier || []).map((x) => x.why).filter(Boolean); // the day's words as they stood before he edited them
+    el.innerHTML = `<h4 class="sd-done-h">${round.pass ? "No trade today" : "The day is done"}</h4>`
+      + (round.pass ? "" : `<ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "plan" : "plans"}</span></li><li><b>${rs.length}</b><span>${rs.length === 1 ? "trade" : "trades"}</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${rs.length ? fmtR(R) : "0.0R"}</b><span>Result</span></li></ul>`)
+      + (round.why ? `<p class="sd-reason">${esc(round.why)}</p>` : "")
+      + (was.length ? `<p class="k">${was.length === 1 ? "An earlier one" : "Earlier ones"}: ${esc(was.join(" / "))}</p>` : "")
+      + (ask === "edit" ? small("edit", "Edit the day", "Your words for this day", "Save the day", round.why || "") : "")
+      + `<div class="review-btns">${on.readOnly ? "" : `<button type="button" class="btn primary" id="sdNext">${esc(nextLabel())}</button>`}${on.readOnly || ask === "edit" ? "" : '<button type="button" class="btn" data-ask="edit">Edit the day</button>'}<a class="btn" href="${esc(on.home || "/simulator")}">${esc(on.homeName || "Simulator")}</a></div>`;
   }
   function paintAll() { paintWhen(); paintPos(); paintDay(); paintDone(); }
+  const nextLabel = () => (on.nextLabel ? on.nextLabel() : "Simulator"); // Trade day N, or Continue day N while another is open
   function frame() {
-    return `<header class="review-top"><p class="sim-kicker">${esc(on.kicker || "")}</p><div class="review-id"><h3>${esc(on.title || "")}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p></header>`
+    return `<header class="review-top"><p class="sim-kicker" id="sdKicker">${on.readOnly ? "Read only" : "Hidden market"}</p><div class="review-id"><h3>${esc(on.title || "")}</h3></div><p class="review-sub" id="sdWhen">&nbsp;</p>${on.readOnly ? "" : `<p class="k sd-blind" id="sdBlind">${esc(T.blind)}</p>`}</header>`
       + `<section class="review-sec sd-done" id="sdDone" hidden></section>`
       + `<section class="review-sec" id="sdPos"><span class="skel-bar" style="width:70%"></span></section>`
+      + `<section class="review-sec" id="sdHind" hidden></section>`
       + `<section class="review-sec review-conv-sec" id="sdDay" hidden></section>`;
   }
 
-  // ---- placing, talking
+  // ---- what he does: Go, change, cancel, submit, the note, the pass, the end, a day he knows
+  // one request of the day at a time: its answer replaces the day, its refusal is said in the panel
+  let acting = false;
+  async function act(call, then, at, next) {
+    if (acting || !round) return;
+    acting = true; err = ""; errAt = "";
+    const was = ask, my = token, r = await call();
+    acting = false;
+    if (my !== token) return;
+    if (!r.ok) return refused(r.problem, at || was || "next");
+    if (was) delete asked_[was];
+    ask = null; take(r.data);
+    if (then) then(r.data);
+    paintAll();
+    // the focus goes to the next thing to do, never to the page's top (a form closed, a plan placed)
+    const f = next && document.querySelector(next);
+    if (f) f.focus({ preventScroll: false });
+  }
+  // the locked drawing of a position shows the position as it stands: its entry, its stop and its target
+  function syncDrawing(old, now) {
+    const list = ((ChartView.day && ChartView.day.drawings) || []).slice();
+    const k = list.findIndex((x) => x.locked && x.tool === old.side && near(x.points[1].p, old.stop) && near(x.points[2].p, old.target));
+    if (k < 0) return;
+    const pts = list[k].points.map((pt, i) => ({ ...pt, p: [now.entry, now.stop, now.target][i] }));
+    list[k] = { ...list[k], points: pts };
+    if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
+    saveDrawings(list);
+  }
+  async function go() {
+    const d = drawn(), box = document.querySelector("#sdPos .is-draft"); if (!d || !box || !replay.atEnd) return;
+    if (ChartView.chart) ChartView.chart.replay.pause();
+    if (moving) await moving.catch(() => null); // his own Play moved the day: place at the moment it reached
+    if (!round || !replay.atEnd) return;
+    const body = { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment };
+    if (box.dataset.plan) body.entry = d.points[0].p;
+    if (grade) body.grade = grade;
+    act(() => API().position(course.id, round.id, body, API().newKey()), () => {
+      grade = null;
+      const mine = (round.positions || [])[(round.positions || []).length - 1];
+      // placed: it stays as placed, at the entry the server took (the price now when it was not a plan)
+      const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true, points: mine ? x.points.map((pt, i) => (i === 0 ? { ...pt, p: mine.entry } : pt)) : x.points } : x));
+      if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
+      saveDrawings(list);
+      if (mine) talk(mine.id, null, true); // Claude opens the trade's talk
+    }, "draft", "#sdPos .is-open [data-ask], #sdPos .is-open [data-talk-stop], #sdPos .is-open textarea:not([disabled]), #sdPos .review-fold");
+  }
   async function submitTrade(pid) {
     const my = token, r = await API().submit(course.id, round.id, pid, API().newKey());
     if (my !== token) return;
     if (!r.ok) {
-      if (API().kind(r.problem) === "trade-submitted") { const again = await API().round(course.id, round.id); if (again.ok && my === token) { take(again.data); paintPos(); } return; } // submitted in another tab
-      const e = document.querySelector(`[data-submit-err="${pid}"]`); if (e) e.textContent = r.problem.detail || r.problem.title; return;
+      if (API().kind(r.problem) === "trade-submitted") { const again = await API().round(course.id, round.id); if (again.ok && my === token) { take(again.data); paintAll(); } return; } // submitted in another tab
+      return refused(r.problem, "submit:" + pid);
     }
-    take(r.data); paintPos();
+    take(r.data); paintAll();
+    const f = document.querySelector("#sdPos [data-tool], #sdEnd, #sdPos [data-ask=pass]"); if (f) f.focus(); // the next thing to do
   }
-  async function place() {
-    const d = drawn(); if (!d || !replay.atEnd) return;
-    if (ChartView.chart) ChartView.chart.replay.pause();
-    const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
-    if (my !== token) return;
-    if (!r.ok) {
-      const e = $("sdPlaceErr"), moved = API().kind(r.problem) === "moment-moved";
-      if (e) e.innerHTML = moved ? `Another tab moved this day on. <button type="button" class="btn sm" id="sdReload">Reload the day</button>` : esc(r.problem.detail || r.problem.title);
-      return;
+  function asked(form) {
+    const kind = form.dataset.ask, words = ((form.querySelector("textarea") || {}).value || "").trim(), o = openPos();
+    if (kind === "pass") return act(() => API().end(course.id, round.id, { why: words }, API().newKey()), null, "pass", "#sdNext");
+    if (kind === "edit") return act(() => API().edit(course.id, round.id, { why: words }, API().newKey()), null, "edit", "#sdDone [data-ask=edit]");
+    if (kind === "note") return act(() => API().note(course.id, round.id, { words, at: round.moment }, API().newKey()), null, "note", "#sdHind [data-ask=note]");
+    if (kind === "cancel" && o) return act(() => API().cancel(course.id, round.id, o.id, { why: words, at: round.moment }, API().newKey()), null, "cancel", "#sdPos [data-submit]");
+    if (kind === "change" && o) {
+      const v = (n) => Number(form.querySelector(`[name=${n}]`).value);
+      const old = { side: o.side, stop: o.stop, target: o.target };
+      return act(() => API().change(course.id, round.id, o.id, { entry: v("entry"), stop: v("stop"), target: v("target"), at: round.moment, earlier: (o.earlier || []).length }, API().newKey()),
+        (day) => { const now = (day.positions || []).find((p) => p.id === o.id); if (now) syncDrawing(old, now); }, "change", "#sdPos [data-ask=change]");
     }
-    take(r.data);
-    const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true } : x)); // placed: it stays as placed
-    if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
-    saveDrawings(list);
-    const mine = (round.positions || [])[(round.positions || []).length - 1];
-    if (mine) talk(mine.id, null, true); // Claude opens the position's talk
   }
   async function talk(key, words, start) {
     if (talks.has(key)) return;
@@ -207,7 +395,7 @@
     talks.delete(key);
     if (r.ok) { take(r.data); if (!start) delete drafts[key]; }
     else {
-      notes[key] = ctrl.signal.aborted || API().kind(r.problem) === "stopped" ? T.stopped : r.problem.detail || r.problem.title;
+      notes[key] = ctrl.signal.aborted || API().kind(r.problem) === "stopped" ? T.stopped : `${r.problem.detail || r.problem.title} You can submit the trade now and finish the talk later.`;
       const again = await API().round(course.id, round.id); if (again.ok && my === token) take(again.data); // his words are kept
     }
     paintPos(); paintDay();
@@ -250,11 +438,17 @@
 
   document.addEventListener("click", (e) => {
     if (!shown || !round) return;
+    if (e.target.closest && e.target.closest("#cvTfs .tf")) setTimeout(looked, 0); // a timeframe he opened
     const t = e.target.closest && e.target.closest("#simDetail button");
-    if (!t || t.disabled) return;
-    if (t.id === "sdPlace") return place();
+    if (!t || t.disabled || t.getAttribute("aria-disabled") === "true") return;
+    if (t.id === "sdGo") return go();
     if (t.id === "sdReload") return location.reload();
+    if (t.dataset.grade) { grade = grade === t.dataset.grade ? null : t.dataset.grade; return paintPos(); }
     if (t.dataset.submit) return submitTrade(t.dataset.submit);
+    if (t.dataset.ask && t.type !== "submit") { const was = t.dataset.ask; ask = was; err = ""; errAt = ""; paintAll(); const f = $("sdAsk") || document.querySelector("#simDetail .sd-change input"); if (f) f.focus(); return; }
+    if ("askOff" in t.dataset) { const was = ask; ask = null; err = ""; errAt = ""; paintAll(); const f = document.querySelector(`#simDetail [data-ask="${was}"]`) || document.querySelector("#sdPos [data-tool]"); if (f) f.focus(); return; }
+    if (t.id === "sdEnd") return act(() => API().end(course.id, round.id, {}, API().newKey()), null, "next", "#sdNext");
+    if (t.id === "sdKnown") return act(() => API().known(course.id, round.id, API().newKey()), null, "next", "#sdNext");
     if (t.id === "sdNext" && on.next) return on.next();
     if (t.id === "sdNow") return ChartView.dayGo(round.moment);
     if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }
@@ -265,21 +459,27 @@
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
+    const a = e.target.closest && e.target.closest("#simDetail .sd-ask");
+    if (a && a.dataset.ask === "change") { const o = openPos(); asked_.change = { ...(asked_.change && o && asked_.change.id === o.id ? asked_.change : {}), id: o && o.id, [e.target.name]: e.target.value }; }
+    else if (a) asked_[a.dataset.ask] = e.target.value;
   });
   document.addEventListener("submit", (e) => {
-    const f = e.target; if (!shown || !round || !f.classList || !f.classList.contains("sd-talk")) return;
+    const f = e.target; if (!shown || !round || !f.classList) return;
+    if (f.classList.contains("sd-ask")) { e.preventDefault(); return asked(f); }
+    if (!f.classList.contains("sd-talk")) return;
     e.preventDefault();
     const words = (drafts[f.dataset.talk] || "").trim();
     if (words) talk(f.dataset.talk, words, false);
   });
 
   root.SimulatorDay = {
-    // c: the simulation, rid: the day, hooks: { title, kicker, home, homeName, changed(day), next() }
+    // c: the simulation, rid: the day, hooks: { title, home, homeName, readOnly, changed(day), next(), nextLabel() }
     async show(c, rid, hooks) {
       if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; course = c; on = hooks || {}; round = null;
+      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; err = ""; errAt = ""; lookedTf = null; moving = null;
+      for (const k of Object.keys(asked_)) delete asked_[k];
       talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];
       const el = $("simDetail"); if (el) el.innerHTML = frame();
       const r = await API().round(c.id, rid);
@@ -287,7 +487,7 @@
       if (!r.ok) { if (el) el.innerHTML = emptyState(T.offline); return; }
       round = r.data; replay = { moment: round.moment, atEnd: true };
       watchPending();
-      paintAll(); openChart();
+      paintAll(); openChart(); looked(); // the timeframe the day opens on is the first he sees
     },
     hide() {
       if (!shown && !mounted) return;

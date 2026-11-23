@@ -1,7 +1,7 @@
 // The Chart tab: the Lightweight Charts chart with the Nexus layers, the coin and timeframe, the remembered choice, the
 // watchlist, the legend and the indicators, on a computer, a tablet and a phone. The drawing tools are in
 // chart-drawings.spec.js, the replay in chart-replay.spec.js.
-const { test, expect, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, expectNoViolations, hasHorizontalOverflow, SYS, ASOF } = require("./fixtures");
 const { chartStart, openChart, at, bar } = require("./chart-helpers");
 
 test.beforeEach(chartStart);
@@ -357,7 +357,10 @@ test("on a phone the chart fills the screen above the bottom bar, the tools and 
   await page.locator('#wlTable .wl-coin[data-coin="ETH"]').click();
   await expect(page.locator("#cvSide")).toBeHidden();
   await expect(page.locator("#cvSymText")).toHaveText("ETHUSD");
-  // every other panel opens and its close button shuts it
+  // every other panel opens and its close button shuts it. Live trades and the Plan are a system's: the Chart opened from
+  // inside it (decision 57)
+  await page.goto(`${SYS}/live?asof=${ASOF}`);
+  await page.goto(`/chart?asof=${ASOF}`);
   for (const p of ["alerts", "now", "plan"]) {
     await page.locator(`#cvRail [data-panel="${p}"]`).click();
     await expect(page.locator("#cvSide")).toBeVisible();

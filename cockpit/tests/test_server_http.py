@@ -308,5 +308,94 @@ class OldAddressTests(base.ServerCase):
             self.assertIn(b"<title>", body, p)
 
 
+class AddressOfNothingTests(base.ServerCase):
+    """An address that leads nowhere (docs/simulator-design.md, decision 57): a page's address that is no page is the
+    app, answered 404, so the app can say so with the way home. A missing file is a short 404. A page's name in
+    capitals is that page."""
+
+    def raw(self):
+        return RawApi(self.httpd.server_address[1])
+
+    def test_an_address_that_reads_as_a_page_is_the_app_answered_404(self):
+        for p in (
+            "/foo",
+            "/foo/bar",
+            "/simulatorx",
+            "/settingsx/data",
+            "/a-b_c",
+            "/foo?x=1",
+        ):
+            res, body = self.raw().get(p)
+            self.assertEqual(res.status, 404, p)
+            self.assertTrue(
+                res.getheader("Content-Type", "").startswith("text/html"), p
+            )
+            self.assertIn(b"<title>", body, p)
+            self.assertEqual(res.getheader("Cache-Control"), "no-store", p)
+
+    def test_a_missing_file_or_api_address_stays_a_short_404(self):
+        for p in ("/nothing.js", "/img/none.png", "/favicon.ico", "/api/nothing"):
+            res, body = self.raw().get(p)
+            self.assertEqual(res.status, 404, p)
+            self.assertTrue(
+                res.getheader("Content-Type", "").startswith("application/json"), p
+            )
+
+    def test_a_page_name_in_capitals_is_that_page(self):
+        for p, to in (
+            ("/SIMULATOR", "/simulator"),
+            ("/Simulator/c_abcdef12", "/simulator/c_abcdef12"),
+            ("/HELP?asof=5", "/help?asof=5"),
+            ("/Settings/Data", "/settings/data"),
+            ("/settings/Data", "/settings/data"),
+            ("/help/What-To-Do", "/help/what-to-do"),
+            ("/Chart/BTC/15m", "/chart/BTC/15m"),
+            ("/Simulator/C_ABCDEF12/days/R2", "/simulator/c_abcdef12/days/r2"),
+            (
+                "/SYSTEMS/C_ABCDEF12/LIVE/trade/live%7CALGO%7Ca",
+                "/systems/c_abcdef12/live/trade/live%7CALGO%7Ca",
+            ),
+            ("/LIVE", "/live"),
+            ("/Backtest/trade/found%7CBTC", "/backtest/trade/found%7CBTC"),
+            ("/Systems/c_abcdef12/live", "/systems/c_abcdef12/live"),
+        ):
+            res, _ = self.raw().get(p)
+            self.assertEqual(res.status, 301, p)
+            self.assertEqual(res.getheader("Location"), to, p)
+
+    def test_an_address_already_in_small_letters_a_coin_and_a_trade_id_stay(self):
+        for p in (
+            "/simulator",
+            "/chart/BTC/15m",
+            "/settings/data",
+            "/help",
+            "/systems/c_abcdef12/live/trade/live%7CALGO%7Ca%7C1%7C-1",
+            "/systems/c_abcdef12/backtest/trade/found%7CBTC%7C1",
+            "/systems/c_abcdef12",
+            "/systems/c_abcdef12/",
+        ):
+            res, _ = self.raw().get(p)
+            self.assertEqual(res.status, 200, p)
+
+    def test_a_systems_address_with_no_page_of_its_own_is_an_address_of_nothing(self):
+        for p in (
+            "/systems/c_abcdef12/nothing",
+            "/systems/c_abcdef12/livex",
+            "/systems/c_abcdef12/settings",
+        ):
+            res, body = self.raw().get(p)
+            self.assertEqual(res.status, 404, p)
+            self.assertIn(b"<title>", body, p)
+
+    def test_a_path_that_climbs_out_never_reaches_a_file_outside_the_page(self):
+        for p in (
+            "/%2e%2e/%2e%2e/server/server.py",
+            "/..%2f..%2fserver%2fserver.py",
+            "/simulator/..%2f..%2fserver.py",
+        ):
+            res, body = self.raw().get(p)
+            self.assertNotIn(b"import ", body, p)
+
+
 if __name__ == "__main__":
     unittest.main()

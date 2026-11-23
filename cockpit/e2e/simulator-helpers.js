@@ -33,6 +33,21 @@ async function openDay(page, cid, rid) {
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.day && ChartView.chart.replay.state().on && ChartView.chart.state.bars.length > 0, null, { timeout: 30000 });
 }
 
+// a day with one trade, ended: a long placed at the price of the day's moment, the day moved to its last minute, the
+// trade submitted and the day ended. Returns the day as the server says it then
+async function endedDay(page, cid, rid, round) {
+  const base = `/api/v1/courses/${cid}/rounds/${rid}`, k = (s) => ({ "Idempotency-Key": `${rid}-${s}` });
+  const c = (await api(page, "GET", `${base}/candles?tf=15m&from=${round.moment - 7200000}&to=${round.moment}`)).body;
+  const last = c.candles.length ? c.candles[c.candles.length - 1][4] : c.forming[4];
+  const p = await api(page, "POST", `${base}/positions`, { side: "long", stop: last * 0.995, target: last * 1.01, at: round.moment }, k("p"));
+  expect(p.status, JSON.stringify(p.body)).toBe(201);
+  expect((await api(page, "POST", `${base}/moves`, { to: round.end }, k("end"))).status).toBe(200);
+  expect((await api(page, "POST", `${base}/positions/${p.body.positions[0].id}/submit`, {}, k("s"))).status).toBe(200);
+  const e = await api(page, "POST", `${base}/end`, {}, k("e"));
+  expect(e.status, JSON.stringify(e.body)).toBe(200);
+  return e.body;
+}
+
 const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
 
-module.exports = { api, oneDay, newCourse, openDay, day };
+module.exports = { api, oneDay, newCourse, openDay, day, endedDay };

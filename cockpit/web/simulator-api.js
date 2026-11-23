@@ -37,7 +37,7 @@
     list: () => call("GET", "/api/v1/courses"),
     get: (id) => call("GET", c(id)),
     // a simulation made ready to play in one request: { name, style, sessions }
-    create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}) }, { key }),
+    create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}), ...(o.indicators ? { indicators: o.indicators } : {}) }, { key }),
     archive: (id, version, key) => call("POST", `${c(id)}/archive`, {}, { key, version }),
     // its days: dealt, read, moved forward. Never the market or the date
     rounds: (id) => call("GET", `${c(id)}/rounds`),
@@ -47,6 +47,15 @@
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
     submit: (id, rid, pid, key) => call("POST", `${r(id, rid)}/positions/${pid}/submit`, {}, { key }),
+    // a plan changed or cancelled before its fill, a trade seen in hindsight, a timeframe he opened, the day ended
+    // (a pass with its reason when no plan was made), a day he knows set aside, a saved day edited
+    change: (id, rid, pid, body, key) => call("PUT", `${r(id, rid)}/positions/${pid}`, body, { key }),
+    cancel: (id, rid, pid, body, key) => call("POST", `${r(id, rid)}/positions/${pid}/cancel`, body, { key }),
+    note: (id, rid, body, key) => call("POST", `${r(id, rid)}/notes`, body, { key }),
+    look: (id, rid, body, key) => call("POST", `${r(id, rid)}/looks`, body, { key }),
+    end: (id, rid, body, key) => call("POST", `${r(id, rid)}/end`, body, { key }),
+    known: (id, rid, key) => call("POST", `${r(id, rid)}/known`, {}, { key }),
+    edit: (id, rid, body, key) => call("POST", `${r(id, rid)}/edit`, body, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
   };
 })(window);

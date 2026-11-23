@@ -56,6 +56,7 @@ test.describe("the one empty state", () => {
   }
 
   test("the Chart's side panels: Live trades, Alerts and the Plan of the day each say so in the same look", async ({ page }) => {
+    await page.goto(`${SYS}/live?asof=${ASOF}`); // the system's panels: the Chart opened from inside the system (decision 57)
     await page.goto(`/chart?asof=${ASOF}`);
     await expect(page.locator(".empty-state:visible")).toHaveCount(0); // the chart itself is never an empty state
     const want = { now: ["live", "No live trade now"], alerts: ["bell", "No price alert"], plan: ["live", "No setup in play"] };

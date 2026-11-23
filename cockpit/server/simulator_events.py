@@ -48,6 +48,7 @@ VERSIONS = {
     "round.noted": 1,  # a trade he noticed afterwards: seen in hindsight, not counted
     "round.looked": 1,  # a timeframe he opened, in the order he opened them: never a reason
     "round.ended": 1,  # the day ended by him. With no plan made it is a pass, with its reason
+    "round.edited": 1,  # a saved day changed by him: the earlier one is kept
     "round.known": 1,  # a day he recognised: set aside, another is dealt
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day

@@ -464,6 +464,12 @@ class EdgeCases(KnownDays):
             (day + datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in (1, 2, 3)
         ]
         self.days(d["coin"], nxt)
+        day = f"/api/v1/courses/{c['id']}/rounds/{r['id']}"
+        pid = self.req("GET", day)[2]["positions"][0]["id"]
+        self.assertEqual(
+            self.req("POST", f"{day}/positions/{pid}/submit", {}, key="s1")[0], 200
+        )
+        self.assertEqual(self.req("POST", f"{day}/end", {}, key="e1")[0], 200)
         st, _, got = self.deal(c["id"], "d2")
         self.assertEqual((st, self.kind(got)), (409, "no-day-left"), got)
 

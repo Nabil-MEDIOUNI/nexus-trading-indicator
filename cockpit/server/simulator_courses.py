@@ -43,7 +43,15 @@ ROOT = os.path.join(shared.JOURNAL_DIR, "simulator")
 LOG = E.EventLog(ROOT)
 PROBLEM_BASE = "/api/v1/problems/"
 
-WINDOWS = ["london", "after_london", "ny_am", "ny_midday", "ny_pm"]
+WINDOWS = [
+    "asia",
+    "london",
+    "after_london",
+    "ny_am",
+    "ny_midday",
+    "ny_pm",
+    "after_ny_pm",
+]
 TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"]
 INDICATORS = [
     "structure",
@@ -107,7 +115,7 @@ def first_course(name, style="day"):
             "chart": {
                 "timeframes": list(TIMEFRAMES),
                 "indicators": [
-                    i for i in INDICATORS if i not in ("sr_channels", "rsi")
+                    i for i in INDICATORS if i not in ("sr_channels", "rsi", "volume")
                 ],
                 "drawing": list(DRAWING),
             },
@@ -123,10 +131,12 @@ def first_course(name, style="day"):
 class Problem(Exception):
     """A refusal, answered as RFC 9457 problem details."""
 
-    def __init__(self, status, kind, title, detail, errors=None, headers=None):
+    def __init__(
+        self, status, kind, title, detail, errors=None, headers=None, more=None
+    ):
         super().__init__(detail)
         self.status, self.kind, self.title, self.detail = status, kind, title, detail
-        self.errors, self.headers = errors or [], headers or {}
+        self.errors, self.headers, self.more = errors or [], headers or {}, more or {}
 
     def body(self):
         out = {
@@ -137,6 +147,7 @@ class Problem(Exception):
         }
         if self.errors:
             out["errors"] = self.errors
+        out.update(self.more)
         return out
 
 
@@ -319,6 +330,16 @@ def _fold_one(cid, c, e):
             "date": str(d["date"]),
             "at": e["berlin"],
             "start": start,
+            # the day's number: a day set aside gives its number back to the next one dealt
+            "n": 1
+            + max(
+                (
+                    x.get("n") or 0
+                    for x in c["rounds"].values()
+                    if x.get("status") != "set aside"
+                ),
+                default=0,
+            ),
             "moment": start,
             "end": end,
         }
@@ -453,6 +474,21 @@ def _fold_one(cid, c, e):
         r["status"], r["pass"] = "done", not ps
         r["why"] = why.strip() if isinstance(why, str) and why.strip() else None
         r["ended"] = e["berlin"]
+    elif t == "round.edited":
+        r = c["rounds"].get(d.get("round"))
+        why = d.get("why")
+        if (
+            c["status"] != "locked"
+            or not r
+            or r.get("status") != "done"
+            or not isinstance(why, str)
+            or not why.strip()
+            or why.strip() == r.get("why")
+        ):
+            return c
+        # the day as it was saved is kept under the new one, never written over
+        r.setdefault("earlier", []).append({"why": r.get("why"), "until": e["berlin"]})
+        r["why"] = why.strip()
     elif t == "round.known":
         r = c["rounds"].get(d.get("round"))
         if c["status"] != "locked" or not r or S.closed_day(r) or r.get("positions"):
@@ -637,6 +673,40 @@ def courses():
     )  # in the order made, to the millisecond
 
 
+def _counts(c):
+    """What the first page says of a simulation: its style, the days he ended, the trades and the passes on them, their
+    result in R, the day left open (its number, and whether a position is placed on it) and the next day's number. A
+    plan that never filled is not a trade. A day set aside is counted nowhere and gives its number back."""
+    rounds = c.get("rounds") or {}
+    aside = sum(1 for r in rounds.values() if r.get("status") == "set aside")
+    done = [r for r in rounds.values() if r.get("status") == "done"]
+    trades = [
+        p
+        for r in done
+        for p in r.get("positions") or []
+        if (p.get("closed") or {}).get("exit") in ("stop", "target", "open")
+    ]
+    rs = [p["closed"]["R"] for p in trades if S._num(p["closed"].get("R"))]
+    still = next(((rid, r) for rid, r in rounds.items() if not S.closed_day(r)), None)
+    return {
+        "style": ((c.get("config") or {}).get("goal") or {}).get("style"),
+        "set_aside": aside,
+        "rounds": len(rounds) - aside,  # counted, never listed
+        "days": len(done),
+        "trades": len(trades),
+        "passes": sum(1 for r in done if r.get("pass")),
+        "R": round(sum(rs), 2) if rs else None,
+        "open": {
+            "id": still[0],
+            "n": still[1].get("n"),
+            "placed": bool(still[1].get("positions")),
+        }
+        if still
+        else None,
+        "next": len(rounds) - aside + 1,
+    }
+
+
 def _light(c):
     out = {
         k: c.get(
@@ -652,9 +722,7 @@ def _light(c):
             "graduated_at",
         )
     }
-    days = (c.get("rounds") or {}).values()
-    out["set_aside"] = sum(1 for r in days if r.get("status") == "set aside")
-    out["rounds"] = len(days) - out["set_aside"]  # counted, never listed
+    out.update(_counts(c))
     return out
 
 
@@ -755,9 +823,7 @@ def _public(c):
     """A course as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
     out = {k: v for k, v in c.items() if k not in ("rounds", "seen", "reviews")}
-    days = (c.get("rounds") or {}).values()
-    out["set_aside"] = sum(1 for r in days if r.get("status") == "set aside")
-    out["rounds"] = len(days) - out["set_aside"]
+    out.update(_counts(c))
     out["spread"] = S.spread(c)
     return out
 
@@ -792,7 +858,7 @@ def _create(headers, read_body):
     """A course made ready to play in one request: {name, style, sessions}. The sessions he trades are where a day stops."""
     key = _need_key(headers)
     body = _body(read_body)
-    unknown = [k for k in body if k not in ("name", "style", "sessions")]
+    unknown = [k for k in body if k not in ("name", "style", "sessions", "indicators")]
     if unknown:  # never a field passed over without a word ({"Style": "scalp"} made a day course)
         e = [
             {"pointer": _ptr(k), "detail": f"{k} is not a field of a new course"}
@@ -807,6 +873,10 @@ def _create(headers, read_body):
     if "sessions" in body:
         data["config"]["windows"] = check_part(
             "windows", {"checkpoints": body["sessions"], "context": ["asia"]}
+        )
+    if "indicators" in body:
+        data["config"]["chart"] = check_part(
+            "chart", {**data["config"]["chart"], "indicators": body["indicators"]}
         )
     with _CREATE, LOG.hold(cid):
         same = LOG.same_request(cid, key, "course.created", data)
@@ -870,7 +940,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
-        if rest[1] in ("notes", "looks", "end", "known") and method == "POST":
+        if rest[1] in ("notes", "looks", "end", "known", "edit") and method == "POST":
             return _day_write(c, rest[0], rest[1], None, headers, read_body)
     if (
         len(rest) == 4
@@ -945,6 +1015,17 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 "course-not-locked",
                 "The simulation is not playing",
                 "This simulation is a system, is archived or is from an earlier build. Its days are read only.",
+            )
+        still = next(
+            (rid for rid, r in c["rounds"].items() if not S.closed_day(r)), None
+        )
+        if still:
+            raise Problem(
+                409,
+                "day-open",
+                "A day is open",
+                "Continue the day you left open. The next day opens once it is ended.",
+                more={"day": still},
             )
         try:
             choices, seed = S.candidates(c, key, _seen_everywhere())
@@ -1200,7 +1281,7 @@ def _day_closed(r):
         409,
         "day-over",
         "The day is over",
-        "You set this day aside. Another day is dealt."
+        "You set this day aside. Trade the next day to open another."
         if r.get("status") == "set aside"
         else "You ended this day. It is kept as it is.",
     )
@@ -1607,6 +1688,8 @@ def _day_write(c, rid, what, pid, headers, read_body):
         type_, data = "round.looked", {"tf": body["tf"], "at": _moment_of(c, rid, body)}
     elif what == "end":
         type_, data = "round.ended", {"why": _words(body, "why", 0)}
+    elif what == "edit":
+        type_, data = "round.edited", {"why": _words(body, "why")}
     else:
         type_, data = "round.known", {}
     data = {"round": rid, **data}
@@ -1638,7 +1721,24 @@ def _day_write(c, rid, what, pid, headers, read_body):
             r = c["rounds"][rid]
         pos = S.position_of(r, data) if pid is not None else None
         ps = r.get("positions") or []
-        if what == "submit":
+        if what == "edit":
+            if r.get("status") == "set aside":
+                raise _day_closed(r)
+            if r.get("status") != "done":
+                raise Problem(
+                    409,
+                    "day-open",
+                    "The day is open",
+                    "A day is edited once it is ended.",
+                )
+            if data["why"] == r.get("why"):
+                raise Problem(
+                    409,
+                    "nothing-changed",
+                    "Nothing changed",
+                    "These are the words the day already has.",
+                )
+        elif what == "submit":
             if not pos.get("closed"):
                 raise Problem(
                     409,
@@ -1690,7 +1790,7 @@ def _day_write(c, rid, what, pid, headers, read_body):
                         "Submit each trade of the day, then end the day.",
                     )
                 if not ps and not data["why"]:
-                    d = "why you made no plan this day"
+                    d = "Say why you made no plan this day."
                     raise Problem(
                         422,
                         "invalid",

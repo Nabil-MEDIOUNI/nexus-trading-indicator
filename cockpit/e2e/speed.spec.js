@@ -73,11 +73,11 @@ test("the Simulator's list and a simulation's page each draw within 1,500 ms of 
   expect(id).toMatch(/^c_/);
   let t0 = Date.now();
   await page.goto(`/simulator?asof=${ASOF}`);
-  await expect(page.locator(".sim-sims .sim-level-name", { hasText: "Speed" })).toBeVisible();
+  await expect(page.locator("#simList .sim-name", { hasText: "Speed" })).toBeVisible();
   const list = Date.now() - t0;
   t0 = Date.now();
   await page.goto(`/simulator/${id}?asof=${ASOF}`);
-  await expect(page.locator("#simGoH")).toHaveText("Your first day");
+  await expect(page.locator(".sim-head button.btn")).toHaveText("Trade day 1");
   const first = Date.now() - t0;
   console.log(`the Simulator: the list ${list} ms, a simulation's page ${first} ms`);
   expect(list, "the list, from its address").toBeLessThan(1500);

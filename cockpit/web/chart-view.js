@@ -213,7 +213,9 @@ const ChartView = (function () {
     sim = { on, edge: d.moment, drawings: d.drawings || [], busy: null, momentList: [] };
     document.body.classList.add("sim-mode"); $("rpEntry").hidden = true; $("rpMoments").hidden = false; $("rpResult").hidden = true;
     $("rpExit").innerHTML = '<span class="lg">Back to the latest candle</span><span class="sh" aria-hidden="true">Latest</span>'; $("rpExit").setAttribute("aria-label", "Back to the day's latest candle");
-    chartObj.fixLayers(null); chartObj.setBlind(true); chartObj.setTrade(null); chartObj.cover(null);
+    // the layers the simulation was made with are the day's: fixed, as a Backtest trade's are (d.layers, the chart's own names)
+    chartObj.fixLayers(Array.isArray(d.layers) ? d.layers : null); document.body.classList.toggle("review-fixed-ind", Array.isArray(d.layers));
+    chartObj.setBlind(true); chartObj.setTrade(null); chartObj.cover(null);
     view.coin = d.market; view.tf = TFS.includes(d.tf) ? d.tf : view.tf; paintTfs();
     toolsCoin = view.coin;
     tools.setMemory({ load: () => sim.drawings, onChange: (l) => { if (!sim) return; sim.drawings = l; sim.on.drawn(l); } }, view.coin);
@@ -227,6 +229,7 @@ const ChartView = (function () {
     // the replay stops while the day is still set: its last paint never writes the day's market into the address (a review,
     // 2026-11-22: browser Back to a /chart address wrote /chart/round:.../15m over it)
     chartObj.replay.pause(); chartObj.replay.setLimit(null); chartObj.setBlind(false); chartObj.replay.stop();
+    chartObj.fixLayers(null); document.body.classList.remove("review-fixed-ind");
     sim = null;
     document.body.classList.remove("sim-mode"); $("rpMoments").hidden = true; closeMoments();
     $("rpExit").innerHTML = EXIT_HTML; $("rpExit").setAttribute("aria-label", EXIT_LABEL); $("rpExit").hidden = false;
@@ -820,6 +823,7 @@ const ChartView = (function () {
       const L = c.layers, fixed = c.fixedLayers();
       const sym = `<div class="lg-sym"><b>${sim ? NAME[c.onChart.tf] || c.onChart.tf : `${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken`}</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>`;
       // a Backtest trade: the indicators its rules used, as one row with no buttons (they are fixed)
+      if (fixed && sim) { el.innerHTML = sym; return; } // a Simulator day: its layers are the simulation's own, chosen when it was made. Nothing to list or switch
       if (fixed) { const names = fixed.concat((fixed.includes("swings") || fixed.includes("breaks")) && !fixed.includes("table") ? ["table"] : []); el.innerHTML = sym + `<div class="lg-row lg-fixed"><span class="lg-name">${names.length ? "This trade's indicators: " + names.map((k) => PART_NAMES[k] || k).join(", ") : "This trade used no indicator"}</span></div>`; return; }
       el.innerHTML = sym +
         Indicators.added().map((k) => {
@@ -918,6 +922,7 @@ const ChartView = (function () {
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); if (sim) dayStep(); else chartObj.replay.step(1); }
       else if (e.shiftKey && e.key === "ArrowLeft") { e.preventDefault(); chartObj.replay.back(1); }
       else if (e.key === "Escape" && !review && !sim && !document.querySelector("dialog[open]")) chartObj.replay.stop();
+      else if (e.key === " " && !review && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, [role=button]")) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("rpPlay").click(); } // a review has its own (reviews-events.js)
     });
     let wasAtEnd = false;
     const blindClock = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");

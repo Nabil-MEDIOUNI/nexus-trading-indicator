@@ -121,6 +121,80 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Forming, Filled, Called off | The three alerts: the setup is there, the price traded through, the setup broke first |
 | Not my trade | His mark on a live trade he would not take. It becomes a day to talk through |
 
+**On the controls**
+
+The short words on buttons, fields and table heads. Each is one thing, and the test of the labels holds the pages to them.
+
+| Label | What it is |
+|---|---|
+| New simulation | The button and the form that make a simulation |
+| No simulation yet | The first page before he has made one |
+| Name | A simulation's name, his own |
+| Create and trade day 1 | Makes the simulation and opens its first day |
+| Cancel | Leaves a form without making anything |
+| Days, Trades, Passes, Result | The first page's columns: the days he ended, the trades and the passes on them, their sum in R |
+| Its next day | The first page's last column: Trade day N or Continue day N |
+| Your days | A simulation's days, the newest first |
+| Day, What | The columns of that table: the day's number, and what he did on it |
+| This day's trades | The plans and trades of the day on screen, in order |
+| Buy, Sell | The side of a plan |
+| Stop, Target, Reward | A plan's stop, its target, and the target's distance in R |
+| Draw a long, Draw a short | Picks the chart's position tool |
+| Change the plan | New numbers for a plan that still waits. The earlier one is kept |
+| Cancel the plan | Withdraws a plan that still waits, with what broke it |
+| What broke it? | The field for that reason |
+| Why not? | The field for a pass's reason |
+| Submit the pass | Ends a day with no plan made, with its reason |
+| Back to the chart | Closes a small form of the panel |
+| Back to the latest candle | Leaves the look back for the day's moment |
+| Reload the day | Reads the day again after another tab moved it on |
+| Write to Claude | His field in a talk |
+| Let Claude start | Asks Claude to open a talk |
+| Send | Sends his words in a talk |
+| Stop | On a talk: stops Claude's answer. Beside a price it is the plan's stop |
+| Said later | What he said of a trade in a later trade's talk |
+| Add one | Opens the field of a trade seen in hindsight |
+| Keep it | Keeps that note |
+| Save the day | Saves an edited day |
+| The day is done | A day he ended |
+| A, B, C | The three grades |
+| The day | The day's panel beside the chart, its name for a screen reader |
+| Forward | A system's page of its trades played to their end, by the rail's name |
+| Archive | Puts a simulation away: it leaves the first page and is kept as it was |
+| Trading | A system's own part of Settings: its alerts, Pause, the account, the coins it watches, its retired setups |
+| Everywhere | The parts of Settings and Help that every page shares, under a system's own |
+| This system | A system's name while it is still being read |
+| The Simulator, The Chart | Help's two parts that every page has |
+
+**What a page says when there is nothing to show**
+
+| Label | What it is |
+|---|---|
+| No simulation yet | The first page before he has made one |
+| No day ended yet | A simulation with no day he ended |
+| Simulation not found, Day not found | An address of a simulation or a day that is not there, in the breadcrumb too |
+| Page not found | An address of nothing. It stays as typed, answered 404, with the way home |
+| Archived | A simulation put away, opened by its address |
+| The server does not answer, The day could not be read | The server did not answer |
+
+**What a row or a line says**
+
+| Label | What it is |
+|---|---|
+| Learning how you trade | A simulation that is not a system yet, with no day open |
+| A system | A simulation he made a system |
+| Day N is open, its position placed | A day left open, with a plan or a trade on it or not |
+| Nothing placed yet, N plans so far | A day still being traded |
+| No trade, N plans, no trade | A day ended with no plan, or with plans that never filled |
+| Open, pass | A day's result: still open, or passed |
+| N trades | What he did on a day he ended with more than one trade. With one, its side: Buy or Sell |
+| plan, plans, trade, trades, Result | The words under a saved day's three counts |
+| The day's end | The replay menu's last stop: 23:59 |
+| Read only, Hidden market | Above a day's name: a day that cannot change, a day still blind |
+| Day done, Set aside | Where a day stands once he ended it or set it aside |
+| never reached the entry, void, cancelled before the fill, still open, no trade | A plan's outcome on its row |
+
+
 The scout and the bodyguard are names for the two parts in the design and the code. On the pages he reads "the system"
 for the part that finds his trades and "the account" for the part that plays them. A simulation he has made a system is
 called "a system" only on the first page's column.
@@ -695,7 +769,9 @@ Each has a test that fails without the behaviour.
 | 52 | A simulation whose log holds events this code no longer knows is "from before": read only, its file untouched, never archived. A system of that build too | Letting it play on, or deleting it | Its days were dealt and judged by other rules than today's, and no data of his is deleted |
 | 53 | Weekdays only (a setting) and no entry beyond the price (refused, with no setting yet), until he says otherwise | Stopping to ask | He said to pick the best and not stop for questions (2026-11-23) |
 | 54 | A plan's entry that is a hair from the market's price step is put on it on the server, and an entry he set between two steps stays where he set it. A plan is void from the minute the price trades through its target while it waits. A touch counts for the plan as it stood at the day's end, not for an earlier one. A day moves by whole minutes. A plan is played as a limit that ends with the day's last minute and is void when the price reached its target first. The day's start hour is a setting of the simulation | Keeping the entry as the page sent it | The page shows prices on a scale where the day's first price reads 100, so an entry comes back off by a hair, and a price the market only touched would fill. Found by the phase 2 test of a touch |
-| 55 | The talk of a trade is given the chart to the trade's order moment and never its own result. A position is found by its id, since a plan cancelled and one placed after it can share a moment. "Finished before the next" is held within a day, and a log written before trades were submitted still reads. A day set aside with "I know this day" stays seen and is counted nowhere. The spread counts only the days he ended and gives years, weekdays, a count of markets and the days passed, never a market's name. A later talk is given only what he said about earlier trades before the later trade was placed. Nothing is said or drawn on a day he ended or set aside | The result in the talk as before. Positions found by their moment | A reason is what he saw at or before the entry (decision 13). The fill of a second plan landed on a cancelled first one in the phase 3 test |
+| 55 | The talk of a trade is given the chart to the trade's order moment and never its own result. A position is found by its id, since a plan cancelled and one placed after it can share a moment. "Finished before the next" is held within a day, and a log written before trades were submitted still reads. A day set aside with "I know this day" stays seen and is counted nowhere. The spread counts only the days he ended and gives years, weekdays, a count of markets and the days passed, never a market's name. A later talk is given only what he said about earlier trades before the later trade was placed. Nothing is drawn on a day he ended or set aside, and nothing is said on one set aside. A trade's talk can still be finished after the day is ended, as the design says of a talk Claude could not answer | The result in the talk as before. Positions found by their moment | A reason is what he saw at or before the entry (decision 13). The fill of a second plan landed on a cancelled first one in the phase 3 test |
+| 56 | The pages of phase 4. No other day is dealt beside one left open. A day's chart shows the layers the simulation was made with, fixed, as a Backtest trade's are. A plan is drawn on the chart: an entry more than a hundredth of a percent on the pullback side of the price waits, any other enters at the price now. A waiting plan is changed by its three numbers in the panel, not by dragging a placed drawing. Edit the day changes the day's own words, and the earlier ones are kept. The first page counts only the days he ended. The label test reads headings, buttons, field labels and table heads. A form's choices (a style, a window, a chart layer) are values, and the chart is the Chart page's own | Dragging a placed plan. Counting open days | A placed drawing is locked so the day's record matches the chart. A day he has not ended has no result to count yet |
+| 57 | Home and a system are two places, and the frame shows only what fits the one he is in. Home (the Simulator, the Chart, Help, Settings) shows nothing that needs a system. A system's own rail, its detector's state, Pause, the account, the Chart's Live trades and Plan of the day, the keys of Reviews, Settings' Trading part and Help's cycle, what to do and scout and bodyguard show only inside it, under its name. The bell's filters of setups and trades show once any system exists, since its alerts reach him anywhere. Today's session shows where today's market is on screen. A locked page leads to the Simulator, a simulation's system address to its own page while it is not a system, a part of Settings or Help that is not there to that page's first, and an address of nothing to a page that says so, answered 404. Settings' Trading part still saves to the one settings file: a store for each system is decided with phase 10 | Every part on every page. A store for each system now | The trader, 2026-11-23: "a simulator creates a system and we enter the system to see all needed features". The account and the detector are for one trader, and phase 10 decides how systems share them. Sources: Nielsen Norman Group, "Progressive Disclosure" (show a feature where it is needed, defer the rest), and Google Search Central on soft 404 errors (a page that says it is not found answers 404) |
 
 ## Build order
 
