@@ -66,7 +66,9 @@ function scan(coin, c, now, from, setups = setupsOf()) {
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
   for (const { setup, mod } of setups) {
     if (!mod || typeof mod.scan !== "function") continue;
-    for (const f of mod.scan({ coin, candles: c, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
+    // a system's rule holds a handle, never the candles: it reads the chart through the kit only (tools/rule-kit.js)
+    const candles = setup.system ? require("./rule-kit.js").handle(c) : c;
+    for (const f of mod.scan({ coin, candles, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
   }
   const stats = Object.fromEntries(setups.map(({ setup }) => [setup.name || setup.key, setup]));
   // another trade of this coin is open when a row fires: a label, never a gate

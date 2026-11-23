@@ -68,8 +68,9 @@ def rule_of(cid, sid):
 FADE_TRADES = 30  # a setup fades when its last 30 forward trades average 0 R or less (docs/simulator.md, After graduation)
 
 
-def forward(cid, name):
-    """A setup's forward test: its live trades that ended, {n, avg_R, fading} over the last FADE_TRADES."""
+def forward(cid, name, since=0):
+    """A setup's forward test: its live trades that ended since its rule was kept, {n, avg_R, fading} over the last
+    FADE_TRADES (a reworked setup's new rule never carries the old one's losers)."""
     import backtest_store
 
     rs = [
@@ -78,6 +79,7 @@ def forward(cid, name):
         if x.get("source") == "live"
         and x.get("system") == cid
         and x.get("setup") == name
+        and x["orderAt"] >= since
         and isinstance((x.get("result") or {}).get("R"), (int, float))
     ]
     rs.sort(key=lambda x: x["orderAt"])
@@ -113,7 +115,7 @@ def rules(c):
                 }
                 if r.get("draft_says")
                 else None,
-                "forward": forward(c["id"], s["name"]),
+                "forward": forward(c["id"], s["name"], r.get("kept_at") or 0),
                 "kept_at": r.get("kept_at") if r.get("version") else None,
                 "reworked": r.get("reworked") or 0,
             }
@@ -157,14 +159,34 @@ def guard(code):
     return code.replace("require(KIT)", "require(" + json.dumps(KIT) + ")"), None
 
 
+def fenced(reads=()):
+    """The node command a rule module runs under: node's permission model lets it read only the Cockpit's code, the Kraken
+    history and the folders given, and never write a file, start a process or a worker, or load an addon (a review,
+    2026-11-23: a regex alone let generated code reach the whole machine). The network is not fenced by this node."""
+    import data_home
+
+    hist = os.environ.get("NEXUS_KRAKEN_DB") or data_home.history_db()
+    return [
+        "node",
+        "--no-warnings",
+        "--permission",
+        f"--allow-fs-read={COCKPIT}{os.sep}*",
+        f"--allow-fs-read={hist}*",
+        *[f"--allow-fs-read={r}" for r in reads],
+    ]
+
+
 def run(module, spans, daily=True, timeout=600):
-    """tools/rule-run.js on the spans: {trades, errors, differ}."""
+    """tools/rule-run.js on the spans, fenced: {trades, errors, differ}."""
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, "spans.json")
         with open(f, "w", encoding="utf-8") as h:
             json.dump(spans, h)
-        args = ["node", "--no-warnings", TOOL, os.path.abspath(module), f] + (
-            ["--daily"] if daily else []
+        mod = os.path.abspath(module)
+        args = (
+            fenced([f"{os.path.dirname(mod)}{os.sep}*", f"{d}{os.sep}*"])
+            + [TOOL, mod, f]
+            + (["--daily"] if daily else [])
         )
         p = subprocess.run(
             args, capture_output=True, text=True, timeout=timeout, cwd=COCKPIT
@@ -196,9 +218,20 @@ def day_spans(trades):
 def check(c, sid, module):
     """The rule against his own trades of the setup: {found, of, extra, lookahead, errors}."""
     mine = his_trades(c, sid)
-    if not mine:
+    # with no trade of his for this setup the rule still runs, on the simulation's own days (5 at most), so a rule that
+    # stops with an error or peeks ahead shows before it is kept
+    days = (
+        day_spans(mine)
+        if mine
+        else day_spans(
+            [
+                {"coin": r["coin"], "date": r["date"]}
+                for r in list(c["rounds"].values())[:5]
+            ]
+        )
+    )
+    if not days:
         return {"found": 0, "of": 0, "extra": 0, "lookahead": False, "errors": []}
-    days = day_spans(mine)
     # three days around each of his days: a span of one day reads the same whole or day by day, so a rule that peeks at
     # a later candle shows only over more days. Its trades are counted on his days alone
     got = run(
@@ -252,18 +285,44 @@ def draft(c, sid, note=None):
     code, why = guard(code)
     if why:
         return {"refused": why}
+    import hashlib
+    import uuid
+
     d = rule_dir(c["id"], sid)
-    _write(os.path.join(d, "draft.js"), code, text=True)
-    result = check(c, sid, os.path.join(d, "draft.js"))
+    mine = os.path.join(
+        d, f"draft-{uuid.uuid4().hex[:8]}.js"
+    )  # two drafts at once never write one file
+    _write(mine, code, text=True)
+    result = check(c, sid, mine)
     with _LOCK:
+        if c["id"] in _RUNNING:
+            os.remove(mine)
+            return {"refused": BUSY}
+        os.replace(mine, os.path.join(d, "draft.js"))
         r = rule_of(c["id"], sid)
         r.update(
             draft_says=says or ["Claude said nothing of its conditions."],
             draft_check=result,
+            draft_hash=hashlib.sha256(code.encode("utf-8")).hexdigest(),
             note=note,
         )
         _write(os.path.join(d, "rule.json"), r)
     return {"says": r["draft_says"], "check": result}
+
+
+BUSY = "The backtest is running. Wait for it to end, then change the rules."
+
+
+def discard(c, sid):
+    """His word: the draft is dropped, the kept rule stays as it was."""
+    d = rule_dir(c["id"], sid)
+    with _LOCK:
+        r = rule_of(c["id"], sid)
+        for k in ("draft_says", "draft_check", "draft_hash", "note"):
+            r.pop(k, None)
+        _write(os.path.join(d, "rule.json"), r)
+        if os.path.exists(os.path.join(d, "draft.js")):
+            os.remove(os.path.join(d, "draft.js"))
 
 
 def keep(c, sid):
@@ -274,6 +333,23 @@ def keep(c, sid):
         if not r.get("draft_says") or not os.path.exists(os.path.join(d, "draft.js")):
             return {
                 "refused": "There is no draft to keep. Let Claude write the rule first."
+            }
+        if c["id"] in _RUNNING:
+            return {"refused": BUSY}
+        if (r.get("draft_check") or {}).get("errors"):
+            return {
+                "refused": "This draft stops with an error on your days. Let Claude write it again."
+            }
+        import hashlib
+
+        with open(os.path.join(d, "draft.js"), encoding="utf-8") as f:
+            code_now = f.read()
+        if (
+            r.get("draft_hash")
+            and hashlib.sha256(code_now.encode("utf-8")).hexdigest() != r["draft_hash"]
+        ):
+            return {
+                "refused": "The draft changed while you read it. Read it again, then keep it."
             }
         if (r.get("draft_check") or {}).get("lookahead"):
             return {
@@ -292,6 +368,7 @@ def keep(c, sid):
             version=(r.get("version") or 0) + 1,
         )
         r.pop("note", None)
+        r.pop("draft_hash", None)
         _write(os.path.join(d, "rule.json"), r)
         os.remove(os.path.join(d, "draft.js"))
         setups_file(c)
@@ -303,7 +380,13 @@ def rework(c, sid):
     system's setups file lists it no more. The simulation reopens (the course.reopened event, written by the route)."""
     d = rule_dir(c["id"], sid)
     with _LOCK:
+        if c["id"] in _RUNNING:
+            return {"refused": BUSY}
         r = rule_of(c["id"], sid)
+        for k in ("draft_says", "draft_check", "draft_hash", "note"):
+            r.pop(k, None)  # a draft of the old words is never kept after the rework
+        if os.path.exists(os.path.join(d, "draft.js")):
+            os.remove(os.path.join(d, "draft.js"))
         live = os.path.join(d, "live.js")
         if os.path.exists(live):
             os.replace(live, os.path.join(d, f"retired-v{r.get('version') or 0}.js"))
@@ -314,6 +397,7 @@ def rework(c, sid):
         r.pop("check", None)
         _write(os.path.join(d, "rule.json"), r)
         setups_file(c)
+    return {}
 
 
 def setups_file(c):
@@ -350,7 +434,11 @@ def backtest_path(cid):
 
 
 def backtest_state(cid):
-    return _read(backtest_path(cid), {"state": "none"}) or {"state": "none"}
+    """Where the backtest stands. A run this server does not hold (it restarted during the run) reads as stopped."""
+    st = _read(backtest_path(cid), {"state": "none"}) or {"state": "none"}
+    if st.get("state") == "running" and cid not in _RUNNING:
+        st = dict(st, state="failed", error="The server restarted during the backtest.")
+    return st
 
 
 def spans_of(dates):
@@ -373,24 +461,39 @@ def spans_of(dates):
     return out
 
 
-def play(f, now):
-    """A rule's trade played by the server's one strict player on the stored minutes: its result, or None while unknown.
-    Most trades end within hours: the minutes are read a day first, then a week, then 8 weeks, only while it runs on."""
+def play(f, now, tick=None):
+    """A rule's trade played by the server's one strict player on the stored minutes, with the coin's tick as the forward
+    test reads it (30 days of minutes before the order): its result, "no trade" when the fill was already past its stop or
+    target, or None while unknown. Most trades end within hours: the minutes are read a day first, then wider, only while
+    it runs on, up to now (no time exit)."""
     import backtest_store
     import simulator_blind as B
 
-    for days in (1, 7, PLAY_DAYS):
+    for days in (1, 7, PLAY_DAYS, 3650):
         end = min(now, f["orderAt"] + days * 86400000)
         got = backtest_store.outcome_from_minutes(
-            f, B.minutes(f["coin"], f["orderAt"], end), now
+            f, B.minutes(f["coin"], f["orderAt"], end), now, tick=tick
         )
         if got and got.get("exit") in ("stop", "target"):
             return {"exit": got["exit"], "R": got["R"], "at": got["at"]}
         if got and got.get("exit") == "no trade":
-            return None
+            return "no trade"
         if end >= now:
             break
     return None
+
+
+def tick_of(coin, at, cache):
+    """The coin's tick for a trade at `at`: the smallest price step of its 1m candles over the 30 days before, as the
+    forward test reads it (backtest_store.coin_tick), kept per coin and month of the run."""
+    import position_result
+    import simulator_blind as B
+
+    key = (coin, at // (30 * 86400000))
+    if key not in cache:
+        rows = B.minutes(coin, at - 30 * 86400000, at)
+        cache[key] = position_result.tick_of_rows(rows) or None
+    return cache[key]
 
 
 def summary(trades, five_from):
@@ -425,12 +528,21 @@ def run_backtest(c):
 
     say = console_log.job("backtest")
     cid = c["id"]
-    kept = [
-        (s["id"], s["name"], os.path.join(rule_dir(cid, s["id"]), "live.js"))
-        for s in (c.get("setups") or {}).values()
-        if not s.get("retired")
-        and os.path.exists(os.path.join(rule_dir(cid, s["id"]), "live.js"))
-    ]
+    import shutil
+
+    run_dir = os.path.join(root(), cid, "backtest-run")
+    shutil.rmtree(run_dir, ignore_errors=True)
+    os.makedirs(run_dir, exist_ok=True)
+    kept = []
+    for s in (c.get("setups") or {}).values():
+        live = os.path.join(rule_dir(cid, s["id"]), "live.js")
+        if s.get("retired") or not os.path.exists(live):
+            continue
+        copy = os.path.join(
+            run_dir, f"{s['id']}.js"
+        )  # the run holds its own copy: a keep later never mixes versions
+        shutil.copyfile(live, copy)
+        kept.append((s["id"], s["name"], copy))
     say("%s: %d rules to run, reading the readable days", cid, len(kept))
     cfg = c["config"]["days"]
     today = S.TODAY()
@@ -456,7 +568,7 @@ def run_backtest(c):
     }
     _write(backtest_path(cid), state)
     now = int(time.time() * 1000)
-    trades = []
+    trades, ticks, no_trade = [], {}, 0
     for sid, name, module in kept:
         for coin, dates in sorted(by_coin.items()):
             spans = [{"coin": coin, **sp} for sp in spans_of(dates)]
@@ -464,20 +576,34 @@ def run_backtest(c):
                 got = run(module, spans, daily=False, timeout=3600)
                 state["errors"] += (got.get("errors") or [])[:2]
                 for f in got.get("trades") or []:
-                    f = dict(f, setup=name, rule=sid)
-                    f["result"] = play(f, now)
+                    # its own id: two rules or two systems firing at one close never share a row
+                    f = dict(
+                        f, setup=name, rule=sid, id=f"sys|{cid}|{sid}|{coin}|{f['key']}"
+                    )
+                    f["facts"] = (f.get("facts") or [])[
+                        :3
+                    ]  # a backtest of every market is held in memory: its words kept short
+                    res = play(f, now, tick_of(coin, f["orderAt"], ticks))
+                    if res == "no trade":
+                        no_trade += 1  # filled past its stop or target: no trade, as the forward test counts it
+                        continue
+                    f["result"] = res
                     trades.append(f)
             state["done"] += 1
             _write(backtest_path(cid), state)
             say("%s: %s %s done, %d trades so far", cid, name, coin, len(trades))
+    # the Backtest page holds 50000 trades at most: the latest are listed, the numbers below count them all
+    listed = sorted(trades, key=lambda x: x["orderAt"])[-50000:]
     imported = backtest_store.import_backtest_trades(
-        shared.REVIEWS_DIR, trades[:50000], source="backtest", system=cid
+        shared.REVIEWS_DIR, listed, source="backtest", system=cid
     )
     five = readable_days.midnight(f"{int(today[:4]) - 5}{today[4:]}")
     state.update(
         state="done",
         ended=int(time.time() * 1000),
         trades=len(trades),
+        listed=len(listed),
+        no_trade=no_trade,
         imported=imported,
         setups={
             name: summary([t for t in trades if t["setup"] == name], five)
@@ -508,7 +634,13 @@ def start_backtest(c):
             import console_log
 
             console_log.job("backtest")("%s: the backtest failed: %s", cid, e)
-            _write(backtest_path(cid), {"state": "failed", "error": str(e)[:300]})
+            _write(
+                backtest_path(cid),
+                {
+                    "state": "failed",
+                    "error": "It stopped on an error. The server's log says which.",
+                },
+            )
         finally:
             with _LOCK:
                 _RUNNING.discard(cid)

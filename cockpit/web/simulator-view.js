@@ -166,15 +166,15 @@
   // the one next thing to do: the system takes him forward
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
-    if (path.graduated && (rules || []).some((r) => r.state !== "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
+    if (path.graduated && !(rules || []).some((r) => r.state === "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
     const newest = Math.max(0, ...(rules || []).map((r) => r.kept_at || 0)), stale = bt && bt.state === "done" && (bt.started || 0) < newest;
     if (path.graduated && stale) return { h: "Run the backtest again", t: "A rule changed since the last backtest, so its results tested other code.", label: "Run the backtest", act: "backtest" };
-    if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `It stopped: ${bt.error || "no reason given"}. Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
-    if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} markets done. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `${bt.error || "It stopped."} Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
+    if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} runs done, one rule on one market each. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     if (path.graduated) return { h: "The backtest is done", t: btLine() || "Its trades are on the Backtest page.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
     const rw = path.rework && path.setups.find((x) => x.id === path.rework);
-    if (rw) return { h: `Rework ${rw.name}`, t: "It faded in the forward test and came back to the Simulator. Change its words on level 2, then trade it again: it is measured afresh from your new words.", label: "Change its words", href: `${home()}/levels/2` };
+    if (rw) return { h: `Rework ${rw.name}`, t: "It came back to the Simulator. Change its words on level 2, then trade it again: it is measured afresh from your new words.", label: "Change its words", href: `${home()}/levels/2` };
     if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
     if (path.done[0] && !path.done[1]) return { h: "Write your setups", t: "Your reasons stopped growing. Group your trades into setups in your words.", label: "Write your setups", href: `${home()}/levels/2` };
     if (path.can_graduate) return { h: "Ready to graduate", t: "Every setup is measured and the account passed. It becomes a system, with its own Backtest.", label: "Graduate", act: "graduate" };
@@ -185,7 +185,8 @@
   // each setup's backtest in one line: all readable years, then the last 5 years alone (the two bars, docs/simulator.md)
   function btLine() {
     const one = (x) => (x && x.n ? `${plural(x.n, "trade", "trades")}, ${fmtR(x.avg_R)} on average, ${Math.round(x.win * 100)} percent at the target` : "no trade");
-    return Object.entries((bt && bt.setups) || {}).map(([name, v]) => `${name}: ${one(v.all)}. The last 5 years: ${one(v.last5)}.`).join(" ");
+    const cut = bt && bt.listed != null && bt.listed < bt.trades ? ` The Backtest page lists the latest ${bt.listed} of ${bt.trades} trades.` : "";
+    return Object.entries((bt && bt.setups) || {}).map(([name, v]) => `${name}: ${one(v.all)}. The last 5 years: ${one(v.last5)}.`).join(" ") + cut;
   }
   function side() {
     const n = nextStep();
@@ -311,23 +312,23 @@
   function checkLine(k) {
     if (!k) return "";
     if (k.lookahead) return `<p class="sim-err">This draft reads candles after its moment, so it cannot be kept. Let Claude write it again.</p>`;
+    if ((k.errors || []).length) return `<p class="sim-err">This draft stops with an error on your days, so it cannot be kept. Let Claude write it again.</p>`;
     const of = k.of ? `Finds ${k.found} of your ${plural(k.of, "trade", "trades")} of it, and takes ${k.extra} more on those days.` : "You have no trade of it yet to check it against.";
     return `<p class="k">${esc(of)}</p>`;
   }
   function ruleCard(r) {
     const busyNow = writing.has(r.setup), d = r.draft, says = (x) => `<ol class="sim-says-list">${x.map((w) => `<li>${esc(w)}</li>`).join("")}</ol>`;
     const parts = PARTS.filter(([k]) => r.parts[k]).map(([k, label]) => `<div><dt>${label}</dt><dd>${esc(r.parts[k])}</dd></div>`).join("");
+    const f = r.forward || {}, fwd = f.n ? `Forward test: ${plural(f.n, "trade", "trades")} of this version, the last ${Math.min(f.n, 30)} at ${fmtR(f.avg_R)} on average.` : "Forward test: no trade of this version has ended yet.";
+    const liveBlock = r.state === "live" || r.version ? `<p class="sd-sub">The rule your system runs, version ${r.version}</p>${says(r.says)}${checkLine(r.check)}<p class="k">${esc(fwd)}</p>`
+      + (f.fading ? `<p class="sim-err">It is fading: its last 30 forward trades average ${fmtR(f.avg_R)}. Rework it in the Simulator rather than change it here.</p>` : "") : "";
+    const reworkBtn = r.version ? `<button type="button" class="btn${f.fading ? " primary" : " ghost"}" data-rule-rework="${esc(r.setup)}">Rework it in the Simulator</button>` : "";
     let inner = "";
     if (busyNow) inner = `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Writing your setup as a rule.</div><button type="button" class="btn ghost sm review-stop" data-rule-stop="${esc(r.setup)}">Stop</button></div>`;
-    else if (d) inner = `<p class="sd-sub">Claude's draft, in plain words</p>${says(d.says)}${checkLine(d.check)}`
+    else if (d) inner = (liveBlock ? `${liveBlock}<hr class="sim-rule-hr">` : "") + `<p class="sd-sub">Claude's draft, in plain words</p>${says(d.says)}${checkLine(d.check)}`
       + `<form class="sim-rule-form" data-rule="${esc(r.setup)}" novalidate><label class="sd-sub" for="simRule-${esc(r.setup)}">Your words on this draft</label><textarea id="simRule-${esc(r.setup)}" rows="2" maxlength="2000" placeholder="What it got wrong, in your words">${esc(ruleNotes[r.setup] || "")}</textarea>`
-      + `<div class="review-btns">${d.check && d.check.lookahead ? "" : `<button type="button" class="btn primary" data-rule-keep="${esc(r.setup)}">Keep this rule</button>`}<button type="submit" class="btn">Write it again</button></div></form>`;
-    else if (r.state === "live") {
-      const f = r.forward || {}, fwd = f.n ? `Forward test: ${plural(f.n, "trade", "trades")}, the last ${Math.min(f.n, 30)} at ${fmtR(f.avg_R)} on average.` : "Forward test: no trade has ended yet.";
-      inner = `<p class="sd-sub">The rule your system runs, version ${r.version}</p>${says(r.says)}${checkLine(r.check)}<p class="k">${esc(fwd)}</p>`
-        + (f.fading ? `<p class="sim-err">It is fading: its last 30 forward trades average ${fmtR(f.avg_R)}. Rework it in the Simulator rather than change it here.</p>` : "")
-        + `<div class="review-btns">${f.fading ? "" : `<button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button>`}<button type="button" class="btn${f.fading ? " primary" : " ghost"}" data-rule-rework="${esc(r.setup)}">Rework it in the Simulator</button></div>`;
-    }
+      + `<div class="review-btns">${d.check && (d.check.lookahead || (d.check.errors || []).length) ? "" : `<button type="button" class="btn primary" data-rule-keep="${esc(r.setup)}">Keep this rule</button>`}<button type="submit" class="btn">Write it again</button><button type="button" class="btn ghost" data-rule-discard="${esc(r.setup)}">Drop this draft</button></div></form>`;
+    else if (r.state === "live") inner = liveBlock + `<div class="review-btns">${f.fading ? "" : `<button type="button" class="btn" data-rule-write="${esc(r.setup)}">Change it</button>`}${reworkBtn}</div>`;
     else inner = `<p class="k">No rule yet. Claude writes it from your words and says each condition back.</p><div class="review-btns"><button type="button" class="btn primary" data-rule-write="${esc(r.setup)}">Let Claude write it</button></div>`;
     return `<article class="rp-card sim-card sim-setup" data-setup="${esc(r.setup)}"><div class="sim-setup-h"><h4>${esc(r.name)}</h4><span class="k">${r.state === "live" ? "Kept" : d ? "A draft" : "No rule yet"}</span></div>`
       + (parts ? `<details class="sim-retired"><summary>Your words</summary><dl class="sim-parts">${parts}</dl></details>` : "") + inner
@@ -341,6 +342,7 @@
     if (!path.graduated) { history.replaceState(history.state, "", home()); return simPage(cid); } // rules come once it is a system
     paintRules();
     if (root.setTitle) setTitle("Your rules", sim.name);
+    if (bt && bt.state === "running") setTimeout(() => { if (my === token) rulesPage(cid); }, 15000); // its side card follows the run
   }
   function paintRules() {
     const keep = rules || [];
@@ -354,7 +356,10 @@
     writing.set(sid, { ctrl, call }); delete ruleNotes[`err${sid}`]; paintRules();
     const r = await API().draftRule(sim.id, sid, note, call, ctrl.signal);
     writing.delete(sid);
-    if (my !== token) return;
+    if (my !== token) { // he moved while Claude wrote: back on this page, the rules are read again
+      if (sim && location.pathname === `${home()}/rules`) { const again = await API().rules(sim.id); if (again.ok) rules = again.data.rules; paintRules(); }
+      return;
+    }
     if (r.ok) { rules = r.data.rules; delete ruleNotes[sid]; } else ruleNotes[`err${sid}`] = ctrl.signal.aborted ? "Stopped. Nothing was written." : r.problem.detail || r.problem.title;
     paintRules();
   }
@@ -363,7 +368,12 @@
     busy = true; btn.setAttribute("aria-disabled", "true");
     const r = await API().keepRule(sim.id, sid);
     busy = false;
-    if (r.ok) rules = r.data.rules; else ruleNotes[`err${sid}`] = r.problem.detail || r.problem.title;
+    if (r.ok) { rules = r.data.rules; delete ruleNotes[`err${sid}`]; } else ruleNotes[`err${sid}`] = r.problem.detail || r.problem.title;
+    paintRules();
+  }
+  async function discardRule(sid) {
+    const r = await API().discardRule(sim.id, sid);
+    if (r.ok) { rules = r.data.rules; delete ruleNotes[sid]; delete ruleNotes[`err${sid}`]; }
     paintRules();
   }
 
@@ -482,6 +492,7 @@
     if (t.id === "simDraft") return draftSetups(t);
     if (t.dataset.ruleWrite) return writeRule(t.dataset.ruleWrite, null);
     if (t.dataset.ruleKeep) return keepRule(t.dataset.ruleKeep, t);
+    if (t.dataset.ruleDiscard) return discardRule(t.dataset.ruleDiscard);
     if (t.dataset.ruleRework) {
       const r = (rules || []).find((x) => x.setup === t.dataset.ruleRework);
       if (window.NexusConfirm && !(await NexusConfirm("Rework this setup in the Simulator?", `${r ? r.name : "It"} stops running live, and its code is kept. The simulation goes back to the Simulator: change its words, trade it again, then it graduates, gets a new rule and a new backtest.`, "Rework it", "Keep it running"))) return;

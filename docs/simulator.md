@@ -71,14 +71,24 @@ never saw, forward test, then go live, never change a rule after looking at its 
    at a candle's close (`engine/map-events.js` `mapAt`, `engine/fvg.js`, `engine/market.js` series, the sessions). Each
    condition is said back in his words for his word. The module is checked first against his own trades of the
    simulation: how many of them it finds and how many more it takes. It is his data: `cockpit/data/systems/<id>/`,
-   never in git.
+   never in git. A rule holds a handle, never the candles, so it reads the chart only through the kit, and the kit's
+   minutes never reach past the close it asked about. Every trade the check finds is found again with the history cut at
+   its own moment, or the rule is never kept. A rule that stops with an error is never kept either.
+   **Safety:** a rule is code Claude wrote, so it runs only in its own process under node's permission model
+   (`system_rules.fenced`): it may read the Cockpit's code, the history and its own folder, and never write a file, start
+   a process or a worker, or load an addon. This node cannot fence the network: a rule could still send what it reads.
+   The detector runs the systems' rules in a fenced run of their own, so setups.json never waits on them.
 2. **The Backtest.** The module runs on every readable day of every market, detached, one market at a time, and its
    trades go to the Backtest page tagged with the system's id. Two bars as written above: all readable years, and the
-   last 5 years alone. The sealed year is read once, at the end.
+   last 5 years alone. The sealed year is read once, at the end. Each trade is played to its end with the forward test's
+   tick (no time exit), a fill already past its stop or target is no trade, and a trade near the sealed months is played
+   into them to its end, nothing else of them is read. Each trade's id names its system and its rule. A server restart
+   ends a running backtest, and a rule kept since a backtest asks for it again.
 3. **Forward and Live.** The detector reads each system's own setups file. It starts paused, he starts it. A live trade
    that ends is the forward test.
-4. **Improve back into the Simulator.** A setup that fades over 30 forward trades opens again in its simulation's level 2
-   for his words. A changed setup's code is written again and backtested again before it runs live.
+4. **Improve back into the Simulator.** A setup whose last 30 forward trades of its current rule average 0 R or less is
+   fading. On his word it goes back to the Simulator: its rule stops (its code kept), the simulation reopens, he changes
+   its words, and it is measured only on trades after that change. Then a new rule and a new backtest before it runs live.
 
 ### The pages
 

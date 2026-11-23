@@ -126,7 +126,12 @@ test("one simulation from its first trade through every level into its system", 
   // the backtest: every kept rule on every readable day, in the background, the card follows it
   await expect(page.locator("#simGoH")).toHaveText("Run the backtest");
   await page.locator("#simNext").click();
-  await expect(page.locator("#simGoH")).toHaveText(/^The backtest is (running|done)$/);
+  await expect(page.locator("#simGoH")).toHaveText(/^The backtest is (running|done)$/).catch(async (e) => {
+    console.log("BT", JSON.stringify((await api(page, "GET", `/api/v1/systems/${cid}/backtest`)).body).slice(0, 600));
+    const fs = require("fs"), logs = path.join(app.dir, "logs"), NL = String.fromCharCode(10);
+    for (const f of fs.existsSync(logs) ? fs.readdirSync(logs) : []) console.log("LOG", f, fs.readFileSync(path.join(logs, f), "utf8").split(NL).filter((l) => /backtest|error|failed|denied/i.test(l)).slice(-15).join(NL));
+    throw e;
+  });
   await expect(page.locator("#simGoH")).toHaveText("The backtest is done", { timeout: 120000 }).catch(async (e) => {
     console.log("BT", JSON.stringify((await api(page, "GET", `/api/v1/systems/${cid}/backtest`)).body).slice(0, 600));
     const fs = require("fs"), logs = path.join(app.dir, "logs");

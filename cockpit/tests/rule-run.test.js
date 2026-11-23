@@ -66,7 +66,37 @@ test("an honest rule finds the same trades whole or day by day", () => {
   assert.ok(got.trades.every((f) => f.coin === "BTC" && f.side === 1 && f.live.state === "active" && f.stop < f.entry));
 });
 
-test("a rule that reads a candle after its moment is caught by the day by day run", () => {
+test("a rule that reaches for the candle arrays cannot run: it holds a handle, never the candles", () => {
   const got = runWith(CHEAT);
-  assert.ok(got.differ.length > 0, "the lookahead shows as days whose trades differ");
+  assert.deepStrictEqual(got.trades, []);
+  assert.ok(got.errors.length > 0, "the refusal is said");
+});
+
+// a rule that keeps what it saw in memory, then fires at an earlier close when a later close went up: caught by the cut
+const MEMORY = `const K = require(${JSON.stringify(KIT)});
+const seen = [];
+exports.scan = ({ candles, now, since }) => {
+  const out = [], list = K.closes(candles, since, now);
+  for (const { t } of list) seen.push([t, K.at(candles, t).price]);
+  for (const { t } of list) {
+    const later = seen.find(([u]) => u === t + 3 * 3600000), f = K.at(candles, t);
+    if (!later || !(later[1] > f.price) || t % (6 * 3600000) !== 0) continue;
+    out.push(K.trade({ key: t, side: "long", t, entry: f.price, stop: f.price * 0.99, target: f.price * 1.02 }));
+  }
+  return out;
+};`;
+
+test("a rule that uses what comes after its moment loses its trade when the history is cut there", () => {
+  const got = runWith(MEMORY);
+  assert.ok(got.trades.length > 0, "the cheat finds trades on the whole span");
+  assert.ok(got.differ.length > 0, "the cut at each trade catches it");
+});
+
+test("the kit's minutes never reach past the latest close a rule asked about", () => {
+  const K = require(KIT), calls = [];
+  const h = K.handle({ b5: [], minutes: (a, z) => { calls.push([a, z]); return [{ time: a }]; } });
+  K.at(h, 1000 * MIN);
+  assert.deepStrictEqual(K.minutes(h, 990 * MIN, 2000 * MIN).length, 1);
+  assert.deepStrictEqual(calls, [[990 * MIN, 1000 * MIN]], "clamped to the close asked about");
+  assert.deepStrictEqual(K.minutes(h, 1001 * MIN, 1100 * MIN), [], "nothing after it");
 });
