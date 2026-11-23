@@ -116,6 +116,9 @@ server starts and serves the first page.
 
 ## Phase 2: one planned trade a day
 
+Done on 2026-11-23, in the store and the server. The page's part is phase 4: its words for a plan that waits, the
+plan drawn with its own entry, and Asia in the replay's sessions now that the day starts at 00:00.
+
 **Goal.** In the store and the server: a blind day with one plan that fills, misses or expires, played by the strict
 player.
 

@@ -277,5 +277,5 @@ class Checkpoints(unittest.TestCase):
     def test_london_opens_at_eight_berlin_in_winter(self):
         (key, at), *_ = S.checkpoints("2026-01-15", ["london"])
         self.assertEqual(
-            at, S.day_bounds("2026-01-15")[0] + 3600000
+            at, S.day_bounds("2026-01-15", 7)[0] + 3600000
         )  # 07:00 is the day's start, London one hour later

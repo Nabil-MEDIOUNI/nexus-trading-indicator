@@ -464,8 +464,9 @@ class Playing(DayBase):
     def test_a_position_open_at_2359_plays_on_and_the_next_day_is_seen(self):
         course = self.course()
         r = self.begin(course)
-        start = r["moment"]  # the day the dealer drew: every path starts from it
-        night = start + 21 * H  # 04:00 the next morning
+        night = (
+            r["end"] + 4 * H
+        )  # about 04:00 the next morning, wherever the day starts
         self.B.minutes = path(lambda t: 1.0 if t < night else 1.03)
         self.open_long(course, r)
         r = self.walk(course, r, r["end"], "a")
@@ -596,6 +597,18 @@ class Playing(DayBase):
         r = self.walk(course, r, start + 3 * H, "a")
         got = self.result(course, r)
         self.assertEqual((got["exit"], got["R"]), ("target", 2.0))
+
+
+class PositionsFromMidnight(Positions):
+    """The same positions on a simulation of today: its day starts at 00:00 Berlin."""
+
+    DAY_FROM = 0
+
+
+class PlayingFromMidnight(Playing):
+    """The same play on a simulation of today: its day starts at 00:00 Berlin."""
+
+    DAY_FROM = 0
 
 
 if __name__ == "__main__":

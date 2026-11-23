@@ -368,5 +368,55 @@ class StoreSilences(unittest.TestCase):
         self.assertEqual(len(got["candles"]), 60, "the coin's own candles stay")
 
 
+class WhatThePlayerAlsoSays(unittest.TestCase):
+    """play_strict's info: where a limit filled and whether the price only touched it. The result is the same with it."""
+
+    ROWS = [
+        [0, 10.0, 10.0, 9.5, 9.6, 1.0],  # down to 9.5: a buy at 9.5 is touched
+        [60000, 9.6, 9.8, 9.4, 9.7, 1.0],  # through it
+        [120000, 9.7, 10.6, 9.7, 10.5, 1.0],  # through the target 10.5
+    ]
+
+    def play(self, entry, info=None, **more):
+        return position_result.play_strict(
+            self.ROWS, 1, 0, entry, 9.0, 10.5, False, [], 0.1, None, info=info, **more
+        )
+
+    def test_a_touch_is_said_and_the_fill_with_its_minute(self):
+        info = {}
+        got = self.play(9.5, info)
+        self.assertEqual(got, self.play(9.5), "the result does not change")
+        self.assertEqual((got["exit"], got["at"]), ("target", 120000))
+        self.assertEqual(info, {"touched": True, "fill": 9.5, "filled_at": 60000})
+
+    def test_a_limit_never_reached_says_nothing_and_one_only_touched_says_so(self):
+        info = {}
+        self.assertEqual(self.play(9.0 + 0.2, info)["exit"], "not triggered")
+        self.assertEqual(info, {})
+        info = {}
+        self.assertEqual(self.play(9.4, info)["exit"], "not triggered")
+        self.assertEqual(info, {"touched": True})
+
+    def test_a_sell_touched_at_its_high_says_so(self):
+        rows = [[0, 10.0, 10.5, 10.0, 10.4, 1.0], [60000, 10.4, 10.4, 10.0, 10.1, 1.0]]
+        info = {}
+        got = position_result.play_strict(
+            rows, -1, 0, 10.5, 11.0, 9.0, False, [], 0.1, None, info=info
+        )
+        self.assertEqual((got["exit"], info), ("not triggered", {"touched": True}))
+        info = {}
+        position_result.play_strict(
+            rows, -1, 0, 10.6, 11.0, 9.0, False, [], 0.1, None, info=info
+        )
+        self.assertEqual(info, {})
+
+    def test_a_touch_after_the_order_expired_is_not_counted(self):
+        info = {}
+        self.assertEqual(
+            self.play(9.4, info, expires_at=60000)["exit"], "not triggered"
+        )
+        self.assertEqual(info, {})
+
+
 if __name__ == "__main__":
     unittest.main()

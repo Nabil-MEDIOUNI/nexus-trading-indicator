@@ -25,7 +25,7 @@
   const IC = { chev: '<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>' };
   const TF_OF = { scalp: "5m", day: "15m", swing: "1h" }; // the chart a day opens on, by how he trades
   const SESS_OF = { london: "London", after_london: "Out1", ny_am: "NYAM", ny_midday: "Out2", ny_pm: "NYPM" }; // his sessions, as the clock names them
-  const MIN = 60000, DAY_LONG = 17 * 3600000 - MIN; // a day: 07:00 to 23:59
+  const MIN = 60000;
   const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
   let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
@@ -45,7 +45,7 @@
   // the replay's moments menu: the day's sessions by name and hour, and its end (one past the day's moment moves the day)
   function moments() {
     if (!round) return [];
-    const at = replay.moment || round.moment, start = round.end - DAY_LONG;
+    const at = replay.moment || round.moment, start = round.start; // the day's first moment, as the server says it (00:00 Berlin, 07:00 on a simulation made before)
     const mine = new Set(((course.config.windows || {}).checkpoints || Object.keys(SESS_OF)).map((k) => SESS_OF[k]));
     const day = root.NexusKillzones ? NexusKillzones.day(round.end - MIN) : [];
     return day.filter((w) => mine.has(w.sess) && w.start > start && w.start < round.end).map((w) => ({ time: w.start, label: w.name, current: w.start <= at && at < w.end }))
@@ -133,8 +133,8 @@
     if (o) list.push(`<div class="sd-pos is-open"><p class="sd-line"><b>${o.side === "long" ? "Long" : "Short"}</b> from ${fmt(o.entry)} at ${esc(clock(o.at))}, stop ${fmt(o.stop)}, target ${fmt(o.target)}</p>${o.fill != null ? `<p class="k">Filled at ${fmt(o.fill)}, the next minute's open: ${fmtR(o.filled_r).replace("+", "")} to the target.</p>` : ""}<p class="k">${on.readOnly ? "Open. It has no result." : "Open. Its result shows when the day reaches its stop or its target."}</p>${talkHtml(String(o.at), o.lesson, "Tell Claude why you took it.")}</div>`);
     if (!o && !d && !over() && !on.readOnly) list.push(`<div class="review-nopos"><p>${esc(T.drawIt)}</p><div class="review-btns"><button type="button" class="btn" data-tool="long">Draw a long</button><button type="button" class="btn" data-tool="short">Draw a short</button></div></div>`);
     for (const p of done.slice().reverse()) {
-      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
-      const open = p.result.exit !== "no trade" && !((p.lesson || {}).said || []).some((x) => x.by === "him"); // a trade he has not talked about yet stays open
+      const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : x.exit === "not triggered" ? `never reached the entry${x.touched ? ": the price touched it and did not trade through" : ""}` : x.exit === "void" ? "void: the price reached the target before the entry" : "still open after the weeks played";
+      const open = !["no trade", "not triggered", "void"].includes(p.result.exit) && !((p.lesson || {}).said || []).some((x) => x.by === "him"); // a trade he has not talked about yet stays open
       list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}</details>`);
     }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;

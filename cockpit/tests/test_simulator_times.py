@@ -66,7 +66,7 @@ class TheShift(unittest.TestCase):
     def check(self, date, cid="c_test", rid="r1"):
         s = S.shift_of(cid, rid, date)
         self.assertEqual(s % (7 * DAY), 0, date)  # a whole number of weeks
-        start, end = S.day_bounds(date)
+        start, end = S.day_bounds(date, 7)
         shown_year = dt.datetime.fromtimestamp((start + s) / 1000, UTC).year
         self.assertTrue(1996 <= shown_year <= 2005, (date, shown_year))
         # every 30 minutes of the day and the night before it: the same weekday, Berlin clock and New York offset

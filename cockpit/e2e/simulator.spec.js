@@ -56,7 +56,7 @@ test("the first visit is the first steps, their answers make the simulation, the
   await expect(page.locator("#simNewGo")).toHaveText("Start the first day");
   await page.locator("#simNewGo").dblclick(); // a double click: one simulation, one first day
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
-  await expect(page.locator("#sdWhen")).toHaveText(/07:00/);
+  await expect(page.locator("#sdWhen")).toHaveText(/00:00/);
   expect(await crumbs(page)).toEqual(["Simulator", "My day trading", "Monday"]); // the day by its weekday, never a count
   await expect(page.locator(".review-top .sim-kicker")).toHaveText("A blind day");
   const courses = (await api(page, "GET", "/api/v1/courses")).body.courses;

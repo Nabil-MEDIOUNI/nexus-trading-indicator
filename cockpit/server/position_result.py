@@ -67,6 +67,7 @@ def play_strict(
     cancel_on_target=False,
     expires_at=None,
     stop_entry=False,
+    info=None,
 ):
     """The strict mode (tests/fixtures/position-play-strict-cases.json), the rules
     the backtest, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
@@ -80,7 +81,9 @@ def play_strict(
     tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit). stop_entry: the order is a stop
     entry, not a limit: it fills on the first minute that touches its price from the other side (a buy stop at or above it, a
     sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (an entry
-    when price trades back through a level). Off by default, nothing else changes."""
+    when price trades back through a level). Off by default, nothing else changes. info: a dict the caller gives to learn more
+    than the result, never read here: "fill" and "filled_at" once the order filled, and "touched" when a minute reached a
+    limit's price without trading through it while it waited."""
     if not tick or tick <= 0:
         raise ValueError("the strict mode needs the coin's tick")
     if target_r is None and target is None:
@@ -108,6 +111,8 @@ def play_strict(
                 gap = o < entry if side == 1 else o > entry
                 fill, frm = (o, t) if gap else (entry, t + MIN)
             else:
+                if info is not None and ((lo <= entry) if side == 1 else (h >= entry)):
+                    info["touched"] = True  # at its price and not through it: no fill
                 fav = h if side == 1 else lo
                 if best is None:
                     best = fav
@@ -115,6 +120,8 @@ def play_strict(
                     best = max(best, fav) if side == 1 else min(best, fav)
                 continue
             filled_at = t
+            if info is not None:
+                info["fill"], info["filled_at"] = fill, t
             risk = side * (fill - stop)
             if not risk > 0:
                 return no_trade("fill beyond the stop")
