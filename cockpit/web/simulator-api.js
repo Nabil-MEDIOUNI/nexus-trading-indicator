@@ -47,25 +47,5 @@
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
-    // the path (docs/simulator.md, The path): the levels and what fills them
-    path: (id) => call("GET", `${c(id)}/path`),
-    // his reasons for a trade: Claude's reading of his words (a draft), then his own word
-    readReasons: (id, rid, at, claudeCall, signal) => call("POST", `${r(id, rid)}/reasons/read`, { at }, { claudeCall, signal }),
-    reasons: (id, rid, at, list, key) => call("POST", `${r(id, rid)}/reasons`, { at, reasons: list }, { key }),
-    // a trade checked against one of his setups: by Claude, or by his word when follows is given
-    check: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/checks`, body, { key, claudeCall, signal }),
-    // his setups: Claude's draft, one written in his words, one retired
-    draftSetups: (id, claudeCall, signal) => call("POST", `${c(id)}/setups/draft`, {}, { claudeCall, signal }),
-    setup: (id, body, key) => call("POST", `${c(id)}/setups`, body, { key }),
-    retire: (id, sid, key) => call("POST", `${c(id)}/setups/${encodeURIComponent(sid)}/retire`, {}, { key }),
-    graduate: (id, key) => call("POST", `${c(id)}/graduate`, {}, { key }),
-    // a graduated system's rules (docs/simulator.md, After graduation): Claude writes a setup as code, he keeps it
-    rules: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/rules`),
-    draftRule: (id, sid, note, claudeCall, signal) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/draft`, note ? { note } : {}, { claudeCall, signal }),
-    backtest: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/backtest`),
-    runBacktest: (id) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/backtest`, {}),
-    discardRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/discard`, {}),
-    reworkRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/rework`, {}),
-    keepRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/keep`, {}),
   };
 })(window);

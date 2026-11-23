@@ -47,42 +47,19 @@ def setups_count():
         return 0
 
 
-def setup_files():
-    """Every setups file the detector runs: setups.json, then each graduated system's own (data/systems/<id>/setups.json,
-    system_rules.py), the list read again at most every 5 seconds (archived() asks for every trade of a page)."""
-    import glob
-
-    now = time.time()
-    if _files["at"] is None or now - _files["at"] > 5:
-        _files["list"] = sorted(
-            glob.glob(os.path.join(shared.JOURNAL_DIR, "systems", "*", "setups.json"))
-        )
-        _files["at"] = now
-    return [shared.SETUPS_FILE] + _files["list"]
-
-
-_files = {"at": None, "list": []}
-
-
 def active_setup_keys():
-    """The keys of the setups the detector runs now (setups.json and every system's), read again when a file changes."""
-    stamp = []
-    for path in setup_files():
-        try:
-            st = os.stat(path)
-            stamp.append((path, st.st_mtime_ns, st.st_size))
-        except OSError:
-            continue
-    if not stamp:
+    """The keys of the setups the detector runs now (setups.json), read again when the file changes."""
+    try:
+        st = os.stat(shared.SETUPS_FILE)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
         _active["key"] = None  # no file: no setup is known to have left
         return frozenset()
-    key = tuple(stamp)
     if _active["key"] != key:
-        keys = set()
-        for path, _, _ in stamp:
-            data = shared.read_json_file(path, {}) or {}
-            keys |= {str(s.get("key") or "").lower() for s in data.get("setups") or []}
-        _active["keys"] = frozenset(keys)
+        data = shared.read_json_file(shared.SETUPS_FILE, {}) or {}
+        _active["keys"] = frozenset(
+            str(s.get("key") or "").lower() for s in data.get("setups") or []
+        )
         _active["key"] = key
     return _active["keys"]
 

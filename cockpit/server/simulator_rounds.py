@@ -415,15 +415,6 @@ def view(c, rid, r):
                 "fill": shown_price(c, p, p["fill"]) if "fill" in p else None,
                 "filled_r": filled_r(p),
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
-                # his reasons for it in his words, once he confirmed them, and its check against a setup of his
-                "reasons": [
-                    {
-                        "id": w,
-                        "words": (c.get("reasons") or {}).get(w, {}).get("words", ""),
-                    }
-                    for w in p.get("reasons") or []
-                ],
-                "check": p.get("check"),
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
                 "result": {
                     k: v + s if k == "closed_at" else v

@@ -422,7 +422,7 @@ class CoursesAfterTheReview(CoursesBase):
             line = {
                 "n": 9,
                 "id": "x",
-                "type": "round.leaned",  # a type of the levels of before
+                "type": "round.leaned",  # a type of the events of before
                 "v": 1,
                 "at": 1,
                 "berlin": "",

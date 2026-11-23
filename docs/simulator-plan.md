@@ -95,6 +95,9 @@ up history holds exactly what its answer key says, in its minutes and as the eng
 
 ## Phase 1: clear the ground
 
+Done on 2026-11-23. A simulation from before is read only for every write, archiving too, and a system of that build
+is from before as well (decision 52).
+
 **Goal.** The folder holds only what the design uses, and everything still runs.
 
 **Deciding test.** `tests/test_clean_ground.py`: the removed modules and routes are gone, no kept file imports one, and the

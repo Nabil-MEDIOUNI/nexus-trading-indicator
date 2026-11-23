@@ -245,3 +245,59 @@ class Talk(TalkBase):
         got = self.req("GET", f"/api/v1/courses/{c['id']}/rounds/{r['id']}")[2]
         self.assertIsNone(got["positions"][0]["lesson"])
         self.assertIsNone(got["talk"])
+
+
+ANSWERS = r"""import sys, os, json
+prompt = sys.stdin.read()
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "prompts.jsonl"), "a", encoding="utf-8") as f:
+    f.write(json.dumps(prompt) + "\n")
+with open(os.path.join(here, "answer.txt"), encoding="utf-8") as f:
+    print(f.read())
+"""
+
+
+def ray(i, p, at, tf="15m"):
+    """A drawn ray, as the page sends one."""
+    return {
+        "id": i,
+        "tool": "horzray",
+        "points": [{"t": at, "p": p}],
+        "style": {},
+        "tf": tf,
+        "at": at,
+    }
+
+
+class AnswersBase(TalkBase):
+    """A day where Claude answers with what answer.txt holds, and the day can be moved and drawn on. No test of its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.use(ANSWERS)
+
+    def answer_with(self, text):
+        import os
+
+        with open(
+            os.path.join(self.fake_dir, "answer.txt"), "w", encoding="utf-8"
+        ) as f:
+            f.write(text)
+
+    def to(self, c, r, at, key):
+        st, _, body = self.move(c, r, at, key)
+        self.assertEqual(st, 200, body)
+        return body
+
+    def draw(self, c, r, drawings, key):
+        st, _, body = self.req(
+            "PUT",
+            f"/api/v1/courses/{c['id']}/rounds/{r['id']}/drawings",
+            {"drawings": drawings},
+            key=key,
+        )
+        self.assertEqual(st, 200, body)
+        return body
+
+    def base(self, c, r):
+        return f"/api/v1/courses/{c['id']}/rounds/{r['id']}"

@@ -1,4 +1,4 @@
-"""The Simulator's courses (docs/simulator.md, docs/simulator.md): /api/v1/courses.
+"""The Simulator's simulations (docs/simulator-design.md), a course in the code: /api/v1/courses.
 
 A course is his path of days. It is made ready to play in one request, with his style and his sessions, archived, never
 deleted. Everything about a course is read from its events (simulator_events.py): created (with its whole configuration, so a
@@ -17,17 +17,7 @@ The API (tests/test_simulator_courses.py):
   PUT  .../rounds/{round}/drawings             his drawings on the day: {"drawings"}
   POST .../rounds/{round}/positions            a position at the moment's price: {"side", "stop", "target", "at"}
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
-  POST .../rounds/{round}/reasons/read        Claude's reading of his reasons for a trade, from his talk: {"at"}. A draft,
-                                               never kept
-  POST .../rounds/{round}/reasons              his reasons for a trade, confirmed: {"at", "reasons": [{"id"?, "words"}]}
-  POST .../rounds/{round}/checks               a trade checked against one of his setups: {"at", "setup"} (Claude reads
-                                               it) or {"at", "setup", "follows"} (his own word). setup null: none
-  GET  /api/v1/courses/{id}/path               the levels and what fills them (simulator_path.py)
-  POST /api/v1/courses/{id}/setups             a setup in his words: {"id"?, "name", "parts", "trades"}
-  POST /api/v1/courses/{id}/setups/draft       Claude's draft of his setups from his trades and reasons, never kept
-  POST .../setups/{setup}/retire               a setup he no longer keeps
-  POST /api/v1/courses/{id}/graduate           the course becomes a system, once level 4 has passed
-  GET  /api/v1/systems[/{id}]                  the courses that graduated, read only
+  GET  /api/v1/systems[/{id}]                  the simulations he made a system, read only
 Every write carries an Idempotency-Key, kept per course: a key is unique within the course it writes to, as a key is per
 resource in most APIs. If-Match with an old version is a 412. Every refusal is RFC 9457 problem details
 (application/problem+json) with a JSON pointer (RFC 6901) to each value refused.
@@ -44,7 +34,6 @@ import unicodedata
 
 import shared
 import simulator_events as E
-import simulator_path as P
 import simulator_rounds as S
 
 log = logging.getLogger("nexus")
@@ -172,7 +161,7 @@ def _not_playing(what):
         409,
         "course-not-locked",
         "This simulation is read only now",
-        "A graduated simulation keeps its days and setups as they are, and an archived one is kept as it was.",
+        "A system keeps its days as they are. An archived simulation, and one from an earlier build, is kept as it was.",
     )
 
 
@@ -300,8 +289,6 @@ def _fold_one(cid, c, e):
             "graduated_at": None,
             "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
             "seen": {},  # the Berlin dates seen, on every market at once
-            "reasons": {},  # his reasons by id: {words, n}, each kept once he confirmed it (simulator_path.py)
-            "setups": {},  # his setups by id, in his words
             "version": e["n"],
         }
     if c is None:
@@ -312,14 +299,6 @@ def _fold_one(cid, c, e):
         if c["status"] != "locked":
             return c  # only a playing course graduates: an event out of order is passed over
         c["status"], c["graduated_at"] = "graduated", e["berlin"]
-    elif t == "course.reopened":
-        # a system taken back to the Simulator to rework a setup that faded (docs/simulator.md, After graduation, 4)
-        if c["status"] != "graduated" or d.get("setup") not in c["setups"]:
-            return c
-        c["status"] = "locked"
-        c.setdefault("reworks", []).append(
-            {"setup": d["setup"], "at": e["berlin"], "n": e["n"]}
-        )
     elif t == "round.dealt":
         if c["status"] != "locked" or d.get("kind") != "blind":
             return c  # a round of a course that is not playing, or of a kind this code does not know, is passed over
@@ -412,87 +391,6 @@ def _fold_one(cid, c, e):
         holder.setdefault(field, {"said": []})["said"].append(
             {"by": d["by"], "words": words.strip(), "at": e["berlin"]}
         )
-    elif t == "trade.explained":
-        r = c["rounds"].get(d.get("round"))
-        pos = S.position_at(r or {}, d.get("at"))
-        rs = d.get("reasons")
-        if (
-            c["status"] != "locked"
-            or not pos
-            or not pos.get("closed")  # reasons only once the trade has its result
-            or not isinstance(rs, list)
-            or not 1 <= len(rs) <= 12
-            or not all(
-                isinstance(x, dict)
-                and isinstance(x.get("id"), str)
-                and isinstance(x.get("words"), str)
-                and 1 <= len(x["words"].strip()) <= P.WORDS_MAX
-                and (x["id"] == P.reason_id(x["words"]) or x["id"] in c["reasons"])
-                for x in rs
-            )
-        ):
-            return c  # reasons the API would refuse
-        for x in rs:
-            c["reasons"].setdefault(x["id"], {"words": x["words"].strip(), "n": e["n"]})
-        pos["reasons"] = list(
-            dict.fromkeys(x["id"] for x in rs)
-        )  # a later confirmation replaces the trade's reasons
-    elif t == "setup.written":
-        sid = d.get("id")
-        if (
-            c["status"] != "locked"
-            or not isinstance(sid, str)
-            or not P.SETUP_ID.match(sid)
-        ):
-            return c
-        setup, bad = P.check_setup(d, P.trade_keys(c))
-        if bad:
-            return c  # a setup the API would refuse
-        before = c["setups"].get(sid)
-        c["setups"][sid] = {
-            "id": sid,
-            **setup,
-            "n": e["n"],
-            # its first write: an edit never moves the point level 2 reads from (simulator_path.py)
-            "first_n": before.get("first_n", before["n"]) if before else e["n"],
-            # when its words last changed: a reworked setup is measured afresh from there (a new name changes nothing)
-            "parts_n": before.get("parts_n", before["n"])
-            if before and before["parts"] == setup["parts"]
-            else e["n"],
-            "retired": False,
-        }
-    elif t == "setup.retired":
-        found = c["setups"].get(d.get("id"))
-        if c["status"] != "locked" or not found:
-            return c
-        found["retired"] = True
-    elif t == "trade.checked":
-        r = c["rounds"].get(d.get("round"))
-        pos = S.position_at(r or {}, d.get("at"))
-        if (
-            c["status"] != "locked"
-            or not pos
-            or not (isinstance(d.get("follows"), bool) or d.get("follows") is None)
-            or (
-                d.get("setup") is not None
-                and (
-                    d.get("setup") not in c["setups"]
-                    or c["setups"][d["setup"]].get("retired")
-                )
-            )
-            or d.get("by") not in ("him", "claude")
-            or not isinstance(d.get("note", ""), str)
-            # a setup named once is fixed, and none is named after the result: only whether it follows may change
-            or (pos.get("check") and pos["check"]["setup"] != d.get("setup"))
-            or (pos.get("closed") and not pos.get("check"))
-        ):
-            return c  # a check the API would refuse
-        pos["check"] = {
-            "setup": d.get("setup"),
-            "follows": d["follows"],
-            "note": (d.get("note") or "")[:500],
-            "by": d["by"],
-        }
     elif t == "round.closed":
         r = c["rounds"].get(d.get("round"))
         pos = S.position_at(r or {}, d.get("at"))
@@ -565,7 +463,13 @@ def course(cid):
         hit = _FOLD.get(path)
         if hit and hit[0] == stat:
             return json.loads(json.dumps(hit[1]))
-    c = _fold(cid, LOG.read(cid)["events"])
+    got = LOG.read(cid)
+    c = _fold(cid, got["events"])
+    # a log that holds events this code no longer knows was written by an earlier build: the simulation is kept as it
+    # was and read only (docs/simulator-plan.md, phase 1). Its days were dealt and judged by other rules than today's.
+    # A system of that build too: its rules no longer run, and what it did after those events cannot be read
+    if c and c["status"] != "archived" and got["unknown"]:
+        c["status"] = "before"
     with _FOLD_LOCK:
         _FOLD[path] = (stat, c)
     return json.loads(json.dumps(c)) if c else None
@@ -594,9 +498,6 @@ def _light(c):
         )
     }
     out["rounds"] = len(c.get("rounds") or {})  # counted, never listed
-    out["path"] = P.summary(
-        c
-    )  # its level and counts, so the list needs no second request
     return out
 
 
@@ -766,15 +667,12 @@ def _archive(cid, headers, read_body):
         c = course(cid)
         same = LOG.same_request(cid, key, "course.archived", {})
         if same:  # a retry of a change already made answers it, whatever happened to the course since
-            import system_rules
-
-            system_rules.setups_file(
-                c
-            )  # a retry still stops the archived system's rules
             return _answer(200, c, True)
         if same is False:
             raise _key_reused()
         _match(headers, c)
+        if c["status"] == "before":
+            raise _not_playing("is archived")
         if c["status"] == "archived":
             raise Problem(
                 409,
@@ -783,11 +681,6 @@ def _archive(cid, headers, read_body):
                 "It is archived already.",
             )
         _write(cid, key, "course.archived", {})
-    import system_rules
-
-    system_rules.setups_file(
-        course(cid)
-    )  # an archived system's rules stop running live
     return _answer(200, course(cid))
 
 
@@ -817,12 +710,6 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
-        if rest[1] == "reasons" and method == "POST":
-            return _his_reasons(c, rest[0], headers, read_body)
-        if rest[1] == "checks" and method == "POST":
-            return _checked(c, rest[0], headers, read_body)
-    if len(rest) == 3 and rest[1:] == ["reasons", "read"] and method == "POST":
-        return _read_reasons(c, rest[0], read_body)
     if method == "GET":
         rounds = c["rounds"]
         if not rest:
@@ -856,9 +743,11 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             [{"pointer": "/kind", "detail": "blind"}],
         )
     with LOG.hold(cid):
-        c = _settle_ended(
-            cid
-        )  # a day left with its position unplayed is played first (a review, B2)
+        c = course(cid)
+        if c["status"] == "locked":
+            c = _settle_ended(
+                cid
+            )  # a day left with its position unplayed is played first (a review, B2). Never on a read only one
         used = LOG.key_used(cid, key)
         if (
             used and used[0] == "round.dealt"
@@ -874,7 +763,7 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 409,
                 "course-not-locked",
                 "The simulation is not playing",
-                "This simulation graduated or is archived. Its days are read only.",
+                "This simulation is a system, is archived or is from an earlier build. Its days are read only.",
             )
         try:
             choices, seed = S.candidates(c, key, _seen_everywhere())
@@ -915,9 +804,10 @@ def _move(c, rid, headers, read_body):
         if used:
             if not LOG.same_request(cid, key, "round.moved", {"round": rid, "to": to}):
                 raise _key_reused()  # another kind of request, another round or another moment: never answered as this one
-            c = _settle(
-                cid, rid
-            )  # a retry after a crash: the result the first try never wrote (a review, B2)
+            if c["status"] == "locked":
+                c = _settle(
+                    cid, rid
+                )  # a retry after a crash: the result the first try never wrote (a review, B2)
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         if c["status"] != "locked":
             raise _not_playing("moves its days on")
@@ -1239,7 +1129,6 @@ def _position(c, rid, headers, read_body):
     key = _need_key(headers)
     body = _body(read_body)
     side, stop, target, at = (body.get(k) for k in ("side", "stop", "target", "at"))
-    named, setup_id = "setup" in body, body.get("setup")
     if _is_int(at):
         at -= S.shift(c, rid)  # the day's true moment
     bad = S.position_problems(
@@ -1251,9 +1140,11 @@ def _position(c, rid, headers, read_body):
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
     cid = c["id"]
     with LOG.hold(cid):
-        c = _settle_ended(
-            cid
-        )  # a day left with its position unplayed is played first (a review, B2)
+        c = course(cid)
+        if c["status"] == "locked":
+            c = _settle_ended(
+                cid
+            )  # a day left with its position unplayed is played first (a review, B2). Never on a read only one
         used = LOG.key_used(cid, key)
         if used:
             if used[0] != "round.placed" or not LOG.event_of(cid, key):
@@ -1266,47 +1157,8 @@ def _position(c, rid, headers, read_body):
                 ev["data"].get("given"),
             ) != (rid, at, side, [stop, target]):
                 raise _key_reused()  # the same key with another stop or target is another request (a review, N1)
-            if named:
-                nk = f"{SERVER_KEY}named|{key}"
-                if not LOG.key_used(cid, nk) and not c["rounds"][rid]["moment"] > at:
-                    # a crash between the two writes: the name is written now, never once the day moved past the trade
-                    _write(
-                        cid,
-                        nk,
-                        "trade.checked",
-                        {
-                            "round": rid,
-                            "at": at,
-                            "setup": setup_id,
-                            "follows": False if setup_id is None else None,
-                            "note": "",
-                            "by": "him",
-                        },
-                    )
-                    c = course(cid)
-                elif (LOG.event_of(cid, nk) or {}).get("data", {}).get(
-                    "setup"
-                ) != setup_id:
-                    raise _key_reused()
             return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         r = _day_open(c, rid, at)
-        # from level 3 on the setup is named with the trade, before any result can be seen: a loser can never be left
-        # out by naming it later (the final review, 2026-11-23)
-        kept = {k for k, s in (c.get("setups") or {}).items() if not s.get("retired")}
-        if kept and P.path(c, account=False)["done"][0]:
-            if not named or (setup_id is not None and setup_id not in kept):
-                raise Problem(
-                    422,
-                    "setup-needed",
-                    "Name its setup first",
-                    "Say which of your setups this trade is, or none of them, before you place it.",
-                    [
-                        {
-                            "pointer": "/setup",
-                            "detail": "one of the setups you keep, or null",
-                        }
-                    ],
-                )
         if S.open_position(c):
             raise Problem(
                 409,
@@ -1351,20 +1203,6 @@ def _position(c, rid, headers, read_body):
                 422, "invalid", "A value is not allowed", bad[0]["detail"], bad
             )
         _write(cid, key, "round.placed", data)
-        if named:
-            _write(
-                cid,
-                f"{SERVER_KEY}named|{key}",
-                "trade.checked",
-                {
-                    "round": rid,
-                    "at": at,
-                    "setup": setup_id,
-                    "follows": False if setup_id is None else None,
-                    "note": "",
-                    "by": "him",
-                },
-            )
         c = course(cid)
     return 201, {}, _one(c, rid)
 
@@ -1466,332 +1304,6 @@ def _one(c, rid):
     return S.view(c, rid, c["rounds"][rid])
 
 
-def _ask(ask):
-    """One call of Claude, or a Problem that says why it did not answer."""
-    import claude_runner
-    from http_utils import HttpError
-
-    try:
-        return claude_runner.ask_claude(ask)
-    except HttpError as e:
-        raise Problem(
-            409 if e.code == "stopped" else 502,
-            "stopped" if e.code == "stopped" else "claude-unavailable",
-            "Claude did not answer",
-            e.message,
-        ) from None
-
-
-def _trade_of(c, rid, at):
-    """The position of a round at a moment, or a Problem."""
-    pos = S.position_at(c["rounds"][rid], at) if _is_int(at) else None
-    if not pos:
-        raise Problem(
-            409,
-            "no-position",
-            "No position then",
-            "There is no position at this moment.",
-        )
-    return pos
-
-
-def _at_of(c, rid, body):
-    at = body.get("at")
-    if not _is_int(at):
-        raise Problem(
-            422,
-            "invalid",
-            "A value is not allowed",
-            "the position's moment",
-            [{"pointer": "/at", "detail": "the position's moment"}],
-        )
-    return at - S.shift(c, rid)  # the position's true moment
-
-
-def _closed(pos):
-    if not pos.get("closed"):
-        raise Problem(
-            409,
-            "trade-open",
-            "The trade is still open",
-            "Your reasons are kept once the trade has its result.",
-        )
-
-
-def _read_reasons(c, rid, read_body):
-    """Claude's reading of his reasons for one trade, from his own words in its talk: a draft he edits, never kept."""
-    import simulator_talk as T
-
-    body = _body(read_body)
-    at = _at_of(c, rid, body)
-    pos = _trade_of(c, rid, at)
-    _closed(pos)
-    said = [x for x in (pos.get("lesson") or {}).get("said") or [] if x["by"] == "him"]
-    if not said:
-        raise Problem(
-            409,
-            "no-words",
-            "Nothing said yet",
-            "Tell Claude why you took this trade first. Your reasons are read from your words.",
-        )
-    reply = _ask(T.reasons_prompt(c, c["rounds"][rid], pos))
-    return 200, {}, {"reasons": T.parse_reasons(reply, c)}
-
-
-def _his_reasons(c, rid, headers, read_body):
-    """His reasons for a trade, confirmed: {"at", "reasons": [{"id"?, "words"}]}. Only his word keeps them. A later
-    confirmation replaces the trade's reasons."""
-    key = _need_key(headers)
-    body = _body(read_body)
-    bad = (
-        [{"pointer": "", "detail": "Only the trade's time and its reasons."}]
-        if set(body) - {"at", "reasons"}
-        else []
-    )
-    at = _at_of(c, rid, body)
-    reasons, errors = P.check_reasons(body.get("reasons"))
-    bad += errors
-    if bad:
-        raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
-    data = {"round": rid, "at": at, "reasons": reasons}
-    cid = c["id"]
-    with LOG.hold(cid):
-        c = course(cid)
-        if c["status"] != "locked":
-            raise _not_playing("takes reasons")
-        _closed(_trade_of(c, rid, at))
-        # an id is one of his earlier reasons, or his words' own: never one made up
-        data["reasons"] = list(
-            {
-                (x["id"] if x["id"] in c["reasons"] else P.reason_id(x["words"])): x[
-                    "words"
-                ]
-                for x in reasons
-            }.items()
-        )
-        data["reasons"] = [{"id": k, "words": w} for k, w in data["reasons"]]
-        same = LOG.same_request(cid, key, "trade.explained", data)
-        if same is False:
-            raise _key_reused()
-        if same:
-            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
-        _write(cid, key, "trade.explained", data)
-        c = course(cid)
-    return 201, {}, _one(c, rid)
-
-
-def _checked(c, rid, headers, read_body):
-    """A trade's setup: {"at", "setup"} for Claude to read whether it follows the setup's parts, {"at", "setup",
-    "follows"} for his own word, {"at", "setup": null} when it is none of his setups. The setup is named while the trade
-    is open. Once it has its result the setup is locked, and only whether it follows may change (a review, 2026-11-22: a
-    setup named after the result let a loser be left out of the measure)."""
-    import simulator_talk as T
-
-    key = _need_key(headers)
-    body = _body(read_body)
-    at = _at_of(c, rid, body)
-    sid, follows = body.get("setup"), body.get("follows")
-    if set(body) - {"at", "setup", "follows"} or (
-        follows is not None and not isinstance(follows, bool)
-    ):
-        raise Problem(
-            422,
-            "invalid",
-            "A value is not allowed",
-            "The trade's time, its setup, and whether it follows it.",
-            [{"pointer": "/follows", "detail": "true or false"}],
-        )
-    cid = c["id"]
-    ask = {"round": rid, "at": at, "setup": sid, "follows": follows}
-
-    def allowed(c):
-        """The trade and the setup, or a Problem: a setup he keeps, never another one once the trade has its result."""
-        if c["status"] != "locked":
-            raise _not_playing("takes checks")
-        pos = _trade_of(c, rid, at)
-        setup = (c.get("setups") or {}).get(sid) if sid is not None else None
-        if sid is not None and (not setup or setup.get("retired")):
-            raise Problem(
-                422,
-                "invalid",
-                "A value is not allowed",
-                "Pick one of the setups you keep, or none of them.",
-                [{"pointer": "/setup", "detail": "one of the setups you keep"}],
-            )
-        moved = c["rounds"][rid]["moment"] > pos["at"]
-        if (pos.get("check") and pos["check"]["setup"] != sid) or (
-            (pos.get("closed") or moved) and not pos.get("check")
-        ):
-            raise Problem(
-                409,
-                "setup-locked",
-                "Its setup is fixed",
-                "A trade's setup is named when it is placed. Now only whether it follows can change.",
-            )
-        return pos, setup
-
-    with LOG.hold(cid):
-        c = course(cid)
-        ev = LOG.event_of(cid, key)
-        if ev:
-            if (
-                ev["type"] != "trade.checked"
-                or (ev.get("data") or {}).get("ask") != ask
-            ):
-                raise _key_reused()
-            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
-        if LOG.key_used(cid, key):
-            raise _key_reused()
-        pos, setup = allowed(c)
-        r = c["rounds"][rid]
-    if sid is None:
-        data = {"follows": False, "note": "None of your setups.", "by": "him"}
-    elif follows is not None:
-        data = {"follows": follows, "note": "", "by": "him"}
-    else:
-        data = {**T.parse_check(_ask(T.check_prompt(c, r, pos, setup))), "by": "claude"}
-    with LOG.hold(cid):
-        c = course(cid)
-        if LOG.event_of(cid, key):
-            return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
-        allowed(c)  # again: a retire or the result may have come while Claude read it
-        _write(
-            cid,
-            key,
-            "trade.checked",
-            {"round": rid, "at": at, "setup": sid, **data, "ask": ask},
-        )
-        c = course(cid)
-    return 201, {}, _one(c, rid)
-
-
-def _setups(method, cid, rest, headers, read_body):
-    """His setups: POST writes one in his words, POST draft asks Claude for a draft, POST <id>/retire stops keeping one."""
-    import simulator_talk as T
-
-    c = course(cid)
-    if not c:
-        read_body()
-        raise _not_found()
-    if method != "POST" or len(rest) > 2:
-        read_body()
-        raise Problem(
-            405,
-            "method-not-allowed",
-            "Not allowed",
-            "A setup is written, drafted or retired. The path reads them.",
-            headers={"Allow": "POST"},
-        )
-    if rest == ["draft"]:
-        read_body()
-        if not any(
-            p.get("reasons")
-            for r in c["rounds"].values()
-            for p in r.get("positions") or []
-        ):
-            raise Problem(
-                409,
-                "no-reasons",
-                "No reasons yet",
-                "Your setups are drafted from the reasons you kept.",
-            )
-        return 200, {}, {"setups": T.parse_setups(_ask(T.setups_prompt(c)), c)}
-    key = _need_key(headers)
-    body = _body(read_body)
-    if len(rest) == 2 and rest[1] == "retire":
-        with LOG.hold(cid):
-            c = course(cid)
-            if c["status"] != "locked":
-                raise _not_playing("takes setups")
-            if rest[0] not in c["setups"]:
-                raise Problem(
-                    404,
-                    "setup-not-found",
-                    "No such setup",
-                    "This simulation has no setup with this id.",
-                )
-            same = LOG.same_request(cid, key, "setup.retired", {"id": rest[0]})
-            if same is False:
-                raise _key_reused()
-            if not same:
-                _write(cid, key, "setup.retired", {"id": rest[0]})
-            c = course(cid)
-        return 200, {}, P.path(c)
-    if rest:
-        raise Problem(404, "not-found", "Not found", "No such address in the API.")
-    with LOG.hold(cid):
-        c = course(cid)
-        if c["status"] != "locked":
-            raise _not_playing("takes setups")
-        sid = (
-            body.get("id") or "s" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:10]
-        )
-        if body.get("id") is not None and body["id"] not in c["setups"]:
-            raise Problem(
-                404,
-                "setup-not-found",
-                "No such setup",
-                "This simulation has no setup with this id.",
-            )
-        keys = P.trade_keys(c)
-        setup, bad = P.check_setup(body, keys)
-        if bad:
-            raise Problem(
-                422, "invalid", "A value is not allowed", bad[0]["detail"], bad
-            )
-        data = {"id": sid, **setup}
-        same = LOG.same_request(cid, key, "setup.written", data)
-        if same is False:
-            raise _key_reused()
-        if not same:
-            _write(cid, key, "setup.written", data)
-        c = course(cid)
-    return 201, {}, P.path(c)
-
-
-def _graduate(cid, headers, read_body):
-    """The course becomes a system, on his word, once level 4 has passed: its setups measured and the account passed."""
-    key = _need_key(headers)
-    read_body()
-    with LOG.hold(cid):
-        c = course(cid)
-        if not c:
-            raise _not_found()
-        same = LOG.same_request(cid, key, "course.graduated", {})
-        if same is False:
-            raise _key_reused()
-        if same:
-            import system_rules
-
-            system_rules.setups_file(
-                c
-            )  # a retry still lists the rules a crash left out
-            return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
-        c = _settle_ended(cid)
-        if S.open_position(c):
-            raise Problem(
-                409,
-                "trade-open",
-                "A trade is still open",
-                "Let the day reach that trade's end first, then graduate.",
-            )
-        if not P.path(c)["can_graduate"]:
-            raise Problem(
-                409,
-                "not-ready",
-                "Not ready to graduate",
-                "A simulation graduates once level 4 has passed: every setup you keep measured on enough trades, and the account passed.",
-            )
-        _write(cid, key, "course.graduated", {})
-        import system_rules
-
-        system_rules.setups_file(
-            course(cid)
-        )  # a system again: its kept rules run live again
-        c = course(cid)
-    return _answer(200, c)
-
-
 def _seen_everywhere():
     """The dates seen in every course: the trader is one person, what he saw in one course he has seen."""
     out = set()
@@ -1800,139 +1312,8 @@ def _seen_everywhere():
     return out
 
 
-def _rules(method, rest, read_body):
-    """A system's rules (system_rules.py): GET lists them, POST <setup>/draft has Claude write one, POST <setup>/keep
-    keeps the draft on his word."""
-    import system_rules as R
-    from http_utils import HttpError
-
-    c = course(rest[0]) if re.fullmatch(COURSE_ID, rest[0]) else None
-    if not c or c["status"] != "graduated":
-        read_body()
-        raise Problem(
-            404,
-            "system-not-found",
-            "No such system",
-            "No simulation with this id graduated.",
-        )
-    if (
-        rest[1] == "backtest"
-    ):  # the system's backtest: GET reads where it stands, POST starts it
-        read_body()
-        if len(rest) != 2 or method not in ("GET", "POST"):
-            raise Problem(
-                405,
-                "method-not-allowed",
-                "Not allowed",
-                "The backtest is read or started.",
-                headers={"Allow": "GET, POST"},
-            )
-        if method == "GET":
-            return 200, {}, R.backtest_state(c["id"])
-        got = R.start_backtest(c)
-        if got.get("refused"):
-            raise Problem(409, "no-rule", "No rule kept", got["refused"])
-        return 202, {}, got
-    if len(rest) == 2:
-        if method != "GET":
-            read_body()
-            raise Problem(
-                405,
-                "method-not-allowed",
-                "Not allowed",
-                "The rules are read here.",
-                headers={"Allow": "GET"},
-            )
-        return 200, {}, {"rules": R.rules(c)}
-    sid = rest[2]
-    s = (c.get("setups") or {}).get(sid)
-    if (
-        len(rest) != 4
-        or method != "POST"
-        or rest[3] not in ("draft", "keep", "rework", "discard")
-    ):
-        read_body()
-        raise Problem(404, "not-found", "Not found", "No such address in the API.")
-    if not s or s.get("retired"):
-        read_body()
-        raise Problem(
-            404,
-            "setup-not-found",
-            "No such setup",
-            "This system keeps no setup with this id.",
-        )
-    if (
-        rest[3] == "rework"
-    ):  # back to the Simulator: the rule stops, the simulation reopens for his words
-        read_body()
-        with LOG.hold(c["id"]):
-            c = course(c["id"])
-            if c["status"] != "graduated":
-                raise Problem(
-                    409,
-                    "not-a-system",
-                    "Not a system now",
-                    "This simulation is already back in the Simulator.",
-                )
-            got = R.rework(c, sid)
-            if got.get("refused"):
-                raise Problem(
-                    409, "backtest-running", "The backtest is running", got["refused"]
-                )
-            _write(
-                c["id"],
-                f"{SERVER_KEY}rework|{sid}|{c['version']}",
-                "course.reopened",
-                {"setup": sid},
-            )
-            c = course(c["id"])
-        return 200, {}, _answer(200, c)[2]
-    if rest[3] == "discard":  # the draft dropped, the kept rule as it was
-        read_body()
-        R.discard(c, sid)
-        return 200, {}, {"rules": R.rules(c)}
-    if rest[3] == "keep":
-        read_body()
-        got = R.keep(c, sid)
-        if got.get("refused"):
-            raise Problem(409, "rule-not-kept", "The rule was not kept", got["refused"])
-        return 200, {}, {"rules": R.rules(c)}
-    body = _body(read_body)
-    note = body.get("note")
-    if note is not None and (
-        not isinstance(note, str) or not 1 <= len(note.strip()) <= 2000
-    ):
-        raise Problem(
-            422,
-            "invalid",
-            "A value is not allowed",
-            "Your words on the draft, 1 to 2000 characters.",
-            [{"pointer": "/note", "detail": "1 to 2000 characters"}],
-        )
-    try:
-        got = R.draft(c, sid, note.strip() if note else None)
-    except HttpError as e:
-        raise Problem(
-            409 if e.code == "stopped" else 502,
-            "stopped" if e.code == "stopped" else "claude-unavailable",
-            "Claude did not answer",
-            e.message,
-        ) from None
-    if got.get("refused"):
-        raise Problem(
-            422,
-            "rule-refused",
-            "The rule was not written",
-            f"{got['refused']} Let Claude write it again.",
-        )
-    return 200, {}, {"rules": R.rules(c)}
-
-
 def _systems(method, rest, read_body=lambda: b""):
-    """The systems: the courses that graduated, read only (a course graduates on his word once level 4 passed), and
-    their rules."""
-    if len(rest) >= 2 and rest[1] in ("rules", "backtest"):
-        return _rules(method, rest, read_body)
+    """The systems: the simulations he made a system, read only."""
     if len(rest) > 1:
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     if method != "GET":
@@ -1940,7 +1321,7 @@ def _systems(method, rest, read_body=lambda: b""):
             405,
             "method-not-allowed",
             "Not allowed",
-            "A system is read. It comes from a simulation that graduated.",
+            "A system is read. It comes from a simulation.",
             headers={"Allow": "GET"},
         )
     if not rest:
@@ -1955,7 +1336,7 @@ def _systems(method, rest, read_body=lambda: b""):
             404,
             "system-not-found",
             "No such system",
-            "No simulation with this id graduated.",
+            "No simulation with this id is a system.",
         )
     return _answer(200, c)
 
@@ -1999,24 +1380,6 @@ def handle(method, path, headers, read_body, query=""):
             )
         if rest[1:2] == ["rounds"]:
             return _rounds(method, cid, rest[2:], headers, read_body, query)
-        if rest[1:] == ["path"]:
-            if method != "GET":
-                read_body()
-                raise Problem(
-                    405,
-                    "method-not-allowed",
-                    "Not allowed",
-                    "The path is read. It fills from his trades.",
-                    headers={"Allow": "GET"},
-                )
-            c = course(cid)
-            if not c:
-                raise _not_found()
-            return 200, {}, P.path(c)
-        if rest[1:2] == ["setups"]:
-            return _setups(method, cid, rest[2:], headers, read_body)
-        if rest[1:] == ["graduate"] and method == "POST":
-            return _graduate(cid, headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

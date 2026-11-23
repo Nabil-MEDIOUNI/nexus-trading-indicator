@@ -254,7 +254,9 @@ class EventLog(unittest.TestCase):
         self.assertEqual(os.listdir(self.dir), [])
 
     def test_a_course_with_no_events_reads_empty(self):
-        self.assertEqual(self.log.read(self.c), {"events": [], "problems": []})
+        self.assertEqual(
+            self.log.read(self.c), {"events": [], "problems": [], "unknown": []}
+        )
 
     def test_the_log_knows_its_courses(self):
         self.log.append("c_one111", "course.created", {"name": "A"})
@@ -475,7 +477,9 @@ class AfterItsReview(unittest.TestCase):
     ):
         os.makedirs(os.path.dirname(self.file), exist_ok=True)
         open(self.file, "wb").close()
-        self.assertEqual(self.log.read(self.c), {"events": [], "problems": []})
+        self.assertEqual(
+            self.log.read(self.c), {"events": [], "problems": [], "unknown": []}
+        )
         self.assertEqual(
             self.log.append(self.c, "course.created", {"name": "é"})["n"], 1
         )
