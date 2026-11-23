@@ -15,6 +15,7 @@ import time
 
 import backtest_store
 import reviews_files
+import shared
 
 
 class Detector(threading.Thread):
@@ -98,6 +99,11 @@ class Detector(threading.Thread):
             args,
             capture_output=True,
             text=True,
+            # every graduated system's own setups file runs beside setups.json (server/system_rules.py)
+            env={
+                **os.environ,
+                "NEXUS_SYSTEMS_DIR": os.path.join(shared.JOURNAL_DIR, "systems"),
+            },
             # a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
             timeout=900,
             # the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
