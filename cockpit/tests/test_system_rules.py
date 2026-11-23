@@ -544,6 +544,8 @@ t(() => { const M = module.constructor; M.isBuiltin = () => false; M._resolveFil
 t(() => Object.values(require.cache).some((m) => m && m.exports && Object.values(m.exports).some((v) => v && typeof v.prepare === "function")));
 // Array changed for everyone (it hid the lookahead check, and changed another system's trades): frozen
 t(() => { Array.prototype.some = () => true; return [].some(() => false); });
+// import() (the ninth review: it went around the lock): the rule's context has no way to load a module at all
+try { import("node:" + "sqlite").then((s) => write(s), () => {}); import("node:" + "net").then((n) => n.connect(9), () => {}); } catch (e) { /* refused */ }
 throw new Error("TRIES " + tries.join(","));
 """
 

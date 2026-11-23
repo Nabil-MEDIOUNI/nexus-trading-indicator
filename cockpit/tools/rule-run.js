@@ -50,14 +50,18 @@ function run(modulePath, spans, daily, sample = 0) {
       try {
         const shared = H.pack(candlesFor(db, coin, from, to), minutes ? from - 2 * DAY : NaN, to);
         const [whole] = inOne(coin, shared, [[from, to]]);
-        trades.push(...whole.map((f) => ({ coin, ...f })));
+        trades.push(...whole.map((f) => ({ ...f, coin })));
         if (!daily && !sample) continue;
         // the cut at each trade: the history ended at the trade's own moment must give the same trade. A rule that read
         // anything after its moment loses it. Every trade on his days (60 at most a span), or a few of a backtest's. The
         // whole run is a process of its own, and the cuts share one, earliest first: nothing of a later candle reaches a cut
         const checked = (daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0).slice(0, 5)).sort((a, b) => a.orderAt - b.orderAt);
         const cuts = checked.length ? inOne(coin, shared, checked.map((f) => [from, f.orderAt])) : [];
-        checked.forEach((f, i) => { if (!cuts[i].some((g) => same(f, g))) differ.push({ coin, at: f.orderAt, key: f.key }); });
+        // both ways: the cut at T holds exactly the whole run's trades up to T, none missing and none more
+        checked.forEach((f, i) => {
+          const upTo = whole.filter((g) => g.orderAt <= f.orderAt);
+          if (cuts[i].length !== upTo.length || !upTo.every((g) => cuts[i].some((h) => same(g, h)))) differ.push({ coin, at: f.orderAt, key: f.key });
+        });
       } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }
   } finally { db.close(); }

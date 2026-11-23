@@ -26,16 +26,18 @@ const SOURCE = { "5m": (c) => c.b5, "15m": (c) => c.b15, "1h": (c) => c.b1h, "4h
 const prepared = new WeakMap(); // candles -> { tf: { evts, ser } }, built once a run
 // A rule is given a handle, never the candles: it reads the chart only through the kit, and the kit's minutes never reach
 // past the latest close the rule asked about (a review, 2026-11-23: a rule read the next 5m candle from the raw arrays)
-const handles = new WeakMap(); // handle -> { candles, cursor }
-function handle(candles) {
+const handles = new WeakMap(); // handle -> { candles, cursor, cap }
+// `cap` is the moment the rule decides at: the kit refuses any time after it, so a rule can never read a later candle,
+// whatever its code does (tools/rule-child.js gives a rule one capped handle at each 5m close)
+function handle(candles, cap = Infinity) {
   const h = Object.freeze(Object.create(null));
-  handles.set(h, { candles, cursor: -Infinity });
+  handles.set(h, { candles, cursor: -Infinity, cap });
   return h;
 }
 // the candles behind a handle (a raw candles object, for the engine's own callers, is taken as it is)
 function src(h) {
   const x = handles.get(h);
-  return x ? x : { candles: h, cursor: Infinity };
+  return x ? x : { candles: h, cursor: Infinity, cap: Infinity };
 }
 
 function prep(candles) {
@@ -51,8 +53,11 @@ function prep(candles) {
 }
 
 function closes(h, since, now) {
-  const candles = src(h).candles, ms = TF_MS["5m"];
-  return (candles.b5 || []).filter((b) => b.time + ms > since && b.time + ms <= now).map((b) => ({ t: b.time + ms, bar: b }));
+  const x = src(h), ms = TF_MS["5m"], bars = x.candles.b5 || [], end = Math.min(now, x.cap), out = [];
+  let lo = 0, hi = bars.length; // the first bar closed after `since`: a binary search, the rule is asked at every close
+  while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time + ms <= since) lo = m + 1; else hi = m; }
+  for (let i = lo; i < bars.length && bars[i].time + ms <= end; i++) out.push({ t: bars[i].time + ms, bar: bars[i] });
+  return out;
 }
 
 // the last index of a list sorted by knownAt whose knownAt is at or before t, plus one (a binary search: a backtest asks
@@ -118,6 +123,7 @@ function kzOf(t) {
 
 function at(h, t) {
   const x = src(h), candles = x.candles;
+  if (!(t <= x.cap)) throw new Error("a rule may not read after the moment it decides at");
   if (handles.has(h)) x.cursor = Math.max(x.cursor, t);
   const p = prep(candles), tf = {};
   for (const k of Object.keys(TF_MS)) tf[k] = frameOf(p[k], t, TF_MS[k]);
@@ -138,7 +144,7 @@ function trade({ key, side, t, entry, stop, target, facts }) {
 
 // the 1m candles from a to z, never past the latest close the rule asked about with at()
 function minutes(h, a, z) {
-  const x = src(h), end = Math.min(z, x.cursor);
+  const x = src(h), end = Math.min(z, x.cursor, x.cap);
   return typeof x.candles.minutes === "function" && end > a ? x.candles.minutes(a, end) : [];
 }
 

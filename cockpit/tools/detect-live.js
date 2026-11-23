@@ -56,9 +56,16 @@ function candlesOf(db, coin, now) {
   };
 }
 
+// each system rule's time in this run: a rule that runs too long is stopped for the rest of the run, so one rule never
+// keeps the other systems' trades from Live (a review, 2026-11-23: 73 markets of a hanging rule outran the whole run)
+const RULE_BUDGET = 240000, RULE_TIMEOUT = Number(process.env.NEXUS_RULE_TIMEOUT) || 60000, spent = new Map(), stopped = new Set();
+
 // a trade of the live list
 function liveTrade(coin, setup, f) {
-  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, setup.system ? { system: setup.system } : {}, f, { id: `live|${coin}|${setup.key}|${f.key}` });
+  const own = { coin, source: "live", setup: setup.name || setup.key, id: `live|${coin}|${setup.key}|${f.key}` };
+  // a system's row: the host's fields come last, a rule's row never names another market, system or setup
+  if (setup.system) return Object.assign({ tf: "5m" }, f, own, { system: setup.system });
+  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, f, { id: own.id });
 }
 
 // every trade of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open
@@ -68,9 +75,15 @@ function scan(coin, c, now, from, setups = setupsOf(), errors = []) {
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
   for (const { setup, mod, rule } of setups) {
     if (rule) {
-      const H = require("./rule-host.js");
+      if (stopped.has(rule)) continue;
+      const H = require("./rule-host.js"), t0 = Date.now(), left = RULE_BUDGET - (spent.get(rule) || 0);
       const job = { coin, from: since, to: now, candles: H.pack(c, H.readsMinutes(rule) ? since - 2 * DAY : NaN, now) };
-      const got = H.run(rule, { key: setup.key, name: setup.name }, [job], 120000), r = got.error ? got : got.results[0];
+      const got = H.run(rule, { key: setup.key, name: setup.name }, [job], Math.max(1000, Math.min(RULE_TIMEOUT, left))), r = got.error ? got : got.results[0];
+      spent.set(rule, (spent.get(rule) || 0) + Date.now() - t0);
+      if (got.error === "the rule ran too long" || spent.get(rule) >= RULE_BUDGET) {
+        stopped.add(rule);
+        errors.push(`${setup.key}: stopped for this run, it ran too long`);
+      }
       if (r.error) { errors.push(`${coin} ${setup.key}: ${r.error}`); continue; }
       for (const f of r.rows) out.push(liveTrade(coin, setup, f));
       continue;

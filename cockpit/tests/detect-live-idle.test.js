@@ -72,11 +72,41 @@ test("a graduated system's own setups file runs beside setups.json, and its trad
   const at = Date.UTC(2026, 10, 10) - 3600000;
   fs.writeFileSync(mod, `exports.scan = () => [{ key: '1', side: 1, orderAt: ${at}, entry: 10, stop: 9, target: 12, live: { state: 'active', since: ${at} } }];`);
   fs.writeFileSync(path.join(sys, "setups.json"), JSON.stringify({ setups: [{ key: "sabcd1234", name: "Up breaks", module: mod, system: "c_abcdef1234" }] }));
-  const probe = `const D = require(${JSON.stringify(path.join(__dirname, "..", "tools", "detect-live.js"))}); const s = D.setupsOf(); process.stdout.write(JSON.stringify({ idle: D.idle(s), rows: D.scan("BTC", {}, Date.UTC(2026, 10, 10), undefined, s) }));`;
+  // the rule is asked at each 5m close of the window, so the probe gives it the 5m candles of the last three hours
+  const probe = `const D = require(${JSON.stringify(path.join(__dirname, "..", "tools", "detect-live.js"))}); const s = D.setupsOf(), now = Date.UTC(2026, 10, 10);
+    const b5 = Array.from({ length: 36 }, (_, i) => ({ time: now - (36 - i) * 300000, open: 10, high: 11, low: 9, close: 10, volume: 1 }));
+    process.stdout.write(JSON.stringify({ idle: D.idle(s), rows: D.scan("BTC", { b5, b15: [], b1h: [], htf: {} }, now, undefined, s) }));`;
   const r = spawnSync(process.execPath, ["--no-warnings", "-e", probe], { env: { ...process.env, NEXUS_SETUPS_FILE: main, NEXUS_SYSTEMS_DIR: path.join(dir, "systems") }, encoding: "utf8" });
   assert.strictEqual(r.status, 0, r.stderr);
   const got = JSON.parse(r.stdout);
   assert.strictEqual(got.idle, false, "a system's rule makes the detector run");
   assert.deepStrictEqual(got.rows.map((f) => [f.id, f.setup, f.system]), [["live|BTC|sabcd1234|1", "Up breaks", "c_abcdef1234"]]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a system rule that hangs is stopped for the run, and another system's trade still comes through", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-systems-"));
+  const main = path.join(dir, "setups.json"), now = Date.UTC(2026, 10, 10), at = now - 3600000;
+  fs.writeFileSync(main, JSON.stringify({ setups: [] }));
+  const sys = (id, code) => {
+    const d = path.join(dir, "systems", id);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "rule.js"), code);
+    fs.writeFileSync(path.join(d, "setups.json"), JSON.stringify({ setups: [{ key: `s${id}`, name: id, module: path.join(d, "rule.js"), system: id }] }));
+  };
+  sys("c_hang000001", "exports.scan = () => { for (;;) {} };");
+  sys("c_good000002", `exports.scan = () => [{ key: '1', side: 1, orderAt: ${at}, entry: 10, stop: 9, target: 12 }];`);
+  const probe = `const D = require(${JSON.stringify(path.join(__dirname, "..", "tools", "detect-live.js"))}); const s = D.setupsOf(), now = ${now}, errors = [];
+    const b5 = Array.from({ length: 36 }, (_, i) => ({ time: now - (36 - i) * 300000, open: 10, high: 11, low: 9, close: 10, volume: 1 }));
+    const c = { b5, b15: [], b1h: [], htf: {} }, rows = [];
+    for (const coin of ["BTC", "ETH", "SOL"]) rows.push(...D.scan(coin, c, now, undefined, s, errors));
+    process.stdout.write(JSON.stringify({ rows: rows.map((f) => [f.coin, f.system]), errors }));`;
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, ["--no-warnings", "-e", probe], { env: { ...process.env, NEXUS_SETUPS_FILE: main, NEXUS_SYSTEMS_DIR: path.join(dir, "systems"), NEXUS_RULE_TIMEOUT: "1500" }, encoding: "utf8" });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout);
+  assert.deepStrictEqual(got.rows.sort(), [["BTC", "c_good000002"], ["ETH", "c_good000002"], ["SOL", "c_good000002"]], "the other system's trades");
+  assert.ok(got.errors.some((e) => /stopped for this run/.test(e)), got.errors.join(" | "));
+  assert.ok(Date.now() - t0 < 15000, "the hanging rule is tried once, not on every market");
   fs.rmSync(dir, { recursive: true, force: true });
 });

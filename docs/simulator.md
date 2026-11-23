@@ -74,15 +74,20 @@ never saw, forward test, then go live, never change a rule after looking at its 
    never in git. A rule holds a handle, never the candles, so it reads the chart only through the kit, and the kit's
    minutes never reach past the close it asked about. Every trade the check finds is found again with the history cut at
    its own moment, or the rule is never kept. A rule that stops with an error is never kept either.
-   **Safety:** a rule is code Claude wrote, so it never runs beside anything it could change. The detector and the
-   backtest read the history and start each rule in a process of its own (`tools/rule-host.js`, `tools/rule-child.js`)
-   that gets its candles as plain data and nothing else: no database, no other rule, no other system. That process runs
-   under node's permission model (it reads the engine, the tools and its own folder only, and never writes a file or
-   starts a process), with node's built in objects frozen, no code built from strings, a small environment with no keys,
-   no fetch, and a lock that refuses every module of node's own (`tools/rule-lock.js`: node's permission model does not
-   cover `node:sqlite`). What it prints is only its own trades: the host keeps the well formed rows inside the time it
-   asked about, and the lookahead check compares the whole run with each cut, every one its own process, outside the
-   rule. Three reviews of 2026-11-23 broke the earlier fences, each probe is now a test (`test_system_rules.RuleLock`).
+   **Safety:** a rule is code Claude wrote, so it never runs beside anything of node's own. The detector and the backtest
+   read the history and start each rule in a process of its own (`tools/rule-host.js`, `tools/rule-child.js`), under
+   node's permission model and a memory limit, with a small environment. Inside it the rule runs in a vm context that
+   holds no object of the process: no process, no require, no import(), no console, no timers, no code built from
+   strings. Only text goes in and out. The kit and the engine are compiled inside the context, and every built in object
+   there is frozen before the rule loads. The host rebuilds each row from a fixed list of fields, so a row never names
+   another market, system or setup, or brings a result. Four reviews of 2026-11-23 broke the fences that ran a rule
+   beside node (node's permission model covers neither `node:sqlite` nor the network); each probe is now a test
+   (`test_system_rules.RuleLock`). In the detector a rule that runs too long is stopped for the rest of the run.
+
+   **No lookahead by construction:** the rule's scan is called once at every 5m close, in order, with a handle the kit
+   caps at that close. The kit refuses any later time, so a trade can only rest on what was known at its own close, and
+   what a rule keeps in memory is never later than the close it decides at. The lookahead check still runs as a second
+   guard: the whole run and the cuts in separate processes, a cut at T holding exactly the whole run's trades up to T.
 2. **The Backtest.** The module runs on every readable day of every market, detached, one market at a time, and its
    trades go to the Backtest page tagged with the system's id. Two bars as written above: all readable years, and the
    last 5 years alone. The sealed year is read once, at the end. Each trade is played to its end with the forward test's
