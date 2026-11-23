@@ -36,6 +36,8 @@ function setupsOf(file = SETUPS_FILE, systems = file === SETUPS_FILE ? systemFil
     try { list = list.concat(JSON.parse(fs.readFileSync(f, "utf8")).setups || []); } catch (e) { /* a file that cannot be read adds no setup */ }
   }
   return list.map((s) => {
+    // a system's rule is never loaded here: it runs in its own fenced process with this market's candles only (rule-host.js)
+    if (s.system) return { setup: s, rule: path.resolve(ROOT, String(s.module || "")) };
     try { return { setup: s, mod: require(path.resolve(ROOT, String(s.module || ""))) }; } catch (e) { return { setup: s, error: `${s.key}: its module cannot be read (${e.message})` }; }
   });
 }
@@ -60,15 +62,21 @@ function liveTrade(coin, setup, f) {
 }
 
 // every trade of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open
-function scan(coin, c, now, from, setups = setupsOf()) {
+function scan(coin, c, now, from, setups = setupsOf(), errors = []) {
   const out = [];
   // two days back, or back to the last run when the computer slept longer (14 days at most: the candles reach 50)
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
-  for (const { setup, mod } of setups) {
+  for (const { setup, mod, rule } of setups) {
+    if (rule) {
+      const H = require("./rule-host.js");
+      const job = { coin, from: since, to: now, candles: H.pack(c, H.readsMinutes(rule) ? since - 2 * DAY : NaN, now) };
+      const got = H.run(rule, { key: setup.key, name: setup.name }, [job], 120000), r = got.error ? got : got.results[0];
+      if (r.error) { errors.push(`${coin} ${setup.key}: ${r.error}`); continue; }
+      for (const f of r.rows) out.push(liveTrade(coin, setup, f));
+      continue;
+    }
     if (!mod || typeof mod.scan !== "function") continue;
-    // a system's rule holds a handle, never the candles: it reads the chart through the kit only (tools/rule-kit.js)
-    const candles = setup.system ? require("./rule-kit.js").handle(c) : c;
-    for (const f of mod.scan({ coin, candles, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
+    for (const f of mod.scan({ coin, candles: c, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
   }
   const stats = Object.fromEntries(setups.map(({ setup }) => [setup.name || setup.key, setup]));
   // another trade of this coin is open when a row fires: a label, never a gate
@@ -96,7 +104,7 @@ function run(opts = {}) {
   const db = new DatabaseSync(T.HISTORY, { readOnly: true });
   try {
     for (const coin of opts.coins || T.COINS) {
-      try { trades.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
+      try { trades.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups, errors)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }
   } finally { db.close(); }
   return { at: now, trades, errors };
@@ -104,7 +112,6 @@ function run(opts = {}) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), get = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
-  if (SYSTEMS_DIR) { require("./rule-kit.js"); require("./rule-lock.js").lock([SYSTEMS_DIR]); } // the systems' run: their rules get nothing of node's own
   const res = run({ coins: get("--coins") ? get("--coins").split(",") : undefined, now: get("--now") ? +get("--now") : undefined, since: get("--since") ? +get("--since") : undefined });
   process.stdout.write(JSON.stringify(res));
 }

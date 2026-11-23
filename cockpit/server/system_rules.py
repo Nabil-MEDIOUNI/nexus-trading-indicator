@@ -181,9 +181,10 @@ def guard(code):
 
 
 def fenced(reads=()):
-    """The node command a rule module runs under: node's permission model lets it read only the Cockpit's code, the Kraken
-    history and the folders given, and never write a file, start a process or a worker, or load an addon (a review,
-    2026-11-23: a regex alone let generated code reach the whole machine). The network is not fenced by this node."""
+    """The node command the rule tools run under (tools/rule-run.js, tools/detect-live.js): node's permission model lets
+    them read only the Cockpit's code, the Kraken history and the folders given, and never write a file. They never load a
+    rule: each rule runs in its own child (tools/rule-host.js, rule-child.js) with its candles as plain data, frozen
+    built ins and a lock (the reviews of 2026-11-23: in one process a rule reached the open history and the checks)."""
     import data_home
 
     hist = os.environ.get("NEXUS_KRAKEN_DB") or data_home.history_db()
@@ -191,7 +192,7 @@ def fenced(reads=()):
         "node",
         "--no-warnings",
         "--permission",
-        "--disallow-code-generation-from-strings",  # no code built from strings: the lock cannot be talked around
+        "--allow-child-process",  # the rule's own fenced process, started by tools/rule-host.js
         f"--allow-fs-read={os.path.join(COCKPIT, 'engine')}{os.sep}*",
         f"--allow-fs-read={os.path.join(COCKPIT, 'tools')}{os.sep}*",
         f"--allow-fs-read={hist}*",
