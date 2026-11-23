@@ -356,7 +356,9 @@ RULE = """You write one of this trader's setups as code, for his system's detect
 words below. Write a JavaScript module that finds the trades this setup takes, built only on the kit described below: it
 gives what the chart showed at each 5m close, from the Cockpit's own indicators, and never a candle after that close. Use
 nothing but the kit: no other require, no file, no network, no clock. Read the chart only through K.closes, K.at and
-K.minutes (with an end no later than the close you decide at), never the candle arrays themselves.
+K.minutes (with an end no later than the close you decide at), never the candle arrays themselves. scan is called once at
+each 5m close, with now that close and since the close before: the kit refuses any later time, and to look back you call
+K.at with an earlier close. There is no console, no timer and no other module.
 
 Turn each of his parts into a condition the kit can check: the market around it, where and when he looks, what makes him
 enter, where the stop goes, what draws the target, and when he passes. Where his words leave a choice open, take the

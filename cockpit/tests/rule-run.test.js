@@ -86,10 +86,19 @@ exports.scan = ({ candles, now, since }) => {
   return out;
 };`;
 
-test("a rule that uses what comes after its moment loses its trade when the history is cut there", () => {
-  const got = runWith(MEMORY);
-  assert.ok(got.trades.length > 0, "the cheat finds trades on the whole span");
-  assert.ok(got.differ.length > 0, "the cut at each trade catches it");
+const PEEK = `const K = require(${JSON.stringify(KIT)});
+exports.scan = ({ candles, now, since }) => K.closes(candles, since, now).map(({ t }) => {
+  const f = K.at(candles, t), later = K.at(candles, t + 3 * 3600000); // asks about three hours after its moment
+  return later.price > f.price ? K.trade({ key: t, side: "long", t, entry: f.price, stop: f.price * 0.99, target: f.price * 1.02 }) : null;
+}).filter(Boolean);`;
+
+test("a rule can never use what comes after its moment: it is asked at each close, the kit refuses later times", () => {
+  // the rule's scan is called at every 5m close in order (tools/rule-child.js): what it keeps in memory is never later
+  const remembered = runWith(MEMORY);
+  assert.deepStrictEqual([remembered.trades.length, remembered.differ.length], [0, 0], "the remembering cheat finds no trade");
+  const peek = runWith(PEEK);
+  assert.strictEqual(peek.trades.length, 0);
+  assert.match(peek.errors.join(" "), /may not read after the moment it decides at/, "the kit refuses a later time");
 });
 
 test("the kit's minutes never reach past the latest close a rule asked about", () => {
