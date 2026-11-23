@@ -21,10 +21,20 @@ const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const ROOT = path.join(__dirname, "..", "..");
 const SETUPS_FILE = process.env.NEXUS_SETUPS_FILE || path.join(__dirname, "..", "setups", "setups.json");
 
-// the setups of the file, each with its module loaded (a setup whose module cannot load is said in the run's errors)
-function setupsOf(file = SETUPS_FILE) {
+// every graduated system's own setups file (data/systems/<id>/setups.json, server/system_rules.py): its rules run beside
+// the setups of setups.json, each trade tagged with its system
+const SYSTEMS_DIR = process.env.NEXUS_SYSTEMS_DIR || "";
+function systemFiles() {
+  if (!SYSTEMS_DIR) return [];
+  try { return fs.readdirSync(SYSTEMS_DIR).map((d) => path.join(SYSTEMS_DIR, d, "setups.json")).filter((f) => fs.existsSync(f)); } catch (e) { return []; }
+}
+
+// the setups of the file and of every system, each with its module loaded (a setup whose module cannot load is said in the run's errors)
+function setupsOf(file = SETUPS_FILE, systems = file === SETUPS_FILE ? systemFiles() : []) {
   let list = [];
-  try { list = JSON.parse(fs.readFileSync(file, "utf8")).setups || []; } catch (e) { list = []; }
+  for (const f of [file, ...systems]) {
+    try { list = list.concat(JSON.parse(fs.readFileSync(f, "utf8")).setups || []); } catch (e) { /* a file that cannot be read adds no setup */ }
+  }
   return list.map((s) => {
     try { return { setup: s, mod: require(path.resolve(ROOT, String(s.module || ""))) }; } catch (e) { return { setup: s, error: `${s.key}: its module cannot be read (${e.message})` }; }
   });
@@ -46,7 +56,7 @@ function candlesOf(db, coin, now) {
 
 // a trade of the live list
 function liveTrade(coin, setup, f) {
-  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, f, { id: `live|${coin}|${setup.key}|${f.key}` });
+  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, setup.system ? { system: setup.system } : {}, f, { id: `live|${coin}|${setup.key}|${f.key}` });
 }
 
 // every trade of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open

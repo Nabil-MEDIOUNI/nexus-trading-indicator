@@ -409,8 +409,9 @@ def import_backtest_trades(reviews_dir, items, source="backtest", system=None):
             for x in old.values()
             if x.get("status") != "new"
             or (x.get("source") or "backtest") != source
-            or x.get("system")
-            != system  # a system's trades are its own, a run of no system leaves them too
+            # a backtest is a system's own, a run of no system leaves the systems' too. The detector's live rows come all at
+            # once, every system's together, so they are never split by system
+            or (source == "backtest" and x.get("system") != system)
             # the forward record: a detected trade with a position stays when it leaves the detector's two day window
             or (
                 source == "live"

@@ -61,3 +61,20 @@ test("each setup's trades get the detector's id and source, and a trade fired wh
   assert.ok(/Another trade of this coin is open: First/.test(out[1].facts.slice(-1)[0].text));
   assert.strictEqual(out[0].busy, undefined, "the first trade is not labelled");
 });
+
+test("a graduated system's own setups file runs beside setups.json, and its trades carry the system", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-systems-"));
+  const main = path.join(dir, "setups.json"), sys = path.join(dir, "systems", "c_abcdef1234");
+  fs.writeFileSync(main, JSON.stringify({ setups: [] }));
+  fs.mkdirSync(sys, { recursive: true });
+  const mod = path.join(sys, "rule.js");
+  fs.writeFileSync(mod, "exports.scan = () => [{ key: '1', side: 1, orderAt: 5, entry: 10, stop: 9, target: 12, live: { state: 'active', since: 5 } }];");
+  fs.writeFileSync(path.join(sys, "setups.json"), JSON.stringify({ setups: [{ key: "sabcd1234", name: "Up breaks", module: mod, system: "c_abcdef1234" }] }));
+  const probe = `const D = require(${JSON.stringify(path.join(__dirname, "..", "tools", "detect-live.js"))}); const s = D.setupsOf(); process.stdout.write(JSON.stringify({ idle: D.idle(s), rows: D.scan("BTC", {}, Date.UTC(2026, 10, 10), undefined, s) }));`;
+  const r = spawnSync(process.execPath, ["--no-warnings", "-e", probe], { env: { ...process.env, NEXUS_SETUPS_FILE: main, NEXUS_SYSTEMS_DIR: path.join(dir, "systems") }, encoding: "utf8" });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout);
+  assert.strictEqual(got.idle, false, "a system's rule makes the detector run");
+  assert.deepStrictEqual(got.rows.map((f) => [f.id, f.setup, f.system]), [["live|BTC|sabcd1234|1", "Up breaks", "c_abcdef1234"]]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

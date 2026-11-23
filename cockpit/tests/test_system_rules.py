@@ -380,5 +380,77 @@ class SystemBacktests(unittest.TestCase):
         )
 
 
+class SystemLive(unittest.TestCase):
+    """A system's kept rules run live: its trades are not taken for a setup that left setups.json, and the detector's
+    run, every system's rows at once, keeps them all."""
+
+    def test_a_system_rules_live_trade_stays_in_forward_and_live(self):
+        import backtest_store as B
+        import setup_trades
+
+        sysdir = os.path.join(C.shared.JOURNAL_DIR, "systems", "c_livesys001")
+        os.makedirs(sysdir, exist_ok=True)
+        with open(os.path.join(sysdir, "setups.json"), "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "setups": [
+                        {
+                            "key": "sabcd1234",
+                            "name": "Up breaks",
+                            "module": "x.js",
+                            "system": "c_livesys001",
+                        }
+                    ]
+                },
+                f,
+            )
+        with open(C.shared.SETUPS_FILE, "w", encoding="utf-8") as f:
+            json.dump(
+                {"setups": []}, f
+            )  # the main file holds no setup: the system's rule still runs
+        setup_trades._files["at"] = None
+        row = {
+            "id": "live|BTC|sabcd1234|1",
+            "coin": "BTC",
+            "tf": "5m",
+            "kz": "London",
+            "side": 1,
+            "orderAt": 1704700000000,
+            "entry": 100,
+            "stop": 99,
+            "target": 102,
+            "setup": "Up breaks",
+            "system": "c_livesys001",
+            "live": {"state": "active"},
+        }
+        d = tempfile.mkdtemp(prefix="nexus-live-")
+        B.import_backtest_trades(
+            d,
+            [row, dict(row, id="live|ETH|other|2", coin="ETH", system=None)],
+            source="live",
+        )
+        got = {x["id"]: x for x in B.backtest_trades(d)}
+        self.assertEqual(got["live|BTC|sabcd1234|1"]["system"], "c_livesys001")
+        self.assertIn("sabcd1234", setup_trades.active_setup_keys())
+        os.makedirs(C.shared.REVIEWS_DIR, exist_ok=True)
+        with open(
+            os.path.join(C.shared.REVIEWS_DIR, "setup-since.json"),
+            "w",
+            encoding="utf-8",
+        ) as f:
+            json.dump({"sabcd1234": 0}, f)
+        self.assertFalse(
+            setup_trades.archived(got["live|BTC|sabcd1234|1"]),
+            "a system rule's trade is no left setup's",
+        )
+        self.assertTrue(
+            setup_trades.archived(got["live|ETH|other|2"]),
+            "a key no file runs has left",
+        )
+        # the next run brings every system's rows again at once: none is lost
+        B.import_backtest_trades(d, [row], source="live")
+        self.assertIn("live|BTC|sabcd1234|1", {x["id"] for x in B.backtest_trades(d)})
+
+
 if __name__ == "__main__":
     unittest.main()
