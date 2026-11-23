@@ -132,13 +132,17 @@ def path(c, account=None):
     done3 = passed3_at is not None
     # level 4: each setup he keeps, measured on every trade he named it for since level 3 passed, followed or not, and
     # the account over them. He names the setup while the trade is open, so a loser can never be left out afterwards
+    # A setup whose words changed is measured afresh: only its trades after its parts last changed count (a new name alone
+    # changes nothing), so a reworked setup never keeps the record of the words it left
+    since = {s["id"]: s.get("parts_n", s["n"]) for s in keep}
     measured = [
         t
         for t in ts
         if done3
         and t["n"] > passed3_at
         and t["check"]
-        and t["check"].get("setup") in {s["id"] for s in keep}
+        and t["check"].get("setup") in since
+        and t["n"] > since[t["check"]["setup"]]
         and t["R"] is not None
     ]
     per = []
@@ -166,6 +170,19 @@ def path(c, account=None):
         "level": min(level, 4),
         "done": [done1, done2, done3, done4],
         "graduated": c.get("status") == "graduated",
+        # the setup a rework reopened the simulation for, while its words have not changed since
+        "rework": next(
+            (
+                w["setup"]
+                for w in reversed(c.get("reworks") or [])
+                if w["setup"] in (c.get("setups") or {})
+                and c["setups"][w["setup"]].get("parts_n", c["setups"][w["setup"]]["n"])
+                <= w["n"]
+            ),
+            None,
+        )
+        if c.get("status") == "locked"
+        else None,
         "can_graduate": done4 and c.get("status") == "locked",
         "trades": len(ts),
         "explained": len(explained),

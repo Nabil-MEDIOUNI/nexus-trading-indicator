@@ -204,6 +204,23 @@ class Gates(unittest.TestCase):
         c["status"] = "graduated"
         self.assertFalse(self.path(c)["can_graduate"])
 
+    def test_a_setup_whose_words_changed_is_measured_afresh(self):
+        yes = {"setup": "sa", "follows": True}
+        n = 20 + 30
+        wins = [None] * 15 + [None] * 20 + [1.0] * 30
+        c = self.with_setup(n, [yes] * n, R=wins)
+        self.assertEqual(self.path(c)["setups"][0]["measure"]["trades"], 30)
+        c["setups"]["sa"]["parts_n"] = (
+            10 + 54 * 10
+        )  # its parts changed with trade 54 (n = 10 + 10 i): the 10 after it count
+        p = self.path(c)
+        self.assertEqual(p["setups"][0]["measure"]["trades"], 10)
+        self.assertFalse(p["can_graduate"])
+        c["setups"]["sa"].pop(
+            "parts_n"
+        )  # a new name alone keeps parts_n where it was: here the first write
+        self.assertEqual(self.path(c)["setups"][0]["measure"]["trades"], 30)
+
     def test_the_same_words_are_the_same_reason(self):
         self.assertEqual(
             P.reason_id("The London low swept"),

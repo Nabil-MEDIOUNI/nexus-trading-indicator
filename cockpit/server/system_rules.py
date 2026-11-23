@@ -65,8 +65,29 @@ def rule_of(cid, sid):
     return _read(os.path.join(rule_dir(cid, sid), "rule.json"), {}) or {}
 
 
+FADE_TRADES = 30  # a setup fades when its last 30 forward trades average 0 R or less (docs/simulator.md, After graduation)
+
+
+def forward(cid, name):
+    """A setup's forward test: its live trades that ended, {n, avg_R, fading} over the last FADE_TRADES."""
+    import backtest_store
+
+    rs = [
+        x
+        for x in backtest_store.backtest_trades(shared.REVIEWS_DIR)
+        if x.get("source") == "live"
+        and x.get("system") == cid
+        and x.get("setup") == name
+        and isinstance((x.get("result") or {}).get("R"), (int, float))
+    ]
+    rs.sort(key=lambda x: x["orderAt"])
+    last = [x["result"]["R"] for x in rs[-FADE_TRADES:]]
+    avg = round(sum(last) / len(last), 3) if last else None
+    return {"n": len(rs), "avg_R": avg, "fading": len(last) >= FADE_TRADES and avg <= 0}
+
+
 def rules(c):
-    """Every setup he keeps, with its rule's record."""
+    """Every setup he keeps, with its rule's record and its forward test."""
     out = []
     for s in (c.get("setups") or {}).values():
         if s.get("retired"):
@@ -92,6 +113,9 @@ def rules(c):
                 }
                 if r.get("draft_says")
                 else None,
+                "forward": forward(c["id"], s["name"]),
+                "kept_at": r.get("kept_at") if r.get("version") else None,
+                "reworked": r.get("reworked") or 0,
             }
         )
     return out
@@ -257,7 +281,12 @@ def keep(c, sid):
             }
         with open(os.path.join(d, "draft.js"), encoding="utf-8") as f:
             _write(os.path.join(d, "live.js"), f.read(), text=True)
+        import time
+
         r.update(
+            kept_at=int(
+                time.time() * 1000
+            ),  # a backtest started before it tested other code: it is run again
             says=r.pop("draft_says"),
             check=r.pop("draft_check", None),
             version=(r.get("version") or 0) + 1,
@@ -267,6 +296,24 @@ def keep(c, sid):
         os.remove(os.path.join(d, "draft.js"))
         setups_file(c)
     return {"kept": r["version"]}
+
+
+def rework(c, sid):
+    """His word: the setup goes back to the Simulator. Its rule stops running (the code is kept as retired-v<n>.js) and the
+    system's setups file lists it no more. The simulation reopens (the course.reopened event, written by the route)."""
+    d = rule_dir(c["id"], sid)
+    with _LOCK:
+        r = rule_of(c["id"], sid)
+        live = os.path.join(d, "live.js")
+        if os.path.exists(live):
+            os.replace(live, os.path.join(d, f"retired-v{r.get('version') or 0}.js"))
+        r.update(
+            version=0, reworked=(r.get("reworked") or 0) + 1, was=r.get("says") or []
+        )
+        r.pop("says", None)
+        r.pop("check", None)
+        _write(os.path.join(d, "rule.json"), r)
+        setups_file(c)
 
 
 def setups_file(c):

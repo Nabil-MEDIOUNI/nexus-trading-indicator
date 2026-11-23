@@ -326,6 +326,71 @@ class Backtest(Rules):
         )
 
 
+class Rework(Rules):
+    """A setup that fades in the forward test goes back to the Simulator on his word: its rule stops, the code is kept."""
+
+    def test_a_fading_setup_is_reworked_in_the_simulator(self):
+        import backtest_store as B
+
+        found = self.rule_trades()
+        c = self.system([found[0]["orderAt"]])
+        self.answer(HONEST)
+        R.draft(c, "sabcd1234")
+        R.keep(c, "sabcd1234")
+        rows = [
+            {
+                "id": f"live|BTC|sabcd1234|{i}",
+                "coin": "BTC",
+                "tf": "5m",
+                "kz": "London",
+                "side": 1,
+                "orderAt": 1704700000000 + i * 3600000,
+                "entry": 100,
+                "stop": 99,
+                "target": 102,
+                "setup": "Up breaks",
+                "system": c["id"],
+                "live": {"state": "closed"},
+                "result": {
+                    "exit": "stop" if i % 3 else "target",
+                    "R": -1 if i % 3 else 1.5,
+                    "at": 1704700000000 + i * 3600000 + 600000,
+                },
+            }
+            for i in range(30)
+        ]
+        os.makedirs(C.shared.REVIEWS_DIR, exist_ok=True)
+        B.import_backtest_trades(C.shared.REVIEWS_DIR, rows[:29], source="live")
+        self.assertEqual(
+            R.rules(c)[0]["forward"]["fading"], False
+        )  # 29 trades: not enough to say
+        B.import_backtest_trades(C.shared.REVIEWS_DIR, rows, source="live")
+        fwd = R.rules(c)[0]["forward"]
+        self.assertEqual((fwd["n"], fwd["fading"]), (30, True))
+        self.assertLess(fwd["avg_R"], 0)
+        st, _, body = self.req(
+            "POST", f"/api/v1/systems/{c['id']}/rules/sabcd1234/rework"
+        )
+        self.assertEqual((st, body["status"]), (200, "locked"))
+        d = R.rule_dir(c["id"], "sabcd1234")
+        self.assertFalse(os.path.exists(os.path.join(d, "live.js")))
+        self.assertTrue(
+            os.path.exists(os.path.join(d, "retired-v1.js")), "the old code is kept"
+        )
+        listed = json.load(
+            open(os.path.join(R.root(), c["id"], "setups.json"), encoding="utf-8")
+        )["setups"]
+        self.assertEqual(listed, [], "the reworked rule runs no more")
+        st, _, body = self.req("GET", f"/api/v1/systems/{c['id']}/rules")
+        self.assertEqual(
+            st, 404
+        )  # back in the Simulator: no system until it graduates again
+        st, _, body = self.req(
+            "POST", f"/api/v1/systems/{c['id']}/rules/sabcd1234/rework"
+        )
+        self.assertEqual(st, 404)
+
+
 class SystemBacktests(unittest.TestCase):
     """Each system's backtest trades are its own: an import replaces that system's untouched trades and no other's."""
 

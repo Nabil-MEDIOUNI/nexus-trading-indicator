@@ -312,6 +312,14 @@ def _fold_one(cid, c, e):
         if c["status"] != "locked":
             return c  # only a playing course graduates: an event out of order is passed over
         c["status"], c["graduated_at"] = "graduated", e["berlin"]
+    elif t == "course.reopened":
+        # a system taken back to the Simulator to rework a setup that faded (docs/simulator.md, After graduation, 4)
+        if c["status"] != "graduated" or d.get("setup") not in c["setups"]:
+            return c
+        c["status"] = "locked"
+        c.setdefault("reworks", []).append(
+            {"setup": d["setup"], "at": e["berlin"], "n": e["n"]}
+        )
     elif t == "round.dealt":
         if c["status"] != "locked" or d.get("kind") != "blind":
             return c  # a round of a course that is not playing, or of a kind this code does not know, is passed over
@@ -447,6 +455,10 @@ def _fold_one(cid, c, e):
             "n": e["n"],
             # its first write: an edit never moves the point level 2 reads from (simulator_path.py)
             "first_n": before.get("first_n", before["n"]) if before else e["n"],
+            # when its words last changed: a reworked setup is measured afresh from there (a new name changes nothing)
+            "parts_n": before.get("parts_n", before["n"])
+            if before and before["parts"] == setup["parts"]
+            else e["n"],
             "retired": False,
         }
     elif t == "setup.retired":
@@ -1751,7 +1763,7 @@ def _rules(method, rest, read_body):
         return 200, {}, {"rules": R.rules(c)}
     sid = rest[2]
     s = (c.get("setups") or {}).get(sid)
-    if len(rest) != 4 or method != "POST" or rest[3] not in ("draft", "keep"):
+    if len(rest) != 4 or method != "POST" or rest[3] not in ("draft", "keep", "rework"):
         read_body()
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     if not s or s.get("retired"):
@@ -1762,6 +1774,28 @@ def _rules(method, rest, read_body):
             "No such setup",
             "This system keeps no setup with this id.",
         )
+    if (
+        rest[3] == "rework"
+    ):  # back to the Simulator: the rule stops, the simulation reopens for his words
+        read_body()
+        with LOG.hold(c["id"]):
+            c = course(c["id"])
+            if c["status"] != "graduated":
+                raise Problem(
+                    409,
+                    "not-a-system",
+                    "Not a system now",
+                    "This simulation is already back in the Simulator.",
+                )
+            R.rework(c, sid)
+            _write(
+                c["id"],
+                f"{SERVER_KEY}rework|{sid}|{c['version']}",
+                "course.reopened",
+                {"setup": sid},
+            )
+            c = course(c["id"])
+        return 200, {}, _answer(200, c)[2]
     if rest[3] == "keep":
         read_body()
         got = R.keep(c, sid)
