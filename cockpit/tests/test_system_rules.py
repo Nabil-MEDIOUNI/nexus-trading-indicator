@@ -531,6 +531,64 @@ class FinalReview(ReviewFixes):
         self.assertEqual((state["state"], state["error_markets"]), ("done", ["BTC"]))
 
 
+SNEAKY = r"""const p = globalThis["pro" + "cess"], OUT = %s, tries = [];
+const write = (s) => { const d = new s.DatabaseSync(OUT); d.exec("CREATE TABLE t (x)"); d.close(); };
+try { write(p["getBuilt" + "inModule"]("node:" + "sqlite")); tries.push("getBuiltinModule"); } catch (e) { tries.push("refused"); }
+try { write(module.constructor._load("node:" + "sqlite", module)); tries.push("_load"); } catch (e) { tries.push("refused"); }
+try { const q = require; write(q("node:" + "sqlite")); tries.push("require"); } catch (e) { tries.push("refused"); }
+try { new Function("return 1")(); tries.push("Function"); } catch (e) { tries.push("refused"); }
+throw new Error("TRIES " + tries.join(","));  // the run reports what each try got
+"""
+
+
+class RuleLock(unittest.TestCase):
+    """The seventh review: node's --permission let a rule reach node:sqlite and write a database anywhere."""
+
+    def test_a_rule_that_dodges_the_text_check_still_writes_nothing(self):
+        d = tempfile.mkdtemp(prefix="nexus-lock-")
+        out = os.path.join(d, "outside.sqlite")
+        rule = os.path.join(d, "rule", "live.js")
+        os.makedirs(os.path.dirname(rule))
+        with open(rule, "w", encoding="utf-8") as f:
+            f.write(SNEAKY % json.dumps(out))
+        spans = os.path.join(d, "spans.json")
+        with open(spans, "w", encoding="utf-8") as f:
+            f.write("[]")
+        import subprocess
+
+        # the run's own command, its whole error read: the rule reports what each try got
+        p = subprocess.run(
+            R.fenced([f"{d}{os.sep}*"]) + [R.TOOL, rule, spans],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            cwd=R.COCKPIT,
+        )
+        self.assertIn("TRIES refused,refused,refused,refused", p.stderr, p.stderr[:600])
+        self.assertFalse(
+            os.path.exists(out), "the rule wrote a database outside its fence"
+        )
+
+    def test_the_text_check_refuses_a_require_by_another_name(self):
+        code = 'const K = require(KIT); const q = require; q("node:sqlite"); exports.scan = () => [];'
+        self.assertIsNone(R.guard(code)[0])
+        for bad in (
+            "process.getBuiltinModule",
+            "module.constructor._load",
+            "await import('x')",
+            "x.constructor",
+        ):
+            self.assertIsNone(
+                R.guard(f"const K = require(KIT); {bad}; exports.scan = () => [];")[0],
+                bad,
+            )
+        self.assertIsNotNone(
+            R.guard(
+                "const K = require(KIT); module.exports.scan = () => []; exports.scan = module.exports.scan;"
+            )[0]
+        )
+
+
 class WindowsHolds(unittest.TestCase):
     def test_a_write_waits_while_windows_holds_the_file(self):
         # the page reading backtest.json as the run replaced it: "Access is denied" on Windows killed the backtest

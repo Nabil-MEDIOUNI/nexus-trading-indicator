@@ -63,6 +63,8 @@ function run(modulePath, spans, daily, sample = 0) {
 
 if (require.main === module) {
   const [mod, file, ...flags] = process.argv.slice(2), at = flags.indexOf("--sample");
-  process.stdout.write(JSON.stringify(run(mod, JSON.parse(fs.readFileSync(file, "utf8")), flags.includes("--daily"), at >= 0 ? Number(flags[at + 1]) : 0)));
+  const spans = JSON.parse(fs.readFileSync(file, "utf8"));
+  require("./rule-lock.js").lock([path.dirname(path.resolve(mod))]); // from here the rule gets nothing of node's own
+  process.stdout.write(JSON.stringify(run(mod, spans, flags.includes("--daily"), at >= 0 ? Number(flags[at + 1]) : 0)));
 }
 module.exports = { run };

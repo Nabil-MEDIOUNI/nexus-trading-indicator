@@ -32,7 +32,8 @@ NEAR = (
 _LOCK = threading.Lock()
 # what a rule may not reach for: it reads the kit and the candles it is given, nothing else
 FORBIDDEN = re.compile(
-    r"child_process|\bfs\b|\bnet\b|\bhttp|process\.|\beval\b|\bFunction\s*\(|import\s*\(|__dirname|globalThis|\bfetch\b"
+    r"child_process|\bfs\b|\bnet\b|\bhttp|\bprocess\b|\beval\b|\bFunction\b|\bimport\b|__dirname|globalThis|\bfetch\b"
+    r"|sqlite|getBuiltinModule|\bconstructor\b|\bmodule\.(?!exports\b)"
 )
 
 
@@ -170,7 +171,9 @@ def guard(code):
     if "exports.scan" not in code:
         return None, "Claude's code is not complete."
     reqs = re.findall(r"require\s*\(([^)]*)\)", code)
-    if any(r.strip() != "KIT" for r in reqs):
+    if any(r.strip() != "KIT" for r in reqs) or len(
+        re.findall(r"\brequire\b", code)
+    ) != len(reqs):
         return None, "Claude's code reads something a rule may not read."
     if FORBIDDEN.search(code):
         return None, "The rule reaches for a file, a process or the network."
@@ -188,6 +191,7 @@ def fenced(reads=()):
         "node",
         "--no-warnings",
         "--permission",
+        "--disallow-code-generation-from-strings",  # no code built from strings: the lock cannot be talked around
         f"--allow-fs-read={os.path.join(COCKPIT, 'engine')}{os.sep}*",
         f"--allow-fs-read={os.path.join(COCKPIT, 'tools')}{os.sep}*",
         f"--allow-fs-read={hist}*",
@@ -618,7 +622,10 @@ def run_backtest(c):
                     raise RuntimeError(f"{name} ran longer than an hour on {coin}")
                 if got.get("errors"):
                     state["errors"] += got["errors"][:2]
-                    state.setdefault("error_markets", []).append(coin)
+                    if coin not in state.setdefault(
+                        "error_markets", []
+                    ):  # a market once, however many rules failed
+                        state["error_markets"].append(coin)
                 if got.get("differ"):
                     state["lookahead"] = True
                 for f in got.get("trades") or []:
