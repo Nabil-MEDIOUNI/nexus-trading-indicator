@@ -268,7 +268,8 @@ it. Say whether the trade follows the setup as he wrote it: the market around it
 the stop, the target, and when he passes. Judge only by his words and the candles up to the trade, never by how it ended.
 Answer in two lines:
 FOLLOWS: yes or no
-NOTE: one plain sentence naming the part that differs, or what matched. No dash and no semicolon."""
+NOTE: one plain sentence to him, saying "you" and "your setup", naming the part that differs, or what matched. No dash
+and no semicolon."""
 
 
 def check_prompt(c, r, pos, setup):
