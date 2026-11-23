@@ -57,7 +57,18 @@ def _write(path, data, text=False):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(data if text else json.dumps(data, indent=1))
-    os.replace(tmp, path)
+    # Windows refuses a replace while another reader holds the file (the page reading backtest.json as the run writes it:
+    # "Access is denied", the backtest died, 2026-11-23): tried again for up to two seconds
+    import time
+
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if i == 39:
+                raise
+            time.sleep(0.05)
 
 
 def rule_of(cid, sid):
@@ -170,13 +181,14 @@ def fenced(reads=()):
         "node",
         "--no-warnings",
         "--permission",
-        f"--allow-fs-read={COCKPIT}{os.sep}*",
+        f"--allow-fs-read={os.path.join(COCKPIT, 'engine')}{os.sep}*",
+        f"--allow-fs-read={os.path.join(COCKPIT, 'tools')}{os.sep}*",
         f"--allow-fs-read={hist}*",
         *[f"--allow-fs-read={r}" for r in reads],
     ]
 
 
-def run(module, spans, daily=True, timeout=600):
+def run(module, spans, daily=True, timeout=600, sample=0):
     """tools/rule-run.js on the spans, fenced: {trades, errors, differ}."""
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, "spans.json")
@@ -187,6 +199,7 @@ def run(module, spans, daily=True, timeout=600):
             fenced([f"{os.path.dirname(mod)}{os.sep}*", f"{d}{os.sep}*"])
             + [TOOL, mod, f]
             + (["--daily"] if daily else [])
+            + (["--sample", str(sample)] if sample else [])
         )
         p = subprocess.run(
             args, capture_output=True, text=True, timeout=timeout, cwd=COCKPIT
@@ -371,7 +384,11 @@ def keep(c, sid):
         r.pop("draft_hash", None)
         _write(os.path.join(d, "rule.json"), r)
         os.remove(os.path.join(d, "draft.js"))
-        setups_file(c)
+        import simulator_courses
+
+        setups_file(
+            simulator_courses.course(c["id"]) or c
+        )  # as it stands now: a rework in another tab is respected
     return {"kept": r["version"]}
 
 
@@ -415,7 +432,7 @@ def setups_file(c, running=None):
             continue
         out.append(
             {
-                "key": s["id"],
+                "key": f"{s['id']}v{rule_of(c['id'], s['id']).get('version') or 0}",
                 "name": s["name"],
                 "module": os.path.abspath(live),
                 "system": c["id"],
@@ -579,8 +596,12 @@ def run_backtest(c):
         for coin, dates in sorted(by_coin.items()):
             spans = [{"coin": coin, **sp} for sp in spans_of(dates)]
             if spans:
-                got = run(module, spans, daily=False, timeout=3600)
-                state["errors"] += (got.get("errors") or [])[:2]
+                got = run(module, spans, daily=False, timeout=3600, sample=50)
+                if got.get("errors"):
+                    state["errors"] += got["errors"][:2]
+                    state.setdefault("error_markets", []).append(coin)
+                if got.get("differ"):
+                    state["lookahead"] = True
                 for f in got.get("trades") or []:
                     # its own id: two rules or two systems firing at one close never share a row
                     f = dict(

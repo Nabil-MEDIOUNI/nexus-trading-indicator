@@ -22,7 +22,8 @@ async function trade(page, cid, rid, { reasons, setup }) {
   let r = (await api(page, "GET", base)).body;
   const c = (await api(page, "GET", `${base}/candles?tf=1m&from=${r.moment - 10 * M}&to=${r.moment}`)).body;
   const px = c.candles[c.candles.length - 1][4];
-  const p = await api(page, "POST", `${base}/positions`, { side: "long", stop: px * 0.995, target: px * 1.005, at: r.moment }, key("p"));
+  // from level 3 the setup is named with the trade, then Claude reads whether it follows
+  const p = await api(page, "POST", `${base}/positions`, { side: "long", stop: px * 0.995, target: px * 1.005, at: r.moment, ...(setup ? { setup } : {}) }, key("p"));
   expect(p.status, JSON.stringify(p.body)).toBe(201);
   const at = r.moment;
   if (setup) {
@@ -73,16 +74,18 @@ test("one simulation from its first trade through every level into its system", 
   p = await pathOf(page, cid);
   expect([p.level, p.done[1], p.loose]).toEqual([3, true, []]);
   const sid = p.setups[0].id;
-  // level 3: the first trade's setup named on the open trade, through the page
+  // level 3: a trade placed without its setup is refused, then placed with it, and Claude's check asked through the page
   const base = `/api/v1/courses/${cid}/rounds/${rid}`;
   let r = (await api(page, "GET", base)).body;
   const c = (await api(page, "GET", `${base}/candles?tf=1m&from=${r.moment - 10 * M}&to=${r.moment}`)).body;
   const px = c.candles[c.candles.length - 1][4];
-  expect((await api(page, "POST", `${base}/positions`, { side: "long", stop: px * 0.995, target: px * 1.005, at: r.moment }, key("p"))).status).toBe(201);
+  const unnamed = await api(page, "POST", `${base}/positions`, { side: "long", stop: px * 0.995, target: px * 1.005, at: r.moment }, key("p"));
+  expect([unnamed.status, unnamed.body.type.split("/").pop()]).toEqual([422, "setup-needed"]);
+  expect((await api(page, "POST", `${base}/positions`, { side: "long", stop: px * 0.995, target: px * 1.005, at: r.moment, setup: sid }, key("p"))).status).toBe(201);
   const at = r.moment;
   await page.goto(`/simulator/${cid}/days/${rid}?asof=${ASOF}`);
-  await expect(page.locator(".sd-chk select option")).toHaveText(["London sweep", "None of them"]);
-  await page.locator(".sd-chk button[type='submit']").click();
+  await expect(page.locator(".sd-pos.is-open .sd-why .sd-line")).toHaveText("London sweep, not checked yet.");
+  await page.locator("[data-chk-run]").click();
   await expect(page.locator(".sd-pos.is-open .sd-why .sd-line")).toHaveText("Follows London sweep.");
   r = (await api(page, "POST", `${base}/moves`, { to: at + 8 * M }, key("m"))).body;
   expect((await api(page, "POST", `${base}/reasons`, { at, reasons: [{ words: "Reason 0" }] }, key("w"))).status).toBe(201);

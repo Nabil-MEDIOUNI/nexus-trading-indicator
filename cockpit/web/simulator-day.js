@@ -74,7 +74,7 @@
     });
   }
   async function forward(to) {
-    if (!round || over()) return null;
+    if (!round || over() || on.readOnly) return null;
     const my = token, r = await API().move(course.id, round.id, Math.min(to, round.end), API().newKey());
     if (my !== token) return null;
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return null; }
@@ -83,7 +83,7 @@
     return round.moment;
   }
   function saveDrawings(list) {
-    if (!round) return; // a day still loading: the chart's drawings are the last day's
+    if (!round || on.readOnly) return; // a day still loading, or read only: nothing is saved
     // a new drawing keeps the timeframe it was drawn on and the day's moment then: what the system reads it against
     const tf = ChartView.view && ChartView.view.tf;
     list = list.map((d) => (Number.isFinite(d.at) ? d : { ...d, at: round.moment, ...(tf ? { tf } : {}) }));
@@ -128,7 +128,7 @@
       const k = d.tool === "long" ? 1 : -1, st = d.points[1].p, tg = d.points[2].p, ok = price != null && k * (price - st) > 0 && k * (tg - price) > 0;
       list.push(`<div class="sd-pos is-draft"><p class="sd-line"><b>${d.tool === "long" ? "Long" : "Short"}</b>, stop ${fmt(st)}, target ${fmt(tg)}</p>`
         + (!replay.atEnd ? `<p class="k">${esc(T.back(clock(replay.moment)))}</p><div class="review-btns"><button type="button" class="btn" id="sdNow">Back to now</button></div>`
-          : ok ? `<p class="k">It enters at ${fmt(price)}, the price now: ${fmtR(Math.abs(tg - price) / Math.abs(price - st)).replace("+", "")} to the target.</p><div class="review-btns"><button type="button" class="btn primary" id="sdPlace">Place it</button></div>`
+          : ok ? `<p class="k">It enters at ${fmt(price)}, the price now: ${fmtR(Math.abs(tg - price) / Math.abs(price - st)).replace("+", "")} to the target.</p>${namePick()}<div class="review-btns"><button type="button" class="btn primary" id="sdPlace">Place it</button></div>`
           : `<p class="k">${d.tool === "long" ? "A long's stop goes under the price now, its target above." : "A short's stop goes above the price now, its target under."} Drag them on the chart, then place it.</p>`)
         + `<p class="sim-err" id="sdPlaceErr" role="alert"></p></div>`);
     }
@@ -137,7 +137,7 @@
     for (const p of done.slice().reverse()) {
       const x = p.result, words = x.exit === "target" ? `target, ${fmtR(x.R)}` : x.exit === "stop" ? `stop, ${fmtR(x.R)}` : x.exit === "no trade" ? "no trade: the price was already past the stop or the target" : "still open after the weeks played";
       const open = p.result.exit !== "no trade" && !(p.reasons || []).length; // a trade still to explain stays open
-      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}${reasonsHtml(p)}${checkHtml(p)}</details>`);
+      list.push(`<details class="sd-pos"${open ? " open" : ""}><summary><b>${p.side === "long" ? "Long" : "Short"}</b> at ${esc(clock(p.at))}: ${esc(words)}</summary>${on.readOnly ? "" : `${talkHtml(String(p.at), p.lesson, "Tell Claude why you took it.")}${reasonsHtml(p)}${checkHtml(p)}`}</details>`);
     }
     const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
     const openNow = [...box.querySelectorAll("details[open] summary")].map((s) => s.textContent);
@@ -176,6 +176,13 @@
     return `<div class="sd-why">${said ? `<p class="k">Keep the reasons you gave, so the system learns them.</p><div class="review-btns"><button type="button" class="btn primary" data-why-read="${key}">List my reasons with Claude</button><button type="button" class="btn ghost" data-why-write="${key}">Write them myself</button></div>` : `<p class="k">Tell Claude why you took it. Your reasons are kept from your own words.</p>`}<p class="sim-err" role="alert">${esc(notes[`why${key}`] || "")}</p></div>`;
   }
   // from level 3: which of his setups the trade is, and whether it follows it
+  // from level 3 the setup is named with the trade, before it is placed: never after any result can be seen
+  function namePick() {
+    const path = on.path && on.path();
+    if (!path || !path.done[1]) return "";
+    const keep = path.setups.filter((s) => !s.retired), pick = picks.draft != null ? picks.draft : keep.length ? keep[0].id : "";
+    return `<label class="sd-sub" for="sdName">Which setup is it?</label><select id="sdName" data-pick="draft">${keep.map((s) => `<option value="${esc(s.id)}"${s.id === pick ? " selected" : ""}>${esc(s.name)}</option>`).join("")}<option value=""${pick === "" ? " selected" : ""}>None of them</option></select>`;
+  }
   // from level 3: which of his setups the trade is, named while it is open (never after its result, so a loser is
   // never left out of the measure), and whether it follows it, which he may change later
   const picks = {}; // a trade's moment -> the setup picked in its menu, kept through every repaint
@@ -185,11 +192,12 @@
     const keep = path.setups.filter((s) => !s.retired), find = (id) => path.setups.find((s) => s.id === id), name = (id) => (find(id) || {}).name || "a setup";
     if (busyKey.get(key) === "check") return `<div class="sd-why"><div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">Checking it against your setup.</div></div></div>`;
     const c = p.check, err = `<p class="sim-err" role="alert">${esc(notes[`chk${key}`] || "")}</p>`;
+    if (c && c.setup && c.follows == null) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(name(c.setup))}, not checked yet.</p><div class="review-btns"><button type="button" class="btn" data-chk-run="${key}">Check it</button></div>${err}</div>`;
     if (c && !(why[`chk${key}`] && !p.result)) {
       const line = !c.setup ? "None of your setups." : c.follows ? `Follows ${name(c.setup)}.` : `Does not follow ${name(c.setup)}.`;
       const kept = c.setup && !(find(c.setup) || {}).retired;
       return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="sd-line">${esc(line)}</p>${c.note && c.setup ? `<p class="k">${esc(c.note)}</p>` : ""}`
-        + `<div class="review-btns">${kept ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "Mark as not following" : "Mark as following"}</button>` : ""}${p.result ? "" : `<button type="button" class="btn ghost sm" data-chk-again="${key}">Change the setup</button>`}</div>${err}</div>`;
+        + `<div class="review-btns">${kept ? `<button type="button" class="btn ghost sm" data-chk-flip="${key}">${c.follows ? "Mark as not following" : "Mark as following"}</button>` : ""}</div>${err}</div>`;
     }
     if (p.result) return `<div class="sd-why"><p class="sd-sub">Its setup</p><p class="k">No setup was named before its result, so it stays out of the measure.</p></div>`;
     if (!keep.length) return "";
@@ -248,7 +256,8 @@
   async function place() {
     const d = drawn(); if (!d || !replay.atEnd) return;
     if (ChartView.chart) ChartView.chart.replay.pause();
-    const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment }, API().newKey());
+    const naming = !!document.getElementById("sdName"), named = naming ? (document.getElementById("sdName").value || null) : undefined;
+    const my = token, r = await API().position(course.id, round.id, { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment, ...(naming ? { setup: named } : {}) }, API().newKey());
     if (my !== token) return;
     if (!r.ok) {
       const e = $("sdPlaceErr"), moved = API().kind(r.problem) === "moment-moved";
@@ -293,8 +302,8 @@
   function watchPending() {
     clearTimeout(pendingTimer);
     const keys = pendingKeys();
-    for (const k of keys) late.add(k);
-    if (!keys.length) { late.clear(); return; }
+    late.clear(); for (const k of keys) late.add(k);
+    if (!keys.length) return;
     const my = token;
     pendingTimer = setTimeout(async () => {
       if (my !== token || !round) return;
@@ -326,7 +335,7 @@
     if (t.dataset.whyDel) { const [k, i] = t.dataset.whyDel.split(":"); whyInputs(k); why[k].splice(Number(i), 1); if (!why[k].length) why[k].push({ id: null, words: "", was: "" }); paintPos(); return; }
     if (t.dataset.whyCancel) { delete why[t.dataset.whyCancel]; paintPos(); return; }
     if (t.dataset.chkFlip) { const p = (round.positions || []).find((x) => String(x.at) === t.dataset.chkFlip); return checkIt(t.dataset.chkFlip, p.check.setup, !p.check.follows); }
-    if (t.dataset.chkAgain) { why[`chk${t.dataset.chkAgain}`] = true; paintPos(); return; }
+    if (t.dataset.chkRun) { const p = (round.positions || []).find((x) => String(x.at) === t.dataset.chkRun); return checkIt(t.dataset.chkRun, p.check.setup); }
     if (t.id === "sdNext" && on.next) return on.next();
     if (t.id === "sdNow") return ChartView.dayGo(round.moment);
     if (t.dataset.tool) { ChartView.tools.select(t.dataset.tool); if (root.toast) toast(`Click on the chart where you enter: the ${t.dataset.tool} is drawn there.`); return; }

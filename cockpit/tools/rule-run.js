@@ -34,7 +34,7 @@ function rowsOf(mod, setup, coin, c, from, to) {
   return (mod.scan({ coin, candles: K.handle(c), now: to, since: from, setup }) || []).filter((f) => f && f.key != null && f.orderAt > from && f.orderAt <= to);
 }
 
-function run(modulePath, spans, daily) {
+function run(modulePath, spans, daily, sample = 0) {
   const mod = require(path.resolve(modulePath)), setup = { key: "rule", name: "rule" };
   if (typeof mod.scan !== "function") return { trades: [], errors: ["the module has no scan function"], differ: [] };
   const db = new DatabaseSync(T.HISTORY, { readOnly: true }), trades = [], errors = [], differ = [];
@@ -43,11 +43,12 @@ function run(modulePath, spans, daily) {
       try {
         const whole = rowsOf(mod, setup, coin, candlesFor(db, coin, from, to), from, to);
         trades.push(...whole.map((f) => ({ coin, ...f })));
-        if (!daily) continue;
+        if (!daily && !sample) continue;
         // the cut at each trade: the history ended at the trade's own moment must give the same trade. A rule that read
         // anything after its moment loses it (a cut at each midnight only saw a peek just before midnight)
         const same = (f, g) => g.key === f.key && g.side === f.side && g.orderAt === f.orderAt && g.entry === f.entry && g.stop === f.stop && g.target === f.target;
-        for (const f of whole.slice(0, 60)) {
+        // the check: every trade on his days (60 at most a span), or one in `sample` of a backtest's trades
+        for (const f of daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0)) {
           // a fresh copy of the module for each cut: what it kept in memory from the whole run never reaches the cut
           delete require.cache[require.resolve(path.resolve(modulePath))];
           const fresh = require(path.resolve(modulePath));
@@ -61,7 +62,7 @@ function run(modulePath, spans, daily) {
 }
 
 if (require.main === module) {
-  const [mod, file, flag] = process.argv.slice(2);
-  process.stdout.write(JSON.stringify(run(mod, JSON.parse(fs.readFileSync(file, "utf8")), flag === "--daily")));
+  const [mod, file, ...flags] = process.argv.slice(2), at = flags.indexOf("--sample");
+  process.stdout.write(JSON.stringify(run(mod, JSON.parse(fs.readFileSync(file, "utf8")), flags.includes("--daily"), at >= 0 ? Number(flags[at + 1]) : 0)));
 }
 module.exports = { run };

@@ -221,6 +221,21 @@ class Gates(unittest.TestCase):
         )  # a new name alone keeps parts_n where it was: here the first write
         self.assertEqual(self.path(c)["setups"][0]["measure"]["trades"], 30)
 
+    def test_a_check_not_read_yet_never_counts_and_a_rework_waits_for_new_words(self):
+        pending = {"setup": "sa", "follows": None}
+        yes = {"setup": "sa", "follows": True}
+        p = self.path(self.with_setup(20, [pending] * 2 + [yes] * 18))
+        self.assertEqual(
+            (p["checks"]["last"], p["done"][2]), (18, False), "two checks still to read"
+        )
+        n = 20 + 30
+        c = self.with_setup(n, [yes] * n, R=[None] * 35 + [1.0] * 30)
+        self.assertTrue(self.path(c)["can_graduate"])
+        c["reworks"] = [
+            {"setup": "sa", "n": 10**6}
+        ]  # reworked after every write of its words
+        self.assertFalse(self.path(c)["can_graduate"], "it waits for its new words")
+
     def test_the_same_words_are_the_same_reason(self):
         self.assertEqual(
             P.reason_id("The London low swept"),
@@ -561,6 +576,82 @@ class Setups(PathBase):
         st, _, body = self.req("POST", f"/api/v1/courses/{c['id']}/graduate", key="g1")
         self.assertEqual((st, body["type"].rsplit("/", 1)[-1]), (409, "not-ready"))
         self.assertEqual(C.course(c["id"])["status"], "locked")
+
+
+class PlacedWithItsSetup(PathBase):
+    """From level 3 on a trade is placed with its setup named: never named after a result can be seen."""
+
+    def test_from_level_3_a_trade_is_placed_with_its_setup_and_it_never_changes(self):
+        c, r, start = self.placed()  # the first trade, before level 3
+        self.to(c, r, start + 4 * H, "m1")
+        st, _, sp = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/setups",
+            {"name": "Sweep", "parts": {"entry": "e"}, "trades": []},
+            key="s1",
+        )
+        sid = sp["setups"][0]["id"]
+        saved = P.path
+        P.path = lambda c, account=None: {
+            **saved(c, account),
+            "done": [True, True, False, False],
+        }  # level 3
+        try:
+            body = {
+                "side": "long",
+                "stop": 100.0,
+                "target": 110.0,
+                "at": start + 4 * H,
+            }  # the price near 104 by then
+            st, _, got = self.req(
+                "POST", self.base(c, r) + "/positions", body, key="p2"
+            )
+            self.assertEqual(
+                (st, got["type"].rsplit("/", 1)[-1]), (422, "setup-needed")
+            )
+            st, _, got = self.req(
+                "POST",
+                self.base(c, r) + "/positions",
+                {**body, "setup": "snothing99"},
+                key="p3",
+            )
+            self.assertEqual(st, 422)
+            st, _, got = self.req(
+                "POST", self.base(c, r) + "/positions", {**body, "setup": sid}, key="p4"
+            )
+            self.assertEqual(st, 201, got)
+            check = got["positions"][-1]["check"]
+            self.assertEqual(
+                (check["setup"], check["follows"], check["by"]), (sid, None, "him")
+            )
+            st, _, got = self.req(
+                "POST",
+                self.base(c, r) + "/checks",
+                {"at": start + 4 * H, "setup": None},
+                key="k1",
+            )
+            self.assertEqual(
+                (st, got["type"].rsplit("/", 1)[-1]), (409, "setup-locked")
+            )
+            st, _, got = self.req(
+                "POST",
+                self.base(c, r) + "/checks",
+                {"at": start + 4 * H, "setup": sid, "follows": True},
+                key="k2",
+            )
+            self.assertEqual(
+                (st, got["positions"][-1]["check"]["follows"]), (201, True)
+            )
+            st, _, got = self.req(
+                "POST", f"/api/v1/courses/{c['id']}/graduate", key="g1"
+            )
+            self.assertEqual(
+                (st, got["type"].rsplit("/", 1)[-1]),
+                (409, "trade-open"),
+                "never with a trade still open",
+            )
+        finally:
+            P.path = saved
 
 
 if __name__ == "__main__":
