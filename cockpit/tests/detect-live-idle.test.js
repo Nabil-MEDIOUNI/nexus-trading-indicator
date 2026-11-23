@@ -68,7 +68,9 @@ test("a graduated system's own setups file runs beside setups.json, and its trad
   fs.writeFileSync(main, JSON.stringify({ setups: [] }));
   fs.mkdirSync(sys, { recursive: true });
   const mod = path.join(sys, "rule.js");
-  fs.writeFileSync(mod, "exports.scan = () => [{ key: '1', side: 1, orderAt: 5, entry: 10, stop: 9, target: 12, live: { state: 'active', since: 5 } }];");
+  // an hour before the run's moment: a row outside the time the detector asked about is dropped by the rule's host
+  const at = Date.UTC(2026, 10, 10) - 3600000;
+  fs.writeFileSync(mod, `exports.scan = () => [{ key: '1', side: 1, orderAt: ${at}, entry: 10, stop: 9, target: 12, live: { state: 'active', since: ${at} } }];`);
   fs.writeFileSync(path.join(sys, "setups.json"), JSON.stringify({ setups: [{ key: "sabcd1234", name: "Up breaks", module: mod, system: "c_abcdef1234" }] }));
   const probe = `const D = require(${JSON.stringify(path.join(__dirname, "..", "tools", "detect-live.js"))}); const s = D.setupsOf(); process.stdout.write(JSON.stringify({ idle: D.idle(s), rows: D.scan("BTC", {}, Date.UTC(2026, 10, 10), undefined, s) }));`;
   const r = spawnSync(process.execPath, ["--no-warnings", "-e", probe], { env: { ...process.env, NEXUS_SETUPS_FILE: main, NEXUS_SYSTEMS_DIR: path.join(dir, "systems") }, encoding: "utf8" });

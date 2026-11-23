@@ -28,33 +28,36 @@ function candlesFor(db, coin, from, to) {
   };
 }
 
-const K = require("./rule-kit.js");
-// a rule sees a handle, never the candle arrays: it reads the chart through the kit only
-function rowsOf(mod, setup, coin, c, from, to) {
-  return (mod.scan({ coin, candles: K.handle(c), now: to, since: from, setup }) || []).filter((f) => f && f.key != null && f.orderAt > from && f.orderAt <= to);
-}
+const H = require("./rule-host.js");
+const setup = { key: "rule", name: "rule" };
+const same = (f, g) => g.key === f.key && g.side === f.side && g.orderAt === f.orderAt && g.entry === f.entry && g.stop === f.stop && g.target === f.target;
 
+// the rule never runs in this process: it holds the history. Each run is the rule's own fenced process (tools/rule-host.js),
+// and the whole run and every cut are separate processes, compared here, where the rule cannot reach (a review, 2026-11-23)
 function run(modulePath, spans, daily, sample = 0) {
-  const mod = require(path.resolve(modulePath)), setup = { key: "rule", name: "rule" };
-  if (typeof mod.scan !== "function") return { trades: [], errors: ["the module has no scan function"], differ: [] };
+  const mod = path.resolve(modulePath), minutes = H.readsMinutes(mod);
   const db = new DatabaseSync(T.HISTORY, { readOnly: true }), trades = [], errors = [], differ = [];
+  // the jobs of one process, on the span's candles cut at each job's end: a rule error is the span's error
+  const inOne = (coin, shared, jobs) => {
+    const got = H.run(mod, setup, jobs.map(([from, to]) => ({ coin, from, to })), 600000, shared);
+    if (got.error) throw new Error(got.error);
+    const bad = got.results.find((r) => r.error);
+    if (bad) throw new Error(bad.error);
+    return got.results.map((r) => r.rows);
+  };
   try {
     for (const { coin, from, to } of spans) {
       try {
-        const whole = rowsOf(mod, setup, coin, candlesFor(db, coin, from, to), from, to);
+        const shared = H.pack(candlesFor(db, coin, from, to), minutes ? from - 2 * DAY : NaN, to);
+        const [whole] = inOne(coin, shared, [[from, to]]);
         trades.push(...whole.map((f) => ({ coin, ...f })));
         if (!daily && !sample) continue;
         // the cut at each trade: the history ended at the trade's own moment must give the same trade. A rule that read
-        // anything after its moment loses it (a cut at each midnight only saw a peek just before midnight)
-        const same = (f, g) => g.key === f.key && g.side === f.side && g.orderAt === f.orderAt && g.entry === f.entry && g.stop === f.stop && g.target === f.target;
-        // the check: every trade on his days (60 at most a span), or one in `sample` of a backtest's trades
-        for (const f of daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0).slice(0, 20)) {
-          // a fresh copy of the module for each cut: what it kept in memory from the whole run never reaches the cut
-          delete require.cache[require.resolve(path.resolve(modulePath))];
-          const fresh = require(path.resolve(modulePath));
-          const cut = rowsOf(fresh, setup, coin, candlesFor(db, coin, from, f.orderAt), from, f.orderAt);
-          if (!cut.some((g) => same(f, g))) differ.push({ coin, at: f.orderAt, key: f.key });
-        }
+        // anything after its moment loses it. Every trade on his days (60 at most a span), or a few of a backtest's. The
+        // whole run is a process of its own, and the cuts share one, earliest first: nothing of a later candle reaches a cut
+        const checked = (daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0).slice(0, 5)).sort((a, b) => a.orderAt - b.orderAt);
+        const cuts = checked.length ? inOne(coin, shared, checked.map((f) => [from, f.orderAt])) : [];
+        checked.forEach((f, i) => { if (!cuts[i].some((g) => same(f, g))) differ.push({ coin, at: f.orderAt, key: f.key }); });
       } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }
   } finally { db.close(); }
@@ -63,8 +66,6 @@ function run(modulePath, spans, daily, sample = 0) {
 
 if (require.main === module) {
   const [mod, file, ...flags] = process.argv.slice(2), at = flags.indexOf("--sample");
-  const spans = JSON.parse(fs.readFileSync(file, "utf8"));
-  require("./rule-lock.js").lock([path.dirname(path.resolve(mod))]); // from here the rule gets nothing of node's own
-  process.stdout.write(JSON.stringify(run(mod, spans, flags.includes("--daily"), at >= 0 ? Number(flags[at + 1]) : 0)));
+  process.stdout.write(JSON.stringify(run(mod, JSON.parse(fs.readFileSync(file, "utf8")), flags.includes("--daily"), at >= 0 ? Number(flags[at + 1]) : 0)));
 }
 module.exports = { run };

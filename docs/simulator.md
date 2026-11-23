@@ -74,10 +74,15 @@ never saw, forward test, then go live, never change a rule after looking at its 
    never in git. A rule holds a handle, never the candles, so it reads the chart only through the kit, and the kit's
    minutes never reach past the close it asked about. Every trade the check finds is found again with the history cut at
    its own moment, or the rule is never kept. A rule that stops with an error is never kept either.
-   **Safety:** a rule is code Claude wrote, so it runs only in its own process under node's permission model
-   (`system_rules.fenced`): it may read the Cockpit's code, the history and its own folder, and never write a file, start
-   a process or a worker, or load an addon. This node cannot fence the network: a rule could still send what it reads.
-   The detector runs the systems' rules in a fenced run of their own, so setups.json never waits on them.
+   **Safety:** a rule is code Claude wrote, so it never runs beside anything it could change. The detector and the
+   backtest read the history and start each rule in a process of its own (`tools/rule-host.js`, `tools/rule-child.js`)
+   that gets its candles as plain data and nothing else: no database, no other rule, no other system. That process runs
+   under node's permission model (it reads the engine, the tools and its own folder only, and never writes a file or
+   starts a process), with node's built in objects frozen, no code built from strings, a small environment with no keys,
+   no fetch, and a lock that refuses every module of node's own (`tools/rule-lock.js`: node's permission model does not
+   cover `node:sqlite`). What it prints is only its own trades: the host keeps the well formed rows inside the time it
+   asked about, and the lookahead check compares the whole run with each cut, every one its own process, outside the
+   rule. Three reviews of 2026-11-23 broke the earlier fences, each probe is now a test (`test_system_rules.RuleLock`).
 2. **The Backtest.** The module runs on every readable day of every market, detached, one market at a time, and its
    trades go to the Backtest page tagged with the system's id. Two bars as written above: all readable years, and the
    last 5 years alone. The sealed year is read once, at the end. Each trade is played to its end with the forward test's

@@ -533,38 +533,35 @@ class FinalReview(ReviewFixes):
 
 SNEAKY = r"""const p = globalThis["pro" + "cess"], OUT = %s, tries = [];
 const write = (s) => { const d = new s.DatabaseSync(OUT); d.exec("CREATE TABLE t (x)"); d.close(); };
-try { write(p["getBuilt" + "inModule"]("node:" + "sqlite")); tries.push("getBuiltinModule"); } catch (e) { tries.push("refused"); }
-try { write(module.constructor._load("node:" + "sqlite", module)); tries.push("_load"); } catch (e) { tries.push("refused"); }
-try { const q = require; write(q("node:" + "sqlite")); tries.push("require"); } catch (e) { tries.push("refused"); }
-try { new Function("return 1")(); tries.push("Function"); } catch (e) { tries.push("refused"); }
-throw new Error("TRIES " + tries.join(","));  // the run reports what each try got
+const t = (f) => { try { tries.push(f() ? "GOT" : "refused"); } catch (e) { tries.push("refused"); } };
+t(() => { write(p["getBuilt" + "inModule"]("node:" + "sqlite")); return 1; });
+t(() => { write(module.constructor._load("node:" + "sqlite", module)); return 1; });
+t(() => { const q = require; write(q("node:" + "sqlite")); return 1; });
+t(() => new Function("return 1")());
+// the lock's hooks undone (the eighth review): they are pinned, and the lock keeps its own copies
+t(() => { const M = module.constructor; M.isBuiltin = () => false; M._resolveFilename = (r) => r; write(require("node:" + "sqlite")); return 1; });
+// a database handle somewhere in what is loaded: none, the rule's process holds no history
+t(() => Object.values(require.cache).some((m) => m && m.exports && Object.values(m.exports).some((v) => v && typeof v.prepare === "function")));
+// Array changed for everyone (it hid the lookahead check, and changed another system's trades): frozen
+t(() => { Array.prototype.some = () => true; return [].some(() => false); });
+throw new Error("TRIES " + tries.join(","));
 """
 
 
-class RuleLock(unittest.TestCase):
-    """The seventh review: node's --permission let a rule reach node:sqlite and write a database anywhere."""
+class RuleLock(Rules):
+    """The seventh and eighth reviews: a rule reached node:sqlite, the open history and the shared built ins."""
 
-    def test_a_rule_that_dodges_the_text_check_still_writes_nothing(self):
+    def test_a_rule_that_dodges_the_text_check_still_reaches_nothing(self):
         d = tempfile.mkdtemp(prefix="nexus-lock-")
         out = os.path.join(d, "outside.sqlite")
         rule = os.path.join(d, "rule", "live.js")
         os.makedirs(os.path.dirname(rule))
         with open(rule, "w", encoding="utf-8") as f:
             f.write(SNEAKY % json.dumps(out))
-        spans = os.path.join(d, "spans.json")
-        with open(spans, "w", encoding="utf-8") as f:
-            f.write("[]")
-        import subprocess
-
-        # the run's own command, its whole error read: the rule reports what each try got
-        p = subprocess.run(
-            R.fenced([f"{d}{os.sep}*"]) + [R.TOOL, rule, spans],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            cwd=R.COCKPIT,
+        got = R.run(rule, [{"coin": "BTC", "from": self.frm, "to": self.frm + DAY}])
+        self.assertIn(
+            "TRIES " + ",".join(["refused"] * 7), " ".join(got["errors"]), got
         )
-        self.assertIn("TRIES refused,refused,refused,refused", p.stderr, p.stderr[:600])
         self.assertFalse(
             os.path.exists(out), "the rule wrote a database outside its fence"
         )
