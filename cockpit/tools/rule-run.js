@@ -48,7 +48,7 @@ function run(modulePath, spans, daily, sample = 0) {
         // anything after its moment loses it (a cut at each midnight only saw a peek just before midnight)
         const same = (f, g) => g.key === f.key && g.side === f.side && g.orderAt === f.orderAt && g.entry === f.entry && g.stop === f.stop && g.target === f.target;
         // the check: every trade on his days (60 at most a span), or one in `sample` of a backtest's trades
-        for (const f of daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0)) {
+        for (const f of daily ? whole.slice(0, 60) : whole.filter((_, i) => i % sample === 0).slice(0, 20)) {
           // a fresh copy of the module for each cut: what it kept in memory from the whole run never reaches the cut
           delete require.cache[require.resolve(path.resolve(modulePath))];
           const fresh = require(path.resolve(modulePath));

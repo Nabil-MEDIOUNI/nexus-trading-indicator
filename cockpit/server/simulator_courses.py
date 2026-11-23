@@ -1293,10 +1293,8 @@ def _position(c, rid, headers, read_body):
         r = _day_open(c, rid, at)
         # from level 3 on the setup is named with the trade, before any result can be seen: a loser can never be left
         # out by naming it later (the final review, 2026-11-23)
-        if P.path(c, account=False)["done"][1]:
-            kept = {
-                k for k, s in (c.get("setups") or {}).items() if not s.get("retired")
-            }
+        kept = {k for k, s in (c.get("setups") or {}).items() if not s.get("retired")}
+        if kept and P.path(c, account=False)["done"][0]:
             if not named or (setup_id is not None and setup_id not in kept):
                 raise Problem(
                     422,
@@ -1621,8 +1619,9 @@ def _checked(c, rid, headers, read_body):
                 "Pick one of the setups you keep, or none of them.",
                 [{"pointer": "/setup", "detail": "one of the setups you keep"}],
             )
+        moved = c["rounds"][rid]["moment"] > pos["at"]
         if (pos.get("check") and pos["check"]["setup"] != sid) or (
-            pos.get("closed") and not pos.get("check")
+            (pos.get("closed") or moved) and not pos.get("check")
         ):
             raise Problem(
                 409,
@@ -1763,6 +1762,11 @@ def _graduate(cid, headers, read_body):
         if same is False:
             raise _key_reused()
         if same:
+            import system_rules
+
+            system_rules.setups_file(
+                c
+            )  # a retry still lists the rules a crash left out
             return 200, {"Idempotent-Replayed": "true"}, _answer(200, c)[2]
         c = _settle_ended(cid)
         if S.open_position(c):

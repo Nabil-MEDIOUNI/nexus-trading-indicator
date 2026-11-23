@@ -669,5 +669,48 @@ class PlacedWithItsSetup(PathBase):
             P.path = saved
 
 
+class NamedFromLevel1(PathBase):
+    """The sixth review: a new setup written at level 3 opens level 2 again, and no trade slips through unnamed then."""
+
+    def test_with_level_2_open_again_a_trade_still_needs_its_name_and_none_comes_later(
+        self,
+    ):
+        c, r, start = self.placed()  # a trade before any setup: placed without a name
+        st, _, sp = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/setups",
+            {"name": "Sweep", "parts": {"entry": "e"}, "trades": []},
+            key="s1",
+        )
+        self.assertEqual(st, 201, sp)
+        self.to(c, r, start + 4 * H, "m1")
+        st, _, got = self.req(
+            "POST",
+            self.base(c, r) + "/checks",
+            {"at": start, "setup": sp["setups"][0]["id"]},
+            key="k0",
+        )
+        self.assertEqual(
+            (st, got["type"].rsplit("/", 1)[-1]),
+            (409, "setup-locked"),
+            "never named after the day moved on",
+        )
+        saved = P.path
+        P.path = lambda c, account=None: {
+            **saved(c, account),
+            "done": [True, False, False, False],
+        }  # level 2 open again
+        try:
+            body = {"side": "long", "stop": 100.0, "target": 110.0, "at": start + 4 * H}
+            st, _, got = self.req(
+                "POST", self.base(c, r) + "/positions", body, key="p2"
+            )
+            self.assertEqual(
+                (st, got["type"].rsplit("/", 1)[-1]), (422, "setup-needed")
+            )
+        finally:
+            P.path = saved
+
+
 if __name__ == "__main__":
     unittest.main()
