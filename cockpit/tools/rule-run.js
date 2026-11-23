@@ -4,9 +4,9 @@
 //
 //   node cockpit/tools/rule-run.js <module> <spans.json> [--daily]
 //     spans.json   [{ coin, from, to }]: true times in ms, each span scanned from `from` to `to`
-//     --daily      also scan each span day by day and say where the two runs differ: a rule that reads a candle after the
-//                  moment it decides at finds other trades when it sees less (the lookahead check)
-//   prints { trades: [{ coin, ...row }], errors: [], differ: [{ coin, day, whole, daily }] }
+//     --daily      the lookahead check: each trade found (60 at most a span) is found again with the history cut at its own
+//                  moment, or it is said in differ (a rule that read a candle after its moment loses it)
+//   prints { trades: [{ coin, ...row }], errors: [], differ: [{ coin, at, key }] }
 // The history is opened read only (NEXUS_KRAKEN_DB in a test).
 "use strict";
 const fs = require("fs");
@@ -28,8 +28,10 @@ function candlesFor(db, coin, from, to) {
   };
 }
 
+const K = require("./rule-kit.js");
+// a rule sees a handle, never the candle arrays: it reads the chart through the kit only
 function rowsOf(mod, setup, coin, c, from, to) {
-  return (mod.scan({ coin, candles: c, now: to, since: from, setup }) || []).filter((f) => f && f.key != null && f.orderAt > from && f.orderAt <= to);
+  return (mod.scan({ coin, candles: K.handle(c), now: to, since: from, setup }) || []).filter((f) => f && f.key != null && f.orderAt > from && f.orderAt <= to);
 }
 
 function run(modulePath, spans, daily) {
@@ -42,12 +44,15 @@ function run(modulePath, spans, daily) {
         const whole = rowsOf(mod, setup, coin, candlesFor(db, coin, from, to), from, to);
         trades.push(...whole.map((f) => ({ coin, ...f })));
         if (!daily) continue;
-        for (let a = from; a < to; a += DAY) {
-          const z = Math.min(to, a + DAY);
-          const day = rowsOf(mod, setup, coin, candlesFor(db, coin, a, z), a, z);
-          const w = whole.filter((f) => f.orderAt > a && f.orderAt <= z);
-          const key = (l) => JSON.stringify(l.map((f) => [f.key, f.side, f.orderAt, f.entry, f.stop, f.target]));
-          if (key(w) !== key(day)) differ.push({ coin, day: a, whole: w.length, daily: day.length });
+        // the cut at each trade: the history ended at the trade's own moment must give the same trade. A rule that read
+        // anything after its moment loses it (a cut at each midnight only saw a peek just before midnight)
+        const same = (f, g) => g.key === f.key && g.side === f.side && g.orderAt === f.orderAt && g.entry === f.entry && g.stop === f.stop && g.target === f.target;
+        for (const f of whole.slice(0, 60)) {
+          // a fresh copy of the module for each cut: what it kept in memory from the whole run never reaches the cut
+          delete require.cache[require.resolve(path.resolve(modulePath))];
+          const fresh = require(path.resolve(modulePath));
+          const cut = rowsOf(fresh, setup, coin, candlesFor(db, coin, from, f.orderAt), from, f.orderAt);
+          if (!cut.some((g) => same(f, g))) differ.push({ coin, at: f.orderAt, key: f.key });
         }
       } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }

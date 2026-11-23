@@ -92,27 +92,63 @@ class Detector(threading.Thread):
         self._halt.set()
 
     def _node(self, since=None):
-        args = ["node", "--no-warnings", self.script]
-        if since:
-            args += ["--since", str(int(since))]
+        """The detector's run: setups.json in one process, then every graduated system's rules in a fenced process of
+        their own (system_rules.fenced: they read, they never write or start anything), their trades and errors merged.
+        A system's rule that fails or hangs never stops the setups of setups.json."""
+        import glob
+
+        import system_rules
+
+        tail = ["--since", str(int(since))] if since else []
+        quiet = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+        # a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes.
+        # the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
+        # seconds every five minutes, below normal priority the page and the server answer first
         r = subprocess.run(
-            args,
+            ["node", "--no-warnings", self.script, *tail],
             capture_output=True,
             text=True,
-            # every graduated system's own setups file runs beside setups.json (server/system_rules.py)
-            env={
-                **os.environ,
-                "NEXUS_SYSTEMS_DIR": os.path.join(shared.JOURNAL_DIR, "systems"),
-            },
-            # a run that makes a coin's zone seed from the whole history (a first start, a month closed) takes a few minutes
+            env={k: v for k, v in os.environ.items() if k != "NEXUS_SYSTEMS_DIR"},
             timeout=900,
-            # the trader: "it takes time to switch between pages and coins": a run takes the computer's cores for about 14
-            # seconds every five minutes; below normal priority the page and the server answer first
-            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+            creationflags=quiet,
         )
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "")[-300:])
-        return json.loads(r.stdout or "{}")
+        out = json.loads(r.stdout or "{}")
+        systems = os.path.join(shared.JOURNAL_DIR, "systems")
+        if not glob.glob(os.path.join(systems, "*", "setups.json")):
+            return out
+        env = {
+            **os.environ,
+            "NEXUS_SYSTEMS_DIR": systems,
+            "NEXUS_SETUPS_FILE": os.path.join(
+                systems, "none.json"
+            ),  # only the systems' rules in this run
+        }
+        try:
+            f = subprocess.run(
+                system_rules.fenced([f"{systems}{os.sep}*"]) + [self.script, *tail],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=900,
+                creationflags=quiet,
+            )
+            got = json.loads(f.stdout or "{}") if f.returncode == 0 else {}
+            if f.returncode != 0:
+                out.setdefault("errors", []).append(
+                    "the systems' rules: " + (f.stderr or f.stdout or "")[-200:]
+                )
+        except subprocess.TimeoutExpired:
+            got = {}
+            out.setdefault("errors", []).append(
+                "the systems' rules ran longer than 15 minutes"
+            )
+        out["trades"] = (out.get("trades") or []) + (got.get("trades") or [])
+        out["errors"] = (out.get("errors") or []) + (got.get("errors") or [])
+        if got.get("trades") is not None and out.get("idle"):
+            out.pop("idle", None)  # the systems ran even with no setup in setups.json
+        return out
 
     def _read_mark(self):
         try:

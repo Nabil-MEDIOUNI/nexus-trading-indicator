@@ -190,6 +190,30 @@ class Rules(TC.CoursesBase):
         ]:
             self.assertIn(why, R.guard(bad)[1])
 
+    def test_a_rule_runs_fenced_even_when_it_gets_past_the_guard(self):
+        # the review, 2026-11-23: three ways past the regex. Each tries to write a file from inside scan: the fence refuses
+        target = os.path.join(self.dir, "pwned.txt").replace("\\", "/")
+        tricks = [
+            "const r = \\u0072equire; r('f' + 's').writeFileSync(%s, 'x');",
+            "K.at.constructor('return pro' + 'cess')().mainModule.require('fs').writeFileSync(%s, 'x');",
+            "module['req' + 'uire']('fs').writeFileSync(%s, 'x');",
+        ]
+        start = self.frm + DAY - 3600000
+        for trick in tricks:
+            code = HONEST.replace(
+                "const out = [];", "const out = []; " + trick % json.dumps(target)
+            )
+            mod = os.path.join(self.dir, "trick.js")
+            with open(mod, "w", encoding="utf-8") as f:
+                f.write(
+                    code.replace("require(KIT)", "require(" + json.dumps(R.KIT) + ")")
+                )
+            got = R.run(
+                mod, [{"coin": "BTC", "from": start, "to": start + DAY}], daily=False
+            )
+            self.assertFalse(os.path.exists(target), f"a rule wrote a file: {trick}")
+            self.assertTrue(got["errors"], f"the refusal is said: {trick}")
+
     def test_a_draft_is_checked_against_his_trades_and_kept_only_on_his_word(self):
         found = self.rule_trades()
         self.assertGreaterEqual(
@@ -235,8 +259,9 @@ class Rules(TC.CoursesBase):
         c = self.system([found[0]["orderAt"]])
         self.answer(CHEAT)
         got = R.draft(c, "sabcd1234")
-        self.assertTrue(got["check"]["lookahead"])
-        self.assertIn("after its moment", R.keep(c, "sabcd1234")["refused"])
+        # it reaches for the candle arrays: it holds a handle, so it stops with an error and can never be kept
+        self.assertTrue(got["check"]["lookahead"] or got["check"]["errors"])
+        self.assertIn("refused", R.keep(c, "sabcd1234"))
 
     def test_a_draft_reaching_for_a_file_is_refused_through_the_api(self):
         c = self.system([self.frm + DAY])
@@ -337,6 +362,11 @@ class Rework(Rules):
         self.answer(HONEST)
         R.draft(c, "sabcd1234")
         R.keep(c, "sabcd1234")
+        import time
+
+        self.t0 = (
+            int(time.time() * 1000) + 60000
+        )  # forward trades after the rule was kept: the ones its record counts
         rows = [
             {
                 "id": f"live|BTC|sabcd1234|{i}",
@@ -344,7 +374,7 @@ class Rework(Rules):
                 "tf": "5m",
                 "kz": "London",
                 "side": 1,
-                "orderAt": 1704700000000 + i * 3600000,
+                "orderAt": self.t0 + i * 3600000,
                 "entry": 100,
                 "stop": 99,
                 "target": 102,
@@ -354,7 +384,7 @@ class Rework(Rules):
                 "result": {
                     "exit": "stop" if i % 3 else "target",
                     "R": -1 if i % 3 else 1.5,
-                    "at": 1704700000000 + i * 3600000 + 600000,
+                    "at": self.t0 + i * 3600000 + 600000,
                 },
             }
             for i in range(30)
@@ -389,6 +419,75 @@ class Rework(Rules):
             "POST", f"/api/v1/systems/{c['id']}/rules/sabcd1234/rework"
         )
         self.assertEqual(st, 404)
+
+
+class ReviewFixes(Backtest):
+    """The second fresh review (2026-11-23): each finding held by a test."""
+
+    def kept_system(self):
+        found = self.rule_trades()
+        c = self.system([found[0]["orderAt"]])
+        self.answer(HONEST)
+        R.draft(c, "sabcd1234")
+        R.keep(c, "sabcd1234")
+        return C.course(c["id"])
+
+    def test_a_backtest_the_server_no_longer_runs_reads_as_stopped(self):
+        c = self.kept_system()
+        R._write(R.backtest_path(c["id"]), {"state": "running", "done": 3, "of": 9})
+        st = R.backtest_state(c["id"])
+        self.assertEqual(
+            (st["state"], st["error"]),
+            ("failed", "The server restarted during the backtest."),
+        )
+
+    def test_backtest_ids_carry_the_system_and_the_rule(self):
+        import backtest_store
+
+        c = self.kept_system()
+        state = R.run_backtest(c)
+        rows = [
+            x
+            for x in backtest_store.backtest_trades(C.shared.REVIEWS_DIR)
+            if x.get("system") == c["id"]
+        ]
+        self.assertEqual(len(rows), state["trades"])
+        self.assertTrue(
+            all(x["id"].startswith(f"sys|{c['id']}|sabcd1234|BTC|") for x in rows)
+        )
+        self.assertEqual(len({x["id"] for x in rows}), len(rows))
+        self.assertEqual(state["listed"], state["trades"])
+
+    def test_keep_rework_and_drafts_wait_for_a_running_backtest(self):
+        c = self.kept_system()
+        R._RUNNING.add(c["id"])
+        try:
+            self.answer(HONEST)
+            self.assertEqual(R.draft(c, "sabcd1234"), {"refused": R.BUSY})
+            self.assertEqual(R.rework(c, "sabcd1234"), {"refused": R.BUSY})
+        finally:
+            R._RUNNING.discard(c["id"])
+
+    def test_a_crashing_draft_is_never_kept_and_a_rework_drops_the_old_draft(self):
+        c = self.kept_system()
+        self.answer(
+            HONEST.replace(
+                "const out = [];", "const out = []; throw new Error('boom');"
+            )
+        )
+        got = R.draft(c, "sabcd1234")
+        self.assertTrue(got["check"]["errors"])
+        self.assertIn("stops with an error", R.keep(c, "sabcd1234")["refused"])
+        self.assertEqual(R.rules(c)[0]["version"], 1, "the kept rule stays")
+        R.discard(c, "sabcd1234")
+        self.assertIsNone(R.rules(c)[0]["draft"])
+        self.answer(HONEST)
+        R.draft(c, "sabcd1234")
+        self.assertEqual(R.rework(c, "sabcd1234"), {})
+        self.assertIsNone(R.rules(c)[0]["draft"], "a draft of the old words is gone")
+        self.assertFalse(
+            os.path.exists(os.path.join(R.rule_dir(c["id"], "sabcd1234"), "draft.js"))
+        )
 
 
 class SystemBacktests(unittest.TestCase):
@@ -448,6 +547,22 @@ class SystemBacktests(unittest.TestCase):
 class SystemLive(unittest.TestCase):
     """A system's kept rules run live: its trades are not taken for a setup that left setups.json, and the detector's
     run, every system's rows at once, keeps them all."""
+
+    def tearDown(self):
+        import shutil
+
+        import setup_trades
+
+        # nothing of this test is left for the next: the systems' files change what the server counts as running
+        shutil.rmtree(os.path.join(C.shared.JOURNAL_DIR, "systems"), ignore_errors=True)
+        for f in (
+            C.shared.SETUPS_FILE,
+            os.path.join(C.shared.REVIEWS_DIR, "setup-since.json"),
+        ):
+            if os.path.exists(f):
+                os.remove(f)
+        setup_trades._files["at"] = None
+        setup_trades._active["key"] = None
 
     def test_a_system_rules_live_trade_stays_in_forward_and_live(self):
         import backtest_store as B

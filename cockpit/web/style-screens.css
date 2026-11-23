@@ -405,6 +405,7 @@ a.sim-level-in:focus-visible { outline: 2px solid var(--accent); outline-offset:
 /* a rule said back in plain words, one condition a line */
 .sim-says-list { display: grid; gap: 4px; margin: 0; padding-left: 20px; font-size: var(--text-sm); line-height: 1.5; }
 .sim-rule-form { display: grid; gap: 6px; }
+.sim-rule-hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .sim-rule-form textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 .sim-rule-form .review-btns { margin: 0; }
 .sim-retired summary { cursor: pointer; font-weight: 600; min-height: 28px; }

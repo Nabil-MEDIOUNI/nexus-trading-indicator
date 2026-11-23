@@ -1763,7 +1763,11 @@ def _rules(method, rest, read_body):
         return 200, {}, {"rules": R.rules(c)}
     sid = rest[2]
     s = (c.get("setups") or {}).get(sid)
-    if len(rest) != 4 or method != "POST" or rest[3] not in ("draft", "keep", "rework"):
+    if (
+        len(rest) != 4
+        or method != "POST"
+        or rest[3] not in ("draft", "keep", "rework", "discard")
+    ):
         read_body()
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     if not s or s.get("retired"):
@@ -1787,7 +1791,11 @@ def _rules(method, rest, read_body):
                     "Not a system now",
                     "This simulation is already back in the Simulator.",
                 )
-            R.rework(c, sid)
+            got = R.rework(c, sid)
+            if got.get("refused"):
+                raise Problem(
+                    409, "backtest-running", "The backtest is running", got["refused"]
+                )
             _write(
                 c["id"],
                 f"{SERVER_KEY}rework|{sid}|{c['version']}",
@@ -1796,6 +1804,10 @@ def _rules(method, rest, read_body):
             )
             c = course(c["id"])
         return 200, {}, _answer(200, c)[2]
+    if rest[3] == "discard":  # the draft dropped, the kept rule as it was
+        read_body()
+        R.discard(c, sid)
+        return 200, {}, {"rules": R.rules(c)}
     if rest[3] == "keep":
         read_body()
         got = R.keep(c, sid)

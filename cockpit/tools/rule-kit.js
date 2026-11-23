@@ -24,6 +24,19 @@ const MK = require("../engine/market.js");
 const MIN = 60000, TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
 const SOURCE = { "5m": (c) => c.b5, "15m": (c) => c.b15, "1h": (c) => c.b1h, "4h": (c) => (c.htf || {})["4h"], "1d": (c) => (c.htf || {})["1d"] };
 const prepared = new WeakMap(); // candles -> { tf: { evts, ser } }, built once a run
+// A rule is given a handle, never the candles: it reads the chart only through the kit, and the kit's minutes never reach
+// past the latest close the rule asked about (a review, 2026-11-23: a rule read the next 5m candle from the raw arrays)
+const handles = new WeakMap(); // handle -> { candles, cursor }
+function handle(candles) {
+  const h = Object.freeze(Object.create(null));
+  handles.set(h, { candles, cursor: -Infinity });
+  return h;
+}
+// the candles behind a handle (a raw candles object, for the engine's own callers, is taken as it is)
+function src(h) {
+  const x = handles.get(h);
+  return x ? x : { candles: h, cursor: Infinity };
+}
 
 function prep(candles) {
   let p = prepared.get(candles);
@@ -37,8 +50,8 @@ function prep(candles) {
   return p;
 }
 
-function closes(candles, since, now) {
-  const ms = TF_MS["5m"];
+function closes(h, since, now) {
+  const candles = src(h).candles, ms = TF_MS["5m"];
   return (candles.b5 || []).filter((b) => b.time + ms > since && b.time + ms <= now).map((b) => ({ t: b.time + ms, bar: b }));
 }
 
@@ -103,7 +116,9 @@ function kzOf(t) {
   return h >= 5 && h < 9.5 ? "Out1" : h >= 11 && h < 13.5 ? "Out2" : "Out3";
 }
 
-function at(candles, t) {
+function at(h, t) {
+  const x = src(h), candles = x.candles;
+  if (handles.has(h)) x.cursor = Math.max(x.cursor, t);
   const p = prep(candles), tf = {};
   for (const k of Object.keys(TF_MS)) tf[k] = frameOf(p[k], t, TF_MS[k]);
   const last = lastClosed(candles.b5 || [], TF_MS["5m"], t);
@@ -121,6 +136,10 @@ function trade({ key, side, t, entry, stop, target, facts }) {
   };
 }
 
-const minutes = (candles, a, z) => (typeof candles.minutes === "function" ? candles.minutes(a, z) : []);
+// the 1m candles from a to z, never past the latest close the rule asked about with at()
+function minutes(h, a, z) {
+  const x = src(h), end = Math.min(z, x.cursor);
+  return typeof x.candles.minutes === "function" && end > a ? x.candles.minutes(a, end) : [];
+}
 
-module.exports = { closes, at, trade, minutes, kzOf, TF_MS };
+module.exports = { closes, at, trade, minutes, kzOf, handle, TF_MS };
