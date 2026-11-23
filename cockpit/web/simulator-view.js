@@ -50,7 +50,7 @@
   const pct = (x) => Math.round(Math.max(0, Math.min(1, x || 0)) * 100);
 
   let shown = false, lastPath = "", token = 0, busy = false;
-  let list = null, sim = null, days = [], path = null, rules = null; // his simulations, the one on screen with its days, its path and, once a system, its rules
+  let list = null, sim = null, days = [], path = null, rules = null, bt = null; // his simulations, the one on screen with its days, its path and, once a system, its rules
   const frame = (on) => document.documentElement.classList.toggle("review-on", on); // the Reviews page's full width layout, for a day
   const body = () => $("simulatorBody");
   const home = () => `/simulator/${sim.id}`;
@@ -68,7 +68,11 @@
     if (!g.ok) return g.status === 404 ? null : false;
     if (!sim || sim.id !== cid) drafts = []; // Claude's drafts belong to the simulation they were made for
     sim = g.data; days = l.ok ? l.data.rounds : []; path = p.ok ? p.data : null; rules = null;
-    if (path && path.graduated) { const r = await API().rules(cid); rules = r.ok ? r.data.rules : []; }
+    bt = null;
+    if (path && path.graduated) {
+      const [r, b] = await Promise.all([API().rules(cid), API().backtest(cid)]);
+      rules = r.ok ? r.data.rules : []; bt = b.ok ? b.data : null;
+    }
     return !!path;
   }
   async function refreshPath() { if (!sim) return null; const p = await API().path(sim.id); if (p.ok) path = p.data; return path; }
@@ -163,7 +167,9 @@
   function nextStep() {
     const open = days.find((d) => d.moment < d.end);
     if (path.graduated && (rules || []).some((r) => r.state !== "live")) return { h: "Write your rules", t: "Claude writes each setup as code. You read it in plain words, see how many of your trades it finds, and keep it.", label: "Write your rules", href: `${home()}/rules` };
-    if (path.graduated) return { h: "It is a system now", t: "Its Backtest, Forward and Live pages carry on from here.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    if (path.graduated && (!bt || bt.state === "none" || bt.state === "failed")) return { h: bt && bt.state === "failed" ? "The backtest stopped" : "Run the backtest", t: bt && bt.state === "failed" ? `It stopped: ${bt.error || "no reason given"}. Run it again.` : "Every rule you kept runs on every past day before the sealed months, one market at a time. It takes a while, and you can leave this page.", label: "Run the backtest", act: "backtest" };
+    if (path.graduated && bt.state === "running") return { h: "The backtest is running", t: bt.of ? `${bt.done} of ${bt.of} markets done. This card follows it.` : "It is starting.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
+    if (path.graduated) return { h: "The backtest is done", t: btLine() || "Its trades are on the Backtest page.", label: "Open its Backtest", href: `/systems/${sim.id}/backtest` };
     const loose = path.to_explain.map(tradeOf).filter(Boolean)[0];
     if (loose) return { h: "Explain your trade", t: `Your ${loose.short} has its result: ${loose.res}. Tell Claude why you took it, then keep your reasons.`, label: "Explain it", href: `${home()}/days/${loose.day.id}` };
     if (path.done[0] && !path.done[1]) return { h: "Write your setups", t: "Your reasons stopped growing. Group your trades into setups in your words.", label: "Write your setups", href: `${home()}/levels/2` };
@@ -171,6 +177,11 @@
     // the level's new task comes before the open day: the system takes him forward
     if (open) return { h: "Your day is open", t: "Pick up where you stopped.", label: "Continue your day", href: `${home()}/days/${open.id}` };
     return { h: days.length ? "Your next day" : "Your first day", t: "A random past day you have never seen.", label: "Trade a new day", act: "deal" };
+  }
+  // each setup's backtest in one line: all readable years, then the last 5 years alone (the two bars, docs/simulator.md)
+  function btLine() {
+    const one = (x) => (x && x.n ? `${plural(x.n, "trade", "trades")}, ${fmtR(x.avg_R)} on average, ${Math.round(x.win * 100)} percent at the target` : "no trade");
+    return Object.entries((bt && bt.setups) || {}).map(([name, v]) => `${name}: ${one(v.all)}. The last 5 years: ${one(v.last5)}.`).join(" ");
   }
   function side() {
     const n = nextStep();
@@ -231,6 +242,7 @@
       + `<div class="sim-home"><section class="sim-main" aria-labelledby="simLevelsH"><h3 class="sr" id="simLevelsH">The path</h3><ol class="sim-levels">${LEVELS.map(card).join("")}</ol>`
       + `<h3 class="sim-group-h">${path.graduated ? "Its system" : "Once it graduates"}</h3><ol class="sim-levels">${AFTER.map(after).join("")}</ol></section>${side()}</div>`;
     if (root.setTitle) setTitle(sim.name, "Simulator");
+    if (bt && bt.state === "running") setTimeout(() => { if (my === token) simPage(cid); }, 15000); // the card follows the run
   }
 
   // /simulator/<id>/levels/<n>: what the level holds so far, and the one way on beside it
@@ -394,6 +406,12 @@
   async function act(what, btn) {
     if (busy || !sim) return;
     busy = true; if (btn) btn.setAttribute("aria-disabled", "true");
+    if (what === "backtest") {
+      const b = await API().runBacktest(sim.id);
+      busy = false; if (btn) btn.removeAttribute("aria-disabled");
+      if (!b.ok) { if (root.toast) toast(b.problem.detail || b.problem.title, true); return; }
+      bt = b.data; return route();
+    }
     const r = what === "graduate" ? await API().graduate(sim.id, API().newKey()) : await API().deal(sim.id, API().newKey());
     busy = false; if (btn) btn.removeAttribute("aria-disabled");
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }

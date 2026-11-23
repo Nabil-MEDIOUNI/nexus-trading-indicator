@@ -1720,6 +1720,24 @@ def _rules(method, rest, read_body):
             "No such system",
             "No simulation with this id graduated.",
         )
+    if (
+        rest[1] == "backtest"
+    ):  # the system's backtest: GET reads where it stands, POST starts it
+        read_body()
+        if len(rest) != 2 or method not in ("GET", "POST"):
+            raise Problem(
+                405,
+                "method-not-allowed",
+                "Not allowed",
+                "The backtest is read or started.",
+                headers={"Allow": "GET, POST"},
+            )
+        if method == "GET":
+            return 200, {}, R.backtest_state(c["id"])
+        got = R.start_backtest(c)
+        if got.get("refused"):
+            raise Problem(409, "no-rule", "No rule kept", got["refused"])
+        return 202, {}, got
     if len(rest) == 2:
         if method != "GET":
             read_body()
@@ -1784,7 +1802,7 @@ def _rules(method, rest, read_body):
 def _systems(method, rest, read_body=lambda: b""):
     """The systems: the courses that graduated, read only (a course graduates on his word once level 4 passed), and
     their rules."""
-    if len(rest) >= 2 and rest[1] == "rules":
+    if len(rest) >= 2 and rest[1] in ("rules", "backtest"):
         return _rules(method, rest, read_body)
     if len(rest) > 1:
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

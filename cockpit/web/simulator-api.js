@@ -62,6 +62,8 @@
     // a graduated system's rules (docs/simulator.md, After graduation): Claude writes a setup as code, he keeps it
     rules: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/rules`),
     draftRule: (id, sid, note, claudeCall, signal) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/draft`, note ? { note } : {}, { claudeCall, signal }),
+    backtest: (id) => call("GET", `/api/v1/systems/${encodeURIComponent(id)}/backtest`),
+    runBacktest: (id) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/backtest`, {}),
     keepRule: (id, sid) => call("POST", `/api/v1/systems/${encodeURIComponent(id)}/rules/${encodeURIComponent(sid)}/keep`, {}),
   };
 })(window);

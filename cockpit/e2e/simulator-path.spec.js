@@ -123,7 +123,20 @@ test("one simulation from its first trade through every level into its system", 
   await expect(page.locator(".sim-setup .sim-setup-h .k")).toHaveText("Kept");
   await expect(page.locator(".sd-sub").first()).toHaveText("The rule your system runs, version 1");
   await page.locator(".crumbs a", { hasText: "Rising longs" }).click();
-  await expect(page.locator("#simGoH")).toHaveText("It is a system now");
+  // the backtest: every kept rule on every readable day, in the background, the card follows it
+  await expect(page.locator("#simGoH")).toHaveText("Run the backtest");
+  await page.locator("#simNext").click();
+  await expect(page.locator("#simGoH")).toHaveText(/^The backtest is (running|done)$/);
+  await expect(page.locator("#simGoH")).toHaveText("The backtest is done", { timeout: 120000 }).catch(async (e) => {
+    console.log("BT", JSON.stringify((await api(page, "GET", `/api/v1/systems/${cid}/backtest`)).body).slice(0, 600));
+    const fs = require("fs"), logs = path.join(app.dir, "logs");
+    const NL = String.fromCharCode(10);
+    for (const f of fs.existsSync(logs) ? fs.readdirSync(logs) : []) console.log("LOG", f, fs.readFileSync(path.join(logs, f), "utf8").split(NL).filter((l) => /backtest|error|failed/i.test(l)).slice(-15).join(NL));
+    throw e;
+  });
+  const bt = (await api(page, "GET", `/api/v1/systems/${cid}/backtest`)).body;
+  expect([bt.state, bt.done, bt.of, Object.keys(bt.setups)]).toEqual(["done", bt.of, bt.of, ["London sweep"]]);
+  expect(bt.of).toBeGreaterThan(0);
   await expect(page.locator(".sim-level[data-state='done'] a", { hasText: "Backtest" })).toHaveAttribute("href", `/systems/${cid}/backtest`);
   await page.locator(".sim-go").click();
   await expect(page).toHaveURL(new RegExp(`/systems/${cid}/backtest`));

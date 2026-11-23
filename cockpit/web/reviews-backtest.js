@@ -219,7 +219,9 @@
     const liveShown = filter.kind === "live" && typeof LiveView !== "undefined" && LiveView.fold
       ? new Set(LiveView.fold((RV.backtestTrades || []).filter((f) => f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f)), (f) => { const r = rankOf(f); return r ? r.rank : 1e9; }).map((f) => f.id))
       : null;
+    const sysNow = window.SystemPath ? SystemPath.system() : null; // the system on screen: its own trades, never another's
     const list = (RV.backtestTrades || []).filter((f) => {
+      if (sysNow && f.system && f.system !== sysNow) return false;
       // the rail decides the list: the forward test is the detector's closed trades (won or lost), the backtest the found ones
       // the live list: the detector's trades still open (forming, waiting for entry, in the trade), the Live page's rows
       if (filter.kind === "live" && !(f.source === "live" && !(f.result && Number.isFinite(f.result.R)) && f.live && f.live.state !== "closed" && f.live.state !== "expired" && knownFamily(f))) return false; // an ended setup is no trade
