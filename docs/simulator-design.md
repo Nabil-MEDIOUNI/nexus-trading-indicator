@@ -278,9 +278,26 @@ each step a check with a limit of closes it may wait, and carries where it stand
 setup. Its state is rebuilt from the candles alone, so the sealed call, the backtest and Live give one answer. The test:
 a run cut at any moment equals the whole run up to that moment.
 
-**The facts are checked first.** Before any page is built, his existing reviewed trades and his reasons are read against
-the engine's facts, and what is missing is written down. Missing today, for a start: a session high or low not taken yet,
-the previous day's levels, a closed candle of a timeframe. Each new fact comes with its own no lookahead test.
+**The facts are listed, and the list is tested.** `cockpit/tools/fact-catalogue.js` names every fact the kit gives, what a
+condition can do with it (a word or a direction to check, a price a level can sit on, a moment to order by), the facts
+that are missing, and what cannot be a fact yet. `tests/fact-catalogue.test.js` holds it to the kit both ways.
+
+Given today, for each of 5m, 15m, 1h, 4h and 1d: the swing structure's direction, the direction of the last break, the
+EMA state, the last break itself, the last four swings, the open gaps, the last equal highs or lows. On 5m and 15m only:
+the session highs and lows taken in the last six hours, without which session each was of. And the window and the price
+of the close.
+
+Missing today, each to be added with its own no lookahead test: a session's high or low not taken yet, which session a
+taken level was of, a session's own range, today's and the previous Berlin day's high and low, the previous 4H candle,
+the last closed candle of 15m and above, the weekly structure, whether a gap was touched, a leg's two ends and its half,
+the Liquidity Swings levels, the prices of the EMAs, when the structure's direction last changed.
+
+Not a fact yet: news, how a candle looks, a level that is "well tested", the result of an earlier trade of the day.
+
+**The first inventory had no trades to read.** His Reviews store was empty on 2026-11-23, cleared for a fresh start. The
+first inventory was made from what he had said before about how he trades, and it is made again from his real lines once
+he has traded days. It showed that the engine can say most about structure, sessions and breaks, and least about levels: the level facts
+above are the first platform work of the conditions' phase. What it says about how he trades is kept out of the repo.
 
 **The system has his stages.** It says "forming" when the context and the point of interest are there, which is the alert
 he acts on in Live. It says "entry" when the price trades through. It cancels on the invalidation.
@@ -671,6 +688,8 @@ Each has a test that fails without the behaviour.
 | 47 | The baseline matches each trade by market, year, window and side, with its own stop and target | "Random entries" | It has to be exact to be run twice and give one answer |
 | 48 | Words about an earlier trade are review. A reason resting on an earlier result cannot be checked | Later talk feeding earlier reasons | They come after that trade's entry |
 | 49 | The pool with a memory floor is built, it does not exist | Naming `lib/pool.js` | The file was never there |
+| 50 | The first inventory is made from his standing statements, and again from his real lines | Reading his reviewed trades | There were none: the store was empty |
+| 51 | The facts are a tested list in the repo, the inventory of his lines stays out of it | The inventory as a table in the design | The repo holds platform facts, never how he trades |
 
 ## Build order
 

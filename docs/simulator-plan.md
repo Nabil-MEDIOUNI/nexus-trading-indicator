@@ -8,7 +8,7 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 
 | Phase | What | Deciding test | State |
 |---|---|---|---|
-| 0 | The facts and the known history | `tests/test_fact_inventory.py`, `tests/known-history.test.js` | Not started |
+| 0 | The facts and the known history | `tests/fact-catalogue.test.js`, `tests/known-history.test.js` | Done |
 | 1 | Clear the ground | `tests/test_clean_ground.py` | Not started |
 | 2 | One planned trade a day | `tests/test_simulator_plan.py` | Not started |
 | 3 | The whole day | `tests/test_simulator_day.py` | Not started |
@@ -76,11 +76,14 @@ His conditions and setups are his data and live in `cockpit/data`, never in the 
 **Goal.** Know, before anything is built, whether his way of trading can be said in the engine's facts, and have a history
 where every right answer is known.
 
-**Deciding test.** `tests/test_fact_inventory.py` holds the inventory as data and fails when a line marked expressible has
-no fact behind it. `tests/known-history.test.js` proves the made up history holds exactly the setups planted in it.
+**Deciding test.** `tests/fact-catalogue.test.js` holds the list of facts (`tools/fact-catalogue.js`) to the kit both ways:
+a fact named is given, a fact given is named, a missing fact is not there. `tests/known-history.test.js` proves the made
+up history holds exactly what its answer key says, in its minutes and as the engine reads it.
 
-1. Read his existing reviewed trades and their reasons, and the days of the old simulations, read only. Write each reason
-   as a line and mark it: a fact exists, a fact is missing, cannot be a fact.
+1. Read his existing reviewed trades and their reasons, read only. There were none (the store was empty), so the first
+   inventory is made from what he said before about how he trades, each statement marked: a fact exists, a fact is
+   missing, cannot be a fact. It is kept in the loop's state, not in the repo. The old simulations' days hold test words
+   that are not his and are not read.
 2. The missing facts, written down with what each needs. Known already: a session high or low not taken yet, the previous
    day's levels, a closed candle of a timeframe.
 3. The made up history: a few markets and weeks with planted setups, plans that never fill, days to pass. It grows with
@@ -88,7 +91,7 @@ no fact behind it. `tests/known-history.test.js` proves the made up history hold
 
 **Edge cases.** A reason that is two reasons. A reason said once. A reason about what came after the entry.
 
-**Done when.** The inventory is in the design as a short table, and the trader has seen what the engine cannot say.
+**Done when.** The facts given and missing are in the design, and the trader has seen what the engine cannot say.
 
 ## Phase 1: clear the ground
 
@@ -126,6 +129,10 @@ expires, and a filled trade runs past the day.
 5. A plan is a limit on the pullback side or an entry at the price now. A stop entry is refused.
 6. The day's moment never goes back. A new plan is at the day's moment.
 
+**The known history grows here:** a minute that opens away from the last close, a fast minute that holds an entry and a
+stop, a known move in the day's last minute, and the day's prices by the Berlin day (the key has `berlinStart`). The
+server's tests build it with `node tests/fixtures/known-history.js <dir>`.
+
 **Edge cases.** The price gaps through the entry. The target reached before the entry. The entry and the stop in one
 minute. A fill in the day's last minute. A trade that runs for days: the days it ran through are never dealt for that
 market. A retry of every write. Two tabs.
@@ -149,6 +156,8 @@ its reason and a hindsight note, a day passed, a day set aside with "I know this
    changed and how the trades relate, and never asks twice for what he already said. Words about an earlier trade are
    added to it as review, never as a reason. A reason resting on an earlier result goes to what the system cannot check.
 8. A trade is finished, with its outcome and submitted, before "Another trade this day" is offered.
+
+**The known history grows here:** a day with missing minutes, and a week in which the clocks change.
 
 **Edge cases.** A second trade asked for while the first is open. A talk with no answer, then the next trade. A later talk
 that speaks of an earlier trade. A day when the clock changes. He plans, cancels, plans again. He changes a plan before the fill. He passes every day. Every past day
