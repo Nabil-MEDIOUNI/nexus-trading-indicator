@@ -1,7 +1,7 @@
-// The Simulator's pages (docs/simulator.md, The path): his simulations, each a path of four levels then its system. The
-// first visit is the onboarding, four short steps whose answers the simulation uses, then the first day. A level opens only
-// on its evidence and has its own page: his reasons, his setups, his checks, the measure. Settings lists the simulations.
-// The day itself is simulator-day.spec.js. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator.spec.js
+// The Simulator's pages (docs/simulator-design.md): his simulations, and each one's page with its next day and its days.
+// The first visit is the first steps, four short ones whose answers the simulation uses, then the first day. Settings
+// lists the simulations. The day itself is simulator-day.spec.js.
+// Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator.spec.js
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
@@ -15,23 +15,17 @@ const pick = (page, text) => page.locator("#simulatorBody").getByText(text, { ex
 async function cleanText(page, root) {
   for (const t of await page.locator(root).allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]|\bgames?\b|playbook|\bDay \d/i);
 }
-// the path as the server answers it, with its levels set as a test needs them
-async function pathAs(page, cid, patch) {
-  await page.route(new RegExp(`/api/v1/courses/${cid}/path$`), async (route) => { const r = await route.fetch(); const j = await r.json(); route.fulfill({ response: r, json: { ...j, ...patch(j) } }); });
-}
-// a trade placed on the day at its moment, played to the day's end, its reasons kept: the way the path fills
-async function explainedTrade(page, cid, rid, round, words) {
+// a trade placed on the day at its moment and played to the day's end
+async function playedTrade(page, cid, rid, round) {
   const base = `/api/v1/courses/${cid}/rounds/${rid}`, k = (s) => ({ "Idempotency-Key": `${rid}-${s}` });
   const c = (await api(page, "GET", `${base}/candles?tf=15m&from=${round.moment - 7200000}&to=${round.moment}`)).body;
   const last = c.candles.length ? c.candles[c.candles.length - 1][4] : c.forming[4];
   const p = await api(page, "POST", `${base}/positions`, { side: "long", stop: last * 0.995, target: last * 1.01, at: round.moment }, k("p"));
   expect(p.status, JSON.stringify(p.body)).toBe(201);
   expect((await api(page, "POST", `${base}/moves`, { to: round.end }, k("end"))).status).toBe(200);
-  const w = await api(page, "POST", `${base}/reasons`, { at: round.moment, reasons: words.map((x) => ({ words: x })) }, k("w"));
-  expect(w.status, JSON.stringify(w.body)).toBe(201);
 }
 
-test("the first visit is the onboarding, its answers make the simulation, then its path and its first level", async ({ page, app }) => {
+test("the first visit is the first steps, their answers make the simulation, then its day and its page", async ({ page, app }) => {
   test.setTimeout(300000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -52,7 +46,7 @@ test("the first visit is the onboarding, its answers make the simulation, then i
   await expect(page.locator("#simNewName-err")).toHaveText("Pick one session at least.");
   await pick(page, "London");
   await page.locator("#simNewGo").click();
-  await expect(page.locator(".sim-steps li b")).toHaveText(["Trade past days", "Explain each trade", "Turn them into setups"]);
+  await expect(page.locator(".sim-steps li b")).toHaveText(["Trade past days", "Say why", "One day at a time"]);
   // each step's title on its own line, its sentence under it, a number beside (a title glued to its text: 2026-11-22)
   expect(await page.locator(".sim-steps li").evaluateAll((l) => l.map((li) => { const b = li.querySelector("b").getBoundingClientRect(), t = li.querySelector("span").getBoundingClientRect(); return t.top >= b.bottom - 1 && Math.abs(t.left - b.left) < 1 && getComputedStyle(li, "::before").content !== "none"; }))).toEqual([true, true, true]);
   await page.locator("#simNewGo").click();
@@ -64,7 +58,7 @@ test("the first visit is the onboarding, its answers make the simulation, then i
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
   await expect(page.locator("#sdWhen")).toHaveText(/07:00/);
   expect(await crumbs(page)).toEqual(["Simulator", "My day trading", "Monday"]); // the day by its weekday, never a count
-  await expect(page.locator(".review-top .sim-kicker")).toHaveText("Level 1: Trade and explain");
+  await expect(page.locator(".review-top .sim-kicker")).toHaveText("A blind day");
   const courses = (await api(page, "GET", "/api/v1/courses")).body.courses;
   expect(courses.map((c) => [c.name, c.rounds])).toEqual([["My day trading", 1]]);
   const c = (await api(page, "GET", `/api/v1/courses/${courses[0].id}`)).body; // every answer is the simulation's
@@ -73,81 +67,40 @@ test("the first visit is the onboarding, its answers make the simulation, then i
   await page.locator("#rpMoments").click(); // his one session, then the day's end
   await expect(page.locator("#rpMomentsMenu .menu-item")).toHaveText([/^London\s*08:00$/, /^The day's end\s*23:59$/]);
   await page.keyboard.press("Escape");
-  // up by the breadcrumb: the path, the level he is on open, the others and the system waiting
+  // up by the breadcrumb: the simulation's page, with one way on (the open day) and his days
   await page.locator(".crumbs a", { hasText: "My day trading" }).click();
   await expect(page).toHaveURL(new RegExp(`/simulator/${courses[0].id}(\\?|$)`));
-  await expect(page.locator(".sim-level-name")).toHaveText(["Trade and explain", "Write your setups", "Trade by your setups", "Measure", "Your rules", "Backtest", "Forward test", "Live"]);
-  expect(await page.locator(".sim-level").evaluateAll((l) => l.map((x) => x.dataset.state))).toEqual(["now", "locked", "locked", "locked", "locked", "locked", "locked", "locked"]);
-  await expect(page.locator(".sim-level[data-state='locked'] a")).toHaveCount(0); // a level not open is no link
-  await expect(page.locator(".sim-go")).toHaveText("Continue your day"); // one way on: the open day
-  await page.locator(".sim-level[data-state='now'] a").click();
-  await expect(page).toHaveURL(/\/levels\/1/);
-  expect(await crumbs(page)).toEqual(["Simulator", "My day trading", "Level 1"]);
-  await expect(page.locator(".sim-head h2")).toHaveText("Level 1: Trade and explain");
-  await expect(page.locator("#simRsH + p")).toHaveText("No reason kept yet. Trade a day, then tell Claude why you took each trade.");
-  await page.goto(`/simulator/${courses[0].id}/levels/3?asof=${ASOF}`); // a level not open: its path
-  await expect(page).toHaveURL(new RegExp(`/simulator/${courses[0].id}(\\?|$)`));
+  await expect(page.locator(".sim-head h2")).toHaveText("My day trading");
+  await expect(page.locator("#simGoH")).toHaveText("Your day is open");
+  await expect(page.locator(".sim-go")).toHaveText("Continue your day");
+  await expect(page.locator(".sim-days li")).toHaveCount(1);
+  await expect(page.locator(".sim-days li .k")).toHaveText("Open");
+  await page.goto(`/simulator/${courses[0].id}/levels/3?asof=${ASOF}`); // an address of before: the list
+  await expect(page).toHaveURL(/\/simulator(\?|$)/);
   // the rail's icon: the list of his simulations, every time
   await page.locator("#railSimulator").click();
   await expect(page).toHaveURL(/\/simulator(\?|$)/);
   await expect(page.locator(".sim-sims .sim-level-name")).toHaveText(["My day trading"]);
-  await expect(page.locator(".sim-sims .sim-level-n")).toHaveText(["Level 1: Trade and explain"]);
+  await expect(page.locator(".sim-sims .sim-level-n")).toHaveText(["A simulation"]);
+  await expect(page.locator(".sim-sims .sim-level-s")).toHaveText(["1 day"]);
   expect(errors).toEqual([]);
 });
 
-test("his reasons fill level 1, then the next step leads him on: explain a trade, write setups, graduate", async ({ page, app }) => {
+test("a simulation's page: the first day, then the next one once a day is over, and each day in the list with its result", async ({ page, app }) => {
   test.setTimeout(300000);
   oneDay(app);
   await page.goto(`/simulator?asof=${ASOF}`);
-  const { cid, rid, round } = await newCourse(page, "Sweeps");
-  // a trade with its result and no reasons: the one way on is to explain it
-  const base = `/api/v1/courses/${cid}/rounds/${rid}`;
-  const c = (await api(page, "GET", `${base}/candles?tf=15m&from=${round.moment - 7200000}&to=${round.moment}`)).body;
-  const last = c.candles.length ? c.candles[c.candles.length - 1][4] : c.forming[4];
-  expect((await api(page, "POST", `${base}/positions`, { side: "long", stop: last * 0.995, target: last * 1.01, at: round.moment }, { "Idempotency-Key": "p" })).status).toBe(201);
-  expect((await api(page, "POST", `${base}/moves`, { to: round.end }, { "Idempotency-Key": "end" })).status).toBe(200);
+  const { cid, rid, round } = await newCourse(page, "Rising");
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
-  await expect(page.locator("#simGoH")).toHaveText("Explain your trade");
-  await expect(page.locator(".sim-go")).toHaveAttribute("href", `/simulator/${cid}/days/${rid}`);
-  expect((await api(page, "POST", `${base}/reasons`, { at: round.moment, reasons: [{ words: "London swept the Asia low" }, { words: "The 4H was up" }] }, { "Idempotency-Key": "w" })).status).toBe(201);
-  await page.goto(`/simulator/${cid}/levels/1?asof=${ASOF}`);
-  await expect(page.locator(".sim-rows li")).toHaveText([/^London swept the Asia low\s*1 trade$/, /^The 4H was up\s*1 trade$/]);
-  await expect(page.locator(".sim-main .sim-card .k").first()).toHaveText("1 trade explained. Your last trade brought a new reason. It ends after 15 trades, once 8 in a row bring nothing new.");
-  // level 1 passed (the path given so): write your setups is the way on, Claude drafts, he keeps one in his words
-  await pathAs(page, cid, (j) => ({ done: [true, j.done[1], false, false], level: j.done[1] ? 3 : 2 }));
+  await expect(page.locator("#simGoH")).toHaveText("Your day is open");
+  await playedTrade(page, cid, rid, round);
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
-  await expect(page.locator("#simGoH")).toHaveText("Write your setups");
-  await page.locator(".sim-go").click();
-  await expect(page).toHaveURL(/\/levels\/2/);
-  await expect(page.locator(".sim-main")).toContainText("No setup yet.");
-  await page.locator("#simDraft").click();
-  await expect(page.locator("#simDrafts .sim-setup h4")).toHaveText(["London sweep"]);
-  await expect(page.locator("#simDrafts .sim-parts")).toContainText("The 15m gap holds after the sweep");
-  expect((await api(page, "GET", `/api/v1/courses/${cid}/path`)).body.setups).toEqual([]); // a draft is never kept
-  await expectNoViolations(page, "a draft of his setups");
-  expect(await controlAudit(page, "#simulatorBody")).toEqual([]);
-  await page.locator("[data-keep='0']").click();
-  await expect(page.locator("#simSetDlg")).toBeVisible();
-  await expect(page.locator("#simSetName")).toHaveValue("London sweep");
-  await expect(page.locator("#simSetTrades input")).toBeChecked();
-  await page.locator("#simSet-pass").fill("No sweep before 10:00, or the 4H going down");
-  await expectNoViolations(page, "his setup in the dialog");
-  await page.locator("#simSetForm button[type='submit']").click();
-  await expect(page.locator("#simSetDlg")).toBeHidden();
-  await expect(page.locator(".sim-main > .sim-group .sim-setup h4")).toHaveText(["London sweep"]);
-  const kept = (await api(page, "GET", `/api/v1/courses/${cid}/path`)).body;
-  expect([kept.setups.length, kept.setups[0].parts.pass, kept.setups[0].trades, kept.loose]).toEqual([1, "No sweep before 10:00, or the 4H going down", [`${rid}#0`], []]);
-  // retired on his word only
-  await page.locator("[data-retire]").click();
-  await page.locator("#reviewConfirmYes").click();
-  await expect(page.locator(".sim-retired summary")).toContainText("Retired");
-  // every level done: graduate is the way on, refused by the server until it really passed
-  await pathAs(page, cid, () => ({ done: [true, true, true, true], level: 4, can_graduate: true }));
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
-  await expect(page.locator("#simGoH")).toHaveText("Ready to graduate");
-  await page.locator("#simNext").click();
-  await page.locator("#reviewConfirmYes").click(); // graduating asks first
-  await expect(page.locator("#toast")).toContainText("A simulation graduates once level 4 has passed");
+  await expect(page.locator("#simGoH")).toHaveText("The next day"); // the day is over: the next one is the way on
+  await expect(page.locator("#simNext")).toHaveText("Trade the next day");
+  await expect(page.locator(".sim-days li .k")).toHaveText(/^1 trade, [+-]?\d+\.\dR$|^1 trade$/);
+  await page.locator(".sim-days li a").click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/${rid}`));
+  await expect(page.locator("#sdDone")).toContainText("The day is over");
 });
 
 test("several simulations side by side, Settings lists them, an address of before or of nothing says where to go", async ({ page, app }) => {
@@ -167,7 +120,7 @@ test("several simulations side by side, Settings lists them, an address of befor
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+(\/days\/r\d+)?(\?|$)/); // no readable day left for its first day: its path says so
   await page.goto(`/simulator?asof=${ASOF}`);
   await expect(page.locator(".sim-sims .sim-level-name")).toHaveText(["Days", "Again"]);
-  await page.locator(".sim-sims a", { hasText: "Days" }).click();
+  await page.locator(".sim-sims a", { has: page.locator(".sim-level-name", { hasText: /^Days$/ }) }).click(); // by its name: "0 days" is in the other card
   await expect(page).toHaveURL(new RegExp(`/simulator/${cid}`));
   for (const old of ["/simulator/levels/1", "/simulator/days/r1", "/simulator/nothing/here"]) {
     await page.goto(`${old}?asof=${ASOF}`);
@@ -196,10 +149,8 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
       if (k < 4) await page.locator("#simNewGo").click();
     }
     const { cid, rid, round } = await newCourse(page, "Wwwwwwwwwwwwwwwwwwwwwwwwwwww"); // 28 wide letters, the longest name
-    await explainedTrade(page, cid, rid, round, ["Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "The 4H was up"]);
-    await api(page, "POST", `/api/v1/courses/${cid}/setups`, { name: "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", parts: { context: "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", entry: "The 15m gap holds" }, trades: [`${rid}#0`] }, { "Idempotency-Key": "s" });
-    await pathAs(page, cid, () => ({ done: [true, true, true, false], level: 4 }));
-    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-sims a"], [`/simulator/${cid}`, "#simulatorBody", ".sim-level"], ...[1, 2, 3, 4].map((n) => [`/simulator/${cid}/levels/${n}`, "#simulatorBody", ".sim-main .sim-card"]), ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
+    await playedTrade(page, cid, rid, round);
+    for (const [url, root, ready] of [["/simulator", "#simulatorBody", ".sim-sims a"], [`/simulator/${cid}`, "#simulatorBody", ".sim-go"], ["/settings/simulator", "#setSim", "#setSim tbody tr"]]) {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(ready).first()).toBeVisible();
       await expectNoViolations(page, url);
@@ -209,3 +160,35 @@ for (const [w, h] of [[1440, 900], [390, 844], [320, 640]]) {
     }
   });
 }
+
+test("a simulation an earlier build made is read only: the list, its page, its day and Settings say so, and what was said is still read", async ({ page, app }) => {
+  test.setTimeout(300000);
+  const fs = require("fs");
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page, "Made before");
+  await playedTrade(page, cid, rid, round);
+  const said = await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/talk`, { at: round.moment, words: "I took it at the low of the night." }, { "Idempotency-Key": "said-1" });
+  expect(said.status, JSON.stringify(said.body)).toBe(201);
+  // an event of the earlier build in its log, written the way that build wrote it (its type in two parts: no kept file
+  // names it whole, tests/test_clean_ground.py)
+  const file = path.join(app.dir, "simulator", cid, "events.jsonl"), n = fs.readFileSync(file, "utf8").trim().split("\n").length + 1;
+  fs.appendFileSync(file, JSON.stringify({ n, id: `e${n}_old00000`, type: ["setup", "written"].join("."), v: 1, at: Date.now(), berlin: "2026-11-20T12:00:00+01:00", key: "old-1", data: { id: "sabcd1234", name: "A", parts: {}, trades: [] } }) + "\n");
+  const before = fs.readFileSync(file, "utf8");
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator(".sim-sims .sim-level-n")).toHaveText("From before, read only");
+  await page.locator(".sim-sims a").click();
+  await expect(page.locator("#simGoH")).toHaveText("From before, read only");
+  await expect(page.locator("#simNext")).toHaveCount(0); // no next day on it
+  await cleanText(page, "#simulatorBody");
+  await page.locator(".sim-days li a").click();
+  await expect(page.locator(".sim-kicker")).toHaveText("Read only");
+  await expect(page.locator("#sdPos .review-msg.trader .txt")).toHaveText("I took it at the low of the night."); // his words are still read
+  await expect(page.locator("#sdPos form")).toHaveCount(0); // and nothing can be sent
+  await expect(page.locator("#sdPos [data-tool]")).toHaveCount(0);
+  await page.goto(`/settings/simulator?asof=${ASOF}`);
+  const card = page.locator(".sim-set .set-card", { hasText: "Made before" });
+  await expect(card.locator("tr", { hasText: "The system is" }).locator("td")).toHaveText("From before, read only");
+  await expect(card.locator("[data-archive]")).toHaveCount(0);
+  expect(fs.readFileSync(file, "utf8")).toBe(before); // not a byte of its log changed
+});

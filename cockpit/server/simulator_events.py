@@ -36,8 +36,7 @@ TYPE = r"^[a-z]+(\.[a-z_]+)+$"
 VERSIONS = {
     "course.created": 1,  # a course made with its whole configuration, ready to play
     "course.archived": 1,
-    "course.graduated": 1,  # a course that passed its graduation: a system
-    "course.reopened": 1,  # a system back in the Simulator to rework a fading setup: {setup}
+    "course.graduated": 1,  # a simulation he made a system
     "round.dealt": 1,  # a day dealt to a course
     "round.moved": 1,  # a round's moment moved forward
     "round.placed": 1,  # a position at the price of the moment: side, entry, stop, target
@@ -45,10 +44,6 @@ VERSIONS = {
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
-    "trade.explained": 1,  # his reasons for a trade, confirmed: {round, at, reasons: [{id, words}]}
-    "setup.written": 1,  # a setup in his words: {id, name, parts, trades}
-    "setup.retired": 1,  # a setup he no longer keeps: {id}
-    "trade.checked": 1,  # a trade checked against a setup: {round, at, setup, follows, note, by}
 }
 # (type, version) -> a function that turns that version's data into the next version's
 UPGRADES = {}
@@ -197,7 +192,16 @@ class EventLog:
                 "n": last,
                 "keys": keys,
             }
-        return {"events": events, "problems": problems}
+        # the event types this code does not know, each once: what an earlier build wrote (simulator_courses.course)
+        mark = ": an event type this code does not know: "
+        unknown = sorted(
+            {
+                p.split(mark, 1)[1]
+                for p in problems
+                if re.fullmatch(r"line \d+" + re.escape(mark) + r".*", p, re.S)
+            }
+        )
+        return {"events": events, "problems": problems, "unknown": unknown}
 
     @contextlib.contextmanager
     def hold(self, course):

@@ -1,9 +1,8 @@
-// The kit a system's rule module is built on (docs/simulator.md, After graduation). A rule module is the trader's setup,
-// written as code by Claude from his own words, for the detector (tools/detect-live.js) and the backtest
-// (tools/rule-backtest.js). The kit gives it what the chart showed at a candle's close, from the engine's own facts, so a rule
-// never reads a candle after the moment it decides at, and builds the rows the detector and the Backtest page take.
+// The kit: what the chart showed at a 5m close, from the engine's own facts (docs/simulator-design.md, From a line to a
+// condition). The reader of a setup's conditions is built on it, and tools/fact-catalogue.js lists what it gives. Nothing
+// it says about a close changes when later candles arrive (tests/known-history.test.js).
 //
-//   const K = require("<repo>/cockpit/tools/rule-kit.js");
+//   const K = require("./rule-kit.js");
 //   K.closes(candles, since, now)       the 5m closes to decide at, oldest first: [{ t, bar }] (t: the candle's close)
 //   K.at(candles, t)                     the chart at t: {
 //       t, session ("Asia", "London", "Out1", "NYAM", "Out2", "NYPM" or "Out3"), price (the last 5m close),
@@ -15,7 +14,8 @@
 //         taken: session highs and lows taken in the last 6 hours [{ key, side "high" | "low", price, at }],
 //         equal: the last equal highs or lows [{ side, price, at }] } } }
 //   K.trade({ key, side, t, entry, stop, target, facts })   a detector row: a market entry at the close t
-//   K.minutes(candles, a, z)            the 1m candles from a to z, for a rule that reads the last minutes
+//   K.minutes(candles, a, z)            the 1m candles from a to z
+//   K.handle(candles, cap)              the candles behind a handle that refuses any time after `cap`
 // Pure but for the candles it is given. No clock, no network.
 "use strict";
 const ME = require("../engine/map-events.js");
@@ -24,11 +24,11 @@ const MK = require("../engine/market.js");
 const MIN = 60000, TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
 const SOURCE = { "5m": (c) => c.b5, "15m": (c) => c.b15, "1h": (c) => c.b1h, "4h": (c) => (c.htf || {})["4h"], "1d": (c) => (c.htf || {})["1d"] };
 const prepared = new WeakMap(); // candles -> { tf: { evts, ser } }, built once a run
-// A rule is given a handle, never the candles: it reads the chart only through the kit, and the kit's minutes never reach
-// past the latest close the rule asked about (a review, 2026-11-23: a rule read the next 5m candle from the raw arrays)
+// A reader can be given a handle in place of the candles: the kit's minutes then never reach past the latest close it
+// asked about
 const handles = new WeakMap(); // handle -> { candles, cursor, cap }
-// `cap` is the moment the rule decides at: the kit refuses any time after it, so a rule can never read a later candle,
-// whatever its code does (tools/rule-child.js gives a rule one capped handle at each 5m close)
+// `cap` is the moment a setup is read at: the kit refuses any time after it, so nothing later can be read,
+// whatever its code does (the reader of a setup's conditions asks at one close at a time)
 function handle(candles, cap = Infinity) {
   const h = Object.freeze(Object.create(null));
   handles.set(h, { candles, cursor: -Infinity, cap });
@@ -123,7 +123,7 @@ function kzOf(t) {
 
 function at(h, t) {
   const x = src(h), candles = x.candles;
-  if (!(t <= x.cap)) throw new Error("a rule may not read after the moment it decides at");
+  if (!(t <= x.cap)) throw new Error("nothing may be read after the moment it is read at");
   if (handles.has(h)) x.cursor = Math.max(x.cursor, t);
   const p = prep(candles), tf = {};
   for (const k of Object.keys(TF_MS)) tf[k] = frameOf(p[k], t, TF_MS[k]);

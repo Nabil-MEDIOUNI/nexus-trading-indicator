@@ -24,12 +24,10 @@ class Teach(TP.DayBase):
             sorted(body["positions"][0]),
             [
                 "at",
-                "check",
                 "entry",
                 "fill",
                 "filled_r",
                 "lesson",
-                "reasons",
                 "result",
                 "side",
                 "stop",

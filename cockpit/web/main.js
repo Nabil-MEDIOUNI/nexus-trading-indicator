@@ -8,7 +8,7 @@ const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["live", "rai
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
-  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the path that turns the trader's way of trading into a system (docs/simulator.md)
+  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the trader's simulations: blind past days, traded and talked through (docs/simulator-design.md)
   live: { btn: "railLive", views: [["live", "/live"], ["reviews:live", "/live"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
@@ -191,7 +191,7 @@ async function checkSystem() {
   if (SystemPath.system() !== id) return;
   history.replaceState(history.state, "", "/simulator");
   readHash();
-  toast("There is no system at this address. A path becomes a system when it passes its last level.");
+  toast("There is no system at this address.");
 }
 
 // ---------------------------------------------------------------- links inside the desk stay inside it

@@ -49,6 +49,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Trade day N | The one action of a simulation: open its next blind day |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |
+| From before, read only | A simulation an earlier build made. Its days are kept as they were and nothing in it can change |
 
 **A day**
 
@@ -690,6 +691,8 @@ Each has a test that fails without the behaviour.
 | 49 | The pool with a memory floor is built, it does not exist | Naming `lib/pool.js` | The file was never there |
 | 50 | The first inventory is made from his standing statements, and again from his real lines | Reading his reviewed trades | There were none: the store was empty |
 | 51 | The facts are a tested list in the repo, the inventory of his lines stays out of it | The inventory as a table in the design | The repo holds platform facts, never how he trades |
+| 52 | A simulation whose log holds events this code no longer knows is "from before": read only, its file untouched, never archived. A system of that build too | Letting it play on, or deleting it | Its days were dealt and judged by other rules than today's, and no data of his is deleted |
+| 53 | Weekdays only and no entry beyond the price, both as settings, until he says otherwise | Stopping to ask | He said to pick the best and not stop for questions (2026-11-23) |
 
 ## Build order
 

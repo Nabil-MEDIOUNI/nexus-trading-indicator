@@ -276,7 +276,7 @@
       alertById = new Map(l.map((a, i) => [a.id, alertLines[i]]));
       state.alerts = l.map((a) => ({ id: a.id, price: a.price, name: a.name || "" }));
     };
-    // a position's levels as price lines (the Simulator's level 3): the entry grey, the stop red, the target green, TradingView's
+    // a position's levels as price lines (the Simulator's day): the entry grey, the stop red, the target green, TradingView's
     // own colours. [{price, kind: entry|stop|target, title}], drawn again only when they change
     let levelLines = [], levelSig = "";
     state.levels = [];

@@ -20,23 +20,11 @@ const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const ROOT = path.join(__dirname, "..", "..");
 const SETUPS_FILE = process.env.NEXUS_SETUPS_FILE || path.join(__dirname, "..", "setups", "setups.json");
 
-// every graduated system's own setups file (data/systems/<id>/setups.json, server/system_rules.py): its rules run beside
-// the setups of setups.json, each trade tagged with its system
-const SYSTEMS_DIR = process.env.NEXUS_SYSTEMS_DIR || "";
-function systemFiles() {
-  if (!SYSTEMS_DIR) return [];
-  try { return fs.readdirSync(SYSTEMS_DIR).map((d) => path.join(SYSTEMS_DIR, d, "setups.json")).filter((f) => fs.existsSync(f)); } catch (e) { return []; }
-}
-
-// the setups of the file and of every system, each with its module loaded (a setup whose module cannot load is said in the run's errors)
-function setupsOf(file = SETUPS_FILE, systems = file === SETUPS_FILE ? systemFiles() : []) {
+// the setups of the file, each with its module loaded (a setup whose module cannot load is said in the run's errors)
+function setupsOf(file = SETUPS_FILE) {
   let list = [];
-  for (const f of [file, ...systems]) {
-    try { list = list.concat(JSON.parse(fs.readFileSync(f, "utf8")).setups || []); } catch (e) { /* a file that cannot be read adds no setup */ }
-  }
+  try { list = JSON.parse(fs.readFileSync(file, "utf8")).setups || []; } catch (e) { list = []; }
   return list.map((s) => {
-    // a system's rule is never loaded here: it runs in its own fenced process with this market's candles only (rule-host.js)
-    if (s.system) return { setup: s, rule: path.resolve(ROOT, String(s.module || "")) };
     try { return { setup: s, mod: require(path.resolve(ROOT, String(s.module || ""))) }; } catch (e) { return { setup: s, error: `${s.key}: its module cannot be read (${e.message})` }; }
   });
 }
@@ -55,38 +43,17 @@ function candlesOf(db, coin, now) {
   };
 }
 
-// each system rule's time in this run: a rule that runs too long is stopped for the rest of the run, so one rule never
-// keeps the other systems' trades from Live (a review, 2026-11-23: 73 markets of a hanging rule outran the whole run)
-const RULE_BUDGET = 240000, RULE_TIMEOUT = Number(process.env.NEXUS_RULE_TIMEOUT) || 60000, spent = new Map(), stopped = new Set();
-
 // a trade of the live list
 function liveTrade(coin, setup, f) {
-  const own = { coin, source: "live", setup: setup.name || setup.key, id: `live|${coin}|${setup.key}|${f.key}` };
-  // a system's row: the host's fields come last, a rule's row never names another market, system or setup
-  if (setup.system) return Object.assign({ tf: "5m" }, f, own, { system: setup.system });
-  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, f, { id: own.id });
+  return Object.assign({ coin, tf: "5m", source: "live", setup: setup.name || setup.key }, f, { id: `live|${coin}|${setup.key}|${f.key}` });
 }
 
 // every trade of one coin: each setup's own, then the label of a trade that fires while another trade of the coin is open
-function scan(coin, c, now, from, setups = setupsOf(), errors = []) {
+function scan(coin, c, now, from, setups = setupsOf()) {
   const out = [];
   // two days back, or back to the last run when the computer slept longer (14 days at most: the candles reach 50)
   const since = Math.max(now - 14 * DAY, Math.min(now - 2 * DAY, Number.isFinite(from) ? from : Infinity));
-  for (const { setup, mod, rule } of setups) {
-    if (rule) {
-      if (stopped.has(rule)) continue;
-      const H = require("./rule-host.js"), t0 = Date.now(), left = RULE_BUDGET - (spent.get(rule) || 0);
-      const job = { coin, from: since, to: now, candles: H.pack(c, H.readsMinutes(rule) ? since - 2 * DAY : NaN, now) };
-      const got = H.run(rule, { key: setup.key, name: setup.name }, [job], Math.max(1000, Math.min(RULE_TIMEOUT, left))), r = got.error ? got : got.results[0];
-      spent.set(rule, (spent.get(rule) || 0) + Date.now() - t0);
-      if (got.error === "the rule ran too long" || spent.get(rule) >= RULE_BUDGET) {
-        stopped.add(rule);
-        errors.push(`${setup.key}: stopped for this run, it ran too long`);
-      }
-      if (r.error) { errors.push(`${coin} ${setup.key}: ${r.error}`); continue; }
-      for (const f of r.rows) out.push(liveTrade(coin, setup, f));
-      continue;
-    }
+  for (const { setup, mod } of setups) {
     if (!mod || typeof mod.scan !== "function") continue;
     for (const f of mod.scan({ coin, candles: c, now, since, setup }) || []) if (f && f.key != null) out.push(liveTrade(coin, setup, f));
   }
@@ -116,7 +83,7 @@ function run(opts = {}) {
   const db = new DatabaseSync(T.HISTORY, { readOnly: true });
   try {
     for (const coin of opts.coins || T.COINS) {
-      try { trades.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups, errors)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
+      try { trades.push(...scan(coin, candlesOf(db, coin, now), now, opts.since, setups)); } catch (e) { errors.push(`${coin}: ${e.message}`); }
     }
   } finally { db.close(); }
   return { at: now, trades, errors };

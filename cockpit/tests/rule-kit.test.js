@@ -1,4 +1,4 @@
-// The kit a system's rule module is built on (tools/rule-kit.js): the chart at a close never changes when later candles
+// The kit a reader of the chart is built on (tools/rule-kit.js): the chart at a close never changes when later candles
 // arrive (no lookahead), the windows of the day follow the New York clock in winter and summer, a row with a stop or a target
 // on the wrong side is no trade. Run: npm run test:unit
 "use strict";

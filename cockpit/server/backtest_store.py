@@ -276,7 +276,7 @@ def _backtest_trade(x):
         "setup": _text(
             x.get("setup") or "", 300
         ),  # a setup's name carries its conditions
-        # the graduated system whose rule found it (docs/simulator.md, After graduation), None for a trade of no system
+        # the system that found it (a simulation he made a system, docs/simulator-design.md), None for a trade of no system
         "system": x["system"]
         if isinstance(x.get("system"), str)
         and re.fullmatch(r"c_[a-z0-9]{6,24}", x["system"])

@@ -57,7 +57,7 @@ def stop_claude(body):
     return {"stopped": p is not None}
 
 
-def ask_claude(prompt, look_in=None, effort=None, raw=False):
+def ask_claude(prompt, look_in=None, effort=None):
     """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
     with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it: then HttpError 409 "stopped"."""
     call = getattr(_claude_call, "id", None)
@@ -66,7 +66,7 @@ def ask_claude(prompt, look_in=None, effort=None, raw=False):
             _claude_stopped.discard(call)
             raise HttpError(409, "stopped", STOPPED)
     # its working folder exists before it starts: on a fresh desk the Reviews folder is made by the first review, and the
-    # Simulator's lesson talk asks Claude before any (the level 4 talk's tests, 2026-11-22: "the directory name is invalid")
+    # Simulator's lesson talk asks Claude before any (the talk's tests, 2026-11-22: "the directory name is invalid")
     os.makedirs(look_in or shared.REVIEWS_DIR, exist_ok=True)
     try:
         p = subprocess.Popen(
@@ -137,5 +137,4 @@ def ask_claude(prompt, look_in=None, effort=None, raw=False):
             f"Claude did not answer (exit {p.returncode}): {why[:160]}",
         )
     # no dash and no semicolon in anything the application shows, whichever prompt asked
-    # raw: code, whose semicolons and dashes are its own (a system's rule, system_rules.py): only words are made plain
-    return text if raw else reviews_replies.plain_text(text)
+    return reviews_replies.plain_text(text)
