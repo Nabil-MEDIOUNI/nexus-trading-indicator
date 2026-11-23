@@ -250,3 +250,47 @@ test("from level 3 a trade's setup is named while it is open, its reasons are ke
   expect([p1.explained, p1.reasons.map((x) => x.words).sort()]).toEqual([1, ["The 15m FVG held on the retest", "The 4H was up"]]);
   expect(errors).toEqual([]);
 });
+
+test("two tabs of one day: the one left behind is told the day moved on and reloads it, nothing placed twice", async ({ page, app, context }) => {
+  test.setTimeout(400000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page);
+  await openDay(page, cid, rid);
+  const other = await context.newPage();
+  await other.setViewportSize({ width: 1440, height: 900 });
+  await openDay(other, cid, rid);
+  expect((await api(other, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.moment + 30 * 60000 }, { "Idempotency-Key": "tab-b" })).status).toBe(200);
+  await drawLong(page); // the first tab still stands at 07:00
+  await page.locator("#sdPlace").click();
+  await expect(page.locator("#sdPlaceErr")).toContainText("Another tab moved this day on.");
+  expect((await day(page, cid, rid)).positions).toEqual([]);
+  await page.locator("#sdReload").click();
+  await expect(page.locator("#sdWhen")).toHaveText(/07:30/);
+  await other.close();
+});
+
+test("a reload while Claude answers keeps his words and shows the reply when it comes", async ({ page, app }) => {
+  test.setTimeout(400000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
+  await drawLong(page);
+  await page.locator("#sdPlace").click();
+  await expect(page.locator(".sd-pos.is-open .review-msg .who")).toHaveText(["Claude"]);
+  await page.locator(".sd-pos.is-open textarea").fill("Please wait long, why is my stop there?"); // the stand-in takes 30 s
+  await page.locator(".sd-pos.is-open button[type='submit']").click();
+  await expect(page.locator(".sd-pos.is-open .review-msg.thinking")).toBeVisible();
+  await page.waitForTimeout(1500); // his words are on the server, Claude still answers
+  await page.reload();
+  await openDay(page, cid, rid);
+  await expect(page.locator(".sd-pos.is-open .review-msg.trader .txt")).toContainText(["Please wait long, why is my stop there?"]);
+  await expect(page.locator(".sd-pos.is-open .review-msg.thinking")).toBeVisible(); // the reply is still coming
+  await expect(page.locator(".sd-pos.is-open .review-msg.thinking .review-stop")).toHaveCount(0);
+  await expect(page.locator(".sd-pos.is-open .review-msg:not(.thinking) .who")).toHaveText(["Claude", "You"]); // no reply yet
+  await expect(page.locator(".sd-pos.is-open .review-msg:not(.thinking) .who")).toHaveText(["Claude", "You", "Claude"], { timeout: 60000 });
+  await expect(page.locator(".sd-pos.is-open .review-msg.thinking")).toHaveCount(0); // the reply in, the waiting line gone
+});
