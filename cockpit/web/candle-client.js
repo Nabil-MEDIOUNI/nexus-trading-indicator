@@ -36,7 +36,7 @@ const CandleClient = (function () {
       // nothing after the round's moment (docs/simulator.md), never from /api/candles
       const isRound = String(coin).startsWith("round:"), rm = isRound ? String(coin).match(ROUND) : null;
       if (isRound && !rm) throw new Error("Not a round of the Simulator");
-      const url = rm ? `/api/v1/courses/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}`;
+      const url = rm ? `/api/v1/courses/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}${typeof window !== "undefined" && window.NexusCut ? `&cut=${Math.floor(window.NexusCut)}` : ""}`; // a cut chart: nothing after its moment
       const ask = async () => { const r = await fetch(url, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
       // only an answer that reaches the last hours can wait on Kraken (the history keeper is minutes behind): an older window
       // (a replay, a review, a round) is answered from the history at once and never waits its turn behind the slow ones

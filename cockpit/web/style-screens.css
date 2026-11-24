@@ -427,19 +427,19 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 /* the first page on a phone: each simulation a card, never a table wider than the screen. Its name and its one action on
    the first line, its style and where it stands under them, then its counts, each with its column's name */
 @media (max-width: 640px) {
-  #simList thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  #simList thead th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); } /* read, never seen: each head one pixel as .sr is */
-  #simList, #simList tbody { display: block; }
-  #simList tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  #simList tr:last-child { border-bottom: 0; }
-  #simList :is(th, td) { display: block; padding: 0; border: 0; text-align: left; }
-  #simList th[scope="row"] { order: 1; flex: 1 1 0; min-width: 0; }
-  #simList .sim-act { order: 2; }
-  #simList .sim-style { order: 3; flex: 1 0 100%; color: var(--ink2); }
-  #simList .sim-stands { order: 4; flex: 1 0 100%; }
-  #simList td.num { order: 5; }
-  #simList td.num::before { content: attr(data-label) " "; color: var(--ink2); font-family: var(--font); }
-  #simList td.num:empty { display: none; }
+  :is(#simList, #simArchived) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :is(#simList, #simArchived) thead th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); } /* read, never seen: each head one pixel as .sr is */
+  :is(#simList, #simArchived), :is(#simList, #simArchived) tbody { display: block; }
+  :is(#simList, #simArchived) tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  :is(#simList, #simArchived) tr:last-child { border-bottom: 0; }
+  :is(#simList, #simArchived) :is(th, td) { display: block; padding: 0; border: 0; text-align: left; }
+  :is(#simList, #simArchived) th[scope="row"] { order: 1; flex: 1 1 0; min-width: 0; }
+  :is(#simList, #simArchived) .sim-act { order: 2; }
+  :is(#simList, #simArchived) .sim-style { order: 3; flex: 1 0 100%; color: var(--ink2); }
+  :is(#simList, #simArchived) .sim-stands { order: 4; flex: 1 0 100%; }
+  :is(#simList, #simArchived) td.num { order: 5; }
+  :is(#simList, #simArchived) td.num::before { content: attr(data-label) " "; color: var(--ink2); font-family: var(--font); }
+  :is(#simList, #simArchived) td.num:empty { display: none; }
   .sim-list .tbl-wrap { overflow: visible; }
 }
 #setFreshNote:empty { display: none; } /* no blank line under Start fresh until it has something to say */
@@ -504,3 +504,111 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 .sim-bar input { width: 100%; box-sizing: border-box; }
 .sim-bar .review-btns { padding-bottom: 0; }
 @media (max-width: 480px) { .sim-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sim-bar .review-btns { grid-column: 1 / -1; } }
+/* the Simulator as its wireframes (docs/simulator-plan.md, phase 10). One spacing scale (4 8 12 16 24), a card's padding
+   the same left and right and top and bottom, a table inside a card with no border under its last row, a row that leads
+   somewhere clickable on its whole width with a hover and a focus state */
+#simulatorBody .rp-card { padding: 16px 24px; }
+@media (min-width: 641px) {
+  #simulatorBody .rp-card .rp-table :is(th, td) { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  #simulatorBody .rp-card .rp-table thead th { padding-top: 0; color: var(--ink2); font-size: var(--text-sm); font-weight: 500; }
+  #simulatorBody .rp-card .rp-table :is(th, td):first-child { padding-left: 8px; }
+  #simulatorBody .rp-card .rp-table :is(th, td):last-child { padding-right: 8px; }
+}
+#simulatorBody .rp-card .rp-table tbody tr:last-child > * { border-bottom: 0; }
+#simulatorBody tr.sim-row { cursor: pointer; }
+#simulatorBody tr.sim-row:hover > * { background: var(--hover); }
+#simulatorBody tr.sim-row:focus-within > * { background: var(--hover); }
+.sim-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.sim-acts .btn.icon-only { width: 32px; padding: 0; justify-content: center; }
+.sim-archived { margin-top: 16px; }
+.sim-archived > summary { display: flex; align-items: baseline; gap: 8px; min-height: 32px; cursor: pointer; list-style: none; }
+.sim-archived > summary::-webkit-details-marker { display: none; }
+.sim-archived[open] > summary { margin-bottom: 12px; }
+#simRename .sim-field { margin: 4px 0 0; }
+#simRename .sim-field input { width: 100%; max-width: none; }
+#simRename .sim-err:empty { display: none; }
+@media (max-width: 640px) {
+  #simulatorBody .rp-card { padding: 16px; }
+  :is(#simList, #simArchived) tr.sim-row { padding: 12px 8px; }
+}
+@media (max-width: 640px) {
+  #simulatorBody tr.sim-row:is(:hover, :focus-within) { background: var(--hover); }
+  #simulatorBody tr.sim-row:is(:hover, :focus-within) > * { background: none; }
+}
+/* a day's side as its wireframe: sections split by hairlines, never a card inside a card. A plan's four figures in one row,
+   the day's trades as rows that open their trade, its story and its talk. 12px between the blocks of a section */
+#simDetail .sd-pos { gap: 12px; margin: 0; padding: 0; border: 0; border-radius: 0; }
+#simDetail .sd-pos.is-draft, #simDetail .sd-pos.is-open { padding-bottom: 16px; }
+#simDetail .sd-pos .sd-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+#simDetail .sd-nums > div { display: grid; gap: 4px; min-width: 0; }
+#simDetail .sd-nums b { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#simDetail .sd-trades { gap: 0; }
+#simDetail .sd-trades > li + li { border-top: 1px solid var(--line); }
+#simDetail .sd-trades summary { align-items: center; gap: 8px 12px; min-height: 44px; padding: 10px 8px; border-radius: 6px; }
+#simDetail .sd-trades summary:hover { background: var(--hover); color: inherit; }
+#simDetail .sd-trades .sd-pos[open] { padding-bottom: 16px; }
+#simDetail .sd-trades .sd-pos[open] > :not(summary) { margin-inline: 8px; }
+#simDetail .sd-sub { margin: 4px 0 8px; }
+#simDetail .sd-pos > .k, #simDetail .sd-pos > p { margin: 0; }
+/* the day's sections start where the day's title starts: one left edge down the side */
+#simDetail .review-sec { margin-top: 16px; padding: 16px 0 0; }
+/* the day's figures as the wireframe's row: a name over its number, no box around each */
+#simDetail .sd-figs { gap: 12px; margin: 0 0 16px; }
+#simDetail .sd-figs li { gap: 4px; padding: 0; border: 0; border-radius: 0; }
+#simDetail .sd-figs li { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+#simDetail .sd-done-h { margin: 0 0 12px; }
+/* what comes next on a day: a part of its section, never a box inside it */
+#simDetail .review-nopos { margin-top: 0; padding: 0; border-radius: 0; background: none; }
+#simDetail .review-nopos > p { margin: 0 0 12px; }
+#simDetail .review-nopos .review-btns { padding-bottom: 0; }
+#simDetail .review-nopos .review-btns + .review-btns { margin-top: 8px; }
+/* a simulation's page as its wireframe: one surface, sections split by hairlines, the steps, two columns */
+#simulatorBody .rp-card.sim-surface { padding: 0; }
+.sim-surface > .sim-sec { display: grid; gap: 12px; min-width: 0; padding: 16px 24px; }
+.sim-surface > .sim-sec + .sim-sec { border-top: 1px solid var(--line); }
+.sim-sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.sim-sh h3 { margin: 0; font-size: var(--text-base); font-weight: 600; }
+.sim-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sim-col { display: grid; gap: 12px; min-width: 0; }
+.sim-col > p, .sim-sec > p { margin: 0; }
+.sim-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.sim-steps li { display: grid; gap: 4px; align-content: start; min-width: 0; padding-top: 12px; border-top: 3px solid var(--line); }
+.sim-steps li.done { border-color: var(--pos); }
+.sim-steps li.now { border-color: var(--accent); }
+.sim-steps b { font-size: var(--text-sm); font-weight: 600; }
+.sim-steps li.next b { color: var(--ink2); font-weight: 500; }
+.sim-steps small { color: var(--ink2); font-size: var(--text-xs); line-height: 1.45; }
+.sim-rests { display: grid; margin: 0; padding: 0; list-style: none; }
+.sim-rests li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+.sim-rests li:first-child { padding-top: 0; }
+.sim-rests li:last-child { padding-bottom: 0; border-bottom: 0; }
+.sim-rests small { color: var(--ink2); font-size: var(--text-xs); white-space: nowrap; }
+a.link { color: var(--accent); font-size: var(--text-sm); font-weight: 500; text-decoration: none; }
+a.link:hover { text-decoration: underline; }
+a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sim-surface td.wrapc { white-space: normal; }
+.sim-how-page .sim-how-setup { padding: 0; border: 0; }
+@media (max-width: 940px) { .sim-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .sim-surface > .sim-sec { padding: 16px; }
+  .sim-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sim-rests li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+/* a folded part opened: 8px between its summary and each block under it */
+#simulatorBody :is(.sim-more, .sd-earlier)[open] > * { margin-top: 0; margin-bottom: 0; }
+#simulatorBody :is(.sim-more, .sd-earlier)[open] > * + * { margin-top: 8px; }
+/* the Simulator's tables: one font, figures tabular, heads and links never broken across lines */
+#simulatorBody .rp-table :is(th, td) { font-family: var(--font); font-variant-numeric: tabular-nums; }
+#simulatorBody .rp-table thead th { white-space: nowrap; }
+#simulatorBody .rp-table :is(a.link, .sim-act) { white-space: nowrap; }
+#simulatorBody .rp-table th[scope="row"] .sim-name { min-width: 12ch; }
+/* a setup's own page: each part (its check, checked against your days, the backtest, its variants, the exam, mine or not
+   mine) a section of the surface under a hairline, as the wireframe. The name is the page's title, never said twice */
+.sim-one-setup .sim-how-setup { display: grid; gap: 12px; }
+.sim-one-setup .sim-how-setup > .sim-h h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sim-one-setup .sim-how-setup > .sim-h:not(:has(.pill)) { display: none; }
+.sim-one-setup .sim-how-setup > * { margin: 0; }
+.sim-one-setup h5.sd-sub { margin: 4px -24px 0; padding: 16px 24px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--text-base); font-weight: 600; }
+.sim-one-setup .sim-check { display: grid; gap: 12px; }
+.sim-one-setup .sim-check > * { margin: 0; }
+@media (max-width: 720px) { .sim-one-setup h5.sd-sub { margin-inline: -16px; padding-inline: 16px; } }

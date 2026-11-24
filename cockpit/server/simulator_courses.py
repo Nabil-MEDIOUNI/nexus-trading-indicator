@@ -9,7 +9,8 @@ The API (tests/test_simulator_courses.py):
   POST /api/v1/courses                         a new course: {name, style, sessions}. Its id comes from the Idempotency-Key,
                                                so a double click or a retry can only ever make one course.
   GET  /api/v1/courses/{id}                    one course with its configuration. ETag: its version (its last event's number).
-  POST /api/v1/courses/{id}/archive            archived, still read, never changed again
+  POST /api/v1/courses/{id}/archive            archived: read only until he takes it out again (unarchive)
+  POST /api/v1/courses/{id}/unarchive|delete|restore|rename   a delete keeps its events, Settings restores it
   POST /api/v1/courses/{id}/rounds             a day dealt: {"kind": "blind"}
   GET  /api/v1/courses/{id}/rounds[/{round}]   its days, or one
   POST .../rounds/{round}/moves                the day's moment moved forward: {"to"}
@@ -351,7 +352,24 @@ def _fold_one(cid, c, e):
             c, e
         )  # how you trade (simulator_how.py), conditions and locks (simulator_conditions.py)
     if t == "course.archived":
+        c["was"] = c[
+            "status"
+        ]  # what it goes back to when he takes it out of the archive
         c["status"], c["archived_at"] = "archived", e["berlin"]
+    elif t == "course.unarchived":
+        if c["status"] == "archived":
+            c["status"], c["archived_at"] = c.pop("was", "locked"), None
+    elif t == "course.deleted":
+        if c["status"] != "deleted":
+            c["was_deleted"] = c["status"]
+            c["status"], c["deleted_at"] = "deleted", e["berlin"]
+    elif t == "course.restored":
+        if c["status"] == "deleted":
+            c["status"], c["deleted_at"] = c.pop("was_deleted", "locked"), None
+    elif t == "course.renamed":
+        c["renamed"] = (
+            str(d.get("name") or "") or None
+        )  # his settings never change, the name is not one of them
     elif t == "course.graduated":
         if c["status"] != "locked":
             return c  # only a playing course graduates: an event out of order is passed over
@@ -665,7 +683,7 @@ def _fold(cid, events):
         except (KeyError, TypeError, AttributeError, Problem):
             continue
     if c is not None:
-        c["name"] = c["config"]["goal"]["name"]
+        c["name"] = c.get("renamed") or c["config"]["goal"]["name"]
         for r in c["rounds"].values():
             for n, raw in reversed(r.pop("_drawn", [])):
                 kept, bad = S.drawings_of(raw)
@@ -695,15 +713,20 @@ def course(cid):
     # a log that holds events this code no longer knows was written by an earlier build: the simulation is kept as it
     # was and read only (docs/simulator-plan.md, phase 1). Its days were dealt and judged by other rules than today's.
     # A system of that build too: its rules no longer run, and what it did after those events cannot be read
-    if c and c["status"] != "archived" and got["unknown"]:
+    if c and c["status"] not in ("archived", "deleted") and got["unknown"]:
         c["status"] = "before"
     with _FOLD_LOCK:
         _FOLD[path] = (stat, c)
     return json.loads(json.dumps(c)) if c else None
 
 
-def courses():
-    out = [c for c in (course(cid) for cid in LOG.courses()) if c]
+def courses(deleted=False):
+    """His simulations in the order made. A deleted one is kept on disk, listed only when asked (Settings restores it)."""
+    out = [
+        c
+        for c in (course(cid) for cid in LOG.courses())
+        if c and (c["status"] == "deleted") == deleted
+    ]
     return sorted(
         out, key=lambda c: (c["created_ms"], c["id"])
     )  # in the order made, to the millisecond
@@ -756,6 +779,7 @@ def _light(c):
             "created_at",
             "archived_at",
             "graduated_at",
+            "deleted_at",
         )
     }
     out.update(_counts(c))
@@ -842,10 +866,10 @@ def _match(headers, c):
         )
 
 
-def _name_free(name):
+def _name_free(name, but=None):
     low = name.strip().lower()
     for c in courses():
-        if c["status"] != "archived" and c["name"].lower() == low:
+        if c["id"] != but and c["status"] != "archived" and c["name"].lower() == low:
             raise Problem(
                 409,
                 "name-taken",
@@ -960,8 +984,8 @@ def _archive(cid, headers, read_body):
         if same is False:
             raise _key_reused()
         _match(headers, c)
-        if c["status"] == "before":
-            raise _not_playing("is archived")
+        if c["status"] == "deleted":
+            raise _not_found()
         if c["status"] == "archived":
             raise Problem(
                 409,
@@ -970,6 +994,65 @@ def _archive(cid, headers, read_body):
                 "It is archived already.",
             )
         _write(cid, key, "course.archived", {})
+    return _answer(200, course(cid))
+
+
+_LIFE = {  # what he can do to a whole simulation: (the event, the states it may come from, the refusal's words)
+    "unarchive": ("course.unarchived", ("archived",), "It is not archived."),
+    "delete": (
+        "course.deleted",
+        ("locked", "before", "archived", "graduated"),
+        "It is deleted already.",
+    ),
+    "restore": ("course.restored", ("deleted",), "It is not deleted."),
+    "rename": (
+        "course.renamed",
+        ("locked", "before", "archived", "graduated"),
+        "A deleted simulation is restored before it is renamed.",
+    ),
+}
+
+
+def _life(what, cid, headers, read_body):
+    """Unarchive, delete, restore or rename a whole simulation. A delete keeps every event on disk: the simulation leaves the
+    list and Settings can restore it (nothing he made is ever lost)."""
+    key = _need_key(headers)
+    if what == "rename":
+        body = _body(read_body)
+    else:
+        read_body()  # read whatever came with it, so it never spoils the next request on the connection
+        body = {}
+    type_, may, refused = _LIFE[what]
+    data = {}
+    if what == "rename":
+        name = body.get("name")
+        if not (isinstance(name, str) and 1 <= len(name.strip()) <= NAME_MAX):
+            raise _invalid(
+                [
+                    {
+                        "pointer": "/name",
+                        "detail": f"a name of 1 to {NAME_MAX} characters",
+                    }
+                ]
+            )
+        data = {"name": name.strip()}
+    if not course(cid):
+        raise _not_found()
+    with LOG.hold(cid):
+        c = course(cid)
+        same = LOG.same_request(cid, key, type_, data)
+        if same:
+            return _answer(200, c, True)
+        if same is False:
+            raise _key_reused()
+        _match(headers, c)
+        if c["status"] not in may:
+            raise Problem(409, "course-" + what, "Not now", refused)
+        if what == "rename":
+            _name_free(data["name"], but=cid)
+        if what == "restore":
+            _name_free(c["name"], but=cid)
+        _write(cid, key, type_, data)
     return _answer(200, course(cid))
 
 
@@ -2214,7 +2297,8 @@ def handle(method, path, headers, read_body, query=""):
         rest = parts[1:]
         if not rest:
             if method == "GET":
-                return 200, {}, {"courses": [_light(c) for c in courses()]}
+                deleted = "deleted=1" in (query or "")
+                return 200, {}, {"courses": [_light(c) for c in courses(deleted)]}
             if method == "POST":
                 return _create(headers, read_body)
             raise Problem(
@@ -2250,6 +2334,8 @@ def handle(method, path, headers, read_body, query=""):
             return H.route(method, cid, rest[1:], headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
+        if len(rest) == 2 and rest[1] in _LIFE and method == "POST":
+            return _life(rest[1], cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
     except Problem as p:
         return p.status, p.headers, p

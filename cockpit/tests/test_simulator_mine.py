@@ -9,6 +9,7 @@ import json
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
 import test_simulator_scout as TS
 
+import simulator_courses as C
 import simulator_mine as M
 
 
@@ -100,3 +101,28 @@ class Marks(TS.ScoutBase):
             f"/setups/{sid}/mine", {"item": 99999, "mark": "mine"}, "m1"
         )
         self.assertEqual((st, self.kind(got)), (422, "invalid"))
+
+    def test_a_sample_marked_in_one_simulation_is_marked_in_every_other(self):
+        sid = self.ran()
+        m = self.mine(sid)
+        item = m["items"][0]["item"]
+        c2, _ = self.create("Another simulation")
+        C._write(
+            c2["id"],
+            "elsewhere",
+            "mine.marked",
+            {"run": m["run"], "item": item, "mark": "mine", "why": ""},
+        )
+        self.assertEqual(
+            self.mine(sid)["items"][0]["mark"],
+            "mine",
+            "the mark of the other simulation is his",
+        )
+        st, _, got = self.act(
+            f"/setups/{sid}/mine",
+            {"item": item, "mark": "not-mine", "why": "x"},
+            "again",
+        )
+        self.assertEqual(
+            (st, self.kind(got)), (409, "marked"), "never marked a second time"
+        )

@@ -310,11 +310,12 @@ class FromBefore(TP.DayBase):
             key="a1",
             match=f'"{one["version"]}"',
         )
-        self.assertEqual(
-            (st, body["type"].rsplit("/", 1)[-1]), (409, "course-not-locked")
-        )
+        # no dead end (docs/simulator-plan.md, phase 10): it can be archived, and its earlier log stays as it was
+        self.assertEqual((st, body["status"]), (200, "archived"), body)
         with open(path, encoding="utf-8") as f:
-            self.assertEqual(f.read(), text, "not a byte of its log changed")
+            self.assertTrue(
+                f.read().startswith(text), "not a byte of its earlier log changed"
+            )
 
     def test_a_system_from_before_is_from_before_too(self):
         import simulator_courses as C

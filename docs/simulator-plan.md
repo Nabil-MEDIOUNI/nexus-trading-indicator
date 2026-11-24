@@ -375,6 +375,10 @@ layout rules below. A deliberate break of each rule fails it.
    sample marked once per trader, the exam's dates written at the lock, the variants a version, the family tries a
    family, Berlin time on every clock.
 
+**Done so far (2026-11-24, first slice).** Items 1 to 6 built: the layout rules as a test, the first page, a day's side,
+a simulation's page, a setup's page, Mine or not mine's page, Settings, every finding of the phase 9 review (decision 62).
+Left: the stress of every page at 320 to 1920 with the most data, and the walk.
+
 **Edge cases.** The longest name, the smallest width, an empty table, a table of a hundred rows, a day with ten trades,
 a simulation from before, a simulation archived and opened by its address, a slow server, a refused write.
 

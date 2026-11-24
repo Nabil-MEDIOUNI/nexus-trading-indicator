@@ -27,34 +27,37 @@ test("a marked trade's result is never shown: only the totals, once every trade 
   expect((await post(page, `${c}/setups/${sid}/backtest/bar`, { avg_r: 0, win_rate: 0 }, "bar")).status).toBe(200);
   expect((await post(page, `${c}/setups/${sid}/backtest`, {}, "bt")).status).toBe(202);
   await expect.poll(async () => (await api(page, "GET", `${c}/how`)).body.setups.find((s) => s.id === sid).backtest.run.state, { timeout: 180000 }).toBe("done");
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
-  const mine = page.locator(".sim-how-setup", { has: page.locator("h4", { hasText: "London sweep long" }) }).locator('h5:text-is("Mine or not mine") + .sim-check');
-  const rows = mine.locator("ol.sim-mine > li");
-  const n = await rows.count();
+  // the setup's page says where the sample stands, and leads to its own page: one trade at a time
+  await page.goto(`/simulator/${cid}/setups/${sid}?asof=${ASOF}`);
+  await page.getByRole("link", { name: "Start marking" }).click();
+  await expect(page.locator(".sim-mine-page")).toBeVisible();
+  const n = Number((await page.locator(".sim-head .k").innerText()).match(/of (\d+)/)[1]);
   expect(n).toBeGreaterThan(1);
-  await labelsOf(page, "#simulatorBody", "mine or not mine, a sample to mark", ["Teaching", "London sweep long"]);
-  const resultShown = async () => (await mine.innerText()).match(/-?\d+(\.\d+)?R\b/);
+  await labelsOf(page, "#simulatorBody", "mine or not mine, a trade to mark", ["Teaching", "London sweep long"]);
+  const body = page.locator("#simulatorBody");
+  const resultShown = async () => (await body.innerText()).match(/-?\d+(\.\d+)?R\b/);
   for (let i = 0; i < n; i++) {
+    await expect(page.locator(".sim-head .k")).toContainText(`Trade ${i + 1} of ${n}`);
     expect(await resultShown(), "no result of any trade while the sample is marked").toBeNull();
-    const row = rows.nth(i);
-    if (i % 2 === 0) await row.getByRole("button", { name: "Mine", exact: true }).click();
+    if (i % 2 === 0) await page.getByRole("button", { name: "Mine", exact: true }).click();
     else {
-      await row.getByLabel("What did you see that it did not?").fill("The 4H was against it.");
-      await row.getByRole("button", { name: "Not mine", exact: true }).click();
+      await page.getByLabel("If not, what did you see that it did not?").fill("The 4H was against it.");
+      await page.getByRole("button", { name: "Not mine", exact: true }).click();
     }
-    await expect(row).toContainText(i % 2 === 0 ? "Mine." : "Not mine: The 4H was against it.");
-    await expect(row).not.toContainText(/\d+(\.\d+)?R\b/);
+    await expect(page.locator(".sim-head .k")).toContainText(`${i + 1} marked`);
   }
   // every trade marked: only the totals of mine against not mine
-  await expect(mine).toContainText(/Mine: \d+ trades?, -?\d+(\.\d+)?R in all\. Not mine: \d+ trades?, -?\d+(\.\d+)?R in all\./);
-  for (let i = 0; i < n; i++) await expect(rows.nth(i)).not.toContainText(/\d+(\.\d+)?R\b/);
+  await expect(body).toContainText(/Mine: \d+ trades?, -?\d+(\.\d+)?R in all\. Not mine: \d+ trades?, -?\d+(\.\d+)?R in all\./);
+  await page.goto(`/simulator/${cid}/setups/${sid}/mine/2?asof=${ASOF}`);
+  await expect(body).toContainText("Not mine: The 4H was against it.");
   await expectNoViolations(page);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await hasHorizontalOverflow(page), `nothing overflows at ${width}`).toBe(false);
   }
   // against small changes and the exam, from the page: each number a step, the exam once
-  const card = page.locator(".sim-how-setup", { has: page.locator("h4", { hasText: "London sweep long" }) });
+  await page.goto(`/simulator/${cid}/setups/${sid}?asof=${ASOF}`);
+  const card = page.locator(".sim-how-setup");
   await card.getByRole("button", { name: "Move each number a step" }).click();
   const variants = card.locator('h5:text-is("Against small changes") + .sim-check');
   await expect(variants.locator("tbody tr")).toHaveCount(6, { timeout: 180000 });
@@ -67,7 +70,8 @@ test("a marked trade's result is never shown: only the totals, once every trade 
   await labelsOf(page, "#simulatorBody", "the variants and the exam", ["Teaching", "London sweep long"]);
   // a trade's chart: stopped at its order moment, never played past it, never left for the present
   await page.setViewportSize({ width: 1280, height: 900 });
-  const href = await rows.first().getByRole("link", { name: "Open its chart" }).getAttribute("href");
+  await page.goto(`/simulator/${cid}/setups/${sid}/mine/1?asof=${ASOF}`);
+  const href = await page.getByRole("link", { name: "Open its chart" }).getAttribute("href");
   const cut = Date.parse(new URL(href, "http://x").searchParams.get("at"));
   // the server's own candles, which hold the seeded BTC day: the fixture's stand in answers ALGO only
   await page.unroute(/\/api\/candles\?/);

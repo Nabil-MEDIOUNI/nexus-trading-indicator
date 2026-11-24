@@ -24,7 +24,10 @@ _lock = threading.Lock()
 
 def _steps(v, kind):
     if kind == "pct":
-        return [round(v - 0.05, 6), round(v + 0.05, 6)]
+        # a step never takes an offset across zero: below the level is not the same idea as above it
+        return [
+            x for x in (round(v - 0.05, 6), round(v + 0.05, 6)) if v == 0 or x * v > 0
+        ]
     if kind == "r":
         return [x for x in (round(v - 0.25, 6), round(v + 0.25, 6)) if x > 0]
     if kind == "wait":
@@ -202,10 +205,14 @@ def tries_of(c, sid):
     fingerprint, the same one twice is one try."""
     fps = {x["fingerprint"] for x in (c.get("counts") or {}).get(sid) or []}
     fps |= {f for f in (c.get("scout_asked_all") or {}).get(sid) or [] if f}
-    fps |= {
+    fps |= {  # a variant is a try once it gave a number, never when it was only asked
         x["fingerprint"]
         for x in ((c.get("variants") or {}).get(sid) or {}).get("runs") or []
+        if os.path.exists(os.path.join(B.home(), x["run"], "done"))
     }
+    for mid, m in c["setups"].items():  # a setup merged into it brings its tries along
+        if m.get("status") == "merged" and m.get("into") == sid:
+            fps |= tries_of(c, mid)
     return fps
 
 
@@ -215,13 +222,13 @@ def view(c, v):
     for s in v["setups"]:
         if s["status"] in ("named", "merged"):
             own = tries_of(c, s["id"])
-            fams = set(c["setups"][s["id"]].get("families_ever") or [])
+            fam = c["setups"][s["id"]].get("family")
             fam_total = None
-            if fams:
+            if fam:  # the family it is in now: every setup ever under that family, so its sum never falls
                 under = {
                     sid
                     for sid, x in c["setups"].items()
-                    if fams & set(x.get("families_ever") or [])
+                    if fam in (x.get("families_ever") or [])
                 }
                 fam_total = len(set().union(*(tries_of(c, x) for x in under)))
             s["tries"] = {"setup": len(own), "family": fam_total}
@@ -247,10 +254,17 @@ def view(c, v):
                     "whole": rep["whole"] if rep else None,
                 }
             )
+        latest = len((s.get("check") or {}).get("locks") or [])
+        ended = all(
+            os.path.exists(os.path.join(B.home(), x["run"], "done"))
+            for x in asked["runs"]
+        )
         s["variants"] = {
             "version": asked["version"],
+            "out_of_date": asked["version"]
+            != latest,  # a newer version is locked: its own variants are asked anew
             "rows": rows,
-            "state": job.get("state") or "done",
+            "state": job.get("state") or ("done" if ended else "stopped"),
             "done": job.get("done"),
             "of": job.get("of"),
             "detail": job.get("detail"),

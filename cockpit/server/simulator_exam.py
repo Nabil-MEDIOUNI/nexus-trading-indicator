@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 
 import simulator_courses as C
 import simulator_how as H
@@ -25,7 +26,9 @@ import readable_days
 EVENTS = (
     "exam.asked",
 )  # his request for the exam of a version: the ledger holds its months and result
-_lock = threading.Lock()
+_lock = (
+    threading.RLock()
+)  # reentrant: the view reads the jobs under it while a route holds it
 _jobs = {}  # entry id -> { state, detail, proc }
 
 
@@ -45,11 +48,87 @@ def reset():
 
 
 def read():
+    """The ledger. A missing one is rebuilt from the exams asked in every simulation's events, and a broken one is moved
+    aside first and rebuilt the same way: a spent month is never freed by a lost file (the review of phase 9)."""
     try:
         with open(path(), encoding="utf-8") as f:
-            return json.load(f)
+            got = json.load(f)
+        if isinstance(got, dict) and isinstance(got.get("exams"), list):
+            return got
+        raise ValueError("not a ledger")
+    except FileNotFoundError:
+        pass
     except (OSError, ValueError):
-        return {"exams": []}
+        try:
+            os.replace(
+                path(), f"{path()}.broken-{int(time.time())}"
+            )  # kept, never overwritten
+        except OSError:
+            pass
+    return _rebuild()
+
+
+def _rebuild():
+    """Every exam.asked event of every simulation as its ledger entry: its months, its keys. A result the lost file held
+    is not known again, and its months stay spent."""
+    out = []
+    for cid in C.LOG.courses():
+        c = C.course(cid)
+        if not c:
+            continue
+        for e in C.LOG.read(cid)["events"]:
+            if e.get("type") != "exam.asked":
+                continue
+            d = e.get("data") or {}
+            sid, ver = d.get("setup"), d.get("version")
+            locks = (c.get("locks") or {}).get(sid) or []
+            lk = (
+                locks[ver - 1]
+                if isinstance(ver, int) and 0 < ver <= len(locks)
+                else None
+            )
+            if not lk and not d.get("key"):
+                continue
+            locked_on = d.get("locked_on") or lk.get("at", "")[:10]
+            a, z = (
+                (d["from"], d["to"])
+                if d.get("from")
+                else window(
+                    locked_on,
+                    c["config"]["days"]["sealed_months"],
+                    c["config"]["days"].get("watched_live_from"),
+                )
+            )
+            out.append(
+                {
+                    "id": d.get("entry"),
+                    "key": d.get("key") or key(lk["conditions"]),
+                    "lineage": d.get("lineage") or lineage(c, sid),
+                    "from": a,
+                    "to": z,
+                    "simulation": cid,
+                    "setup": sid,
+                    "version": ver,
+                    "locked_on": locked_on,
+                    "result": None,
+                    "rebuilt": True,
+                }
+            )
+    ledger = {"exams": out}
+    if out:
+        _write(ledger)
+    return ledger
+
+
+def _new_id():
+    """The next exam's id: never one of the ledger's, never an old exam's folder (its trades would be read again)."""
+    used = {x.get("id") for x in read()["exams"]}
+    n = len(used) + 1
+    while f"x{n}" in used or os.path.exists(
+        os.path.join(C.shared.JOURNAL_DIR, "exam", f"x{n}")
+    ):
+        n += 1
+    return f"x{n}"
 
 
 def _write(ledger):
@@ -168,6 +247,36 @@ def route(method, cid, rest, headers, read_body):
         c["config"]["days"]["sealed_months"],
         c["config"]["days"].get("watched_live_from"),
     )
+    if (
+        z <= a
+    ):  # the days he watched live began before its months: nothing honest is left to test on
+        raise C.Problem(
+            409,
+            "exam-no-months",
+            "No exam months",
+            "No exam months are left before the days you watched live.",
+        )
+    # an exam of this version cut off before its result (the server restarted): the same exam again, on the same months.
+    # Nothing new is spent, its months were spent when it was first asked
+    with _lock:
+        cut_off = [
+            x
+            for x in read()["exams"]
+            if x["setup"] == sid
+            and x["simulation"] == cid
+            and x.get("version") == lk["version"]
+            and not x.get("result")
+            and not x.get(
+                "rebuilt"
+            )  # a lost ledger's entry stays spent, never run again
+            and (_jobs.get(x["id"]) or {}).get("state") != "running"
+        ]
+        if cut_off:
+            entry = cut_off[-1]
+            _jobs[entry["id"]] = {"state": "running"}
+    if cut_off:
+        _start(c, sid, entry, lk, _span_of(c, entry))
+        return 202, {}, H.view(B._blank(C.course(cid)))
     keys = lineage(c, sid)
     was = spent(keys, a, z)
     if was:  # spent months first: whatever else is done, they cannot be taken again
@@ -186,14 +295,19 @@ def route(method, cid, rest, headers, read_body):
         )
     sp, _ = B.span(c, locked_on)
     sp = {coin: (readable_days.midnight(a), readable_days.midnight(z)) for coin in sp}
-    with _lock:
+    with (
+        C.LOG.hold(cid),
+        _lock,
+    ):  # the course first, as every route: the key, the months and both writes in one turn: a double click replays
+        if C.LOG.key_used(cid, key_):
+            return 200, {"Idempotent-Replayed": "true"}, H.view(B._blank(C.course(cid)))
         was = spent(keys, a, z)
         if was:
             raise C.Problem(
                 409, "exam-taken", "The exam's months are spent", _refused(was)
             )
         entry = {
-            "id": f"x{len(read()['exams']) + 1}",
+            "id": _new_id(),
             "key": key(lk["conditions"]),
             "lineage": keys,
             "from": a,
@@ -210,13 +324,34 @@ def route(method, cid, rest, headers, read_body):
             ledger
         )  # written before it runs: the months are spent from now on, whatever happens
         _jobs[entry["id"]] = {"state": "running"}
-    with C.LOG.hold(cid):
         C._write(
             cid,
             key_,
             "exam.asked",
-            {"setup": sid, "version": lk["version"], "entry": entry["id"]},
+            {  # all a lost ledger needs to rebuild this entry
+                "setup": sid,
+                "version": lk["version"],
+                "entry": entry["id"],
+                "key": entry["key"],
+                "lineage": entry["lineage"],
+                "from": entry["from"],
+                "to": entry["to"],
+                "locked_on": entry["locked_on"],
+            },
         )
+    _start(c, sid, entry, lk, sp)
+    return 202, {}, H.view(B._blank(C.course(cid)))
+
+
+def _span_of(c, entry):
+    """The markets and days of an exam already asked: its own months, on every market of the span its lock date gives."""
+    sp, _ = B.span(c, entry["locked_on"])
+    a, z = entry["from"], entry["to"]
+    return {coin: (readable_days.midnight(a), readable_days.midnight(z)) for coin in sp}
+
+
+def _start(c, sid, entry, lk, sp):
+    """The exam's run in its own thread, judged by the bar its backtest ran under."""
     out = os.path.join(C.shared.JOURNAL_DIR, "exam", entry["id"])
     asked = c["scout_runs"].get(sid) or {}
     bar = (
@@ -228,7 +363,6 @@ def route(method, cid, rest, headers, read_body):
         daemon=True,
         name=f"exam-{entry['id']}",
     ).start()
-    return 202, {}, H.view(B._blank(C.course(cid)))
 
 
 def _refused(x):
@@ -270,7 +404,11 @@ def view(c, v):
             if x["setup"] == sid and x["simulation"] == c["id"]
         ]
         was = spent(keys, a, z)
-        last = mine[-1] if mine else None
+        latest = len(
+            s["check"]["locks"]
+        )  # the exam belongs to the newest locked version: an older one's is its record
+        now = [x for x in mine if x.get("version") == latest]
+        last = now[-1] if now else None
         with _lock:
             job = dict(_jobs.get(last["id"]) or {}) if last else {}
         s["exam"] = {
@@ -278,11 +416,31 @@ def view(c, v):
             "to": z,
             "state": job.get("state")
             or (
-                "taken" if last and last["result"] else "open" if not last else "failed"
+                "taken"
+                if last and last["result"]
+                else "open"
+                if not last
+                else "stopped"  # cut off before its result: the same exam runs again on its months
             ),
             "detail": job.get("detail"),
             "result": last["result"] if last else None,
             "version": last["version"] if last else None,
-            "refused": _refused(was) if was else None,
+            "refused": _refused(was)
+            if was
+            else (
+                "No exam months are left before the days you watched live."
+                if z <= a
+                else None
+            ),
+            "earlier": [
+                {
+                    "version": x["version"],
+                    "from": x["from"],
+                    "to": x["to"],
+                    "result": x["result"],
+                }
+                for x in mine
+                if x.get("version") != latest and x.get("result")
+            ],
         }
     return v

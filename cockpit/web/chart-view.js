@@ -38,7 +38,7 @@ const ChartView = (function () {
     if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
   }
   let pendingAt = null, cut = null; // cut: the moment a chart may never be played past
-  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) cut = a.at; } }
+  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.at; window.NexusCut = a.at; } } } // every candle asked from now on stands as it was at the cut
   const save = () => { if (review || sim) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");

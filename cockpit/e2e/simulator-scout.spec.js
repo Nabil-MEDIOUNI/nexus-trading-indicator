@@ -45,7 +45,7 @@ test("a locked setup's backtest shows the numbers known in advance, by year, his
   expect([...new Set(ended.map((t) => dayOf(t.formed)))].sort()).toEqual([...planted].sort());
   const wins = ended.filter((t) => t.R > 0).length;
   // the page: his bar first, then the run
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   const setup = page.locator(`.sim-how-setup[data-setup="${sid}"]`);
   const bt = setup.locator("h5:text-is(\"Backtest\") + .sim-check"); // the box under its heading
   await expect(setup.locator("h5", { hasText: "Backtest" })).toBeVisible();
