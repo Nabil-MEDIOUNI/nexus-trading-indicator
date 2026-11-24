@@ -64,6 +64,9 @@ def fold(c, e):
         s = d.get("setup")
         if s in c["setups"] and isinstance(d.get("run"), str):
             c["scout_runs"][s] = {**d, "at": e["berlin"]}
+            c.setdefault("scout_asked_all", {}).setdefault(s, []).append(
+                d.get("fingerprint")
+            )  # every run asked: tries
     return c
 
 

@@ -17,10 +17,11 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 6 | Conditions and their reader | `tests/condition-reader.test.js` | Done |
 | 7 | The check | `e2e/simulator-check.spec.js` | Done |
 | 8 | The scout on history | `e2e/simulator-scout.spec.js` | Done |
-| 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Not started |
-| 10 | The bodyguard | `e2e/simulator-account.spec.js` | Not started |
-| 11 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
-| 12 | The whole thing under stress | `e2e/simulator-whole.spec.js` | Not started |
+| 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Done |
+| 10 | The pages as the wireframes, no dead ends | `e2e/simulator-wireframes.spec.js` | Not started |
+ | `e2e/simulator-account.spec.js` | Not started |
+| 12 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
+| 14 | A real trader's walk to a system | `e2e/simulator-walk.spec.js` | Not started |
 
 A phase is done when its deciding test passes, its edge cases each have a test, the full suites are green, its pages were
 looked at rendered at 1280 and 390 wide, and one fresh review of its diff found nothing blocking. Then it is committed on
@@ -337,7 +338,50 @@ one earned setup and one still learning. A setup moved to another family keeps i
 
 **Stress.** 40 versions of one setup: the page still shows which number belongs to which, and the count of tries.
 
-## Phase 10: the bodyguard
+Done on 2026-11-24 (decision 61). `server/simulator_exam.py` holds the trader's exam ledger, `server/simulator_mine.py` the
+sample and its marks, `server/simulator_variants.py` the variants and the tries. A chart address with `cut=1` and `asof` at
+the order never shows what came after it. The family with one earned setup and one learning waits for phase 10, which
+builds the states. Tests: `tests/test_exam_ledger.py` (deciding, 6), `tests/test_simulator_mine.py` (2),
+`tests/test_simulator_honesty.py` (5), `e2e/simulator-mine.spec.js` (deciding, with the variants, the exam and the labels).
+
+## Phase 10: the pages as the wireframes, no dead ends
+
+**Goal.** Every page looks like its wireframe and every thing on it can be acted on. Asked by the trader on 2026-11-24: the
+pages did not look like the wireframes, the spacing slipped again, and everything was read only.
+
+**Deciding test.** `e2e/simulator-wireframes.spec.js`: each page state of the wireframes (the first page, a new simulation,
+a day's plan, story, several trades, second trade, pass and saved day, a simulation learning, its setups, checked and
+backtested, mine or not mine) is opened on the real app with the wireframe's own data, at 1280 and 390, and held to the
+layout rules below. A deliberate break of each rule fails it.
+
+1. The layout rules, one check each, run on every page: one spacing scale, equal padding on a surface's sides, nothing
+   touching an edge or a divider, no border under a table's last row or over its first, a row that leads somewhere
+   clickable on its whole width with hover and focus, numbers right aligned and tabular, nothing overflowing at 320.
+2. The first page as its wireframe: the table in a surface, each row clickable, its own action at its end (Trade day N,
+   Continue day N), and a menu a row: rename, archive, delete (with a confirm, and an undo for archive). A simulation from
+   before can be archived or deleted, never only looked at.
+3. A simulation's page as its wireframe: the four steps on top, How you trade and Your days side by side, the setups as a
+   table (your trades, found by the system, would have appeared, backtest a trade, sealed 12 months, state, Open), the
+   trades that fit no setup and what the system cannot check yet. A setup opens its own page (its versions, checked
+   against your days with sealed and run again side by side, the backtest's stats, year table and the three honesty
+   lines, its variants, its exam). Mine or not mine is a page of its own, one trade at a time, its market hidden, its
+   chart stopped at the order, the result shown as hidden.
+4. A day as its wireframe: the side's sections split by hairlines, the four figures in one row, the day's trades as rows
+   that open their trade, its story and its talk, Another trade this day and End the day, a position changed or cancelled
+   while it waits, a saved day with its result, the system's call beside his and what was kept, Edit the day.
+5. Settings: every part that shows a value can change it, Start fresh and Archive where they belong.
+6. The phase 9 review's findings: no sample trade's result anywhere on the page or in the answer, the exam against the bar
+   of its run, a lost ledger rebuilt from the simulations' events, the chart's cut never loading what came after, the
+   sample marked once per trader, the exam's dates written at the lock, the variants a version, the family tries a
+   family, Berlin time on every clock.
+
+**Edge cases.** The longest name, the smallest width, an empty table, a table of a hundred rows, a day with ten trades,
+a simulation from before, a simulation archived and opened by its address, a slow server, a refused write.
+
+**Stress.** Every page at 320, 390, 768, 1280 and 1920, with the most data the stress lists allow: no overflow, no layout
+shift, every rule held.
+
+## Phase 11: the bodyguard
 
 **Before it starts:** the trader's word on the two rules of `CLAUDE.md` it changes.
 
@@ -358,7 +402,7 @@ skipped trade logged with its reason, and the accounts started on every day give
 
 **Stress.** An account started on every day of ten years inside a time budget, the same result twice.
 
-## Phase 11: forward and Live
+## Phase 12: forward and Live
 
 **Goal.** The frozen pair on new days, as alerts he trades by hand.
 
@@ -372,7 +416,7 @@ into a day to talk through, and a setup that falls away sent back on his word.
 
 **Edge cases.** The prop desk's price differs from Kraken's. The history has a gap. The computer slept.
 
-## Phase 12: the whole thing under stress
+## Phase 13: the whole thing under stress
 
 **Goal.** Everything together, the way he will use it for weeks.
 
@@ -390,3 +434,22 @@ browser, on the known history.
 Only these: a decision that is his (a threshold, a name, a look, a change to what he decided), a design row that the build
 proves wrong and that touches his decisions, or a phase whose third review cycle still finds something blocking.
 Everything else is decided from evidence and written in the ledger.
+
+## Phase 14: a real trader's walk to a system
+
+**Goal.** The Simulator produces a real system, proven by using it as the trader would, from nothing to Live.
+
+**Deciding test.** `e2e/simulator-walk.spec.js` and a walk by Claude on the desk: a new simulation, days traded blind with
+several positions each, plans changed and cancelled, talks with Claude on each trade, passes with their reasons, lines kept
+and corrected, a setup named from three alike trades, a family, the conditions kept, the count, the lock, the check on
+sealed days, the backtest, the honesty checks, the exam, the account, Make it a system, and Live paused. Every step is
+done through the page, never by a request written by hand, and every page is looked at.
+
+1. The walk scripted in the browser, on the made up history, from the first click to Live.
+2. The same walk by Claude on the desk, on the real history, written down step by step with what was seen.
+3. Every dead end, wrong word, slow page and confusing step found on the way is fixed and walked again.
+
+**Edge cases.** A reload at every step, a second tab, a refused write, Claude down, a day with no trade at all, a setup
+that never reaches three.
+
+**Stress.** The walk of a hundred days, done by a script through the page, inside its time budget.

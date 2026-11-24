@@ -323,6 +323,10 @@ def fold(c, e):
             and (d.get("family") is None or (f and f["status"] == "named"))
         ):
             s["family"] = d.get("family")
+            if d.get("family"):
+                s.setdefault("families_ever", []).append(
+                    d["family"]
+                )  # a family keeps the tries of every setup ever under it
     elif t == "family.proposed":
         if (
             not _id(d.get("id"), "f")
@@ -352,6 +356,7 @@ def fold(c, e):
                 s["family"] = f[
                     "id"
                 ]  # a setup he already placed in a family stays there
+                s.setdefault("families_ever", []).append(f["id"])
     elif t == "family.declined":
         f = c["families"].get(d.get("id"))
         if f and f["status"] == "proposed":
@@ -543,7 +548,13 @@ def view(c):
 
     import simulator_scout as B  # and run on history
 
-    return B.view(c, X.view(c, K.view(c, out)))
+    import simulator_exam as E  # and its exam
+
+    import simulator_mine as M  # and mine or not mine
+
+    import simulator_variants as V  # and its variants
+
+    return V.view(c, M.view(c, E.view(c, B.view(c, X.view(c, K.view(c, out))))))
 
 
 def _his_words(c):
@@ -875,6 +886,33 @@ def route(method, cid, rest, headers, read_body):
         return _answer(c)
     if rest == ["how", "read"] and method == "POST":
         return _read_days(c, headers, read_body)
+    if len(rest) == 3 and rest[0] == "setups" and rest[2] == "variants":
+        if rest[1] not in c["setups"]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_variants as V  # against small changes
+
+        return V.route(method, cid, rest, headers, read_body)
+    if len(rest) == 3 and rest[0] == "setups" and rest[2] == "mine":
+        if rest[1] not in c["setups"]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_mine as M  # mine or not mine
+
+        return M.route(method, cid, rest, headers, read_body)
+    if len(rest) == 3 and rest[0] == "setups" and rest[2] == "exam":
+        if rest[1] not in c["setups"]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_exam as E  # the exam, once a version
+
+        return E.route(method, cid, rest, headers, read_body)
     if len(rest) in (3, 4) and rest[0] == "setups" and rest[2] == "backtest":
         if rest[1] not in c["setups"]:
             read_body()

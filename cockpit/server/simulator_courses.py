@@ -298,6 +298,17 @@ def _other_folds():
         import simulator_scout as B
 
         _OTHER_FOLDS.update({t: B.fold for t in B.EVENTS})
+        import simulator_exam as E
+
+        _OTHER_FOLDS.update(
+            {t: (lambda c, e: c) for t in E.EVENTS}
+        )  # the ledger holds the exam: the event says he asked
+        import simulator_mine as M
+
+        _OTHER_FOLDS.update({t: M.fold for t in M.EVENTS})
+        import simulator_variants as V
+
+        _OTHER_FOLDS.update({t: V.fold for t in V.EVENTS})
     return _OTHER_FOLDS
 
 
@@ -867,6 +878,8 @@ def _public(c):
             "check_bars",
             "scout_bars",
             "scout_runs",
+            "mine",
+            "variants",
         )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
