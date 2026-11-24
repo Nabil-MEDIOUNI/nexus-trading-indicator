@@ -15,7 +15,7 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 4 | The pages | `e2e/simulator-day.spec.js` | Done |
 | 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Done |
 | 6 | Conditions and their reader | `tests/condition-reader.test.js` | Done |
-| 7 | The check | `e2e/simulator-check.spec.js` | Not started |
+| 7 | The check | `e2e/simulator-check.spec.js` | Done |
 | 8 | The scout on history | `e2e/simulator-scout.spec.js` | Not started |
 | 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Not started |
 | 10 | The bodyguard | `e2e/simulator-account.spec.js` | Not started |
@@ -282,6 +282,13 @@ trades found, passes left alone and the forming, sealed apart from rerun, each w
 **Edge cases.** The conditions change mid simulation: a seal already written stays and counts for its version. A day
 dealt before a change and finished after it. He ends a day early: the day must reach its end to count. A call made while
 his position was open is counted apart.
+
+Done on 2026-11-24 (decision 59). `server/simulator_check.py` seals each new day inside its deal with every locked
+setup's calls, and the day's chart waits for the seal. Once a day reaches its end his plans and the calls are matched one
+to one. The page shows his trades found, his passes left alone and the forming, each with its range, the agreement by day
+beyond chance, the calls made while his position was open apart, his gaps beside the gap allowed. Nothing shows before
+his bar. A run again is shown apart. "The system is right" is offered where they differ. Tests:
+`tests/test_simulator_check.py` (10), `e2e/simulator-check.spec.js` (the deciding test, with the label walk).
 
 ## Phase 8: the scout on history
 

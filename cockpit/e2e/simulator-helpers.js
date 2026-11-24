@@ -51,12 +51,12 @@ async function endedDay(page, cid, rid, round) {
 const LONDON = "London took the Asia low and closed back above it, so I wanted the 15m gap.";
 const TREND = "The 4H is up and the price came back to the daily level.";
 // a run of trades on the one readable day: plans far from the price, each told, cancelled and submitted. Returns their ids
-// With { cid, prefix } the trades go on that simulation's first day, their keys named by the prefix
+// With { cid, prefix } the trades go on that simulation's first day (or { rid }'s), their keys named by the prefix
 async function scripted(page, sides, opts = {}) {
   let cid, rid, round;
   if (opts.cid) {
     cid = opts.cid;
-    rid = (await api(page, "GET", `/api/v1/courses/${cid}/rounds`)).body.rounds[0].id;
+    rid = opts.rid || (await api(page, "GET", `/api/v1/courses/${cid}/rounds`)).body.rounds[0].id;
     round = (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
   } else ({ cid, rid, round } = await newCourse(page, "Teaching"));
   const base = `/api/v1/courses/${cid}/rounds/${rid}`;

@@ -297,6 +297,14 @@ def setup_of(c, sid, view=None):
     }
 
 
+def _fp_now(c, st):
+    """The fingerprint of the setup as it stands, or None when the reader refuses it."""
+    try:
+        return fingerprint(c, st["setup"])
+    except C.Problem:
+        return None
+
+
 def fingerprint(c, setup):
     """A hash of everything that decides which trades the setup finds: its whole conditions, the hours, the weekdays, the
     windows and the markets of the simulation, the versions of the reader, of the facts and of the player."""
@@ -472,6 +480,10 @@ def view(c, v):
                 else None
             ),
             "tries": tries,
+            # the setup as it stands is locked already: a lock now would add nothing
+            "locked_now": bool(locks)
+            and st["ready"]
+            and _fp_now(c, st) == locks[-1]["fingerprint"],
             "job": job or None,
             "locks": [
                 {

@@ -81,6 +81,12 @@ VERSIONS = {
     "count.asked": 1,
     "count.run": 1,
     "setup.locked": 1,
+    # the check against his days (simulator_check.py)
+    "round.sealed": 1,
+    "check.asked": 1,
+    "check.rerun": 1,
+    "check.right": 1,
+    "check.bar": 1,
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }

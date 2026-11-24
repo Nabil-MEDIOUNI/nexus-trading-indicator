@@ -292,6 +292,9 @@ def _other_folds():
 
         _OTHER_FOLDS.update({t: H.fold for t in H.EVENTS})
         _OTHER_FOLDS.update({t: K.fold for t in K.EVENTS})
+        import simulator_check as X
+
+        _OTHER_FOLDS.update({t: X.fold for t in X.EVENTS})
     return _OTHER_FOLDS
 
 
@@ -856,6 +859,9 @@ def _public(c):
             "bars",
             "counts",
             "locks",
+            "reruns",
+            "right",
+            "check_bars",
         )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
@@ -968,6 +974,15 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
         if rest[1] == "moves" and method == "POST":
             return _move(c, rest[0], headers, read_body)
         if rest[1] == "candles" and method == "GET":
+            import simulator_check as X
+
+            if X.needs_seal(
+                c, rest[0]
+            ):  # the day's calls are sealed before its chart is served: a seal that failed at the deal is written now
+                with LOG.hold(c["id"]):
+                    if X.needs_seal(course(c["id"]), rest[0]):
+                        X.seal(c["id"], rest[0])
+                c = course(c["id"])
             return _round_candles(c, rest[0], query)
         if rest[1] == "positions" and method == "POST":
             return _position(c, rest[0], headers, read_body)
@@ -1050,6 +1065,13 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             ev = LOG.event_of(cid, key)  # read once, not once a round
             rid = f"r{ev['n']}" if ev else ""
             if rid in c["rounds"]:
+                import simulator_check as X
+
+                if X.needs_seal(
+                    c, rid
+                ):  # a deal whose seal failed: sealed now, before the day is served
+                    X.seal(cid, rid)
+                    c = course(cid)
                 return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         if used:
             raise _key_reused()
@@ -1092,6 +1114,12 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             )
         _write(cid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
         rid = f"r{LOG.event_of(cid, key)['n']}"  # the event this deal wrote, never the newest of the list
+        import simulator_check as X
+
+        try:  # the system's calls on the day, sealed before the day is served (simulator_check.py)
+            X.seal(cid, rid)
+        except Problem:
+            pass  # the reader failed: the day is sealed at its first chart, before it is served
         c = course(cid)
     return 201, {"Location": f"/api/v1/courses/{cid}/rounds/{rid}"}, _one(c, rid)
 
@@ -2099,8 +2127,23 @@ def _round_candles(c, rid, query):
 
 
 def _one(c, rid):
-    """One round as every answer about it gives it."""
-    return S.view(c, rid, c["rounds"][rid])
+    """One round as every answer about it gives it. A finished day carries the system's sealed calls, at its shown times."""
+    import simulator_check as X
+
+    out = S.view(c, rid, c["rounds"][rid])
+    calls = X.day(c, rid)
+    if calls is not None:
+        s = S.shift(c, rid)
+        out["check"] = [
+            {
+                **x,
+                "events": [
+                    {**e, "t": e["t"] + s, "known": e["known"] + s} for e in x["events"]
+                ],
+            }
+            for x in calls
+        ]
+    return out
 
 
 def _seen_everywhere():
@@ -2179,6 +2222,10 @@ def handle(method, path, headers, read_body, query=""):
             )
         if rest[1:2] == ["rounds"]:
             return _rounds(method, cid, rest[2:], headers, read_body, query)
+        if rest[1:2] == ["check"]:
+            import simulator_check as X
+
+            return X.route(method, cid, rest[1:], headers, read_body)
         if rest[1:2] in (["how"], ["lines"], ["setups"], ["families"]):
             import simulator_how as H
 

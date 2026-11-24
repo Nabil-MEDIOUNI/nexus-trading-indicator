@@ -179,6 +179,9 @@ The short words on buttons, fields and table heads. Each is one thing, and the t
 | Fewest a year, Most a year | Your bar's two numbers: how often a year a market the setup should appear |
 | Count it | Runs the count with no outcomes |
 | Version N | One locked state of a setup, by its number |
+| Of your trades it finds, Of your passes it leaves alone | The bar for the agreement: two shares in percent, written before its first number |
+| The gap allowed | How far apart in minutes his order and the system's may be and still be the same trade |
+| The system is right | His word on a finished day that the system's call was right: the day stops counting toward that setup |
 | Save the day | Saves an edited day |
 | The day is done | A day he ended |
 | A, B, C | The three grades |
@@ -209,7 +212,8 @@ The short words on buttons, fields and table heads. Each is one thing, and the t
 | A system | A simulation he made a system |
 | Day N is open, its position placed | A day left open, with a plan or a trade on it or not |
 | Nothing placed yet, N plans so far | A day still being traded |
-| No trade, N plans, no trade | A day ended with no plan, or with plans that never filled |
+| No trade | A day ended with no plan made |
+| N plans, no trade | A day ended with plans that never filled |
 | Open, pass | A day's result: still open, or passed |
 | N trades | What he did on a day he ended with more than one trade. With one, its side: Buy or Sell |
 | plan, plans, trade, trades, Result | The words under a saved day's three counts |
@@ -522,7 +526,7 @@ learned from it. Then the day joins what the system learns from.
 - **Two numbers, never mixed.** Sealed: only calls made before he saw the day, each stored with the version of the
   conditions that made it. Rerun: the conditions of now on days the system already learned from, marked as such. Only the
   sealed number moves a setup forward.
-- Shown over his latest days, with the range the count allows. 18 of 20 can truly be anywhere from about 70 to 99 percent.
+- Shown over his latest days, with the range the count allows. 18 of 20 can truly be anywhere from about 70 to 97 percent (the 95 percent range).
   More days narrow it.
 - A raw share of agreement flatters when passes are rare, so the two rows are always shown apart, and one figure that
   takes chance agreement out is shown beside them.
@@ -798,6 +802,7 @@ Each has a test that fails without the behaviour.
 | 56 | The pages of phase 4. No other day is dealt beside one left open. A day's chart shows the layers the simulation was made with, fixed, as a Backtest trade's are. A plan is drawn on the chart: an entry more than a hundredth of a percent on the pullback side of the price waits, any other enters at the price now. A waiting plan is changed by its three numbers in the panel, not by dragging a placed drawing. Edit the day changes the day's own words, and the earlier ones are kept. The first page counts only the days he ended. The label test reads headings, buttons, field labels and table heads. A form's choices (a style, a window, a chart layer) are values, and the chart is the Chart page's own | Dragging a placed plan. Counting open days | A placed drawing is locked so the day's record matches the chart. A day he has not ended has no result to count yet |
 | 57 | Home and a system are two places, and the frame shows only what fits the one he is in. Home (the Simulator, the Chart, Help, Settings) shows nothing that needs a system. A system's own rail, its detector's state, Pause, the account, the Chart's Live trades and Plan of the day, the keys of Reviews, Settings' Trading part and Help's cycle, what to do and scout and bodyguard show only inside it, under its name. The bell's filters of setups and trades show once any system exists, since its alerts reach him anywhere. Today's session shows where today's market is on screen. A locked page leads to the Simulator, a simulation's system address to its own page while it is not a system, a part of Settings or Help that is not there to that page's first, and an address of nothing to a page that says so, answered 404. Settings' Trading part still saves to the one settings file: a store for each system is decided with phase 10 | Every part on every page. A store for each system now | The trader, 2026-11-23: "a simulator creates a system and we enter the system to see all needed features". The account and the detector are for one trader, and phase 10 decides how systems share them. Sources: Nielsen Norman Group, "Progressive Disclosure" (show a feature where it is needed, defer the rest), and Google Search Central on soft 404 errors (a page that says it is not found answers 404) |
 | 58 | The condition format as built (phase 6). A check compares one fact, or a value an earlier step kept, with is, isnt, exists, within, or a comparison to one number or one other reference. A level is a price and at most one offset in percent of it. The target may also be N R from the entry, and the entry the forming close itself. Steps pass one a close, each at a later close than the one before. A fill needs the price to trade through, read from the 5m candle first and its minutes only when the candle crossed. A cancel is read at a close after that close's minutes, so the earlier minute wins. A plan still standing at the next Berlin day's first close inside the windows is called off there and forms again. The weekly structure is a fact of its own, not a sixth timeframe | An offset in the market's own price. A target only as a fact's price. The weekly timeframe beside the other five | A percent says the same on BTC at 100,000 and on a coin at 0.5. A target in R is how a trader states one and holds no market's number. The made up history is too short for a weekly timeframe's gaps and swings, so a sixth timeframe would hold facts no test can show |
+| 59 | The check as built (phase 7). A day is sealed inside its deal, under the simulation's hold, with each setup's latest locked version, and only when a setup is locked. The day's chart waits for its seal. The gap allowed starts at 30 minutes and is his setting. Each share is shown with its 95 percent range (Wilson), and beside them the agreement by day with chance taken out (Cohen's kappa). A day counts for a setup when he traded it or passed: a day of his other setups says nothing of this one. "The system is right" is his word only on a day where they differ. A run again reads every finished day, the first ones he learned on too | A seal written after the deal answers. A fixed gap. A share alone. Every day for every setup | A seal written after the answer leaves a moment where the day is served unsealed. His real gaps decide the gap. 18 of 20 can truly be 70 to 97 percent. A day he spent on another setup is no evidence for or against this one |
 
 ## Build order
 

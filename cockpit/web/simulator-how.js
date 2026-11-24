@@ -55,10 +55,49 @@
     if (k.count) out.push(`<p>Would have appeared ${k.count.rate} times a year a market, on ${plural(k.count.markets, "market", "markets")} <span class="pill">${k.count.exploring ? "Exploring" : `Version ${k.count.version}`}</span></p><p class="k">${plural(k.tries, "try", "tries")}, counted ${esc(day(k.count.at))}.</p>`);
     const btns = [];
     if (can() && k.bar && k.ready && !running) btns.push(`<button type="button" class="btn" data-how="setups:${sid}:count">Count it</button>`);
-    if (can() && k.ready && s.settled) btns.push(`<button type="button" class="btn" data-how="setups:${sid}:lock">Lock</button>`);
+    if (can() && k.ready && s.settled && !k.locked_now) btns.push(`<button type="button" class="btn" data-how="setups:${sid}:lock">Lock</button>`);
     if (btns.length) out.push(`<div class="review-btns">${btns.join("")}</div>`);
     if (k.locks.length) out.push(k.locks.map((x) => `<details class="sim-more"><summary><b>Version ${x.version}</b></summary><p class="k">Locked ${esc(day(x.at))}.</p><p>${esc(x.words)}</p></details>`).join(""));
-    return `<h5 class="sd-sub">Its check</h5><div class="sim-check">${out.join("")}</div>`;
+    return `<h5 class="sd-sub">Its check</h5><div class="sim-check">${out.join("")}</div>${agreementHtml(s)}`;
+  }
+  // a locked setup checked against his days: the sealed numbers by version, each with its range, the run again apart
+  const range = (r) => (r ? `, ${r[0]} to ${r[1]} percent` : "");
+  function rowsOf(m) {
+    const rows = [
+      m.trades.of ? `Trades you took: ${m.trades.found} of ${m.trades.of} found${range(m.trades.range)}.` : "Trades you took: none yet.",
+      m.passes.of ? `Days you passed: ${m.passes.alone} of ${m.passes.of} left alone${range(m.passes.range)}.` : "Days you passed: none yet.",
+      m.forming.of ? `The forming: ${m.forming.same} of ${m.forming.of} ended as yours did, called off or not${range(m.forming.range)}.` : "The forming: no trade of yours it found yet.",
+    ];
+    const more = [];
+    if (m.beyond_chance != null) more.push(`Beyond chance, by day: ${m.beyond_chance}`);
+    if (m.apart) more.push(`${plural(m.apart, "call", "calls")} while your position was open, counted apart`);
+    if (m.extra) more.push(`${plural(m.extra, "trade", "trades")} it found that you did not take`);
+    if (m.gaps.n) more.push(`your gaps: ${m.gaps.median} minutes in the middle, ${m.gaps.most} at most`);
+    return `<ul class="sd-notes">${rows.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p class="k">${esc(plural(m.days, "day", "days"))}${more.length ? `. ${esc(more.join(". "))}` : ""}.</p>`;
+  }
+  function agreementHtml(s) {
+    const a = s.agreement;
+    if (!a) return "";
+    const sid = esc(s.id), out = [];
+    const barForm = can() ? `<form class="sim-bar" data-abar="${sid}"><label>Of your trades it finds<input name="trades" type="number" min="0" max="100" step="any" required value="${a.bar ? a.bar.trades : ""}"></label><label>Of your passes it leaves alone<input name="passes" type="number" min="0" max="100" step="any" required value="${a.bar ? a.bar.passes : ""}"></label><label>The gap allowed<input name="gap" type="number" min="1" max="720" step="1" required value="${a.bar ? a.bar.gap : 30}"></label><div class="review-btns"><button type="submit" class="btn">Save</button></div></form>` : "";
+    if (!a.bar) {
+      out.push(`<p class="k">Your bar comes before its first number: the share of your trades it should find and of your passes it should leave alone, in percent, and how far apart in minutes your order and its call may be.</p>${barForm}`);
+    } else {
+      const was = a.bars_earlier.length ? `<ul class="sd-notes">${a.bars_earlier.map((b) => `<li>${b.trades} and ${b.passes} percent, within ${b.gap} minutes <span class="k">until ${esc(day(b.at))}</span></li>`).join("")}</ul>` : "";
+      out.push(`<details class="sim-more"><summary><b>Your bar</b></summary><p>${a.bar.trades} percent of your trades found, ${a.bar.passes} percent of your passes left alone, within ${a.bar.gap} minutes, written ${esc(day(a.bar.at))}.</p>${was}${barForm}</details>`);
+      const versions = Object.keys(a.sealed || {}).map(Number).sort((x, y) => y - x);
+      if (!versions.length) out.push(`<p class="k">No sealed day yet. Each new day you trade from now on is sealed first.</p>`);
+      for (const ver of versions) {
+        const body = `<p class="k">Sealed before you saw each day.</p>${rowsOf(a.sealed[ver])}`;
+        out.push(ver === a.latest ? `<div class="sim-h"><b>Version ${ver}</b><span class="pill">Sealed</span></div>${body}` : `<details class="sim-more"><summary><b>Version ${ver}</b></summary>${body}</details>`);
+      }
+      if (a.rerun) out.push(`<div class="sim-h"><b>Run again</b><span class="pill">Version ${a.rerun.version}</span></div><p class="k">The conditions of now on days it already learned from, never mixed with the sealed numbers. ${esc(day(a.rerun.at))}.</p>${rowsOf(a.rerun)}`);
+      const running = a.job && a.job.state === "running";
+      if (running) out.push(`<p class="k" role="status">Running again on your days.</p>`);
+      if (a.job && a.job.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(a.job.detail)}</p>`);
+      if (can() && !running) out.push(`<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:rerun">Run again</button></div>`);
+    }
+    return `<h5 class="sd-sub">Checked against your days</h5><div class="sim-check">${out.join("")}</div>`;
   }
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
@@ -161,7 +200,7 @@
     refocus(at);
     // a count runs on the server: read again until it ends
     clearTimeout(poll);
-    if (v.setups.some((s) => s.check && s.check.job && s.check.job.state === "running")) {
+    if (v.setups.some((s) => (s.check && s.check.job && s.check.job.state === "running") || (s.agreement && s.agreement.job && s.agreement.job.state === "running"))) {
       const my = token;
       const tick = async () => {
         const r = await API().how(sim.id);
@@ -225,6 +264,7 @@
       const at = f.dataset.cond, [kind, id] = at.split(":");
       return answer(() => API().howDo(sim.id, kind, id, "condition/correct", { words: f.words.value }, API().newKey()), token, "Claude is writing the condition again.").then((ok) => { if (ok) { asking = null; delete drafts[at]; paint(); } });
     }
+    if (f.dataset.abar) return answer(() => API().howDo(sim.id, "setups", f.dataset.abar, "agreement", { trades: Number(f.trades.value), passes: Number(f.passes.value), gap: Number(f.gap.value) }, API().newKey()), token);
     if (f.dataset.bar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bar, "bar", { low: Number(f.low.value), high: Number(f.high.value) }, API().newKey()), token);
     if (f.dataset.fill) return answer(() => API().howDo(sim.id, "setups", f.dataset.fill, "fill", { value: f.value.value }, API().newKey()), token);
     if (f.dataset.line) {

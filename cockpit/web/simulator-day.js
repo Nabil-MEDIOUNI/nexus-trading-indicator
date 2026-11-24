@@ -322,8 +322,22 @@
       + (round.pass ? "" : `<ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "plan" : "plans"}</span></li><li><b>${rs.length}</b><span>${rs.length === 1 ? "trade" : "trades"}</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${rs.length ? fmtR(R) : "0.0R"}</b><span>Result</span></li></ul>`)
       + (round.why ? `<p class="sd-reason">${esc(round.why)}</p>` : "")
       + (was.length ? `<p class="k">${was.length === 1 ? "An earlier one" : "Earlier ones"}: ${esc(was.join(" / "))}</p>` : "")
+      + checkedHtml()
       + (ask === "edit" ? small("edit", "Edit the day", "Your words for this day", "Save the day", round.why || "") : "")
       + `<div class="review-btns">${on.readOnly ? "" : `<button type="button" class="btn primary" id="sdNext">${esc(nextLabel())}</button>`}${on.readOnly || ask === "edit" ? "" : '<button type="button" class="btn" data-ask="edit">Edit the day</button>'}<a class="btn" href="${esc(on.home || "/simulator")}">${esc(on.homeName || "Simulator")}</a></div>`;
+  }
+  // a finished day's sealed calls, a locked setup each: what the system called before he saw the day (server/simulator_check.py)
+  const CALL_WORDS = { forming: "formed", entry: "filled", cancel: "called off" };
+  function checkedHtml() {
+    const xs = round.check || [];
+    if (!xs.length) return "";
+    const rows = xs.map((x) => {
+      const said = x.events.filter((e) => !e.again).map((e) => `${CALL_WORDS[e.kind]} at ${clock(e.t)}`).join(", ");
+      // his word is asked only where they differ: a plan of his it did not find, or a call he did not take (the server says)
+      const right = x.right ? `<p class="k">You said the system is right on this day.</p>` : !on.readOnly && x.counted && x.differs ? `<div class="review-btns"><button type="button" class="btn" data-right="${esc(x.setup)}">The system is right</button></div>` : "";
+      return `<li><b>${esc(x.name || "")}</b> <span class="k">version ${x.version}</span><p>${esc(said ? `It ${said}.` : "It made no call this day.")}</p>${right}${errLine("right:" + x.setup)}</li>`;
+    }).join("");
+    return `<h5 class="sd-sub">Checked against your days</h5><p class="k">Sealed before you saw the day.${xs.some((x) => !x.counted) ? " The day ended before its end, so it does not count." : ""}</p><ul class="sd-notes sd-calls">${rows}</ul>`;
   }
   function paintAll() { paintWhen(); paintPos(); paintDay(); paintDone(); }
   const nextLabel = () => (on.nextLabel ? on.nextLabel() : "Simulator"); // Trade day N, or Continue day N while another is open
@@ -475,6 +489,11 @@
     if (t.dataset.fold) { folds[t.dataset.fold] = !folds[t.dataset.fold]; t.setAttribute("aria-expanded", String(!folds[t.dataset.fold])); t.closest(".review-sec-h").nextElementSibling.hidden = !!folds[t.dataset.fold]; return; }
     if (t.dataset.talkStop) return stopTalk(t.dataset.talkStop);
     if (t.dataset.talkStart) return talk(t.dataset.talkStart, null, true);
+    if (t.dataset.right) {
+      const sid = t.dataset.right;
+      // his word is written on the setup, then the day is read again with it
+      return act(async () => { const r = await API().howDo(course.id, "setups", sid, "right", { round: round.id }, API().newKey()); return r.ok ? API().round(course.id, round.id) : r; }, null, "right:" + sid, "#sdNext");
+    }
     if (t.dataset.read) { const id = t.dataset.read; return act(() => API().readTrade(course.id, round.id, id, API().newKey()), null, "kept:" + id, `#simDetail [data-kept-fix="${id}"]`); }
     if (t.dataset.keptFix) { keptFix = t.dataset.keptFix; for (const k of Object.keys(keptDraft)) delete keptDraft[k]; paintPos(); const f = document.querySelector("#simDetail .sd-kept-fix input"); if (f) f.focus(); return; }
     if ("keptOff" in t.dataset) { const id = t.dataset.keptOff; keptFix = null; paintPos(); const f = document.querySelector(`#simDetail [data-kept-fix="${id}"]`); if (f) f.focus(); return; }
