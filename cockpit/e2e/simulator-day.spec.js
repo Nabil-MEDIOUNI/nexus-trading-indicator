@@ -8,6 +8,9 @@ const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
 const { api, oneDay, newCourse, openDay, day } = require("./simulator-helpers");
+const { layoutProblems } = require("./layout-rules");
+// the day's side held to the layout rules at a stage of the walk (docs/simulator-plan.md, phase 10)
+const held = async (page, at) => expect(await layoutProblems(page, "#simDetail"), at).toEqual([]);
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -294,6 +297,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await expect(open.locator(".sd-line")).toContainText(/^Buy\s*Order placed 00:00/);
   await expect(open.locator(".sd-nums")).toContainText("Your grade");
   await expect(open.locator(".review-msg .who")).toHaveText(["Claude"]); // Claude opens the story
+  await held(page, "a plan placed");
   const first = (await day(page, cid, rid)).positions[0];
   expect([first.plan, first.grade, first.fill]).toEqual([true, "B", null]);
   // a reload after Go: the plan is there, nothing is offered twice
@@ -308,6 +312,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await entry.fill(String(Math.round(first.entry * 0.999 * 1e4) / 1e4));
   await open.locator(".sd-change button[type=submit]").click();
   await expect(open).toContainText("An earlier one: entry");
+  await held(page, "a plan changed");
   expect((await day(page, cid, rid)).positions[0].earlier.length).toBe(1);
 
   // 3. the plan cancelled with what broke it, then submitted: only then is another trade offered
@@ -323,6 +328,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await expect(pos.locator(".review-nopos")).toContainText("Another trade this day.");
   await expect(pos.getByRole("button", { name: "End the day" })).toBeVisible();
   await expect(pos.getByRole("button", { name: "No trade today" })).toHaveCount(0); // a day with a plan made is not a pass
+  await held(page, "a trade submitted");
 
   // 4. a second trade at the price now, its own story, which knows the first
   await drawLong(page);
@@ -337,6 +343,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await page.locator("#rpMomentsMenu .menu-item", { hasText: /^The day's end/ }).click();
   await expect(trades).toHaveCount(2);
   await expect(trades.nth(1)).toContainText("Earlier today, Claude has these: 1 Buy, cancelled before the fill.");
+  await held(page, "two trades");
   await expect(pos.getByRole("button", { name: "End the day" })).toBeDisabled(); // a trade is not submitted yet
 
   // 5. a trade seen afterwards: kept, never counted
@@ -344,6 +351,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await page.locator("#sdAsk").fill("11:00 looked like a buy too, I saw it after.");
   await page.locator(".sd-ask button[type=submit]").click();
   await expect(page.locator("#sdHind .sd-notes li")).toContainText("11:00 looked like a buy too, I saw it after.");
+  await held(page, "a note kept");
   await expect(trades).toHaveCount(2);
 
   // 6. the trade submitted, the day ended: saved, with its market and its date
@@ -372,11 +380,13 @@ test("from New simulation through a day of several trades to the saved day: a pl
   expect(await controlAudit(page, "#simDetail")).toEqual([]);
   expect(await hasHorizontalOverflow(page)).toBe(false);
 
+  await held(page, "the saved day");
   // 8. its simulation's page and the first page say the same
   await page.locator("#sdDone a", { hasText: "Simulation A" }).click();
   await expect(page.locator("#simDays tbody tr th")).toHaveText("Day 1");
   await expect(page.locator("#simDays tbody tr td").first()).toHaveText("Buy"); // one trade: its side. The cancelled plan is a plan, not a trade
   await expect(page.locator("#simCount")).toContainText("1 day traded: 1 trade, 0 passes");
+  expect(await layoutProblems(page, "#simulatorBody"), "its simulation's page").toEqual([]);
   expect(errors).toEqual([]);
 });
 

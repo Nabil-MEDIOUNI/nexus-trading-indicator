@@ -125,3 +125,25 @@ test("a simulation's page with a setup: the steps, how you trade beside your day
   await expect(page.locator(".sim-line").first()).toBeVisible();
   await heldAt(page, "#simulatorBody");
 });
+
+// the stress of the layout: the most data, every width from a small phone to a wide screen
+const WIDTHS = [320, 390, 768, 1280, 1920];
+test("the stress: twelve simulations with the longest names, and a simulation with its setup, at every width", async ({ page, app }) => {
+  test.setTimeout(300000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  for (let i = 0; i < 12; i++) {
+    const name = `Wwwwwwwwwwwwwwwwwwwwwwwwww${String(i).padStart(2, "0")}`; // 28 characters, the widest letters
+    expect((await post(page, "/api/v1/courses", { name, style: ["day", "scalp", "swing"][i % 3] }, `long-${i}`)).status).toBe(201);
+  }
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simList tbody tr")).toHaveCount(12);
+  await heldAt(page, "#simulatorBody", WIDTHS);
+  const { cid, sid } = await lockedSetup(page);
+  for (const at of [`/simulator/${cid}`, `/simulator/${cid}/how`, `/simulator/${cid}/setups/${sid}`]) {
+    await page.goto(`${at}?asof=${ASOF}`);
+    await expect(page.locator("#simulatorBody h2").first()).toBeVisible();
+    await page.waitForTimeout(300);
+    await heldAt(page, "#simulatorBody", WIDTHS);
+  }
+});
