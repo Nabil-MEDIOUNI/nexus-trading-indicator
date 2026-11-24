@@ -513,6 +513,16 @@ def view(c, rid, r):
                 "lesson": p.get("lesson"),  # the talk of the position with Claude
                 # what he said about it later, in the talk of a later trade: review, never a reason
                 "review": p.get("review") or [],
+                # the six parts kept from its story (Kept from this day), with the earlier ones, and the setup it points to
+                "kept": {
+                    "parts": p["kept"]["parts"],
+                    "by": p["kept"]["by"],
+                    "at": p["kept"]["at"],
+                    "earlier": p.get("kept_earlier") or [],
+                }
+                if p.get("kept")
+                else None,
+                "setup": p.get("setup"),
                 # its result once the day has passed its exit, never before. How far it was played stays on the server
                 "result": {
                     k: v + s if k == "closed_at" else v

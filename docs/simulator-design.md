@@ -154,7 +154,23 @@ The short words on buttons, fields and table heads. Each is one thing, and the t
 | Stop | On a talk: stops Claude's answer. Beside a price it is the plan's stop |
 | Said later | What he said of a trade in a later trade's talk |
 | Add one | Opens the field of a trade seen in hindsight |
-| Keep it | Keeps that note |
+| Keep it | Keeps that note, or a line Claude proposed |
+| Drop it | Drops a line Claude proposed. It is kept, marked dropped |
+| Fix this | Changes what was kept from one day. The earlier one stays |
+| Read the trade | Asks Claude to read a submitted trade's story into its six parts |
+| Context, Point of interest, Entry, Stop, Target, Invalidation | The six parts of a trade kept from a day, and of a setup |
+| Save | Keeps what he fixed or corrected. The earlier one stays |
+| Read my days | Asks Claude to read his trades and passes into lines, setups and families |
+| Name it | Names a setup or a family Claude proposed: from then it is his |
+| Not a setup, Not a family | His word that a proposal is not one way of trading, or not one idea |
+| Rename | A new name for a setup. The earlier one is kept |
+| Merge into | Moves every trade of a setup into another of his setups |
+| Its lines settle | His word that a setup's later trades add nothing new to its lines |
+| Earlier ones | The earlier words of a line, parts of a trade or names of a setup, each with its date |
+| Proposed, Kept, Settled | Where a line or a setup stands: Claude proposed it, he kept it, its lines settled |
+| Its trades | A named setup's trades, each with its day |
+| Waiting for a new setup | The trades he marked as a new setup, until a setup of them is named |
+| Rests on N trades, N passes | A line's evidence |
 | Save the day | Saves an edited day |
 | The day is done | A day he ended |
 | A, B, C | The three grades |

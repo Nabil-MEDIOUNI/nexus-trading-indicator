@@ -189,7 +189,9 @@
       ? `<section class="rp-card sim-days-card" aria-labelledby="simDaysH"><div class="rp-card-h"><h3 id="simDaysH">Your days</h3><p class="k">${plural(mine.length, "day", "days")}, the newest first</p></div><div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
         + `<tbody>${mine.map((d) => `<tr><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a></th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div></section>`
       : sim.status === "locked" ? emptyState(EMPTY.noDays) : "";
-    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + table;
+    // how you trade comes after the days: it fills in below them, so nothing above it moves
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + table + `<div id="simHowBox" class="sim-how"></div>`;
+    if (root.SimulatorHow && sim.status !== "archived") root.SimulatorHow.show(sim, $("simHowBox"));
   }
 
   // the next day, dealt once however often the button is pressed. A day left open is the one that opens
@@ -273,6 +275,6 @@
   root.SimulatorView = {
     route,
     show() { if (shown && lastPath === location.pathname) return; shown = true; route(); },
-    hide() { shown = false; lastPath = ""; token++; frame(false); root.SimulatorDay.hide(); },
+    hide() { shown = false; lastPath = ""; token++; frame(false); root.SimulatorDay.hide(); if (root.SimulatorHow) root.SimulatorHow.hide(); },
   };
 })(window);
