@@ -87,6 +87,9 @@ VERSIONS = {
     "check.rerun": 1,
     "check.right": 1,
     "check.bar": 1,
+    # the scout on history (simulator_scout.py)
+    "scout.bar": 1,
+    "scout.asked": 1,
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }

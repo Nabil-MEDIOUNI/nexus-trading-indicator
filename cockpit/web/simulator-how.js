@@ -97,7 +97,58 @@
       if (a.job && a.job.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(a.job.detail)}</p>`);
       if (can() && !running) out.push(`<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:rerun">Run again</button></div>`);
     }
-    return `<h5 class="sd-sub">Checked against your days</h5><div class="sim-check">${out.join("")}</div>`;
+    return `<h5 class="sd-sub">Checked against your days</h5><div class="sim-check">${out.join("")}</div>${backtestHtml(s)}`;
+  }
+  // a locked setup on history: its bar first, the run, the report by year, market and window, against chance, his days apart
+  const WIN = { Asia: "Asia", London: "London", Out1: "After London", NYAM: "NY AM", Out2: "NY midday", NYPM: "NY PM", Out3: "After NY PM" }; // the page's names
+  const cell = (m, k, fmt) => (m.too_few ? "Too few" : esc(fmt(m[k])));
+  const pct = (x) => (x == null ? "" : `${x}%`);
+  const rng = (r) => (r ? ` (${r[0]} to ${r[1]})` : "");
+  function tableOf(head, rows) {
+    return `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${esc(head)}"><table class="rp-table sim-bt"><thead><tr><th scope="col">${esc(head)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th><th scope="col" class="num">Average R</th><th scope="col" class="num">A year</th><th scope="col" class="num">Losses in a row</th></tr></thead><tbody>`
+      + rows.map(([name, m]) => `<tr><th scope="row">${esc(name)}</th><td class="num">${m.n}</td><td class="num">${cell(m, "win_rate", pct)}</td><td class="num">${m.too_few ? "Too few" : esc(`${m.avg_r}${rng(m.avg_range)}`)}</td><td class="num">${cell(m, "a_year", (x) => x)}</td><td class="num">${cell(m, "losses_in_a_row", (x) => x)}</td></tr>`).join("")
+      + `</tbody></table></div>`;
+  }
+  function backtestHtml(s) {
+    const b = s.backtest;
+    if (!b) return "";
+    const sid = esc(s.id), out = [];
+    const barForm = can() ? `<form class="sim-bar" data-bbar="${sid}"><label>Average R at least<input name="avg_r" type="number" min="-10" max="10" step="any" required value="${b.bar ? b.bar.avg_r : ""}"></label><label>Win rate at least<input name="win_rate" type="number" min="0" max="100" step="any" required value="${b.bar ? b.bar.win_rate : ""}"></label><div class="review-btns"><button type="submit" class="btn">Save</button></div></form>` : "";
+    if (!b.bar) {
+      out.push(`<p class="k">Your bar comes before it runs: the average R and the win rate it must show on history.</p>${barForm}`);
+      return `<h5 class="sd-sub">Backtest</h5><div class="sim-check">${out.join("")}</div>`;
+    }
+    const r = b.run, running = r && r.state === "running";
+    // a new bar is for a new run: once a run is there it shows the bar it ran under, and the form waits for the next run
+    const next = !r || r.out_of_date || r.state === "failed";
+    out.push(`<details class="sim-more"><summary><b>Your bar</b></summary><p>An average of ${b.bar.avg_r}R and a win rate of ${b.bar.win_rate} percent, written ${esc(day(b.bar.at))}.</p>${next ? barForm : ""}</details>`);
+    if (r) {
+      out.push(`<div class="sim-h"><b>Version ${r.version}</b>${r.out_of_date ? '<span class="pill">Out of date</span>' : ""}</div><p class="k">Every day of its markets before ${esc(r.exam_from)}, the exam's months kept back.${r.bar ? ` Run under your bar of ${r.bar.avg_r}R and ${r.bar.win_rate} percent.` : ""}${r.out_of_date ? ` The setup is at version ${b.latest} now.` : ""}</p>`);
+      if (running) out.push(`<p class="k" role="status">Market ${r.done} of ${r.of}.</p>`);
+      if (r.state === "stopped") out.push(`<p class="k">Stopped at market ${r.done} of ${r.of}.</p>`);
+      if (r.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(r.detail || "It failed.")}</p>`);
+      const rep = r.report;
+      if (rep) {
+        const w = rep.whole;
+        out.push(w.too_few ? `<p>${plural(w.n, "trade", "trades")} on ${plural(rep.markets, "market", "markets")}: too few for a number.</p>`
+          : `<p>${plural(w.n, "trade", "trades")} on ${plural(rep.markets, "market", "markets")}: a win rate of ${w.win_rate} percent${rng(w.win_range)}, ${w.avg_r}R a trade${rng(w.avg_range)}, ${w.a_year} a year, at most ${w.losses_in_a_row} losses in a row.</p>`);
+        if (rep.chance && rep.chance.share != null) out.push(`<p class="k">Against chance: random entries of the same side, markets, years and windows did as well in ${rep.chance.share} percent of ${rep.chance.sets} sets.</p>`);
+        const h = rep.his_days;
+        out.push(`<p class="k">Your own days in it: ${h.too_few ? `${plural(h.n, "trade", "trades")}, too few for a number` : `${h.n} trades, ${h.win_rate} percent won, ${h.avg_r}R a trade`}.</p>`);
+        if (rep.lost.length) out.push(`<p class="sim-err">Lost to an error: ${esc(rep.lost.map((x) => x.market).join(", "))}.</p>`);
+        out.push(tableOf("Year", Object.entries(rep.by_year)), tableOf("Window", Object.entries(rep.by_window).map(([k, m]) => [WIN[k] || k, m])), tableOf("Market", Object.entries(rep.by_market)));
+        if (rep.newest.length) {
+          out.push(`<details class="sim-more"><summary><b>Newest trades</b></summary><p class="k">The latest ${rep.newest.length} of ${rep.trades}. The numbers count every one.</p><ul class="sd-notes">${rep.newest.map((t) => `<li>${esc(t.market)}, ${esc(new Date(t.formed).toISOString().slice(0, 10))}, ${esc(WIN[t.window] || t.window)}: ${esc(t.exit)}, ${t.R}R</li>`).join("")}</ul></details>`);
+        }
+      }
+    }
+    if (can()) {
+      const btn = running ? `<button type="button" class="btn" data-how="setups:${sid}:backtest/stop">Stop the backtest</button>`
+        : r && r.state === "stopped" ? `<button type="button" class="btn primary" data-how="setups:${sid}:backtest">Pick it up</button>`
+        : !r || r.out_of_date || r.state === "failed" ? `<button type="button" class="btn primary" data-how="setups:${sid}:backtest">Run the backtest</button>` : "";
+      if (btn) out.push(`<div class="review-btns">${btn}</div>`);
+    }
+    return `<h5 class="sd-sub">Backtest</h5><div class="sim-check">${out.join("")}</div>`;
   }
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
@@ -200,7 +251,7 @@
     refocus(at);
     // a count runs on the server: read again until it ends
     clearTimeout(poll);
-    if (v.setups.some((s) => (s.check && s.check.job && s.check.job.state === "running") || (s.agreement && s.agreement.job && s.agreement.job.state === "running"))) {
+    if (v.setups.some((s) => (s.check && s.check.job && s.check.job.state === "running") || (s.agreement && s.agreement.job && s.agreement.job.state === "running") || (s.backtest && s.backtest.run && s.backtest.run.state === "running"))) {
       const my = token;
       const tick = async () => {
         const r = await API().how(sim.id);
@@ -264,6 +315,7 @@
       const at = f.dataset.cond, [kind, id] = at.split(":");
       return answer(() => API().howDo(sim.id, kind, id, "condition/correct", { words: f.words.value }, API().newKey()), token, "Claude is writing the condition again.").then((ok) => { if (ok) { asking = null; delete drafts[at]; paint(); } });
     }
+    if (f.dataset.bbar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bbar, "backtest/bar", { avg_r: Number(f.avg_r.value), win_rate: Number(f.win_rate.value) }, API().newKey()), token);
     if (f.dataset.abar) return answer(() => API().howDo(sim.id, "setups", f.dataset.abar, "agreement", { trades: Number(f.trades.value), passes: Number(f.passes.value), gap: Number(f.gap.value) }, API().newKey()), token);
     if (f.dataset.bar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bar, "bar", { low: Number(f.low.value), high: Number(f.high.value) }, API().newKey()), token);
     if (f.dataset.fill) return answer(() => API().howDo(sim.id, "setups", f.dataset.fill, "fill", { value: f.value.value }, API().newKey()), token);

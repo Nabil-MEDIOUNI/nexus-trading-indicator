@@ -29,7 +29,8 @@ const known = (text, names) => VALUE.test(text) || names.includes(text) || PATTE
 async function labels(page, root) {
   return page.evaluate((sel) => {
     const out = new Set();
-    const skip = (el) => el.closest(".sim-choice, #simChart, .review-chart, .review-msg, .review-conv") || el.closest("[hidden]");
+    // the row heads of the backtest's tables are values: a year, a market, a window
+    const skip = (el) => el.closest(".sim-choice, #simChart, .review-chart, .review-msg, .review-conv") || el.closest("[hidden]") || (el.matches("th[scope=row]") && el.closest(".sim-bt"));
     for (const el of document.querySelectorAll(`${sel} :is(h2, h3, h4, h5, button, a.btn, thead th, label, legend, .sd-line b, summary b, .empty-state-title, #sdKicker, .sim-stands, #simDays td, .sd-out, .sim-act a, .crumbs li[aria-current], th[scope=row], .sd-figs span)`)) {
       if (skip(el)) continue;
       const c = el.cloneNode(true);

@@ -32,6 +32,7 @@ if (
     "WRITE THE CONDITION" in prompt
 ):  # a line's condition (server/simulator_conditions.py)
     import json
+    import os
     import re
 
     part = re.search(r"^PART: (.*)$", prompt, re.M).group(1)
@@ -73,7 +74,13 @@ if (
     elif part == "entry":
         print(
             json.dumps(
-                {"level": {"ref": {"kept": "swept", "field": "price"}, "pct": -0.5}}
+                # NEXUS_FAKE_SCOUT: a buy above the price, filled at once, for the backtest's test
+                {
+                    "level": {
+                        "ref": {"kept": "swept", "field": "price"},
+                        "pct": 0.25 if os.environ.get("NEXUS_FAKE_SCOUT") else -0.5,
+                    }
+                }
             )
         )
     elif part == "stop":
@@ -88,7 +95,11 @@ if (
             )
         )
     elif part == "target":
-        print(json.dumps({"level": {"r": 2}}))
+        print(
+            json.dumps(
+                {"level": {"r": 0.5 if os.environ.get("NEXUS_FAKE_SCOUT") else 2}}
+            )
+        )
     else:
         print(json.dumps({"checks": [{"ref": {"fact": "session"}, "is": "Out1"}]}))
     sys.exit(0)
