@@ -10,8 +10,9 @@ simulation he makes a system has its own pages, and those (Live, Reviews, Backte
 `web/system-path.js` reads the prefix off for their code and writes it back. Their old addresses lead to the Simulator.
 Its market engine (`cockpit/engine/`) is shared by the page, the backtest and Live. Its server is `cockpit/server/`. The Pine indicator in `indicator/` is left alone unless the trader asks: the Cockpit is the platform.
 
-The repo holds facts and platform features only: no trades, no setups, no trading rules and no limits of the trader's
-own. The platform measures the chart and plays positions, and knows nothing about how to trade. The only limits it knows are
+The repo holds facts and platform features only: no trades, no setups and no trading rules. The trader's own limits
+(one trade at a time, which setups earned their place) are his settings and data in `cockpit/data`, never fixed in the
+code. The platform measures the chart and plays positions, and knows nothing about how to trade. The only limits it knows are
 the firm's three: the account passes at +10 percent, ends at its static floor of -6 percent, and ends on a day that loses 3
 percent of the balance that day started with. Live starts paused.
 
@@ -50,11 +51,13 @@ percent of the balance that day started with. Live starts paused.
   `cockpit/tests/engine-edge-cases.test.js` holds every series to it.
 - **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
   one for one. The one player of a position is `cockpit/server/position_result.py` `play_strict`. Every trade the detector
-  enters counts: the forward test, the records and the account leave none out.
+  enters counts: the forward test and the records leave none out. The account may leave a trade out only through the
+  choosing (below), and every trade it leaves out is logged with its reason and how it did.
 - **The scout and the bodyguard.** The detector, the forward test and the backtest (the scout) find and measure every
-  trade and know nothing about the account. `cockpit/server/trader_book.py` (the bodyguard) plays every entered trade in
-  entry order at `riskPct` as a Kraken account, against the firm's three limits and nothing else. It only reads the
-  scout's rows.
+  trade and know nothing about the account. `cockpit/server/trader_book.py` plays the list it is given in entry order at
+  `riskPct` as a Kraken account, against the firm's three limits and nothing else. The choosing above it (the bodyguard,
+  docs/simulator-design.md decision 31) hands it a shorter list: only setups that earned their place, one trade at a
+  time, as the trader's own settings in `cockpit/data` say. It only reads the scout's rows and never changes them.
 - **A style is a label.** `cockpit/engine/holding-style.js` names a trade with a result by how long it was held: Scalping
   under 60 minutes, Day trading when it closed the same Berlin day or within 24 hours, Swing trading when it ran longer.
   The thresholds live in that file only. The pages filter and group by the label, nothing decides by it.

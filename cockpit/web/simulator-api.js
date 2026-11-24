@@ -65,6 +65,8 @@
     keepParts: (id, rid, pid, parts, key) => call("PUT", `${r(id, rid)}/positions/${pid}/kept`, { parts }, { key }),
     point: (id, rid, pid, to, key) => call("POST", `${r(id, rid)}/positions/${pid}/point`, { to }, { key }),
     how: (id) => call("GET", `${c(id)}/how`),
+    account: (id) => call("GET", `${c(id)}/account`), // the bodyguard on history
+    graduate: (id, key) => call("POST", `${c(id)}/system`, {}, { key }), // Make it a system
     readDays: (id, key) => call("POST", `${c(id)}/how/read`, {}, { key }),
     // kind: lines, setups or families. what: keep, drop, name, decline, merge, settle, family, or null for a PUT
     howDo: (id, kind, oid, what, body, key) => call(what ? "POST" : "PUT", `${c(id)}/${kind}/${encodeURIComponent(oid)}${what ? `/${what}` : ""}`, body || {}, { key }),

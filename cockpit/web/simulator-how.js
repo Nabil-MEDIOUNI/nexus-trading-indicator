@@ -17,7 +17,7 @@
   const day = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : ""; };
 
   let sim = null, v = null, el = null, token = 0, reading = false, alert = "", fixing = null, writing = false;
-  let mode = "summary", daysHtml = ""; // which page: the simulation's own (its summary), its lines ("how"), or one setup's ({ setup })
+  let mode = "summary", daysHtml = "", acct = null; // acct: the account on history, on its page // which page: the simulation's own (its summary), its lines ("how"), or one setup's ({ setup })
   let asking = null, pending = "", poll = null; // the condition he says is not what he means, what Claude is working on, the count's re-read
   const drafts = {}; // his unsent words, through the repaints
   const PART_NAMES = { context: "context", "point of interest": "point of interest", entry: "entry", stop: "stop", target: "target" };
@@ -241,7 +241,7 @@
   function howCard() {
     const lines = v.lines.filter((x) => x.status !== "dropped");
     const list = lines.length ? `<ol class="sim-lines">${lines.map(lineHtml).join("")}</ol>` : `<p class="k">Claude reads the stories of your submitted trades and the reasons of your passes into lines, once you ask. Each line is yours once you keep it.</p>`;
-    const read = can() ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : "";
+    const read = !can() ? "" : v.readable ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : lines.length ? "" : `<p class="k">First, submit a trade on a day and read it into its six parts with Read the trade, or pass a day with its reason.</p>`; // offered only when there is something to read
     return `<section class="rp-card sim-card" id="simHow" aria-labelledby="simHowH"><div class="rp-card-h"><h3 id="simHowH">How you trade</h3><p class="k">Lines in your words, each with what it rests on</p></div>`
       + read + `<p class="k" role="status">${reading ? "Claude is reading your days." : pending}</p><p class="sim-err" role="alert">${esc(alert)}</p>` + list + `</section>`;
   }
@@ -338,9 +338,9 @@
   function howSummary() {
     const lines = v.lines.filter((x) => x.status !== "dropped"), wait = lines.filter((x) => x.status === "proposed").length;
     const rests = (x) => (x.status === "proposed" ? "Proposed" : `${plural(x.trades, "trade", "trades")}${x.passes ? `, ${plural(x.passes, "pass", "passes")}` : ""}${x.drawn ? `, drawn on ${x.drawn}` : ""}`);
-    const list = lines.length ? `<ul class="sim-rests">${lines.map((x) => `<li><span>${esc(x.words)}</span><small>${esc(rests(x))}</small></li>`).join("")}</ul>`
+    const list = lines.length ? `<ul class="sim-rests">${lines.map((x) => `<li><span>${esc(x.words)}</span>${x.status === "proposed" ? '<span class="pill sm">Proposed</span>' : `<small>${esc(rests(x))}</small>`}</li>`).join("")}</ul>`
       : `<p class="k">Claude reads the stories of your submitted trades and the reasons of your passes into lines, once you ask. Each line is yours once you keep it.</p>`;
-    const read = can() ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : "";
+    const read = !can() ? "" : v.readable ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : lines.length ? "" : `<p class="k">First, submit a trade on a day and read it into its six parts with Read the trade, or pass a day with its reason.</p>`; // offered only when there is something to read
     const never = v.never.length && lines.length ? `<p class="k">On your chart but never one of your reasons so far: ${esc(listWords(v.never))}.</p>` : "";
     return `<div class="sim-col" id="simHow"><div class="sim-sh"><h3 id="simHowH">How you trade</h3>${lines.length ? `<a class="link" href="${home()}/how">${wait ? `Correct it, ${wait} waiting` : "Correct it"}</a>` : ""}</div>`
       + list + never + read + `<p class="k" role="status">${reading ? "Claude is reading your days." : pending}</p><p class="sim-err" role="alert">${esc(alert)}</p></div>`;
@@ -353,7 +353,8 @@
     const bt = whole ? (whole.too_few ? "too few" : `${whole.avg_r > 0 ? "+" : ""}${whole.avg_r}R`) : run && run.state === "running" ? "running" : "none yet";
     const ex = x.exam, exam = !ex ? "none yet" : ex.state === "running" ? "running" : ex.result ? `${ex.result.passed ? "Passed" : "Not passed"}, version ${ex.version}` : "Not taken yet";
     const locks = k ? k.locks.length : 0;
-    const state = x.status === "proposed" ? "Proposed" : locks ? `Version ${locks} locked` : "Learning";
+    const word = { watch: "On watch", earned: "Earned" }[(x.state || {}).now];
+    const state = x.status === "proposed" ? "Proposed" : word ? `${word}, version ${locks}` : locks ? `Version ${locks} locked` : "Learning";
     const name = x.status === "proposed" ? `Proposed, ${plural(x.count, "trade", "trades")} alike` : x.name;
     const mute = (v_) => (v_ === "none yet" ? ' class="num k"' : ' class="num"');
     return `<tr class="sim-row" data-open="${setupHref(x.id)}"><th scope="row"><a class="sim-name" href="${setupHref(x.id)}">${esc(name)}</a></th><td class="num" data-label="Your trades">${x.count}</td><td${mute(found)} data-label="Found by the system">${esc(found)}</td><td${mute(appeared)} data-label="Would have appeared">${esc(appeared)}</td><td${mute(bt)} data-label="Backtest, a trade">${esc(bt)}</td><td${ex && ex.result ? "" : ' class="k"'} data-label="Sealed 12 months">${esc(exam)}</td><td data-label="State">${esc(state)}</td><td class="num sim-act"><a class="link" href="${setupHref(x.id)}">Open</a></td></tr>`;
@@ -397,7 +398,40 @@
     const note = x.status === "proposed" ? `${plural(x.count, "trade", "trades")} alike, ${SIDE[x.side] || ""}. Name it to make it yours` : `${SIDE[x.side] || ""}, ${plural(x.count, "trade", "trades")}${locks ? `. Version ${locks} locked` : ". Learning"}`;
     const famBox = fam ? `<section class="sim-sec"><div class="sim-sh"><h3>Its family, ${esc(fam.name)}</h3><span class="k">Open: ${esc(OPEN[fam.open])}</span></div><p>${esc(fam.line)}</p>${condHtml("families", fam.id, fam.condition)}</section>` : "";
     return crumbs_(title) + `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(title)}</h2><p class="k">${esc(note)}</p></div></div>`
-      + `<p class="sim-err" role="alert">${esc(alert)}</p><div class="rp-card sim-surface sim-one-setup">${famBox}<section class="sim-sec">${setupHtml(x, ns)}</section></div>`;
+      + `<p class="sim-err" role="alert">${esc(alert)}</p><div class="rp-card sim-surface sim-one-setup">${stateBox(x)}${famBox}<section class="sim-sec">${setupHtml(x, ns)}</section></div>`;
+  }
+  // ---- the account, the bodyguard's own page (the wireframe "The account"): only earned setups, one trade at a time
+  const pctOf = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : "none");
+  const median = (xs) => { if (!xs || !xs.length) return null; const s = xs.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  function accountPage() {
+    const crumbs_ = `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/simulator">Simulator</a></li><li><a href="${home()}">${esc(sim.name)}</a></li><li aria-current="page">The account</li></ol></nav>`;
+    const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>The account</h2><p class="k">One trade at a time, ${esc(sim.name)}'s earned setups only, against Kraken's three limits</p></div></div>`;
+    if (!acct) return crumbs_ + head + `<section class="rp-card">${'<span class="skel-bar" style="width:70%"></span>'}</section>`;
+    if (!acct.ready) return crumbs_ + head + emptyState({ icon: "sim", title: "No setup has earned its place", text: "A setup earns its place on your word once it passed its exam. Then the account plays its trades here.", action: { label: "Back to the simulation", href: home() } });
+    const a = acct.accounts, ended = a.passed + a.floor + a.day_loss, f = acct.free;
+    const fig = (label, value) => `<div><small>${label}</small><b>${esc(value)}</b></div>`;
+    const stats = `<div class="sim-stats">${fig("Started", a.started.toLocaleString("en-US"))}${fig("Passed", pctOf(a.passed, ended))}${fig("Ended at the floor", pctOf(a.floor, ended))}${fig("Ended on a day's loss", pctOf(a.day_loss, ended))}${fig("Trades to pass", median(a.trades_to_pass) == null ? "none" : String(median(a.trades_to_pass)))}${fig("Days to pass", median(a.days_to_pass) == null ? "none" : String(Math.round(median(a.days_to_pass))))}</div>`;
+    const row = (name, x, n) => { const e = x.passed + x.floor + x.day_loss; return `<tr><th scope="row">${name}</th><td class="num">${pctOf(x.passed, e)}</td><td class="num">${median(x.days_to_pass) == null ? "none" : Math.round(median(x.days_to_pass))}</td><td class="num">${n}</td></tr>`; };
+    const choosing = `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Is choosing worth it?"><table class="rp-table sim-bt"><thead><tr><th scope="col">The account takes</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Days to pass</th><th scope="col" class="num">Trades taken</th></tr></thead><tbody>${row("Only earned setups", a, acct.taken)}${row("Whatever the scout finds next when free", f.accounts, "")}</tbody></table></div>`;
+    const left = `<div class="tbl-wrap" tabindex="0" role="region" aria-label="What it left out"><table class="rp-table sim-bt"><thead><tr><th scope="col">Why</th><th scope="col" class="num">Trades</th><th scope="col" class="num">What they did, a trade</th></tr></thead><tbody>${acct.left.map((r) => `<tr><th scope="row">${esc(r.words)}</th><td class="num">${r.n}</td><td class="num${r.avg_r == null ? " k" : ""}">${r.avg_r == null ? "none" : `${r.avg_r > 0 ? "+" : ""}${r.avg_r}R`}</td></tr>`).join("")}</tbody></table></div>`;
+    const luck = `<ul class="sim-rests"><li><span>The same trades in shuffled orders</span><small>${acct.shuffled ? `${acct.shuffled[0]} to ${acct.shuffled[1]} percent passed` : "too few to say"}</small></li><li><span>Set on the older years, tested on the later ones</span><small>${acct.later && acct.later.rate != null ? `${acct.later.rate} percent passed, from ${acct.later.from_year}` : "too few years"}</small></li></ul>`;
+    return crumbs_ + head + `<div class="rp-card sim-surface">`
+      + `<section class="sim-sec"><div class="sim-sh"><h3>Accounts</h3><span class="k">One started on every day of the backtest, on the years it was chosen from</span></div>${stats}</section>`
+      + `<section class="sim-sec"><div class="sim-sh"><h3>Is choosing worth it?</h3><span class="k">The same accounts, two ways</span></div>${choosing}</section>`
+      + `<section class="sim-sec"><div class="sim-sh"><h3>What it left out</h3><span class="k">Every trade the scout found and the account did not take</span></div>${left}</section>`
+      + `<section class="sim-sec"><h3>Was it luck?</h3>${luck}</section>`
+      + (can() ? `<section class="sim-sec"><div class="sim-sh"><h3>Make it a system</h3><span class="k">On your word</span></div><p class="k">Its earned setups, each at its locked version, become a system with its own pages. Live starts paused, you start it.</p><div class="review-btns"><button type="button" class="btn primary" id="simGraduate">Make it a system</button></div></section>` : "")
+      + `</div>`;
+  }
+  // his word on a setup's state: learning, on watch once its backtest ran, earned once it passed its exam
+  function stateBox(x) {
+    const st = x.state;
+    if (!st || x.status !== "named") return "";
+    const now = { learning: "Learning", watch: "On watch", earned: "Earned" }[st.now];
+    const say = { learning: "The scout does not match you on it yet. Nobody trades it.", watch: "The scout finds it reliably. It has not earned its place, so the account leaves it.", earned: "It earned its place. The account may take its trades, one at a time." }[st.now];
+    const btn = (to, label, ok, why) => (ok ? `<button type="button" class="btn" data-how="setups:${esc(x.id)}:state" data-state="${to}">${label}</button>` : `<button type="button" class="btn" aria-disabled="true" title="${esc(why)}">${label}</button>`);
+    const btns = !can() ? "" : `<div class="review-btns">${st.now !== "watch" ? btn("watch", "Put it on watch", st.can_watch, "Once its backtest ran") : ""}${st.now !== "earned" ? btn("earned", "It earned its place", st.can_earn, "Once it passed its exam") : ""}${st.now !== "learning" ? btn("learning", "Back to learning", true, "") : ""}</div>`;
+    return `<section class="sim-sec"><div class="sim-sh"><h3>State</h3><span class="pill">${now}</span></div><p class="k">${say}</p>${btns}${st.now === "earned" ? `<a class="link" href="${home()}/account">The account</a>` : ""}</section>`;
   }
   function howPage() {
     return `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/simulator">Simulator</a></li><li><a href="${home()}">${esc(sim.name)}</a></li><li aria-current="page">How you trade</li></ol></nav><div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k">Your lines, the setups to name and the trades to point</p></div></div>` + howCard() + setupsCard() + unfitCard() + neverCard(); // where he works: his lines, the proposals to name, the trades to point
@@ -406,7 +440,7 @@
   function paint() {
     if (!el || !v) return;
     const at = spot();
-    el.innerHTML = mode === "how" ? howPage() : mode && mode.mine ? minePage(mode.setup, mode.n) : mode && mode.setup ? setupPage(mode.setup) : summary();
+    el.innerHTML = mode === "account" ? accountPage() : mode === "how" ? howPage() : mode && mode.mine ? minePage(mode.setup, mode.n) : mode && mode.setup ? setupPage(mode.setup) : summary();
     refocus(at);
     // a count runs on the server: read again until it ends
     clearTimeout(poll);
@@ -455,9 +489,17 @@
     if ("asking" in t.dataset) { asking = t.dataset.asking || null; paint(); const f = el.querySelector(".sim-correct[data-cond] input"); if (f) f.focus(); return; }
     if (t.dataset.how) {
       const [kind, id, what] = t.dataset.how.split(":");
-      const body = what === "merge" ? { into: el.querySelector(`[data-merge-to="${CSS.escape(id)}"]`).value } : {};
+      const body = what === "merge" ? { into: el.querySelector(`[data-merge-to="${CSS.escape(id)}"]`).value } : what === "state" ? { state: t.dataset.state } : {};
       const note = what === "condition" ? "Claude is writing the condition." : "";
       return answer(() => API().howDo(sim.id, kind, id, what, body, API().newKey()), token, note);
+    }
+    if (t.id === "simGraduate") {
+      return (async () => {
+        if (!(await root.NexusConfirm("Make it a system?", `${sim.name}: its earned setups at their locked versions become a system with its own pages. Its days stay as they are. Live starts paused.`, "Make it a system", "Not yet"))) return;
+        const r = await API().graduate(sim.id, API().newKey()); // its answer is the simulation, not this page's view
+        if (!r.ok) { alert = r.problem.detail || r.problem.title; paint(); if (root.toast) toast(alert, true); return; }
+        location.assign(home());
+      })();
     }
     if (t.dataset.point) {
       const li = t.closest("[data-trade]"); // a row of the summary or an item of the lines page
@@ -507,8 +549,10 @@
       if (my !== token) return;
       if (!r.ok) { if (mode === "summary") { v = { lines: [], setups: [], families: [], unfit: [], new: [], unfit_list: [], new_list: [], never: [], passes: 0 }; paint(); } return; }
       v = r.data;
+      acct = null;
       paint();
-      if (mode !== "summary" && root.setTitle) setTitle(mode === "how" ? "How you trade" : (v.setups.find((x) => x.id === mode.setup) || {}).name || "Setup", sim.name);
+      if (mode === "account") { const a = await API().account(c.id); if (my !== token) return; acct = a.ok ? a.data : { ready: false }; paint(); }
+      if (mode !== "summary" && root.setTitle) setTitle(mode === "account" ? "The account" : mode === "how" ? "How you trade" : (v.setups.find((x) => x.id === mode.setup) || {}).name || "Setup", sim.name);
     },
     hide() { token++; el = null; clearTimeout(poll); },
     repaint: paint, // the stress test times one paint

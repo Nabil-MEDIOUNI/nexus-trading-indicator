@@ -18,10 +18,13 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 7 | The check | `e2e/simulator-check.spec.js` | Done |
 | 8 | The scout on history | `e2e/simulator-scout.spec.js` | Done |
 | 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Done |
-| 10 | The pages as the wireframes, no dead ends | `e2e/simulator-wireframes.spec.js` | Not started |
- | `e2e/simulator-account.spec.js` | Not started |
-| 12 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
-| 14 | A real trader's walk to a system | `e2e/simulator-walk.spec.js` | Not started |
+| 10 | The pages as the wireframes, no dead ends | `e2e/simulator-wireframes.spec.js` | Done |
+| 11 | The bodyguard | `e2e/simulator-account.spec.js` | Done |
+| 12 | The design of the whole platform | `e2e/platform-layout.spec.js` | Not started |
+| 13 | Proof on real data: can it make a system | `tests/test_real_proof.py`, `docs/simulator-verdict.md` | Not started |
+| 14 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
+| 15 | The whole thing under stress | `e2e/simulator-whole.spec.js` | Not started |
+| 16 | A real trader's walk to a system | `e2e/simulator-walk.spec.js` | Not started |
 
 A phase is done when its deciding test passes, its edge cases each have a test, the full suites are green, its pages were
 looked at rendered at 1280 and 390 wide, and one fresh review of its diff found nothing blocking. Then it is committed on
@@ -404,9 +407,60 @@ skipped trade logged with its reason, and the accounts started on every day give
 
 **Edge cases.** No setup has earned its place. An earned setup falls away. An account that ends on a day's loss.
 
+**Done (2026-11-24).** His yes on the two rules, CLAUDE.md changed. simulator_guard.py, the states on his word, the account page,
+Make it a system with its release (decision 63). test_simulator_guard.py 8 of 8, simulator-account.spec.js. An earned
+setup falling away forward belongs to phase 12, where the forward numbers exist.
+
 **Stress.** An account started on every day of ten years inside a time budget, the same result twice.
 
-## Phase 12: forward and Live
+## Phase 12: the design of the whole platform
+
+**Goal.** Every page of the platform, the Simulator first, looks right and works on every device he uses, the laptop in
+front of him above all, with no slip of alignment, spacing or wording. Asked by the trader on 2026-11-24 after three more
+slips: an action column out of line, an error shown for a button that should not have been offered, the day's figures in
+the Reviews page's uppercase and indented.
+
+**Deciding test.** `e2e/platform-layout.spec.js`: many simulations in every state (new, a day open, a plan placed, a day
+done, many days, an earlier build, archived, deleted, with setups, locked, backtested, marked, earned, a system), and
+every page of the platform (the Simulator's pages, a day, the Chart, Settings in all its parts, Help, a system's pages),
+each at 320, 390, 768, 1280, 1536 by 864 (his laptop) and 1920, held to the layout rules. A report lists every slip by
+page and width, and the test passes with none.
+
+1. The layout rules gain: a table's column lined up across its rows (left or right as the column is set), no uppercase
+   label on the Simulator's pages, the blocks of one column starting at one left edge, a button never offered when its
+   action would be refused.
+2. The root cause of each slip found, fixed once where it starts (the shared style or the shared piece), never a patch on
+   one page. A component of another page reused only with its look checked against the wireframe.
+3. Every page's content read as he reads it: what it says is needed, nothing on it is filler.
+4. The docs of the Simulator read again and kept true.
+
+**Edge cases.** The longest names and numbers, an empty state of every page, a slow answer, a refused write.
+
+**Stress.** Every page, every scenario, every width, inside the browser tier's time.
+
+## Phase 13: proof on real data, can it make a system
+
+**Goal.** Before more polish, prove the Simulator can make a system from his real trades and the real history, and say
+early whether an edge exists. Asked by the trader on 2026-11-24.
+
+**Deciding test.** `docs/simulator-verdict.md`, a one-page verdict written from real runs only: his reviewed trades replayed
+as blind days with his own words, read by the real Claude, the strongest setup locked and run by the real scout on the
+full Kraken history, with every number named by its version and every try counted.
+
+1. His reviewed trades from the Reviews page replayed, each as a blind day of a simulation made for the proof, with his
+   real story and his real levels. On a copy of his data, never on 1111's.
+2. The real Claude (not the fake one) reads them into lines and conditions.
+3. A report: how many of his reasons became checkable conditions and how many stayed gaps, each gap in his words. The
+   engine facts the most frequent gaps need are added, each with its test against the chart.
+4. The strongest setup locked and run by the real scout on the full Kraken history.
+5. Its win rate, average R, trades a year, accounts passed and days to pass, against random entries, with each number
+   moved a step, and the count of tries.
+6. The verdict on one page: is there an edge, what is missing, how many more blind days he needs to trade.
+
+**Rules.** Decided alone and logged in the ledger. The real Claude and the real history are read only. Nothing of his is
+sent anywhere but the Claude the platform already calls.
+
+## Phase 14: forward and Live
 
 **Goal.** The frozen pair on new days, as alerts he trades by hand.
 
@@ -420,7 +474,7 @@ into a day to talk through, and a setup that falls away sent back on his word.
 
 **Edge cases.** The prop desk's price differs from Kraken's. The history has a gap. The computer slept.
 
-## Phase 13: the whole thing under stress
+## Phase 15: the whole thing under stress
 
 **Goal.** Everything together, the way he will use it for weeks.
 
@@ -439,7 +493,7 @@ Only these: a decision that is his (a threshold, a name, a look, a change to wha
 proves wrong and that touches his decisions, or a phase whose third review cycle still finds something blocking.
 Everything else is decided from evidence and written in the ledger.
 
-## Phase 14: a real trader's walk to a system
+## Phase 16: a real trader's walk to a system
 
 **Goal.** The Simulator produces a real system, proven by using it as the trader would, from nothing to Live.
 
