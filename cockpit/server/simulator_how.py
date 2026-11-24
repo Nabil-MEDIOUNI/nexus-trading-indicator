@@ -541,7 +541,9 @@ def view(c):
 
     import simulator_check as X  # each locked setup checked against his days
 
-    return X.view(c, K.view(c, out))
+    import simulator_scout as B  # and run on history
+
+    return B.view(c, X.view(c, K.view(c, out)))
 
 
 def _his_words(c):
@@ -873,6 +875,15 @@ def route(method, cid, rest, headers, read_body):
         return _answer(c)
     if rest == ["how", "read"] and method == "POST":
         return _read_days(c, headers, read_body)
+    if len(rest) in (3, 4) and rest[0] == "setups" and rest[2] == "backtest":
+        if rest[1] not in c["setups"]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_scout as B  # the scout on history
+
+        return B.route(method, cid, rest, headers, read_body)
     if (
         len(rest) == 3
         and rest[0] == "setups"

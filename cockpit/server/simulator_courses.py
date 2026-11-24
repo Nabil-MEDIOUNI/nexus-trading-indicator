@@ -295,6 +295,9 @@ def _other_folds():
         import simulator_check as X
 
         _OTHER_FOLDS.update({t: X.fold for t in X.EVENTS})
+        import simulator_scout as B
+
+        _OTHER_FOLDS.update({t: B.fold for t in B.EVENTS})
     return _OTHER_FOLDS
 
 
@@ -862,6 +865,8 @@ def _public(c):
             "reruns",
             "right",
             "check_bars",
+            "scout_bars",
+            "scout_runs",
         )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))

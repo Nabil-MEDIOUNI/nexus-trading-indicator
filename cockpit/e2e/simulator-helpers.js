@@ -77,6 +77,37 @@ async function scripted(page, sides, opts = {}) {
 }
 const readTrades = (page, base, ids) => Promise.all(ids.map((pid, i) => api(page, "POST", `${base}/positions/${pid}/read`, {}, { "Idempotency-Key": `rd-${pid}` })));
 
+const KEEP = ["You trade when London", "Your stop", "Your entry", "Your target", "You call it off"];
+const post = (page, p, body, key) => api(page, "POST", p, body, { "Idempotency-Key": key });
+
+// a setup taught on a simulation's first day (e2e/simulator-check.spec.js, simulator-scout.spec.js), its conditions kept, settled and locked: its id
+async function lockedSetup(page) {
+  const { cid, rid, ids, base } = await scripted(page, [["long", LONDON], ["long", LONDON], ["long", LONDON], ["long", TREND]]);
+  await readTrades(page, base, ids);
+  const c = `/api/v1/courses/${cid}`;
+  let how = (await post(page, `${c}/how/read`, {}, "rd1")).body;
+  for (const [i, start] of KEEP.entries()) {
+    const lid = how.lines.find((x) => x.words.startsWith(start)).id;
+    expect((await post(page, `${c}/lines/${lid}/keep`, {}, `k${i}`)).status).toBe(200);
+    expect((await post(page, `${c}/lines/${lid}/condition`, {}, `c${i}`)).status).toBe(200);
+    expect((await post(page, `${c}/lines/${lid}/condition/keep`, {}, `ck${i}`)).status).toBe(200);
+  }
+  const sid = how.setups.find((s) => s.status === "proposed" && s.side === "long").id;
+  expect((await post(page, `${c}/setups/${sid}/name`, {}, "n0")).status).toBe(422); // a name is his: never empty
+  expect((await post(page, `${c}/setups/${sid}/name`, { name: "London sweep long" }, "n1")).status).toBe(200);
+  const later = await scripted(page, [["long", LONDON], ["long", LONDON]], { cid, prefix: "later" });
+  await readTrades(page, base, later.ids);
+  for (const [i, pid] of later.ids.entries()) expect((await post(page, `${base}/positions/${pid}/point`, { to: sid }, `pt${i}`)).status).toBe(200);
+  expect((await post(page, `${c}/how/read`, {}, "rd2")).status).toBe(200);
+  expect((await post(page, `${c}/setups/${sid}/settle`, {}, "st")).status).toBe(200);
+  const lock = await post(page, `${c}/setups/${sid}/lock`, {}, "lk");
+  expect(lock.status, JSON.stringify(lock.body)).toBe(200);
+  const r = (await api(page, "GET", base)).body;
+  expect((await post(page, `${base}/moves`, { to: r.end }, "m-end")).status).toBe(200);
+  expect((await post(page, `${base}/end`, {}, "e1")).status).toBe(200);
+  return { cid, rid, sid };
+}
+
 const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
 
-module.exports = { api, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, LONDON, TREND };
+module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND };

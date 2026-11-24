@@ -16,7 +16,7 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Done |
 | 6 | Conditions and their reader | `tests/condition-reader.test.js` | Done |
 | 7 | The check | `e2e/simulator-check.spec.js` | Done |
-| 8 | The scout on history | `e2e/simulator-scout.spec.js` | Not started |
+| 8 | The scout on history | `e2e/simulator-scout.spec.js` | Done |
 | 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Not started |
 | 10 | The bodyguard | `e2e/simulator-account.spec.js` | Not started |
 | 11 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
@@ -310,6 +310,14 @@ grows while it runs. It is stopped half way. The baseline run twice gives the sa
 
 **Stress.** 50,000 trades: the page lists the newest, the numbers count all. A reload during the backtest. Every market
 over ten years inside a time budget and under the memory floor. The same locked setup asked twice is computed once.
+
+Done on 2026-11-24 (decision 60). `tools/scout.js` finds a locked setup's trades on a market with the reader and plays each
+with the strict player, then the baseline from a seed. `tools/pool.js` runs the markets three at a time over a 6 GB floor.
+`server/simulator_scout.py` keeps a run under the fingerprint and the history's stamp, a file a market, picked up where it
+stopped, and reports by year, market and window with ranges, his days apart, "too few" under 20. The stress on the real
+history (`tools/scout-stress.js`): 73 markets, 214.5 market years, 23,442 trades in 22 minutes, the free memory never
+under 6.6 GB. Its budget is 30 minutes. Tests: `tests/pool.test.js` (5), `tests/scout.test.js` (7),
+`tests/test_simulator_scout.py` (13), `e2e/simulator-scout.spec.js` (the deciding test, with the label walk).
 
 ## Phase 9: the honesty checks
 
