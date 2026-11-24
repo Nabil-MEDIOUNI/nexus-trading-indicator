@@ -1,0 +1,73 @@
+// The reader of conditions for the server (server/simulator_conditions.py): one JSON request on stdin, one JSON answer
+// on stdout, so the server checks, says and counts with the same code the backtest and Live read with.
+//   { "do": "check", "part", "condition", "known": [names other lines keep] } -> { problems, words }
+//   { "do": "setup", "setup" }                                                -> { problems, words }
+//   { "do": "count", "setup", "markets", "from", "to" }                       -> { markets: { coin: { formings, days } } }
+//       where the setup would have appeared on the Kraken history (NEXUS_KRAKEN_DB): the reader runs as it does
+//       everywhere, a plan standing until its fill or its cancel, and each new plan is counted. No outcome is read
+//   { "do": "versions" }                                                      -> { reader, facts }
+//   { "do": "catalogue" }                                                     -> the facts a condition may name
+"use strict";
+const crypto = require("crypto");
+const R = require("./condition-reader.js");
+const F = require("./fact-catalogue.js");
+const K = require("./rule-kit.js");
+const T = require("./history-candles.js");
+
+const DAY = 86400000;
+// the facts' version: the code every fact and the reader rest on. Any change to it is a new version of every lock, a
+// changed comment too, so nothing that changes what a setup finds can keep an old fingerprint
+const fs = require("fs"), path = require("path");
+const SOURCES = ["tools/rule-kit.js", "tools/condition-reader.js", "tools/fact-catalogue.js", "engine/map-events.js", "engine/market.js", "engine/nexus-overlay.js", "engine/fvg.js", "engine/liquidity-swings.js"];
+function versions() {
+  const h = crypto.createHash("sha256");
+  for (const f of SOURCES) h.update(f).update(fs.readFileSync(path.join(__dirname, "..", f)));
+  return { reader: R.VERSION, facts: h.digest("hex").slice(0, 16) };
+}
+
+function count(setup, markets, from, to) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
+  const out = {}, ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  try {
+    for (const coin of markets) {
+      // the candles behind the span, from far enough back for every layer's warm up
+      const load = (tf, back) => T.load(db, coin, tf, from - back, to);
+      const c = {
+        b5: load("5m", 10 * DAY), b15: load("15m", 20 * DAY), b1h: load("1h", 60 * DAY),
+        htf: { "4h": load("4h", 240 * DAY), "1d": load("1d", 700 * DAY), "1w": load("1w", 1400 * DAY) },
+        minutes: (a, z) => ask.all(coin, a, z),
+      };
+      const got = R.run(K.handle(c, to), setup, { from, to });
+      const days = c.b5.length ? new Set(c.b5.filter((b) => b.time >= from && b.time < to).map((b) => K.berlin(b.time + 300000).day)).size : 0;
+      out[coin] = { formings: got.events.filter((e) => e.kind === "forming" && !e.again).length, days };
+    }
+  } finally { db.close(); }
+  return out;
+}
+
+function answer(q) {
+  if (q.do === "versions") return versions();
+  // what Claude may name: the facts, their timeframes and windows (server/simulator_conditions.py writes it in the prompt)
+  if (q.do === "catalogue") return { timeframes: F.TIMEFRAMES, windows: F.WINDOWS, sessions: F.SESSIONS, facts: F.FACTS.map((f) => ({ name: f.name, says: f.says, ...(f.each ? { each: true } : {}), ...(f.only ? { only: f.only } : {}), ...(f.fields ? { fields: f.fields } : { gives: f.gives }), ...(f.values ? { values: f.values } : {}) })) };
+  if (q.do === "check") {
+    // a family's condition holds {open} where each of its setups puts its own value: it is checked with each value that
+    // place can take, and said back as written
+    const tries = JSON.stringify(q.condition).includes("{open}")
+      ? [...F.TIMEFRAMES, ...F.WINDOWS, "high", "low", "long", "short"].map((v) => JSON.parse(JSON.stringify(q.condition).split("{open}").join(v)))
+      : [q.condition];
+    const problems = tries.map((x) => R.partProblems(q.part, x, q.known || [])).sort((a, b) => a.length - b.length)[0];
+    const words = problems.length ? "" : R.say(q.part === "invalidation" ? { checks: q.condition.checks } : q.condition.level ? { level: q.condition.level, name: q.part } : { steps: q.condition.steps });
+    return { problems, words };
+  }
+  if (q.do === "setup") { const p = R.problems(q.setup); return { problems: p, words: p.length ? "" : R.say(q.setup) }; }
+  if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to), versions: versions() };
+  throw new Error(`no such request: ${q.do}`);
+}
+
+let input = "";
+process.stdin.on("data", (d) => { input += d; });
+process.stdin.on("end", () => {
+  try { process.stdout.write(JSON.stringify(answer(JSON.parse(input)))); }
+  catch (e) { process.stdout.write(JSON.stringify({ error: String(e.message || e) })); process.exitCode = 1; }
+});

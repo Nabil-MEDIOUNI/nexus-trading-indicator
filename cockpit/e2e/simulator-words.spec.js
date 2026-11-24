@@ -217,6 +217,22 @@ test("the labels of How you trade, on a day and on a simulation's page, are in T
   await page.locator("#simUnfit").getByRole("button", { name: "A new setup" }).click();
   await expect(page.locator("#simUnfit")).toContainText("Waiting for a new setup");
   await check(page, "#simulatorBody", "How you trade, a trade waiting for a new setup", names);
+  // a line's condition, said back, the field that says what is wrong, a gap, a setup's check with its bar
+  const lineOf = (start) => page.locator(".sim-line").filter({ has: page.locator(".sim-line-w", { hasText: start }) });
+  for (const start of ["Your stop", "You want a level that is well tested"]) {
+    if (await lineOf(start).getByRole("button", { name: "Keep it" }).count()) await lineOf(start).getByRole("button", { name: "Keep it" }).click();
+  }
+  await check(page, "#simulatorBody", "How you trade, a line to turn into a condition", names);
+  for (const start of ["Your stop", "You want a level that is well tested"]) {
+    await lineOf(start).getByRole("button", { name: "Turn it into a condition" }).click();
+    await expect(lineOf(start).locator(".sim-cond")).toBeVisible();
+  }
+  await check(page, "#simulatorBody", "How you trade, a condition and a gap", names);
+  await lineOf("Your stop").getByRole("button", { name: "Not what I mean" }).click();
+  await check(page, "#simulatorBody", "How you trade, what is wrong with a condition", names);
+  await lineOf("Your stop").getByRole("button", { name: "Cancel" }).click();
+  for (const d of await page.locator("#simSetups .sim-check details").all()) await d.locator("summary").click();
+  await check(page, "#simulatorBody", "How you trade, a setup's check", names);
 });
 
 test("the labels of a day set aside and of a simulation with no day ended are in The words", async ({ page, app }) => {

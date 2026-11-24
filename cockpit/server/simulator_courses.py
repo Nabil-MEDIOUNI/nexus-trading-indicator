@@ -281,6 +281,20 @@ _CREATE = (
 )  # names: one new course at a time, the name check and the write in one turn
 
 
+_OTHER_FOLDS = {}
+
+
+def _other_folds():
+    """Each event type of the modules built on the course, to the fold that takes it: built once, a lookup an event."""
+    if not _OTHER_FOLDS:
+        import simulator_conditions as K
+        import simulator_how as H
+
+        _OTHER_FOLDS.update({t: H.fold for t in H.EVENTS})
+        _OTHER_FOLDS.update({t: K.fold for t in K.EVENTS})
+    return _OTHER_FOLDS
+
+
 def _fold_one(cid, c, e):
     """One event on the course. A value that would not pass the API today is not taken (a hand edit, an older version)."""
     t, d = e["type"], e["data"]
@@ -314,10 +328,11 @@ def _fold_one(cid, c, e):
         }
     if c is None:
         return c
-    import simulator_how as H
-
-    if t in H.EVENTS:
-        return H.fold(c, e)  # how you trade, setups and families (simulator_how.py)
+    other = _other_folds().get(t)
+    if other:
+        return other(
+            c, e
+        )  # how you trade (simulator_how.py), conditions and locks (simulator_conditions.py)
     if t == "course.archived":
         c["status"], c["archived_at"] = "archived", e["berlin"]
     elif t == "course.graduated":
@@ -830,7 +845,18 @@ def _public(c):
         k: v
         for k, v in c.items()
         if k
-        not in ("rounds", "seen", "reviews", "lines", "setups", "families", "read_at")
+        not in (
+            "rounds",
+            "seen",
+            "reviews",
+            "lines",
+            "setups",
+            "families",
+            "read_at",
+            "bars",
+            "counts",
+            "locks",
+        )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
     out["spread"] = S.spread(c)

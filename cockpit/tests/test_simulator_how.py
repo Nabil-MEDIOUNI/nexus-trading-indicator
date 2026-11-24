@@ -74,6 +74,8 @@ print("A reply.")
 class HowBase(TD.DayBase):
     """A simulation with plans placed, each cancelled with its story and submitted, on one day. No test of its own."""
 
+    FAKE = FAKE  # the Claude script this class writes: a subclass gives its own
+
     candles = (
         TD.TheTalks.candles
     )  # the talk's candles from the made up history, never the candle store's file
@@ -89,7 +91,7 @@ class HowBase(TD.DayBase):
             os.remove(os.path.join(self.fake_dir, f))
         path = os.path.join(self.fake_dir, "fake_claude.py")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(FAKE)
+            f.write(self.FAKE)
         claude_runner.CLAUDE_CMD = path
 
     def tearDown(self):

@@ -525,7 +525,7 @@ def view(c):
         if not p.get("setup") and pid not in asked
     ]
     waiting = [pid for pid, (_, _, p) in trades.items() if p.get("setup") == "new"]
-    return {
+    out = {
         "lines": lines,
         "setups": setups,
         "families": families,
@@ -537,6 +537,9 @@ def view(c):
         "never": never(c),
         "read_at": c.get("read_at"),
     }
+    import simulator_conditions as K  # each line's condition, each setup's count and locks
+
+    return K.view(c, out)
 
 
 def _his_words(c):
@@ -868,6 +871,15 @@ def route(method, cid, rest, headers, read_body):
         return _answer(c)
     if rest == ["how", "read"] and method == "POST":
         return _read_days(c, headers, read_body)
+    if len(rest) in (3, 4) and rest[2] in ("condition", "bar", "count", "lock", "fill"):
+        if rest[0] not in ("lines", "setups", "families") or rest[1] not in c[rest[0]]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_conditions as K  # a line's condition, a setup's bar, count, lock and fill
+
+        return K.route(method, cid, rest, headers, read_body)
     if len(rest) not in (2, 3):
         read_body()
         raise C.Problem(404, "not-found", "Not found", "No such address in the API.")

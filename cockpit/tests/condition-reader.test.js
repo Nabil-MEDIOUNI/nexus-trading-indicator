@@ -1,0 +1,228 @@
+// The reader of a setup's conditions (docs/simulator-design.md, From a line to a condition. docs/simulator-plan.md,
+// phase 6), on the made up history of tests/fixtures/known-history.js. The deciding test: the reader finds every planted
+// setup with its forming, its entry and its cancel, and a run cut at any moment equals the whole run up to that moment.
+// What the reader should find is worked out here from the answer key and the minutes, never from the reader.
+// Run with: npm run test:unit
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { DatabaseSync } = require("node:sqlite");
+const H = require("./fixtures/known-history.js");
+const T = require("../tools/history-candles.js");
+const K = require("../tools/rule-kit.js");
+const R = require("../tools/condition-reader.js");
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-reader-"));
+const built = H.build(dir), db = new DatabaseSync(built.file, { readOnly: true });
+test.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const MIN = H.MIN, M5 = 5 * MIN;
+const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t"); // prepared once: asked at every close a plan stands
+const minutes = (coin, a, z) => ask.all(coin, a, z);
+// the candles of a market as they stood at a moment: only candles and minutes closed by then
+function candles(coin, to) {
+  const closed = (tf, back) => T.load(db, coin, tf, to - back, to).filter((b) => b.time + H.TF[tf] <= to);
+  return {
+    b5: closed("5m", 50 * H.DAY), b15: closed("15m", 70 * H.DAY), b1h: closed("1h", 140 * H.DAY),
+    htf: { "4h": closed("4h", 430 * H.DAY), "1d": closed("1d", 610 * H.DAY), "1w": closed("1w", 690 * H.DAY) },
+    minutes: (a, z) => minutes(coin, a, Math.min(z, to)),
+  };
+}
+const whole = Object.fromEntries(built.markets.map((coin) => [coin, candles(coin, built.to)]));
+const FROM = built.from, TO = built.to;
+
+// the planted setup: in London the Asia low is taken, then the Asia high is taken too. A buy waits 0.25 percent above the
+// low that was taken, under the price by then, its stop 0.1 percent under that low, its target 2R
+const SWEPT = { tf: "5m", fact: "taken", where: { key: "Asia", side: "low" } };
+const TOP = { tf: "5m", fact: "taken", where: { key: "Asia", side: "high" } };
+const sweep = (cancel, entry = 0.25, stop = -0.1) => ({
+  side: "long",
+  bind: { windows: ["London", "Out1"], weekdays: [1, 2, 3, 4, 5] },
+  steps: [
+    { checks: [{ ref: { fact: "session" }, is: "London" }, { ref: SWEPT, exists: true }], keep: { swept: SWEPT } },
+    { checks: [{ ref: TOP, exists: true }], wait: 60 },
+  ],
+  entry: { ref: { kept: "swept", field: "price" }, pct: entry },
+  stop: { ref: { kept: "swept", field: "price" }, pct: stop },
+  target: { r: 2 },
+  cancel,
+});
+const NY_OPENS = [{ ref: { fact: "session" }, is: "NYAM" }]; // called off when New York opens
+
+// what the key and the minutes say a taken day does with that setup
+function expected(d, { cancelAtNy }) {
+  const over = minutes(d.coin, d.backAt, d.start + H.DAY).find((m) => m.h > d.asiaHigh); // the first minute over the Asia high
+  const formedAt = Math.ceil((over.t + MIN) / M5) * M5; // the close of the 5m candle that took it
+  const entry = d.asiaLow * 1.0025, stop = d.asiaLow * 0.999, target = entry + 2 * (entry - stop);
+  assert.ok(minutes(d.coin, formedAt - MIN, formedAt)[0].c > entry, "the price is above the entry when it forms");
+  const nyOpen = d.start + 875 * MIN; // NY AM opens at 15:30 Berlin in January: its first close is 15:35
+  const fill = minutes(d.coin, formedAt, d.start + H.DAY).find((m) => m.l < entry);
+  if (cancelAtNy && (!fill || fill.t + MIN > nyOpen)) return { formedAt, entry, stop, target, cancelAt: nyOpen };
+  return { formedAt, entry, stop, target, fill: { t: fill.t, price: Math.min(fill.o, entry) } };
+}
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+test("the format is checked, and every fact it names is one the kit gives", () => {
+  assert.deepStrictEqual(R.problems(sweep(NY_OPENS)), []);
+  const bad = sweep([{ ref: { tf: "5m", fact: "news" }, exists: true }]);
+  assert.match(R.problems(bad).join(" "), /news/);
+  assert.match(R.problems({ ...sweep([]), steps: [] }).join(" "), /step/);
+  assert.match(R.problems({ ...sweep([]), target: { ref: { fact: "price" }, pct: 1, r: 2 } }).join(" "), /one/);
+  assert.match(R.problems(sweep([{ ref: { tf: "2h", fact: "swingBias" }, is: 1 }])).join(" "), /2h/);
+});
+
+test("the reader finds every planted setup: its forming, then its entry or its cancel, and nothing else", () => {
+  for (const coin of built.markets) {
+    const taken = built.days.filter((d) => d.coin === coin && d.kind === "taken");
+    assert.ok(taken.length >= 6, "the history plants at least six a market");
+    for (const [name, cancel] of [["fills", []], ["cancels when New York opens", NY_OPENS]]) {
+      const got = R.run(K.handle(whole[coin], TO), sweep(cancel), { from: FROM, to: TO });
+      const want = [];
+      for (const d of taken) {
+        const x = expected(d, { cancelAtNy: cancel.length > 0 });
+        want.push({ kind: "forming", t: x.formedAt, entry: x.entry, stop: x.stop, target: x.target });
+        if (x.fill) want.push({ kind: "entry", t: x.fill.t, price: x.fill.price });
+        else want.push({ kind: "cancel", t: x.cancelAt });
+      }
+      const seen = got.events.map((e) => ({ kind: e.kind, t: e.t, ...(e.kind === "forming" ? { entry: e.entry, stop: e.stop, target: e.target } : {}), ...(e.kind === "entry" ? { price: e.price } : {}) }));
+      assert.strictEqual(seen.length, want.length, `${coin}, ${name}: ${JSON.stringify(seen.map((e) => [e.kind, new Date(e.t).toISOString()]))}`);
+      for (let i = 0; i < want.length; i++) {
+        assert.strictEqual(seen[i].kind, want[i].kind, `${coin}, ${name}, event ${i}`);
+        assert.strictEqual(seen[i].t, want[i].t, `${coin}, ${name}, event ${i}: ${new Date(seen[i].t).toISOString()} against ${new Date(want[i].t).toISOString()}`);
+        for (const k of ["entry", "stop", "target", "price"]) if (k in want[i]) assert.ok(near(seen[i][k], want[i][k]), `${coin}, ${name}, event ${i}: ${k} ${seen[i][k]} against ${want[i][k]}`);
+      }
+      // each forming and its end name one plan, and a plan ends once
+      for (let i = 0; i < got.events.length; i += 2) assert.strictEqual(got.events[i].plan, got.events[i + 1].plan);
+    }
+  }
+});
+
+test("a run cut at any moment equals the whole run up to that moment, its memory too", () => {
+  const coin = "BTC", setup = sweep([], -3, -4); // an entry never reached: the plan stands over midnight too
+  const full = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO });
+  const standing = R.run(K.handle(whole[coin], TO), setup, { from: FROM, to: TO });
+  const d = built.days.find((x) => x.coin === coin && x.kind === "taken");
+  const cuts = [d.takenAt + 2 * M5, d.backAt - M5, d.backAt + 2 * M5, d.start + 12 * H.HOUR, d.start + 23 * H.HOUR, d.start + H.DAY + 9 * H.HOUR, TO - 7 * H.DAY];
+  for (const cut of cuts.map((t) => Math.floor(t / M5) * M5)) {
+    for (const [name, s, all] of [["fills", sweep([]), full], ["stands", setup, standing]]) {
+      const part = R.run(K.handle(candles(coin, cut), cut), s, { from: FROM, to: cut });
+      const upTo = R.run(K.handle(whole[coin], TO), s, { from: FROM, to: cut });
+      const at = new Date(cut).toISOString();
+      assert.deepStrictEqual(part.events, all.events.filter((e) => e.known <= cut), `${name}, cut at ${at}: the events`);
+      assert.deepStrictEqual(part.state, upTo.state, `${name}, cut at ${at}: what the reader remembers`);
+    }
+  }
+});
+
+test("a condition asked about a time after its close is refused", () => {
+  const cut = FROM + 3 * H.DAY;
+  assert.throws(() => R.run(K.handle(whole.BTC, cut), sweep([]), { from: FROM, to: cut + H.DAY }), /after/);
+});
+
+test("the windows and the weekdays bind the reader: nothing forms outside them", () => {
+  const s = { ...sweep([]), bind: { windows: ["NYAM"], weekdays: [1, 2, 3, 4, 5] } };
+  assert.deepStrictEqual(R.run(K.handle(whole.BTC, TO), s, { from: FROM, to: TO }).events, [], "the sweep is in London, never in NY AM");
+  const early = { ...sweep([]), bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5] } };
+  assert.deepStrictEqual(R.run(K.handle(whole.BTC, TO), early, { from: FROM, to: TO }).events, [], "the Asia high is taken after London: its step never passes in it");
+  const weekend = { ...sweep([]), bind: { windows: ["London"], weekdays: [6, 7] } };
+  assert.deepStrictEqual(R.run(K.handle(whole.BTC, TO), weekend, { from: FROM, to: TO }).events, []);
+});
+
+test("a plan still standing at the next day's first close forms there as a new plan, the old one called off", () => {
+  const got = R.run(K.handle(whole.BTC, TO), sweep([], -3, -4), { from: FROM, to: TO }).events;
+  const first = got.findIndex((e) => e.kind === "forming");
+  const [a, b, c] = got.slice(first, first + 3);
+  assert.deepStrictEqual([a.kind, b.kind, c.kind], ["forming", "cancel", "forming"]);
+  assert.strictEqual(b.why, "day");
+  assert.strictEqual(b.t, c.t, "the old one ends where the new one forms");
+  assert.notStrictEqual(a.plan, c.plan);
+  assert.ok(near(a.entry, c.entry), "its levels stand on what it kept");
+  const berlinDay = (t) => new Date(t + H.HOUR).toISOString().slice(0, 10);
+  assert.notStrictEqual(berlinDay(a.t), berlinDay(c.t), "the next Berlin day");
+  assert.strictEqual(K.kzOf(c.t), "London", "its first close inside the windows");
+  assert.ok(!["London", "Out1"].includes(K.kzOf(c.t - M5)), "the close before it is outside them");
+});
+
+test("a cancel at a 5m close against a fill on a 1m candle: the earlier minute wins", () => {
+  // the taken day's evening opens 0.2 under the last close at 22:00. A cancel that is true at every close from 22:00 on
+  // meets a fill in the minute that starts at 22:00, inside the candle that closes at 22:05: the fill is earlier
+  const evening = [{ ref: { fact: "session" }, is: "Out3" }];
+  const s = { ...sweep(evening), entry: { ref: { kept: "swept", field: "price" }, pct: 0.25 } };
+  const got = R.run(K.handle(whole.BTC, TO), s, { from: FROM, to: TO }).events;
+  const d = built.days.find((x) => x.coin === "BTC" && x.kind === "taken"), x = expected(d, { cancelAtNy: false });
+  const end = got.find((e) => e.plan === got.find((f) => f.kind === "forming").plan && e.kind !== "forming");
+  assert.strictEqual(K.kzOf(x.fill.t + 5 * MIN), "Out3", "the fill's candle closes in the window the cancel waits for");
+  assert.deepStrictEqual([end.kind, end.t], ["entry", x.fill.t]);
+});
+
+test("the reader is the same twice: one answer for one history", () => {
+  const a = R.run(K.handle(whole.ETH, TO), sweep(NY_OPENS), { from: FROM, to: TO });
+  const b = R.run(K.handle(whole.ETH, TO), sweep(NY_OPENS), { from: FROM, to: TO });
+  assert.deepStrictEqual(a, b);
+  assert.ok(a.events.length > 0);
+});
+
+test("a line's part is checked on its own, and names kept by the other lines may be used", () => {
+  const ctx = { steps: sweep([]).steps.slice(0, 1) };
+  assert.deepStrictEqual(R.partProblems("context", ctx), []);
+  assert.deepStrictEqual(R.partProblems("entry", { level: { ref: { kept: "swept", field: "price" }, pct: 0.25 } }, ["swept"]), []);
+  assert.match(R.partProblems("entry", { level: { ref: { kept: "swept", field: "price" }, pct: 0.25 } }).join(" "), /swept/);
+  assert.match(R.partProblems("target", { level: { r: 2, pct: 1 } }).join(" "), /one number/);
+  assert.match(R.partProblems("invalidation", { checks: [] }).join(" "), /one check/);
+  assert.match(R.partProblems("the mood", {}).join(" "), /not a part/);
+  assert.deepStrictEqual(R.keeps(ctx), ["swept"]);
+});
+
+test("a setup assembled from its lines finds what the same setup written whole finds", () => {
+  const s = sweep(NY_OPENS);
+  const lines = [
+    { part: "point of interest", condition: { steps: s.steps.slice(1) } },
+    { part: "context", condition: { steps: s.steps.slice(0, 1) } },
+    { part: "entry", condition: { level: s.entry } },
+    { part: "stop", condition: { level: s.stop } },
+    { part: "target", condition: { level: s.target } },
+    { part: "invalidation", condition: { checks: s.cancel } },
+    { part: "context", condition: null }, // a line the system cannot check yet adds nothing
+  ];
+  const built_ = R.assemble({ side: "long", bind: s.bind, lines });
+  assert.deepStrictEqual(R.problems(built_), []);
+  assert.deepStrictEqual(R.run(K.handle(whole.ETH, TO), built_, { from: FROM, to: TO }), R.run(K.handle(whole.ETH, TO), s, { from: FROM, to: TO }));
+});
+
+test("the words said back are the same each time, plain, with no dash and no semicolon", () => {
+  const a = R.say(sweep(NY_OPENS)), b = R.say(JSON.parse(JSON.stringify(sweep(NY_OPENS))));
+  assert.strictEqual(a, b);
+  assert.match(a, /^First, the window is London, and the 5m Asia low was taken\. That level is kept as swept\. Then, within 60 closes, the 5m Asia high was taken\./);
+  assert.match(a, /The target is 2R from the entry\. It is called off when the window is NY AM\.$/);
+  assert.doesNotMatch(a, /[;\u2013\u2014]/);
+});
+
+test("the count says where a setup would have appeared on the history, a market, with no outcome read", () => {
+  const { spawnSync } = require("child_process");
+  const q = { do: "count", setup: sweep([]), markets: ["BTC", "ETH"], from: FROM, to: TO };
+  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "tools", "condition-cli.js")], { input: JSON.stringify(q), env: { ...process.env, NEXUS_KRAKEN_DB: built.file }, encoding: "utf8" });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout);
+  for (const coin of ["BTC", "ETH"]) {
+    assert.strictEqual(got.markets[coin].formings, built.days.filter((d) => d.coin === coin && d.kind === "taken").length, coin);
+    assert.strictEqual(got.markets[coin].days, 22, `${coin}: the span runs 01:00 Berlin on the 8th to 01:00 on the 29th, 22 Berlin days`);
+  }
+  assert.deepStrictEqual(Object.keys(got.versions).sort(), ["facts", "reader"]);
+});
+
+test("the day's and the week's facts are read by their field: a stop on the previous day's low, a check of the weekly structure", () => {
+  const t = FROM + 9 * H.DAY + 10 * H.HOUR, at = K.at(whole.BTC, t);
+  assert.ok(at.day && at.weekly, "the made up history gives both");
+  const s = {
+    side: "long", bind: { windows: ["London", "Out1", "NYAM", "Out2", "NYPM", "Out3", "Asia"], weekdays: [1, 2, 3, 4, 5, 6, 7] },
+    steps: [{ checks: [{ ref: { fact: "day", field: "high" }, op: ">", than: 0 }, { ref: { fact: "weekly", field: "swingBias" }, is: at.weekly.swingBias }] }],
+    entry: { at: "close" }, stop: { ref: { fact: "day", field: "prevLow" }, pct: -1 }, target: { r: 2 }, cancel: [],
+  };
+  assert.deepStrictEqual(R.problems(s), []);
+  const got = R.run(K.handle(whole.BTC, TO), s, { from: t - M5, to: t }).events;
+  assert.strictEqual(got[0].kind, "forming", JSON.stringify(got));
+  assert.ok(near(got[0].stop, at.day.prevLow * 0.99), `${got[0].stop} against ${at.day.prevLow * 0.99}`);
+});
