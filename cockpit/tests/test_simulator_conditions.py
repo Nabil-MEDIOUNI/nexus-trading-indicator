@@ -317,6 +317,11 @@ class BarCountLock(ConditionsBase):
         self.assertIn(
             "The stop is the price of swept minus 1 percent.", locks[0]["words"]
         )
+        self.assertIs(
+            self.setup(sid)["check"]["locked_now"],
+            True,
+            "locked as it stands: a lock now adds nothing",
+        )
         st, _, got = self.act(f"/setups/{sid}/lock", {}, "lk2")
         self.assertEqual(
             [
@@ -342,6 +347,9 @@ class BarCountLock(ConditionsBase):
             "fix",
         )
         self.act(f"/lines/{ids['Your stop']}/condition/keep", {}, "fixk")
+        self.assertIs(
+            self.setup(sid)["check"]["locked_now"], False, "changed since its lock"
+        )
         self.act(f"/setups/{sid}/count", {}, "cn2")
         check = self.wait_count(sid, 2)
         self.assertEqual(

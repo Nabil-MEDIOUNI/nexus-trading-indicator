@@ -5,6 +5,8 @@
 //   { "do": "count", "setup", "markets", "from", "to" }                       -> { markets: { coin: { formings, days } } }
 //       where the setup would have appeared on the Kraken history (NEXUS_KRAKEN_DB): the reader runs as it does
 //       everywhere, a plan standing until its fill or its cancel, and each new plan is counted. No outcome is read
+//   { "do": "calls", "setups", "days": [{ coin, from, to }] }                  -> { days: [[events of each setup]] }
+//       what each setup calls on each day alone: the seal of a new day, a run again of days already learned from
 //   { "do": "versions" }                                                      -> { reader, facts }
 //   { "do": "catalogue" }                                                     -> the facts a condition may name
 "use strict";
@@ -23,6 +25,29 @@ function versions() {
   const h = crypto.createHash("sha256");
   for (const f of SOURCES) h.update(f).update(fs.readFileSync(path.join(__dirname, "..", f)));
   return { reader: R.VERSION, facts: h.digest("hex").slice(0, 16) };
+}
+
+// the candles of a market behind [from, to), from far enough back for every layer's warm up, and its minutes
+function candlesOf(db, coin, from, to) {
+  const load = (tf, back) => T.load(db, coin, tf, from - back, to);
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  return {
+    b5: load("5m", 10 * DAY), b15: load("15m", 20 * DAY), b1h: load("1h", 60 * DAY),
+    htf: { "4h": load("4h", 240 * DAY), "1d": load("1d", 700 * DAY), "1w": load("1w", 1400 * DAY) },
+    minutes: (a, z) => ask.all(coin, a, Math.min(z, to)),
+  };
+}
+const open = () => { const { DatabaseSync } = require("node:sqlite"); return new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true }); };
+
+// the calls of several setups on days: each day's candles loaded once, every setup read over that day alone
+function calls(setups, days) {
+  const db = open();
+  try {
+    return days.map((d) => {
+      const c = candlesOf(db, d.coin, d.from, d.to);
+      return setups.map((s) => R.run(K.handle(c, d.to), s, { from: d.from, to: d.to }).events);
+    });
+  } finally { db.close(); }
 }
 
 function count(setup, markets, from, to) {
@@ -62,6 +87,7 @@ function answer(q) {
   }
   if (q.do === "setup") { const p = R.problems(q.setup); return { problems: p, words: p.length ? "" : R.say(q.setup) }; }
   if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to), versions: versions() };
+  if (q.do === "calls") return { days: calls(q.setups, q.days) };
   throw new Error(`no such request: ${q.do}`);
 }
 
