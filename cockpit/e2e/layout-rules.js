@@ -84,6 +84,24 @@ async function layoutProblems(page, root = "body", { skip = [] } = {}) {
         if (overlapX > 8 && gap >= -0.5 && gap < least && getComputedStyle(a.k).display !== "inline" && getComputedStyle(b.k).display !== "inline") { out.push(`${gap.toFixed(0)}px between ${name(a.k)} and ${name(b.k)}`); }
       }
     }
+    // 7. a word is never split across lines (a squeezed column breaks "Day 1, Buy" a letter a line)
+    {
+      const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const el = n.parentElement;
+        if (!el || el.closest(SKIP) || !seen(el) || !n.textContent.trim()) continue;
+        const re = /\S+/g;
+        let m;
+        while ((m = re.exec(n.textContent))) {
+          if (m[0].length < 2 || /[\/@.-]/.test(m[0])) continue; // a long address or a path may wrap where it must
+          const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+          const rows = new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top)));
+          const wide = [...r.getClientRects()].reduce((t, b) => t + b.width, 0);
+          const room = (el.closest("td, th, li, p, div, section") || el).clientWidth;
+          if (rows.size > 1 && wide < room - 1) { out.push(`a word split across lines: "${m[0]}" in ${name(el)}`); break; }
+        }
+      }
+    }
     // 6. nothing wider than the page
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} > ${innerWidth}`);
     return [...new Set(out)];

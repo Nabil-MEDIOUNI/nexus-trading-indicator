@@ -613,6 +613,33 @@ a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; bo
 .sim-one-setup .sim-check { display: grid; gap: 12px; }
 .sim-one-setup .sim-check > * { margin: 0; }
 @media (max-width: 720px) { .sim-one-setup h5.sd-sub { margin-inline: -16px; padding-inline: 16px; } }
+/* a row head never breaks inside itself: "Day 1" stays on one line */
+#simulatorBody .rp-table th[scope="row"] { white-space: nowrap; }
+#simulatorBody .rp-table th[scope="row"] .sim-name { white-space: normal; }
+/* on a phone a table of the Simulator's pages is a list of rows: each row's head on its own line, each value named by its
+   column, its actions under them (as the first page's simulations) */
+@media (max-width: 640px) {
+  #simulatorBody .sim-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #simulatorBody .sim-cards, #simulatorBody .sim-cards tbody { display: block; }
+  #simulatorBody .sim-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+  #simulatorBody .sim-cards tr:last-child { border-bottom: 0; }
+  #simulatorBody .sim-cards :is(th, td) { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
+  #simulatorBody .sim-cards th[scope="row"] { flex: 1 0 100%; }
+  #simulatorBody .sim-cards td.wrapc { flex: 1 0 100%; }
+  #simulatorBody .sim-cards td[data-label]::before { content: attr(data-label) " "; color: var(--ink2); }
+  #simulatorBody .sim-cards td.sim-act { flex: 1 0 100%; }
+  #simulatorBody .sim-cards .sim-acts { flex-wrap: wrap; justify-content: flex-start; }
+  #simulatorBody .sim-cards .tbl-wrap, #simulatorBody .tbl-wrap:has(.sim-cards) { overflow: visible; }
+}
+/* an opened trade's blocks and a row of buttons with its note: 12px apart (a <details> lays out its content without the
+   grid's gap) */
+#simDetail details.sd-pos[open] > :not(summary) + :not(summary) { margin-top: 12px; }
+#simDetail details.sd-pos[open] > summary + * { margin-top: 8px; }
+#simDetail .review-btns + .k, #simDetail .review-btns + p { margin-top: 8px; }
+#simDetail .review-body > * + .review-btns, #simDetail .review-body > * + .sd-ask { margin-top: 12px; }
+/* the saved day: 12px between its blocks, whatever each one's own margin */
+#simDetail #sdDone > * { margin-top: 0; margin-bottom: 0; }
+#simDetail #sdDone > * + * { margin-top: 12px; }
 
 /* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
    server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
