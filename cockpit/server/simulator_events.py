@@ -96,6 +96,7 @@ VERSIONS = {
     "scout.asked": 1,
     "exam.asked": 1,  # his request for a version's exam (simulator_exam.py)
     "mine.marked": 1,  # a backtest trade of the sample marked mine or not mine, for good (simulator_mine.py)
+    "setup.state": 1,  # his word on a setup: learning, on watch or earned (simulator_guard.py)
     "variants.asked": 1,  # each number of a locked setup moved a step, backtested (simulator_variants.py)
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day

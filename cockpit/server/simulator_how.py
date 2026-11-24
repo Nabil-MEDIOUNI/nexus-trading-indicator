@@ -539,6 +539,8 @@ def view(c):
         "new": waiting,
         "new_list": [trade_of(t) for t in waiting],
         "passes": len(passes),
+        # Read my days can only read a trade read into its six parts, or a day passed with its reason: the page offers it then
+        "readable": bool([1 for _, _, p in _trades(c) if p.get("kept")] or _passes(c)),
         "never": never(c),
         "read_at": c.get("read_at"),
     }
@@ -554,7 +556,11 @@ def view(c):
 
     import simulator_variants as V  # and its variants
 
-    return V.view(c, M.view(c, E.view(c, B.view(c, X.view(c, K.view(c, out))))))
+    import simulator_guard as G  # and its state, on his word
+
+    return G.view(
+        c, V.view(c, M.view(c, E.view(c, B.view(c, X.view(c, K.view(c, out))))))
+    )
 
 
 def _his_words(c):
@@ -886,6 +892,17 @@ def route(method, cid, rest, headers, read_body):
         return _answer(c)
     if rest == ["how", "read"] and method == "POST":
         return _read_days(c, headers, read_body)
+    if (len(rest) == 3 and rest[0] == "setups" and rest[2] == "state") or rest == [
+        "account"
+    ]:
+        if rest != ["account"] and rest[1] not in c["setups"]:
+            read_body()
+            raise C.Problem(
+                404, "not-found", "Not found", "There is nothing at this address."
+            )
+        import simulator_guard as G  # the bodyguard
+
+        return G.route(method, cid, rest, headers, read_body)
     if len(rest) == 3 and rest[0] == "setups" and rest[2] == "variants":
         if rest[1] not in c["setups"]:
             read_body()

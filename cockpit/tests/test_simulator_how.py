@@ -161,9 +161,16 @@ class KeptFromThisDay(HowBase):
     def test_a_trades_story_is_read_into_six_parts_and_he_fixes_them(self):
         self.a_day_of_trades()
         pid = self.ids[0]
+        # Read my days is offered only once there is something to read (the trader, 2026-11-24: a red refusal)
+        self.assertFalse(
+            self.req("GET", f"/api/v1/courses/{self.c['id']}/how")[2]["readable"]
+        )
         st, _, got = self.post(f"/positions/{pid}/read", {}, "r1")
         self.assertEqual(st, 201, got)
         kept = next(p for p in got["positions"] if p["id"] == pid)["kept"]
+        self.assertTrue(
+            self.req("GET", f"/api/v1/courses/{self.c['id']}/how")[2]["readable"]
+        )
         self.assertEqual(kept["by"], "claude")
         self.assertEqual(
             kept["parts"]["context"],

@@ -86,11 +86,11 @@
     // each cell names its column for a phone, where a row is a card (style-screens.css). A row opens its simulation wherever
     // it is clicked, its action and its menu are its own
     const row = (x) => `<tr class="sim-row" data-open="/simulator/${esc(x.id)}"><th scope="row"><a class="sim-name" href="/simulator/${esc(x.id)}">${esc(x.name)}</a></th><td class="sim-style">${esc(STYLE_NAME[x.style] || "")}</td><td class="num" data-label="Days">${x.days || 0}</td><td class="num" data-label="Trades">${x.trades || 0}</td><td class="num" data-label="Passes">${x.passes || 0}</td>`
-      + `<td class="num" data-label="Result">${x.R == null ? "" : fmtR(x.R)}</td><td class="sim-stands">${esc(stands(x))}</td><td class="sim-act"><span class="sim-acts">${action(x, "sm")}<button type="button" class="btn icon-only sm" data-more="${esc(x.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(x.name)}" title="More">${ic("more", "sm")}</button></span></td></tr>`;
+      + `<td class="num${x.R == null ? " k" : x.R > 0 ? " pos" : x.R < 0 ? " neg" : ""}" data-label="Result">${x.R == null ? "none" : fmtR(x.R)}</td><td class="sim-stands">${esc(stands(x))}</td><td class="sim-act"><span class="sim-acts">${action(x, "sm")}<button type="button" class="btn icon-only sm" data-more="${esc(x.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(x.name)}" title="More">${ic("more", "sm")}</button></span></td></tr>`;
     const table = (rows, id, label) => `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${label}"><table class="rp-table" id="${id}"><caption class="sr">${label}</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
       + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
     const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
-    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary><b>Archived</b><span class="k">${archived.length}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
+    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Archived</b><span class="k">${archived.length}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
     if (!list.length) { body().innerHTML = head + emptyState(EMPTY.none) + old; return; }
     body().innerHTML = head + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
   }
@@ -314,6 +314,7 @@
     if ((m = p.match(new RegExp(`^/simulator/${ID}/days/(r[0-9]{1,9})$`)))) return dayPage(m[1], m[2]);
     if ((m = p.match(new RegExp(`^/simulator/${ID}$`)))) return simPage(m[1]);
     if ((m = p.match(new RegExp(`^/simulator/${ID}/how$`)))) return howPage(m[1], "how");
+    if ((m = p.match(new RegExp(`^/simulator/${ID}/account$`)))) return howPage(m[1], "account");
     if ((m = p.match(new RegExp(`^/simulator/${ID}/setups/([a-z][0-9]{1,9})$`)))) return howPage(m[1], { setup: m[2] });
     if ((m = p.match(new RegExp(`^/simulator/${ID}/setups/([a-z][0-9]{1,9})/mine(?:/([0-9]{1,3}))?$`)))) return howPage(m[1], { setup: m[2], mine: true, n: m[3] ? Number(m[3]) : null });
     if (p === "/simulator/new" || p === "/simulator/start") { if (p !== "/simulator/new") history.replaceState(history.state, "", "/simulator/new"); return newPage(false); }

@@ -1,0 +1,232 @@
+"""The bodyguard (docs/simulator-plan.md, phase 11, the deciding test), on a known trade list: one trade at a time, only
+earned setups, two at one moment to the stronger record, each trade left out with its reason, and accounts started on
+every day giving the known share passed, played by trader_book itself. Run with: npm run test:server"""
+
+import unittest
+
+import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
+
+import simulator_guard as G
+
+H = 3600000
+DAY = 86400000
+
+
+def t(i, setup, filled, hours, r):
+    return {
+        "id": i,
+        "setup": setup,
+        "market": "BTC",
+        "formed": filled,
+        "filled": filled,
+        "at": filled + hours * H,
+        "exit": "target" if r > 0 else "stop",
+        "R": r,
+    }
+
+
+STATES = {"a": "earned", "b": "watch", "c": "earned"}
+RECORDS = {"a": 0.5, "c": 0.2}
+
+
+class Choosing(unittest.TestCase):
+    def test_one_at_a_time_only_earned_the_stronger_record_and_every_left_trade_with_its_reason(
+        self,
+    ):
+        trades = [
+            t("1", "a", 0, 10, 2),  # taken
+            t("2", "b", 1 * H, 1, 2),  # on watch: left
+            t("3", "c", 5 * H, 1, 2),  # the first still open: left
+            t(
+                "4", "a", 20 * H, 1, 2
+            ),  # the same minute as 5, a has the stronger record: taken
+            t("5", "c", 20 * H, 1, -1),  # ranked lower: left
+        ]
+        taken, left = G.choose(trades, STATES, RECORDS)
+        self.assertEqual([x["id"] for x in taken], ["1", "4"])
+        self.assertEqual(
+            sorted((x["id"], x["why"]) for x in left),
+            [("2", "state"), ("3", "open"), ("5", "ranked")],
+        )
+        rows = {r["why"]: r for r in G.left_summary(left)}
+        self.assertEqual(
+            (rows["ranked"]["n"], rows["ranked"]["avg_r"]),
+            (1, -1.0),
+            "what a left trade did is shown",
+        )
+        # without one at a time, the open slot is no reason to leave a trade
+        taken, _ = G.choose(trades, STATES, RECORDS, one_at_a_time=False)
+        self.assertEqual([x["id"] for x in taken], ["1", "3", "4"])
+
+    def test_no_setup_earned_takes_nothing_and_leaves_every_trade_with_its_reason(self):
+        trades = [t("1", "b", 0, 1, 2), t("2", "b", 2 * H, 1, -1)]
+        taken, left = G.choose(trades, {"b": "watch"}, {})
+        self.assertEqual((taken, [x["why"] for x in left]), ([], ["state", "state"]))
+
+
+class Accounts(unittest.TestCase):
+    def test_accounts_started_on_every_day_give_the_known_share_passed(self):
+        # five winners of +2R a day apart pass an account (+10 percent at 1 percent a trade); a start on day 1 meets
+        # only four of them and stays open, a start after them meets none
+        trades = [t(str(i), "a", i * DAY + 9 * H, 2, 2) for i in range(5)]
+        got = G.accounts(trades, [0, DAY, 10 * DAY])
+        self.assertEqual((got["started"], got["passed"], got["open"]), (3, 1, 2))
+        self.assertEqual(got["trades_to_pass"], [5])
+        self.assertEqual(G.rate(got), 100.0)
+
+    def test_an_account_ends_on_a_days_loss_and_on_the_floor(self):
+        # three losers of -1R in one day: 3 percent of the day's balance, the firm's daily limit
+        day = [t(str(i), "a", 9 * H + i * H, 0.5, -1) for i in range(3)]
+        got = G.accounts(day, [0])
+        self.assertEqual((got["day_loss"], got["floor"]), (1, 0))
+        # six losers on six days: the static floor of -6 percent
+        floor = [t(str(i), "a", i * DAY + 9 * H, 1, -1) for i in range(6)]
+        self.assertEqual(G.accounts(floor, [0])["floor"], 1)
+
+    def test_the_checks_against_no_choice_shuffled_orders_and_later_years(self):
+        trades = [
+            t(str(i), "a" if i % 2 else "b", i * DAY + 9 * H, 2, 2 if i % 3 else -1)
+            for i in range(40)
+        ]
+        starts = [i * DAY for i in range(30)]
+        free = G.against_no_choice(trades, starts)
+        self.assertEqual(free["started"], 30)
+        taken, _ = G.choose(trades, {"a": "earned"}, {"a": 1})
+        a = G.shuffled(taken, starts, n=20, seed=7)
+        self.assertEqual(
+            a,
+            G.shuffled(taken, starts, n=20, seed=7),
+            "a seeded shuffle, the same answer twice",
+        )
+        self.assertTrue(a[0] <= a[1])
+        later = G.later_years(
+            trades, {"a": "earned", "b": "earned"}, starts, split=20 * DAY
+        )
+        self.assertEqual(later["started"], len([s for s in starts if s >= 20 * DAY]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+import test_exam_ledger as TE  # noqa: E402
+
+import simulator_courses as C  # noqa: E402
+
+
+class States(TE.ExamBase):
+    def state(self, sid):
+        return next(s for s in self.how()["setups"] if s["id"] == sid)["state"]
+
+    def test_his_word_on_a_state_and_the_account_on_history(self):
+        sid = self.planted_on()
+        self.assertEqual(self.state(sid)["now"], "learning")
+        st, _, got = self.act(f"/setups/{sid}/state", {"state": "earned"}, "e0")
+        self.assertEqual(
+            (st, self.kind(got)),
+            (409, "exam-first"),
+            "earned only once its exam passed",
+        )
+        st, _, got = self.act(f"/setups/{sid}/state", {"state": "watch"}, "w1")
+        self.assertEqual(st, 200, got)
+        self.assertEqual(self.state(sid)["now"], "watch")
+        st, _, got = self.act(f"/setups/{sid}/state", {"state": "best"}, "x")
+        self.assertEqual((st, self.kind(got)), (422, "invalid"))
+        # no setup earned: the account has nothing to play
+        st, _, got = self.act("/account", None, None, "GET")
+        self.assertEqual((st, got["ready"]), (200, False))
+        # earned (written as his word would write it): the account plays its trades on history
+        C._write(self.c["id"], "earn", "setup.state", {"setup": sid, "state": "earned"})
+        st, _, got = self.act("/account", None, None, "GET")
+        self.assertEqual((st, got["ready"]), (200, True), got)
+        self.assertGreater(got["taken"], 0)
+        self.assertEqual(
+            got["accounts"]["started"],
+            got["accounts"]["passed"]
+            + got["accounts"]["floor"]
+            + got["accounts"]["day_loss"]
+            + got["accounts"]["open"],
+        )
+        self.assertEqual({r["why"] for r in got["left"]}, {"state", "open", "ranked"})
+
+    def test_make_it_a_system_needs_an_earned_setup_and_names_its_release(self):
+        sid = self.planted_on()
+        st, _, got = self.req(
+            "POST", f"/api/v1/courses/{self.c['id']}/system", {}, key="g0"
+        )
+        self.assertEqual((st, self.kind(got)), (409, "nothing-earned"))
+        C._write(
+            self.c["id"], "earn2", "setup.state", {"setup": sid, "state": "earned"}
+        )
+        st, _, got = self.req(
+            "POST", f"/api/v1/courses/{self.c['id']}/system", {}, key="g1"
+        )
+        self.assertEqual((st, got["status"]), (200, "graduated"), got)
+        self.assertEqual(
+            [(x["setup"], x["version"]) for x in got["release"]], [(sid, 2)]
+        )
+        st, h, _ = self.req(
+            "POST", f"/api/v1/courses/{self.c['id']}/system", {}, key="g1"
+        )
+        self.assertEqual((st, h.get("Idempotent-Replayed")), (200, "true"))
+
+
+class Stress(unittest.TestCase):
+    """An account started on every day of ten years, inside its time budget, the same result twice, and the window each
+    start is played on gives what the whole list would."""
+
+    def ten_years(self):
+        import random
+
+        rnd, out = random.Random(3), []
+        for d in range(3650):
+            for k in range(rnd.choice([0, 0, 1, 1, 2])):
+                f = d * DAY + rnd.randint(1, 20) * H
+                r = 2 if rnd.random() < 0.4 else -1
+                out.append(
+                    {
+                        "id": f"{d}-{k}",
+                        "setup": rnd.choice(["a", "b"]),
+                        "market": "X",
+                        "formed": f,
+                        "filled": f,
+                        "at": f + rnd.randint(1, 30) * H,
+                        "exit": "target" if r > 0 else "stop",
+                        "R": r,
+                    }
+                )
+        return out
+
+    def test_ten_years_inside_the_budget_the_same_twice_and_the_same_as_the_whole_list(
+        self,
+    ):
+        import time
+
+        import trader_book
+
+        trades, starts = self.ten_years(), [d * DAY for d in range(3650)]
+        t0 = time.time()
+        taken, _ = G.choose(trades, {"a": "earned", "b": "watch"}, {"a": 0.2})
+        a = G.accounts(taken, starts)
+        G.against_no_choice(trades, starts)
+        G.shuffled(taken, starts[::30], n=100)
+        self.assertLess(
+            time.time() - t0, 30, "the whole account on ten years inside 30 s"
+        )
+        self.assertEqual(a, G.accounts(taken, starts), "the same result twice")
+        items = sorted(G._items(taken), key=lambda f: f["orderAt"])
+        for s in starts[
+            ::250
+        ]:  # the whole list, as the book would play it without the window
+            mine = [f for f in items if f["orderAt"] >= s]
+            first = trader_book.book(
+                mine, None, now=max(f["result"]["at"] for f in mine) + 1, start=s
+            )["accounts"][0]
+            one = G.accounts(taken, [s])
+            want = {
+                "target": "passed",
+                "floor": "floor",
+                "dayLoss": "day_loss",
+                None: "open",
+            }[first.get("endedBy")]
+            self.assertEqual(one[want], 1, f"the start {s}")

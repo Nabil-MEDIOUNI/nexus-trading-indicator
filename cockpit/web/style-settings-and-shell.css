@@ -20,6 +20,9 @@
 .set-list li + li { margin-top: 6px; }
 .set-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .set-table th, .set-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.45; }
+.set-table :is(th, td):first-child { padding-left: 0; } /* the table's text on its card's edge, as its heading */
+.set-table :is(th, td):last-child { padding-right: 0; }
+.set-table tr:last-child > * { border-bottom: 0; }
 .set-table th { color: var(--ink2); font-weight: 600; }
 .set-table code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 
@@ -73,7 +76,7 @@
 .wl-grip::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: transparent; }
 .wl-grip:hover::after, .wl-grip:focus-visible::after { background: var(--accent); width: 2px; }
 .wl-grip:focus-visible { outline: none; }
-.wl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); flex: none; }
+.wl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); flex: none; }
 .wl-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
 .wl-fold .ic { transform: rotate(-90deg); }
 .cv-side.folded .wl-head { flex-direction: column; justify-content: flex-start; height: auto; padding: 8px 0; border-bottom: 0; }

@@ -310,6 +310,9 @@ def _other_folds():
         import simulator_variants as V
 
         _OTHER_FOLDS.update({t: V.fold for t in V.EVENTS})
+        import simulator_guard as G
+
+        _OTHER_FOLDS.update({t: G.fold for t in G.EVENTS})
     return _OTHER_FOLDS
 
 
@@ -374,6 +377,9 @@ def _fold_one(cid, c, e):
         if c["status"] != "locked":
             return c  # only a playing course graduates: an event out of order is passed over
         c["status"], c["graduated_at"] = "graduated", e["berlin"]
+        c["release"] = (
+            d.get("release") or []
+        )  # what Live trades: each earned setup's locked version
     elif t == "round.dealt":
         if c["status"] != "locked" or d.get("kind") != "blind":
             return c  # a round of a course that is not playing, or of a kind this code does not know, is passed over
@@ -904,6 +910,7 @@ def _public(c):
             "scout_runs",
             "mine",
             "variants",
+            "states",
         )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
@@ -2328,12 +2335,16 @@ def handle(method, path, headers, read_body, query=""):
             import simulator_check as X
 
             return X.route(method, cid, rest[1:], headers, read_body)
-        if rest[1:2] in (["how"], ["lines"], ["setups"], ["families"]):
+        if rest[1:2] in (["how"], ["lines"], ["setups"], ["families"], ["account"]):
             import simulator_how as H
 
             return H.route(method, cid, rest[1:], headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
+        if rest[1:] == ["system"] and method == "POST":  # Make it a system
+            import simulator_guard as G
+
+            return G.graduate(cid, headers, read_body)
         if len(rest) == 2 and rest[1] in _LIFE and method == "POST":
             return _life(rest[1], cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")
