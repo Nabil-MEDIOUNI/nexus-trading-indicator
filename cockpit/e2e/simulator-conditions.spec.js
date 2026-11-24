@@ -17,7 +17,7 @@ test("a kept line becomes a condition he keeps or corrects, his bar comes first,
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, ids, base } = await scripted(page, [["long", LONDON], ["long", LONDON], ["long", LONDON], ["long", TREND]]);
   await readTrades(page, base, ids);
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   const how = page.locator("#simHow");
   await how.getByRole("button", { name: "Read my days" }).click();
   const line = (start) => how.locator(".sim-line").filter({ has: page.locator(".sim-line-w", { hasText: start }) });

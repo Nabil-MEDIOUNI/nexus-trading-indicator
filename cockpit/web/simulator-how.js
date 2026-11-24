@@ -12,10 +12,12 @@
   const PARTS = ["context", "point of interest", "entry", "stop", "target", "invalidation"];
   const SHOWN = ["context", "point of interest", "stop"]; // what a proposal's trades are laid side by side by
   const OPEN = { side: "the side", window: "the window", timeframe: "the timeframe" };
+  const BERLIN = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const day = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : ""; };
 
   let sim = null, v = null, el = null, token = 0, reading = false, alert = "", fixing = null, writing = false;
+  let mode = "summary", daysHtml = ""; // which page: the simulation's own (its summary), its lines ("how"), or one setup's ({ setup })
   let asking = null, pending = "", poll = null; // the condition he says is not what he means, what Claude is working on, the count's re-read
   const drafts = {}; // his unsent words, through the repaints
   const PART_NAMES = { context: "context", "point of interest": "point of interest", entry: "entry", stop: "stop", target: "target" };
@@ -159,39 +161,67 @@
     const head = x.state === "running" ? `<p class="k" role="status">Variant ${x.done} of ${x.of}.</p>` : x.state === "failed" ? `<p class="sim-err" role="alert">${esc(x.detail || "It failed.")}</p>` : "";
     const cellOf = (w) => (!w ? "" : w.too_few ? "Too few" : null);
     const rows = x.rows.map((r) => `<tr><th scope="row">${esc(r.what)}</th><td class="num">${esc(r.from)}</td><td class="num">${esc(r.to)}</td><td class="num">${r.whole ? r.whole.n : ""}</td><td class="num">${cellOf(r.whole) ?? esc(pct(r.whole.win_rate))}</td><td class="num">${cellOf(r.whole) ?? esc(String(r.whole.avg_r))}</td></tr>`).join("");
-    return `<h5 class="sd-sub">Against small changes</h5><div class="sim-check">${tries}${head}<p class="k">Version ${x.version}, each number one step up and one step down. An edge that lives on one exact value is luck.</p><div class="tbl-wrap" tabindex="0" role="region" aria-label="Its variants"><table class="rp-table sim-bt"><thead><tr><th scope="col">What moved</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th><th scope="col" class="num">Average R</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    // asked again: for a newer locked version, or after a run that failed or was cut off
+    const again = can() && ready && x.state !== "running" && (x.out_of_date || x.state === "failed" || x.state === "stopped") ? `<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:variants">Move each number a step</button></div>` : "";
+    const stopped = x.state === "stopped" ? `<p class="k">It stopped before every variant ended. Run it again.</p>` : "";
+    return `<h5 class="sd-sub">Against small changes</h5><div class="sim-check">${tries}${head}${stopped}${again}<p class="k">Version ${x.version}, each number one step up and one step down. An edge that lives on one exact value is luck.</p><div class="tbl-wrap" tabindex="0" role="region" aria-label="Its variants"><table class="rp-table sim-bt"><thead><tr><th scope="col">What moved</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th><th scope="col" class="num">Average R</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
   }
   // the exam: its months written at the lock, taken once, against his bar
   function examHtml(s) {
     const x = s.exam, b = s.backtest;
     if (!x) return "";
-    const sid = esc(s.id), out = [`<p class="k">Its months: ${esc(x.from)} to ${esc(x.to)}, written when it was locked. They are taken once.</p>`];
+    const sid = esc(s.id), out = [`<p class="k">Its months: ${esc(day(x.from))} to ${esc(day(x.to))}, from the day it was locked. They are taken once.</p>`];
     if (x.state === "running") out.push(`<p class="k" role="status">Taking the exam.</p>`);
     else if (x.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(x.detail || "It failed.")}</p>`);
     else if (x.result) {
       const r = x.result;
       out.push(r.n ? `<p>Version ${x.version}: ${plural(r.n, "trade", "trades")}, ${r.win_rate} percent won, ${r.avg_r}R a trade. ${r.passed ? "It passed the exam" : "It did not pass the exam"}, against your bar of ${r.bar.avg_r}R and ${r.bar.win_rate} percent.</p>` : `<p>Version ${x.version}: no trade in its months.</p>`);
     }
+    for (const e of x.earlier || []) out.push(`<p class="k">Version ${e.version}, ${esc(day(e.from))} to ${esc(day(e.to))}: ${e.result.n ? `${plural(e.result.n, "trade", "trades")}, ${e.result.avg_r}R a trade, ${e.result.passed ? "passed" : "not passed"}` : "no trade"}.</p>`);
     if (x.refused && !x.result) out.push(`<p class="k">${esc(x.refused)} Its next honest test is new days.</p>`);
     const ready = b && b.run && b.run.state === "done" && !b.run.out_of_date;
+    if (x.state === "stopped") out.push(`<p class="k">It stopped before its result. It runs again on the same months, nothing new is spent.</p>`);
+    if (can() && x.state === "stopped" && ready) out.push(`<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:exam">Take the exam</button></div>`);
     if (can() && x.state === "open" && !x.refused && ready) out.push(`<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:exam">Take the exam</button></div>`);
     return `<h5 class="sd-sub">The exam</h5><div class="sim-check">${out.join("")}</div>`;
   }
   // mine or not mine: the backtest's sample without results, each chart stopped at its order, the totals once all are marked
+  // mine or not mine on a setup's page: where it stands, and the way to its own page
   function mineHtml(s) {
     const m = s.mine;
     if (!m || !m.items.length) return "";
-    const sid = esc(s.id), when = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
-    const rows = m.items.map((x) => {
-      const head = `<b>Trade ${x.n}</b> <span class="k">${esc(x.market)}, ${x.side === "long" ? "a buy" : "a sell"}, ${esc(when(x.formed))} UTC</span> <a href="${esc(x.chart)}">Open its chart</a>`;
-      if (x.mark) return `<li>${head}<p>${x.mark === "mine" ? "Mine." : `Not mine: ${esc(x.why)}`}</p></li>`;
-      if (!can()) return `<li>${head}</li>`;
-      return `<li>${head}<form class="sim-correct" data-mine="${sid}:${x.item}"><label>What did you see that it did not?<input name="why" maxlength="1000" autocomplete="off" value="${val(drafts[`mine:${x.item}`] || "")}"></label><div class="review-btns"><button type="button" class="btn" data-mark="${sid}:${x.item}:mine">Mine</button><button type="submit" class="btn">Not mine</button></div></form></li>`;
-    }).join("");
-    const t = m.totals;
-    const totals = t ? `<p>Mine: ${plural(t.mine.n, "trade", "trades")}, ${t.mine.R}R in all. Not mine: ${plural(t["not-mine"].n, "trade", "trades")}, ${t["not-mine"].R}R in all.</p>` : `<p class="k">${m.marked} of ${m.items.length} marked. The totals show once every one is, never a trade's own result.</p>`;
-    return `<h5 class="sd-sub">Mine or not mine</h5><div class="sim-check"><p class="k">A random sample of its backtest's trades, without their results. Each chart stops at its order. A mark is for good.</p>${totals}<ol class="sim-lines sim-mine">${rows}</ol></div>`;
+    const t = m.totals, href = `${setupHref(s.id)}/mine`;
+    const said = t ? `<p>Mine: ${plural(t.mine.n, "trade", "trades")}, ${t.mine.R}R in all. Not mine: ${plural(t["not-mine"].n, "trade", "trades")}, ${t["not-mine"].R}R in all.</p>` : `<p class="k">${m.marked} of ${m.items.length} marked. The totals show once every trade is marked.</p>`;
+    return `<h5 class="sd-sub">Mine or not mine</h5><div class="sim-check"><p class="k">Trades it took on days you never saw, picked at random from its backtest. You say whether you would have taken them, before any result.</p>${said}<div class="review-btns"><a class="btn${t ? "" : " primary"}" href="${href}">${t ? "See your marks" : m.marked ? "Mark the next one" : "Start marking"}</a></div></div>`;
   }
+  // a mark made on its own page: the page goes on to the next trade not marked yet
+  function onward(sid) {
+    if (!mode || !mode.mine) return;
+    mode.n = null;
+    history.replaceState(history.state, "", `${setupHref(sid)}/mine`);
+  }
+  // ---- mine or not mine, its own page: one trade at a time, its result hidden, its chart stopped at the order
+  function minePage(sid, n) {
+    const x = v.setups.find((y) => y.id === sid), m = x && x.mine;
+    const crumbs_ = `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/simulator">Simulator</a></li><li><a href="${home()}">${esc(sim.name)}</a></li><li><a href="${setupHref(sid)}">${esc(x ? x.name : "Setup")}</a></li><li aria-current="page">Mine or not mine</li></ol></nav>`;
+    if (!m || !m.items.length) return crumbs_ + emptyState({ icon: "sim", title: "No sample yet", text: "The sample is drawn once its backtest is done.", action: { label: "Back to the setup", href: setupHref(sid) } });
+    const items = m.items, open = items.find((y) => !y.mark);
+    const cur = (n && items.find((y) => y.n === n)) || open || items[0];
+    const when = BERLIN.format(new Date(cur.formed)), side = cur.side === "long" ? "Buy" : "Sell";
+    const lines = (x.lines || []).length ? `<ul class="sim-rests">${x.lines.map((l) => `<li><span>${esc(l.words)}</span></li>`).join("")}</ul>` : `<p class="k">Its lines are on the setup's page.</p>`;
+    const mark = cur.mark ? `<p>${cur.mark === "mine" ? "Mine." : `Not mine: ${esc(cur.why)}`}</p><p class="k">A mark is for good.</p>`
+      : can() ? `<form class="sim-correct" data-mine="${esc(sid)}:${cur.item}"><label>If not, what did you see that it did not?<input name="why" maxlength="1000" autocomplete="off" value="${val(drafts[`mine:${cur.item}`] || "")}"></label><div class="review-btns"><button type="button" class="btn primary" data-mark="${esc(sid)}:${cur.item}:mine">Mine</button><button type="submit" class="btn">Not mine</button></div></form>` : "";
+    const step = (d) => items.find((y) => y.n === cur.n + d);
+    const nav = `<div class="review-btns">${step(-1) ? `<a class="btn" href="${setupHref(sid)}/mine/${cur.n - 1}">Trade ${cur.n - 1}</a>` : ""}${step(1) ? `<a class="btn" href="${setupHref(sid)}/mine/${cur.n + 1}">Trade ${cur.n + 1}</a>` : ""}</div>`;
+    const t = m.totals;
+    const totals = t ? `<section class="sim-sec"><div class="sim-sh"><h3>Your marks</h3><span class="k">All ${items.length} marked</span></div><p>Mine: ${plural(t.mine.n, "trade", "trades")}, ${t.mine.R}R in all. Not mine: ${plural(t["not-mine"].n, "trade", "trades")}, ${t["not-mine"].R}R in all.</p></section>` : "";
+    return crumbs_ + `<div class="rp-head sim-head"><div class="sim-head-t"><h2>Mine or not mine</h2><p class="k">Trade ${cur.n} of ${items.length}, picked at random from the backtest. ${m.marked} marked</p></div></div>`
+      + `<p class="sim-err" role="alert">${esc(alert)}</p><div class="rp-card sim-surface sim-mine-page" data-item="${cur.item}">`
+      + `<section class="sim-sec"><div class="sim-sh"><h3>${side} <span class="k">${esc(x.name)}</span></h3><span class="k">${esc(when)}</span></div><p class="k">Its result stays hidden until you mark it, and its chart stops at the order.</p><div class="review-btns"><a class="btn" href="${esc(cur.chart)}">Open its chart</a></div></section>`
+      + `<section class="sim-sec"><h3>Why the system took it</h3>${lines}</section>`
+      + `<section class="sim-sec">${mark}${nav}</section>${totals}</div>`;
+  }
+
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
   const nameForm = (kind, id, no) => `<form class="sim-naming" data-name="${kind}:${esc(id)}"><label>Name<input name="name" maxlength="40" required autocomplete="off"></label><div class="review-btns"><button type="submit" class="btn primary">Name it</button><button type="button" class="btn" data-how="${kind}:${esc(id)}:decline">${no}</button></div></form>`;
@@ -267,7 +297,7 @@
   function spot() {
     const f = document.activeElement;
     if (!el || !f || !el.contains(f)) return null;
-    const item = f.closest("[data-line-id], [data-setup], [data-family], li[data-trade]");
+    const item = f.closest("[data-line-id], [data-setup], [data-family], [data-trade]");
     const attr = ["id", "data-how", "data-fix", "data-point", "data-name", "data-rename", "data-line"].find((a) => f.hasAttribute(a) && (a !== "id" || f.id));
     return {
       self: attr ? `[${attr}="${CSS.escape(f.getAttribute(attr))}"]` : null,
@@ -286,10 +316,97 @@
     const to = self || near || head;
     if (to) to.focus({ preventScroll: false });
   }
+  // ---- the simulation's own page, as its wireframe: one surface, its sections split by hairlines
+  const home = () => `/simulator/${esc(sim.id)}`;
+  const setupHref = (id) => `${home()}/setups/${esc(id)}`;
+  const named = () => v.setups.filter((x) => x.status === "named");
+  function stepsHtml() {
+    const ns = named(), kept = v.lines.filter((x) => x.status === "kept");
+    const locked = ns.filter((x) => x.check && x.check.locks.length);
+    const sealed = ns.some((x) => x.agreement && Object.keys(x.agreement.sealed || {}).length);
+    const runs = ns.map((x) => x.backtest && x.backtest.run).filter(Boolean);
+    const ran = runs.filter((r) => r.state === "done"), running = runs.some((r) => r.state === "running");
+    const sys = sim.status === "graduated";
+    const steps = [
+      ["How you trade, written", kept.length ? "done" : "now", kept.length ? `${plural(kept.length, "line", "lines")} kept, kept current each day` : v.lines.length ? "Lines proposed, each waiting for your word" : "Written from your words once Claude reads your days"],
+      ["Checked against your days", sealed ? "done" : locked.length ? "now" : "next", sealed ? "Run again after every day" : locked.length ? "Each new day is sealed before you see it" : "Starts once a setup is locked"],
+      ["Backtest", ran.length ? "done" : running ? "now" : "next", ran.length ? `Run ${day(ran[ran.length - 1].at)}` : running ? "Running on history" : "Runs once a locked setup has its bar"],
+      ["System", sys ? "done" : ran.length ? "now" : "next", sys ? "Live paused until you start it" : ran.length ? "Yours to start" : "Yours to start, after the backtest"],
+    ];
+    return `<ol class="sim-steps" aria-label="What the system does">${steps.map(([t, st, sm]) => `<li class="${st}"${st === "now" ? ' aria-current="step"' : ""}><b>${t}</b><small>${esc(sm)}</small></li>`).join("")}</ol>`;
+  }
+  function howSummary() {
+    const lines = v.lines.filter((x) => x.status !== "dropped"), wait = lines.filter((x) => x.status === "proposed").length;
+    const rests = (x) => (x.status === "proposed" ? "Proposed" : `${plural(x.trades, "trade", "trades")}${x.passes ? `, ${plural(x.passes, "pass", "passes")}` : ""}${x.drawn ? `, drawn on ${x.drawn}` : ""}`);
+    const list = lines.length ? `<ul class="sim-rests">${lines.map((x) => `<li><span>${esc(x.words)}</span><small>${esc(rests(x))}</small></li>`).join("")}</ul>`
+      : `<p class="k">Claude reads the stories of your submitted trades and the reasons of your passes into lines, once you ask. Each line is yours once you keep it.</p>`;
+    const read = can() ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : "";
+    const never = v.never.length && lines.length ? `<p class="k">On your chart but never one of your reasons so far: ${esc(listWords(v.never))}.</p>` : "";
+    return `<div class="sim-col" id="simHow"><div class="sim-sh"><h3 id="simHowH">How you trade</h3>${lines.length ? `<a class="link" href="${home()}/how">${wait ? `Correct it, ${wait} waiting` : "Correct it"}</a>` : ""}</div>`
+      + list + never + read + `<p class="k" role="status">${reading ? "Claude is reading your days." : pending}</p><p class="sim-err" role="alert">${esc(alert)}</p></div>`;
+  }
+  function setupRow(x) {
+    const ag = x.agreement, ver = ag && Object.keys(ag.sealed || {}).map(Number).sort((a, b) => b - a)[0], t = ver ? ag.sealed[ver].trades : null;
+    const found = t && t.of ? `${t.found} of ${t.of}` : "none yet";
+    const k = x.check, appeared = k && k.count ? `${k.count.rate} a year a market` : "none yet";
+    const run = x.backtest && x.backtest.run, whole = run && run.state === "done" && run.report && run.report.whole;
+    const bt = whole ? (whole.too_few ? "too few" : `${whole.avg_r > 0 ? "+" : ""}${whole.avg_r}R`) : run && run.state === "running" ? "running" : "none yet";
+    const ex = x.exam, exam = !ex ? "none yet" : ex.state === "running" ? "running" : ex.result ? `${ex.result.passed ? "Passed" : "Not passed"}, version ${ex.version}` : "Not taken yet";
+    const locks = k ? k.locks.length : 0;
+    const state = x.status === "proposed" ? "Proposed" : locks ? `Version ${locks} locked` : "Learning";
+    const name = x.status === "proposed" ? `Proposed, ${plural(x.count, "trade", "trades")} alike` : x.name;
+    const mute = (v_) => (v_ === "none yet" ? ' class="num k"' : ' class="num"');
+    return `<tr class="sim-row" data-open="${setupHref(x.id)}"><th scope="row"><a class="sim-name" href="${setupHref(x.id)}">${esc(name)}</a></th><td class="num">${x.count}</td><td${mute(found)}>${esc(found)}</td><td${mute(appeared)}>${esc(appeared)}</td><td${mute(bt)}>${esc(bt)}</td><td${ex && ex.result ? "" : ' class="k"'}>${esc(exam)}</td><td>${esc(state)}</td><td class="num"><a class="link" href="${setupHref(x.id)}">Open</a></td></tr>`;
+  }
+  function setupsSummary() {
+    const rows = v.setups.filter((x) => x.status === "named" || x.status === "proposed");
+    const fams = v.families.filter((f) => f.status !== "declined"), byId = Object.fromEntries(v.setups.map((x) => [x.id, x]));
+    if (!rows.length && !fams.length) return "";
+    const table = rows.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Your setups"><table class="rp-table" id="simSetupList"><caption class="sr">Your setups</caption><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Your trades</th><th scope="col" class="num">Found by the system</th><th scope="col" class="num">Would have appeared</th><th scope="col" class="num">Backtest, a trade</th><th scope="col">Sealed 12 months</th><th scope="col">State</th><th scope="col"><span class="sr">Its page</span></th></tr></thead><tbody>${rows.map(setupRow).join("")}</tbody></table></div>` : "";
+    const famLines = fams.map((f) => {
+      const names = f.setups.map((id) => (byId[id] || {}).name).filter(Boolean);
+      if (f.status === "proposed") return `<article class="sim-family" data-family="${esc(f.id)}"><p><b>A family, proposed:</b> ${esc(f.line)} <span class="k">Open: ${esc(OPEN[f.open])}. ${esc(names.join(", "))}</span></p>${can() ? nameForm("families", f.id, "Not a family") : ""}</article>`;
+      return `<p class="k">${esc(listWords(names))} ${names.length === 1 ? "is" : "are"} one family, ${esc(f.name)}: ${esc(f.line)}</p>`;
+    }).join("");
+    return `<section class="sim-sec" id="simSetups" aria-labelledby="simSetupsH"><div class="sim-sh"><h3 id="simSetupsH">Your setups</h3><span class="k">The names are yours</span></div>${table}${famLines}</section>`;
+  }
+  function unfitSummary() {
+    if (!v.unfit_list.length && !v.new_list.length) return "";
+    const ns = named();
+    const pick = ns.length ? `<select aria-label="Its setup" data-point-to="1">${ns.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>` : "";
+    const row = (t, waits) => `<tr class="sim-row" data-open="${home()}/days/${esc(t.round)}" data-trade="${esc(t.id)}" data-round="${esc(t.round)}"><th scope="row">${tradeLink(t)}</th><td class="wrapc">${t.parts ? esc(t.parts.context) : ""}</td><td class="sim-act">${can() ? `<span class="sim-acts">${pick}${ns.length ? `<button type="button" class="btn sm" data-point="setup">Point it to a setup</button>` : ""}${waits ? "" : `<button type="button" class="btn sm" data-point="new">A new setup</button>`}<button type="button" class="btn sm" data-point="not-mine">Not my way</button></span>` : ""}</td></tr>`;
+    const all = v.unfit_list.map((t) => row(t, false)).concat(v.new_list.map((t) => row(t, true)));
+    return `<section class="sim-sec" id="simUnfit" aria-labelledby="simUnfitH"><div class="sim-sh"><h3 id="simUnfitH">Trades that fit no setup</h3><span class="k">${plural(all.length, "trade", "trades")}</span></div><div class="tbl-wrap" tabindex="0" role="region" aria-label="Trades that fit no setup"><table class="rp-table sim-bt"><caption class="sr">Trades that fit no setup</caption><tbody>${all.join("")}</tbody></table></div>${v.new_list.length ? `<p class="k">${plural(v.new_list.length, "trade waits", "trades wait")} for a new setup. A setup is proposed at 3 trades alike.</p>` : ""}</section>`;
+  }
+  function gapsSummary() {
+    const gaps = v.lines.filter((x) => x.status === "kept" && x.condition && x.condition.gap);
+    if (!gaps.length) return "";
+    return `<section class="sim-sec" id="simGaps" aria-labelledby="simGapsH"><div class="sim-sh"><h3 id="simGapsH">What the system cannot check yet</h3><span class="k">Counted as a gap in the agreement</span></div><ul class="sim-rests">${gaps.map((x) => `<li><span>${esc(x.words)}</span><small>${plural(x.trades, "trade", "trades")}</small></li>`).join("")}</ul><p class="k">The engine has no fact for these. They stay in your words until the platform can measure them.</p></section>`;
+  }
+  function summary() {
+    return `<div class="rp-card sim-surface"><section class="sim-sec">${stepsHtml()}</section><section class="sim-sec"><div class="sim-cols">${howSummary()}<div class="sim-col">${daysHtml}</div></div></section>${setupsSummary()}${unfitSummary()}${gapsSummary()}</div>`;
+  }
+  // ---- one setup's own page: its lines, its trades, its check, its backtest and what follows
+  function setupPage(sid) {
+    const x = v.setups.find((y) => y.id === sid);
+    const crumbs_ = (last) => `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/simulator">Simulator</a></li><li><a href="${home()}">${esc(sim.name)}</a></li><li aria-current="page">${esc(last)}</li></ol></nav>`;
+    if (!x || (x.status !== "named" && x.status !== "proposed")) return crumbs_("Setup not found") + emptyState({ icon: "sim", title: "Setup not found", text: "This simulation has no setup at this address.", action: { label: "Back to the simulation", href: home() } });
+    const ns = named(), fam = x.family && v.families.find((f) => f.id === x.family && f.status === "named");
+    const title = x.status === "proposed" ? "Proposed setup" : x.name;
+    const locks = x.check ? x.check.locks.length : 0;
+    const note = x.status === "proposed" ? `${plural(x.count, "trade", "trades")} alike, ${SIDE[x.side] || ""}. Name it to make it yours` : `${SIDE[x.side] || ""}, ${plural(x.count, "trade", "trades")}${locks ? `. Version ${locks} locked` : ". Learning"}`;
+    const famBox = fam ? `<section class="sim-sec"><div class="sim-sh"><h3>Its family, ${esc(fam.name)}</h3><span class="k">Open: ${esc(OPEN[fam.open])}</span></div><p>${esc(fam.line)}</p>${condHtml("families", fam.id, fam.condition)}</section>` : "";
+    return crumbs_(title) + `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(title)}</h2><p class="k">${esc(note)}</p></div></div>`
+      + `<p class="sim-err" role="alert">${esc(alert)}</p><div class="rp-card sim-surface sim-one-setup">${famBox}<section class="sim-sec">${setupHtml(x, ns)}</section></div>`;
+  }
+  function howPage() {
+    return `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/simulator">Simulator</a></li><li><a href="${home()}">${esc(sim.name)}</a></li><li aria-current="page">How you trade</li></ol></nav><div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k">Your lines, the setups to name and the trades to point</p></div></div>` + howCard() + setupsCard() + unfitCard() + neverCard(); // where he works: his lines, the proposals to name, the trades to point
+  }
+
   function paint() {
     if (!el || !v) return;
     const at = spot();
-    el.innerHTML = howCard() + setupsCard() + unfitCard() + neverCard();
+    el.innerHTML = mode === "how" ? howPage() : mode && mode.mine ? minePage(mode.setup, mode.n) : mode && mode.setup ? setupPage(mode.setup) : summary();
     refocus(at);
     // a count runs on the server: read again until it ends
     clearTimeout(poll);
@@ -332,6 +449,7 @@
     if ("fix" in t.dataset) { fixing = t.dataset.fix || null; paint(); const f = el.querySelector(".sim-correct input") || el.querySelector(`[data-fix="${CSS.escape(t.closest("[data-line-id]") ? t.closest("[data-line-id]").dataset.lineId : "")}"]`); if (f) f.focus(); return; }
     if (t.dataset.mark) {
       const [sid, item] = t.dataset.mark.split(":");
+      onward(sid);
       return answer(() => API().howDo(sim.id, "setups", sid, "mine", { item: Number(item), mark: "mine" }, API().newKey()), token);
     }
     if ("asking" in t.dataset) { asking = t.dataset.asking || null; paint(); const f = el.querySelector(".sim-correct[data-cond] input"); if (f) f.focus(); return; }
@@ -342,7 +460,7 @@
       return answer(() => API().howDo(sim.id, kind, id, what, body, API().newKey()), token, note);
     }
     if (t.dataset.point) {
-      const li = t.closest("li[data-trade]");
+      const li = t.closest("[data-trade]"); // a row of the summary or an item of the lines page
       const to = t.dataset.point === "setup" ? li.querySelector("[data-point-to]").value : t.dataset.point;
       return answer(() => API().point(sim.id, li.dataset.round, li.dataset.trade, to, API().newKey()), token);
     }
@@ -365,6 +483,7 @@
     }
     if (f.dataset.mine) {
       const [sid, item] = f.dataset.mine.split(":");
+      onward(sid);
       return answer(() => API().howDo(sim.id, "setups", sid, "mine", { item: Number(item), mark: "not-mine", why: f.why.value }, API().newKey()), token).then((ok) => { if (ok) delete drafts[`mine:${item}`]; });
     }
     if (f.dataset.bbar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bbar, "backtest/bar", { avg_r: Number(f.avg_r.value), win_rate: Number(f.win_rate.value) }, API().newKey()), token);
@@ -379,15 +498,17 @@
 
   root.SimulatorHow = {
     // the cards of a simulation into box: nothing while the simulation has no trade with a story and no line
-    async show(c, box) {
+    // opts.mode: "summary" (the simulation's page, its days table in opts.days), "how" (its lines), { setup } (one setup)
+    async show(c, box, opts = {}) {
       const my = ++token;
       sim = c; el = box; reading = false; alert = ""; fixing = null; asking = null; pending = ""; clearTimeout(poll);
+      mode = opts.mode || "summary"; daysHtml = opts.days || "";
       const r = await API().how(c.id);
-      if (my !== token || !r.ok) return;
+      if (my !== token) return;
+      if (!r.ok) { if (mode === "summary") { v = { lines: [], setups: [], families: [], unfit: [], new: [], unfit_list: [], new_list: [], never: [], passes: 0 }; paint(); } return; }
       v = r.data;
-      const any = v.lines.length || v.setups.length || v.unfit.length || v.new.length || v.passes;
-      if (!any) { el.innerHTML = ""; return; }
       paint();
+      if (mode !== "summary" && root.setTitle) setTitle(mode === "how" ? "How you trade" : (v.setups.find((x) => x.id === mode.setup) || {}).name || "Setup", sim.name);
     },
     hide() { token++; el = null; clearTimeout(poll); },
     repaint: paint, // the stress test times one paint

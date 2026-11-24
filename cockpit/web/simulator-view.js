@@ -34,7 +34,7 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   let shown = false, lastPath = "", token = 0, busy = false;
-  let list = null, sim = null, days = []; // his simulations, and the one on screen with its days
+  let list = null, archived = [], sim = null, days = []; // his simulations, and the one on screen with its days
   const frame = (on) => document.documentElement.classList.toggle("review-on", on); // the Reviews page's full width layout, for a day
   const body = () => $("simulatorBody");
   const home = () => `/simulator/${sim.id}`;
@@ -43,6 +43,7 @@
     const r = await API().list();
     if (!r.ok) return false;
     list = r.data.courses.filter((x) => x.status !== "archived");
+    archived = r.data.courses.filter((x) => x.status === "archived");
     return true;
   }
   // one simulation and its days: true, false when the server does not answer, null when there is none
@@ -56,14 +57,15 @@
 
   // where a simulation stands, in words (the column "The system is")
   function stands(x) {
-    if (x.status === "before") return "From before, read only";
+    if (x.status === "before") return "From an earlier build";
+    if (x.status === "archived") return "Archived";
     if (x.status === "graduated") return "A system";
     if (x.open) return `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}`;
     return "Learning how you trade";
   }
   // the one action of a simulation: its open day, or the next one
   function action(x, cls) {
-    if (x.status !== "locked") return "";
+    if (x.status !== "locked") return `<a class="btn ${cls}" href="/simulator/${esc(x.id)}">Open</a>`;
     return x.open
       ? `<a class="btn primary ${cls}" href="/simulator/${esc(x.id)}/days/${esc(x.open.id)}">Continue day ${x.open.n}</a>`
       : `<button type="button" class="btn primary ${cls}" data-deal="${esc(x.id)}">Trade day ${x.next}</button>`;
@@ -81,12 +83,63 @@
     if (root.setTitle) setTitle("Simulator");
     if (!ok) { body().innerHTML = emptyState(EMPTY.offline); return; }
     if (!list.length) { body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2></div>` + emptyState(EMPTY.none); return; }
-    // each cell names its column for a phone, where a row is a card (style-screens.css)
-    const row = (x) => `<tr><th scope="row"><a class="sim-name" href="/simulator/${esc(x.id)}">${esc(x.name)}</a></th><td class="sim-style">${esc(STYLE_NAME[x.style] || "")}</td><td class="num" data-label="Days">${x.days || 0}</td><td class="num" data-label="Trades">${x.trades || 0}</td><td class="num" data-label="Passes">${x.passes || 0}</td>`
-      + `<td class="num" data-label="Result">${x.R == null ? "" : fmtR(x.R)}</td><td class="sim-stands">${esc(stands(x))}</td><td class="sim-act">${action(x, "sm")}</td></tr>`;
-    body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`
-      + `<div class="rp-card sim-list"><div class="tbl-wrap" tabindex="0" role="region" aria-label="Your simulations"><table class="rp-table" id="simList"><caption class="sr">Your simulations</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
-      + `<tbody>${list.map(row).join("")}</tbody></table></div></div>`;
+    // each cell names its column for a phone, where a row is a card (style-screens.css). A row opens its simulation wherever
+    // it is clicked, its action and its menu are its own
+    const row = (x) => `<tr class="sim-row" data-open="/simulator/${esc(x.id)}"><th scope="row"><a class="sim-name" href="/simulator/${esc(x.id)}">${esc(x.name)}</a></th><td class="sim-style">${esc(STYLE_NAME[x.style] || "")}</td><td class="num" data-label="Days">${x.days || 0}</td><td class="num" data-label="Trades">${x.trades || 0}</td><td class="num" data-label="Passes">${x.passes || 0}</td>`
+      + `<td class="num" data-label="Result">${x.R == null ? "" : fmtR(x.R)}</td><td class="sim-stands">${esc(stands(x))}</td><td class="sim-act"><span class="sim-acts">${action(x, "sm")}<button type="button" class="btn icon-only sm" data-more="${esc(x.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(x.name)}" title="More">${ic("more", "sm")}</button></span></td></tr>`;
+    const table = (rows, id, label) => `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${label}"><table class="rp-table" id="${id}"><caption class="sr">${label}</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
+      + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
+    const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
+    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary><b>Archived</b><span class="k">${archived.length}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
+    if (!list.length) { body().innerHTML = head + emptyState(EMPTY.none) + old; return; }
+    body().innerHTML = head + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
+  }
+  // ---- a simulation's menu: rename, archive or take it out of the archive, delete (asked first, Settings restores it)
+  const byId = (id) => (list || []).concat(archived).find((x) => x.id === id);
+  function menuOf(btn) {
+    const m = $("simRowMenu"), x = byId(btn.dataset.more);
+    if (!m || !x) return;
+    const item = (what, label, icon, danger) => `<button type="button" class="menu-item${danger ? " danger" : ""}" role="menuitem" data-life="${what}" data-id="${esc(x.id)}">${ic(icon, "sm")}<span>${label}</span></button>`;
+    m.innerHTML = item("rename", "Rename", "pencil") + (x.status === "archived" ? item("unarchive", "Take out of the archive", "reset") : item("archive", "Archive", "down")) + `<div class="menu-sep" role="separator"></div>` + item("delete", "Delete", "trash", true);
+    try { m.showPopover(); } catch (e) { m.setAttribute("data-open", ""); }
+    const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+    m.style.top = `${r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4}px`;
+    btn.setAttribute("aria-expanded", "true"); m.dataset.for = x.id;
+    m.querySelector(".menu-item").focus();
+  }
+  function closeMenu() {
+    const m = $("simRowMenu"); if (!m) return;
+    try { m.hidePopover(); } catch (e) { m.removeAttribute("data-open"); }
+    const b = document.querySelector(`[data-more="${m.dataset.for}"]`); if (b) b.setAttribute("aria-expanded", "false");
+  }
+  async function life(what, id) {
+    closeMenu();
+    const x = byId(id); if (!x || busy) return;
+    let body_ = {};
+    if (what === "rename") {
+      const name = await askName(x.name); if (name == null) return;
+      body_ = { name };
+    }
+    if (what === "delete" && !(await root.NexusConfirm("Delete this simulation?", `${x.name}: ${plural(x.days || 0, "day", "days")}, ${plural(x.trades || 0, "trade", "trades")}. It leaves the list with every day kept, and Settings brings it back.`, "Delete"))) return;
+    busy = true;
+    const r = await API().life(id, what, body_, API().newKey());
+    busy = false;
+    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
+    if (root.toast) toast({ rename: "Renamed.", archive: "Archived.", unarchive: "Taken out of the archive.", delete: "Deleted. Settings brings it back." }[what]);
+    list = null; listPage();
+  }
+  // the name dialog: his new name, the same checks as a new simulation
+  function askName(now) {
+    const d = $("simRename"), f = $("simRenameName");
+    f.value = now; $("simRenameErr").textContent = "";
+    d.showModal(); f.select();
+    return new Promise((resolve) => {
+      const done = (v) => { d.close(); d.onclose = null; resolve(v); };
+      $("simRenameForm").onsubmit = (e) => { e.preventDefault(); const v = f.value.trim(); if (!v) { $("simRenameErr").textContent = "A name is needed."; f.focus(); return; } done(v); };
+      $("simRenameNo").onclick = () => done(null);
+      d.oncancel = (e) => { e.preventDefault(); done(null); };
+    });
   }
 
   // ---- /simulator/new: one form
@@ -182,16 +235,26 @@
     if (root.setTitle) setTitle(sim.name, "Simulator");
     if (sim.status === "archived") { body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + emptyState(EMPTY.archived); return; }
     const mine = days.filter((d) => d.status !== "set aside").slice().reverse();
-    const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k" id="simCount">${esc(STYLE_NAME[sim.style] || "")}. ${esc(count(sim))}</p></div>${action(sim, "")}</div>`;
-    const note = sim.status === "before" ? `<section class="rp-card sim-card" aria-labelledby="simBeforeH"><h3 id="simBeforeH">From before, read only</h3><p class="k">An earlier build of the Simulator made this one. Its days are kept as they were and nothing in it can change.</p></section>` : "";
+    const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k" id="simCount">${esc(STYLE_NAME[sim.style] || "")}. ${esc(count(sim))}</p></div>${sim.status === "locked" ? action(sim, "") : ""}</div>`;
+    const note = sim.status === "before" ? `<section class="rp-card sim-card" aria-labelledby="simBeforeH"><h3 id="simBeforeH">From an earlier build</h3><p class="k">An earlier build of the Simulator made this one. Its days are kept as they were and no new day is dealt in it. Rename, archive or delete it from its menu on the Simulator page, or start a new simulation.</p><div class="review-btns"><a class="btn primary" href="/simulator/new">New simulation</a><a class="btn" href="/simulator">Simulator</a></div></section>` : "";
     const system = sim.status === "graduated" ? `<section class="rp-card sim-card" aria-labelledby="simSysH"><h3 id="simSysH">Live</h3><p class="k">This simulation is a system. Its days are kept as they were.</p><div class="review-btns">${AFTER.map(([k, name]) => `<a class="btn" href="/systems/${esc(sim.id)}/${k}">${name}</a>`).join("")}</div></section>` : "";
-    const table = mine.length
-      ? `<section class="rp-card sim-days-card" aria-labelledby="simDaysH"><div class="rp-card-h"><h3 id="simDaysH">Your days</h3><p class="k">${plural(mine.length, "day", "days")}, the newest first</p></div><div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
-        + `<tbody>${mine.map((d) => `<tr><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a></th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div></section>`
-      : sim.status === "locked" ? emptyState(EMPTY.noDays) : "";
-    // how you trade comes after the days: it fills in below them, so nothing above it moves
-    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + table + `<div id="simHowBox" class="sim-how"></div>`;
-    if (root.SimulatorHow && sim.status !== "archived") root.SimulatorHow.show(sim, $("simHowBox"));
+    // your days, as the wireframe's right column: a row opens its day
+    const daysPart = `<div class="sim-sh"><h3 id="simDaysH">Your days</h3><span class="k">${mine.length ? `${plural(mine.length, "day", "days")}, the newest first` : ""}</span></div>`
+      + (mine.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
+        + `<tbody>${mine.map((d) => `<tr class="sim-row" data-open="${home()}/days/${esc(d.id)}"><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a></th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div>`
+        : sim.status === "locked" ? emptyState(EMPTY.noDays) : `<p class="k">No day was ended in it.</p>`);
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
+    if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode: "summary", days: daysPart });
+  }
+  // ---- /simulator/<id>/how (his lines, to correct) and /simulator/<id>/setups/<setup> (one setup's own page)
+  async function howPage(cid, mode) {
+    frame(false);
+    const my = ++token;
+    if (!sim || sim.id !== cid) body().innerHTML = waiting("Simulator");
+    if (!(await ready(my, cid))) return;
+    if (sim.status === "archived") { body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + emptyState(EMPTY.archived); return; }
+    body().innerHTML = `<div id="simHowBox" class="sim-how sim-how-page"><section class="rp-card">${sk("70%")}</section></div>`;
+    if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode });
   }
 
   // the next day, dealt once however often the button is pressed. A day left open is the one that opens
@@ -250,6 +313,9 @@
     if (!new RegExp(`^/simulator/${ID}/days/`).test(p)) root.SimulatorDay.hide();
     if ((m = p.match(new RegExp(`^/simulator/${ID}/days/(r[0-9]{1,9})$`)))) return dayPage(m[1], m[2]);
     if ((m = p.match(new RegExp(`^/simulator/${ID}$`)))) return simPage(m[1]);
+    if ((m = p.match(new RegExp(`^/simulator/${ID}/how$`)))) return howPage(m[1], "how");
+    if ((m = p.match(new RegExp(`^/simulator/${ID}/setups/([a-z][0-9]{1,9})$`)))) return howPage(m[1], { setup: m[2] });
+    if ((m = p.match(new RegExp(`^/simulator/${ID}/setups/([a-z][0-9]{1,9})/mine(?:/([0-9]{1,3}))?$`)))) return howPage(m[1], { setup: m[2], mine: true, n: m[3] ? Number(m[3]) : null });
     if (p === "/simulator/new" || p === "/simulator/start") { if (p !== "/simulator/new") history.replaceState(history.state, "", "/simulator/new"); return newPage(false); }
     // a simulation's address with more after it: that simulation. The addresses of before (the old steps of a simulation, the first steps,
     // a day without its simulation): the list. Anything else under /simulator: the page that says so
@@ -267,6 +333,30 @@
     const t = e.target.closest && e.target.closest("#simulatorBody button"); // its links are the desk's own (main.js)
     if (!t || t.getAttribute("aria-disabled") === "true") return;
     if (t.dataset.deal) return deal(t.dataset.deal, t);
+    if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
+  });
+  // a row opens its simulation wherever it is clicked: its link, action and menu keep their own click
+  document.addEventListener("click", (e) => {
+    if (!shown) return;
+    const row = e.target.closest && e.target.closest("#simulatorBody tr.sim-row");
+    if (!row || e.target.closest("a, button, input, select, textarea")) return;
+    if (getSelection && String(getSelection()).length) return; // he was selecting text
+    go(row.dataset.open);
+  });
+  document.addEventListener("click", (e) => {
+    const it = e.target.closest && e.target.closest("#simRowMenu .menu-item");
+    if (it) return life(it.dataset.life, it.dataset.id);
+    const m = $("simRowMenu");
+    if (m && m.dataset.for && !e.target.closest("#simRowMenu, [data-more]")) closeMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    const m = $("simRowMenu"); if (!m || !m.matches(":popover-open, [data-open]")) return;
+    if (e.key === "Escape") { const b = document.querySelector(`[data-more="${m.dataset.for}"]`); closeMenu(); if (b) b.focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const items = [...m.querySelectorAll(".menu-item")], i = items.indexOf(document.activeElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    }
   });
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simNewForm") { e.preventDefault(); return create(); }
@@ -274,6 +364,7 @@
 
   root.SimulatorView = {
     route,
+    askName, // the name dialog, for Settings' Rename
     show() { if (shown && lastPath === location.pathname) return; shown = true; route(); },
     hide() { shown = false; lastPath = ""; token++; frame(false); root.SimulatorDay.hide(); if (root.SimulatorHow) root.SimulatorHow.hide(); },
   };

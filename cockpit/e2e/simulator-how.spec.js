@@ -38,7 +38,7 @@ test("the page says back his lines, a setup at three alike, a family, the trade 
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, ids, base } = await scripted(page, [["long", LONDON], ["long", LONDON], ["long", LONDON], ["long", TREND], ["short", LONDON], ["short", LONDON], ["short", LONDON]]);
   for (const r of await readTrades(page, base, ids)) expect(r.status, JSON.stringify(r.body)).toBe(201);
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   const how = page.locator("#simHow");
   await how.getByRole("button", { name: "Read my days" }).click();
   // the lines, each with what it rests on
@@ -93,7 +93,7 @@ test("Claude down: the reading says so and nothing changes", async ({ page, app 
   await page.goto(`/simulator?asof=${ASOF}`);
   const { cid, ids, base } = await scripted(page, [["long", LONDON]]);
   await readTrades(page, base, ids);
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   await page.route("**/how/read", (route) => route.fulfill({ status: 502, contentType: "application/problem+json", body: JSON.stringify({ type: "/api/v1/problems/claude-unavailable", title: "Claude did not answer", status: 502, detail: "Claude did not answer. Nothing was written." }) }));
   await page.locator("#simHow").getByRole("button", { name: "Read my days" }).click();
   await expect(page.locator("#simHow [role=alert]")).toContainText("Nothing was written.");
@@ -111,7 +111,7 @@ test("300 days and 12 setups paint inside the budget, and nothing overflows on a
   const setups = Array.from({ length: 12 }, (_, k) => ({ id: `s${k + 1}`, status: k < 10 ? "named" : "proposed", name: k < 10 ? `Setup number ${k + 1} with a long name of his` : null, side: "long", varies: ["the window", "the time of the order"], trades: trades.slice(k * 25, k * 25 + 25).map((x) => x.id), list: trades.slice(k * 25, k * 25 + 25), count: 25, family: k < 4 ? "f1" : null, lines: lines.slice(0, 4).map((x) => ({ id: x.id, part: x.part, words: x.words })), settled: k === 1, settle: k === 2, earlier: [], into: null }));
   const view = { lines, setups, families: [{ id: "f1", status: "named", name: "London sweeps", setups: ["s1", "s2", "s3", "s4"], open: "side", line: "London takes a session's extreme" }], unfit: trades.slice(250).map((x) => x.id), unfit_list: trades.slice(250), new: [], new_list: [], passes: 40, never: ["EMA channel", "Liquidity swings"], read_at: null };
   await page.route("**/how", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(view) }));
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   await expect(page.locator("#simSetups .sim-how-setup")).toHaveCount(12);
   const ms = await page.evaluate(() => { const box = document.getElementById("simHowBox"); const t0 = performance.now(); SimulatorHow.repaint(); box.getBoundingClientRect(); return performance.now() - t0; });
   expect(ms, `painted in ${Math.round(ms)} ms`).toBeLessThan(250);

@@ -11,6 +11,7 @@ The events are folded by `fold`, the page's part is `view`, the route is `route`
 import json
 import os
 import random
+import threading
 
 import simulator_courses as C
 import simulator_how as H
@@ -73,7 +74,7 @@ def view(c, v):
         ):
             continue
         rid = asked["run"]
-        marks = c["mine"].get(rid) or {}
+        marks = marks_of(rid, c)
         items = []
         picks = sample(rid)
         for n, (i, t) in enumerate(picks):
@@ -125,6 +126,21 @@ def _iso(ms):
     )
 
 
+_MARKS_LOCK = threading.Lock()  # one mark of a trade at a time, across his simulations
+
+
+def marks_of(rid, c=None):
+    """His marks of one run's sample, from every simulation: a backtest run is shared by every simulation of the same
+    locked setup, so the same 20 trades are marked once for him, never twice (two sets of totals would give a single
+    trade's result by subtraction)."""
+    out = {}
+    for cid in C.LOG.courses():
+        other = c if c and c["id"] == cid else C.course(cid)
+        for k, v in ((other or {}).get("mine") or {}).get(rid, {}).items():
+            out.setdefault(k, v)
+    return out
+
+
 def route(method, cid, rest, headers, read_body):
     """POST /setups/<id>/mine {item, mark: "mine" | "not-mine", why}: one trade of the sample marked, for good."""
     key = C._need_key(headers)
@@ -167,13 +183,13 @@ def route(method, cid, rest, headers, read_body):
         "mark": mark,
         "why": (why or "").strip() if mark == "not-mine" else "",
     }
-    with C.LOG.hold(cid):
+    with _MARKS_LOCK, C.LOG.hold(cid):
         same = C.LOG.same_request(cid, key, "mine.marked", data)
         if same is False:
             raise C._key_reused()
         if same:
             return 200, {"Idempotent-Replayed": "true"}, H.view(B._blank(C.course(cid)))
-        if str(item) in (C.course(cid).get("mine") or {}).get(rid, {}):
+        if str(item) in marks_of(rid, C.course(cid)):
             raise C.Problem(409, "marked", "Marked already", "A mark is final.")
         C._write(cid, key, "mine.marked", data)
         return 200, {}, H.view(B._blank(C.course(cid)))

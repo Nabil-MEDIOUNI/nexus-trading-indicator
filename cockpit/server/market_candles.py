@@ -133,6 +133,27 @@ def minutes_of(coin, frm, to):
     return out
 
 
+def cut_candles(coin, rows, cut):
+    """Candles as they stood at the moment cut (ms): none that opens at or after it, and the one around it built from the
+    stored minutes before it only. A chart cut at a trade's order (Mine or not mine) never holds a price from after it."""
+    keep = [list(r) for r in rows if r[0] < cut]
+    if keep:
+        last = keep[-1]
+        ms = [m for m in minutes_of(coin, last[0], cut - 60000) if m[0] < cut]
+        if ms:
+            keep[-1] = [
+                last[0],
+                ms[0][1],
+                max(m[2] for m in ms),
+                min(m[3] for m in ms),
+                ms[-1][4],
+                sum((m[5] if len(m) > 5 else 0) or 0 for m in ms),
+            ]
+        else:
+            keep.pop()  # no minute of it before the cut: it had not begun
+    return keep
+
+
 class Minutes(list):
     """Task 2.10: 1m candles with the minutes the store has no candle for (holes, [a, b] open times), which the strict player
     never reads as a quiet market."""
@@ -322,6 +343,34 @@ class MarketRoutes:
             ) from None
         with_forming = one("forming") != "0"
         allow_fetch = one("fetch") != "0"  # fetch=0: what is stored only, at once
+        if one(
+            "cut"
+        ):  # cut=<ms>: the candles as they stood then, stored only, never one price after it
+            try:
+                cut = int(one("cut"))
+            except ValueError:
+                raise HttpError(
+                    400, "bad_request", "cut must be milliseconds."
+                ) from None
+            got = (
+                long_candles(
+                    one("coin"), one("tf"), frm, min(to, cut), allow_fetch=False
+                )
+                if one("tf") in ("1w", "1M")
+                else candles().get(
+                    one("coin"),
+                    one("tf"),
+                    frm,
+                    min(to, cut),
+                    with_forming=False,
+                    allow_fetch=False,
+                )
+            )
+            got = dict(got) if isinstance(got, dict) else {"candles": got}
+            got["candles"] = cut_candles(one("coin"), got.get("candles") or [], cut)
+            got["forming"] = None
+            self._json(200, got)
+            return
         if one("tf") in ("1w", "1M"):
             self._json(
                 200,

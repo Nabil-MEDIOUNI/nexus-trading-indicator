@@ -152,6 +152,95 @@ class TheLedger(ExamBase):
             "Its exam's months were spent by version 2, locked on 15 Jan 2025.",
         )
 
+    def test_a_new_version_shows_its_own_exam_and_keeps_the_earlier_one_apart(self):
+        sid = self.planted_on()
+        self.take(sid, "ex1")
+        self.wait_taken(sid)
+        C.LOG.clock = lambda: LOCKED_ON
+        C._write(
+            self.c["id"],
+            "v3b",
+            "setup.locked",
+            {
+                "setup": sid,
+                "fingerprint": "planted00000004",
+                "conditions": {**TS.SETUP, "target": {"r": 1}},
+                "words": "x",
+                "checked_on": {},
+                "versions": {},
+            },
+        )
+        C.LOG.clock = self.saved_clock
+        x = self.exam(sid)
+        self.assertEqual(
+            (x["state"], x["result"], x["version"]),
+            ("open", None, None),
+            "the newest version has taken no exam",
+        )
+        self.assertEqual(
+            [e["version"] for e in x["earlier"]], [2], "the earlier one apart"
+        )
+        self.assertTrue(x["refused"], "and its months are spent by the earlier one")
+
+    def test_a_lost_or_broken_ledger_is_rebuilt_and_its_months_stay_spent(self):
+        import os
+
+        sid = self.planted_on()
+        self.take(sid, "ex1")
+        self.wait_taken(sid)
+        os.remove(E.path())  # lost
+        st, got = self.take(sid, "ex2")
+        self.assertEqual(
+            (st, self.kind(got)), (409, "exam-taken"), "rebuilt from the events"
+        )
+        with open(E.path(), "w", encoding="utf-8") as f:
+            f.write("{ broken")  # broken
+        st, got = self.take(sid, "ex3")
+        self.assertEqual((st, self.kind(got)), (409, "exam-taken"))
+        aside = [n for n in os.listdir(os.path.dirname(E.path())) if ".broken-" in n]
+        self.assertEqual(len(aside), 1, "the broken file kept aside, never overwritten")
+        self.assertNotEqual(
+            E._new_id(), "x1", "a new id never lands on an old exam's folder"
+        )
+
+    def test_a_double_click_runs_one_exam_and_replays_the_other(self):
+        import threading
+
+        sid = self.planted_on()
+        got = []
+        ts = [
+            threading.Thread(target=lambda: got.append(self.take(sid, "same")[0]))
+            for _ in range(2)
+        ]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        self.assertEqual(sorted(got), [200, 202], "one runs, the same key replays")
+        self.assertEqual(len([x for x in E.read()["exams"] if x["setup"] == sid]), 1)
+        self.wait_taken(sid)
+
+    def test_an_exam_cut_off_by_a_restart_runs_again_on_the_same_months(self):
+        sid = self.planted_on()
+        real = E._run
+        E._run = lambda *a: None  # the server stops before the result is written
+        try:
+            self.take(sid, "cut")
+            time.sleep(0.2)
+        finally:
+            E._run = real
+        E._jobs.clear()  # a restart forgets its job
+        self.assertEqual(self.exam(sid)["state"], "stopped")
+        st, _ = self.take(sid, "again")
+        self.assertEqual(st, 202)
+        x = self.wait_taken(sid)
+        self.assertEqual(
+            len([e for e in E.read()["exams"] if e["setup"] == sid]),
+            1,
+            "the same entry, nothing new spent",
+        )
+        self.assertEqual((x["from"], x["to"]), ("2024-01-15", "2025-01-15"))
+
     def test_a_second_simulation_of_the_same_conditions_is_refused(self):
         sid = self.planted_on()
         self.take(sid, "ex1")

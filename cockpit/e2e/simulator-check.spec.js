@@ -40,7 +40,7 @@ test("a new day is sealed before its chart, and the agreement shows each row wit
   expect((await post(page, `${base}/moves`, { to: r.end }, "m2")).status).toBe(200);
   expect((await post(page, `${base}/end`, {}, "e2")).status).toBe(200);
   // the simulation's page: the bar first, then the sealed rows with their ranges
-  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.goto(`/simulator/${cid}/how?asof=${ASOF}`);
   const setup = page.locator(".sim-how-setup", { has: page.locator("h4", { hasText: "London sweep long" }) });
   const check = setup.locator("h5:text-is(\"Checked against your days\") + .sim-check"); // the box under its heading
   await expect(setup.locator("h5", { hasText: "Checked against your days" })).toBeVisible();

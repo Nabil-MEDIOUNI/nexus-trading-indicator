@@ -631,6 +631,13 @@
 
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
+  <div id="simRowMenu" class="row-menu" popover="manual" role="menu" aria-label="The simulation's menu"></div>
+  <dialog class="review-dlg" id="simRename" aria-labelledby="simRenameH"><form id="simRenameForm" novalidate>
+        <h3 id="simRenameH">Rename the simulation</h3>
+        <div class="sim-field"><label for="simRenameName">Name</label><input type="text" id="simRenameName" maxlength="28" autocomplete="off" spellcheck="false" aria-describedby="simRenameErr"></div>
+        <p class="sim-err" id="simRenameErr" role="alert"></p>
+        <div class="review-dlg-btns"><button type="button" class="btn ghost" id="simRenameNo">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+  </form></dialog>
   <div id="rpMomentsMenu" class="row-menu rp-moments" popover="manual" role="menu" aria-label="The trade's moments"></div>
   <div id="tipLayer" class="tip-layer" role="tooltip" popover="manual" hidden></div>
 

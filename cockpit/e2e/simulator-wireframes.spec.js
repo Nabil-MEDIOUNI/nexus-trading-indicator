@@ -1,0 +1,127 @@
+// The Simulator's pages as their wireframes, with no dead end (docs/simulator-plan.md, phase 10, the deciding test). Each
+// page is opened on the real app with real data, at 1280 and 390, and held to the layout rules (layout-rules.js): no border
+// under a table's last row, no text against a card's edge or a divider, no two blocks of text touching, a card's padding
+// even, a row that leads somewhere clickable as a whole, nothing wider than the page. And every thing shown can be acted on.
+// Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-wireframes.spec.js
+const fs = require("fs");
+const path = require("path");
+const { test, expect, ASOF } = require("./fixtures");
+const { layoutProblems } = require("./layout-rules");
+const { api, post, oneDay, newCourse, openDay, endedDay, lockedSetup } = require("./simulator-helpers");
+
+test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+
+let shot = 0;
+async function heldAt(page, root, widths = [1280, 390]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    // NEXUS_SHOTS=<folder> keeps a picture of each page and width, to look at beside its wireframe (never in the repo)
+    if (process.env.NEXUS_SHOTS) await page.screenshot({ path: path.join(process.env.NEXUS_SHOTS, `${test.info().title.slice(0, 20).replace(/\W+/g, "-")}-${shot++}-${width}.png`), fullPage: true });
+    expect(await layoutProblems(page, root), `the layout rules at ${width}`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+test("the first page: rows open their simulation, each has its action and its menu, an earlier build's and an archived one are acted on", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid } = await newCourse(page, "London mornings");
+  const old = (await post(page, "/api/v1/courses", { name: "Old one", style: "day" }, "old-new")).body.id;
+  // an earlier build's log: an event this build does not know
+  fs.appendFileSync(path.join(app.dir, "simulator", old, "events.jsonl"), JSON.stringify({ n: 2, id: "x", type: "round.leaned", v: 1, at: 1, berlin: "", key: null, data: {} }) + "\n");
+  const gone = (await post(page, "/api/v1/courses", { name: "Put away", style: "swing" }, "arch-new")).body.id;
+  expect((await post(page, `/api/v1/courses/${gone}/archive`, {}, "arch")).status).toBe(200);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const rows = page.locator("#simList tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator(".sim-act")).toContainText("Continue day 1");
+  await expect(rows.nth(1).locator(".sim-stands")).toHaveText("From an earlier build");
+  await expect(rows.nth(1).locator(".sim-act")).toContainText("Open");
+  await expect(page.locator(".sim-archived summary")).toContainText("Archived");
+  await page.locator(".sim-archived summary").click();
+  await expect(page.locator("#simArchived tbody tr")).toHaveCount(1);
+  await heldAt(page, "#simulatorBody");
+  // a click anywhere on a row opens it (its counts, its words), with the mouse and as a click on the cell
+  await rows.nth(0).locator("td.sim-stands").click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}$`));
+  await page.goBack();
+  await page.locator("#simList tbody tr").nth(0).locator("td.num").first().evaluate((el) => el.click());
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}$`));
+  await page.goto(`/simulator?asof=${ASOF}`);
+  // its menu: rename
+  await rows.nth(0).getByRole("button", { name: "More for London mornings" }).click();
+  await expect(page.locator("#simRowMenu")).toBeVisible();
+  expect(await layoutProblems(page, "#simRowMenu")).toEqual([]);
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Rename" }).click();
+  await page.locator("#simRenameName").fill("London only");
+  await page.locator("#simRename").getByRole("button", { name: "Save" }).click();
+  await expect(rows.nth(0).locator(".sim-name")).toHaveText("London only");
+  // the earlier build's one: archived from its menu, then taken out again
+  await rows.nth(1).getByRole("button", { name: "More for Old one" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Archive" }).click();
+  await expect(rows).toHaveCount(1);
+  await page.locator(".sim-archived summary").click();
+  await expect(page.locator("#simArchived tbody tr")).toHaveCount(2);
+  await page.locator("#simArchived").getByRole("button", { name: "More for Old one" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Take out of the archive" }).click();
+  await expect(rows).toHaveCount(2);
+  // delete: asked first, Keep it changes nothing, Delete takes it off the list
+  await rows.nth(1).getByRole("button", { name: "More for Old one" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.locator("#reviewConfirmTitle")).toHaveText("Delete this simulation?");
+  await page.locator("#reviewConfirmNo").click();
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).getByRole("button", { name: "More for Old one" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Delete" }).click();
+  await page.locator("#reviewConfirmYes").click();
+  await expect(rows).toHaveCount(1);
+  const deleted = (await api(page, "GET", "/api/v1/courses?deleted=1")).body.courses.map((x) => x.name);
+  expect(deleted).toEqual(["Old one"]);
+  // Settings brings it back, and shows the archived one with its way out
+  await page.goto(`/settings/simulator?asof=${ASOF}`);
+  await expect(page.locator("#setSimBack-restore")).toHaveText("Deleted simulations");
+  await expect(page.locator("#setSimBack-unarchive")).toHaveText("Archived");
+  await heldAt(page, "#setSim");
+  await page.locator("[data-sim-back=restore]").click();
+  await expect(page.locator("#setSimBack-restore")).toHaveCount(0);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simList tbody tr")).toHaveCount(2);
+});
+
+test("a day with its trades: the side's sections, the figures and the trades held to the layout rules", async ({ page, app }) => {
+  test.setTimeout(180000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page, "Layout");
+  await openDay(page, cid, rid);
+  await heldAt(page, "#simDetail");
+  await endedDay(page, cid, rid, round);
+  await openDay(page, cid, rid);
+  await heldAt(page, "#simDetail");
+});
+
+test("a simulation's page with a setup: the steps, how you trade beside your days, the setups as a table", async ({ page, app }) => {
+  test.setTimeout(240000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid } = await lockedSetup(page);
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  const row = page.locator("#simSetupList tbody tr", { hasText: "London sweep long" });
+  await expect(row).toBeVisible();
+  await expect(page.locator(".sim-steps li")).toHaveCount(4);
+  await expect(page.locator("#simDays tbody tr")).toHaveCount(1);
+  await heldAt(page, "#simulatorBody");
+  // a setup's row opens its own page
+  await row.locator("td").nth(1).click();
+  await expect(page).toHaveURL(/\/setups\/s\d+$/);
+  await expect(page.locator(".sim-how-setup h4", { hasText: "London sweep long" })).toBeVisible();
+  await heldAt(page, "#simulatorBody");
+  // Correct it opens his lines
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.getByRole("link", { name: /^Correct it/ }).click();
+  await expect(page.locator("#simHowH")).toHaveText("How you trade");
+  await expect(page.locator(".sim-line").first()).toBeVisible();
+  await heldAt(page, "#simulatorBody");
+});

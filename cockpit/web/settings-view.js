@@ -181,7 +181,21 @@
   const STYLE_NAME = { scalp: "Scalping", day: "Day trading", swing: "Swing trading" };
   const SESSION_NAME = { asia: "Asia", london: "London", after_london: "After London", ny_am: "NY AM", ny_midday: "NY midday", ny_pm: "NY PM", after_ny_pm: "After NY PM" };
   // where a simulation stands, in the first page's words (simulator-view.js)
-  const stands = (x) => (x.status === "before" ? "From before, read only" : x.status === "graduated" ? "A system" : x.open ? `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}` : "Learning how you trade");
+  const stands = (x) => (x.status === "before" ? "From an earlier build" : x.status === "graduated" ? "A system" : x.open ? `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}` : "Learning how you trade");
+  // the archived and the deleted ones, under the cards: each taken back with one click (nothing he made is ever lost)
+  async function addBackTo(box, r) {
+    const [del] = await Promise.all([SimulatorApi.deleted()]);
+    if (!box.isConnected) return;
+    const archived = (r.data.courses || []).filter((x) => x.status === "archived"), deleted = del.ok ? del.data.courses : [];
+    const back = (title, xs, what, label) => (xs.length ? `<section class="set-card sim-set-back" aria-labelledby="setSimBack-${what}"><h3 id="setSimBack-${what}">${title}</h3><ul class="sim-rests">${xs.map((x) => `<li><span>${esc(x.name)} <span class="k">${esc(STYLE_NAME[x.style] || "")}, ${x.days || 0} ${x.days === 1 ? "day" : "days"}</span></span><button type="button" class="btn ghost sm" data-sim-back="${what}" data-id="${esc(x.id)}">${label}</button></li>`).join("")}</ul></section>` : "");
+    box.insertAdjacentHTML("beforeend", back("Archived", archived, "unarchive", "Take out of the archive") + back("Deleted simulations", deleted, "restore", "Restore"));
+    box.querySelectorAll("[data-sim-back]").forEach((b) => b.addEventListener("click", async () => {
+      const r2 = await SimulatorApi.life(b.dataset.id, b.dataset.simBack, {}, SimulatorApi.newKey());
+      if (!r2.ok) { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
+      if (window.toast) toast(b.dataset.simBack === "restore" ? "Restored." : "Taken out of the archive.");
+      wireSim();
+    }));
+  }
   async function wireSim() {
     const box = $("setSim"); if (!box || !window.SimulatorApi) return;
     const r = await SimulatorApi.list();
@@ -189,14 +203,23 @@
     box.removeAttribute("aria-busy");
     if (!r.ok) { box.innerHTML = `<p class="load-fail" role="alert">Your simulations could not be read. ${esc((r.problem && r.problem.detail) || "")}</p>`; return; }
     const list = (r.data.courses || []).filter((x) => x.status !== "archived");
-    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No simulation yet", text: "A new simulation asks for its name, its style, its windows and what is on the chart. Then your first day opens.", action: { label: "New simulation", href: "/simulator/new" } }); return; }
+    const addBack = () => addBackTo(box, r);
+    if (!list.length) { box.innerHTML = emptyState({ icon: "sim", title: "No simulation yet", text: "A new simulation asks for its name, its style, its windows and what is on the chart. Then your first day opens.", action: { label: "New simulation", href: "/simulator/new" } }); await addBack(); return; }
     const full = await Promise.all(list.map((x) => SimulatorApi.get(x.id)));
     if (!box.isConnected) return;
     // one card for each simulation, spaced as every card of Settings is (the trader, 2026-11-22: two cards touched)
     box.innerHTML = `<div class="sim-set">${list.map((cur, i) => {
       const c = full[i].ok ? full[i].data.config : null, rows = [["Style", c ? STYLE_NAME[c.goal.style] || c.goal.style : ""], ["Windows", c ? c.windows.checkpoints.map((k) => SESSION_NAME[k] || k).join(", ") : ""], ["Days", String(cur.days || 0)], ["The system is", stands(cur)]];
-      return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3>${cur.status === "before" ? "" : `<button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button>`}</div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
+      return `<section class="set-card" aria-labelledby="setSim-${esc(cur.id)}"><div class="sim-set-h"><h3 id="setSim-${esc(cur.id)}">${esc(cur.name)}</h3>${`<span class="sim-acts"><button type="button" class="btn ghost" data-sim-rename="${esc(cur.id)}" data-name="${esc(cur.name)}">Rename</button><button type="button" class="btn ghost" data-archive="${esc(cur.id)}" data-version="${esc(cur.version)}">Archive</button></span>`}</div><table class="set-table"><caption class="sr">${esc(cur.name)}</caption><tbody>${rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table></section>`;
     }).join("")}<section class="set-card set-action-card"><div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><div><h3>New simulation</h3><p>Your simulations stay as they are. A new one has its own name, style, windows and chart.</p></div></div><a class="btn" href="/simulator/new">New simulation</a></section></div>`;
+    await addBack();
+    box.querySelectorAll("[data-sim-rename]").forEach((b) => b.addEventListener("click", async () => {
+      const name = window.SimulatorView && SimulatorView.askName ? await SimulatorView.askName(b.dataset.name) : null;
+      if (name == null) return;
+      const r2 = await SimulatorApi.life(b.dataset.simRename, "rename", { name }, SimulatorApi.newKey());
+      if (!r2.ok) { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }
+      wireSim();
+    }));
     box.querySelectorAll("[data-archive]").forEach((b) => b.addEventListener("click", async () => {
       if (window.NexusConfirm && !(await NexusConfirm("Archive this simulation?", "It leaves your list and is kept as it was. If it is a system, its rules stop running live. Its name is free again.", "Archive", "Keep it"))) return;
       const r2 = await SimulatorApi.archive(b.dataset.archive, Number(b.dataset.version), SimulatorApi.newKey());

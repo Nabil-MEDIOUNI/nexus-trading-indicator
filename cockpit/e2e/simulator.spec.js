@@ -173,10 +173,11 @@ test("a simulation an earlier build made is read only: the first page, its page,
   fs.appendFileSync(file, JSON.stringify({ n, id: `e${n}_old00000`, type: ["setup", "written"].join("."), v: 1, at: Date.now(), berlin: "2026-11-20T12:00:00+01:00", key: "old-1", data: { id: "sabcd1234", name: "A", parts: {}, trades: [] } }) + "\n");
   const before = fs.readFileSync(file, "utf8");
   await page.goto(`/simulator?asof=${ASOF}`);
-  await expect(page.locator("#simList .sim-stands")).toHaveText("From before, read only");
-  await expect(page.locator("#simList .sim-act")).toHaveText(""); // no day to trade on it
+  await expect(page.locator("#simList .sim-stands")).toHaveText("From an earlier build");
+  await expect(page.locator("#simList .sim-act [data-deal]")).toHaveCount(0); // no day to trade on it: it opens, and its menu renames, archives or deletes it
+  await expect(page.locator("#simList .sim-act")).toContainText("Open");
   await page.locator("#simList .sim-name").click();
-  await expect(page.locator("#simBeforeH")).toHaveText("From before, read only");
+  await expect(page.locator("#simBeforeH")).toHaveText("From an earlier build");
   await expect(page.locator(".sim-head .btn")).toHaveCount(0);
   await cleanText(page, "#simulatorBody");
   await page.locator("#simDays a").click();
@@ -186,7 +187,7 @@ test("a simulation an earlier build made is read only: the first page, its page,
   await expect(page.locator("#sdPos [data-tool], #sdPos [data-ask], #sdPos [data-submit], #sdEnd, #sdKnown")).toHaveCount(0);
   await page.goto(`/settings/simulator?asof=${ASOF}`);
   const card = page.locator(".sim-set .set-card", { hasText: "Made before" });
-  await expect(card.locator("tr", { hasText: "The system is" }).locator("td")).toHaveText("From before, read only");
-  await expect(card.locator("[data-archive]")).toHaveCount(0);
+  await expect(card.locator("tr", { hasText: "The system is" }).locator("td")).toHaveText("From an earlier build");
+  await expect(card.locator("[data-archive]")).toHaveCount(1); // no dead end: it can be put away
   expect(fs.readFileSync(file, "utf8")).toBe(before); // not a byte of its log changed
 });

@@ -36,6 +36,10 @@ TYPE = r"^[a-z]+(\.[a-z_]+)+$"
 VERSIONS = {
     "course.created": 1,  # a course made with its whole configuration, ready to play
     "course.archived": 1,
+    "course.unarchived": 1,  # taken out of the archive: back to what it was
+    "course.deleted": 1,  # out of the list, its events kept: Settings restores it
+    "course.restored": 1,  # a deleted simulation back in the list
+    "course.renamed": 1,  # his new name for it
     "course.graduated": 1,  # a simulation he made a system
     "round.dealt": 1,  # a day dealt to a course
     "round.moved": 1,  # a round's moment moved forward

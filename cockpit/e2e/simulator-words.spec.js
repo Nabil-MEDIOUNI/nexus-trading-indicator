@@ -157,6 +157,10 @@ test("the labels of How you trade, on a day and on a simulation's page, are in T
   await page.locator("#simRead").click();
   await expect(page.locator("#simSetups")).toBeVisible();
   await check(page, "#simulatorBody", "How you trade, the proposals", names);
+  // its lines are corrected on their own page, Correct it
+  await page.getByRole("link", { name: /^Correct it/ }).click();
+  await expect(page.locator(".sim-line").first()).toBeVisible();
+  await check(page, "#simulatorBody", "How you trade, the lines page", names);
   const line = page.locator(".sim-line").first();
   await line.getByRole("button", { name: "Keep it" }).click();
   await page.locator(".sim-line").first().getByRole("button", { name: "Correct it" }).click();

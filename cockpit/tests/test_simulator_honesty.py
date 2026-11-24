@@ -181,3 +181,54 @@ if __name__ == "__main__":
     import unittest
 
     unittest.main()
+
+
+class Edges(TS.ScoutBase):
+    """The review's findings of phase 9 (docs/simulator-plan.md, phase 10, item 6)."""
+
+    def test_an_offset_is_never_moved_across_zero(self):
+        self.assertEqual(V._steps(0.03, "pct"), [0.08])
+        self.assertEqual(V._steps(-0.03, "pct"), [-0.08])
+        self.assertEqual(V._steps(0.25, "pct"), [0.2, 0.3])
+
+    def test_a_familys_tries_are_its_own_setups_and_a_merged_setups_tries_join_it(self):
+        c = {
+            "id": "c1",
+            "counts": {
+                "a": [{"fingerprint": "fa"}],
+                "s": [{"fingerprint": "fs"}],
+                "b": [{"fingerprint": "fb"}],
+                "m": [{"fingerprint": "fm"}],
+            },
+            "scout_asked_all": {},
+            "variants": {
+                "s": {
+                    "version": 1,
+                    "runs": [
+                        {
+                            "fingerprint": "asked-only",
+                            "run": "never-ran",
+                            "what": "x",
+                            "from": 1,
+                            "to": 2,
+                        }
+                    ],
+                }
+            },
+            "setups": {
+                "a": {"status": "named", "family": "f1", "families_ever": ["f1"]},
+                "s": {"status": "named", "family": "f2", "families_ever": ["f1", "f2"]},
+                "b": {"status": "named", "family": "f2", "families_ever": ["f2"]},
+                "m": {"status": "merged", "into": "b"},
+            },
+        }
+        self.assertEqual(V.tries_of(c, "s"), {"fs"}, "a variant only asked is no try")
+        self.assertEqual(
+            V.tries_of(c, "b"), {"fb", "fm"}, "a merged setup brings its tries"
+        )
+        v = {
+            "setups": [{"id": k, "status": x["status"]} for k, x in c["setups"].items()]
+        }
+        V.view(c, v)
+        fam = {x["id"]: x["tries"]["family"] for x in v["setups"] if x.get("tries")}
+        self.assertEqual(fam["s"], 3, "f2 holds s and b (with m): never f1's a")

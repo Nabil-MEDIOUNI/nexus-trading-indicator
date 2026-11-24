@@ -49,7 +49,29 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Trade day N | The one action of a simulation: open its next blind day |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |
-| From before, read only | A simulation an earlier build made. Its days are kept as they were and nothing in it can change |
+| From an earlier build | A simulation an earlier build made. Its days are kept as they were and no new day is dealt in it. He can rename, archive or delete it |
+| Open | Opens a simulation's page, where no next day can be dealt |
+| More | A simulation's menu: rename it, archive it or take it out of the archive, delete it |
+| Rename, Archive, Take out of the archive, Delete | What the menu does. A delete asks first and keeps every day on disk |
+| Rename the simulation | The dialog of a new name. A name is his, one a simulation |
+| Delete this simulation? | The question before a delete. Settings brings it back |
+| Archived | The simulations he archived, listed apart under the others. Each can be taken out again |
+| Deleted simulations, Restore | In Settings: the simulations he deleted, each brought back with Restore |
+| How you trade, written, Checked against your days, Backtest, System | The four steps on a simulation's page: what the system has done, does now and does next |
+| Your setups | The table of a simulation's setups, one row a setup, each opening its own page |
+| Your trades | How many of his trades a setup holds |
+| Found by the system | Of his trades on sealed days, how many the setup's latest locked version found |
+| Would have appeared | How often a year a market the setup appeared on history, with no results |
+| Backtest, a trade | The backtest's average R a trade |
+| Sealed 12 months | The exam: not taken yet, passed or not passed, with its version |
+| State | Proposed, Learning, or Version N locked |
+| Its page | The column of each setup's link to its own page |
+| Proposed, N trades alike | A setup the system proposes from his trades, before he names it |
+| Start marking, Mark the next one, See your marks | The way from a setup's page to its sample of Mine or not mine |
+| Why the system took it | On Mine or not mine: the setup's lines that made the trade |
+| If not, what did you see that it did not? | The field a Not mine asks for |
+| Your marks | The totals of mine against not mine, once every trade is marked |
+| Trade N | A trade of the sample: the way to the one before or after |
 
 **A day**
 
@@ -229,7 +251,7 @@ The short words on buttons, fields and table heads. Each is one thing, and the t
 | N plans, no trade | A day ended with plans that never filled |
 | Open, pass | A day's result: still open, or passed |
 | N trades | What he did on a day he ended with more than one trade. With one, its side: Buy or Sell |
-| plan, plans, trade, trades, Result | The words under a saved day's three counts |
+| Plans, Trades, Result | The names over a saved day's three figures |
 | The day's end | The replay menu's last stop: 23:59 |
 | Read only, Hidden market | Above a day's name: a day that cannot change, a day still blind |
 | Day done, Set aside | Where a day stands once he ended it or set it aside |
@@ -818,6 +840,7 @@ Each has a test that fails without the behaviour.
 | 59 | The check as built (phase 7). A day is sealed inside its deal, under the simulation's hold, with each setup's latest locked version, and only when a setup is locked. The day's chart waits for its seal. The gap allowed starts at 30 minutes and is his setting. Each share is shown with its 95 percent range (Wilson), and beside them the agreement by day with chance taken out (Cohen's kappa). A day counts for a setup when he traded it or passed: a day of his other setups says nothing of this one. "The system is right" is his word only on a day where they differ. A run again reads every finished day, the first ones he learned on too | A seal written after the deal answers. A fixed gap. A share alone. Every day for every setup | A seal written after the answer leaves a moment where the day is served unsealed. His real gaps decide the gap. 18 of 20 can truly be 70 to 97 percent. A day he spent on another setup is no evidence for or against this one |
 | 60 | The scout as built (phase 8). A run is kept under the fingerprint and the history's stamp, one file a market, shared by every simulation, and is done only when no market was lost. The exam's first date comes from the day the setup was locked, so a run keeps its id from one day to the next. The pool runs three markets at once at most, never one under 6 GB of free memory, and ends a worker that gives no answer in three hours. The tick of a trade is read as the server reads it: the 30 days of minutes before the order. Each cell's trades a year are over its own years. His bar is written with the run it was asked under. The ten year stress on the real history is its own tool (tools/scout-stress.js), run detached | A run keyed by the simulation. The exam's dates from today. A tick read from the minutes after the order. One divisor for every cell | Two simulations of one locked setup on one history must share the work. Dates moving with today would start a new run every day. A minute after the order is lookahead. A year's cell divided by every market's years shows a tenth of its trades |
 | 61 | The honesty checks as built (phase 9). The exam ledger is one file beside the simulations, keyed by a hash of the conditions, each setup with its line of descent (every version, every setup merged into it): an exam is refused when any of it spent months that overlap, so the same months are never taken twice by a later version, a rename, a merge or a second simulation. The months are spent the moment the exam starts. Mine or not mine draws 20 trades of the version's backtest with the run's seed, shows each without its levels or result, takes each mark for good, and shows the totals only once every one is marked. Its chart link sets the page's now at the order (asof) and cuts the replay there. A variant moves an offset by 0.05, a target by 0.25R, a wait, a time or a compared number by a tenth. A try is a fingerprint that produced a number (a count, a backtest, a variant), summed a family over every setup ever under it | Totals after each mark. A chart that can play on. One ledger a simulation | A total that changes with each mark gives each trade's result away. A chart that plays on shows the result. A ledger a simulation lets a second simulation take the same months again |
+| 62 | The pages as their wireframes, with no dead end (phase 10, asked 2026-11-24). A simulation's page is one surface: the four steps, How you trade beside Your days, Your setups as a table, the trades that fit no setup, what the system cannot check yet. Correct it opens the workshop (/how): his lines, the setups to name, the trades to point. Each setup has its own page, and Mine or not mine its own page, one trade at a time. A simulation is renamed, archived and taken out again, deleted and restored: a delete keeps every event on disk, Settings restores it. One from an earlier build is renamed, archived or deleted like any other. Every page is held to the layout rules in a test (e2e/layout-rules.js) at 1280 and 390. A sample's mark is his across simulations. A cut chart's candles stand as they were at the cut (the candle route's cut) | Everything on one long page. A simulation from before kept read only and untouchable. A real delete | He could not find what to do next, and an untouchable simulation was a dead end. A real delete loses what cannot be rebuilt |
 
 ## Build order
 

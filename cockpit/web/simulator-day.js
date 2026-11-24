@@ -319,7 +319,7 @@
     const ps = round.positions || [], rs = ps.filter((p) => p.result && Number.isFinite(p.result.R)), R = rs.reduce((a, p) => a + p.result.R, 0);
     const was = (round.earlier || []).map((x) => x.why).filter(Boolean); // the day's words as they stood before he edited them
     el.innerHTML = `<h4 class="sd-done-h">${round.pass ? "No trade today" : "The day is done"}</h4>`
-      + (round.pass ? "" : `<ul class="sd-figs"><li><b>${ps.length}</b><span>${ps.length === 1 ? "plan" : "plans"}</span></li><li><b>${rs.length}</b><span>${rs.length === 1 ? "trade" : "trades"}</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${rs.length ? fmtR(R) : "0.0R"}</b><span>Result</span></li></ul>`)
+      + (round.pass ? "" : `<ul class="sd-figs"><li><b>${ps.length}</b><span>Plans</span></li><li><b>${rs.length}</b><span>Trades</span></li><li><b class="${R > 0 ? "pos" : R < 0 ? "neg" : ""}">${rs.length ? fmtR(R) : "0.0R"}</b><span>Result</span></li></ul>`)
       + (round.why ? `<p class="sd-reason">${esc(round.why)}</p>` : "")
       + (was.length ? `<p class="k">${was.length === 1 ? "An earlier one" : "Earlier ones"}: ${esc(was.join(" / "))}</p>` : "")
       + checkedHtml()
