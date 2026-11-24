@@ -148,7 +148,49 @@
         : !r || r.out_of_date || r.state === "failed" ? `<button type="button" class="btn primary" data-how="setups:${sid}:backtest">Run the backtest</button>` : "";
       if (btn) out.push(`<div class="review-btns">${btn}</div>`);
     }
-    return `<h5 class="sd-sub">Backtest</h5><div class="sim-check">${out.join("")}</div>`;
+    return `<h5 class="sd-sub">Backtest</h5><div class="sim-check">${out.join("")}</div>${variantsHtml(s)}${examHtml(s)}${mineHtml(s)}`;
+  }
+  // against small changes: each number moved a step, each variant backtested, beside the setup's own numbers
+  function variantsHtml(s) {
+    const b = s.backtest, x = s.variants, sid = esc(s.id);
+    const ready = b && b.run && b.run.state === "done" && !b.run.out_of_date;
+    const tries = s.tries ? `<p class="k">${plural(s.tries.setup, "try", "tries")} for this setup${s.tries.family != null ? `, ${s.tries.family} for its family` : ""}: every number counted, never only the best.</p>` : "";
+    if (!x) return ready && can() ? `<h5 class="sd-sub">Against small changes</h5><div class="sim-check">${tries}<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:variants">Move each number a step</button></div></div>` : tries ? `<div class="sim-check">${tries}</div>` : "";
+    const head = x.state === "running" ? `<p class="k" role="status">Variant ${x.done} of ${x.of}.</p>` : x.state === "failed" ? `<p class="sim-err" role="alert">${esc(x.detail || "It failed.")}</p>` : "";
+    const cellOf = (w) => (!w ? "" : w.too_few ? "Too few" : null);
+    const rows = x.rows.map((r) => `<tr><th scope="row">${esc(r.what)}</th><td class="num">${esc(r.from)}</td><td class="num">${esc(r.to)}</td><td class="num">${r.whole ? r.whole.n : ""}</td><td class="num">${cellOf(r.whole) ?? esc(pct(r.whole.win_rate))}</td><td class="num">${cellOf(r.whole) ?? esc(String(r.whole.avg_r))}</td></tr>`).join("");
+    return `<h5 class="sd-sub">Against small changes</h5><div class="sim-check">${tries}${head}<p class="k">Version ${x.version}, each number one step up and one step down. An edge that lives on one exact value is luck.</p><div class="tbl-wrap" tabindex="0" role="region" aria-label="Its variants"><table class="rp-table sim-bt"><thead><tr><th scope="col">What moved</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Win rate</th><th scope="col" class="num">Average R</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+  // the exam: its months written at the lock, taken once, against his bar
+  function examHtml(s) {
+    const x = s.exam, b = s.backtest;
+    if (!x) return "";
+    const sid = esc(s.id), out = [`<p class="k">Its months: ${esc(x.from)} to ${esc(x.to)}, written when it was locked. They are taken once.</p>`];
+    if (x.state === "running") out.push(`<p class="k" role="status">Taking the exam.</p>`);
+    else if (x.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(x.detail || "It failed.")}</p>`);
+    else if (x.result) {
+      const r = x.result;
+      out.push(r.n ? `<p>Version ${x.version}: ${plural(r.n, "trade", "trades")}, ${r.win_rate} percent won, ${r.avg_r}R a trade. ${r.passed ? "It passed the exam" : "It did not pass the exam"}, against your bar of ${r.bar.avg_r}R and ${r.bar.win_rate} percent.</p>` : `<p>Version ${x.version}: no trade in its months.</p>`);
+    }
+    if (x.refused && !x.result) out.push(`<p class="k">${esc(x.refused)} Its next honest test is new days.</p>`);
+    const ready = b && b.run && b.run.state === "done" && !b.run.out_of_date;
+    if (can() && x.state === "open" && !x.refused && ready) out.push(`<div class="review-btns"><button type="button" class="btn" data-how="setups:${sid}:exam">Take the exam</button></div>`);
+    return `<h5 class="sd-sub">The exam</h5><div class="sim-check">${out.join("")}</div>`;
+  }
+  // mine or not mine: the backtest's sample without results, each chart stopped at its order, the totals once all are marked
+  function mineHtml(s) {
+    const m = s.mine;
+    if (!m || !m.items.length) return "";
+    const sid = esc(s.id), when = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+    const rows = m.items.map((x) => {
+      const head = `<b>Trade ${x.n}</b> <span class="k">${esc(x.market)}, ${x.side === "long" ? "a buy" : "a sell"}, ${esc(when(x.formed))} UTC</span> <a href="${esc(x.chart)}">Open its chart</a>`;
+      if (x.mark) return `<li>${head}<p>${x.mark === "mine" ? "Mine." : `Not mine: ${esc(x.why)}`}</p></li>`;
+      if (!can()) return `<li>${head}</li>`;
+      return `<li>${head}<form class="sim-correct" data-mine="${sid}:${x.item}"><label>What did you see that it did not?<input name="why" maxlength="1000" autocomplete="off" value="${val(drafts[`mine:${x.item}`] || "")}"></label><div class="review-btns"><button type="button" class="btn" data-mark="${sid}:${x.item}:mine">Mine</button><button type="submit" class="btn">Not mine</button></div></form></li>`;
+    }).join("");
+    const t = m.totals;
+    const totals = t ? `<p>Mine: ${plural(t.mine.n, "trade", "trades")}, ${t.mine.R}R in all. Not mine: ${plural(t["not-mine"].n, "trade", "trades")}, ${t["not-mine"].R}R in all.</p>` : `<p class="k">${m.marked} of ${m.items.length} marked. The totals show once every one is, never a trade's own result.</p>`;
+    return `<h5 class="sd-sub">Mine or not mine</h5><div class="sim-check"><p class="k">A random sample of its backtest's trades, without their results. Each chart stops at its order. A mark is for good.</p>${totals}<ol class="sim-lines sim-mine">${rows}</ol></div>`;
   }
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
@@ -251,7 +293,7 @@
     refocus(at);
     // a count runs on the server: read again until it ends
     clearTimeout(poll);
-    if (v.setups.some((s) => (s.check && s.check.job && s.check.job.state === "running") || (s.agreement && s.agreement.job && s.agreement.job.state === "running") || (s.backtest && s.backtest.run && s.backtest.run.state === "running"))) {
+    if (v.setups.some((s) => (s.check && s.check.job && s.check.job.state === "running") || (s.agreement && s.agreement.job && s.agreement.job.state === "running") || (s.backtest && s.backtest.run && s.backtest.run.state === "running") || (s.exam && s.exam.state === "running") || (s.variants && s.variants.state === "running"))) {
       const my = token;
       const tick = async () => {
         const r = await API().how(sim.id);
@@ -288,6 +330,10 @@
     if (!t || !el || t.getAttribute("aria-disabled") === "true" || (writing && !("fix" in t.dataset))) return;
     if (t.id === "simRead") return readDays();
     if ("fix" in t.dataset) { fixing = t.dataset.fix || null; paint(); const f = el.querySelector(".sim-correct input") || el.querySelector(`[data-fix="${CSS.escape(t.closest("[data-line-id]") ? t.closest("[data-line-id]").dataset.lineId : "")}"]`); if (f) f.focus(); return; }
+    if (t.dataset.mark) {
+      const [sid, item] = t.dataset.mark.split(":");
+      return answer(() => API().howDo(sim.id, "setups", sid, "mine", { item: Number(item), mark: "mine" }, API().newKey()), token);
+    }
     if ("asking" in t.dataset) { asking = t.dataset.asking || null; paint(); const f = el.querySelector(".sim-correct[data-cond] input"); if (f) f.focus(); return; }
     if (t.dataset.how) {
       const [kind, id, what] = t.dataset.how.split(":");
@@ -304,6 +350,8 @@
   document.addEventListener("input", (e) => { // his words on a condition, kept through the repaints of a count
     const f = e.target.closest && e.target.closest("#simHowBox .sim-correct[data-cond]");
     if (f) drafts[f.dataset.cond] = e.target.value;
+    const g = e.target.closest && e.target.closest("#simHowBox .sim-correct[data-mine]");
+    if (g) drafts[`mine:${g.dataset.mine.split(":")[1]}`] = e.target.value;
   });
   document.addEventListener("submit", (e) => {
     const f = e.target;
@@ -314,6 +362,10 @@
     if (f.dataset.cond) {
       const at = f.dataset.cond, [kind, id] = at.split(":");
       return answer(() => API().howDo(sim.id, kind, id, "condition/correct", { words: f.words.value }, API().newKey()), token, "Claude is writing the condition again.").then((ok) => { if (ok) { asking = null; delete drafts[at]; paint(); } });
+    }
+    if (f.dataset.mine) {
+      const [sid, item] = f.dataset.mine.split(":");
+      return answer(() => API().howDo(sim.id, "setups", sid, "mine", { item: Number(item), mark: "not-mine", why: f.why.value }, API().newKey()), token).then((ok) => { if (ok) delete drafts[`mine:${item}`]; });
     }
     if (f.dataset.bbar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bbar, "backtest/bar", { avg_r: Number(f.avg_r.value), win_rate: Number(f.win_rate.value) }, API().newKey()), token);
     if (f.dataset.abar) return answer(() => API().howDo(sim.id, "setups", f.dataset.abar, "agreement", { trades: Number(f.trades.value), passes: Number(f.passes.value), gap: Number(f.gap.value) }, API().newKey()), token);
