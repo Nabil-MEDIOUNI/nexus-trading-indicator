@@ -9,11 +9,11 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | Phase | What | Deciding test | State |
 |---|---|---|---|
 | 0 | The facts and the known history | `tests/fact-catalogue.test.js`, `tests/known-history.test.js` | Done |
-| 1 | Clear the ground | `tests/test_clean_ground.py` | Not started |
-| 2 | One planned trade a day | `tests/test_simulator_plan.py` | Not started |
-| 3 | The whole day | `tests/test_simulator_day.py` | Not started |
-| 4 | The pages | `e2e/simulator-day.spec.js` | Not started |
-| 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Not started |
+| 1 | Clear the ground | `tests/test_clean_ground.py` | Done |
+| 2 | One planned trade a day | `tests/test_simulator_plan.py` | Done |
+| 3 | The whole day | `tests/test_simulator_day.py` | Done |
+| 4 | The pages | `e2e/simulator-day.spec.js` | Done |
+| 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Done |
 | 6 | Conditions and their reader | `tests/condition-reader.test.js` | Not started |
 | 7 | The check | `e2e/simulator-check.spec.js` | Not started |
 | 8 | The scout on history | `e2e/simulator-scout.spec.js` | Not started |
@@ -221,6 +221,14 @@ evidence of both is counted again. A setup moved to another family. A line that 
 that fit one trade. An edit of an old day changes the counts. Claude down while the lines are read.
 
 **Stress.** 300 days and 12 setups on the page inside its budget.
+
+Done on 2026-11-24. The server reads a submitted trade's story into its six parts once he asks, and never over the parts
+he fixed. A reading of his days proposes lines, setups and families. The server checks every proposal: three free trades at
+least for a setup, a trade in one proposal of a reading, no line he already has. A later reading adds only new evidence to
+a line he has, never new words. The counts are his: the trades he pointed, the lines he kept. Its lines settle when the
+last two trades he pointed to a setup are covered by every kept line of its other trades, and none of those lines changed
+since. A trade placed by a merge or by the naming is never a later one. Every write answers a retry with its key as it did.
+Tests: `tests/test_simulator_how.py` (25), `e2e/simulator-how.spec.js` (4), the label walk in `e2e/simulator-words.spec.js`.
 
 ## Phase 6: conditions and their reader
 

@@ -314,6 +314,10 @@ def _fold_one(cid, c, e):
         }
     if c is None:
         return c
+    import simulator_how as H
+
+    if t in H.EVENTS:
+        return H.fold(c, e)  # how you trade, setups and families (simulator_how.py)
     if t == "course.archived":
         c["status"], c["archived_at"] = "archived", e["berlin"]
     elif t == "course.graduated":
@@ -822,7 +826,12 @@ def _name_free(name):
 def _public(c):
     """A course as an answer: its rounds counted, never listed (each round is read on its own, blinded), its seen dates left
     out (they would name what a blind round hides)."""
-    out = {k: v for k, v in c.items() if k not in ("rounds", "seen", "reviews")}
+    out = {
+        k: v
+        for k, v in c.items()
+        if k
+        not in ("rounds", "seen", "reviews", "lines", "setups", "families", "read_at")
+    }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
     out["spread"] = S.spread(c)
     return out
@@ -950,6 +959,15 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
         and method == "POST"
     ):
         return _day_write(c, rest[0], rest[3], rest[2], headers, read_body)
+    if (
+        len(rest) == 4
+        and rest[0] in c["rounds"]
+        and rest[1] == "positions"
+        and rest[3] in ("read", "kept", "point")
+    ):
+        import simulator_how as H
+
+        return H.position(c, rest[0], rest[2], rest[3], method, headers, read_body)
     if len(rest) == 3 and rest[1] == "positions" and method == "PUT":
         return _replan(c, rest[0], rest[2], headers, read_body)
     if len(rest) == 3:
@@ -2135,6 +2153,10 @@ def handle(method, path, headers, read_body, query=""):
             )
         if rest[1:2] == ["rounds"]:
             return _rounds(method, cid, rest[2:], headers, read_body, query)
+        if rest[1:2] in (["how"], ["lines"], ["setups"], ["families"]):
+            import simulator_how as H
+
+            return H.route(method, cid, rest[1:], headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         raise Problem(404, "not-found", "Not found", "No such address in the API.")

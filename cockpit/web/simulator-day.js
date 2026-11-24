@@ -41,6 +41,9 @@
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
   let ask = null, grade = null, err = "", errAt = ""; // the small form open in the panel, his grade for the plan, the last refusal and the place it belongs to
   const asked_ = {}; // the small forms' unsent values, kept through every repaint as the talk's are (a form: its words, the change: its three numbers)
+  let keptFix = null; const keptDraft = {}; // the trade whose six parts he is fixing, and his unsaved words for them
+  const opened = new Set(); // the trades he unfolded: they stay open through the repaints
+  const PARTS = [["context", "Context"], ["point of interest", "Point of interest"], ["entry", "Entry"], ["stop", "Stop"], ["target", "Target"], ["invalidation", "Invalidation"]];
   let moving = null; // a move of the day on its way to the server: Go waits for it, so it places at the day's real moment
   const market = () => `round:${course.id}:${round.id}`;
   const ended = () => !!round.status && round.status !== "open"; // he ended it or set it aside
@@ -234,6 +237,22 @@
     const fits = { pass: !all.length && !ended() && !on.readOnly, cancel: !!(o && o.plan && o.fill == null), change: !!(o && o.plan && o.fill == null), note: !on.readOnly && !ended() && all.length > 0, edit: round.status === "done" && !on.readOnly };
     if (!fits[ask]) { if (errAt === ask) { err = ""; errAt = ""; } delete asked_[ask]; ask = null; }
   }
+  // Kept from this day: a submitted trade's story read by Claude into six parts, which he fixes. Claude reads once he asks,
+  // and never over the parts he fixed (server/simulator_how.py)
+  function keptHtml(p) {
+    const story = ((p.lesson && p.lesson.said) || []).some((x) => x.by === "him"), k = p.kept;
+    if (!k && (!story || on.readOnly)) return "";
+    let inner;
+    if (!k) inner = `<p class="k">Claude reads your story into its six parts. You fix any of them after.</p><div class="review-btns"><button type="button" class="btn" data-read="${esc(p.id)}">Read the trade</button></div>`;
+    else if (keptFix === p.id) inner = `<form class="sd-kept-fix" data-kept="${esc(p.id)}">${PARTS.map(([key, label]) => `<label>${label}<input name="${key}" maxlength="300" required autocomplete="off" value="${esc(keptDraft[key] != null ? keptDraft[key] : k.parts[key])}"></label>`).join("")}<div class="review-btns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-kept-off="${esc(p.id)}">Cancel</button></div></form>`;
+    else {
+      const was = (e) => PARTS.filter(([key]) => e.parts[key] !== k.parts[key]).map(([key, label]) => `${label}: ${e.parts[key]}`).join(". ");
+      inner = `<dl class="sd-kept-parts">${PARTS.map(([key, label]) => `<dt>${label}</dt><dd>${esc(k.parts[key])}</dd>`).join("")}</dl>`
+        + (on.readOnly ? "" : `<div class="review-btns"><button type="button" class="btn" data-kept-fix="${esc(p.id)}">Fix this</button></div>`)
+        + (k.earlier.length ? `<details class="sd-earlier"><summary><b>Earlier ones</b></summary><ul>${k.earlier.map((e) => `<li>${esc(was(e) || "The same six parts")} <span class="k">until ${esc(String(e.until).slice(0, 10))}</span></li>`).join("")}</ul></details>` : "");
+    }
+    return `<h5 class="sd-sub">Kept from this day</h5><div class="sd-kept">${inner}${errLine("kept:" + p.id)}</div>`;
+  }
   function paintPos() {
     const box = $("sdPos"); if (!box || !round) return;
     fixAsk();
@@ -247,12 +266,13 @@
       list.push(`<ol class="sd-trades">${done.map((p) => {
         const k = all.indexOf(p) + 1, open = !p.submitted && !on.readOnly;
         const earlier = all.slice(0, k - 1).filter((q) => q.result);
-        return `<li><details class="sd-pos"${open ? " open" : ""} data-trade="${esc(p.id)}"><summary><span class="sd-n">${k}</span><b>${SIDE[p.side]}</b><span>${esc(p.fill != null ? clock(p.filled_at != null ? p.filled_at : p.at) : `order ${clock(p.from != null ? p.from : p.at)}`)}</span><span class="sd-out">${esc(outcome(p))}</span></summary>`
+        return `<li><details class="sd-pos"${open || opened.has(p.id) ? " open" : ""} data-trade="${esc(p.id)}"><summary><span class="sd-n">${k}</span><b>${SIDE[p.side]}</b><span>${esc(p.fill != null ? clock(p.filled_at != null ? p.filled_at : p.at) : `order ${clock(p.from != null ? p.from : p.at)}`)}</span><span class="sd-out">${esc(outcome(p))}</span></summary>`
           + nums([["Entry", fmt(p.fill != null ? p.fill : p.entry)], ["Stop", fmt(p.stop)], ["Target", fmt(p.target)], p.grade ? ["Your grade", p.grade] : ["Reward", reward(p.entry, p.stop, p.target)]])
           + `<p class="k">${esc(outcomeLine(p))}</p>`
           + (earlier.length && !on.readOnly ? `<p class="k">Earlier today, Claude has these: ${esc(earlier.map((q) => `${all.indexOf(q) + 1} ${SIDE[q.side]}, ${outcome(q)}`).join(". "))}.</p>` : "")
           + `<h5 class="sd-sub">The story</h5>${talkHtml(p.id, p.lesson, "Tell the story in your words: what did you see before the entry?")}`
           + (p.review && p.review.length ? `<h5 class="sd-sub">Said later</h5><ul class="sd-notes">${p.review.map((x) => `<li>${esc(x.words)}</li>`).join("")}</ul>` : "")
+          + (p.submitted ? keptHtml(p) : "")
           + (open ? `<div class="review-btns"><button type="button" class="btn primary" data-submit="${esc(p.id)}">Submit the trade</button></div><p class="k">${round.moment >= round.end ? "Then end the day." : "Then another trade this day, or end the day."}</p>${errLine("submit:" + p.id)}` : "")
           + `</details></li>`;
       }).join("")}</ol>`);
@@ -455,6 +475,17 @@
     if (t.dataset.fold) { folds[t.dataset.fold] = !folds[t.dataset.fold]; t.setAttribute("aria-expanded", String(!folds[t.dataset.fold])); t.closest(".review-sec-h").nextElementSibling.hidden = !!folds[t.dataset.fold]; return; }
     if (t.dataset.talkStop) return stopTalk(t.dataset.talkStop);
     if (t.dataset.talkStart) return talk(t.dataset.talkStart, null, true);
+    if (t.dataset.read) { const id = t.dataset.read; return act(() => API().readTrade(course.id, round.id, id, API().newKey()), null, "kept:" + id, `#simDetail [data-kept-fix="${id}"]`); }
+    if (t.dataset.keptFix) { keptFix = t.dataset.keptFix; for (const k of Object.keys(keptDraft)) delete keptDraft[k]; paintPos(); const f = document.querySelector("#simDetail .sd-kept-fix input"); if (f) f.focus(); return; }
+    if ("keptOff" in t.dataset) { const id = t.dataset.keptOff; keptFix = null; paintPos(); const f = document.querySelector(`#simDetail [data-kept-fix="${id}"]`); if (f) f.focus(); return; }
+  });
+  // the trades he unfolds by hand stay unfolded through the repaints. Read from his click on the summary, never from the
+  // toggle a repaint fires itself
+  document.addEventListener("click", (e) => {
+    const sm = shown && e.target.closest && e.target.closest("#simDetail details.sd-pos > summary");
+    if (!sm) return;
+    const d = sm.parentElement;
+    setTimeout(() => { if (d.open) opened.add(d.dataset.trade); else opened.delete(d.dataset.trade); }, 0);
   });
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
@@ -462,10 +493,16 @@
     const a = e.target.closest && e.target.closest("#simDetail .sd-ask");
     if (a && a.dataset.ask === "change") { const o = openPos(); asked_.change = { ...(asked_.change && o && asked_.change.id === o.id ? asked_.change : {}), id: o && o.id, [e.target.name]: e.target.value }; }
     else if (a) asked_[a.dataset.ask] = e.target.value;
+    if (e.target.closest && e.target.closest("#simDetail .sd-kept-fix")) keptDraft[e.target.name] = e.target.value;
   });
   document.addEventListener("submit", (e) => {
     const f = e.target; if (!shown || !round || !f.classList) return;
     if (f.classList.contains("sd-ask")) { e.preventDefault(); return asked(f); }
+    if (f.classList.contains("sd-kept-fix")) {
+      e.preventDefault();
+      const id = f.dataset.kept, parts = Object.fromEntries([...f.querySelectorAll("input")].map((x) => [x.name, x.value]));
+      return act(() => API().keepParts(course.id, round.id, id, parts, API().newKey()), () => { keptFix = null; for (const k of Object.keys(keptDraft)) delete keptDraft[k]; }, "kept:" + id, `#simDetail [data-kept-fix="${id}"]`);
+    }
     if (!f.classList.contains("sd-talk")) return;
     e.preventDefault();
     const words = (drafts[f.dataset.talk] || "").trim();
@@ -478,7 +515,8 @@
       if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; err = ""; errAt = ""; lookedTf = null; moving = null;
+      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
+      for (const k of Object.keys(keptDraft)) delete keptDraft[k];
       for (const k of Object.keys(asked_)) delete asked_[k];
       talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];
       const el = $("simDetail"); if (el) el.innerHTML = frame();

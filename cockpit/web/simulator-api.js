@@ -57,5 +57,14 @@
     known: (id, rid, key) => call("POST", `${r(id, rid)}/known`, {}, { key }),
     edit: (id, rid, body, key) => call("POST", `${r(id, rid)}/edit`, body, { key }),
     talk: (id, rid, body, key, claudeCall, signal) => call("POST", `${r(id, rid)}/talk`, body, { key, claudeCall, signal }),
+    // how you trade (server/simulator_how.py): a trade read into six parts or fixed by him, a trade pointed to a setup,
+    // his days read into lines, setups and families, and his word on each. Every answer of these is the whole view
+    readTrade: (id, rid, pid, key) => call("POST", `${r(id, rid)}/positions/${pid}/read`, {}, { key }),
+    keepParts: (id, rid, pid, parts, key) => call("PUT", `${r(id, rid)}/positions/${pid}/kept`, { parts }, { key }),
+    point: (id, rid, pid, to, key) => call("POST", `${r(id, rid)}/positions/${pid}/point`, { to }, { key }),
+    how: (id) => call("GET", `${c(id)}/how`),
+    readDays: (id, key) => call("POST", `${c(id)}/how/read`, {}, { key }),
+    // kind: lines, setups or families. what: keep, drop, name, decline, merge, settle, family, or null for a PUT
+    howDo: (id, kind, oid, what, body, key) => call(what ? "POST" : "PUT", `${c(id)}/${kind}/${encodeURIComponent(oid)}${what ? `/${what}` : ""}`, body || {}, { key }),
   };
 })(window);

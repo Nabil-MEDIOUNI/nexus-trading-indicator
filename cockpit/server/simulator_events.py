@@ -50,6 +50,26 @@ VERSIONS = {
     "round.ended": 1,  # the day ended by him. With no plan made it is a pass, with its reason
     "round.edited": 1,  # a saved day changed by him: the earlier one is kept
     "round.known": 1,  # a day he recognised: set aside, another is dealt
+    # how you trade, setups and families (simulator_how.py)
+    "trade.read": 1,
+    "trade.kept": 1,
+    "trade.pointed": 1,
+    "how.read": 1,
+    "line.proposed": 1,
+    "line.rested": 1,  # a line's evidence grown by a later reading, its words unchanged
+    "line.kept": 1,
+    "line.dropped": 1,
+    "line.corrected": 1,
+    "setup.proposed": 1,
+    "setup.named": 1,
+    "setup.declined": 1,
+    "setup.renamed": 1,
+    "setup.merged": 1,
+    "setup.settled": 1,
+    "setup.moved": 1,
+    "family.proposed": 1,
+    "family.named": 1,
+    "family.declined": 1,
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }

@@ -7,7 +7,7 @@ const path = require("path");
 const fs = require("fs");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, openDay } = require("./simulator-helpers");
+const { api, oneDay, newCourse, openDay, scripted, readTrades, LONDON, TREND } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -165,6 +165,58 @@ test("every label of the Simulator's pages is in The words", async ({ page, app 
   await check(page, "#simulatorBody", "a simulation from before", names);
   await openDay(page, cid, rid);
   await check(page, "#simDetail", "a day from before", names);
+});
+
+test("the labels of How you trade, on a day and on a simulation's page, are in The words", async ({ page, app }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  const names = ["Teaching", "London sweep long", "London sweep short", "London sweeps"];
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, ids, base } = await scripted(page, [["long", LONDON], ["long", LONDON], ["long", LONDON], ["long", TREND], ["short", LONDON], ["short", LONDON], ["short", LONDON]]);
+  // a day: a trade to read, its six parts, the form that fixes them, and the earlier ones
+  await openDay(page, cid, rid);
+  const trade = page.locator(`#simDetail [data-trade="${ids[0]}"]`);
+  await trade.locator("summary").click();
+  await check(page, "#simDetail", "a day, a trade to read", names);
+  await trade.getByRole("button", { name: "Read the trade" }).click();
+  await expect(trade.locator(".sd-kept dt")).toHaveCount(6);
+  await check(page, "#simDetail", "a day, a trade's six parts", names);
+  await trade.getByRole("button", { name: "Fix this" }).click();
+  await check(page, "#simDetail", "a day, the six parts fixed", names);
+  await trade.getByLabel("Stop").fill("under the 15m swing low");
+  await trade.getByRole("button", { name: "Save" }).click();
+  await trade.locator(".sd-earlier summary").click();
+  await check(page, "#simDetail", "a day, the earlier parts", names);
+  // the simulation's page: the lines, the proposals, his setups and family, the trades that fit none, never a reason
+  await readTrades(page, base, ids.slice(1));
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await expect(page.locator("#simRead")).toBeVisible();
+  await check(page, "#simulatorBody", "How you trade, before a reading", names);
+  await page.locator("#simRead").click();
+  await expect(page.locator("#simSetups")).toBeVisible();
+  await check(page, "#simulatorBody", "How you trade, the proposals", names);
+  const line = page.locator(".sim-line").first();
+  await line.getByRole("button", { name: "Keep it" }).click();
+  await page.locator(".sim-line").first().getByRole("button", { name: "Correct it" }).click();
+  await check(page, "#simulatorBody", "How you trade, a line corrected", names);
+  for (const [side, name] of [["Buy", "London sweep long"], ["Sell", "London sweep short"]]) {
+    const prop = page.locator(".sim-how-setup", { has: page.locator("li", { hasText: side }) }).filter({ hasText: "Proposed" }).first();
+    await prop.getByLabel("Name").fill(name);
+    await prop.getByRole("button", { name: "Name it" }).click();
+    await expect(page.locator(".sim-how-setup", { hasText: name }).first()).toBeVisible();
+  }
+  await page.locator("#simRead").click();
+  await expect(page.locator(".sim-family")).toBeVisible();
+  await check(page, "#simulatorBody", "How you trade, a family proposed", names);
+  await page.locator(".sim-family").getByLabel("Name").fill("London sweeps");
+  await page.locator(".sim-family").getByRole("button", { name: "Name it" }).click();
+  await expect(page.locator(".sim-family .sim-how-setup")).toHaveCount(2);
+  for (const d of await page.locator("#simSetups details").all()) await d.locator("summary").click();
+  await check(page, "#simulatorBody", "How you trade, a family and its setups open", names);
+  await page.locator("#simUnfit").getByRole("button", { name: "A new setup" }).click();
+  await expect(page.locator("#simUnfit")).toContainText("Waiting for a new setup");
+  await check(page, "#simulatorBody", "How you trade, a trade waiting for a new setup", names);
 });
 
 test("the labels of a day set aside and of a simulation with no day ended are in The words", async ({ page, app }) => {

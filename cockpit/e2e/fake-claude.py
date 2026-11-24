@@ -10,6 +10,81 @@ if "wait long" in prompt:  # a slow answer, for the Stop test
 
     time.sleep(30)
 if (
+    "READ THE TRADE" in prompt
+):  # a trade's story read into six parts (server/simulator_how.py)
+    story = prompt.split("HIS STORY", 1)[1].lower()
+    if "asia low" in story:
+        print("context: London took the Asia low and closed back above it")
+        print("point of interest: the 15m gap under the price")
+        print("entry: a limit at the gap's top")
+        print("stop: under the low that was taken")
+        print("target: the Asia high")
+        print("invalidation: a 15m close under the gap")
+    else:
+        print("context: the 4H trend up")
+        print("point of interest: the daily level")
+        print("entry: not said")
+        print("stop: under the level")
+        print("target: the next high")
+        print("invalidation: not said")
+    sys.exit(0)
+if (
+    "READ HIS DAYS" in prompt
+):  # his days read into lines, setups and families (server/simulator_how.py)
+    import re
+
+    trades = re.findall(
+        r"^TRADE (p\d+) \| day \d+ \| (long|short) \| [^\n]*\ncontext: ([^\n]*)",
+        prompt,
+        re.M,
+    )
+    passes = re.findall(r"^PASS (r\d+) \|", prompt, re.M)
+    named = re.findall(
+        r"^SETUP (s\d+) \| [^|]+ \| (long|short) \| trades: ([^\n]*)", prompt, re.M
+    )
+    by = {}
+    for pid, side, ctx in trades:
+        by.setdefault(ctx.strip(), []).append((pid, side))
+    for ctx, ts in by.items():
+        print(
+            "LINE context | You trade when "
+            + ctx
+            + " | trades: "
+            + ", ".join(p for p, _ in ts)
+            + " | passes: "
+        )
+    if passes:
+        print(
+            "LINE context | You pass when London never takes the Asia low | trades: | passes: "
+            + ", ".join(passes)
+        )
+    print(
+        "LINE stop | Your stop goes under the low that was taken | trades: "
+        + ", ".join(p for p, _, _ in trades)
+        + " | passes: "
+    )
+    in_setup = set(x for _, _, ts in named for x in re.findall(r"p\d+", ts))
+    for ctx, ts in by.items():
+        for side in ("long", "short"):
+            group = [p for p, s in ts if p not in in_setup and s == side]
+            if len(group) >= 3:
+                print(
+                    "SETUP "
+                    + ", ".join(group)
+                    + " | varies: the window / the time of the order"
+                )
+    longs = [sid for sid, side, _ in named if side == "long"]
+    shorts = [sid for sid, side, _ in named if side == "short"]
+    if longs and shorts:
+        print(
+            "FAMILY "
+            + longs[0]
+            + ", "
+            + shorts[0]
+            + " | open: side | London takes a session's extreme and closes back inside"
+        )
+    sys.exit(0)
+if (
     "You are learning how this trader finds his trades" in prompt
 ):  # the Simulator's talk of a trade (server/simulator_talk.py)
     print(
