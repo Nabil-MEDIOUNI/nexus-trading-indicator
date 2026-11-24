@@ -16,12 +16,15 @@
 //   K.trade({ key, side, t, entry, stop, target, facts })   a detector row: a market entry at the close t
 //   K.minutes(candles, a, z)            the 1m candles from a to z
 //   K.handle(candles, cap)              the candles behind a handle that refuses any time after `cap`
+//   K.capOf(handle)                     that moment
 // Pure but for the candles it is given. No clock, no network.
 "use strict";
 const ME = require("../engine/map-events.js");
 const MK = require("../engine/market.js");
+const LS = require("../engine/liquidity-swings.js");
 
-const MIN = 60000, TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, TF_MS = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
+const WEEK_MS = 7 * DAY;
 const SOURCE = { "5m": (c) => c.b5, "15m": (c) => c.b15, "1h": (c) => c.b1h, "4h": (c) => (c.htf || {})["4h"], "1d": (c) => (c.htf || {})["1d"] };
 const prepared = new WeakMap(); // candles -> { tf: { evts, ser } }, built once a run
 // A reader can be given a handle in place of the candles: the kit's minutes then never reach past the latest close it
@@ -46,10 +49,38 @@ function prep(candles) {
   p = {};
   for (const tf of Object.keys(TF_MS)) {
     const bars = (SOURCE[tf](candles) || []).filter((b) => b && Number.isFinite(b.close));
-    p[tf] = bars.length ? split({ bars, evts: ME.events(bars, tf), ser: ME.series(bars, tf) }) : null;
+    p[tf] = bars.length ? split({ bars, evts: ME.events(bars, tf), ser: ME.series(bars, tf), lq: LS.liquiditySwings(bars, { limit: Infinity }).levels /* every level: the chart's cap of 500 would make an early close depend on how much later history is loaded */ }, TF_MS[tf]) : null;
   }
+  const week = ((candles.htf || {})["1w"] || []).filter((b) => b && Number.isFinite(b.close));
+  p.week = week.length ? split({ bars: week, evts: ME.events(week, "1w"), ser: { ema: [] }, lq: [] }, WEEK_MS) : null;
+  p.days = days(candles.b5 || []);
   prepared.set(candles, p);
   return p;
+}
+
+// ---- Berlin's day, by the EU's clock change: the day a close belongs to (the candle that ends at midnight is the day
+// before's) and its weekday, 1 Monday to 7 Sunday
+const lastSunday = (y, m) => { const d = new Date(Date.UTC(y, m + 1, 0)); return Date.UTC(y, m, d.getUTCDate() - d.getUTCDay(), 1); };
+const summers = new Map();
+function berlinOffset(t) {
+  const y = new Date(t).getUTCFullYear();
+  let s = summers.get(y);
+  if (!s) { s = [lastSunday(y, 2), lastSunday(y, 9)]; summers.set(y, s); }
+  return t >= s[0] && t < s[1] ? 2 * HOUR : HOUR;
+}
+function berlin(t) {
+  const day = Math.floor((t - 1 + berlinOffset(t - 1)) / DAY);
+  return { day, weekday: ((new Date(day * DAY).getUTCDay() + 6) % 7) + 1 };
+}
+// each 5m candle's Berlin day, the day's high and low up to it, and each day's whole range
+function days(b5) {
+  const day = new Array(b5.length), hi = new Array(b5.length), lo = new Array(b5.length), whole = new Map();
+  for (let i = 0; i < b5.length; i++) {
+    const b = b5[i], d = berlin(b.time + TF_MS["5m"]).day, same = i > 0 && day[i - 1] === d;
+    day[i] = d; hi[i] = same ? Math.max(hi[i - 1], b.high) : b.high; lo[i] = same ? Math.min(lo[i - 1], b.low) : b.low;
+    whole.set(d, { high: hi[i], low: lo[i] });
+  }
+  return { day, hi, lo, whole };
 }
 
 function closes(h, since, now) {
@@ -68,26 +99,47 @@ function cutAt(list, t) {
   return lo;
 }
 // the last candle of a list (oldest first) closed at or before t, or null: a binary search, never a scan of the list
-function lastClosed(bars, ms, t) {
+function closedCount(bars, ms, t) {
   let lo = 0, hi = bars.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (bars[m].time + ms <= t) lo = m + 1; else hi = m; }
-  return lo ? bars[lo - 1] : null;
+  return lo;
 }
+function lastClosed(bars, ms, t) { const k = closedCount(bars, ms, t); return k ? bars[k - 1] : null; }
 
 // a timeframe's events split once by kind, each list sorted by knownAt, a gap carrying when it was closed through: every
 // lookup at a close is then a binary search on a short list (a backtest asks at every 5m close of years)
-function split(one) {
-  const by = { bias: [], brk: [], swing: [], taken: [], equal: [], fvg: [] }, ends = new Map();
+function split(one, ms) {
+  const by = { bias: [], brk: [], swing: [], taken: [], equal: [], fvg: [], session: [] }, ends = new Map();
   for (const e of one.evts) if (e.kind === "fvg-end") ends.set(e.id.replace(/\|end$/, ""), e.knownAt);
   for (const e of one.evts) {
     if (e.kind === "bias") by.bias.push(e);
     else if (e.kind === "choch" || e.kind === "bos") by.brk.push(e);
     else if (e.kind === "swing") by.swing.push(e);
     else if (e.kind === "taken") by.taken.push(e);
+    else if (e.kind === "session") by.session.push(e);
     else if (e.layer === "equal") by.equal.push(e);
-    else if (e.kind === "fvg") by.fvg.push({ ...e, endAt: ends.has(e.id) ? ends.get(e.id) : Infinity });
+    else if (e.kind === "fvg") by.fvg.push({ ...e, endAt: ends.has(e.id) ? ends.get(e.id) : Infinity, touchAt: touched(one.bars, ms, e) });
   }
-  return { ...one, by };
+  // a taken level, by its session and side: when it was taken
+  const takenAt = new Map(by.taken.map((e) => [`${e.key}|${e.sessionStart}|${e.side}`, e.knownAt]));
+  // the Liquidity Swings levels as the spans each one is shown and not closed through, a side each. A new pivot ends the
+  // level before it and a close through ends it too, so a side's spans never overlap: one binary search a close
+  const live = { high: [], low: [] };
+  for (const l of one.lq || []) {
+    if (l.knownAt == null || l.shownAt == null) continue;
+    const end = Math.min(l.crossAt ?? Infinity, l.endAt ?? Infinity);
+    if (end > l.shownAt) live[l.high ? "high" : "low"].push({ from: l.shownAt, end, side: l.high ? "high" : "low", price: l.y, at: l.knownAt });
+  }
+  for (const k of ["high", "low"]) live[k].sort((a, b) => a.from - b.from);
+  return { ...one, by, takenAt, live };
+}
+// the close of the first candle after a gap was known that traded into it, or Infinity
+function touched(bars, ms, g) {
+  for (let i = closedCount(bars, ms, g.knownAt); i < bars.length; i++) {
+    const b = bars[i];
+    if (b.low <= g.hi && b.high >= g.lo) return b.time + ms;
+  }
+  return Infinity;
 }
 const GAPS_BACK = 300; // gaps read back from the cut: an open gap older than the last 300 gaps of its timeframe is not named
 
@@ -98,18 +150,55 @@ function frameOf(one, t, ms) {
   const lastN = (list, n, after = -Infinity) => { const out = []; for (let i = cutAt(list, t) - 1; i >= 0 && out.length < n && list[i].knownAt > after; i--) out.push(list[i]); return out; };
   const bias = last(by.bias), brk = last(by.brk);
   const gaps = [];
-  for (let i = cutAt(by.fvg, t) - 1, k = 0; i >= 0 && k < GAPS_BACK; i--, k++) { const e = by.fvg[i]; if (e.endAt > t) gaps.push({ dir: e.dir, lo: e.lo, hi: e.hi, at: e.knownAt }); }
+  for (let i = cutAt(by.fvg, t) - 1, k = 0; i >= 0 && k < GAPS_BACK; i--, k++) { const e = by.fvg[i]; if (e.endAt > t) gaps.push({ dir: e.dir, lo: e.lo, hi: e.hi, at: e.knownAt, touched: e.touchAt <= t ? "yes" : "no" }); }
   const ema = one.ser.ema, emaNow = last(ema);
   const lastBar = lastClosed(one.bars, ms, t), price = lastBar ? lastBar.close : null; // the last close of this timeframe known at t
   if (price != null) gaps.sort((a, b) => Math.min(Math.abs(price - a.lo), Math.abs(price - a.hi)) - Math.min(Math.abs(price - b.lo), Math.abs(price - b.hi)));
+  const swings = lastN(by.swing, 4).map((e) => ({ label: e.label, side: e.side, price: e.price, at: e.knownAt }));
+  const k = closedCount(one.bars, ms, t), bar = k ? one.bars[k - 1] : null;
+  // the sessions of each kind ended by t, newest first: the last one's own range, and the highs and lows of the last three
+  // not taken by t
+  const ended = lastN(by.session, 60), own = [], open = [], kinds = new Map();
+  for (const e of ended) {
+    const n = (kinds.get(e.key) || 0) + 1;
+    kinds.set(e.key, n);
+    if (n === 1) own.push({ key: e.key, high: e.high, low: e.low, of: e.drawnAt, end: e.end });
+    if (n > 3) continue;
+    for (const side of ["high", "low"]) {
+      const at = one.takenAt.get(`${e.key}|${e.drawnAt}|${side}`);
+      if (!(at <= t)) open.push({ key: e.key, side, price: side === "high" ? e.high : e.low, of: e.drawnAt });
+    }
+  }
+  const liq = [];
+  for (const side of ["high", "low"]) {
+    const spans = one.live[side];
+    let lo = 0, hi = spans.length; // the last span shown by t
+    while (lo < hi) { const m = (lo + hi) >> 1; if (spans[m].from <= t) lo = m + 1; else hi = m; }
+    const x = lo ? spans[lo - 1] : null;
+    if (x && t < x.end) liq.push({ side: x.side, price: x.price, at: x.at });
+  }
+  liq.sort((a, b) => b.at - a.at); // newest first, as every list of the kit
   return {
     swingBias: bias ? bias.dir : 0, internal: brk ? brk.dir : 0, ema: emaNow ? emaNow.state : null,
     lastBreak: brk ? { kind: brk.kind, dir: brk.dir, level: brk.level, at: brk.knownAt } : null,
-    swings: lastN(by.swing, 4).map((e) => ({ label: e.label, side: e.side, price: e.price, at: e.knownAt })),
+    swings,
     gaps: gaps.slice(0, 6),
-    taken: lastN(by.taken, 8, t - 6 * 60 * MIN).map((e) => ({ key: e.key, side: e.side, price: e.price, at: e.knownAt })),
+    taken: lastN(by.taken, 8, t - 6 * 60 * MIN).map((e) => ({ key: e.key, side: e.side, price: e.price, at: e.knownAt, of: e.sessionStart })),
     equal: lastN(by.equal, 2).map((e) => ({ side: e.kind === "eqh" ? "high" : "low", price: e.level2, at: e.knownAt })),
+    open: SESSION_TF.has(ms) ? open : [],
+    sessions: SESSION_TF.has(ms) ? own : [],
+    candle: bar ? { open: bar.open, high: bar.high, low: bar.low, close: bar.close, at: bar.time + ms } : null,
+    leg: swings.length >= 2 ? legOf(swings[1], swings[0]) : null,
+    liquidity: liq,
+    emaPrices: emaNow && Number.isFinite(emaNow.fast) && Number.isFinite(emaNow.slow) ? { fast: emaNow.fast, slow: emaNow.slow } : null,
+    biasSince: bias ? bias.knownAt : null,
   };
+}
+const SESSION_TF = new Set([TF_MS["5m"], TF_MS["15m"]]);
+// the last leg: the two newest swings, its high, its low, its half, its direction (up when it ends on the high)
+function legOf(a, b) {
+  const high = Math.max(a.price, b.price), low = Math.min(a.price, b.price);
+  return { high, low, half: (high + low) / 2, dir: b.price >= a.price ? 1 : -1, at: b.at };
 }
 
 // the window of the day a close falls in, by the New York clock the sessions are anchored to: the killzones, and the
@@ -127,8 +216,22 @@ function at(h, t) {
   if (handles.has(h)) x.cursor = Math.max(x.cursor, t);
   const p = prep(candles), tf = {};
   for (const k of Object.keys(TF_MS)) tf[k] = frameOf(p[k], t, TF_MS[k]);
-  const last = lastClosed(candles.b5 || [], TF_MS["5m"], t);
-  return { t, session: kzOf(t), price: last ? last.close : null, tf };
+  const b5 = candles.b5 || [], n = closedCount(b5, TF_MS["5m"], t), last = n ? b5[n - 1] : null;
+  return { t, session: kzOf(t), price: last ? last.close : null, day: dayOf(p.days, n, t), weekly: weeklyOf(p.week, t), tf };
+}
+// today's high and low so far and the previous Berlin day's, from the 5m candles closed by t
+function dayOf(d, n, t) {
+  const today = berlin(t).day, i = n - 1;
+  if (i < 0 || d.day[i] !== today) return null;
+  const prev = d.whole.get(today - 1);
+  if (!prev) return null;
+  return { high: d.hi[i], low: d.lo[i], prevHigh: prev.high, prevLow: prev.low };
+}
+// the structure of the weekly timeframe at t
+function weeklyOf(w, t) {
+  if (!w) return null;
+  const f = frameOf(w, t, WEEK_MS);
+  return { swingBias: f.swingBias, internal: f.internal };
 }
 
 // a market entry at the close t: the detector's row (the server plays it with the strict player, as every position)
@@ -148,4 +251,7 @@ function minutes(h, a, z) {
   return typeof x.candles.minutes === "function" && end > a ? x.candles.minutes(a, end) : [];
 }
 
-module.exports = { closes, at, trade, minutes, kzOf, handle, TF_MS };
+// the latest moment a handle may be read at (Infinity for raw candles)
+const capOf = (h) => src(h).cap;
+
+module.exports = { closes, at, trade, minutes, kzOf, handle, capOf, berlin, TF_MS };

@@ -29,6 +29,70 @@ if (
         print("invalidation: not said")
     sys.exit(0)
 if (
+    "WRITE THE CONDITION" in prompt
+):  # a line's condition (server/simulator_conditions.py)
+    import json
+    import re
+
+    part = re.search(r"^PART: (.*)$", prompt, re.M).group(1)
+    line = re.search(r"^LINE: (.*)$", prompt, re.M).group(1).lower()
+    fixed = "HIS CORRECTION" in prompt
+    SW = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
+    if "well tested" in line:
+        print("CANNOT: a well tested level is not a fact the engine gives")
+    elif part == "context" and "london" in line:
+        print(
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "checks": [
+                                {"ref": {"fact": "session"}, "is": "London"},
+                                {"ref": SW, "exists": True},
+                            ],
+                            "keep": {"swept": SW},
+                        }
+                    ]
+                }
+            )
+        )
+    elif part == "context":
+        print(
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "checks": [
+                                {"ref": {"tf": "4h", "fact": "swingBias"}, "is": 1}
+                            ]
+                        }
+                    ]
+                }
+            )
+        )
+    elif part == "entry":
+        print(
+            json.dumps(
+                {"level": {"ref": {"kept": "swept", "field": "price"}, "pct": -0.5}}
+            )
+        )
+    elif part == "stop":
+        print(
+            json.dumps(
+                {
+                    "level": {
+                        "ref": {"kept": "swept", "field": "price"},
+                        "pct": -2 if fixed else -1,
+                    }
+                }
+            )
+        )
+    elif part == "target":
+        print(json.dumps({"level": {"r": 2}}))
+    else:
+        print(json.dumps({"checks": [{"ref": {"fact": "session"}, "is": "Out1"}]}))
+    sys.exit(0)
+if (
     "READ HIS DAYS" in prompt
 ):  # his days read into lines, setups and families (server/simulator_how.py)
     import re
@@ -61,6 +125,27 @@ if (
     print(
         "LINE stop | Your stop goes under the low that was taken | trades: "
         + ", ".join(p for p, _, _ in trades)
+        + " | passes: "
+    )
+    every = ", ".join(p for p, _, _ in trades)
+    print(
+        "LINE entry | Your entry waits under the low that was taken | trades: "
+        + every
+        + " | passes: "
+    )
+    print(
+        "LINE target | Your target is twice your risk | trades: "
+        + every
+        + " | passes: "
+    )
+    print(
+        "LINE invalidation | You call it off once London is over | trades: "
+        + every
+        + " | passes: "
+    )
+    print(
+        "LINE point of interest | You want a level that is well tested | trades: "
+        + every
         + " | passes: "
     )
     in_setup = set(x for _, _, ts in named for x in re.findall(r"p\d+", ts))

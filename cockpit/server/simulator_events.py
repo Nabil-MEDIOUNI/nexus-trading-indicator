@@ -70,6 +70,17 @@ VERSIONS = {
     "family.proposed": 1,
     "family.named": 1,
     "family.declined": 1,
+    # conditions, bars, counts and locks (simulator_conditions.py)
+    "condition.proposed": 1,
+    "condition.kept": 1,
+    "condition.corrected": 1,
+    "family.condition.proposed": 1,
+    "family.condition.kept": 1,
+    "setup.filled": 1,
+    "bar.set": 1,
+    "count.asked": 1,
+    "count.run": 1,
+    "setup.locked": 1,
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day
 }

@@ -16,6 +16,50 @@
   const day = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : ""; };
 
   let sim = null, v = null, el = null, token = 0, reading = false, alert = "", fixing = null, writing = false;
+  let asking = null, pending = "", poll = null; // the condition he says is not what he means, what Claude is working on, the count's re-read
+  const drafts = {}; // his unsent words, through the repaints
+  const PART_NAMES = { context: "context", "point of interest": "point of interest", entry: "entry", stop: "stop", target: "target" };
+  const listWords = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  // a condition, said back by the system: its words or the gap, the way to keep it and to say what is wrong, the earlier ones
+  function condHtml(kind, id, k) {
+    const at = `${kind}:${id}`;
+    if (!k) return can() ? `<div class="review-btns"><button type="button" class="btn" data-how="${at}:condition">Turn it into a condition</button></div>` : "";
+    const head = k.gap
+      ? `<p class="sim-cond"><b>What the system cannot check yet</b> ${esc(k.gap)}</p>`
+      : `<p class="sim-cond">${esc(k.words)} <span class="pill">${k.status === "kept" ? "Kept" : "Proposed"}</span></p>`;
+    let btns = "";
+    if (can() && asking === at) {
+      btns = `<form class="sim-correct" data-cond="${at}"><label>What is wrong with it?<input name="words" maxlength="300" required autocomplete="off" value="${val(drafts[at] || "")}"></label><div class="review-btns"><button type="submit" class="btn primary">Send</button><button type="button" class="btn" data-asking="">Cancel</button></div></form>`;
+    } else if (can()) {
+      btns = `<div class="review-btns">${k.status === "proposed" && !k.gap ? `<button type="button" class="btn" data-how="${at}:condition/keep">Keep it</button>` : ""}<button type="button" class="btn" data-asking="${at}">Not what I mean</button></div>`;
+    }
+    const earlier = (k.earlier || []).length ? `<details class="sd-earlier"><summary><b>Earlier ones</b></summary><ul>${k.earlier.map((y) => `<li>${esc(y.gap || y.words)} <span class="k">until ${esc(day(y.until))}</span></li>`).join("")}</ul></details>` : "";
+    return `<div class="sim-cond-box">${head}${btns}${earlier}</div>`;
+  }
+  // a named setup's check: what its lines give, its open value, your bar, its count, its locks
+  function checkHtml(s) {
+    const k = s.check;
+    if (!k) return "";
+    const kept = k.lines.filter((l) => l.status === "kept" && !l.gap).length, sid = esc(s.id), out = [];
+    out.push(`<p class="k">${plural(k.lines.length, "line", "lines")}, ${kept} with a kept condition${k.gaps ? `, ${k.gaps} the system cannot check yet` : ""}${k.missing.length ? `. It has no kept ${listWords(k.missing.map((m) => PART_NAMES[m] || m))} yet` : ""}.</p>`);
+    if (s.family && can()) out.push(`<form class="sim-naming" data-fill="${sid}"><label>Its open value<input name="value" maxlength="20" required autocomplete="off" value="${val(k.fill || "")}"></label><div class="review-btns"><button type="submit" class="btn">Save</button></div></form>`);
+    const barForm = can() ? `<form class="sim-bar" data-bar="${sid}"><label>Fewest a year<input name="low" type="number" min="0" step="any" required value="${k.bar ? k.bar.low : ""}"></label><label>Most a year<input name="high" type="number" min="0" step="any" required value="${k.bar ? k.bar.high : ""}"></label><div class="review-btns"><button type="submit" class="btn">Save</button></div></form>` : "";
+    if (!k.bar) out.push(`<p class="k">Your bar comes before its count: how often a year a market it should appear.</p>${barForm}`);
+    else {
+      const was = k.bars_earlier.length ? `<ul class="sd-notes">${k.bars_earlier.map((b) => `<li>${b.low} to ${b.high} <span class="k">until ${esc(day(b.at))}</span></li>`).join("")}</ul>` : "";
+      out.push(`<details class="sim-more"><summary><b>Your bar</b></summary><p>${k.bar.low} to ${k.bar.high} times a year a market, written ${esc(day(k.bar.at))}.</p>${was}${barForm}</details>`);
+    }
+    const running = k.job && k.job.state === "running";
+    if (running) out.push(`<p class="k" role="status">Counting, market ${k.job.done} of ${k.job.of}.</p>`);
+    if (k.job && k.job.state === "failed") out.push(`<p class="sim-err" role="alert">${esc(k.job.detail)}</p>`);
+    if (k.count) out.push(`<p>Would have appeared ${k.count.rate} times a year a market, on ${plural(k.count.markets, "market", "markets")} <span class="pill">${k.count.exploring ? "Exploring" : `Version ${k.count.version}`}</span></p><p class="k">${plural(k.tries, "try", "tries")}, counted ${esc(day(k.count.at))}.</p>`);
+    const btns = [];
+    if (can() && k.bar && k.ready && !running) btns.push(`<button type="button" class="btn" data-how="setups:${sid}:count">Count it</button>`);
+    if (can() && k.ready && s.settled) btns.push(`<button type="button" class="btn" data-how="setups:${sid}:lock">Lock</button>`);
+    if (btns.length) out.push(`<div class="review-btns">${btns.join("")}</div>`);
+    if (k.locks.length) out.push(k.locks.map((x) => `<details class="sim-more"><summary><b>Version ${x.version}</b></summary><p class="k">Locked ${esc(day(x.at))}.</p><p>${esc(x.words)}</p></details>`).join(""));
+    return `<h5 class="sd-sub">Its check</h5><div class="sim-check">${out.join("")}</div>`;
+  }
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
   const nameForm = (kind, id, no) => `<form class="sim-naming" data-name="${kind}:${esc(id)}"><label>Name<input name="name" maxlength="40" required autocomplete="off"></label><div class="review-btns"><button type="submit" class="btn primary">Name it</button><button type="button" class="btn" data-how="${kind}:${esc(id)}:decline">${no}</button></div></form>`;
@@ -28,7 +72,8 @@
     if (can() && x.status === "proposed") btns = `<div class="review-btns"><button type="button" class="btn" data-how="lines:${esc(x.id)}:keep">Keep it</button><button type="button" class="btn" data-how="lines:${esc(x.id)}:drop">Drop it</button></div>`;
     else if (can() && fixing === x.id) btns = `<form class="sim-correct" data-line="${esc(x.id)}"><label>Line<input name="words" maxlength="300" required value="${val(x.words)}" autocomplete="off"></label><div class="review-btns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-fix="">Cancel</button></div></form>`;
     else if (can()) btns = `<div class="review-btns"><button type="button" class="btn" data-fix="${esc(x.id)}">Correct it</button></div>`;
-    return `<li class="sim-line" data-line-id="${esc(x.id)}"><p class="sim-line-w">${esc(x.words)} <span class="pill">${x.status === "kept" ? "Kept" : "Proposed"}</span></p><p class="k">${esc(ev + drawn)}. Changed ${esc(day(x.changed))}</p>${btns}${earlier}</li>`;
+    const cond = x.status === "kept" ? condHtml("lines", x.id, x.condition) : "";
+    return `<li class="sim-line" data-line-id="${esc(x.id)}"><p class="sim-line-w">${esc(x.words)} <span class="pill">${x.status === "kept" ? "Kept" : "Proposed"}</span></p><p class="k">${esc(ev + drawn)}. Changed ${esc(day(x.changed))}</p>${btns}${earlier}${cond}</li>`;
   }
 
   function howCard() {
@@ -36,7 +81,7 @@
     const list = lines.length ? `<ol class="sim-lines">${lines.map(lineHtml).join("")}</ol>` : `<p class="k">Claude reads the stories of your submitted trades and the reasons of your passes into lines, once you ask. Each line is yours once you keep it.</p>`;
     const read = can() ? `<div class="review-btns"><button type="button" class="btn${lines.length ? "" : " primary"}" id="simRead"${reading ? ' aria-disabled="true"' : ""}>Read my days</button></div>` : "";
     return `<section class="rp-card sim-card" id="simHow" aria-labelledby="simHowH"><div class="rp-card-h"><h3 id="simHowH">How you trade</h3><p class="k">Lines in your words, each with what it rests on</p></div>`
-      + read + `<p class="k" role="status">${reading ? "Claude is reading your days." : ""}</p><p class="sim-err" role="alert">${esc(alert)}</p>` + list + `</section>`;
+      + read + `<p class="k" role="status">${reading ? "Claude is reading your days." : pending}</p><p class="sim-err" role="alert">${esc(alert)}</p>` + list + `</section>`;
   }
 
   function neverCard() {
@@ -56,7 +101,7 @@
       + (others.length ? `<details class="sim-more"><summary><b>Merge into</b></summary><div class="review-btns"><select aria-label="The setup it goes into" data-merge-to="${esc(s.id)}">${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")}</select><button type="button" class="btn" data-how="setups:${esc(s.id)}:merge">Merge into</button></div></details>` : "") : "";
     const settle = can() && s.settle ? `<div class="review-btns"><button type="button" class="btn" data-how="setups:${esc(s.id)}:settle">Its lines settle</button></div>` : "";
     const earlier = s.earlier.length ? `<details class="sd-earlier"><summary><b>Earlier ones</b></summary><ul>${s.earlier.map((y) => `<li>${esc(y.name)} <span class="k">until ${esc(day(y.until))}</span></li>`).join("")}</ul></details>` : "";
-    return `<article class="sim-how-setup" data-setup="${esc(s.id)}"><div class="sim-h"><h4>${esc(s.name)} <span class="k">${plural(s.count, "trade", "trades")}</span></h4>${s.settled ? '<span class="pill">Settled</span>' : ""}</div>${lines}${varies}<details class="sim-more"><summary><b>Its trades</b></summary>${trades}</details>${settle}${more}${earlier}</article>`;
+    return `<article class="sim-how-setup" data-setup="${esc(s.id)}"><div class="sim-h"><h4>${esc(s.name)} <span class="k">${plural(s.count, "trade", "trades")}</span></h4>${s.settled ? '<span class="pill">Settled</span>' : ""}</div>${lines}${varies}<details class="sim-more"><summary><b>Its trades</b></summary>${trades}</details>${settle}${checkHtml(s)}${more}${earlier}</article>`;
   }
 
   function setupsCard() {
@@ -67,7 +112,7 @@
     const famHtml = fams.map((f) => {
       if (f.status === "proposed") return `<article class="sim-family" data-family="${esc(f.id)}"><div class="sim-h"><h4>Family</h4><span class="pill">Proposed</span></div><p>${esc(f.line)}</p><p class="k">Open: ${esc(OPEN[f.open])}. ${esc(f.setups.map((id) => (byId[id] || {}).name).filter(Boolean).join(", "))}</p>${can() ? nameForm("families", f.id, "Not a family") : ""}</article>`;
       const own = named.filter((s) => s.family === f.id);
-      return `<article class="sim-family" data-family="${esc(f.id)}"><h4>${esc(f.name)}</h4><p>${esc(f.line)}</p><p class="k">Open: ${esc(OPEN[f.open])}</p>${own.map((s) => setupHtml(s, named)).join("")}</article>`;
+      return `<article class="sim-family" data-family="${esc(f.id)}"><h4>${esc(f.name)}</h4><p>${esc(f.line)}</p><p class="k">Open: ${esc(OPEN[f.open])}</p>${condHtml("families", f.id, f.condition)}${own.map((s) => setupHtml(s, named)).join("")}</article>`;
     }).join("");
     const alone = named.filter((s) => !s.family || !fams.some((f) => f.id === s.family && f.status === "named"));
     return `<section class="rp-card sim-card" id="simSetups" aria-labelledby="simSetupsH"><div class="rp-card-h"><h3 id="simSetupsH">Your setups</h3><p class="k">${plural(named.length, "setup", "setups")} named by you</p></div>`
@@ -114,12 +159,24 @@
     const at = spot();
     el.innerHTML = howCard() + setupsCard() + unfitCard() + neverCard();
     refocus(at);
+    // a count runs on the server: read again until it ends
+    clearTimeout(poll);
+    if (v.setups.some((s) => s.check && s.check.job && s.check.job.state === "running")) {
+      const my = token;
+      const tick = async () => {
+        const r = await API().how(sim.id);
+        if (my !== token) return;
+        if (r.ok && !writing) { v = r.data; paint(); } else poll = setTimeout(tick, 4000); // a failed read is tried again
+      };
+      poll = setTimeout(tick, 2000);
+    }
   }
 
-  async function answer(call, my) {
+  async function answer(call, my, note = "") {
     if (writing) return false;
-    writing = true;
-    const r = await call().finally(() => { writing = false; });
+    writing = true; pending = note;
+    if (note) paint();
+    const r = await call().finally(() => { writing = false; pending = ""; });
     if (my !== token) return false;
     if (!r.ok) { alert = r.problem.detail || r.problem.title; paint(); if (root.toast) toast(alert, true); return false; }
     alert = ""; v = r.data; paint();
@@ -141,10 +198,12 @@
     if (!t || !el || t.getAttribute("aria-disabled") === "true" || (writing && !("fix" in t.dataset))) return;
     if (t.id === "simRead") return readDays();
     if ("fix" in t.dataset) { fixing = t.dataset.fix || null; paint(); const f = el.querySelector(".sim-correct input") || el.querySelector(`[data-fix="${CSS.escape(t.closest("[data-line-id]") ? t.closest("[data-line-id]").dataset.lineId : "")}"]`); if (f) f.focus(); return; }
+    if ("asking" in t.dataset) { asking = t.dataset.asking || null; paint(); const f = el.querySelector(".sim-correct[data-cond] input"); if (f) f.focus(); return; }
     if (t.dataset.how) {
       const [kind, id, what] = t.dataset.how.split(":");
       const body = what === "merge" ? { into: el.querySelector(`[data-merge-to="${CSS.escape(id)}"]`).value } : {};
-      return answer(() => API().howDo(sim.id, kind, id, what, body, API().newKey()), token);
+      const note = what === "condition" ? "Claude is writing the condition." : "";
+      return answer(() => API().howDo(sim.id, kind, id, what, body, API().newKey()), token, note);
     }
     if (t.dataset.point) {
       const li = t.closest("li[data-trade]");
@@ -152,12 +211,22 @@
       return answer(() => API().point(sim.id, li.dataset.round, li.dataset.trade, to, API().newKey()), token);
     }
   });
+  document.addEventListener("input", (e) => { // his words on a condition, kept through the repaints of a count
+    const f = e.target.closest && e.target.closest("#simHowBox .sim-correct[data-cond]");
+    if (f) drafts[f.dataset.cond] = e.target.value;
+  });
   document.addEventListener("submit", (e) => {
     const f = e.target;
     if (!el || !el.contains(f)) return;
     e.preventDefault();
     if (f.dataset.name) { const [kind, id] = f.dataset.name.split(":"); return answer(() => API().howDo(sim.id, kind, id, "name", { name: f.name.value }, API().newKey()), token); }
     if (f.dataset.rename) return answer(() => API().howDo(sim.id, "setups", f.dataset.rename, null, { name: f.name.value }, API().newKey()), token);
+    if (f.dataset.cond) {
+      const at = f.dataset.cond, [kind, id] = at.split(":");
+      return answer(() => API().howDo(sim.id, kind, id, "condition/correct", { words: f.words.value }, API().newKey()), token, "Claude is writing the condition again.").then((ok) => { if (ok) { asking = null; delete drafts[at]; paint(); } });
+    }
+    if (f.dataset.bar) return answer(() => API().howDo(sim.id, "setups", f.dataset.bar, "bar", { low: Number(f.low.value), high: Number(f.high.value) }, API().newKey()), token);
+    if (f.dataset.fill) return answer(() => API().howDo(sim.id, "setups", f.dataset.fill, "fill", { value: f.value.value }, API().newKey()), token);
     if (f.dataset.line) {
       const id = f.dataset.line;
       return answer(() => API().howDo(sim.id, "lines", id, null, { words: f.words.value }, API().newKey()), token).then((ok) => { if (ok) { fixing = null; paint(); } });
@@ -168,7 +237,7 @@
     // the cards of a simulation into box: nothing while the simulation has no trade with a story and no line
     async show(c, box) {
       const my = ++token;
-      sim = c; el = box; reading = false; alert = ""; fixing = null;
+      sim = c; el = box; reading = false; alert = ""; fixing = null; asking = null; pending = ""; clearTimeout(poll);
       const r = await API().how(c.id);
       if (my !== token || !r.ok) return;
       v = r.data;
@@ -176,7 +245,7 @@
       if (!any) { el.innerHTML = ""; return; }
       paint();
     },
-    hide() { token++; el = null; },
+    hide() { token++; el = null; clearTimeout(poll); },
     repaint: paint, // the stress test times one paint
   };
 })(window);

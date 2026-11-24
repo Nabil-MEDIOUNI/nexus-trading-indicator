@@ -14,7 +14,7 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 3 | The whole day | `tests/test_simulator_day.py` | Done |
 | 4 | The pages | `e2e/simulator-day.spec.js` | Done |
 | 5 | How you trade, setups, families | `e2e/simulator-how.spec.js` | Done |
-| 6 | Conditions and their reader | `tests/condition-reader.test.js` | Not started |
+| 6 | Conditions and their reader | `tests/condition-reader.test.js` | Done |
 | 7 | The check | `e2e/simulator-check.spec.js` | Not started |
 | 8 | The scout on history | `e2e/simulator-scout.spec.js` | Not started |
 | 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Not started |
@@ -255,6 +255,16 @@ locked setup is changed on a copy. A family line corrected gives every setup und
 5m close against a fill on a 1m candle: the earlier minute wins.
 
 **Stress.** The reader over ten years of one market inside a time budget, the same answer twice.
+
+Done on 2026-11-24. The reader is `tools/condition-reader.js`: a setup as data (steps in order, three levels, what calls it
+off, the windows and weekdays that bind it), read close by close with its memory rebuilt from the candles alone. The kit
+gives every fact phase 0 found missing (decision 58 names the format's choices). The server (`server/simulator_conditions.py`)
+asks Claude once for each kept line's condition, the reader checks it and says it back, he keeps it or says what is wrong.
+A line the facts cannot express is a gap. His bar comes before the count, the count runs the reader on the history as a
+background job, the lock is a fingerprint of the conditions, the markets and the versions of the reader, the engine's code
+and the player. Tests: `tests/condition-reader.test.js` (deciding, 14), `tests/rule-kit-facts.test.js` (6),
+`tests/test_simulator_conditions.py` (14), `e2e/simulator-conditions.spec.js`, `npm run test:stress` (ten years in about
+32 s a run, the same answer twice).
 
 ## Phase 7: the check
 

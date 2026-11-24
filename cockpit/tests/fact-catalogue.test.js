@@ -43,13 +43,21 @@ test("the kit gives every fact of the catalogue, and nothing the catalogue does 
 });
 
 test("each fact has the shape, the names and the size the catalogue states", () => {
-  const longest = {}, names = {}, rowsSeen = {};
+  const longest = {}, names = {}, rowsSeen = {}, topSeen = {};
   reads.forEach((f, i) => {
     const t = moments[i];
     assert.strictEqual(f.t, t, "the close it was asked at");
     for (const x of top.filter((y) => y.name !== "t")) {
-      assert.ok(holds(f[x.name], x.gives, t, x.values), `${x.name}: ${f[x.name]}`);
-      if (x.values) (names[x.name] = names[x.name] || new Set()).add(f[x.name]);
+      const v = f[x.name];
+      if (v === null) { assert.ok(x.orNull, `${x.name} is null and the catalogue does not allow it`); continue; }
+      if (x.fields) {
+        assert.deepStrictEqual(Object.keys(v).sort(), Object.keys(x.fields).sort(), x.name);
+        for (const [k, gives] of Object.entries(x.fields)) assert.ok(holds(v[k], gives, t), `${x.name}.${k}: ${v[k]}`);
+        topSeen[x.name] = true;
+        continue;
+      }
+      assert.ok(holds(v, x.gives, t, x.values), `${x.name}: ${v}`);
+      if (x.values) (names[x.name] = names[x.name] || new Set()).add(v);
     }
     for (const tf of C.TIMEFRAMES) {
       for (const x of each) {
@@ -80,11 +88,17 @@ test("each fact has the shape, the names and the size the catalogue states", () 
   // smaller list, a longer memory or a new name in the kit fails here
   // on every timeframe the catalogue says it is given for: a fact that is always empty on a timeframe is not given there
   // (a fact that may be null, such as a daily break in a slow history, has to be seen once, not on every timeframe)
-  const said = each.flatMap((x) => [x.name, ...(x.orNull ? [] : (x.only || C.TIMEFRAMES).map((tf) => `${tf} ${x.name}`))]);
-  const seen = Object.keys(rowsSeen).filter((k) => said.includes(k) || !each.some((x) => x.orNull && k.endsWith(` ${x.name}`)));
+  const said = each.filter((x) => !x.seenIn).flatMap((x) => [x.name, ...(x.orNull ? [] : (x.only || C.TIMEFRAMES).map((tf) => `${tf} ${x.name}`))]);
+  const elsewhere = each.filter((x) => x.seenIn).map((x) => x.name); // shown with a value by its own test
+  const seen = Object.keys(rowsSeen).filter((k) => !elsewhere.some((n) => k === n || k.endsWith(` ${n}`))).filter((k) => said.includes(k) || !each.some((x) => x.orNull && k.endsWith(` ${x.name}`)));
   assert.deepStrictEqual(seen.sort(), said.sort(), "every fact was seen with a value, on each of its timeframes");
-  for (const x of each.filter((y) => y.list)) assert.strictEqual(longest[x.name], x.list, `${x.name}: the longest list seen`);
-  for (const x of C.FACTS) {
+  // a list cut to its size fills to it. A list bounded by what it holds (upTo) never passes it, and is seen with two rows
+  for (const x of each.filter((y) => y.list && !y.seenIn)) {
+    if (x.upTo) assert.ok(longest[x.name] >= 2 && longest[x.name] <= x.list, `${x.name}: the longest list seen, ${longest[x.name]}`);
+    else assert.strictEqual(longest[x.name], x.list, `${x.name}: the longest list seen`);
+  }
+  for (const x of top.filter((y) => y.fields)) assert.ok(topSeen[x.name], `${x.name} was seen with a value`);
+  for (const x of C.FACTS.filter((y) => !y.seenIn)) {
     if (x.gives === "word") assert.deepStrictEqual([...names[x.name]].sort(), [...x.values].sort(), x.name);
     for (const [k, allowed] of Object.entries(x.fields ? x.values || {} : {})) assert.deepStrictEqual([...names[`${x.name}.${k}`]].sort(), [...allowed].sort(), `${x.name}.${k}`);
   }

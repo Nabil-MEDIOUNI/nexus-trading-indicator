@@ -171,6 +171,14 @@ The short words on buttons, fields and table heads. Each is one thing, and the t
 | Its trades | A named setup's trades, each with its day |
 | Waiting for a new setup | The trades he marked as a new setup, until a setup of them is named |
 | Rests on N trades, N passes | A line's evidence |
+| Turn it into a condition | Asks Claude for a kept line's condition over the engine's facts, said back by the system |
+| Not what I mean | Opens the field to say what is wrong with a condition. Claude proposes again, the earlier one is kept |
+| What is wrong with it? | That field |
+| Its check | A named setup's conditions, your bar, its count and its locks |
+| Its open value | The value a setup gives its family's open one |
+| Fewest a year, Most a year | Your bar's two numbers: how often a year a market the setup should appear |
+| Count it | Runs the count with no outcomes |
+| Version N | One locked state of a setup, by its number |
 | Save the day | Saves an edited day |
 | The day is done | A day he ended |
 | A, B, C | The three grades |
@@ -374,15 +382,16 @@ a run cut at any moment equals the whole run up to that moment.
 condition can do with it (a word or a direction to check, a price a level can sit on, a moment to order by), the facts
 that are missing, and what cannot be a fact yet. `tests/fact-catalogue.test.js` holds it to the kit both ways.
 
-Given today, for each of 5m, 15m, 1h, 4h and 1d: the swing structure's direction, the direction of the last break, the
-EMA state, the last break itself, the last four swings, the open gaps, the last equal highs or lows. On 5m and 15m only:
-the session highs and lows taken in the last six hours, without which session each was of. And the window and the price
-of the close.
+Given, for each of 5m, 15m, 1h, 4h and 1d: the swing structure's direction and when it last changed, the direction of
+the last break, the EMA state and the prices of the two EMAs, the last break itself, the last four swings, the last leg
+with its two ends and its half, the open gaps and whether the price traded into each, the last equal highs or lows, the
+last closed candle (on 4H the previous 4H candle), the Liquidity Swings levels shown and not closed through. On 5m and
+15m only: the session highs and lows taken in the last six hours with the session each was of, the ones not taken yet,
+and each session's own range. And the window and the price of the close, today's and the previous Berlin day's high and
+low, and the weekly structure.
 
-Missing today, each to be added with its own no lookahead test: a session's high or low not taken yet, which session a
-taken level was of, a session's own range, today's and the previous Berlin day's high and low, the previous 4H candle,
-the last closed candle of 15m and above, the weekly structure, whether a gap was touched, a leg's two ends and its half,
-the Liquidity Swings levels, the prices of the EMAs, when the structure's direction last changed.
+The facts phase 0 found missing were added in phase 6, each held by the tests that read every fact at a close once with
+the whole history and once with the history cut there (`tests/known-history.test.js`, `tests/rule-kit-facts.test.js`).
 
 Not a fact yet: news, how a candle looks, a level that is "well tested", the result of an earlier trade of the day.
 
@@ -788,6 +797,7 @@ Each has a test that fails without the behaviour.
 | 55 | The talk of a trade is given the chart to the trade's order moment and never its own result. A position is found by its id, since a plan cancelled and one placed after it can share a moment. "Finished before the next" is held within a day, and a log written before trades were submitted still reads. A day set aside with "I know this day" stays seen and is counted nowhere. The spread counts only the days he ended and gives years, weekdays, a count of markets and the days passed, never a market's name. A later talk is given only what he said about earlier trades before the later trade was placed. Nothing is drawn on a day he ended or set aside, and nothing is said on one set aside. A trade's talk can still be finished after the day is ended, as the design says of a talk Claude could not answer | The result in the talk as before. Positions found by their moment | A reason is what he saw at or before the entry (decision 13). The fill of a second plan landed on a cancelled first one in the phase 3 test |
 | 56 | The pages of phase 4. No other day is dealt beside one left open. A day's chart shows the layers the simulation was made with, fixed, as a Backtest trade's are. A plan is drawn on the chart: an entry more than a hundredth of a percent on the pullback side of the price waits, any other enters at the price now. A waiting plan is changed by its three numbers in the panel, not by dragging a placed drawing. Edit the day changes the day's own words, and the earlier ones are kept. The first page counts only the days he ended. The label test reads headings, buttons, field labels and table heads. A form's choices (a style, a window, a chart layer) are values, and the chart is the Chart page's own | Dragging a placed plan. Counting open days | A placed drawing is locked so the day's record matches the chart. A day he has not ended has no result to count yet |
 | 57 | Home and a system are two places, and the frame shows only what fits the one he is in. Home (the Simulator, the Chart, Help, Settings) shows nothing that needs a system. A system's own rail, its detector's state, Pause, the account, the Chart's Live trades and Plan of the day, the keys of Reviews, Settings' Trading part and Help's cycle, what to do and scout and bodyguard show only inside it, under its name. The bell's filters of setups and trades show once any system exists, since its alerts reach him anywhere. Today's session shows where today's market is on screen. A locked page leads to the Simulator, a simulation's system address to its own page while it is not a system, a part of Settings or Help that is not there to that page's first, and an address of nothing to a page that says so, answered 404. Settings' Trading part still saves to the one settings file: a store for each system is decided with phase 10 | Every part on every page. A store for each system now | The trader, 2026-11-23: "a simulator creates a system and we enter the system to see all needed features". The account and the detector are for one trader, and phase 10 decides how systems share them. Sources: Nielsen Norman Group, "Progressive Disclosure" (show a feature where it is needed, defer the rest), and Google Search Central on soft 404 errors (a page that says it is not found answers 404) |
+| 58 | The condition format as built (phase 6). A check compares one fact, or a value an earlier step kept, with is, isnt, exists, within, or a comparison to one number or one other reference. A level is a price and at most one offset in percent of it. The target may also be N R from the entry, and the entry the forming close itself. Steps pass one a close, each at a later close than the one before. A fill needs the price to trade through, read from the 5m candle first and its minutes only when the candle crossed. A cancel is read at a close after that close's minutes, so the earlier minute wins. A plan still standing at the next Berlin day's first close inside the windows is called off there and forms again. The weekly structure is a fact of its own, not a sixth timeframe | An offset in the market's own price. A target only as a fact's price. The weekly timeframe beside the other five | A percent says the same on BTC at 100,000 and on a coin at 0.5. A target in R is how a trader states one and holds no market's number. The made up history is too short for a weekly timeframe's gaps and swings, so a sixth timeframe would hold facts no test can show |
 
 ## Build order
 

@@ -51,14 +51,20 @@ async function endedDay(page, cid, rid, round) {
 const LONDON = "London took the Asia low and closed back above it, so I wanted the 15m gap.";
 const TREND = "The 4H is up and the price came back to the daily level.";
 // a run of trades on the one readable day: plans far from the price, each told, cancelled and submitted. Returns their ids
-async function scripted(page, sides) {
-  const { cid, rid, round } = await newCourse(page, "Teaching");
+// With { cid, prefix } the trades go on that simulation's first day, their keys named by the prefix
+async function scripted(page, sides, opts = {}) {
+  let cid, rid, round;
+  if (opts.cid) {
+    cid = opts.cid;
+    rid = (await api(page, "GET", `/api/v1/courses/${cid}/rounds`)).body.rounds[0].id;
+    round = (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
+  } else ({ cid, rid, round } = await newCourse(page, "Teaching"));
   const base = `/api/v1/courses/${cid}/rounds/${rid}`;
   const c = (await api(page, "GET", `${base}/candles?tf=15m&from=${round.moment - 7200000}&to=${round.moment}`)).body;
   const last = c.candles.length ? c.candles[c.candles.length - 1][4] : c.forming[4];
   const ids = [];
   for (const [i, [side, story]] of sides.entries()) {
-    const f = side === "long" ? 1 : -1, k = (s) => ({ "Idempotency-Key": `t${i}-${s}` });
+    const f = side === "long" ? 1 : -1, k = (s) => ({ "Idempotency-Key": `${opts.prefix || "t"}${i}-${s}` });
     const p = await api(page, "POST", `${base}/positions`, { side, entry: last * (1 - 0.2 * f), stop: last * (1 - 0.3 * f), target: last * (1 + 0.2 * f), at: round.moment }, k("p"));
     expect(p.status, JSON.stringify(p.body)).toBe(201);
     const pid = p.body.positions[p.body.positions.length - 1].id;
