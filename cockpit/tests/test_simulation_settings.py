@@ -144,6 +144,57 @@ class Settings(TR.RoundsBase):
         self.assertIsNone(got["markets"], "made before: every market")
 
 
+class AddedLater(TR.RoundsBase):
+    def add(self, cid, markets, key):
+        return self.req(
+            "POST", f"/api/v1/courses/{cid}/markets/add", {"markets": markets}, key=key
+        )
+
+    def test_a_market_added_after_the_freeze_has_its_days_marked_once_they_are_done(
+        self,
+    ):
+        self.days("ETH", ["2024-01-09"])
+        self.days("BTC", ["2024-01-10"])
+        st, _, c = self.req(
+            "POST",
+            "/api/v1/courses",
+            {"name": "Grows", "style": "day", "markets": ["ETH"]},
+            key="grow-new",
+        )
+        self.assertEqual(st, 201, c)
+        self.problem(
+            self.add(c["id"], ["BTC"], "a0"), 409, "not-frozen"
+        )  # before day 1: its settings
+        st, _, r = self.deal(c["id"], "d1")
+        self.assertEqual((st, self.dealt(c["id"])), (201, ("ETH", "2024-01-09")), r)
+        self.problem(self.add(c["id"], ["ETH"], "a1"), 422, "invalid")  # traded already
+        st, _, got = self.add(c["id"], ["BTC"], "a2")
+        self.assertEqual(st, 200, got)
+        self.assertEqual(got["markets"], ["BTC", "ETH"])
+        self.assertEqual(list(got["added_later"]), ["BTC"])
+        # its next day comes from the market added: marked, and said only once the day is done
+        st, _, r = self.deal(c["id"], "d2")
+        self.assertEqual(st, 201, r)
+        self.assertEqual(self.dealt(c["id"]), ("BTC", "2024-01-10"))
+        self.assertNotIn(
+            "added_later", r, "an open blind day never hints at its market"
+        )
+        rid = r["id"]
+        self.assertTrue(C.course(c["id"])["rounds"][rid]["added_later"])
+        st, _, ended = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/rounds/{rid}/end",
+            {"why": "Ended by the test."},
+            key="end-d2",
+        )
+        self.assertEqual(st, 200, ended)
+        st, _, done = self.req("GET", f"/api/v1/courses/{c['id']}/rounds/{rid}")
+        self.assertEqual((done["coin"], done.get("added_later")), ("BTC", True))
+        # the day of the market it had from the start is never marked
+        first = next(k for k in C.course(c["id"])["rounds"] if k != rid)
+        self.assertNotIn("added_later", C.course(c["id"])["rounds"][first])
+
+
 class PauseAndCopy(TR.RoundsBase):
     def life(self, cid, what, key):
         return self.req("POST", f"/api/v1/courses/{cid}/{what}", {}, key=key)

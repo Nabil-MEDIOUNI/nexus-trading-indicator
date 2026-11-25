@@ -480,6 +480,8 @@ def _report(c, out, files, rid, version):
         "by_window": group("window"),
         "his_days": numbers(his, span_years),
         "thin": len([t for t in all_trades if t.get("thin")]),
+        # markets added after the freeze (PLAN.md Chapter 2): their windows are marked
+        "added_later": sorted((c.get("added_later") or {}).keys()),
         "young": sorted(young),
         "purged": purged_of(markets),
         "chance": chance,

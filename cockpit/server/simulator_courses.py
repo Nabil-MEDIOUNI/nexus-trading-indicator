@@ -435,6 +435,18 @@ def _fold_one(cid, c, e):
         if isinstance(d.get("markets"), list) and d["markets"]:
             c["markets"] = d["markets"]
         return c
+    if t == "course.markets_added":
+        new = [x for x in d.get("markets") or [] if isinstance(x, str)]
+        if (
+            c["rounds"] and new
+        ):  # only once frozen: before, the settings change the list itself
+            have = c.get("markets") or markets_all()
+            c["markets"] = sorted(set(have) | set(new))
+            later = c.setdefault("added_later", {})
+            for x in new:
+                if x not in have:
+                    later[x] = str(e["berlin"])[:10]
+        return c
     if t == "course.archived":
         c["was"] = c[
             "status"
@@ -487,6 +499,12 @@ def _fold_one(cid, c, e):
             ),
             "moment": start,
             "end": end,
+            # PLAN.md Chapter 2: a market added after the freeze, its windows marked
+            **(
+                {"added_later": True}
+                if str(d["coin"]) in (c.get("added_later") or {})
+                else {}
+            ),
         }
         c["seen"][str(d["date"])] = 1
     elif t == "round.moved":
@@ -1255,6 +1273,54 @@ def _copy(cid, headers, read_body):
             _name_free(goal["name"])
         replayed = _write(nid, key, "course.created", data)
     return _answer(201, course(nid), replayed, {"Location": f"/api/v1/courses/{nid}"})
+
+
+def _add_markets(cid, headers, read_body):
+    """POST /courses/<id>/markets/add {markets}: markets added to a frozen simulation (PLAN.md Chapter 2: "A market may
+    be added later. Its windows are marked added later"). Before day 1 the settings change the list itself. Never one it
+    trades already, and never one taken away."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    unknown = [k for k in body if k != "markets"]
+    if unknown:
+        e = [
+            {"pointer": _ptr(k), "detail": f"{k} is not a field here"}
+            for k in unknown[:20]
+        ]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    new = _markets_of(body.get("markets"))
+    with LOG.hold(cid):
+        if LOG.key_used(cid, key):
+            return _answer(200, course(cid), True)
+        c = course(cid)
+        if c is None or c["status"] == "deleted":
+            raise _not_found()
+        if c["status"] != "locked":
+            raise Problem(
+                409,
+                "not-open",
+                "It is not open",
+                "A simulation retired or made a system keeps its markets.",
+            )
+        if not c["rounds"]:
+            raise Problem(
+                409,
+                "not-frozen",
+                "Change its settings instead",
+                "Before day 1 its markets change in its settings.",
+            )
+        have = set(c.get("markets") or markets_all())
+        twice = sorted(set(new) & have)
+        if twice:
+            e = [
+                {
+                    "pointer": "/markets",
+                    "detail": f"it trades {', '.join(twice)} already",
+                }
+            ]
+            raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+        replayed = _write(cid, key, "course.markets_added", {"markets": new})
+    return _answer(200, course(cid), replayed)
 
 
 def _configure(cid, headers, read_body):
@@ -2686,6 +2752,8 @@ def handle(method, path, headers, read_body, query=""):
             import simulator_how as H
 
             return H.route(method, cid, rest[1:], headers, read_body)
+        if rest[1:] == ["markets", "add"] and method == "POST":
+            return _add_markets(cid, headers, read_body)
         if rest[1:] == ["copy"] and method == "POST":
             return _copy(cid, headers, read_body)
         if rest[1:] == ["settings"] and method == "POST":

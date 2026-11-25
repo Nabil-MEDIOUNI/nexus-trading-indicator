@@ -206,14 +206,14 @@
   const nameOf = (list, k) => (list.find((x) => x[0] === k) || [, k])[1];
   const choice = (name, value, label, text, type, on) => `<label class="sim-choice"><input type="${type}" name="${name}" value="${value}"${on ? " checked" : ""}><span><b>${label}</b>${text ? `<span>${text}</span>` : ""}</span></label>`;
   // a field of the settings: its windows, style or markets as d holds them (the new form's steps, a simulation's settings)
-  function field(at, d, legend) {
+  function field(at, d, legend, fixed) {
     const lg = (t) => `<legend${legend ? "" : ' class="sr"'}>${t}</legend>`;
     if (at === "windows") return `<fieldset class="sim-field" aria-describedby="simWinHint">${lg("Windows")}<p class="k" id="simWinHint">The stretches of the day you trade, today's hours in Berlin time. One you switch off is left out for the system too.</p><div class="sim-choices sim-choices-s">${WINDOWS.map(([v, l, t]) => choice("simWin", v, l, hoursOf(v, t), "checkbox", d.windows.includes(v))).join("")}</div></fieldset>`;
     if (at === "style") return `<fieldset class="sim-field">${lg("Style")}<div class="sim-choices">${STYLES.map(([v, l, t]) => choice("simStyle", v, l, t, "radio", d.style === v)).join("")}</div></fieldset>`;
     const groups = root.NexusMarkets ? NexusMarkets.GROUPS.map((g) => [g, NexusMarkets.MARKETS.filter((m) => m.group === g).map((m) => m.coin)]).filter(([, l]) => l.length) : [["Markets", ALL()]];
     return `<fieldset class="sim-field" aria-describedby="simMktHint">${lg("Markets")}<p class="k" id="simMktHint">The markets you really trade. Your days are dealt from these only.</p>`
-      + `<div class="review-btns"><button type="button" class="btn sm" data-mkt="all">All ${ALL().length}</button><button type="button" class="btn sm" data-mkt="none">None</button></div>`
-      + groups.map(([g, list]) => `<div class="sim-mkt-group" role="group" aria-label="${esc(g)}"><p class="sim-mkt-h">${esc(g)}</p><div class="sim-choices sim-choices-m">${list.map((m) => choice("simMkt", m, m, "", "checkbox", d.markets.includes(m))).join("")}</div></div>`).join("")
+      + (fixed ? "" : `<div class="review-btns"><button type="button" class="btn sm" data-mkt="all">All ${ALL().length}</button><button type="button" class="btn sm" data-mkt="none">None</button></div>`)
+      + groups.map(([g, list]) => `<div class="sim-mkt-group" role="group" aria-label="${esc(g)}"><p class="sim-mkt-h">${esc(g)}</p><div class="sim-choices sim-choices-m">${list.map((m) => (fixed && fixed.includes(m) ? choice("simMkt", m, m, "", "checkbox", true).replace("<input ", "<input disabled ") : choice("simMkt", m, m, "", "checkbox", d.markets.includes(m)))).join("")}</div></div>`).join("")
       + `</fieldset>`;
   }
   const marketsText = (list) => (list.length === ALL().length ? `All ${ALL().length}` : list.length > 8 ? `${list.slice(0, 8).join(", ")} and ${list.length - 8} more` : list.join(", "));
@@ -330,7 +330,8 @@
       + `<div class="sim-sum-row"><dt>Style</dt><dd>${esc(STYLE_NAME[(cfg.goal || {}).style] || "")}</dd></div>`
       + `<div class="sim-sum-row"><dt>Markets</dt><dd>${esc(marketsText(sim.markets || ALL()))}</dd></div></dl>`
       + (open ? `<p class="k">You can change these until day 1 is dealt. Then they freeze.</p><div class="review-btns"><a class="btn" href="${home()}/settings">Change settings</a></div>`
-        : sim.status === "locked" ? `<p class="k">Frozen since day 1 was dealt. To change one, copy the simulation from its menu on the Simulator page.</p>` : "")
+        : sim.status === "locked" ? `<p class="k">Frozen since day 1 was dealt. To change one, copy the simulation from its menu on the Simulator page. A market can still be added: its days are marked added later.</p><div class="review-btns"><a class="btn" href="${home()}/settings">Add markets</a></div>` : "")
+      + (sim.added_later && Object.keys(sim.added_later).length ? `<p class="k">Added later: ${esc(Object.entries(sim.added_later).map(([k, d]) => `${k} on ${d}`).join(", "))}.</p>` : "")
       + `</section>`;
     const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k" id="simCount">${esc(STYLE_NAME[sim.style] || "")}. ${esc(count(sim))}</p></div>${sim.status === "locked" ? action(sim, "") : ""}</div>`;
     const note = sim.status === "before" ? `<section class="rp-card sim-card" aria-labelledby="simBeforeH"><h3 id="simBeforeH">From an earlier build</h3><p class="k">An earlier build of the Simulator made this one. Its days are kept as they were and no new day is dealt in it. Rename, archive or delete it from its menu on the Simulator page, or start a new simulation.</p><div class="review-btns"><a class="btn primary" href="/simulator/new">New simulation</a><a class="btn" href="/simulator">Simulator</a></div></section>` : "";
@@ -338,7 +339,7 @@
     // your days, as the wireframe's right column: a row opens its day
     const daysPart = `<div class="sim-sh"><h3 id="simDaysH">Your days</h3><span class="k">${mine.length ? `${plural(mine.length, "day", "days")}, the newest first` : ""}</span></div>`
       + (mine.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
-        + `<tbody>${mine.map((d) => `<tr class="sim-row" data-open="${home()}/days/${esc(d.id)}"><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a></th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div>`
+        + `<tbody>${mine.map((d) => `<tr class="sim-row" data-open="${home()}/days/${esc(d.id)}"><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a>${d.added_later ? ' <span class="pill">Added later</span>' : ""}</th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div>`
         : sim.status === "locked" ? emptyState(EMPTY.noDays) : `<p class="k">No day was ended in it.</p>`);
     body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + set + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
     if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode: "summary", days: daysPart });
@@ -354,7 +355,16 @@
     const c = sim.config || {};
     if (!setDraft || setDraft.id !== cid) setDraft = { id: cid, windows: ((c.windows || {}).checkpoints || []).slice(), style: (c.goal || {}).style || "day", markets: (sim.markets || ALL()).slice(), err: "" };
     const head = crumbs([["Simulator", "/simulator"], [sim.name, home()], ["Settings"]]);
-    if (sim.status !== "locked" || days.length) { body().innerHTML = head + `<section class="rp-card sim-card"><h3>Settings</h3><p class="k">Its settings froze when day 1 was dealt. To change one, copy the simulation from its menu on the Simulator page.</p><div class="review-btns"><a class="btn" href="${home()}">Back to ${esc(sim.name)}</a></div></section>`; return; }
+    if (sim.status !== "locked") { body().innerHTML = head + `<section class="rp-card sim-card"><h3>Settings</h3><p class="k">A simulation retired or made a system keeps its settings.</p><div class="review-btns"><a class="btn" href="${home()}">Back to ${esc(sim.name)}</a></div></section>`; return; }
+    if (days.length) { // frozen: windows and style stay, a market can be added and its days are marked added later
+      const have = sim.markets || ALL();
+      body().innerHTML = head + `<form class="rp-card sim-new" id="simSetForm" data-add="1" novalidate aria-labelledby="simSetFormH"><h2 id="simSetFormH">Add markets to ${esc(sim.name)}</h2>`
+        + `<p class="k">Its settings froze when day 1 was dealt. The markets it trades stay, ticked. A market you add is marked added later on its days.</p>`
+        + field("markets", { markets: have }, true, have)
+        + `<p class="sim-err" id="simSetErr" role="alert">${esc(setDraft.err)}</p>`
+        + `<div class="sim-actions"><a class="btn" href="${home()}">Cancel</a><button type="submit" class="btn primary" id="simSetGo">Add</button></div></form>`;
+      return;
+    }
     body().innerHTML = head + `<form class="rp-card sim-new" id="simSetForm" novalidate aria-labelledby="simSetFormH"><h2 id="simSetFormH">Settings of ${esc(sim.name)}</h2>`
       + field("windows", setDraft, true) + field("style", setDraft, true) + field("markets", setDraft, true)
       + `<p class="sim-err" id="simSetErr" role="alert">${esc(setDraft.err)}</p>`
@@ -363,6 +373,17 @@
   async function saveSettings() {
     const f = $("simSetForm"); if (!f || busy) return;
     const all = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)].map((x) => x.value);
+    if (f.dataset.add) { // frozen: the markets ticked now that were not fixed
+      const add = [...f.querySelectorAll("input[name=simMkt]:checked:not([disabled])")].map((x) => x.value);
+      if (!add.length) { setDraft.err = "Tick a market to add."; return settingsPage(sim.id); }
+      busy = true;
+      const r = await API().addMarkets(sim.id, add, API().newKey());
+      busy = false;
+      if (!r.ok) { setDraft.err = r.problem.detail || r.problem.title; return settingsPage(sim.id); }
+      const id = sim.id; setDraft = null; sim = null; list = null;
+      if (root.toast) toast("Added. Their days are marked added later.");
+      return go(`/simulator/${id}`);
+    }
     Object.assign(setDraft, { windows: all("simWin"), style: all("simStyle")[0] || "day", markets: all("simMkt"), err: "" });
     const bad = !setDraft.windows.length ? ["Leave one window on at least.", "simWin"] : !setDraft.markets.length ? ["Pick one market at least.", "simMkt"] : null;
     if (bad) { setDraft.err = bad[0]; await settingsPage(sim.id); const el = body().querySelector(`input[name=${bad[1]}]`); if (el) el.focus(); return; }

@@ -567,4 +567,7 @@ def view(c, rid, r):
         out["coin"] = r["coin"]
     if done or not blind["date_hidden"]:
         out["date"] = r["date"]
+    # a market added after the freeze: said once the day is done, never while it would hint at its market
+    if r.get("added_later") and (done or not blind["coin_hidden"]):
+        out["added_later"] = True
     return out
