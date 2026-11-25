@@ -10,6 +10,8 @@ import calendar
 import functools
 import os
 import pathlib
+
+import clock
 import sqlite3
 import threading
 import time
@@ -234,7 +236,7 @@ class Counter(threading.Thread):
                 # in the index, so a server that restarts often still recounts (a fresh review, 2026-11-21)
                 full = (
                     os.path.isfile(self.index_path)
-                    and time.time() - last_full(self.index_path) > 86400
+                    and clock.now_s() - last_full(self.index_path) > 86400
                 )
                 build(self.history_path, self.index_path, self.coins, full=full)
                 if full or not last_full(self.index_path):
@@ -243,7 +245,7 @@ class Counter(threading.Thread):
                         with idx:
                             idx.execute(
                                 "INSERT OR REPLACE INTO meta VALUES ('full', ?)",
-                                (str(time.time()),),
+                                (str(clock.now_s()),),
                             )
                     finally:
                         idx.close()

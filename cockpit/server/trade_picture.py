@@ -7,7 +7,8 @@ import logging
 import os
 import re
 import subprocess
-import time
+
+import clock
 
 import candle_store
 import reviews_entry
@@ -116,7 +117,7 @@ def trade_surroundings(trade, see=None):
         lambda got: got.get("candles", []) if isinstance(got, dict) else got
     )(market_candles.candles().get(trade["coin"], tf, frm, to, with_forming=False))
     try:
-        end = min(at + 48 * 3600000, int(time.time() * 1000))
+        end = min(at + 48 * 3600000, clock.now_ms())
         m1 = get("1m", at - 30 * 3600000, end)
         by = {
             tf: get(tf, at - n * candle_store.TF_MS[tf], at)

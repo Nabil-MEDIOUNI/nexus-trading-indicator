@@ -28,6 +28,8 @@ import secrets
 import threading
 import time
 
+
+import clock as day_clock  # named apart: a parameter called clock would hide the module
 import reviews_clock
 
 COURSE_ID = r"^c_[a-z0-9]{6,24}$"
@@ -151,7 +153,9 @@ def _body(data):
 class EventLog:
     def __init__(self, root, clock=None):
         self.root = os.path.abspath(root)
-        self.clock = clock or (lambda: int(time.time() * 1000))
+        self.clock = (
+            clock or day_clock.now_ms
+        )  # the server's one clock (clock.py), unless a test gives its own
 
     # ---- the paths, checked: a course id never reaches outside its folder
     def _dir(self, course):

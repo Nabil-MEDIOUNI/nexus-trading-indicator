@@ -13,6 +13,8 @@ import subprocess
 import threading
 import time
 
+import clock
+
 import backtest_store
 import reviews_files
 
@@ -173,7 +175,7 @@ class Detector(threading.Thread):
                 self.after(trades)
             except Exception as e:  # a notification never stops detection
                 self.log(f"the notification failed: {e}")
-        self.last = dict(counts, at=int(time.time() * 1000), live=len(trades))
+        self.last = dict(counts, at=clock.now_ms(), live=len(trades))
         self.record(
             ok=True,
             rows=len(trades),
@@ -192,7 +194,7 @@ class Detector(threading.Thread):
         path = os.path.join(self.reviews_dir, "detector-runs.jsonl")
         try:
             with open(path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(dict(line, at=int(time.time() * 1000))) + chr(10))
+                f.write(json.dumps(dict(line, at=clock.now_ms())) + chr(10))
             if os.path.getsize(path) > 600_000:
                 with open(path, encoding="utf-8") as f:
                     keep = f.readlines()[-3000:]

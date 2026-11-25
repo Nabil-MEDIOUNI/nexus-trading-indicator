@@ -8,6 +8,8 @@ import os
 import threading
 import time
 import zoneinfo
+
+import clock
 import datetime as dt
 
 import candle_store
@@ -41,7 +43,7 @@ def settle_live():
     if not _settle_lock.acquire(blocking=False):
         return []
     try:
-        _settled["at"] = time.time()
+        _settled["at"] = clock.now_s()
         backtest_store.place_exits(
             shared.REVIEWS_DIR, market_candles.minutes_of
         )  # every exit on its minute, no time exit
@@ -112,7 +114,7 @@ class FastSettle(threading.Thread):
 
 def heartbeat_line(now_ms=None):
     """The hourly sign of life (2026-11-06): how far the history reaches and what the detector does, in one line."""
-    now_ms = now_ms or int(time.time() * 1000)
+    now_ms = now_ms or clock.now_ms()
     end = market_candles.history_progress()
     if end is None:
         hist = "no history"
@@ -166,7 +168,7 @@ def day_log(day=None):
     at its minute: every check of the detector (said once with its count, each failure apart), every setup that started forming
     and how it ended, every entry and every exit. Newest first."""
     berlin = zoneinfo.ZoneInfo("Europe/Berlin")
-    d = dt.date.fromisoformat(day) if day else dt.datetime.now(berlin).date()
+    d = dt.date.fromisoformat(day) if day else clock.now(berlin).date()
     t0 = int(dt.datetime(d.year, d.month, d.day, tzinfo=berlin).timestamp() * 1000)
     t1 = t0 + 86400000
     inside = lambda t: isinstance(t, (int, float)) and t0 <= t < t1  # noqa: E731
@@ -259,7 +261,7 @@ _brief = {"at": 0.0, "v": None}
 
 def account_brief():
     """The account in a few numbers for the top bar (the book's state), computed at most every 15 seconds."""
-    if time.time() - _brief["at"] < 15 and _brief["v"] is not None:
+    if clock.now_s() - _brief["at"] < 15 and _brief["v"] is not None:
         return _brief["v"]
     items, bk = accounts_api.book_now()
     st = bk["state"]
@@ -281,7 +283,7 @@ def account_brief():
         "todayPct": round(today_pct, 4),
         "open": st["open"],
     }
-    _brief.update(at=time.time(), v=v)
+    _brief.update(at=clock.now_s(), v=v)
     return v
 
 
@@ -319,7 +321,7 @@ def after_detection(rows):
         k = (f.get("live") or {}).get("state") or "other"
         states[k] = states.get(k, 0) + 1
     say(f"run done: {len(rows)} trades {states}", level=logging.DEBUG)
-    t, now = _tally, time.time()
+    t, now = _tally, clock.now_s()
     t["since"] = t["since"] or now
     t["runs"] += 1
     for k, v in states.items():

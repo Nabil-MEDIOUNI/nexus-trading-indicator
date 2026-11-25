@@ -42,6 +42,8 @@ import subprocess
 import sys
 import threading
 import time
+
+import clock
 import urllib.parse
 import datetime as dt
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -481,7 +483,7 @@ class AppHandler(
             if (
                 live
                 and shared.DETECTOR is not None
-                and time.time() - live_runner._settled["at"] > 20
+                and clock.now_s() - live_runner._settled["at"] > 20
             ):
                 live_runner.settle_live()  # what the page reads is ended where the stored minutes ended it
             q = urllib.parse.parse_qs(parsed.query)
@@ -1188,7 +1190,7 @@ def main(argv=None):
     )  # the file's own record of the start
     console_log.banner(
         rows,
-        took=time.time() - shared.STARTED,
+        took=clock.now_s() - shared.STARTED,
         color=color,
     )
 

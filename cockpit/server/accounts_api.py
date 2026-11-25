@@ -6,6 +6,8 @@ import os
 import shutil
 import time
 
+import clock
+
 import trader_book
 import reviews_store
 import backtest_store
@@ -47,7 +49,7 @@ def book_start(now_ms):
 def book_of(items, now_ms=None):
     """The account over the live trades: the marks, the state and every account.
     It only reads the detector's rows and never writes to them."""
-    now_ms = now_ms or int(time.time() * 1000)
+    now_ms = now_ms or clock.now_ms()
     return trader_book.book(
         [f for f in items if f.get("source") == "live" and not f.get("archived")],
         book_config(),
@@ -115,7 +117,7 @@ def start_fresh(body):
     except Exception:  # noqa: BLE001 (a file that cannot be read is still backed up and cleared)
         reviews = 0
     got = reviews_api.reviews_call(backtest_store.start_fresh, backup)
-    now_ms = int(time.time() * 1000)
+    now_ms = clock.now_ms()
     settings_store.set_settings({"account": {"startAt": now_ms}})
     statistics_api._MEMO.clear()
     log.warning(

@@ -12,6 +12,8 @@ import subprocess
 import threading
 import time
 
+import clock
+
 import reviews_files
 
 PAGE_QUIET_MS = 90000
@@ -20,7 +22,7 @@ _page = {"t": 0}
 
 def page_seen(now_ms=None):
     """The page polled the live list (alerts.js, every 30 seconds while a page is open)."""
-    _page["t"] = int(time.time() * 1000) if now_ms is None else now_ms
+    _page["t"] = clock.now_ms() if now_ms is None else now_ms
 
 
 def page_open(now_ms):

@@ -3,7 +3,8 @@
 import json
 import os
 import threading
-import time
+
+import clock
 
 import candle_store
 import reviews_replies
@@ -55,7 +56,7 @@ def set_alert(body):
         old = next((a for a in items if a.get("id") == aid), None) if aid else None
         if old is None and len(items) >= MAX_ALERTS:
             raise HttpError(400, "bad_request", f"At most {MAX_ALERTS} alerts.")
-        now = int(time.time() * 1000)
+        now = clock.now_ms()
         alert = {
             "id": old["id"] if old else f"alert|{now}|{len(items)}",
             "coin": coin,
@@ -80,9 +81,7 @@ def alert_fired(body):
         if a is None:
             raise HttpError(404, "not_found", "Unknown alert.")
         a["firedAt"] = (
-            body.get("at")
-            if shared._is_number(body.get("at"))
-            else int(time.time() * 1000)
+            body.get("at") if shared._is_number(body.get("at")) else clock.now_ms()
         )
         a["firedPrice"] = (
             float(body["price"]) if shared._is_number(body.get("price")) else None
@@ -107,7 +106,7 @@ def check_alerts(minutes=None, now=None, toast=None):
     by the server too, every 10 seconds on each coin's newest minutes (the one forming included): the first minute after the
     alert was set whose range reaches its price fires it (a wick touch, as a trade's close). With no page open, a Windows
     notification says it; the page reads it fired and never fires it again. Returns the alerts fired."""
-    now = int(time.time() * 1000) if now is None else now
+    now = clock.now_ms() if now is None else now
     armed = [
         a
         for a in load_alerts()

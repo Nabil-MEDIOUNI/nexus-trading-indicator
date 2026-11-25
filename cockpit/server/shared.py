@@ -6,12 +6,13 @@ area."""
 import json
 import math
 import os
-import time
+
+import clock
 
 import market_map
 
 
-STARTED = time.time()  # when this server's code was read
+STARTED = clock.now_s()  # when this server's code was read
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 COCKPIT_DIR = os.path.dirname(SERVER_DIR)
 WEB_DIR = os.path.join(COCKPIT_DIR, "web")

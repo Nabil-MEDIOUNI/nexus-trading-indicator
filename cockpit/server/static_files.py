@@ -6,6 +6,8 @@ import sys
 import threading
 import time
 
+import clock
+
 import http_utils
 import shared
 
@@ -146,7 +148,7 @@ class StaticRoutes:
                 if kind:
                     seen, quiet = now, 0
                     self.wfile.write(
-                        f"event: {kind}\ndata: {int(time.time() * 1000)}\n\n".encode()
+                        f"event: {kind}\ndata: {clock.now_ms()}\n\n".encode()
                     )
                     self.wfile.flush()
                 else:
