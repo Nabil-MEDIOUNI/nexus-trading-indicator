@@ -7,8 +7,8 @@
    "chapter": 0,
    "kind": "done when",
    "item": "One plan and one tracker exist, and no older plan or tracker file is left.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "PLAN.md and PROGRESS.json. docs/simulator-plan.md removed (118643b9). Old trackers moved to ~/.agents/handoff/until-done/_retired. docs/simulator-design.md and docs/simulator.md stay as references (inventory.md)"
   },
   {
    "id": "c0-002",
@@ -16,15 +16,15 @@
    "kind": "done when",
    "item": "The new skill passed its three test tasks without a question, a skipped review or a wait on a slow test.",
    "passes": false,
-   "note": ""
+   "note": "First test 2026-11-25: 3 tasks done, no question, but it waited on the full server suite. 13 findings fixed, skill swapped in. Second test running"
   },
   {
    "id": "c0-003",
    "chapter": 0,
    "kind": "done when",
    "item": "PROGRESS.json holds every \"Done when\" item of this document.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "58 of 58 Done when bullets of PLAN.md are items, checked by script 2026-11-25"
   },
   {
    "id": "c0-004",
