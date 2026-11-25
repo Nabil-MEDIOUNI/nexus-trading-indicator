@@ -355,6 +355,9 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-idea .k { margin: 0; }
 .sim-idea-q, .sim-idea-new { display: grid; gap: 12px; }
 .sim-idea-q p { margin: 0; }
+.sim-idea-cond { display: grid; gap: 8px; }
+.sim-idea-cond p { margin: 0; }
+.sim-idea-cond ul { margin: 0; }
 .sim-idea-new textarea { width: 100%; box-sizing: border-box; }
 .sim-sum-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
 .sim-sum-row + .sim-sum-row { border-top: 1px solid var(--line); }

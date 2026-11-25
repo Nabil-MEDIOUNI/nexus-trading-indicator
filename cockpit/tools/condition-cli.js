@@ -90,6 +90,13 @@ function answer(q) {
     const words = problems.length ? "" : R.say(q.part === "invalidation" ? { checks: q.condition.checks } : q.condition.level ? { level: q.condition.level, name: q.part } : { steps: q.condition.steps });
     return { problems, words };
   }
+  // an idea (PLAN.md Chapter 3): its read parts as one condition in the reader's windows mode, every weekday of its window
+  if (q.do === "idea") {
+    const idea = R.assemble({ side: undefined, bind: { windows: [q.window], weekdays: [1, 2, 3, 4, 5, 6, 7] }, lines: q.lines || [] });
+    delete idea.side;
+    const p = R.problems(idea, [], { windowsOnly: true });
+    return { idea, problems: p, words: p.length ? "" : R.say({ steps: idea.steps }) };
+  }
   if (q.do === "setup") { const p = R.problems(q.setup); return { problems: p, words: p.length ? "" : R.say(q.setup) }; }
   if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to, q.part), versions: versions() };
   if (q.do === "calls") return { days: calls(q.setups, q.days) };

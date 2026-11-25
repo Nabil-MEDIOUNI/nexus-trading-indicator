@@ -173,4 +173,8 @@ test("an idea from a window and his words: the card, its question asked, his ans
   await page.keyboard.press("Enter");
   await expect(card).toContainText("untouched by a 1m wick since Asia closed");
   await expect(card.locator(".sim-idea-q")).toHaveCount(0);
+  // read into a condition: each part said back as the system checks it
+  await tabTo(page, card.locator("[data-cond]"));
+  await expect(card.locator(".sim-idea-said")).toContainText(/First, the window is London.*Then/);
+  await expect(card.locator("[data-cond]")).toHaveCount(0);
 });

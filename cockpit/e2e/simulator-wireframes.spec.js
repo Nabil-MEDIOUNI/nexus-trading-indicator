@@ -244,4 +244,10 @@ test("a new simulation: each of its five steps held to the layout rules at 1280 
   await page.locator("#simIdeaGo").click();
   await expect(page.locator(".sim-idea h4")).toHaveText("London takes Asia");
   await heldAt(page, "#simulatorBody");
+  // answered, then read into a condition
+  await page.locator(".sim-idea-q input").fill("By a 1m wick");
+  await page.locator(".sim-idea-q button").click();
+  await page.locator("[data-cond]").click();
+  await expect(page.locator(".sim-idea-said")).toBeVisible();
+  await heldAt(page, "#simulatorBody");
 });

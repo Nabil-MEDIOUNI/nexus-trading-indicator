@@ -347,6 +347,16 @@
   }
   // ---- its ideas (PLAN.md Chapter 3): a window and his words, the card Claude writes back, the card's questions
   let ideaErr = "";
+  // what the system reads of each part, or what it cannot check yet. A newer card asks to be read again
+  function conditionOf(i) {
+    const k = i.condition, again = !k || k.out_of_date;
+    const button = again ? `<div class="sim-actions"><button type="button" class="btn${k ? "" : " primary"}" data-cond="${esc(i.id)}">${k ? "Read it again" : "Read the condition"}</button></div>` : "";
+    if (!k) return `<p class="k">Read into a condition, each part is said back as the system checks it.</p>${button}`;
+    // read whole: the idea said once, in order. Waiting: each part, the ones it cannot check yet said so
+    const read = k.setup ? `<p class="sim-idea-said">${esc(k.words)}</p>`
+      : `<ul class="sd-notes">${k.parts.map((x) => `<li>${x.gap ? `<b>Not yet:</b> ${esc(x.words)}. ${esc(x.gap)}` : esc(x.said)}</li>`).join("")}</ul><p class="k">The idea waits for the parts it cannot check yet. Change your words, or keep it for later.</p>`;
+    return `<div class="sim-idea-cond"><p><b>What the system reads</b>${k.out_of_date ? ' <span class="pill">From an earlier card</span>' : ""}</p>${read}</div>${button}`;
+  }
   async function ideasPart(my, cid) {
     const r = await API().ideas(cid);
     if (my !== token || !$("simIdeas")) return;
@@ -356,6 +366,7 @@
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
       return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
         + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}</dl>`
+        + (q.length ? "" : conditionOf(i))
         + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
@@ -364,6 +375,15 @@
       + `<form class="sim-idea-new" id="simIdeaForm" novalidate><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>`
       + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
       + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`;
+  }
+  async function readCondition(btn) {
+    if (busy || !sim) return;
+    const cid = sim.id;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().conditionIdea(cid, btn.dataset.cond, API().newKey());
+    busy = false;
+    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    await ideasPart(token, cid);
   }
   async function sendIdea(form) {
     if (busy || !sim) return;
@@ -529,6 +549,7 @@
     if (t.dataset.step) return toStep(+t.dataset.step);
     if (t.dataset.mkt) { body().querySelectorAll("input[name=simMkt]").forEach((x) => { x.checked = t.dataset.mkt === "all"; }); return; }
     if (t.dataset.resume) return life("resume", t.dataset.resume);
+    if (t.dataset.cond) return readCondition(t);
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });

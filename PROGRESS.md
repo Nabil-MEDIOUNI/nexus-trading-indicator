@@ -140,10 +140,11 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
      in his data. Done (simulator_ideas.py, tests/test_simulator_ideas.py, e2e/simulator-life.spec.js).
   2. The card's parts read into one condition by the writer that exists (simulator_conditions ask and proposal). The
      reader's windows mode is done: an idea's steps alone, no side or levels, one window a market a Berlin day, the same
-     windows when cut at each window's open (tests/condition-reader.test.js). Left: the card's parts to the condition.
+     windows when cut at each window's open (tests/condition-reader.test.js). The card's parts are read into one
+     idea, said back whole, or each part with what it cannot check yet. Done.
   3. The examples (3 clear, 3 near misses, 2 edge cases, from Study, yes or no with why, 8 of 8), kept as fixtures (A4),
      then the count by part (search.js exists).
   4. The facts sheet with its baseline (c3-004), the scout's cut-off test (c3-002), live-vs-backtest (c3-003).
   5. A1's four shapes with their known-answer worlds, A3 (from a drawing), A4's missed case.
-- Next: slice 2. Then Chapter 3 with A1,
+- Next: slice 3, the examples. Then Chapter 3 with A1,
   A3 and A4.
