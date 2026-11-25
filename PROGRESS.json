@@ -1111,8 +1111,8 @@
    "chapter": "A5",
    "kind": "done when",
    "item": "A 5-year count over his 73 markets finishes in the background without slowing the page.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "2026-11-25, tools/search-run.js detached at below normal priority on his history read only, 2021-11-01 to 2026-11-01: the index of 73 markets in 6.0 min (361 MB, slowest 11.4 s), the count in 5.8 min (608,459 windows of a loose test condition, slowest market 13.0 s), kept by its fingerprint. The desk on 1112 answered its list in 5 ms and three days of candles in 4 to 5 ms median before, during and after"
   },
   {
    "id": "a5-003",
