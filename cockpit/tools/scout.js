@@ -84,7 +84,7 @@ function candlesOf(db, coin, from, to) {
 // part: the part of the history the backtest reads (PLAN.md Chapter 2, Check for a frozen setup): only trades that form
 // in it and close inside it count, a trade whose hold would cross into another part is dropped. split: his, or a test
 // world's own
-function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split }) {
+function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split, hold }) {
   if (part != null && !H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
   const c = candlesOf(db, coin, from, to);
   const run = R.run(K.handle(c, to), setup, { from, to });
@@ -105,7 +105,9 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
   // count it), though it may fill as a trade of its own
   const formings = run.events.filter((e) => e.kind === "forming" && !e.again && (part == null || H.inPart(part, e.t, 0, split || H.load()))).length;
   if (part != null) {
-    const sp = split || H.load(), within = (tr) => H.inPart(part, tr.formed, 0, sp) && H.inPart(part, tr.at || tr.filled, 0, sp) && H.inPart(part, tr.formed, Math.max(0, (tr.at || tr.filled) - tr.formed + 1), sp);
+    // a trade is kept when it forms in the part and the style's longest hold from there stays in it (PLAN.md Chapter 2,
+    // the purging step). The hold is known before the outcome: whether a trade is kept never depends on how it ended
+    const sp = split || H.load(), within = (tr) => H.inPart(part, tr.formed, hold != null ? hold : Math.max(0, (tr.at || tr.filled) - tr.formed + 1), sp);
     const kept = trades.filter(within);
     trades.length = 0;
     trades.push(...kept);

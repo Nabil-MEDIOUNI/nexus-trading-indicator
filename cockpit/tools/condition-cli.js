@@ -2,7 +2,9 @@
 // on stdout, so the server checks, says and counts with the same code the backtest and Live read with.
 //   { "do": "check", "part", "condition", "known": [names other lines keep] } -> { problems, words }
 //   { "do": "setup", "setup" }                                                -> { problems, words }
-//   { "do": "count", "setup", "markets", "from", "to" }                       -> { markets: { coin: { formings, days } } }
+//   { "do": "count", "setup", "markets", "from", "to", "part" }               -> { markets: { coin: { formings, days } } }
+//     part: "study" | "check" | "exam" (PLAN.md Chapter 2: counts may be read on every part, outcomes may not). Formings
+//     and days outside it are not counted. Leaving it out counts the whole span (the tools' own tests only)
 //       where the setup would have appeared on the Kraken history (NEXUS_KRAKEN_DB): the reader runs as it does
 //       everywhere, a plan standing until its fill or its cancel, and each new plan is counted. No outcome is read
 //   { "do": "calls", "setups", "days": [{ coin, from, to }] }                  -> { days: [[events of each setup]] }
@@ -50,7 +52,10 @@ function calls(setups, days) {
   } finally { db.close(); }
 }
 
-function count(setup, markets, from, to) {
+function count(setup, markets, from, to, part) {
+  const H = require("./history-split.js");
+  if (part != null && !H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
+  const inside = (t) => part == null || H.partOf(t) === part;
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
   const out = {}, ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
@@ -64,8 +69,8 @@ function count(setup, markets, from, to) {
         minutes: (a, z) => ask.all(coin, a, z),
       };
       const got = R.run(K.handle(c, to), setup, { from, to });
-      const days = c.b5.length ? new Set(c.b5.filter((b) => b.time >= from && b.time < to).map((b) => K.berlin(b.time + 300000).day)).size : 0;
-      out[coin] = { formings: got.events.filter((e) => e.kind === "forming" && !e.again).length, days };
+      const days = c.b5.length ? new Set(c.b5.filter((b) => b.time >= from && b.time < to && inside(b.time)).map((b) => K.berlin(b.time + 300000).day)).size : 0;
+      out[coin] = { formings: got.events.filter((e) => e.kind === "forming" && !e.again && inside(e.t)).length, days };
     }
   } finally { db.close(); }
   return out;
@@ -86,7 +91,7 @@ function answer(q) {
     return { problems, words };
   }
   if (q.do === "setup") { const p = R.problems(q.setup); return { problems: p, words: p.length ? "" : R.say(q.setup) }; }
-  if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to), versions: versions() };
+  if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to, q.part), versions: versions() };
   if (q.do === "calls") return { days: calls(q.setups, q.days) };
   throw new Error(`no such request: ${q.do}`);
 }

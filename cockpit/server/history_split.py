@@ -62,6 +62,14 @@ def reset():
     )
 
 
+def file_hash():
+    """The split file's content hash: a run made on another split (or before there was one) is another run."""
+    import hashlib
+
+    with open(FILE, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:16]
+
+
 def exam_dates():
     """The Exam's first date and the date after its last, as the split's file writes them ("YYYY-MM-DD")."""
     with open(FILE, encoding="utf-8") as f:
