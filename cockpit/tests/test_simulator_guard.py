@@ -149,6 +149,48 @@ class States(TE.ExamBase):
         )
         self.assertEqual({r["why"] for r in got["left"]}, {"state", "open", "ranked"})
 
+    def test_the_account_plays_on_the_copy_of_his_rules_a_change_of_settings_never_rewrites_it(
+        self,
+    ):
+        sid = self.planted_on()
+        C._write(self.c["id"], "earn", "setup.state", {"setup": sid, "state": "earned"})
+        # the copy saved with it, as a new simulation saves it: 2 percent a trade, so a result differs from the defaults
+        c = C.course(self.c["id"])
+        c["rules"] = {
+            "size": 5000,
+            "passPct": 10,
+            "floorPct": 6,
+            "dayLossPct": 3,
+            "riskPct": 2,
+        }
+        seen = []
+        real = G.accounts
+
+        def spy(trades, starts, settings=None):
+            seen.append(settings)
+            return real(trades, starts, settings)
+
+        G.accounts = spy
+        self.addCleanup(setattr, G, "accounts", real)
+        with G._CACHE_LOCK:
+            G._CACHE.clear()
+        first = G.account(c)
+        self.assertEqual(
+            seen[0],
+            {"riskPct": 2.0, "targetPct": 10.0, "floorPct": -6.0, "dayLossPct": 3.0},
+            "played on its copy: the floor said as the book says it",
+        )
+        # Settings changed the way he changes them: the account, read again from scratch, is the same
+        st, _, got = self.req("POST", "/api/settings", {"riskPct": 0.25})
+        self.assertEqual(st, 200, got)
+        with G._CACHE_LOCK:
+            G._CACHE.clear()
+        seen.clear()
+        self.assertEqual(G.account(c)["accounts"], first["accounts"])
+        self.assertTrue(all(x["riskPct"] == 2.0 for x in seen if x), seen)
+        # one made before has no copy: the book's own numbers, as before
+        self.assertIsNone(G.rules_of({"rules": None}))
+
     def test_make_it_a_system_needs_an_earned_setup_and_names_its_release(self):
         sid = self.planted_on()
         st, _, got = self.req(

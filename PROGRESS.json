@@ -103,8 +103,8 @@
    "chapter": 2,
    "kind": "review",
    "item": "The account of a simulation is played on the copy of his rules saved with it, never on live Settings or the defaults, and a test changes Settings and finds the result unchanged (review of Chapter 2, M2).",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "simulator_guard.rules_of maps the simulation's copy (riskPct, passPct, floorPct, dayLossPct) to the book's numbers, and account() plays every account, the no-choice, shuffled and later-years checks on it. tests/test_simulator_guard.py: played on the copy, Settings changed through /api/settings, the account read again from scratch is the same. One made before plays on the book's own numbers"
   },
   {
    "id": "c2-007",
