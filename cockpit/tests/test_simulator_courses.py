@@ -646,12 +646,12 @@ class CoursesAfterTheSecondReview(CoursesBase):
                 self.assertEqual(
                     (err.code, err.headers.get("Content-Type")), (403, PROBLEM)
                 )
-        real = C.courses
-        C.courses = lambda: 1 / 0
+        real = C.light_list  # the list's reader
+        C.light_list = lambda *a: 1 / 0
         try:
             self.problem(self.req("GET", "/api/v1/courses"), 500, "internal")
         finally:
-            C.courses = real
+            C.light_list = real
 
 
 class Systems(CoursesBase):
@@ -859,8 +859,14 @@ class SpeedBudgets(CoursesBase):
                     "data": data,
                 }
                 f.write(json.dumps(ev) + "\n")
+        # the first list after the events changed reads them all and leaves each simulation's summary beside its events:
+        # it gives the same list as the summaries do
+        self.cold()
+        _, first = self.timed("/api/v1/courses")
+        # then a restart (the memory emptied, the files kept): the list reads 50 summaries, not 20,000 events
         self.cold()
         ms, body = self.timed("/api/v1/courses")
+        self.assertEqual(body, first)
         self.assertEqual(len(body["courses"]), 50)
         self.assertLess(ms, 400, f"the list of 50 courses, cold: {ms:.0f} ms")
         ms, _ = self.timed("/api/v1/courses")
@@ -873,6 +879,66 @@ class SpeedBudgets(CoursesBase):
         self.assertLess(ms, 60, f"a course of 20,000 events, cached: {ms:.0f} ms")
         drawn = C.course(big)["rounds"]["r2"]["drawings"]
         self.assertEqual(drawn[0]["points"][0]["t"], 20001)
+
+
+class TheListsSummary(CoursesBase):
+    """The list's summary beside the simulations (list-summary.json): a write and then a read gives the new value, a
+    summary of other events or other code is never used, and a broken one is read past."""
+
+    def summary(self, cid):
+        with open(os.path.join(C.ROOT, "list-summary.json"), encoding="utf-8") as f:
+            return json.load(f)[cid]
+
+    def restart(self):
+        """The memory emptied, the files kept: the summary is written by the first list after a start."""
+        E._STATE.clear()
+        C._FOLD.clear()
+
+    def listed(self):
+        st, _, body = self.req("GET", "/api/v1/courses")
+        self.assertEqual(st, 200)
+        return {c["id"]: c for c in body["courses"]}
+
+    def test_a_rename_is_on_the_next_list_after_a_restart(self):
+        c = self.create("Before")[0]
+        self.restart()
+        self.listed()
+        self.assertEqual(self.summary(c["id"])["light"]["name"], "Before")
+        st, _, _ = self.req(
+            "POST", f"/api/v1/courses/{c['id']}/rename", {"name": "After"}, key="rn"
+        )
+        self.assertEqual(st, 200)
+        E._STATE.clear()
+        C._FOLD.clear()  # a restart: only the files are left
+        self.assertEqual(self.listed()[c["id"]]["name"], "After")
+        self.assertEqual(self.summary(c["id"])["light"]["name"], "After")
+
+    def test_a_summary_of_other_events_or_other_code_is_not_used(self):
+        c = self.create("Real")[0]
+        self.restart()
+        self.listed()
+        path = os.path.join(C.ROOT, "list-summary.json")
+        for spoil in ("stat", "code"):
+            got = self.summary(c["id"])
+            got["light"]["name"] = "Not from the events"
+            got[spoil] = [0, 0] if spoil == "stat" else "another build"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({c["id"]: got}, f)
+            E._STATE.clear()
+            C._FOLD.clear()
+            self.assertEqual(self.listed()[c["id"]]["name"], "Real", spoil)
+
+    def test_a_broken_summary_is_read_past(self):
+        c = self.create("Whole")[0]
+        self.restart()
+        self.listed()
+        with open(
+            os.path.join(C.ROOT, "list-summary.json"), "w", encoding="utf-8"
+        ) as f:
+            f.write('{"c_x": {"stat": [1, ')
+        E._STATE.clear()
+        C._FOLD.clear()
+        self.assertEqual(self.listed()[c["id"]]["name"], "Whole")
 
 
 class AfterTheSpeedReview(CoursesBase):

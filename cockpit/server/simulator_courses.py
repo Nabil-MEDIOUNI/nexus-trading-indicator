@@ -726,6 +726,120 @@ def course(cid):
     return json.loads(json.dumps(c)) if c else None
 
 
+# ---- the list's summary: each simulation's line on the first page, all in one file beside the simulations
+# (list-summary.json), so the first list after a start opens one file instead of reading every event of every simulation.
+# Each line names its events file's size and time and the code that made it: any other file or code and it is not used,
+# and that simulation's events are read again. The events stay the only truth: the summary is only ever added beside
+# them. One file, not one a simulation: a file just written is slow to open the first time on this machine (measured
+# 2026-11-25: 20 ms an open, then 0.5 ms), and one file pays that once.
+def _summary_code():
+    import inspect
+
+    src = "".join(inspect.getsource(f) for f in (_light, _counts, _fold, course))
+    return hashlib.sha256(src.encode("utf-8")).hexdigest()[:16]
+
+
+_SUMMARY_CODE = None
+_SUMMARY_LOCK = threading.Lock()
+
+
+def _summary_path():
+    return os.path.join(ROOT, "list-summary.json")
+
+
+def _read_summaries():
+    try:
+        with open(_summary_path(), encoding="utf-8") as f:
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}  # none yet, or broken: every line is read from the events
+
+
+def _light_of(cid, saved, code):
+    """(light, status, created_ms, a new line or None) of one simulation: from memory when its events did not change
+    since they were read, else from the summary's line when it matches its events and this code, else from its events.
+    None when it is not a simulation."""
+    path = os.path.join(ROOT, cid, "events.jsonl")
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    stat = [st.st_size, st.st_mtime_ns]
+    line = saved.get(cid)
+    with _FOLD_LOCK:
+        hit = _FOLD.get(path)
+    if hit and list(hit[0]) == stat and hit[1]:
+        c = hit[1]
+        fresh = not (
+            isinstance(line, dict)
+            and line.get("stat") == stat
+            and line.get("code") == code
+        )
+        light = _light(c)
+        return (
+            light,
+            c["status"],
+            c["created_ms"],
+            (
+                {
+                    "stat": stat,
+                    "code": code,
+                    "light": light,
+                    "status": c["status"],
+                    "created_ms": c["created_ms"],
+                }
+                if fresh
+                else None
+            ),
+        )
+    try:
+        if line.get("stat") == stat and line.get("code") == code:
+            return line["light"], line["status"], line["created_ms"], None
+    except (AttributeError, KeyError, TypeError):
+        pass  # no line, a broken one or an old one: the events are read
+    c = course(cid)
+    if not c:
+        return None
+    with _FOLD_LOCK:  # the stat the read itself used: reading can change the file (a cut last line made whole)
+        hit = _FOLD.get(path)
+    light = _light(c)
+    return (
+        light,
+        c["status"],
+        c["created_ms"],
+        {
+            "stat": list(hit[0]) if hit else stat,
+            "code": code,
+            "light": light,
+            "status": c["status"],
+            "created_ms": c["created_ms"],
+        },
+    )
+
+
+def light_list(deleted=False):
+    """The first page's list: each simulation's line in the order made, a deleted one only when asked (Settings). The
+    summary is written again when a line changed, never by a change to a simulation itself."""
+    global _SUMMARY_CODE
+    _SUMMARY_CODE = _SUMMARY_CODE or _summary_code()
+    saved = _read_summaries()
+    got = {cid: _light_of(cid, saved, _SUMMARY_CODE) for cid in LOG.courses()}
+    got = {cid: x for cid, x in got.items() if x}
+    if any(x[3] for x in got.values()) or set(saved) - set(got):
+        lines = {cid: (x[3] or saved[cid]) for cid, x in got.items()}
+        with _SUMMARY_LOCK:
+            tmp = _summary_path() + ".tmp"
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(lines, f)
+                os.replace(tmp, _summary_path())
+            except OSError:
+                pass  # a summary that cannot be written is only a slower first list
+    rows = [x for x in got.values() if (x[1] == "deleted") == deleted]
+    return [x[0] for x in sorted(rows, key=lambda x: (x[2], x[0]["id"]))]
+
+
 def courses(deleted=False):
     """His simulations in the order made. A deleted one is kept on disk, listed only when asked (Settings restores it)."""
     out = [
@@ -2291,7 +2405,7 @@ def _systems(method, rest, read_body=lambda: b""):
         return (
             200,
             {},
-            {"systems": [_light(c) for c in courses() if c["status"] == "graduated"]},
+            {"systems": [x for x in light_list() if x["status"] == "graduated"]},
         )
     c = course(rest[0]) if re.fullmatch(COURSE_ID, rest[0]) else None
     if not c or c["status"] != "graduated":
@@ -2318,7 +2432,7 @@ def handle(method, path, headers, read_body, query=""):
         if not rest:
             if method == "GET":
                 deleted = "deleted=1" in (query or "")
-                return 200, {}, {"courses": [_light(c) for c in courses(deleted)]}
+                return 200, {}, {"courses": light_list(deleted)}
             if method == "POST":
                 return _create(headers, read_body)
             raise Problem(
