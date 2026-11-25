@@ -44,7 +44,12 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - The second review (reviews/chapter-1-second.md) found two small gaps, fixed in 526be372: check 4 now tests a take's
   grade and a skip's why, and the full-day leak test fills and closes its position before the cursor. Chapter 1 holds.
   c1-003 waits for Chapter 2's reviewer.
-- Next: Chapter 15, the test world, part 1.
+- Chapter 15 part 1, the mock markets (a7109867): cockpit/tools/test-world/markets.js and its test (6 of 6, 12 s, in the
+  fast tier). The known-answer check fails when nothing is planted, so it proves the plant. The guard inside a planted
+  path never has to act at these sizes (a backstop).
+- Next: part 1's calibration. Read his history read only for a few summary numbers (the range a session, how volatility
+  clusters, how much markets move together), make the generator match them within a tolerance, a test of the match.
+  Then part 2, the mock clock.
 
 ## Build order (set in Chapter 1 from docs/simulator/inventory.md)
 
