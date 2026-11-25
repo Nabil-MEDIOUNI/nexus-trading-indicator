@@ -96,7 +96,10 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
   const dayList = [...new Set(c.b5.filter((b) => b.time >= from && b.time < to).map((b) => K.berlin(b.time + M5).day))];
   const daysByYear = {};
   for (const d of dayList) { const y = new Date(d * DAY).getUTCFullYear(); daysByYear[y] = (daysByYear[y] || 0) + 1; }
-  return { coin, trades, formings: plans.size, days: dayList.length, daysByYear, sets: baseline(c, M, trades, { sets, seed, budget, dir, from, kept }) };
+  // a window is counted once: a plan read again at a new day's first close is the same window (as the search and Live
+  // count it), though it may fill as a trade of its own
+  const formings = run.events.filter((e) => e.kind === "forming" && !e.again).length;
+  return { coin, trades, formings, days: dayList.length, daysByYear, sets: baseline(c, M, trades, { sets, seed, budget, dir, from, kept }) };
 }
 
 // against chance: each set one random close a trade, of its market, year, window and side, with its own stop and target
