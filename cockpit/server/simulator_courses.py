@@ -100,6 +100,58 @@ WORDS_MAX = 2000  # a reason of his: what broke a plan, why he passed, a note
 DAY_FROM = 0  # a day is the whole Berlin day, 00:00 to 23:59 (docs/simulator-design.md, decision 39)
 
 
+# the gate numbers of PLAN.md, its defaults until he writes his own: a simulation keeps the copy it was made with
+GATES = {
+    "batch": 40,
+    "session_windows": 20,
+    "gate3": {"agreement": 0.8, "batches_in_a_row": 2},
+    "gate4": {"r_a_trade": 0.2, "trades": 300, "days": 150},
+    "gate5": {"passed_to_failed": 2},
+    "gate6": {"trades": 50, "weeks": 8},
+}
+
+
+def _his_markets():
+    """His market list in Settings (empty: every market of his Kraken list)."""
+    import markets
+    import settings_store
+
+    mine = [
+        x
+        for x in settings_store.load_settings().get("coins") or []
+        if x in markets.COINS
+    ]
+    return mine or list(markets.COINS)
+
+
+def _his_rules():
+    """A copy of his account's rules as Settings hold them now: a later change of Settings never rewrites a result."""
+    import settings_store
+
+    got = settings_store.load_settings()
+    a = got.get("account") or {}
+    return {k: a.get(k) for k in ("size", "passPct", "floorPct", "dayLossPct")} | {
+        "riskPct": got.get("riskPct")
+    }
+
+
+def _markets_of(value, pointer="/markets"):
+    """The markets a simulation trades: a list of his Kraken markets, at least one, each once."""
+    import markets
+
+    if (
+        not isinstance(value, list)
+        or not value
+        or any(x not in markets.COINS for x in value)
+        or len(set(value)) != len(value)
+    ):
+        e = [
+            {"pointer": pointer, "detail": "one or more markets of his list, each once"}
+        ]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    return sorted(value)
+
+
 def first_course(name, style="day"):
     """A new course: the settings of the design."""
     return {
@@ -344,6 +396,12 @@ def _fold_one(cid, c, e):
             "archived_at": None,
             "graduated_at": None,
             "rounds": {},  # r<n> -> the round as dealt (the market and the date: never in an answer while hidden)
+            # the markets it trades (None: one made before, every market), and its copy of his rules and the gates
+            "markets": d.get("markets")
+            if isinstance(d.get("markets"), list) and d.get("markets")
+            else None,
+            "rules": d.get("rules") if isinstance(d.get("rules"), dict) else None,
+            "gates": d.get("gates") if isinstance(d.get("gates"), dict) else None,
             "seen": {},  # the Berlin dates seen, on every market at once
             "version": e["n"],
         }
@@ -354,6 +412,16 @@ def _fold_one(cid, c, e):
         return other(
             c, e
         )  # how you trade (simulator_how.py), conditions and locks (simulator_conditions.py)
+    if t == "course.configured":
+        if c["rounds"]:
+            return c  # frozen once a window was served: the route refuses it, a hand edit is not taken either
+        if isinstance(d.get("windows"), dict):
+            c["config"]["windows"] = d["windows"]
+        if isinstance(d.get("style"), str):
+            c["config"]["goal"]["style"] = d["style"]
+        if isinstance(d.get("markets"), list) and d["markets"]:
+            c["markets"] = d["markets"]
+        return c
     if t == "course.archived":
         c["was"] = c[
             "status"
@@ -1094,7 +1162,11 @@ def _create(headers, read_body):
     """A course made ready to play in one request: {name, style, sessions}. The sessions he trades are where a day stops."""
     key = _need_key(headers)
     body = _body(read_body)
-    unknown = [k for k in body if k not in ("name", "style", "sessions", "indicators")]
+    unknown = [
+        k
+        for k in body
+        if k not in ("name", "style", "sessions", "indicators", "markets")
+    ]
     if unknown:  # never a field passed over without a word ({"Style": "scalp"} made a day course)
         e = [
             {"pointer": _ptr(k), "detail": f"{k} is not a field of a new course"}
@@ -1114,6 +1186,13 @@ def _create(headers, read_body):
         data["config"]["chart"] = check_part(
             "chart", {**data["config"]["chart"], "indicators": body["indicators"]}
         )
+    # beside the configuration, so a simulation made before still opens: its markets (his list in Settings unless he
+    # chose), and a copy of his account's rules and the gate numbers as they are today (PLAN.md Chapter 2)
+    data["markets"] = (
+        _markets_of(body["markets"]) if "markets" in body else _his_markets()
+    )
+    data["rules"] = _his_rules()
+    data["gates"] = json.loads(json.dumps(GATES))
     with _CREATE, LOG.hold(cid):
         same = LOG.same_request(cid, key, "course.created", data)
         if same is False:
@@ -1122,6 +1201,53 @@ def _create(headers, read_body):
             _name_free(goal["name"])
         replayed = _write(cid, key, "course.created", data)
     return _answer(201, course(cid), replayed, {"Location": f"/api/v1/courses/{cid}"})
+
+
+def _configure(cid, headers, read_body):
+    """POST /courses/<id>/settings: {sessions, style, markets}, any of them, while no window was served. Once one was,
+    they are frozen: a 409 that says to copy the simulation (PLAN.md Chapter 2)."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    unknown = [k for k in body if k not in ("sessions", "style", "markets")]
+    if unknown or not body:
+        e = [
+            {"pointer": _ptr(k), "detail": f"{k} is not a setting a simulation changes"}
+            for k in unknown[:20]
+        ] or [{"pointer": "", "detail": "one of sessions, style and markets"}]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    data = {}
+    if "sessions" in body:
+        data["windows"] = check_part(
+            "windows", {"checkpoints": body["sessions"], "context": ["asia"]}
+        )
+    if "style" in body:
+        data["style"] = check_part("goal", {"name": "x", "style": body["style"]})[
+            "style"
+        ]
+    if "markets" in body:
+        data["markets"] = _markets_of(body["markets"])
+    with LOG.hold(cid):
+        if LOG.key_used(cid, key):
+            return _answer(200, course(cid), True)
+        c = course(cid)
+        if c is None:
+            raise Problem(404, "not-found", "Not found", "No such simulation.")
+        if c["status"] != "locked":
+            raise Problem(
+                409,
+                "not-open",
+                "It is not open",
+                "A simulation archived, made a system or deleted keeps its settings.",
+            )
+        if c["rounds"]:
+            raise Problem(
+                409,
+                "frozen",
+                "Its settings are frozen",
+                "Its windows, style and markets froze when its first window was served. Copy the simulation to change them.",
+            )
+        replayed = _write(cid, key, "course.configured", data)
+    return _answer(200, course(cid), replayed)
 
 
 def _archive(cid, headers, read_body):
@@ -2482,6 +2608,8 @@ def handle(method, path, headers, read_body, query=""):
             import simulator_how as H
 
             return H.route(method, cid, rest[1:], headers, read_body)
+        if rest[1:] == ["settings"] and method == "POST":
+            return _configure(cid, headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":
             return _archive(cid, headers, read_body)
         if rest[1:] == ["system"] and method == "POST":  # Make it a system
