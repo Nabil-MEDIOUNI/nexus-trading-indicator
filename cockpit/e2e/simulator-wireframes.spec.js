@@ -93,6 +93,78 @@ test("the first page: rows open their simulation, each has its action and its me
   await expect(page.locator("#simList tbody tr")).toHaveCount(2);
 });
 
+test("the first page by keys alone: Tab reaches a simulation's Delete, Escape closes its menu and its question, focus comes back", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  for (const [name, key] of [["Keys first", "k1"], ["Keys second", "k2"]]) expect((await post(page, "/api/v1/courses", { name, style: "day" }, key)).status).toBe(201);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const rows = page.locator("#simList tbody tr");
+  await expect(rows).toHaveCount(2);
+  const more = page.getByRole("button", { name: "More for Keys second" }), menu = page.locator("#simRowMenu"), ask = page.locator("#reviewConfirm");
+  const focused = () => page.evaluate(() => document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.textContent.trim()));
+  // Tab alone reaches the menu button, from the top of the freshly loaded page
+  for (let i = 0; i < 60 && (await focused()) !== "More for Keys second"; i++) await page.keyboard.press("Tab");
+  await expect(more).toBeFocused();
+  // Enter opens the menu on its first item, the arrows reach Delete, Escape closes it and gives focus back
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  // Tab inside the open menu closes it too and gives focus back to its button, never leaving it open behind
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  // Space opens it too, Enter on Delete asks first, Escape is Keep it: nothing deleted, focus back on the menu button
+  await page.keyboard.press("Space");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ask).toBeVisible();
+  await expect(page.locator("#reviewConfirmTitle")).toHaveText("Delete this simulation?");
+  await expect(page.locator("#reviewConfirmNo")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(menu).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  await expect(more).toBeFocused();
+  // Rename's dialog closed by Escape gives focus back the same way, the name unchanged
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#simRename")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#simRename")).toBeHidden();
+  await expect(more).toBeFocused();
+  await expect(rows.nth(1).locator(".sim-name")).toHaveText("Keys second");
+  // a rename that is saved draws the list again: focus is on the same row's menu button, under its new name
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Keys renamed");
+  await page.keyboard.press("Enter");
+  await expect(rows.nth(1).locator(".sim-name")).toHaveText("Keys renamed");
+  await expect(page.getByRole("button", { name: "More for Keys renamed" })).toBeFocused();
+  // and by keys to the end: Tab to Delete in the question, Space says yes, the row leaves the list, focus on the row left
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Space");
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#reviewConfirmYes")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator(".sim-name")).toHaveText("Keys first");
+  await expect(page.getByRole("button", { name: "More for Keys first" })).toBeFocused();
+});
+
 test("a day with its trades: the side's sections, the figures and the trades held to the layout rules", async ({ page, app }) => {
   test.setTimeout(180000);
   oneDay(app);

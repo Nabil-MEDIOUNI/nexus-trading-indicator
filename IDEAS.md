@@ -9,6 +9,11 @@ needs a sentence shape of its own and a test. Found 2026-11-25. The fresh review
 different field sides reads "leg, its low on a buy and its high on a sell", where one field reads "the low of leg", and a
 `than` with two sides is read as a ref ("the undefined undefined"), though the reader's header says it may be by side.
 
+## The Archived fold keeps its place by keys
+After an action on an archived simulation the list is drawn again with the Archived fold closed, so focus falls to the next
+visible menu button, not the row's own. Keeping the fold open across the redraw, and a keyboard test of an archived row,
+would close it. Escape on the row menu also reaches the page's other Escape handlers. Found by the review of 2026-11-25.
+
 ## The cold list of simulations, faster
 The first list after a start reads every event of every simulation: one of 20,000 events takes 300 to 380 ms, near its
 400 ms budget. A small summary a simulation (its counts and version, kept beside its events and rebuilt when the file
