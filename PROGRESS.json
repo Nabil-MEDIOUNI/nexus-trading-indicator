@@ -31,8 +31,8 @@
    "chapter": 0,
    "kind": "done when",
    "item": "The loop is scheduled. With the task deleted by hand, the next turn creates it again.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "2026-11-25: task b7a7d91d deleted by hand at 11:31. The turn fired at 11:38 found no 5-minute task and created d6634d2a"
   },
   {
    "id": "c1-001",
