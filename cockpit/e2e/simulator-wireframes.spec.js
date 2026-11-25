@@ -39,7 +39,9 @@ test("the first page: rows open their simulation, each has its action and its me
   await expect(rows.nth(0).locator(".sim-act")).toContainText("Continue day 1");
   await expect(rows.nth(1).locator(".sim-stands")).toHaveText("From an earlier build");
   await expect(rows.nth(1).locator(".sim-act")).toContainText("Open");
-  await expect(page.locator(".sim-archived summary")).toContainText("Archived");
+  // a count carries its unit: "1 simulation", "2 simulations"
+  await expect(page.locator(".sim-archived summary b")).toHaveText("Archived");
+  await expect(page.locator(".sim-archived summary .k")).toHaveText("1 simulation");
   await page.locator(".sim-archived summary").click();
   await expect(page.locator("#simArchived tbody tr")).toHaveCount(1);
   await heldAt(page, "#simulatorBody");
@@ -64,6 +66,7 @@ test("the first page: rows open their simulation, each has its action and its me
   await expect(rows).toHaveCount(1);
   await page.locator(".sim-archived summary").click();
   await expect(page.locator("#simArchived tbody tr")).toHaveCount(2);
+  await expect(page.locator(".sim-archived summary .k")).toHaveText("2 simulations");
   await page.locator("#simArchived").getByRole("button", { name: "More for Old one" }).click();
   await page.locator("#simRowMenu").getByRole("menuitem", { name: "Take out of the archive" }).click();
   await expect(rows).toHaveCount(2);
