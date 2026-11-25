@@ -872,7 +872,10 @@ def _match(headers, c):
         )
 
 
-def _name_free(name, but=None):
+def _name_free(name, but=None, back=False):
+    """A name is taken by a simulation in the list. An archived or a deleted one leaves its name free (DECISIONS.md,
+    2026-11-25), so one that comes back (restored or taken out of the archive) asks for its name again. back: "restore" or
+    "unarchive". A deleted one cannot be renamed, so its way out is to rename the other one. An archived one can be."""
     low = name.strip().lower()
     for c in courses():
         if c["id"] != but and c["status"] != "archived" and c["name"].lower() == low:
@@ -880,7 +883,13 @@ def _name_free(name, but=None):
                 409,
                 "name-taken",
                 "Another simulation has this name",
-                f"{c['name']} is the name of a course you have. Pick another name.",
+                {
+                    "restore": f"{c['name']} is the name of another simulation now. Rename that one first.",
+                    "unarchive": f"{c['name']} is the name of another simulation now. Rename this one or that one first.",
+                }.get(
+                    back,
+                    f"{c['name']} is the name of another simulation. Pick another name.",
+                ),
                 [{"pointer": "/name", "detail": "the name of another simulation"}],
             )
 
@@ -1057,8 +1066,8 @@ def _life(what, cid, headers, read_body):
             raise Problem(409, "course-" + what, "Not now", refused)
         if what == "rename":
             _name_free(data["name"], but=cid)
-        if what == "restore":
-            _name_free(c["name"], but=cid)
+        if what in ("restore", "unarchive"):
+            _name_free(c["name"], but=cid, back=what)
         _write(cid, key, type_, data)
     return _answer(200, course(cid))
 

@@ -62,6 +62,36 @@ class Lifecycle(T.CoursesBase):
         self.create("mine")
         self.problem(self.act(c["id"], "restore", "r1"), 409, "name-taken")
 
+    def test_a_deleted_simulations_name_is_used_again_and_its_restore_says_the_way_out(
+        self,
+    ):
+        # DECISIONS.md, 2026-11-25: a deleted name is free, as an archived one is. Coming back asks for the name again
+        old, _ = self.create("Mine")
+        self.act(old["id"], "delete", "d1")
+        new, _ = self.create("mine")
+        self.assertEqual(new["name"], "mine", "the deleted one's name is free")
+        st, _, got = self.act(old["id"], "restore", "r1")
+        self.problem((st, _, got), 409, "name-taken")
+        self.assertIn(
+            "Rename that one first", got["detail"], "a deleted one cannot be renamed"
+        )
+        self.act(new["id"], "rename", "rn1", {"name": "Mine again"})
+        st, _, got = self.act(old["id"], "restore", "r2")
+        self.assertEqual((st, got["status"]), (200, "locked"))
+        self.assertEqual(sorted(self.names()), ["Mine", "Mine again"])
+
+    def test_taking_one_out_of_the_archive_asks_for_its_name_too(self):
+        old, _ = self.create("Kept")
+        self.act(old["id"], "archive", "a1")
+        new, _ = self.create("kept")
+        res = self.act(old["id"], "unarchive", "u1")
+        self.problem(res, 409, "name-taken")
+        self.assertIn("Rename this one or that one first", res[2]["detail"])
+        self.assertEqual(C.course(old["id"])["status"], "archived", "left as it was")
+        self.act(old["id"], "rename", "rn1", {"name": "Kept before"})
+        st, _, got = self.act(old["id"], "unarchive", "u2")
+        self.assertEqual((st, got["status"]), (200, "locked"))
+
     def test_a_simulation_from_an_earlier_build_is_archived_renamed_and_deleted(self):
         c, _ = self.create("Old")
         cid = c["id"]
