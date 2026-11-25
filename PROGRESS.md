@@ -88,6 +88,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   their durations on performance.now() (a stopped test clock never ends the scout's budget otherwise).
 - The moments (95311386): tools/test-world/moments.js and its known-answer test. The clock jumping back and the machine
   sleeping a day are faults of part 9 (c15-048): tested on the full runs, with the live system.
-- Next: the mock chat (part 4, brought forward by the additions' Order): scripted streams standing in for Claude, a good
-  answer, a long one, a slow one, one cut half way, an error, a rate limit, a false claim about the chart, a look past
-  the cursor, an answer that draws. Built on e2e/fake-claude.py and claude_runner's CLAUDE_CMD.
+- The mock chat (part 4): tools/test-world/mock-chat.py, a stand-in for Claude through NEXUS_CLAUDE_CMD. Ten modes
+  (good, long, slow, cut, error, rate limit, false claim, look past, draws, silent), a script plays them in order, each
+  call logged. tests/test_mock_chat.py runs each through claude_runner: refusals carry their reason, a slow answer is
+  stopped and the page never hangs. What the platform does with a false claim, a look past and a drawing is Chapter 5.
+- Next: a known-answer world for each idea shape of A1 (shape 1, the session level event, exists as the marker of the
+  mock markets; shapes 2 to 4: the higher timeframe leg with a fib entry, the retest of a zone, a combination).
