@@ -71,8 +71,8 @@
    "chapter": 2,
    "kind": "done when",
    "item": "docs/simulator/split.json holds the seed, the dates and the week lists.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "docs/simulator/split.json: seed 20261125, history from 2013-10-07, 315 Study and 314 Check weeks dealt inside each quarter, Exam 2025-11-01 to 2026-10-31, Forward from 2026-11-26. tools/history-split.js writes it, server/history_split.py reads it, tests/history-split.test.js holds both equal at 2,000 moments"
   },
   {
    "id": "c2-003",

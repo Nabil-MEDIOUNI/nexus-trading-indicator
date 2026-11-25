@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The split of the history (Chapter 2)
+- Question: where the history starts, what happens to the week that straddles the Exam's start, and how weeks are dealt.
+- Choice: from Monday 2013-10-07, the first after Kraken's BTC archive begins. Whole UTC weeks Monday to Sunday before
+  the Exam, each quarter's weeks shuffled by seed 20261125 and cut in half, an odd quarter's extra week going to Study and
+  Check by turns. The week of 2025-10-27, which straddles the Exam's start, belongs to no part, and so do the days from
+  2026-11-01 to the build day 2026-11-25. Every market of a day is in the same part.
+- Reason: PLAN.md Chapter 2's rules, the Exam months of conflicts.md 13, and no week cut in two.
+- Source: PLAN.md Chapter 2. docs/simulator/split.json, tests/history-split.test.js.
+- Undo: write the file again with other dates: nothing has been counted on it yet.
+
 ### 2026-11-25. How the search counts and finds examples (A5)
 - Question: a condition's reader carries state from close to close (a step that waits, a plan that stands). How can a
   search be fast and still find only the windows the backtest finds?
