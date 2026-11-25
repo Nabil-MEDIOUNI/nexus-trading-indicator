@@ -81,5 +81,10 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - His note in FROM-ME.md (2026-11-25) applied: steps 0 to 6. The additions are docs/simulator/plan-additions.md, their
   23 items a1-001 to a15-001, the build order above, his day decision in DECISIONS.md. A fresh review found them applied
   faithfully (reviews/plan-additions.md) and six smaller points, fixed. FROM-ME.md cleared to his one line.
-- Next: Chapter 15's first parts, the rest of the mock clock (the page follows the server's clock, the tools load
-  tools/clock.js, the moments every run passes through).
+- The mock clock: the server (3dedc1bd, the whole server suite 783 OK) and the page (e72ff956). In the test world every
+  answer carries the clock as a cookie, the page follows a jump within 2 s. The page's test found a server bug, a body
+  no route read spoiling the next request on the connection: fixed, with a test. The Kraken code keeps the system clock.
+- Next: the tools load tools/clock.js (the detector first), then the moments every run passes through (00:30 UTC,
+  midnight Berlin, both clock changes, a week end, a year end, a leap day, each session's first and last minute), and
+  the clock jumping back and the machine sleeping a day. The whole server suite runs again for the change to every
+  request's dispatch.
