@@ -226,3 +226,43 @@ test("the day's and the week's facts are read by their field: a stop on the prev
   assert.strictEqual(got[0].kind, "forming", JSON.stringify(got));
   assert.ok(near(got[0].stop, at.day.prevLow * 0.99), `${got[0].stop} against ${at.day.prevLow * 0.99}`);
 });
+
+// ---- the grammar his words needed (docs/simulator-plan.md, phase 13a, 2026-11-24): a value a side, either one, a trigger
+const runOf = (s) => R.run(K.handle(whole[built.markets[0]], TO), s, { from: FROM, to: TO }).events;
+test("a value a side reads as the setup's own: the sweep by side finds what the sweep finds", () => {
+  const plain = sweep([]);
+  const BY = { tf: "5m", fact: "taken", where: { key: "Asia", side: { long: "low", short: "high" } } };
+  const bySide = { ...plain, steps: [{ ...plain.steps[0], checks: [plain.steps[0].checks[0], { ref: BY, exists: true }], keep: { swept: BY } }, plain.steps[1]] };
+  assert.deepStrictEqual(R.problems(bySide), []);
+  assert.deepStrictEqual(runOf(bySide), runOf(plain));
+  assert.ok(R.problems({ ...bySide, steps: [{ checks: [{ ref: { ...BY, where: { key: "Asia", side: { long: "low", short: "middle" } } }, exists: true }] }] }).includes('step 1: "middle" is not a side of taken'));
+});
+test("either one holds when one of its checks holds, never when none does", () => {
+  const plain = sweep([]);
+  const never = { ref: { fact: "session" }, is: "Nowhere" };
+  const either = { ...plain, steps: [{ ...plain.steps[0], checks: [plain.steps[0].checks[0], { any: [never, plain.steps[0].checks[1]] }] }, plain.steps[1]] };
+  assert.deepStrictEqual(R.problems(either), []);
+  assert.deepStrictEqual(runOf(either), runOf(plain));
+  const none = { ...plain, steps: [{ ...plain.steps[0], checks: [{ any: [never, never] }] }, plain.steps[1]] };
+  assert.deepStrictEqual(runOf(none), []);
+  assert.ok(R.problems({ ...plain, steps: [{ checks: [{ any: [never] }] }] }).includes('step 1: "either one" is two checks or more'));
+});
+test("an entry line's trigger steps come last, after the context's and the point of interest's", () => {
+  const trigger = { checks: [{ ref: { tf: "5m", fact: "lastBreak", field: "dir" }, is: { long: 1, short: -1 } }] };
+  const lines = [
+    { part: "context", condition: { steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] } },
+    { part: "entry", condition: { steps: [trigger], level: { at: "close" } } },
+    { part: "stop", condition: { level: { ref: { tf: "15m", fact: "leg", field: { long: "low", short: "high" } } } } },
+    { part: "target", condition: { level: { r: 2 } } },
+  ];
+  assert.deepStrictEqual(R.partProblems("entry", lines[1].condition), []);
+  const s = R.assemble({ side: "long", bind: { windows: ["London"], weekdays: [1] }, lines });
+  assert.strictEqual(s.steps.length, 2);
+  assert.deepStrictEqual(s.steps[1], trigger);
+  assert.deepStrictEqual(s.entry, { at: "close" });
+});
+test("each new form is said back in plain words", () => {
+  assert.strictEqual(R.say({ level: { ref: { tf: "15m", fact: "leg", field: { long: "low", short: "high" } } }, name: "stop" }), "The stop is the 15m last leg, its low on a buy and its high on a sell.");
+  assert.match(R.say({ steps: [{ checks: [{ ref: { tf: "5m", fact: "lastBreak", field: "dir" }, is: { long: 1, short: -1 } }] }] }), /is the trade's direction\.$/);
+  assert.match(R.say({ steps: [{ checks: [{ any: [{ ref: { fact: "session" }, is: "London" }, { ref: { fact: "session" }, is: "NYAM" }] }] }] }), /^First, either the window is London, or the window is NY AM\.$/);
+});

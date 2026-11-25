@@ -20,11 +20,12 @@ https://claude.ai/artifact/4dxuxYoWNYsPBL5b1yA3FS
 | 9 | The honesty checks | `tests/test_exam_ledger.py`, `e2e/simulator-mine.spec.js` | Done |
 | 10 | The pages as the wireframes, no dead ends | `e2e/simulator-wireframes.spec.js` | Done |
 | 11 | The bodyguard | `e2e/simulator-account.spec.js` | Done |
-| 12 | The design of the whole platform | `e2e/platform-layout.spec.js` | Not started |
+| 12 | The design of the whole platform | `e2e/platform-layout.spec.js` | Done |
 | 13 | Proof on real data: can it make a system | `tests/test_real_proof.py`, `docs/simulator-verdict.md` | Not started |
-| 14 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
-| 15 | The whole thing under stress | `e2e/simulator-whole.spec.js` | Not started |
-| 16 | A real trader's walk to a system | `e2e/simulator-walk.spec.js` | Not started |
+| 14 | Scan and review: his picks on a grid of blind moments | `e2e/simulator-scan.spec.js` | Not started |
+| 15 | Forward and Live | `e2e/simulator-live.spec.js` | Not started |
+| 16 | The whole thing under stress | `e2e/simulator-whole.spec.js` | Not started |
+| 17 | A real trader's walk to a system | `e2e/simulator-walk.spec.js` | Not started |
 
 A phase is done when its deciding test passes, its edge cases each have a test, the full suites are green, its pages were
 looked at rendered at 1280 and 390 wide, and one fresh review of its diff found nothing blocking. Then it is committed on
@@ -460,7 +461,31 @@ full Kraken history, with every number named by its version and every try counte
 **Rules.** Decided alone and logged in the ledger. The real Claude and the real history are read only. Nothing of his is
 sent anywhere but the Claude the platform already calls.
 
-## Phase 14: forward and Live
+## Phase 14: scan and review, his picks on a grid of blind moments
+
+**Goal.** His own trades in an hour instead of weeks. Asked by the trader on 2026-11-24: he says a condition in his
+words, the engine finds every moment it formed on every market, and he takes or passes each one on a grid of blind
+charts. Every pick is his, with his reason, so the setups are learned from him and his eye is measured.
+
+**Deciding test.** `e2e/simulator-scan.spec.js`: a condition confirmed, its moments counted, a grid of blind charts each
+cut at its moment with nothing after it loaded and no market or date shown, his take or pass with his story on each, and
+his picks measured against taking every moment and against random moments.
+
+1. A scan: a condition in his words, written by Claude, confirmed by him, run by the reader on every market. The count
+   by market and year, the moments kept.
+2. The grid: 6 to 12 moments a screen, from years he has not seen, each chart blind and cut at its moment (the cut
+   candles of Mine or not mine), its talk as a blind day's.
+3. His picks teach the Simulator exactly as a blind day does: lines, setups, families.
+4. What price did after the moments is shown only once his session is done, never before a pick.
+5. His picks against every moment and against random moments of the same markets and years. Every scan is a try,
+   counted with the others.
+
+**Edge cases.** A condition that never forms, one that forms ten thousand times, a grid left half done, a reload in the
+middle, a moment on a market with a gap in its history.
+
+**Stress.** A scan of every market over ten years inside its time budget, the grid of twelve charts fast on his laptop.
+
+## Phase 15: forward and Live
 
 **Goal.** The frozen pair on new days, as alerts he trades by hand.
 
@@ -474,7 +499,7 @@ into a day to talk through, and a setup that falls away sent back on his word.
 
 **Edge cases.** The prop desk's price differs from Kraken's. The history has a gap. The computer slept.
 
-## Phase 15: the whole thing under stress
+## Phase 16: the whole thing under stress
 
 **Goal.** Everything together, the way he will use it for weeks.
 
@@ -493,7 +518,7 @@ Only these: a decision that is his (a threshold, a name, a look, a change to wha
 proves wrong and that touches his decisions, or a phase whose third review cycle still finds something blocking.
 Everything else is decided from evidence and written in the ledger.
 
-## Phase 16: a real trader's walk to a system
+## Phase 17: a real trader's walk to a system
 
 **Goal.** The Simulator produces a real system, proven by using it as the trader would, from nothing to Live.
 

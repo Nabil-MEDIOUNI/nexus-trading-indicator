@@ -517,10 +517,18 @@ the line says, do not approximate it: answer CANNOT and say in one short sentenc
 
 THE FORMAT (JSON, nothing else)
 context or point of interest: {"steps": [{"checks": [check], "wait": closes it may wait after the step before, "keep": {"name": ref}}]}
+"wait" is a whole number of closes above 0, and only on a step that follows another: leave it out of the first step, and
+out of any step he gave no time limit
 entry, stop, target: {"level": {"ref": ref, "pct": offset in percent}} or, for the target, {"level": {"r": R from the entry}}
 invalidation: {"checks": [check]}
 check: {"ref": ref, "is": value} or {"ref": ref, "isnt": value} or {"ref": ref, "exists": true} or {"ref": ref, "within": ms} or {"ref": ref, "op": ">", "than": number or ref}
-ref: {"fact": "session" | "price" | "t"} or {"fact": "day" | "weekly", "field": name} or {"tf": "5m", "fact": name, "field": name, "where": {"field": value}} or {"kept": name, "field": name}"""
+ref: {"fact": "session" | "price" | "t"} or {"fact": "day" | "weekly", "field": name} or {"tf": "5m", "fact": name, "field": name, "where": {"field": value}} or {"kept": name, "field": name}
+either one: {"any": [check, check]} holds when one of its checks holds ("the previous day's high or its low")
+by the trade's side: wherever a field, a "where" value or a compared value goes, {"long": a, "short": b} is a on a buy and b
+on a sell ("in the direction" of a break or a swing: {"long": 1, "short": -1}, a direction is 1 up and -1 down, "beyond the leg": its low on a buy, its high on a
+sell, "the opposite side": the high on a buy, the low on a sell)
+a trigger on the entry: the entry line may be {"steps": [step], "level": {"at": "close"}}: its steps come after the others,
+and the trade enters at the close they hold"""
 
 
 def ask(part, words, known, history=None, open_value=None):
