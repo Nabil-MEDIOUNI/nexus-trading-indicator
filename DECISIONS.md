@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The cold list's speed test fails after other test files
+- Question: test_simulator_courses.SpeedBudgets (the list of 50 simulations, one of 20,000 events, cold, under 400 ms)
+  failed in two runs of a group of server files (404 ms, 430 ms). Raise the budget, rerun, or move it?
+- Options: raise the budget. Rerun until green. Run it alone. Make the list faster.
+- Choice: it runs alone, in its own process, in the change tier. The budget stays at 400 ms. Making the cold list faster
+  goes to IDEAS.md.
+- Reason: measured alone, 323 to 375 ms over four runs. After other files, 430 to 477 ms. The folder is emptied before each
+  test, so no file is left over: the cost is the process, not the list. Reading the lines in one call saved too little to
+  keep (undone). The skill's rule: never raise a budget without a measure, never rerun until green.
+- Source: the runs of 2026-11-25. The skill's checks (until-done-next, Tests stay fast).
+- Undo: put SpeedBudgets back in the group command of .until-done.json.
+
 ### 2026-11-25. A deleted simulation's name used again
 - Question: can a new simulation take the name of a deleted one, and what happens when the deleted one is restored?
 - Options: the name stays held by the deleted one until it is gone for good. Or the name is free, and a restore asks for it
