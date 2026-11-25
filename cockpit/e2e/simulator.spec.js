@@ -6,7 +6,7 @@ const path = require("path");
 const fs = require("fs");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, endedDay } = require("./simulator-helpers");
+const { api, oneDay, newCourse, endedDay, createOnPage } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -29,20 +29,44 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   await expect(page).toHaveURL(/\/simulator\/new/);
   await expect(page.locator("#simNewH")).toHaveText("New simulation");
   expect(await crumbs(page)).toEqual(["Simulator", "New simulation"]);
-  // every window on, RSI, S/R channels and Volume off
-  await expect(page.locator("input[name=simWin]")).toHaveCount(7);
-  await expect(page.locator("input[name=simWin]:checked")).toHaveCount(7);
-  expect(await page.locator("input[name=simLayer]:not(:checked)").evaluateAll((l) => l.map((x) => x.value))).toEqual(["rsi", "sr", "volume"]);
-  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("day");
-  // no name: said at the field, his picks stay
-  await page.locator("#simulatorBody").getByText("Scalping", { exact: true }).click();
-  await page.locator("#simulatorBody").getByText("NY midday", { exact: true }).click();
+  // four steps and a summary. No name: said at the field, the step stays
+  await expect(page.locator(".sim-new-steps li")).toHaveText(["1Name", "2Windows", "3Style", "4Markets", "5Summary"]);
+  await expect(page.locator(".sim-new-steps li[aria-current=step]")).toHaveText("1Name");
   await page.locator("#simNewGo").click();
   await expect(page.locator("#simNewErr")).toHaveText("Give this simulation a name.");
   await expect(page.locator("#simNewName")).toBeFocused();
-  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("scalp");
-  await expect(page.locator("input[name=simWin]:checked")).toHaveCount(6);
   await page.locator("#simNewName").fill("Simulation A");
+  await page.locator("#simNewGo").click();
+  // every window on: one switched off, then none is refused
+  await expect(page.locator("input[name=simWin]")).toHaveCount(7);
+  await expect(page.locator("input[name=simWin]:checked")).toHaveCount(7);
+  await page.locator("#simulatorBody").getByText("NY midday", { exact: true }).click();
+  await page.locator("#simNewGo").click();
+  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("day");
+  await page.locator("#simulatorBody").getByText("Scalping", { exact: true }).click();
+  // Back keeps every pick: the windows as he left them, then the style again
+  await page.locator("#simNewBack").click();
+  await expect(page.locator("input[name=simWin]:checked")).toHaveCount(6);
+  await page.locator("#simNewGo").click();
+  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("scalp");
+  await page.locator("#simNewGo").click();
+  // markets: his list (empty in Settings: all 73), None is refused
+  await expect(page.locator("input[name=simMkt]:checked")).toHaveCount(73);
+  await page.locator("[data-mkt=none]").click();
+  await page.locator("#simNewGo").click();
+  await expect(page.locator("#simNewErr")).toHaveText("Pick one market at least.");
+  await page.locator("[data-mkt=all]").click();
+  await page.locator("#simNewGo").click();
+  // the summary: each pick with its way back, RSI, S/R channels and Volume off
+  await expect(page.locator(".sim-sum dt")).toHaveText(["Name", "Windows", "Style", "Markets"]);
+  await expect(page.locator(".sim-sum")).toContainText("Scalping");
+  await expect(page.locator(".sim-sum")).toContainText("All 73");
+  expect(await page.locator("input[name=simLayer]:not(:checked)").evaluateAll((l) => l.map((x) => x.value))).toEqual(["rsi", "sr", "volume"]);
+  await page.getByRole("button", { name: "Change the style" }).click();
+  await expect(page.locator("#simStepH")).toHaveText("Step 3 of 5: Style");
+  await page.locator("#simNewGo").click();
+  await page.locator("#simNewGo").click();
+  await expect(page.locator("#simNewGo")).toHaveText("Create and trade day 1");
   await page.locator("#simNewGo").click();
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
   const [, cid, rid] = page.url().match(/simulator\/(c_[a-z0-9]+)\/days\/(r\d+)/);
@@ -104,11 +128,10 @@ test("several simulations side by side, Settings lists them, an address of befor
   await expect(page.locator("#setSim")).toContainText("Day trading");
   await page.locator("#setSim a", { hasText: "New simulation" }).click();
   await expect(page).toHaveURL(/\/simulator\/new/);
-  await page.locator("#simNewName").fill("Days");
-  await page.locator("#simNewGo").click();
+  await createOnPage(page, "Days");
   await expect(page.locator("#simNewErr")).toHaveText("Another simulation has this name. Pick another.");
-  await page.locator("#simNewName").fill("Again");
-  await page.locator("#simNewGo").click();
+  await expect(page.locator("#simStepH")).toHaveText("Step 1 of 5: Name"); // back on the name, every other pick kept
+  await createOnPage(page, "Again");
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+(\/days\/r\d+)?(\?|$)/); // no readable day left for its first day: its page says so
   await page.goto(`/simulator?asof=${ASOF}`);
   await expect(page.locator("#simList .sim-name")).toHaveText(["Days", "Again"]);

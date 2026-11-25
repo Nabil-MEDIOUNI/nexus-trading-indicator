@@ -221,3 +221,14 @@ test("the stress: twelve simulations with the longest names, and a simulation wi
     await heldAt(page, "#simulatorBody", WIDTHS);
   }
 });
+
+test("a new simulation: each of its five steps held to the layout rules at 1280 and 390", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto(`/simulator/new?asof=${ASOF}`);
+  await page.locator("#simNewName").fill("Layout of the steps");
+  for (let i = 0; i < 5; i++) {
+    await expect(page.locator("#simStepH")).toHaveText(new RegExp(`^Step ${i + 1} of 5`));
+    await heldAt(page, "#simulatorBody");
+    if (i < 4) await page.locator("#simNewGo").click();
+  }
+});

@@ -37,7 +37,7 @@
     list: () => call("GET", "/api/v1/courses"),
     get: (id) => call("GET", c(id)),
     // a simulation made ready to play in one request: { name, style, sessions }
-    create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}), ...(o.indicators ? { indicators: o.indicators } : {}) }, { key }),
+    create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}), ...(o.indicators ? { indicators: o.indicators } : {}), ...(o.markets ? { markets: o.markets } : {}) }, { key }),
     archive: (id, version, key) => call("POST", `${c(id)}/archive`, {}, { key, version }),
     copy: (id, body, key) => call("POST", `${c(id)}/copy`, body || {}, { key }), // a new simulation with its settings
     life: (id, what, body, key) => call("POST", `${c(id)}/${what}`, body || {}, { key }), // rename, archive, unarchive, delete, restore

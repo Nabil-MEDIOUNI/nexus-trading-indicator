@@ -63,3 +63,46 @@ test("copy, pause, resume, retire and bring back a simulation with the keyboard"
   await choose(page, "London mornings", "Bring back");
   await expect(row("London mornings")).toHaveCount(1);
 });
+
+// focus walks forward with Tab to the element, then Enter or Space acts on it
+async function tabTo(page, locator, key = "Enter") {
+  for (let i = 0; i < 120 && !(await locator.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(locator).toBeFocused();
+  if (key) await page.keyboard.press(key);
+}
+
+test("create a simulation in four steps and a summary with the keyboard, filled in from the last one", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  expect((await post(page, "/api/v1/courses", { name: "Before", style: "swing", sessions: ["london", "ny_am"], markets: ["BTC", "ETH"] }, "fill-src")).status).toBe(201);
+  await page.goto(`/simulator/new?asof=${ASOF}`);
+  const name = page.locator("#simNewName"), go = page.locator("#simNewGo"), step = page.locator("#simStepH");
+  await expect(page.locator("#simNewForm")).toContainText("start as in Before");
+  await tabTo(page, name, null);
+  await page.keyboard.type("Keyed in");
+  await page.keyboard.press("Enter"); // Enter in the name is Next
+  await expect(step).toHaveText("Step 2 of 5: Windows");
+  await expect(step).toBeFocused();
+  expect(await page.locator("input[name=simWin]:checked").evaluateAll((l) => l.map((x) => x.value))).toEqual(["london", "ny_am"]);
+  await tabTo(page, page.locator("input[name=simWin][value=asia]"), "Space"); // Asia on as well
+  await tabTo(page, go);
+  await expect(step).toHaveText("Step 3 of 5: Style");
+  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("swing");
+  await tabTo(page, go);
+  await expect(step).toHaveText("Step 4 of 5: Markets");
+  expect(await page.locator("input[name=simMkt]:checked").evaluateAll((l) => l.map((x) => x.value))).toEqual(["BTC", "ETH"]);
+  // Back by keyboard keeps the windows as picked, then on again
+  await tabTo(page, page.locator("#simNewBack"));
+  await expect(step).toHaveText("Step 3 of 5: Style");
+  await tabTo(page, page.locator("#simNewBack"));
+  expect(await page.locator("input[name=simWin]:checked").evaluateAll((l) => l.map((x) => x.value))).toEqual(["asia", "london", "ny_am"]);
+  for (const s of ["Step 3 of 5: Style", "Step 4 of 5: Markets", "Step 5 of 5: Summary"]) { await tabTo(page, go); await expect(step).toHaveText(s); }
+  await expect(page.locator(".sim-sum")).toContainText("BTC, ETH");
+  await expect(go).toHaveText("Create and trade day 1");
+  await tabTo(page, go);
+  await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+/);
+  const list = await page.evaluate(() => fetch("/api/v1/courses").then((r) => r.json()));
+  const made = list.courses.find((x) => x.name === "Keyed in");
+  const full = await page.evaluate((id) => fetch(`/api/v1/courses/${id}`).then((r) => r.json()), made.id);
+  expect([full.config.goal.style, full.config.windows.checkpoints, full.markets]).toEqual(["swing", ["asia", "london", "ny_am"], ["BTC", "ETH"]]);
+});

@@ -126,7 +126,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   spans refused outside their part). Test servers read a test split and backtest with no part (DECISIONS.md).
 - c2-004 passes: settings change until the first window, then frozen. A simulation keeps its markets, a copy of his rules
   and the gate numbers.
-- c2-001 half done: copy, pause, resume, retire and bring back by keyboard (e2e/simulator-life.spec.js).
-- Next: c2-001's other half, the page: create in four steps and a summary (name, windows, style, markets from his list), copy, pause and
-  retire, all by keyboard, the header with its state, stage and one next action. The states draft, simulating, stress
-  testing, live in forward, live and approved, paused, retired.
+- c2-001 passes: a new simulation in four steps and a summary (name, windows, style, markets from his list), filled in
+  from his last one, by keyboard. Copy, pause, resume, retire and bring back from its menu.
+- Chapter 2's four items pass. Next: the fresh reviewer for Chapter 2 (the split, the routes, the frozen fields, the
+  page), then c1-003. Then Chapter 3 with A1, A3 and A4.

@@ -46,16 +46,22 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Style | His choice of scalping, day trading or swing trading. It sets the chart a day opens on and nothing else |
 | Windows | The seven stretches of the day the engine names. All are on at the start. One switched off binds the system too |
 | On the chart | The layers a day shows. RSI, S/R channels and Volume start off |
+| Markets | The markets he really trades, from his list in Settings. His days are dealt from these only |
+| Name, Windows, Style, Markets, Summary | The five steps of a new simulation |
+| Step N of N: Name, Step N of N: Windows, Step N of N: Style, Step N of N: Markets, Step N of N: Summary | The heading of the step on screen |
+| Next, Back, Change, All N, None | Moving through the steps, and picking every market or none |
 | Trade day N | The one action of a simulation: open its next blind day |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |
-| From an earlier build | A simulation an earlier build made. Its days are kept as they were and no new day is dealt in it. He can rename, archive or delete it |
+| From an earlier build | A simulation an earlier build made. Its days are kept as they were and no new day is dealt in it. He can rename, retire or delete it |
 | Open | Opens a simulation's page, where no next day can be dealt |
-| More | A simulation's menu: rename it, archive it or take it out of the archive, delete it |
-| Rename, Archive, Take out of the archive, Delete | What the menu does. A delete asks first and keeps every day on disk |
+| More | A simulation's menu: rename, copy, pause or resume, retire or bring back, delete |
+| Rename, Copy, Pause, Resume, Retire, Bring back, Delete | What the menu does. A copy starts with its windows, style and markets and none of its days. A paused one deals no new day. A delete asks first and keeps every day on disk |
+| Copy the simulation | The dialog of a copy's name |
+| Paused | Where a paused simulation stands |
 | Rename the simulation | The dialog of a new name. A name is his, one a simulation |
 | Delete this simulation? | The question before a delete. Settings brings it back |
-| Archived | The simulations he archived, listed apart under the others. Each can be taken out again |
+| Retired | The simulations he retired, listed apart under the others. Each can be brought back |
 | Deleted simulations, Restore | In Settings: the simulations he deleted, each brought back with Restore |
 | How you trade, written, Checked against your days, Backtest, System | The four steps on a simulation's page: what the system has done, does now and does next |
 | Your setups | The table of a simulation's setups, one row a setup, each opening its own page |
