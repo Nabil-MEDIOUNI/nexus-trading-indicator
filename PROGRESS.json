@@ -1119,8 +1119,8 @@
    "chapter": "A5",
    "kind": "done when",
    "item": "A condition is edited and counted with Claude switched off.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_condition_by_hand.py: with Claude off (a stand-in that fails on any call and logs it), a stop written part by part through /lines/<id>/condition/write is checked and said back by the reader, kept and counted, and no call is made. The idea card's own editor (A5's text, 'on the card') is tested with Chapter 3's card"
   },
   {
    "id": "a6-001",
