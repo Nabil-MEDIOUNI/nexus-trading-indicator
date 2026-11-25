@@ -73,3 +73,17 @@ test("a count is kept by its fingerprint, a stopped one is not kept, and progres
   assert.strictEqual(again.windows, whole.windows);
   assert.notStrictEqual(S.fingerprint(other.setup, world.markets, from, to), S.fingerprint(setup, world.markets, from, to));
 });
+
+test("the count's fingerprint names the code it ran: a change in the reader, the kit or the facts is another count", () => {
+  const before = S.codeHash();
+  for (const f of S.CODE_FILES) {
+    const file = path.join(__dirname, "..", "tools", f), keep = fs.readFileSync(file, "utf8");
+    try {
+      fs.writeFileSync(file, `${keep}\n// a change\n`);
+      assert.notStrictEqual(S.codeHash(), before, f);
+    } finally {
+      fs.writeFileSync(file, keep);
+    }
+  }
+  assert.strictEqual(S.codeHash(), before, "every file back as it was");
+});

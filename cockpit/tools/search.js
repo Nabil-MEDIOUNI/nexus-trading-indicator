@@ -22,6 +22,15 @@ const K = require("./rule-kit.js");
 const X = require("./facts-index.js");
 
 const DAY = 86400000, M5 = 300000;
+// the code whose answer a count is: the reader, the kit, the facts it may name and the candles it loads, besides the
+// engine (X.ENGINE). A fix in any of them is another count, never the kept one (the review of 2026-11-25)
+const CODE_FILES = ["condition-reader.js", "rule-kit.js", "fact-catalogue.js", "history-candles.js"];
+const codeHash = (files = CODE_FILES) => {
+  const h = crypto.createHash("sha256");
+  for (const f of files) h.update(f + "|" + require("fs").readFileSync(require("path").join(__dirname, f), "utf8"));
+  return h.digest("hex").slice(0, 16);
+};
+const CODE = codeHash();
 const LEAD = 2 * DAY; // what the reader carries from close to close is warm two days in
 
 function sorted(x) {
@@ -30,7 +39,7 @@ function sorted(x) {
   return x;
 }
 function fingerprint(setup, markets, from, to) {
-  const body = JSON.stringify([sorted(setup), [...markets].sort(), from, to, R.VERSION, X.ENGINE]);
+  const body = JSON.stringify([sorted(setup), [...markets].sort(), from, to, R.VERSION, X.ENGINE, CODE]);
   return crypto.createHash("sha256").update(body).digest("hex").slice(0, 24);
 }
 
@@ -147,4 +156,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, fingerprint };
+module.exports = { count, examples, fingerprint, codeHash, CODE_FILES };
