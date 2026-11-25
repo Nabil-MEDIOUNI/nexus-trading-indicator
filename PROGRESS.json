@@ -39,8 +39,8 @@
    "chapter": 1,
    "kind": "done when",
    "item": "The three files exist, and every conflict has a decision and a reason.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "docs/simulator/inventory.md, answers.md, conflicts.md: 12 conflicts, each decided with a reason"
   },
   {
    "id": "c1-002",
