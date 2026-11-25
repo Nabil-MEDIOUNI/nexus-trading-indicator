@@ -122,6 +122,20 @@ def stamp(sp, before):
     return {"minutes": counts, "exam_from": before}
 
 
+def backtest_part():
+    """The part a frozen setup's backtest reads (PLAN.md Chapter 2): Check. A test server, whose split is all Study,
+    names none (NEXUS_BACKTEST_PART empty). Any other value is refused: a backtest never reads Study or the Exam."""
+    got = os.environ.get("NEXUS_BACKTEST_PART", "check")
+    if got not in ("check", ""):
+        raise C.Problem(
+            500,
+            "backtest-part",
+            "The backtest's part is wrong",
+            f"NEXUS_BACKTEST_PART is {got!r}: a backtest reads Check, or no part on a test server.",
+        )
+    return got or None
+
+
 def run_id(fp, st):
     return hashlib.sha256((fp + json.dumps(st, sort_keys=True)).encode()).hexdigest()[
         :16
@@ -137,7 +151,19 @@ _jobs = {}  # run id -> { state: running | stopped | failed, done, of, proc }
 _lock = threading.Lock()
 
 
-def _start(rid, setup, sp):
+# the longest a trade of each style may stay open, for the purging step (PLAN.md Chapter 2, its style table): until the
+# day's last window for scalping and day trading, several days for swing. The code has none, so these are assumed
+# (DECISIONS.md 2026-11-25)
+HOLD = {"scalp": 86400000, "day": 86400000, "swing": 7 * 86400000}
+
+
+def hold_of(c):
+    return HOLD.get(
+        ((c.get("config") or {}).get("goal") or {}).get("style"), HOLD["day"]
+    )
+
+
+def _start(rid, setup, sp, hold=None):
     out = os.path.join(home(), rid)
     job = {
         "setup": setup,
@@ -147,7 +173,8 @@ def _start(rid, setup, sp):
         "sets": SETS,
         # the backtest of a frozen setup reads Check only (PLAN.md Chapter 2): its trades form and close in Check weeks. A
         # test server's split is all Study, so it names no part (NEXUS_BACKTEST_PART empty) to test the scout as before
-        "part": os.environ.get("NEXUS_BACKTEST_PART", "check") or None,
+        "part": backtest_part(),
+        "hold": hold,
         "seed": seed_of(rid),
         "budget": BUDGET,
         "out": out,
@@ -538,6 +565,13 @@ def route(method, cid, rest, headers, read_body):
             "No market has readable days before the exam's months.",
         )
     st = stamp(sp, before)
+    # the part it reads and the split it was cut by are in its stamp: a run made before the split, or on another split,
+    # is never served as this one (the review of Chapter 2, H1)
+    import history_split
+
+    st["part"] = backtest_part()
+    st["split"] = history_split.file_hash()
+    st["hold"] = hold_of(c)
     rid = run_id(lk["fingerprint"], st)
     pidfile = os.path.join(home(), rid, "run.pid")
     with _lock:
@@ -577,5 +611,5 @@ def route(method, cid, rest, headers, read_body):
         )
     # the same locked setup on the same history is never computed twice
     if not os.path.exists(os.path.join(home(), rid, "done")):
-        _start(rid, lk["conditions"], sp)
+        _start(rid, lk["conditions"], sp, st["hold"])
     return 202, {}, H.view(_blank(C.course(cid)))

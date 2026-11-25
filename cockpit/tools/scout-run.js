@@ -21,7 +21,7 @@ process.stdin.on("end", async () => {
   const left = job.markets.filter((m) => !fs.existsSync(file(m.coin)));
   let done = job.markets.length - left.length;
   // part: the part of the history the backtest reads (PLAN.md Chapter 2): Check for a frozen setup
-  const jobs = left.map((m) => ({ coin: m.coin, setup: job.setup, from: m.from, to: m.to, sets: job.sets, seed: job.seed, budget: job.budget, part: job.part }));
+  const jobs = left.map((m) => ({ coin: m.coin, setup: job.setup, from: m.from, to: m.to, sets: job.sets, seed: job.seed, budget: job.budget, part: job.part, hold: job.hold }));
   await Pool.run(path.join(__dirname, "scout-worker.js"), jobs, {
     size: job.size || Pool.SIZE,
     timeout: job.timeout || 3 * 3600000, // a worker that hangs gives its market up after three hours

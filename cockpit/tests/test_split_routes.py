@@ -9,10 +9,13 @@ import tempfile
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
+import test_simulator_conditions as TC
 import test_simulator_rounds as TR
+import test_simulator_scout as TS
 
 import history_split
 import simulator_exam as E
+import simulator_rounds as S
 import simulator_scout as B
 
 DAY = 86400000
@@ -98,7 +101,14 @@ class TheSplitOnTheServer(TR.RoundsBase):
                 ["2024-01-08"], ["2024-01-15"], "2025-11-01", "2026-11-01", "2026-11-26"
             )
         )
+        saved, S.TODAY = (
+            S.TODAY,
+            lambda: "2026-11-25",
+        )  # his server's today: the split's Exam is over
+        self.addCleanup(setattr, S, "TODAY", saved)
         self.assertEqual(E.window("2026-11-25", 12, None), ("2025-11-01", "2026-11-01"))
+        # a setup locked before the Exam ended takes the same Exam, never a window counted back across Study and Check
+        self.assertEqual(E.window("2026-10-10", 12, None), ("2025-11-01", "2026-11-01"))
         self.assertEqual(
             E.window("2026-11-25", 12, "2026-06-01"), ("2025-11-01", "2026-06-01")
         )
@@ -120,6 +130,74 @@ class TheSplitOnTheServer(TR.RoundsBase):
         with self.assertRaisesRegex(ValueError, "not a part"):
             history_split.refuse_outside("everywhere", jan(9), jan(10))
         self.assertFalse(history_split.in_part("check", jan(9), jan(10)))
+
+
+class TheRoutesKeepToTheirPart(TS.ScoutBase):
+    """The routes, run for real on the made up history, whose test split is every week Study."""
+
+    def setUp(self):
+        super().setUp()
+        self.saved_part = os.environ.get("NEXUS_BACKTEST_PART")
+
+    def tearDown(self):
+        if self.saved_part is None:
+            os.environ.pop("NEXUS_BACKTEST_PART", None)
+        else:
+            os.environ["NEXUS_BACKTEST_PART"] = self.saved_part
+        super().tearDown()
+
+    def test_a_backtest_on_check_keeps_no_study_trade_and_is_never_the_run_made_without_a_part(
+        self,
+    ):
+        sid = self.planted()
+        self.act(f"/setups/{sid}/backtest/bar", {"avg_r": 0, "win_rate": 0}, "bar")
+        os.environ["NEXUS_BACKTEST_PART"] = ""  # a run made before the split: no part
+        self.act(f"/setups/{sid}/backtest", {}, "bt-none")
+        before = self.wait_done(sid)["report"]
+        self.assertGreater(before["whole"]["n"], 0, "the made up history has trades")
+        os.environ["NEXUS_BACKTEST_PART"] = "check"  # his server
+        st, _, got = self.act(f"/setups/{sid}/backtest", {}, "bt-check")
+        self.assertEqual(st, 202, got)
+        after = self.wait_done(sid)["report"]
+        self.assertNotEqual(
+            after["run"],
+            before["run"],
+            "another part is another run, never the old one served again",
+        )
+        self.assertEqual(
+            after["whole"]["n"], 0, "every week is Study: on Check there is no trade"
+        )
+        os.environ["NEXUS_BACKTEST_PART"] = "study"
+        st, _, got = self.act(f"/setups/{sid}/backtest", {}, "bt-study")
+        self.assertEqual(
+            (st, self.kind(got)), (500, "backtest-part"), "a backtest never reads Study"
+        )
+
+
+class TheCountKeepsToItsPart(TC.ConditionsBase):
+    def test_the_count_on_check_finds_nothing_in_study_weeks_and_a_part_that_is_none_is_refused(
+        self,
+    ):
+        sid, _ = self.setup_ready()
+        self.act(f"/setups/{sid}/bar", {"low": 5, "high": 60}, "bar1")
+        st, _, got = self.act(f"/setups/{sid}/count", {"part": "everywhere"}, "cn-bad")
+        self.assertEqual((st, self.kind(got)), (422, "invalid"))
+        st, _, got = self.act(f"/setups/{sid}/count", {"part": "check"}, "cn-check")
+        self.assertEqual(st, 202, got)
+        check = self.wait_count(sid, 1)
+        self.assertEqual(
+            (check["count"]["formings"], check["count"]["days"]),
+            (0, 0),
+            "every week is Study",
+        )
+        st, _, got = self.act(f"/setups/{sid}/count", {}, "cn-study")
+        self.assertEqual(st, 202, got)
+        check = self.wait_count(sid, 1)
+        self.assertGreater(
+            check["count"]["formings"],
+            0,
+            "Study by default: the made up history's plans",
+        )
 
 
 if __name__ == "__main__":

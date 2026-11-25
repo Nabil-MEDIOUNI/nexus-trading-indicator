@@ -111,6 +111,12 @@ GATES = {
 }
 
 
+def markets_all():
+    import markets
+
+    return list(markets.COINS)
+
+
 def _his_markets():
     """His market list in Settings (empty: every market of his Kraken list)."""
     import markets
@@ -146,7 +152,10 @@ def _markets_of(value, pointer="/markets"):
         or len(set(value)) != len(value)
     ):
         e = [
-            {"pointer": pointer, "detail": "one or more markets of his list, each once"}
+            {
+                "pointer": pointer,
+                "detail": "one or more markets of your list, each once",
+            }
         ]
         raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
     return sorted(value)
@@ -1232,7 +1241,8 @@ def _copy(cid, headers, read_body):
     )
     data = {"config": json.loads(json.dumps(src["config"]))}
     data["config"]["goal"]["name"] = goal["name"]
-    data["markets"] = list(src.get("markets") or []) or _his_markets()
+    # its markets as it traded them: one made before traded every market, so its copy does too
+    data["markets"] = list(src.get("markets") or markets_all())
     data["rules"] = _his_rules()
     data["gates"] = json.loads(json.dumps(src.get("gates") or GATES))
     data["copied_from"] = cid

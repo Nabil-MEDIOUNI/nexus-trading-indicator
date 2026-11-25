@@ -128,5 +128,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and the gate numbers.
 - c2-001 passes: a new simulation in four steps and a summary (name, windows, style, markets from his list), filled in
   from his last one, by keyboard. Copy, pause, resume, retire and bring back from its menu.
-- Chapter 2's four items pass. Next: the fresh reviewer for Chapter 2 (the split, the routes, the frozen fields, the
-  page), then c1-003. Then Chapter 3 with A1, A3 and A4.
+- The fresh review of Chapter 2 (docs/simulator/reviews/chapter-2.md) found 15 problems. H1 to H3, M1, M3, M5, L1 to L3
+  and L7 are fixed (DECISIONS.md). M4, M2 and L6 are the items c2-005, c2-006 and c2-007.
+- Next: c2-005 (settings on the simulation's page before day 1), c2-006, c2-007, then c1-003. Then Chapter 3 with A1,
+  A3 and A4.

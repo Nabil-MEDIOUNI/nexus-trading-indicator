@@ -80,7 +80,7 @@
    "kind": "done when",
    "item": "A test proves every data route refuses dates outside the part it was given.",
    "passes": true,
-   "note": "tests/test_split_routes.py (the server: blind days from Study only, the backtest's job on Check, the Exam the split's Exam, a span outside its part refused) and tests/split-routes.test.js (the tools: the count keeps its part, examples Study only, the scout keeps trades formed and closed in its part, refusals name the first day outside)"
+   "note": "Reopened by the review of Chapter 2 (H1 to H3, M1, M3, M5) and fixed: tests/test_split_routes.py runs the routes for real (blind days from Study, the backtest on Check keeps no Study trade and is never the run made without a part, a backtest on Study refused, the count on Check finds nothing in Study weeks and a part that is none is refused, the Exam the split's Exam for every lock). The backtest keeps a trade by the style's longest hold, never by its real exit"
   },
   {
    "id": "c2-004",
@@ -89,6 +89,30 @@
    "item": "A test proves a frozen field cannot change after the first window is served.",
    "passes": true,
    "note": "tests/test_simulation_settings.py: windows, style and markets change through /courses/<id>/settings until a window is served, then each is refused (409 frozen, copy the simulation) and the simulation stays as it was. A new simulation trades his markets in Settings (all 73 when empty) and keeps a copy of his rules and the gate numbers that a later change of Settings never rewrites. One made before still opens"
+  },
+  {
+   "id": "c2-005",
+   "chapter": 2,
+   "kind": "review",
+   "item": "A simulation's windows, style and markets can be changed on its own page until its first window is served, and Create makes it without dealing day 1 (review of Chapter 2, M4).",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-006",
+   "chapter": 2,
+   "kind": "review",
+   "item": "The account of a simulation is played on the copy of his rules saved with it, never on live Settings or the defaults, and a test changes Settings and finds the result unchanged (review of Chapter 2, M2).",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-007",
+   "chapter": 2,
+   "kind": "review",
+   "item": "Chapter 2's edge rules: thin windows (95 percent of minutes, silences) tagged and left out of gates, markets under 12 months before the Exam in no gate, the warning when purging drops more than 1 swing window in 5, markets added later marked (review of Chapter 2, L6).",
+   "passes": false,
+   "note": ""
   },
   {
    "id": "c3-001",

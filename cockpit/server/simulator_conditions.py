@@ -349,7 +349,7 @@ def span(c):
     return {coin: (dates[0], before) for coin, dates in pool.items() if dates}
 
 
-def _count(cid, sid, fp, setup, sp, key_of):
+def _count(cid, sid, fp, setup, sp, key_of, part="study"):
     key = (cid, sid)
     total, result = {"formings": 0, "days": 0}, {}
     try:
@@ -362,6 +362,7 @@ def _count(cid, sid, fp, setup, sp, key_of):
                     "markets": [coin],
                     "from": frm,
                     "to": to,
+                    "part": part,
                 },
                 timeout=3600,
             )
@@ -395,6 +396,7 @@ def _count(cid, sid, fp, setup, sp, key_of):
                     "formings": total["formings"],
                     "days": total["days"],
                     "span": {k: list(v) for k, v in sp.items()},
+                    "part": part,
                     "versions": {**versions(), "player": PLAYER},
                 },
             )
@@ -948,6 +950,16 @@ def _count_route(c, sid, key, body):
     r = _replayed(cid, key)
     if r:
         return r
+    # the part it counts on (PLAN.md Chapter 2): Study unless he asks for Check or the Exam. Only counts are read there
+    part = (body or {}).get("part", "study")
+    if part not in ("study", "check", "exam"):
+        raise C.Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "part is study, check or exam",
+            [{"pointer": "/part", "detail": "study, check or exam"}],
+        )
     setup, fp, _ = _current(c, sid)
     sp = span(c)
     if not sp:
@@ -968,7 +980,7 @@ def _count_route(c, sid, key, body):
         C._write(cid, key, "count.asked", {"setup": sid, "fingerprint": fp})
     threading.Thread(
         target=_count,
-        args=(cid, sid, fp, setup, sp, key),
+        args=(cid, sid, fp, setup, sp, key, part),
         daemon=True,
         name=f"count-{sid}",
     ).start()

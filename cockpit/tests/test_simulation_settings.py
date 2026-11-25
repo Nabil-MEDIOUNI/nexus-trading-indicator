@@ -84,6 +84,24 @@ class Settings(TR.RoundsBase):
             (after["config"]["goal"]["style"], after["markets"]), ("swing", ["ETH"])
         )
 
+    def test_a_change_written_after_the_first_window_is_not_taken_by_the_fold(self):
+        self.days("ETH", ["2024-01-09"])
+        c = self.made()
+        st, _, r = self.deal(c["id"], "d1")
+        self.assertEqual(st, 201, r)
+        # past the route: an event written by hand, or replayed from an older log
+        C._write(
+            c["id"],
+            "by-hand",
+            "course.configured",
+            {"style": "scalp", "markets": ["ETH"]},
+        )
+        got = C.course(c["id"])
+        self.assertEqual(
+            (got["config"]["goal"]["style"], got["markets"]),
+            ("day", None),
+        )
+
     def test_a_market_not_on_his_list_or_an_unknown_setting_is_refused(self):
         c = self.made()
         for body in (

@@ -6,6 +6,21 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The review of Chapter 2, acted on
+- Question: a fresh review found 15 problems (docs/simulator/reviews/chapter-2.md).
+- Choice: fixed now. H1: a backtest's run id carries its part, the split's hash and the hold, so a run made before the
+  split is never served as the Check backtest. H2: the Exam is the split's Exam for every lock once that Exam is over by
+  today. H3: the count route takes a part (study, check or exam, Study by default) and refuses any other, and the tests
+  run the routes. M1: the backtest keeps a trade when its style's longest hold from forming stays in Check, never by its
+  real exit. The holds are assumed, the code has none: 1 day for scalping and day trading, 7 days for swing
+  (simulator_scout.HOLD). M3: NEXUS_BACKTEST_PART takes only check or empty. M5: tests that fail when each guard goes.
+  L1, L2, L3, the create retry of L7.
+- Made items: M4 (c2-005), M2 (c2-006), L6 (c2-007).
+- Accepted: L4, a blind day's chart reaches back into Check weeks for its context. A chart needs its past, and Check is
+  kept from outcomes, not from price. L5, the Exam's key is its request key: the ledger refuses a second use per version,
+  and the Exam page asks first.
+- Source: PLAN.md Chapter 2. Undo: revert the commit.
+
 ### 2026-11-25. Pause, copy and retire a simulation
 - Question: PLAN.md Chapter 2 names the states paused and retired, and asks for copy, pause and retire from the page.
 - Choice: Retire is the page's word for the archive that already worked (same route, same event, its list "Retired",

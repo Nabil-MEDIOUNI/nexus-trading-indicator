@@ -67,6 +67,7 @@
   // the one action of a simulation: its open day, or the next one
   function action(x, cls) {
     if (x.status !== "locked") return `<a class="btn ${cls}" href="/simulator/${esc(x.id)}">Open</a>`;
+    if (x.paused) return `<button type="button" class="btn primary ${cls}" data-resume="${esc(x.id)}">Resume</button>`; // a paused one deals no day
     return x.open
       ? `<a class="btn primary ${cls}" href="/simulator/${esc(x.id)}/days/${esc(x.open.id)}">Continue day ${x.open.n}</a>`
       : `<button type="button" class="btn primary ${cls}" data-deal="${esc(x.id)}">Trade day ${x.next}</button>`;
@@ -278,7 +279,8 @@
       if (!d.ok && root.toast) toast(d.problem.detail || d.problem.title, true);
       return;
     }
-    busy = false; draft.key = null;
+    busy = false;
+    if (r.status) draft.key = null; // refused: a new try is a new request. No answer: the retry keeps its key, one simulation
     const k = API().kind(r.problem), onName = ((r.problem.errors || [])[0] || {}).pointer === "/name";
     if (k === "name-taken" || onName) { draft.step = 0; draft.at = "name"; }
     draft.err = k === "name-taken" ? "Another simulation has this name. Pick another." : k === "invalid" && onName ? "Use 1 to 28 characters: letters, digits and spaces." : r.problem.detail || r.problem.title;
@@ -421,6 +423,7 @@
     if (t.id === "simNewBack") return toStep(draft.step - 1);
     if (t.dataset.step) return toStep(+t.dataset.step);
     if (t.dataset.mkt) { body().querySelectorAll("input[name=simMkt]").forEach((x) => { x.checked = t.dataset.mkt === "all"; }); return; }
+    if (t.dataset.resume) return life("resume", t.dataset.resume);
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });

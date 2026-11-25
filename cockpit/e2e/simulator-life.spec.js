@@ -33,6 +33,8 @@ test("copy, pause, resume, retire and bring back a simulation with the keyboard"
   // pause: the row says so, and its menu now offers Resume
   await choose(page, "London mornings", "Pause");
   await expect(row("London mornings").locator(".sim-stands")).toHaveText("Paused");
+  await expect(row("London mornings").locator(".sim-act [data-deal]")).toHaveCount(0); // no day to trade while paused
+  await expect(row("London mornings").locator(".sim-act")).toContainText("Resume");
   await choose(page, "London mornings", "Resume");
   await expect(row("London mornings").locator(".sim-stands")).toHaveText("Learning how you trade");
 
