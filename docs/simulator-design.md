@@ -52,6 +52,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Next, Back, Change, All N, None | Moving through the steps, and picking every market or none |
 | Create | Makes the simulation and opens its page. Day 1 is dealt from there, by Trade day N |
 | Settings, Change settings, Save | A simulation's windows, style and markets on its page, changed until day 1 is dealt, then frozen |
+| Add markets, Add, Added later | After day 1 a market can still be added. Its days are marked Added later once they are done |
 | Trade day N | The one action of a simulation: open its next blind day |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |

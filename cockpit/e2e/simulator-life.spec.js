@@ -136,7 +136,14 @@ test("its settings change on its page until day 1, then they are frozen", async 
   await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
   await expect(card).toContainText("Frozen since day 1 was dealt");
   await expect(card.getByRole("link", { name: "Change settings" })).toHaveCount(0);
-  await page.goto(`/simulator/${made.body.id}/settings?asof=${ASOF}`);
-  await expect(page.locator("#simSetForm")).toHaveCount(0);
-  await expect(page.locator("#simulatorBody")).toContainText("froze when day 1 was dealt");
+  // a market can still be added: the ones it trades stay ticked and fixed, the one added is marked added later
+  await tabTo(page, card.getByRole("link", { name: "Add markets" }));
+  await expect(page.locator("#simSetFormH")).toHaveText("Add markets to Change me");
+  await expect(page.locator("input[name=simMkt][value=ALGO]")).toBeDisabled();
+  await expect(page.locator("input[name=simMkt][value=ALGO]")).toBeChecked();
+  await tabTo(page, page.locator("input[name=simMkt][value=BTC]"), "Space");
+  await tabTo(page, page.locator("#simSetGo"));
+  await expect(page).toHaveURL(new RegExp(`/simulator/${made.body.id}$`));
+  await expect(card).toContainText("ALGO, BTC");
+  await expect(card).toContainText("Added later: BTC on");
 });
