@@ -702,6 +702,13 @@ def _fold(cid, events):
 
 def course(cid):
     """The course as its events tell it, or None. Kept until its file changes."""
+    got = _course_and_stat(cid)
+    return got[1] if got else None
+
+
+def _course_and_stat(cid):
+    """(the events file's stat, the course as those events tell it), the one pair a read made, or None. The list's
+    summary takes this pair: never a newer pair another request stored meanwhile (the review of 2026-11-25)."""
     if not isinstance(cid, str) or not re.fullmatch(COURSE_ID, cid):
         return None
     path = os.path.join(ROOT, cid, "events.jsonl")
@@ -713,7 +720,7 @@ def course(cid):
     with _FOLD_LOCK:
         hit = _FOLD.get(path)
         if hit and hit[0] == stat:
-            return json.loads(json.dumps(hit[1]))
+            return stat, json.loads(json.dumps(hit[1]))
     got = LOG.read(cid)
     c = _fold(cid, got["events"])
     # a log that holds events this code no longer knows was written by an earlier build: the simulation is kept as it
@@ -723,7 +730,7 @@ def course(cid):
         c["status"] = "before"
     with _FOLD_LOCK:
         _FOLD[path] = (stat, c)
-    return json.loads(json.dumps(c)) if c else None
+    return stat, (json.loads(json.dumps(c)) if c else None)
 
 
 # ---- the list's summary: each simulation's line on the first page, all in one file beside the simulations
@@ -733,10 +740,18 @@ def course(cid):
 # them. One file, not one a simulation: a file just written is slow to open the first time on this machine (measured
 # 2026-11-25: 20 ms an open, then 0.5 ms), and one file pays that once.
 def _summary_code():
-    import inspect
-
-    src = "".join(inspect.getsource(f) for f in (_light, _counts, _fold, course))
-    return hashlib.sha256(src.encode("utf-8")).hexdigest()[:16]
+    """The hash of the whole code a summary line comes from: every simulator module and the readable days, read as
+    files. A fold reaches into several of them, so a change to any one is a change of the summary (the review of
+    2026-11-25 found a hash of a few functions missed _fold_one and the days' rules)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    h = hashlib.sha256()
+    for f in sorted(os.listdir(here)):
+        if f.endswith(".py") and (
+            f.startswith("simulator_") or f == "readable_days.py"
+        ):
+            with open(os.path.join(here, f), "rb") as fh:
+                h.update(f.encode() + bytes([0]) + fh.read())
+    return h.hexdigest()[:16]
 
 
 _SUMMARY_CODE = None
@@ -798,18 +813,19 @@ def _light_of(cid, saved, code):
             return line["light"], line["status"], line["created_ms"], None
     except (AttributeError, KeyError, TypeError):
         pass  # no line, a broken one or an old one: the events are read
-    c = course(cid)
-    if not c:
+    got = _course_and_stat(
+        cid
+    )  # the one pair this read made: its stat and the content it read
+    if not got or not got[1]:
         return None
-    with _FOLD_LOCK:  # the stat the read itself used: reading can change the file (a cut last line made whole)
-        hit = _FOLD.get(path)
+    read_stat, c = got
     light = _light(c)
     return (
         light,
         c["status"],
         c["created_ms"],
         {
-            "stat": list(hit[0]) if hit else stat,
+            "stat": list(read_stat),
             "code": code,
             "light": light,
             "status": c["status"],
