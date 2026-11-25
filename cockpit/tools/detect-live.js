@@ -12,6 +12,7 @@
 // With no setup in the file the detector is idle and reads nothing.
 //   node cockpit/tools/detect-live.js [--coins BTC,ETH] [--now <ms>] [--since <ms>]   prints { at, trades, errors }
 "use strict";
+require("./clock.js"); // the time of day from the test world's clock when the server runs one (PLAN.md Chapter 15)
 const path = require("path"), fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
 const T = require("./history-candles.js");

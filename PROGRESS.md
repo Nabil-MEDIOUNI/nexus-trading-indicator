@@ -84,7 +84,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - The mock clock: the server (3dedc1bd, the whole server suite 783 OK) and the page (e72ff956). In the test world every
   answer carries the clock as a cookie, the page follows a jump within 2 s. The page's test found a server bug, a body
   no route read spoiling the next request on the connection: fixed, with a test. The Kraken code keeps the system clock.
-- Next: the tools load tools/clock.js (the detector first), then the moments every run passes through (00:30 UTC,
+- The whole server suite after the dispatch change: 786 OK. The four tools the server starts load tools/clock.js,
+  their durations on performance.now() (a stopped test clock never ends the scout's budget otherwise).
+- Next: the moments every run passes through (00:30 UTC,
   midnight Berlin, both clock changes, a week end, a year end, a leap day, each session's first and last minute), and
   the clock jumping back and the machine sleeping a day. The whole server suite runs again for the change to every
   request's dispatch.
