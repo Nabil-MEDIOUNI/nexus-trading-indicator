@@ -1216,7 +1216,7 @@
    "kind": "done when",
    "item": "A replayed day where an open trade's worst point would breach the daily limit is shown as a breach on equity.",
    "passes": false,
-   "note": ""
+   "note": "Also test his day decision of 2026-11-25 here: a loss planted between 00:00 and 00:30 Berlin counts on the firm's 00:30 UTC day for the 3 percent rule and on the Berlin day for his own limits"
   },
   {
    "id": "a14-002",
