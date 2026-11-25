@@ -6,6 +6,26 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. A name that differs only by letter case or by spaces at its ends
+- Question: is "London " the same name as "london" when he renames a simulation?
+- Options: the same name, refused while the other is in the list. Two names, both allowed.
+- Choice: the same name. A rename to it is refused with "name-taken" while the other one is in the list. A simulation may
+  take its own name in another case ("london" to "London"). The ends are trimmed before the name is kept, and a name an
+  earlier build kept with spaces at its ends is trimmed before it is compared. Names are compared by Unicode's canonical
+  caseless match (NFD, casefold, NFD), so "STRASSE" is "Straße" and "Café" with its accent as one letter or as two is one
+  name. A rename gets the same name check as a new simulation (no tab, new line or zero width space), and holds the same
+  lock as a new one while it checks and writes the name.
+- Reason: the code already compared `name.strip().lower()` and kept the name trimmed, and a test already refused "second"
+  beside "Second". `lower` misses some letters and two spellings of one accent. The fresh review of the change found the
+  other ways to two equal names: a rename skipped the new name's check, and two renames at once did not share a lock.
+  Spaces inside a name are not touched: the question names only the ends.
+- Source: the code, `cockpit/server/simulator_courses.py` `_name_free` and `_life`, `cockpit/tests/test_simulator_lifecycle.py`.
+  The Python documentation, `str.casefold` (https://docs.python.org/3/library/stdtypes.html#str.casefold). The Unicode
+  Standard, chapter 3.13, D145, canonical caseless match.
+- Undo: in `_name_free`, compare `name.strip().lower()` with the stored `c["name"].lower()` and drop `_name_key`. In `_life`,
+  the length check alone for a rename and `LOG.hold(cid)` alone. Remove the two tests "a name differing only by case or by
+  spaces at its ends" and "an earlier build's name kept with spaces at its ends is the same name".
+
 ### 2026-11-25. A value the same on both sides, said once: which values
 - Question: the item names a by-side value ("up on a buy and up on a sell"). A by-side field and a by-side `where` value
   are said by the same reader. Do they follow the same rule?

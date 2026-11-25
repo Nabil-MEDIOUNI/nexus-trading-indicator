@@ -56,6 +56,59 @@ class Lifecycle(T.CoursesBase):
         self.assertEqual((st, got["status"]), (200, "locked"))
         self.assertEqual(sorted(self.names()), ["London mornings", "Second"])
 
+    def test_a_name_differing_only_by_case_or_by_spaces_at_its_ends(self):
+        """DECISIONS.md 2026-11-25: "London " and "london" are one name."""
+        self.create("london")
+        c, _ = self.create("Other")
+        cid = c["id"]
+        for i, name in enumerate(["London ", " LONDON", "london", "  lONDON  "]):
+            self.problem(
+                self.act(cid, "rename", f"case{i}", {"name": name}), 409, "name-taken"
+            )
+        # a tab, a new line or a zero width space is refused as a new name is: never a second "london"
+        for i, name in enumerate(["\tLondon\n", "Lon​don"]):
+            self.problem(
+                self.act(cid, "rename", f"ctl{i}", {"name": name}), 422, "invalid"
+            )
+        # caseless as Unicode says: the German sharp s is "ss", an accent as one letter or as two is one name
+        self.create("Straße")
+        self.problem(
+            self.act(cid, "rename", "sharp", {"name": "STRASSE"}), 409, "name-taken"
+        )
+        self.create("Café")
+        self.problem(
+            self.act(cid, "rename", "accent", {"name": "CAFÉ"}), 409, "name-taken"
+        )
+        # its own name in another case, with spaces at its ends, is its own: kept trimmed
+        st, _, got = self.act(cid, "rename", "own", {"name": " OTHER  "})
+        self.assertEqual((st, got["name"]), (200, "OTHER"))
+        self.assertEqual(sorted(self.names()), ["Café", "OTHER", "Straße", "london"])
+
+    def test_an_earlier_builds_name_kept_with_spaces_at_its_ends_is_the_same_name(self):
+        """A name an earlier build kept untrimmed still holds its name against another case."""
+        old, _ = self.create("Old")
+        with open(os.path.join(C.ROOT, old["id"], "events.jsonl"), "a") as f:
+            line = {
+                "n": 2,
+                "id": "x",
+                "type": "course.renamed",
+                "v": 1,
+                "at": 1,
+                "berlin": "",
+                "key": None,
+                "data": {"name": " Tokyo "},
+            }
+            f.write(json.dumps(line) + "\n")
+        self.assertIn(" Tokyo ", self.names())
+        c, _ = self.create("Other")
+        self.problem(
+            self.act(c["id"], "rename", "tk", {"name": "tokyo"}), 409, "name-taken"
+        )
+        # a restore asks for its name the same way, in another case
+        self.act(c["id"], "delete", "d1")
+        self.create("OTHER ")
+        self.problem(self.act(c["id"], "restore", "r1"), 409, "name-taken")
+
     def test_a_restore_whose_name_was_taken_meanwhile_is_refused(self):
         c, _ = self.create("Mine")
         self.act(c["id"], "delete", "d1")

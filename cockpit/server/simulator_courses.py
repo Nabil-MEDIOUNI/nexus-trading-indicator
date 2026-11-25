@@ -872,13 +872,20 @@ def _match(headers, c):
         )
 
 
+def _name_key(name):
+    """What two names are compared by: the ends trimmed, then the Unicode canonical caseless match (NFD, casefold, NFD),
+    so "STRASSE" is "Straße" and an accent written as one letter or as two is one name (DECISIONS.md, 2026-11-25)."""
+    nfd = lambda s: unicodedata.normalize("NFD", s)  # noqa: E731
+    return nfd(nfd(name.strip()).casefold())
+
+
 def _name_free(name, but=None, back=False):
     """A name is taken by a simulation in the list. An archived or a deleted one leaves its name free (DECISIONS.md,
     2026-11-25), so one that comes back (restored or taken out of the archive) asks for its name again. back: "restore" or
     "unarchive". A deleted one cannot be renamed, so its way out is to rename the other one. An archived one can be."""
-    low = name.strip().lower()
+    low = _name_key(name)
     for c in courses():
-        if c["id"] != but and c["status"] != "archived" and c["name"].lower() == low:
+        if c["id"] != but and c["status"] != "archived" and _name_key(c["name"]) == low:
             raise Problem(
                 409,
                 "name-taken",
@@ -1041,20 +1048,17 @@ def _life(what, cid, headers, read_body):
     type_, may, refused = _LIFE[what]
     data = {}
     if what == "rename":
-        name = body.get("name")
-        if not (isinstance(name, str) and 1 <= len(name.strip()) <= NAME_MAX):
-            raise _invalid(
-                [
-                    {
-                        "pointer": "/name",
-                        "detail": f"a name of 1 to {NAME_MAX} characters",
-                    }
-                ]
-            )
+        name, errors = body.get("name"), []
+        _check_field("name", ("name",), name, errors)  # the same check as a new name
+        if errors:
+            raise _invalid(errors)
         data = {"name": name.strip()}
     if not course(cid):
         raise _not_found()
-    with LOG.hold(cid):
+    with (
+        _CREATE,
+        LOG.hold(cid),
+    ):  # a name checked and written in one turn, as a new one is
         c = course(cid)
         same = LOG.same_request(cid, key, type_, data)
         if same:
