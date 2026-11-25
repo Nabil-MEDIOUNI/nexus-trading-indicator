@@ -102,7 +102,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - A5, first slice: tools/facts-index.js, the engine's events, series and liquidity levels per market and timeframe, built
   read only from a history, tagged with the engine's code, read by rule-kit's prep in place of working them out. a5-001
   passes (parity at 1,000 moments).
-- Next: the search itself (tools/search.js): a condition's candidate days from the index (its windows, weekdays and the
-  cheapest check first), the reader run on those days only, examples within 5 s, the full count in the background with
-  progress, a stop, and kept by the condition's fingerprint. Then a5-002 (5 years of 73 markets in the background) and
-  a5-003 (with Claude off).
+- A5, the search: tools/search.js, the count (the reader's full run a market, from the facts index, kept by its
+  fingerprint, progress, a stop) and examples (seeded months with a two day warm up, within 5 s, each a window of the
+  full count). tests/search.test.js, unit 474 green twice.
+- Next: a5-002, a 5 year count over his 73 markets in the background without slowing the page: the index built read only
+  from his history under the data home (a long job, detached, logged), the count run detached, the page's speed
+  measured during it. Then a5-003 (a condition edited and counted with Claude off), A8, A11, Chapter 2.

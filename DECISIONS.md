@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. How the search counts and finds examples (A5)
+- Question: a condition's reader carries state from close to close (a step that waits, a plan that stands). How can a
+  search be fast and still find only the windows the backtest finds?
+- Choice: the count is the reader's own full run of each market over the span, its facts read from the facts index. The
+  examples are months of markets in an order the seed sets, each read from two days before it so what the reader
+  carries is warm, one window a market and a month, as many markets as it can, inside 5 seconds. A finished count is kept
+  under a fingerprint of the condition, the reader's and the engine's versions, the span and the markets.
+- Reason: measured, a month of one market reads in 68 ms with the index (102 without): a 5 year count of 73 markets is
+  minutes in the background, examples are seconds. The test holds every example to be a window of the full count.
+- Source: plan-additions A5 and A8. tests/search.test.js.
+- Undo: tools/search.js is new: drop it.
+
 ### 2026-11-25. The first list after a start reads one summary file
 - Question: the cold list of 50 simulations (one of 20,000 events) took 323 to 477 ms against its 400 ms budget and
   failed in two tier runs.
