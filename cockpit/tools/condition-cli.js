@@ -97,6 +97,11 @@ function answer(q) {
     const p = R.problems(idea, [], { windowsOnly: true });
     return { idea, problems: p, words: p.length ? "" : R.say({ steps: idea.steps }) };
   }
+  // an idea's examples from Study (PLAN.md Chapter 3 step 2): clear cases, near misses and edge cases
+  if (q.do === "ideaExamples") {
+    const Search = require("./search.js");
+    return Search.ideaExamples({ history: process.env.NEXUS_KRAKEN_DB || T.HISTORY, idea: q.idea, parts: q.parts, markets: q.markets, from: q.from, to: q.to, part: "study", seed: q.seed || 1, budgetMs: q.budgetMs || 8000, excludeDates: q.excludeDates || [] });
+  }
   if (q.do === "setup") { const p = R.problems(q.setup); return { problems: p, words: p.length ? "" : R.say(q.setup) }; }
   if (q.do === "count") return { markets: count(q.setup, q.markets, q.from, q.to, q.part), versions: versions() };
   if (q.do === "calls") return { days: calls(q.setups, q.days) };

@@ -19,7 +19,13 @@ import claude_runner
 import simulator_courses as C
 from http_utils import HttpError
 
-EVENTS = ("idea.said", "idea.carded", "idea.answered", "idea.conditioned")
+EVENTS = (
+    "idea.said",
+    "idea.carded",
+    "idea.answered",
+    "idea.conditioned",
+    "idea.examples",
+)
 
 # the page's window ids to the engine's killzone names (tools/rule-kit.js kzOf)
 KZ = {
@@ -80,6 +86,16 @@ def fold(c, e):
             "words": d.get("words") or "",
             "at": e["berlin"],
         }
+    elif t == "idea.examples" and iid in c["ideas"]:
+        c["ideas"][iid]["examples"] = {
+            "condition": d.get("condition"),
+            "cases": d.get("cases") or [],
+            "at": e["berlin"],
+        }
+        for x in d.get("cases") or []:
+            if x.get("date"):
+                # a day shown as an example is seen: never served blind (PLAN.md Chapter 3)
+                c.setdefault("seen", {})[str(x["date"])] = 1
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -371,8 +387,69 @@ def _condition(c, iid, key):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+def _examples(c, iid, key):
+    """Its examples from Study: 3 clear cases, 3 near misses and 2 edge cases (PLAN.md Chapter 3 step 2), found by code
+    from the simulation's markets, never a day seen in any simulation. Each near miss names the card part it fails."""
+    import simulator_conditions as K
+
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    cond = idea.get("condition")
+    if not cond or not cond.get("setup") or cond["card"] != len(idea["cards"]):
+        raise C.Problem(
+            409,
+            "condition-first",
+            "Its condition first",
+            "Read the card into a condition first: the examples are its windows.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    # each step of the idea, the card part it came from: a near miss names the part it fails
+    parts = []
+    for n, x in enumerate(cond["parts"]):
+        parts += [n] * len((x.get("condition") or {}).get("steps") or [])
+    sp = K.span(c)
+    mine = set(c.get("markets") or sp)
+    sp = {k: v for k, v in sp.items() if k in mine}
+    if not sp:
+        raise C.Problem(
+            409,
+            "no-history",
+            "No history",
+            "No market of this simulation has readable days.",
+        )
+    import readable_days
+
+    got = K.reader(
+        {
+            "do": "ideaExamples",
+            "idea": cond["setup"],
+            "parts": parts,
+            "markets": sorted(sp),
+            "from": readable_days.midnight(min(a for a, _ in sp.values())),
+            "to": readable_days.midnight(max(z for _, z in sp.values())),
+            "excludeDates": sorted(C._seen_everywhere()),
+            "seed": len(idea.get("examples_runs") or []) + 1,
+        },
+        timeout=300,
+    )
+    cases = got["clear"] + got["near"] + got["edge"]
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.examples",
+            {"idea": iid, "condition": cond["card"], "cases": cases},
+        )
+    return 200, {}, view(_blank(C.course(cid)))
+
+
 def route(method, cid, rest, headers, read_body):
-    """/ideas (GET, POST), /ideas/<id>/answers (POST) and /ideas/<id>/condition (POST)."""
+    """/ideas (GET, POST), /ideas/<id>/answers, /condition and /examples (POST)."""
     c = C.course(cid)
     if not c:
         read_body()
@@ -401,6 +478,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _condition(c, rest[1], key)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "examples"
+        and method == "POST"
+    ):
+        return _examples(c, rest[1], key)
     raise C.Problem(
         405,
         "method-not-allowed",

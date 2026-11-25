@@ -134,6 +134,76 @@ function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, b
   return out;
 }
 
+// ---- an idea's examples (PLAN.md Chapter 3, step 2, and plan-additions A4): from Study only, each cut at its window's
+// open, the future his to never see. Three kinds:
+//   clear  windows of the idea away from the edges of its session
+//   near   a near miss: the idea with one of its checks left out opens a window on a day the whole idea opens none. It
+//          fails the idea in exactly that check, named by its part (`parts[step]` says the card part of each step)
+//   edge   windows that open in the first or the last EDGE of the session: where the wording is stretched (assumed,
+//          DECISIONS.md 2026-11-26)
+// One a market a day across the three, never a day in `exclude` (days seen). The reader's windows mode reads them all
+const EDGE = 15 * 60000;
+function loosened(idea) {
+  const out = [];
+  idea.steps.forEach((st, i) => st.checks.forEach((ch, j) => {
+    const steps = idea.steps.map((x, k) => (k === i ? { ...x, checks: x.checks.filter((_, n) => n !== j) } : x)).filter((x) => x.checks.length);
+    if (!steps.length) return;
+    const s2 = { ...idea, steps };
+    if (!R.problems(s2, [], { windowsOnly: true }).length) out.push({ step: i, check: j, idea: s2 });
+  }));
+  return out;
+}
+function ideaExamples({ history, index, idea, parts = [], markets, from, to, want = { clear: 3, near: 3, edge: 2 }, seed = 1, budgetMs = 8000, part, split, exclude = [], excludeDates = [] }) {
+  if (part != null && part !== "study") throw new Error("examples come from Study only");
+  // excludeDates: the Berlin dates seen on every market (a date he saw in any simulation is seen everywhere)
+  const keepIn = partFilter(part, 0, split), skip = new Set(exclude), skipDate = new Set(excludeDates);
+  const t0 = performance.now(), db = openHistory(history), loose = loosened(idea);
+  const win = idea.bind.windows, inWin = (t) => win.includes(K.kzOf(t));
+  const atEdge = (t) => !inWin(t - EDGE) || !inWin(t + EDGE);
+  const months = [];
+  for (const coin of markets) for (let a = from; a < to; ) { const d = new Date(a), next = Math.min(to, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)); months.push({ coin, a, b: next }); a = next; }
+  let s = seed >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  for (let i = months.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [months[i], months[j]] = [months[j], months[i]]; }
+  const out = { clear: [], near: [], edge: [] }, used = new Set(), failedSeen = new Set();
+  const full = () => Object.keys(want).every((k) => out[k].length >= want[k]);
+  const run = (c, sx, a, b) => R.run(K.handle(c, b), sx, { from: a, to: b, windowsOnly: true }).events;
+  try {
+    for (const m of months) {
+      if (full() || performance.now() - t0 > budgetMs) break;
+      const start = Math.max(from, m.a - LEAD), c = source(db, index, m.coin, start, m.b, from, to);
+      const mine = run(c, idea, start, m.b).filter((e) => e.t >= m.a && keepIn(e.t));
+      const dayOf = (t) => `${m.coin}|${K.berlin(t).day}`, dateOf = (t) => new Date(K.berlin(t).day * DAY).toISOString().slice(0, 10);
+      const free = (t) => !used.has(dayOf(t)) && !skip.has(dayOf(t)) && !skipDate.has(dateOf(t));
+      const wholeDays = new Set(mine.map((e) => dayOf(e.t)));
+      for (const e of mine) {
+        if (!free(e.t)) continue;
+        const kind = atEdge(e.t) ? "edge" : "clear";
+        if (out[kind].length >= want[kind]) continue;
+        used.add(dayOf(e.t));
+        out[kind].push({ coin: m.coin, t: e.t, kind, date: dateOf(e.t) });
+        break; // one a market a month: the next comes from elsewhere
+      }
+      if (out.near.length < want.near) {
+        // a part not yet shown failing comes first, so the near misses show different parts
+        const order = [...loose].sort((x, y) => failedSeen.has(parts[x.step] ?? x.step) - failedSeen.has(parts[y.step] ?? y.step));
+        for (const l of order) {
+          const e = run(c, l.idea, start, m.b).find((w) => w.t >= m.a && keepIn(w.t) && !wholeDays.has(dayOf(w.t)) && free(w.t));
+          if (!e) continue;
+          const failed = parts[l.step] ?? l.step;
+          used.add(dayOf(e.t));
+          failedSeen.add(failed);
+          out.near.push({ coin: m.coin, t: e.t, kind: "near", failed, step: l.step, check: l.check, date: dateOf(e.t) });
+          break;
+        }
+      }
+    }
+  } finally {
+    db.close();
+  }
+  return out;
+}
+
 // the kept counts, in the index file beside the facts
 function readKept(index, fp) {
   if (!index) return null;
@@ -169,4 +239,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, fingerprint, codeHash, CODE_FILES };
+module.exports = { count, examples, ideaExamples, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

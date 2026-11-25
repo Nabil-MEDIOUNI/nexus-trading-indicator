@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. How the examples are found
+- Question: PLAN.md Chapter 3 asks for 3 clear cases, 3 near misses that fail in exactly one way, and 2 edge cases
+  "where the wording is stretched", found by code.
+- Choice: clear cases are the idea's windows away from its session's edges. A near miss is a window of the idea with
+  one of its checks left out, on a day the whole idea opens none: it fails exactly that check, named by its card part.
+  Edge cases are windows that open in the first or last 15 minutes of the session (assumed: the code has no measure of
+  a stretched wording). One a market a day, never a date seen in any simulation, and each shown date marked seen.
+- Source: PLAN.md Chapter 3 step 2, plan-additions A4. Tests: tests/idea-examples.test.js checks each case against the
+  reader's own windows, tests/test_simulator_ideas.py IdeaExamples.
+- Undo: revert the commit.
+
 ### 2026-11-26. An idea's windows come from the one reader, in a windows mode
 - Question: PLAN.md Chapter 3's scout has no opinion about entries, but the reader forms a window only with an entry,
   a stop and a target. Write a second reader for ideas, give ideas made up levels, or teach the one reader?
