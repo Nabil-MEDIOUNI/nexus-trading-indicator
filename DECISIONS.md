@@ -16,6 +16,18 @@ later entry says otherwise.
 - Reason: his word. Each rule is measured against the day it is checked on.
 - Source: FROM-ME.md, 2026-11-25. PLAN.md Chapter 9. docs/simulator/plan-additions.md A14.
 - Undo: only by his word.
+- Note: A14's sentence "it is never changed by the build" and the account memory's "day from midnight Berlin" are
+  overridden by this later word of his, for the firm's 3 percent rule only. trader_book.py changes to it in Chapter 11,
+  with its test (a14-001's note).
+
+### 2026-11-25. Money beside R, where the additions ask for it
+- Question: A13 shows a position size and A14 has him enter the desk's real balance. CLAUDE.md says everything is
+  measured in R.
+- Choice: results stay in R everywhere. The size on an alert and the balance he enters are facts of his account, shown
+  where the additions name them and nowhere else. No result, gate or report is turned into money. Fees are never shown.
+- Reason: the additions win where they say more, and they name only those two places.
+- Source: docs/simulator/plan-additions.md A13 and A14. CLAUDE.md, Writing.
+- Undo: hide the size and the balance.
 
 ### 2026-11-25. The plan additions are part of the plan (his decision)
 - Question: how docs/simulator/plan-additions.md (A1 to A15) stands beside PLAN.md.

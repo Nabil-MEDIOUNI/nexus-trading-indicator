@@ -4,6 +4,11 @@ The short log of the build. What the last turn did, what is next, and what a fre
 items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 
 ## Must know
+
+- Each A section's whole text in docs/simulator/plan-additions.md is its spec, not only its Done when lines. The rules
+  no item tests yet are listed in reviews/plan-additions.md (point 6). Before an A section is called done, its reviewer
+  checks those rules too: the days shown while searching are marked seen, a fact sheet split counts as a try, a window
+  across the Study border is never served, a trade under 1R is a recorded skip, each year on its own, and the rest.
 - The trader's server is on 1111: never touched, never written. The Simulator desk he uses is on 1112, a checkout of the
   last green commit of the branch simulator.
 - Everything is built and tested in the test world (Chapter 15), never on his data. His Kraken history is opened read only.
@@ -66,5 +71,15 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 4. Chapter 3 with A1, A3 and A4 (every shape, an idea from a chart, the example loop both ways). Then A9 (the Search
    page) and A10 (charts that look like this one).
 5. Then Chapters 4 to 14, with A6 inside Chapters 7 and 8, A7, A13 and A14 inside Chapters 9 to 11, and A12 and A15
-   inside Chapter 12. The rest of Chapter 15 (the full-cycle runs, page stress, faults, journeys) grows beside each
-   chapter.
+   inside Chapter 12. The rest of Chapter 15 grows beside each chapter: part 3 (the mock Kraken feed, before A13 and
+   Chapter 10), part 5 (the scripted traders), part 6 (one command), the full-cycle runs, page stress, faults and the
+   random journeys. Chapter 13's tokens file is read from the design values in the inventory. Chapter 14's fresh
+   reviewer runs at the end of every chapter and every A section.
+
+## Log, 2026-11-25 afternoon
+
+- His note in FROM-ME.md (2026-11-25) applied: steps 0 to 6. The additions are docs/simulator/plan-additions.md, their
+  23 items a1-001 to a15-001, the build order above, his day decision in DECISIONS.md. A fresh review found them applied
+  faithfully (reviews/plan-additions.md) and six smaller points, fixed. FROM-ME.md cleared to his one line.
+- Next: Chapter 15's first parts, the rest of the mock clock (the page follows the server's clock, the tools load
+  tools/clock.js, the moments every run passes through).
