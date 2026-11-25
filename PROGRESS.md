@@ -98,7 +98,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - A2, the facts the shapes need: a fib level at any ratio of a leg ({ ref: leg, fib }) and the swing or internal leg at a
   chosen pivot length, read through rule-kit's legAt at the close only. tests/condition-reader-legs.test.js: the planted
   leg and its 0.5 and -0.236 exactly, no lookahead on 600 reads, the internal pivot rule, the grammar. Unit 467 green.
-- Known defect: test_simulator_courses.SpeedBudgets (the cold list, 400 ms) failed again in a tier run (passes alone).
-  Its fix is the cold list's summary in IDEAS.md: take it before the next chapter.
+- The cold list's defect fixed: list-summary.json, the cold list 25 ms after a restart (was up to 477 ms against 400).
 - Next, by the build order: A5, the search engine (a facts index read only from the history, examples within 5 s, the
   full count in the background), then A8 (one condition from the search to Live), A11 (the translation set), Chapter 2.

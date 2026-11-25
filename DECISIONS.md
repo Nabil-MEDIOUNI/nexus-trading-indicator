@@ -6,6 +6,19 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The first list after a start reads one summary file
+- Question: the cold list of 50 simulations (one of 20,000 events) took 323 to 477 ms against its 400 ms budget and
+  failed in two tier runs.
+- Choice: list-summary.json beside the simulations holds each one's line on the first page, with its events file's size
+  and time and a hash of the code that made it. A line that does not match is not used: that simulation's events are
+  read again. Only the list writes it, never a change to a simulation. The speed test now times the list after a
+  restart (memory emptied, files kept, the summary there) and checks it equals the list read from the events.
+- Reason: measured after the change, the cold list takes 25 ms, the cached list 7 to 24 ms. One file and not one a
+  simulation: a just written file is slow to open the first time on this machine (20 ms an open, then 0.5 ms).
+- Source: the measures of 2026-11-25. IDEAS.md, "The cold list of simulations, faster". The repo's rule for anything kept
+  (a write and then a read gives the new value): tests/test_simulator_courses.py TheListsSummary.
+- Undo: route the list back to courses() and delete list-summary.json. Nothing else reads it.
+
 ### 2026-11-25. How a fib level and a chosen leg are read (A2)
 - Question: how a condition names "the 0.5 of the 1H leg", "the -0.236 extension", and a leg at a chosen pivot length,
   swing or internal.
