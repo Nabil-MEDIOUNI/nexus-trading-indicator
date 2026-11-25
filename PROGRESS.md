@@ -109,5 +109,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   unchanged during it (5 ms and 4 to 5 ms). Index and log under %LOCALAPPDATA%/nexus-trading-indicator/search.
 - a5-003 passes: a condition written part by part (/lines/<id>/condition/write), checked and said back by the reader, kept
   and counted with Claude off, no call made. The card's editor comes with Chapter 3. A5's three items pass.
-- Next: A8, one condition from the search to Live: for one condition the search's windows, the backtest's and the live
-  detector's on a span replayed minute by minute, the same one for one. Then A11, Chapter 2.
+- A8: tools/condition-live.js runs a simulator condition in the live detector with the same reader. a8-001 passes: the
+  search, the backtest and Live replayed minute by minute agree one for one (tests/slow, in the full tier).
+- Next: A11, the translation set: sentences and drawings each with its right condition, measured with the mock chat and,
+  once a chapter, the real Claude. Then Chapter 2.
