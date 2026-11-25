@@ -259,13 +259,35 @@ _CACHE = {}  # the account's numbers, by what they were played from
 _CACHE_LOCK = threading.Lock()
 
 
+def rules_of(c):
+    """The four numbers its account is played with, from the copy of his rules saved with the simulation (PLAN.md
+    Chapter 2: a later change of Settings never rewrites a result). Settings keep the floor as a loss of 6 and the target
+    as passPct, the book a floor of -6 and targetPct. One made before has no copy: the book's own numbers, as always."""
+    r = c.get("rules")
+    if not isinstance(r, dict):
+        return None
+    out = {}
+    for mine, book_key, sign in (
+        ("riskPct", "riskPct", 1),
+        ("passPct", "targetPct", 1),
+        ("floorPct", "floorPct", -1),
+        ("dayLossPct", "dayLossPct", 1),
+    ):
+        v = r.get(mine)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[book_key] = sign * abs(float(v)) if sign < 0 else float(v)
+    return trader_book.settings(out)
+
+
 def account(c):
     """The account on history: every earned setup's backtest trades chosen, an account started on every day of their span,
     and its three checks. Kept until the states or the runs change."""
     states = {k: v["state"] for k, v in (c.get("states") or {}).items()}
     earned = sorted(k for k, v in states.items() if v == "earned")
+    rules = rules_of(c)
     key = (
         c["id"],
+        tuple(sorted((rules or {}).items())),
         tuple(earned),
         tuple(
             sorted(
@@ -290,8 +312,10 @@ def account(c):
         span = [t["filled"] for t in trades if t.get("filled") is not None]
         first, last = trader_book.day_start(min(span)), max(span)
         starts = list(range(first, last, trader_book.DAY))
-        mine = accounts(taken, starts)
-        free = against_no_choice([t for t in trades if t["setup"] in states], starts)
+        mine = accounts(taken, starts, rules)
+        free = against_no_choice(
+            [t for t in trades if t["setup"] in states], starts, rules
+        )
         years = sorted(
             {
                 _dt.datetime.fromtimestamp(s / 1000, _dt.timezone.utc).year
@@ -312,12 +336,14 @@ def account(c):
             "taken": len(taken),
             "free": {"accounts": free, "rate": rate(free)},
             "left": left_summary(left),
-            "shuffled": shuffled(taken, starts[:: max(1, len(starts) // 120)], n=100),
+            "shuffled": shuffled(
+                taken, starts[:: max(1, len(starts) // 120)], rules, n=100
+            ),
             "later": (
                 {
                     "from_year": years[len(years) // 2],
                     "accounts": (
-                        lt := later_years(trades, states, starts, split=split)
+                        lt := later_years(trades, states, starts, rules, split=split)
                     ),
                     "rate": rate(lt),
                 }
