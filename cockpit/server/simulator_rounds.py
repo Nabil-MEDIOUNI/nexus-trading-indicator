@@ -434,7 +434,9 @@ def candidates(c, key, seen=()):
     """(every (market, date) a deal may give, the deal's seed): the seed picks the plain draw, choices[seed % len]."""
     path = INDEX()
     cfg = c["config"]
-    coins = list(markets.COINS)
+    coins = list(
+        c.get("markets") or markets.COINS
+    )  # its own markets (one made before: every market)
     if not readable_days.ready(path, coins):
         raise NotReady(
             path

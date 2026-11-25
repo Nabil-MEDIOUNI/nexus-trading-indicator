@@ -124,6 +124,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and examples, the scout), with tests/split-routes.test.js.
 - c2-003 passes: the server enforces the split (blind days from Study, the backtest on Check, the Exam the split's Exam,
   spans refused outside their part). Test servers read a test split and backtest with no part (DECISIONS.md).
-- Next: c2-004, a frozen field (windows, style, markets) cannot change after the first window is served, and a copy of
-  his account rules and gate numbers kept with the simulation. Then c2-001, the page: create, copy, pause, retire by
-  keyboard, the markets chosen from his 73, the style's fields.
+- c2-004 passes: settings change until the first window, then frozen. A simulation keeps its markets, a copy of his rules
+  and the gate numbers.
+- Next: c2-001, the page: create in four steps and a summary (name, windows, style, markets from his list), copy, pause and
+  retire, all by keyboard, the header with its state, stage and one next action. The states draft, simulating, stress
+  testing, live in forward, live and approved, paused, retired.

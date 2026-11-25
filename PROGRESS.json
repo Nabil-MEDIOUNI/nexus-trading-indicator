@@ -87,8 +87,8 @@
    "chapter": 2,
    "kind": "done when",
    "item": "A test proves a frozen field cannot change after the first window is served.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulation_settings.py: windows, style and markets change through /courses/<id>/settings until a window is served, then each is refused (409 frozen, copy the simulation) and the simulation stays as it was. A new simulation trades his markets in Settings (all 73 when empty) and keeps a copy of his rules and the gate numbers that a later change of Settings never rewrites. One made before still opens"
   },
   {
    "id": "c3-001",
