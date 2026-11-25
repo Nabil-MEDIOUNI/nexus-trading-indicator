@@ -7,6 +7,10 @@ of a locked setup (its check, variants and state) read the history before the ex
 Run with: npm run test:server"""
 
 import json
+import os
+import re
+import shutil
+import sqlite3
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -94,6 +98,145 @@ class Leak(TD.DayBase):
         self.cut = self.true_round()["moment"] - 60 * B.M
         after = self.answers()
         self.assertTrue(any(before[p] != after[p] for p in before))
+
+
+import test_simulator_check as TK  # noqa: E402 - the locked setup and the sealed day
+
+
+class LeakOfAFullDay(TK.CheckBase):
+    """The same blind day built twice: once on the true history, once with every minute after the cursor already wild
+    before the day is dealt. The day holds what a played day holds: a locked setup (so the deal writes a seal), a market
+    position (one at a time), drawings and talk. Any answer that differs read the future, at the deal or
+    later."""
+
+    def setUp(self):
+        super().setUp()
+        self.cut = None
+
+    def minutes(self, coin, frm, to):
+        rows = super().minutes(coin, frm, to)
+        if self.cut is None:
+            return rows
+        return [
+            r if r[0] + B.M <= self.cut else [r[0], 1e6, 2e6, 1.0, 5e5, 9e9]
+            for r in rows
+        ]
+
+    def played_day(self):
+        """A locked setup, then a new blind day dealt and played to 08:00: every answer of it, and the true moment."""
+        sid, _ = self.locked()
+        self.deal_day("taken", "deal2")
+        moved = self.to(420, "lk-m")
+        st, _, got = self.plan(
+            "lk-p1", "long", None, self.base - 1.0, self.base + 2.0, 420
+        )
+        self.assertEqual(st, 201, got)
+        placed, pos = got, got["positions"][-1]["id"]
+        self.assertEqual(
+            self.req(
+                "PUT",
+                self.url("/drawings"),
+                {
+                    "drawings": [
+                        {
+                            "id": "d1",
+                            "tool": "horzray",
+                            "points": [{"t": self.at(400), "p": 100.0}],
+                        }
+                    ]
+                },
+                key="lk-d",
+            )[0],
+            200,
+        )
+        self.assertIn(
+            self.req(
+                "POST",
+                self.url("/talk"),
+                {"id": pos, "words": "London took the Asia low."},
+                key="lk-t",
+            )[0],
+            (200, 201),
+        )
+        cid, rid = self.c["id"], self.r["id"]
+        base = f"/api/v1/courses/{cid}"
+        shown = self.req("GET", f"{base}/rounds/{rid}")[2]["moment"]
+        paths = [
+            base,
+            f"{base}/rounds",
+            f"{base}/rounds/{rid}",
+            f"{base}/how",
+            f"{base}/account",
+            "/api/v1/courses",
+            "/api/v1/systems",
+        ] + [
+            f"{base}/rounds/{rid}/candles?tf={tf}&from={shown - 10 * B.DAY}&to={shown + 2 * B.DAY}"
+            for tf in C.course(cid)["config"]["chart"]["timeframes"]
+        ]
+        out = {
+            "the move's answer": self.without_clock(moved, cid),
+            "the position's answer": self.without_clock(placed, cid),
+        }
+        for p in paths:
+            st, _, body = self.req("GET", p)
+            self.assertIn(st, (200, 404), f"{p}: {body}")
+            out[p.replace(cid, "<course>")] = (st, self.without_clock(body, cid))
+        import simulator_talk as T
+
+        course = C.course(cid)
+        r = course["rounds"][rid]
+        out["talk of the day"] = self.without_clock(
+            T.prompt(course, r, None, start=True), cid
+        )
+        position = next(x for x in r["positions"] if x["id"] == pos)
+        out["talk of the position"] = self.without_clock(
+            T.prompt(course, r, position), cid
+        )
+        return out, self.true_round()["moment"]
+
+    @staticmethod
+    def without_clock(body, cid):
+        """The answer with what differs between two builds by nature taken out: the course's id (made fresh each time)
+        and the wall clock's times (when each event was written). Times of the market stay: they are numbers."""
+        wall = re.compile(
+            r"20\d\d-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?([+-]\d\d:\d\d|Z)?"
+        )
+        text = (
+            json.dumps(body, sort_keys=True, default=str)
+            if not isinstance(body, str)
+            else body
+        )
+        text = re.sub(r'"created_ms": \d+', '"created_ms": "<clock>"', text)
+        return wall.sub("<clock>", text.replace(cid, "<course>"))
+
+    def test_a_day_built_on_a_wild_future_answers_the_same_as_on_the_true_one(self):
+        clean, moment = self.played_day()
+        self.tearDown()
+        self.setUp()
+        # the future is wild before the setup is locked and before the day is dealt: in this process (minutes) and in
+        # a copy of the made up history that the reader's own process opens (NEXUS_KRAKEN_DB)
+        self.cut = moment
+        copy = os.path.join(self.dir, "wild-history.sqlite")
+        shutil.copyfile(self.known["file"], copy)
+        db = sqlite3.connect(copy)
+        db.execute(
+            "UPDATE m1 SET o=1e6, h=2e6, l=1.0, c=5e5, v=9e9 WHERE t + ? > ?",
+            (B.M, moment),
+        )
+        # the candles of every timeframe the reader loads (history-candles.js, the agg table): each not closed by the
+        # cursor turns wild too
+        for tf in {r[0] for r in db.execute("SELECT DISTINCT tf FROM agg")}:
+            db.execute(
+                "UPDATE agg SET o=1e6, h=2e6, l=1.0, c=5e5, v=9e9 WHERE tf=? AND t + ? > ?",
+                (tf, B.TF_MS[tf], moment),
+            )
+        db.commit()
+        db.close()
+        os.environ["NEXUS_KRAKEN_DB"] = copy
+        wild, moment2 = self.played_day()
+        self.assertEqual(moment, moment2)
+        changed = sorted(k for k in clean if clean[k] != wild.get(k))
+        self.assertEqual(changed, [], "these answers read past the cursor")
 
 
 if __name__ == "__main__":
