@@ -118,3 +118,19 @@ test("the edge world plants about +0.50R a trade, the null world plants nothing"
   const z = W.build({ size: "tiny", kind: "null", seed: 31, dir });
   assert.ok(z.markers.length > 0 && z.markers.every((m) => m.planted === null));
 });
+
+test("a world measured like the trader's history gives back his numbers, within a tolerance", () => {
+  const C = require("../tools/test-world/calibrate.js");
+  const shape = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "tools", "test-world", "shape.json"), "utf8"));
+  const w = W.build({ size: "tiny", kind: "null", seed: 101, dir });
+  const db = open(w.file);
+  const m = C.measure(db, w.markets, w.from, w.to);
+  db.close();
+  const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got.toFixed(4)} against ${want} (within ${tol})`);
+  near(m.minuteVol / shape.minuteVol, 1, 0.2, "a minute's typical move, as a part of his");
+  near(m.session.NYAM, shape.session.NYAM, 0.2, "NY AM against the day");
+  near(m.session.London, shape.session.London, 0.15, "London against the day");
+  near(m.weekend, shape.weekend, 0.15, "the weekend against the weekdays");
+  near(m.cluster, shape.cluster, 0.1, "one hour's move against the next");
+  near(m.together, shape.together, 0.1, "markets moving together");
+});

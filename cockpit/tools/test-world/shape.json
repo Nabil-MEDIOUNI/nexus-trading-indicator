@@ -1,0 +1,20 @@
+{
+  "measured": {
+    "from": "2026-07-01",
+    "to": "2026-10-01",
+    "markets": 6,
+    "minutes": 732339
+  },
+  "minuteVol": 0.000527,
+  "session": {
+    "Asia": 1.01,
+    "London": 0.85,
+    "NYAM": 1.64,
+    "NYLunch": 1.19,
+    "NYPM": 0.99,
+    "none": 0.93
+  },
+  "weekend": 0.76,
+  "cluster": 0.25,
+  "together": 0.63
+}
