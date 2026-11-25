@@ -125,10 +125,11 @@ function hardCases(rng, names, from, to) {
   return hard;
 }
 
-function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE }) {
+function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets }) {
   if (!SIZES[size]) throw new Error(`size is one of ${Object.keys(SIZES).join(", ")}`);
   if (!KINDS.includes(kind)) throw new Error(`kind is one of ${KINDS.join(", ")}`);
-  const S = SIZES[size], from = S.from, to = from + S.days * DAY;
+  // days and markets may be set for a test that needs a span between the sizes (tests/search.test.js)
+  const S = { ...SIZES[size], ...(days ? { days } : {}), ...(markets ? { markets } : {}) }, from = S.from, to = from + S.days * DAY;
   const names = NAMES.slice(0, S.markets);
   // the Exam year of this world: its last 12 full months, as PLAN.md Chapter 2 splits the trader's history
   const end = new Date(to), examFrom = Date.UTC(end.getUTCFullYear() - 1, end.getUTCMonth(), 1);
@@ -141,7 +142,7 @@ function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong
   const shapes = [];
 
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `test-world-${size}-${kind}-${seed}.sqlite`);
+  const file = path.join(dir, `test-world-${size}-${kind}-${seed}${days || markets ? `-${S.markets}x${S.days}` : ""}.sqlite`);
   if (fs.existsSync(file)) fs.rmSync(file);
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(file);
