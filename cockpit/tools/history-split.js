@@ -12,6 +12,8 @@
 //
 //   build({ seed, from, examFrom, examTo, buildDay }) -> the split as it is saved
 //   partOf(t, split) -> "study" | "check" | "exam" | "forward" | null
+//   refuseOutside(part, from, to)  throws when a span given to a route leaves its part
+//   inPart(part, t, hold)          a window that opens in the part and stays in it for its longest hold
 //   node history-split.js write   writes docs/simulator/split.json from the dates below
 "use strict";
 const fs = require("fs");
@@ -98,9 +100,28 @@ function partOf(t, split = load()) {
   return r.parts.get(monday) || null;
 }
 
+const PARTS = ["study", "check", "exam", "forward"];
+// a span given to a route: every day of [from, to) in the part, or an Error naming the first day outside it
+function refuseOutside(part, from, to, split = load()) {
+  if (!PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
+  if (!(Number.isFinite(from) && Number.isFinite(to) && from < to)) throw new Error("a span is two moments, the first before the second");
+  for (let t = from; t < to; t = t - (t % DAY) + DAY) {
+    const got = partOf(t, split);
+    if (got !== part) throw new Error(`${iso(t)} is not in ${part}${got ? ` (it is ${got})` : " (it is in no part)"}`);
+  }
+  if (partOf(to - 1, split) !== part) throw new Error(`the span's end is not in ${part}`);
+}
+// a window of a run over a scattered part: it opens in the part and stays in it for its longest hold, or it is dropped
+// (PLAN.md Chapter 2: a trade opens and closes inside its own part, the purging step)
+function inPart(part, t, hold = 0, split = load()) {
+  if (partOf(t, split) !== part) return false;
+  for (let u = t - (t % DAY) + DAY; u < t + hold; u += DAY) if (partOf(u, split) !== part) return false;
+  return hold <= 0 || partOf(t + hold - 1, split) === part;
+}
+
 if (require.main === module && process.argv[2] === "write") {
   const got = build();
   fs.writeFileSync(FILE, JSON.stringify(got, null, 1) + "\n");
   console.log(`study ${got.weeks.study.length} weeks, check ${got.weeks.check.length} weeks, exam ${got.exam.from} to ${got.exam.to}, forward from ${got.forwardFrom}`);
 }
-module.exports = { build, partOf, load, DATES, FILE };
+module.exports = { build, partOf, load, refuseOutside, inPart, PARTS, DATES, FILE };
