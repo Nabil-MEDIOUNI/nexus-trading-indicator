@@ -6,6 +6,22 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. A deleted simulation's name used again
+- Question: can a new simulation take the name of a deleted one, and what happens when the deleted one is restored?
+- Options: the name stays held by the deleted one until it is gone for good. Or the name is free, and a restore asks for it
+  again.
+- Choice: the name is free, as an archived one's is. A restore, and a take out of the archive, is refused while another
+  simulation in the list has the name. A restore's refusal says to rename that one first (a deleted one cannot be
+  renamed). Taking one out of the archive says to rename this one or that one first.
+- Reason: the code already did this for a new simulation (`_name_free` reads `courses()`, which leaves deleted ones out)
+  and a test already relied on it (`test_a_restore_whose_name_was_taken_meanwhile_is_refused`). A name held by something
+  he cannot see on the Simulator page would be refused with no way to see why. Taking one out of the archive did not
+  check the name at all, so two simulations could share one: now it checks as a restore does.
+- Source: the code and its tests, `cockpit/server/simulator_courses.py` `_name_free` and `courses`,
+  `cockpit/tests/test_simulator_lifecycle.py`. Decision 62 below: no dead end.
+- Undo: in `_name_free`, also refuse a name held by a deleted simulation (`courses(deleted=True)`), and drop "unarchive"
+  from the check in `_life`.
+
 ### 2026-11-25. Where the Chapter 0 and 1 preparation files live
 - Question: "How to work" puts inventory.md, answers.md, conflicts.md and cleanup.md in the simulator folder. Chapter 1 puts
   inventory, answers and conflicts in docs/simulator/.
