@@ -6,6 +6,28 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. How a fib level and a chosen leg are read (A2)
+- Question: how a condition names "the 0.5 of the 1H leg", "the -0.236 extension", and a leg at a chosen pivot length,
+  swing or internal.
+- Choice: a level { ref: a leg, fib: ratio } is the leg's end plus the ratio times its start minus its end, as the fib
+  tool draws it: 0 the leg's end, 1 its start, 0.5 its half, -0.236 the extension beyond its end. A ref { tf, fact:
+  "leg", kind: "swing" | "internal", pivot } reads the engine's swing structure at that pivot length (a pivot known at
+  the close that confirms it), or the internal pivots with that many candles each side by the engine's own rule (known
+  when the last of them closes). No pivot given: the market map's own (10 on every timeframe, the trader's chart).
+- Reason: the grammar's level and ref already carry these shapes. One reader, the engine's own structure, no second map.
+- Source: plan-additions A2, engine/market.js, engine/map-events.js. tests/condition-reader-legs.test.js: the planted leg
+  and its levels exactly, 600 reads at 100 moments unchanged when later candles arrive.
+- Undo: drop fib from the level and kind and pivot from the ref.
+
+### 2026-11-25. The pool test's time limit, measured
+- Question: tests/pool.test.js failed three runs in three in the whole unit suite, never alone.
+- Choice: its job limit goes from 400 ms to 2,000 ms, its total from 3 s to 6 s. The pool itself is unchanged.
+- Reason: the limit counts from the worker's start. Measured: a fresh worker answers in 82 ms median (117 ms at most)
+  alone and in up to 526 ms beside the whole unit suite. 400 ms fell inside a slow start, not a hung job. Real jobs run
+  for minutes.
+- Source: the measure of 2026-11-25 (479 starts alone, 264 under load).
+- Undo: set the test back to 400 ms.
+
 ### 2026-11-25. The known-answer worlds of the idea shapes
 - Question: A1 asks each shape to pass a known-answer test: the scout finds exactly the planted windows. How can a world
   make "exactly" checkable when noise makes structures of its own?

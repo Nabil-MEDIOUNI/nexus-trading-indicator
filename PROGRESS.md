@@ -95,6 +95,10 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - The shapes world (A1's known-answer worlds): kind "shapes" in tools/test-world/markets.js, a quiet world with planted
   shape 2 legs and shape 3 gap retests, keys read back through the engine's swings, gaps and strict player, exact on 8
   seeds (tests/test-world-shapes.test.js). Shape 1 is the marker. Shape 4's key comes from the others' with the scout.
-- Next, by the build order: A2, the facts the shapes need (legs at a chosen pivot length with the moment each is known,
-  fib levels at any ratio, extensions included), each with a no-lookahead test and a known-answer test on the shapes
-  world. Then A5, A8, A11, then Chapter 2.
+- A2, the facts the shapes need: a fib level at any ratio of a leg ({ ref: leg, fib }) and the swing or internal leg at a
+  chosen pivot length, read through rule-kit's legAt at the close only. tests/condition-reader-legs.test.js: the planted
+  leg and its 0.5 and -0.236 exactly, no lookahead on 600 reads, the internal pivot rule, the grammar. Unit 467 green.
+- Known defect: test_simulator_courses.SpeedBudgets (the cold list, 400 ms) failed again in a tier run (passes alone).
+  Its fix is the cold list's summary in IDEAS.md: take it before the next chapter.
+- Next, by the build order: A5, the search engine (a facts index read only from the history, examples within 5 s, the
+  full count in the background), then A8 (one condition from the search to Live), A11 (the translation set), Chapter 2.

@@ -59,8 +59,10 @@ test("its floor is named, 6 GB of free memory by default", () => {
 
 test("a worker that hangs past the time limit is ended and its job said as failed", async () => {
   const t0 = Date.now();
-  const got = await P.run(worker, [{ n: 99 }, { n: 3 }], { size: 1, floor: 0, timeout: 400 });
+  // the limit counts from the worker's start: a fresh worker answers in about 0.1 s alone and in up to 0.53 s beside the
+  // whole unit suite (measured 2026-11-25), so 2 s ends the hung one and never the next
+  const got = await P.run(worker, [{ n: 99 }, { n: 3 }], { size: 1, floor: 0, timeout: 2000 });
   assert.match(got[0].error, /no answer/);
   assert.strictEqual(got[1].value.double, 6, "the lane goes on");
-  assert.ok(Date.now() - t0 < 3000);
+  assert.ok(Date.now() - t0 < 6000);
 });

@@ -201,6 +201,53 @@ function legOf(a, b) {
   return { high, low, half: (high + low) / 2, dir: b.price >= a.price ? 1 : -1, at: b.at };
 }
 
+// A leg at a chosen pivot length (docs/simulator/plan-additions.md A2): the swing leg of the engine's swing structure
+// (engine/market.js swingStructureSeries, a pivot known at the close of the candle that confirms it), or the internal leg
+// (a high or low with `pivot` candles each side, by the engine's own rule: an equal value on the left still makes a pivot,
+// on the right it does not, known when the last of those candles closes). Read once a run over every candle: a pivot is
+// fixed by the candles up to the one that confirms it, so cutting the list at a close reads nothing later.
+const HIGH_LABELS = new Set(["High", "HH", "LH"]); // the swing labels of a high (a low: Low, HL, LL)
+const legPivots = new WeakMap(); // a timeframe's prepared candles -> Map("swing|10" -> pivots in the order they became known)
+function pivotsOf(one, ms, kind, pivot) {
+  let byKey = legPivots.get(one);
+  if (!byKey) legPivots.set(one, (byKey = new Map()));
+  const key = `${kind}|${pivot}`;
+  if (byKey.has(key)) return byKey.get(key);
+  const bars = one.bars, out = [];
+  if (kind === "internal") {
+    for (let i = pivot; i + pivot < bars.length; i++) {
+      let hi = true, lo = true;
+      for (let k = i - pivot; k < i && (hi || lo); k++) { if (bars[k].high > bars[i].high) hi = false; if (bars[k].low < bars[i].low) lo = false; }
+      for (let k = i + 1; k <= i + pivot && (hi || lo); k++) { if (bars[k].high >= bars[i].high) hi = false; if (bars[k].low <= bars[i].low) lo = false; }
+      const at = bars[i + pivot].time + ms;
+      if (hi) out.push({ side: "high", price: bars[i].high, idx: i, at });
+      if (lo) out.push({ side: "low", price: bars[i].low, idx: i, at });
+    }
+  } else {
+    for (const l of MK.swingStructureSeries(bars, pivot).labels) {
+      out.push({ side: HIGH_LABELS.has(l.text) ? "high" : "low", price: l.price, idx: l.idx, at: bars[l.confirmedAt].time + ms });
+    }
+  }
+  byKey.set(key, out);
+  return out;
+}
+// the last leg of that kind and pivot length known at t: its two newest pivots, one a high and one a low, in the order
+// they stand on the chart, or null
+function chosenLeg(one, ms, t, kind, pivot) {
+  if (!one) return null;
+  const ps = pivotsOf(one, ms, kind, pivot);
+  let lo = 0, hi = ps.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (ps[m].at <= t) lo = m + 1; else hi = m; }
+  let lastHigh = null, lastLow = null;
+  for (let i = lo - 1; i >= 0 && (!lastHigh || !lastLow); i--) {
+    if (ps[i].side === "high" && !lastHigh) lastHigh = ps[i];
+    if (ps[i].side === "low" && !lastLow) lastLow = ps[i];
+  }
+  if (!lastHigh || !lastLow) return null;
+  const [a, b] = lastHigh.idx < lastLow.idx ? [lastHigh, lastLow] : [lastLow, lastHigh];
+  return legOf(a, { ...b, at: Math.max(a.at, b.at) });
+}
+
 // the window of the day a close falls in, by the New York clock the sessions are anchored to: the killzones, and the
 // stretches between them as the Backtest names them (Out1 London to NY AM, Out2 NY AM to NY PM, Out3 after NY PM)
 function kzOf(t) {
@@ -217,7 +264,11 @@ function at(h, t) {
   const p = prep(candles), tf = {};
   for (const k of Object.keys(TF_MS)) tf[k] = frameOf(p[k], t, TF_MS[k]);
   const b5 = candles.b5 || [], n = closedCount(b5, TF_MS["5m"], t), last = n ? b5[n - 1] : null;
-  return { t, session: kzOf(t), price: last ? last.close : null, day: dayOf(p.days, n, t), weekly: weeklyOf(p.week, t), tf };
+  // a leg at a chosen pivot length, read at this close only (a condition's ref { tf, fact: "leg", kind, pivot })
+  // A reader, not a fact: kept out of the chart's keys, so a chart still compares and lists as its facts alone
+  const chart = { t, session: kzOf(t), price: last ? last.close : null, day: dayOf(p.days, n, t), weekly: weeklyOf(p.week, t), tf };
+  Object.defineProperty(chart, "legAt", { value: (k, kind, pivot) => chosenLeg(p[k], TF_MS[k], t, kind || "swing", pivot), enumerable: false });
+  return chart;
 }
 // today's high and low so far and the previous Berlin day's, from the 5m candles closed by t
 function dayOf(d, n, t) {
