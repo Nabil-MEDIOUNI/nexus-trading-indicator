@@ -9,6 +9,11 @@
 //                      gives +0.50R a trade (strength "strong") or +0.20R ("subtle")
 //             fading   the strong push before the Exam year only, nothing planted from it on
 //             hostile  the edge world with every hard case switched on
+//             shapes   a quiet world (small noise, no drift) where only planted structures pass an idea's size rule,
+//                      for the known-answer test of each idea shape (docs/simulator/plan-additions.md A1): shape 1 the
+//                      marker above, shape 2 a 1H leg down of about 6 percent and its pullback to 0.5, shape 3 a 5m gap
+//                      of at least 0.5 percent in a rise and its retest. Each plant's outcome is planted too. The
+//                      answer key is `shapes`
 //     shape   the calibrated numbers (tools/test-world/calibrate.js), or the defaults below
 //
 // The marker event, the one the scripted traders' idea names: in London's killzone, the first 1m candle whose low is under
@@ -30,7 +35,7 @@ const SIZES = {
   small: { markets: 6, from: Date.UTC(2025, 5, 1), days: 365 },
   full: { markets: 12, from: Date.UTC(2021, 5, 1), days: 5 * 365 + 1 },
 };
-const KINDS = ["null", "edge", "fading", "hostile"];
+const KINDS = ["null", "edge", "fading", "hostile", "shapes"];
 const NAMES = "ABCDEFGHIJKL".split("").map((x) => `TEST-${x}`);
 const RISK = 0.003; // the marker trade's stop, as a part of the price
 const WIN = { strong: 0.5, subtle: 0.4 }; // a 2R target: 3p - 1 is +0.50R at p 0.5, +0.20R at p 0.4
@@ -131,7 +136,9 @@ function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong
   const hostile = kind === "hostile";
   const hard = hostile ? hardCases(rng, names, from, to) : null;
   const plant = (t) =>
-    kind === "edge" || kind === "hostile" || (kind === "fading" && t < examFrom);
+    kind === "edge" || kind === "hostile" || kind === "shapes" || (kind === "fading" && t < examFrom);
+  const calm = kind === "shapes"; // a quiet world: small noise, no drift
+  const shapes = [];
 
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `test-world-${size}-${kind}-${seed}.sqlite`);
@@ -158,6 +165,8 @@ CREATE INDEX span_pair ON span (pair, t0);`);
     trend: 0,
     trendLeft: 0,
     plan: null, // a planted path being walked: { to, other, minutesLeft }
+    segs: [], // a planted structure being walked, segment by segment: { to, minutes, floor, ceil }
+    index: i,
     day: null, // the Berlin day's Asia low and whether it was touched since Asia closed, and the marker taken
     rows: [],
   }));
@@ -171,16 +180,29 @@ CREATE INDEX span_pair ON span (pair, t0);`);
       if (hard && hard.stop && hard.stop.pair === m.pair && t >= hard.stop.t) continue;
       // volatility in clusters: a slow random level on the log scale, the session's weight on top
       m.cluster = shape.cluster.keep * m.cluster + shape.cluster.shock * rng.normal() * 0.1;
-      const sigma = m.vol * Math.exp(m.cluster) * (shape.session[session] || 1) * (weekend ? shape.weekend : 1);
+      const sigma = m.vol * Math.exp(m.cluster) * (shape.session[session] || 1) * (weekend ? shape.weekend : 1) * (calm ? 0.15 : 1);
+      if (calm && !m.plan && !m.segs.length) startShape(m, t, from, rng, shapes);
       if (m.trendLeft <= 0) {
         // a trend or a range for a few days: the drift of a trend is a small part of the noise
         m.trend = rng.next() < 0.5 ? 0 : (rng.next() < 0.5 ? -1 : 1) * 0.04 * m.vol;
         m.trendLeft = Math.floor((2 + 6 * rng.next()) * DAY / MIN);
       }
       m.trendLeft--;
+      if (calm) m.trend = 0; // no drift: no natural leg grows to an idea's size
       const o = m.price;
       let c, guard = null;
-      if (m.plan) {
+      if (m.segs.length) {
+        // a planted structure: each segment walks to its level inside its own bounds and ends exactly on it
+        const g = m.segs[0];
+        c = o + (g.to - o) / Math.max(1, g.minutes) + rng.normal() * sigma * o * 0.3;
+        guard = { floor: g.floor, ceil: g.ceil };
+        c = Math.min(Math.max(c, g.floor), g.ceil);
+        if (--g.minutes <= 0) {
+          c = g.to;
+          if (g.mark) g.mark.at = t; // the minute a planted extreme is reached, for the answer key
+          m.segs.shift();
+        }
+      } else if (m.plan) {
         // a planted path: straight to its level with noise that never reaches the other side. Every price of the minute
         // (open, close and wicks) stays inside [floor, ceil], until its last minute crosses its own level
         const step = (m.plan.to - o) / Math.max(1, m.plan.minutesLeft);
@@ -236,12 +258,88 @@ CREATE INDEX span_pair ON span (pair, t0);`);
     if (z > s) putSpan.run(m.pair, s, z);
     aggregate(putAgg, m.pair, m.rows);
   }
+  if (calm) readShapes(shapes, mk);
   const meta = db.prepare("INSERT INTO meta VALUES (?, ?)");
   meta.run("test-world", JSON.stringify({ size, kind, seed, strength, from, to, examFrom }));
   db.exec("COMMIT");
   db.close();
-  return { file, markets: names, from, to, examFrom, size, kind, seed, strength, markers, hard };
+  return { file, markets: names, from, to, examFrom, size, kind, seed, strength, markers, hard, shapes };
 }
+
+// The planted structures of a shapes world. Shape 2 starts at 00:00 UTC on every sixth day of a market, shape 3 at
+// 12:00 UTC three days later, never while another plant runs. A segment's bounds keep every price of its minutes
+// between them, so a planted high or low is exact.
+function startShape(m, t, from, rng, shapes) {
+  const day = Math.floor((t - from) / DAY), atMidnight = t % DAY === 0, atNoon = t % DAY === 12 * HOUR;
+  const P = m.price;
+  if (atMidnight && (day + m.index) % 6 === 1) {
+    const H = P * 1.03, L = H * 0.94, mid = (H + L) / 2;
+    const win = rng.next() < WIN.strong;
+    const stop = H * 1.001, target = L - 0.236 * (H - L);
+    const plant = { shape: 2, coin: m.pair, side: -1, high: round(H), low: round(L), entry: round(mid), stop: round(stop), target: round(target), planted: win ? "win" : "loss" };
+    const hi = { at: null }, lo = { at: null }, end = { at: null };
+    m.segs.push(
+      { to: H, minutes: 900, floor: P * 0.995, ceil: H, mark: hi },
+      { to: L, minutes: 900, floor: L, ceil: H, mark: lo },
+      // the pullback trades through 0.5 by 0.2 percent: a limit there fills only on a trade through its price
+      { to: mid * 1.002, minutes: 600, floor: L, ceil: mid * 1.002 },
+      win
+        ? { to: target * 0.999, minutes: 300 + Math.floor(rng.next() * 400), floor: target * 0.999, ceil: mid * 1.002, mark: end }
+        : { to: stop * 1.001, minutes: 300 + Math.floor(rng.next() * 400), floor: L, ceil: stop * 1.001, mark: end },
+      // it settles for 15 hours without passing its last extreme, so that extreme is exact and the swing turns: after a
+      // win back up under the pullback's top, after a loss down a little
+      win
+        ? { to: mid * 1.001, minutes: 900, floor: target * 0.999, ceil: mid * 1.001 }
+        : { to: H * 0.99, minutes: 900, floor: H * 0.985, ceil: stop * 1.001 },
+    );
+    // a win's fall from the pullback to the extension is a leg of the idea's size itself: a second leg in the key
+    if (win) plant.next = { high: round(mid * 1.002), low: round(target * 0.999) };
+    plant.marks = { hi, lo, end };
+    shapes.push(plant);
+  } else if (atNoon && (day + m.index) % 6 === 4) {
+    const P1 = P * 1.015, P2 = P1 * 1.025, stop = P1 * 0.998;
+    const win = rng.next() < WIN.strong;
+    const plant = { shape: 3, coin: m.pair, side: 1, gapLo: round(P1), stop: round(stop), target: round(P2 * 1.001), planted: win ? "win" : "loss" };
+    const c0 = { at: null }, top = { at: null }, end = { at: null };
+    m.segs.push(
+      { to: P1, minutes: 120, floor: P * 0.997, ceil: P1 }, // a rise, ending at 14:00 UTC on a 5m boundary
+      { to: P1, minutes: 5, floor: P1 * 0.999, ceil: P1 }, // candle A: its high is P1 exactly
+      { to: P1 * 1.012, minutes: 5, floor: P1, ceil: P1 * 1.012 }, // candle B: the strong middle candle
+      { to: P1 * 1.01, minutes: 5, floor: P1 * 1.007, ceil: P1 * 1.012, mark: c0 }, // candle C: its low stays over P1
+      { to: P2, minutes: 60, floor: P1 * 1.007, ceil: P2, mark: top }, // on up: the high a retest aims back at
+      { to: P1 * 1.005, minutes: 90, floor: P1 * 1.004, ceil: P2 }, // back into the gap, never under its bottom
+      win
+        ? { to: P2 * 1.002, minutes: 120 + Math.floor(rng.next() * 200), floor: P1 * 1.003, ceil: P2 * 1.002, mark: end }
+        : { to: stop * 0.999, minutes: 120 + Math.floor(rng.next() * 200), floor: stop * 0.999, ceil: P2 * 0.999, mark: end },
+    );
+    plant.marks = { c0, top, end };
+    shapes.push(plant);
+  }
+}
+
+// What a plant's answer key needs from the minutes it left: shape 3's gap top (candle C's low), when the gap is known
+// (C's close), and the first minute after the rise that trades back to the gap's top (the retest)
+function readShapes(shapes, mk) {
+  for (const p of shapes) {
+    const rows = mk.find((m) => m.pair === p.coin).rows;
+    if (p.shape === 2) {
+      p.highAt = p.marks.hi.at;
+      p.lowAt = p.marks.lo.at;
+      p.endAt = p.marks.end.at;
+    } else {
+      const cEnd = p.marks.c0.at + MIN, cStart = cEnd - 5 * MIN;
+      const c = rows.filter((r) => r[0] >= cStart && r[0] < cEnd);
+      p.gapHi = Math.min(...c.map((r) => r[3]));
+      p.entry = p.gapHi;
+      p.knownAt = cEnd;
+      const back = rows.find((r) => r[0] >= p.marks.top.at && r[3] <= p.gapHi);
+      p.retestAt = back ? back[0] : null;
+      p.endAt = p.marks.end.at;
+    }
+    delete p.marks;
+  }
+}
+
 
 // the marker event, watched minute by minute in the order the candles close, never ahead of them
 function watchMarker(m, t, session, b, planting, strength, rng, markers) {
@@ -251,7 +349,7 @@ function watchMarker(m, t, session, b, planting, strength, rng, markers) {
   if (session === "Asia") { d.asiaLow = Math.min(d.asiaLow, b.l); return; }
   if (d.asiaLow === Infinity) return;
   if (session !== "London") { if (!d.asiaDone) d.asiaDone = true; if (b.l <= d.asiaLow && !d.taken) d.touched = true; return; }
-  if (d.touched || d.taken || m.plan) return;
+  if (d.touched || d.taken || m.plan || (m.segs && m.segs.length)) return;
   if (b.l < d.asiaLow) {
     d.taken = true;
     const entry = b.c, stop = entry * (1 - RISK), target = entry * (1 + 2 * RISK);
@@ -289,6 +387,6 @@ function aggregate(put, pair, rows) {
 if (require.main === module) {
   const [size, kind, seed, dir] = process.argv.slice(2);
   const got = build({ size, kind, seed: Number(seed || 1), dir: path.resolve(dir || ".") });
-  process.stdout.write(JSON.stringify({ ...got, markers: got.markers.length, planted: got.markers.filter((x) => x.planted).length }) + "\n");
+  process.stdout.write(JSON.stringify({ ...got, markers: got.markers.length, planted: got.markers.filter((x) => x.planted).length, shapes: got.shapes.length }) + "\n");
 }
 module.exports = { build, random, SIZES, KINDS, NAMES, RISK, WIN, SHAPE };

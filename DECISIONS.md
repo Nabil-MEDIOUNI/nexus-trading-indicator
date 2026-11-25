@@ -6,6 +6,19 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The known-answer worlds of the idea shapes
+- Question: A1 asks each shape to pass a known-answer test: the scout finds exactly the planted windows. How can a world
+  make "exactly" checkable when noise makes structures of its own?
+- Choice: a quiet world kind, "shapes": noise at 0.15 of the calibrated size and no drift, so only planted structures
+  reach an idea's size rule (a 1H leg of 4 percent, a 5m gap of 0.5 percent). Plants walk in bounded segments, so a
+  planted high or low is exact, and each ends settling so the next swing turns cleanly. A win of shape 2 falls from
+  the pullback to the extension, itself a leg of the size: it is a second leg in the key. The keys are checked through
+  the engine's own readers (swings, gaps) and the strict player, on 8 seeds. Shape 4 (one idea as a condition of
+  another) takes its key from the others' keys when the scout of A5 exists.
+- Reason: an exact count needs a world where nothing but the plants can match.
+- Source: docs/simulator/plan-additions.md A1. tests/test-world-shapes.test.js.
+- Undo: drop the shapes kind from tools/test-world/markets.js.
+
 ### 2026-11-25. Which tools read the test world's clock
 - Question: 11 tool files read the time. Which must follow the test world's clock?
 - Choice: the four the server starts (detect-live.js, live-vs-backtest.js, build-map.js, scout.js) load tools/clock.js
