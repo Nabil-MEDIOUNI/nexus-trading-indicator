@@ -55,8 +55,8 @@
    "chapter": 1,
    "kind": "done when",
    "item": "No chapter starts by rebuilding something the inventory marks \"exists\".",
-   "passes": true,
-   "note": "The build order in PROGRESS.md names for each step what it reuses from the inventory. Each chapter's fresh reviewer asks the Chapter 1 question again"
+   "passes": false,
+   "note": "Reopened by the Chapter 1 review: a rule over later chapters. It passes when Chapter 2's reviewer confirms nothing was rebuilt"
   },
   {
    "id": "c2-001",

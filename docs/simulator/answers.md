@@ -12,13 +12,13 @@ best public source. "assumed" marks an answer that came from neither the code no
 | His 27 reviewed trades | Not on this machine: the Reviews store was cleared before 2026-11-23, and no copy exists. Their days cannot be marked seen. The desk's own seen dates are kept | his data, read only (earlier ledger R5, R21) |
 | Trade management | Stop or target only: no partial exit, no move to break even. Version 1 | code: server/position_result.py play_strict. His saved trades show neither |
 | Entry types | At the price now (the next minute's open), and a limit that waits for the price to trade through it. No stop entry: none of his saved trades or drawings uses one | code: simulator_rounds positions (market, plan). Plan default |
-| Hiding the market's name, the date and the price level in blind windows | Yes. Already done: the name and the date hidden until the day is done, the prices shifted by a hidden amount | code: simulator_rounds.py view, shift_of. Plan default |
-| Batch of 40 decisions, session limit of 20 windows | 40 and 20 | assumed: the plan's default |
-| Gate 3 | Agreement on 80 percent of windows, over two batches in a row | assumed: the plan's default |
-| Gate 4 | +0.20R a trade, 300 trades, 150 days | assumed: the plan's default |
-| Gate 5 | Accounts passed at least twice accounts failed | assumed: the plan's default |
-| Gate 6 | 50 forward trades and 8 weeks | assumed: the plan's default |
-| The exact Exam year dates | 2025-11-25 to 2026-11-24, the last full 12 months before the build day 2026-11-25. Forward is from 2026-11-25. Fixed in Chapter 2's split, written once | assumed: the plan's default (fixed on the build day) |
+| Hiding the market's name, the date and the price level in blind windows | Yes. Already done: the name and the date hidden until the day is done, the times shifted by a hidden amount, and the prices scaled so the day's first price reads 100 (a scale, never a shift, so every ratio stays true) | code: simulator_rounds.py view, shift_of. Plan default |
+| Batch of 40 decisions, session limit of 20 windows | 40 and 20 | PLAN.md, its defaults are his defaults (How to work) |
+| Gate 3 | Agreement on 80 percent of windows, over two batches in a row | PLAN.md, its defaults are his defaults |
+| Gate 4 | +0.20R a trade, 300 trades, 150 days | PLAN.md, its defaults are his defaults |
+| Gate 5 | Accounts passed at least twice accounts failed | PLAN.md, its defaults are his defaults |
+| Gate 6 | 50 forward trades and 8 weeks | PLAN.md, its defaults are his defaults |
+| The exact Exam year dates | 2025-11-01 to 2026-10-31: the last 12 full calendar months before the build day 2026-11-25. Forward is every day from 2026-11-26. The 25 days between them belong to no part: never served blind, never in a backtest. Conflict 13 | PLAN.md Chapter 2. conflicts.md 13 |
 | Which pages move or merge | Decided in Chapter 12 and logged in DESIGN.md. Every old route keeps working | to be answered in Chapter 12 |
 | His next idea after London sweeps Asia | Left empty. Only he names ideas | PLAN.md |
-| docs/trading-rules.md | Missing from the repo. His account rules stand in its place: the firm's three limits (+10 percent passes, the static floor at -6 percent, a day losing 3 percent of its start), riskPct in settings.json, and his own: 1 percent risk, one trade at a time, a day stop. The bodyguard's example of the plan (one trade open, 5 a day, the day stops at -1R) is taken as the default of his own limits, his settings to change | CLAUDE.md, cockpit/data/settings.json, memory (kraken_prop_account), PLAN.md "The words" |
+| docs/trading-rules.md | Missing from the repo. In its place: the firm's three limits (+10 percent passes, the static floor at -6 percent, a day losing 3 percent of its start) and riskPct in settings.json, and his own rules as PLAN.md Chapter 9 states them: 1 percent risk, the day stops at -1R, at most 5 trades a day, 3 on the same side, one trade open, risk halves once the account is down 3 percent. His own rules are his settings in cockpit/data, never fixed in the code | PLAN.md Chapter 9 (My rules), CLAUDE.md, cockpit/data/settings.json |

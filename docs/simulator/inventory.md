@@ -58,12 +58,26 @@ and has tests. "Half" means part of it exists. The funnel column says what the n
 | Gate 5 (Exam year, accounts passed at least twice failed) | half | simulator_exam, simulator_guard accounts | The accounts on the Exam year |
 | Gate 6 (50 forward trades, 8 weeks) | missing | | Forward of a release |
 
+### The engine pieces the plan leans on
+
+| Piece | State | Where | The gap |
+|---|---|---|---|
+| The level ledger | half | engine/map-events.js (each level and its touches, by time), server/market_map.py (read in process) | No ledger by that name. The idea's scout (Chapter 3) reads a level's touches from map-events, never a second ledger |
+| The market map | exists | tools/build-map.js, engine/map-events.js, server/market_map.py, tests map-events*.test.js, test_market_map.py | none |
+| Entry state | exists | engine/entry-state.js, tools/entry-state.js, tests/entry-state.test.js | none |
+| The strict player | exists | server/position_result.py play_strict, tests/fixtures/position-play-strict-cases.json | No exit at a set time: a trade ends at its stop, its target or the end of the rows given. Chapter 4 needs a close at a time |
+| The bodyguard | half | server/simulator_guard.py (setups that earned their place, one trade at a time), tests/test_simulator_guard.py | His limits of PLAN.md (5 a day, 3 on one side, the day stops at -1R, risk halves at -3 percent) as his settings |
+| Prop math (the account) | exists | server/trader_book.py (every trade played at riskPct against the firm's three limits), accounts_api.py, tests/test_trader_book.py | The plan's name prop-math.js is this: no new file. Chapters 9 and 11 read trader_book |
+| The detector | half | tools/detect-live.js, server/live_detect.py, live_runner.py | Reads setups/setups.json, not a released system (step 12 above) |
+| Live against backtest | exists | tools/live-vs-backtest.js, tests/live-vs-backtest-idle.test.js | none |
+| The Reviews chat and drawing tools | exists | reviews_ask.py, reviews_claude.py, trade_picture.py, web/reviews-claude.js, the chart's drawing tools (chart_drawings.py, engine/drawn.js) | Claude is shown a picture of the chart (trade_picture.py). Conflict 3: the engine's data replaces it |
+
 ### The test world (Chapter 15)
 
 | Piece | State | Where | The gap |
 |---|---|---|---|
 | Mock markets | half | tests/fixtures/known-history.js (a made up history with a known answer, in the Kraken history format) | No sizes, no world kinds (null, edge, fading, hostile), no calibration, no TEST- names |
-| Mock clock | half | NEXUS_TODAY, the page's asof (e2e/fake-clock.js) | Not one clock for server, engine and page, no jump or run fast |
+| Mock clock | half | NEXUS_TODAY, the page's asof (web/fake-clock.js) | Not one clock for server, engine and page, no jump or run fast |
 | Mock Kraken feed | missing | | |
 | Mock chat | half | e2e/fake-claude.py (scripted answers by prompt) | Not the streams of part 4 (slow, cut, false claim, look past the cursor) |
 | Scripted traders | half | e2e/simulator-helpers.js scripted, lockedSetup | Not the eight traders |
@@ -78,7 +92,7 @@ and has tests. "Half" means part of it exists. The funnel column says what the n
 | Chart (/chart) | The chart with the Nexus layers, replay, drawings, alerts | market_candles.py, chart_drawings.py, price_alerts.py |
 | Reviews, Backtest, Forward (/systems/<id>/...) | Trades, their review and talk | reviews_*.py, backtest_store.py |
 | Accounts, Statistics, Improve | The book played, numbers, lessons | accounts_api.py, statistics_api.py |
-| Settings, Help | Settings parts, the simulations; the help pages | settings_store.py, settings-view.js, help-view.js |
+| Settings, Help | Settings parts and the simulations, the help pages | settings_store.py, settings-view.js, help-view.js |
 
 ### His choices today
 
