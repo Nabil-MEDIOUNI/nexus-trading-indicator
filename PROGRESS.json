@@ -47,8 +47,8 @@
    "chapter": 1,
    "kind": "done when",
    "item": "The leak test of point 1 exists as an automated test, even if it fails today.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "cockpit/tests/test_simulator_leak.py: every blind GET, 7 timeframes, the talk prompt, unchanged when the minutes after the moment change. Passes today"
   },
   {
    "id": "c1-003",
