@@ -50,11 +50,14 @@ test("a leg read at a close never changes when later candles arrive, for both ki
   const coin = world.markets[0], whole = candles(coin, world.to);
   let n = 0, seen = 0;
   for (let k = 0; k < 100; k++) {
-    const t = world.from + 3 * DAY + Math.floor(((k * 7919) % 1000) / 1000 * (world.to - world.from - 4 * DAY) / HOUR) * HOUR;
+    // a 5m close, inside an hour as often as on it: a 1H candle still open at t must never count (the review, 2026-11-25)
+    const t = world.from + 3 * DAY + Math.floor(((k * 7919) % 1000) / 1000 * (world.to - world.from - 4 * DAY) / (5 * MIN)) * 5 * MIN;
     const cut = candles(coin, t);
     for (const kind of ["swing", "internal"]) for (const pivot of [3, 5, 10]) {
       const a = legAt(whole, t, kind, pivot), b = legAt(cut, t, kind, pivot);
       assert.deepStrictEqual(a, b, `${kind} ${pivot} at ${new Date(t).toISOString()}`);
+      // known at the close of the 1H candle that confirmed it, never between closes and never after t
+      if (a) assert.ok(a.at % HOUR === 0 && a.at <= t, `${kind} ${pivot} known at ${new Date(a.at).toISOString()}, read at ${new Date(t).toISOString()}`);
       n++;
       if (a) seen++;
     }
