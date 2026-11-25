@@ -857,7 +857,7 @@ Each has a test that fails without the behaviour.
 
 ## Build order
 
-In `docs/simulator-plan.md`: thirteen phases, each with its deciding test, its edge cases and its stress tests.
+Replaced by PLAN.md and the build order in PROGRESS.md (2026-11-25).
 
 ## Sources
 
