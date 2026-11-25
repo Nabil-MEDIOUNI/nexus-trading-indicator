@@ -41,7 +41,10 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
   wild after the cursor before the deal, and fails when the open day's seal guard is taken away.
 - B2 fixed (7412bfb6): the four other checks by test, their answers in answers.md. O6 fixed (a738212e): 42 headers
   name the old plan by its place in git. O7 (ef62b1b6): the skill test reports in reviews/. O8 waits for Chapter 10.
-- A second fresh review of the Chapter 1 fixes runs in the background. Then Chapter 15.
+- The second review (reviews/chapter-1-second.md) found two small gaps, fixed in 526be372: check 4 now tests a take's
+  grade and a skip's why, and the full-day leak test fills and closes its position before the cursor. Chapter 1 holds.
+  c1-003 waits for Chapter 2's reviewer.
+- Next: Chapter 15, the test world, part 1.
 
 ## Build order (set in Chapter 1 from docs/simulator/inventory.md)
 
