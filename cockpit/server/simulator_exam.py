@@ -15,7 +15,8 @@ import hashlib
 import json
 import os
 import threading
-import time
+
+import clock
 
 import simulator_courses as C
 import simulator_how as H
@@ -61,7 +62,7 @@ def read():
     except (OSError, ValueError):
         try:
             os.replace(
-                path(), f"{path()}.broken-{int(time.time())}"
+                path(), f"{path()}.broken-{int(clock.now_s())}"
             )  # kept, never overwritten
         except OSError:
             pass

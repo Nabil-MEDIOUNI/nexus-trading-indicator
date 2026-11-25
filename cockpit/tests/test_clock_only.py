@@ -68,18 +68,14 @@ class TheMockClock(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(clock.now_ms(), start, "a stopped clock does not move")
         clock.set(at=start + 86_400_000)
-        self.assertEqual(
-            clock.now_ms(), start + 86_400_000, "a jump of a day, still stopped"
-        )
+        self.assertEqual(clock.now_ms(), start + 86_400_000, "a jump of a day, still stopped")
         clock.set(at=start - 3_600_000)
         self.assertEqual(clock.now_ms(), start - 3_600_000, "and back an hour")
 
     def test_now_in_a_zone_is_the_same_moment(self):
         import zoneinfo
 
-        clock.set(
-            at=1_774_746_000_000, speed=0
-        )  # 2026-03-29 01:00 UTC, the Berlin clock change
+        clock.set(at=1_774_746_000_000, speed=0)  # 2026-03-29 01:00 UTC, the Berlin clock change
         b = clock.now(zoneinfo.ZoneInfo("Europe/Berlin"))
         self.assertEqual(int(b.timestamp() * 1000), 1_774_746_000_000)
         self.assertEqual(b.hour, 3, "03:00 summer time")

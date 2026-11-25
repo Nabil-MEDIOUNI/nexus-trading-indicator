@@ -11,7 +11,8 @@ import hashlib
 import math
 import os
 import re
-import time
+
+import clock
 
 import data_home
 import markets
@@ -394,7 +395,7 @@ def TODAY():
         and re.fullmatch(r"\d{4}-\d{2}-\d{2}", fake)
     ):
         return fake
-    return readable_days.date_of(int(time.time() * 1000))
+    return readable_days.date_of(clock.now_ms())
 
 
 def sealed_from(today, months):
