@@ -1103,8 +1103,8 @@
    "chapter": "A5",
    "kind": "done when",
    "item": "The index gives the same facts as the live engine on 1,000 random moments (a parity test).",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/facts-index.test.js: the kit reads the same chart from tools/facts-index.js as from the live engine at 1,000 random moments, and never works the facts out again. One swing taken out of the index makes 8 of 500 moments differ, so the test can fail"
   },
   {
    "id": "a5-002",
