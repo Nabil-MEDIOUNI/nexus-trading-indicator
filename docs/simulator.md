@@ -1,6 +1,6 @@
 # The Simulator: the days and the market data
 
-How the Simulator works, and why, is in `docs/simulator-design.md`. How it is being built is in `docs/simulator-plan.md`.
+How the Simulator works, and why, is in `docs/simulator-design.md`. How it is being built is in `PLAN.md`, tracked in `PROGRESS.json` and `PROGRESS.md`.
 This file keeps what was measured and decided about the days a simulation deals and about the market data under them.
 The four levels and the rules written as code that an earlier build had are gone (2026-11-23).
 

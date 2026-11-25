@@ -320,7 +320,7 @@
    "kind": "done when",
    "item": "A closed losing trade appears in the Reviews queue within a minute.",
    "passes": false,
-   "note": ""
+   "note": "When this lands, CLAUDE.md's rule \"Nothing goes to the Reviews page unless the trader asks\" says live losses join it (conflicts.md 9, review O8)"
   },
   {
    "id": "c11-001",

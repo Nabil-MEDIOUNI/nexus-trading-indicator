@@ -67,24 +67,49 @@ class TheStrictPlayer(unittest.TestCase):
 class WhatATakeAndASkipSave(TD.DayBase):
     """Check 4: what the simulator saves for a take and for a skip, beside the decision record of Chapter 4."""
 
-    def test_a_take_saves_the_order_and_a_skip_saves_nothing_of_its_own(self):
+    def test_a_take_saves_the_order_its_moment_and_its_grade(self):
         c, r, d = self.day("near")
         e = d["evening"]
         self.to(1290, "m1")
-        st, _, got = self.plan(
-            "p1", "long", e["from"] - 0.05, e["from"] - 0.15, e["from"] + 0.3, 1290
-        )
+        body = {
+            "side": "long",
+            "entry": self.price(e["from"] - 0.05),
+            "stop": self.price(e["from"] - 0.15),
+            "target": self.price(e["from"] + 0.3),
+            "at": self.at(1290),
+            "grade": "A",
+        }
+        st, _, got = self.post("/positions", body, "p1")
         self.assertEqual(st, 201, got)
         events = C.LOG.read(self.c["id"])["events"]
         placed = next(x for x in events if x["type"] == "round.placed")["data"]
-        # a take: the order and the moment it was placed. Chapter 4 adds the grade, the why as the first message, the
-        # drawings and the engine's entry state at commit, the limit's end time and the cursor minute
         for k in ("side", "stop", "target", "entry", "at"):
             self.assertIn(k, placed, k)
-        for k in ("grade", "why", "entry_state", "drawings", "valid_until"):
+        self.assertEqual(placed.get("grade"), "A", "the grade is saved with the take")
+        self.assertEqual(got["positions"][-1].get("grade"), "A", "and shown")
+        # Chapter 4's record adds what is not saved today: the why as the first message, the drawings and the engine's
+        # entry state at commit, the limit's end time
+        for k in ("entry_state", "drawings", "valid_until"):
             self.assertNotIn(k, placed, f"{k} is a field of Chapter 4's record")
-        # a skip: no event of its own today. A day ended with no position is the only trace
-        self.assertNotIn("round.skipped", {x["type"] for x in events})
+
+    def test_a_skip_is_a_day_ended_with_no_position_and_its_why_is_kept(self):
+        c, r, d = self.day("near")
+        self.to(1379, "m1")
+        st, _, got = self.post("/end", {}, "e0")
+        self.assertNotEqual(
+            st, 200, "a day with no position is not ended without its why"
+        )
+        st, _, got = self.post("/end", {"why": "No sweep of the Asia low."}, "e1")
+        self.assertEqual(st, 200, got)
+        day = self.true_round()
+        self.assertEqual(
+            (day["status"], day["pass"], day["why"]),
+            ("done", True, "No sweep of the Asia low."),
+        )
+        events = C.LOG.read(self.c["id"])["events"]
+        self.assertNotIn(
+            "round.skipped", {x["type"] for x in events}, "no event of its own"
+        )
 
 
 class TheSameREverywhere(TD.DayBase):
