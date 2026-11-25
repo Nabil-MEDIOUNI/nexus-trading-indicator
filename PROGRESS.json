@@ -1183,8 +1183,8 @@
    "chapter": "A11",
    "kind": "done when",
    "item": "The set of sentences and drawings exists, and the real Claude's score on it is written in the chapter's review.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "The set: tools/test-world/translation-set.json (his 17 statements). The real Claude's score, 15 of 17, with both misses explained, in reviews/a11-translation.md (2026-11-25)"
   },
   {
    "id": "a12-001",
