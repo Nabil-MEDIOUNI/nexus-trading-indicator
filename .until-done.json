@@ -1,0 +1,7 @@
+{
+  "fastTests": "npm run test:unit",
+  "fastBudgetSeconds": 120,
+  "layoutCheck": "npx playwright test cockpit/e2e/platform-layout.spec.js --reporter=line --retries=0 -g \"{page}\"",
+  "layoutBudgetSeconds": 600,
+  "env": { "PW_CHANNEL": "chrome" }
+}
