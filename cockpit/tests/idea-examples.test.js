@@ -75,3 +75,17 @@ test("a day seen is never shown, and examples come from Study only", () => {
   for (const e of [...again.clear, ...again.near, ...again.edge]) assert.ok(!exclude.includes(day(e.coin, e.t)));
   assert.throws(() => S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, part: "check" }), /Study only/);
 });
+
+test("his examples kept as fixtures: a condition that loses a confirmed one, or opens on a refused one, is caught (a4-002)", () => {
+  const got = S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, seed: 3, budgetMs: 60000 });
+  const fixtures = [...got.clear.map((e) => ({ coin: e.coin, t: e.t, want: "in" })), ...got.near.map((e) => ({ coin: e.coin, t: e.t, want: "out" }))];
+  assert.deepStrictEqual(S.checkFixtures({ history: world.file, idea, fixtures }), [], "the idea he confirmed keeps every one");
+  // the 1H swing must now be down: every confirmed day it opened on is lost
+  const changed = { ...idea, steps: [{ checks: [TAKEN] }, { checks: [{ ...UP, is: -1 }] }] };
+  const broken = S.checkFixtures({ history: world.file, idea: changed, fixtures });
+  assert.ok(broken.some((f) => f.want === "in" && f.now === "out"), "a confirmed example lost is named");
+  // the swing check left out: the near misses now open, each refused one is named
+  const looser = { ...idea, steps: [{ checks: [TAKEN] }] };
+  const opened = S.checkFixtures({ history: world.file, idea: looser, fixtures });
+  assert.strictEqual(opened.filter((f) => f.want === "out").length, got.near.filter((e) => e.step === 1).length);
+});

@@ -204,6 +204,23 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   return out;
 }
 
+// his examples kept as fixtures (plan-additions A4): each { coin, t, want: "in" | "out" }. The idea must still open a
+// window on that market's Berlin day for each one he confirmed, and none for each he refused. -> the ones it breaks
+function checkFixtures({ history, index, idea, fixtures }) {
+  const db = openHistory(history), broken = [];
+  try {
+    for (const f of fixtures || []) {
+      const day = K.berlin(f.t).day, a = Math.max(0, f.t - LEAD), b = f.t + DAY;
+      const c = source(db, index, f.coin, a, b, a, b);
+      const has = R.run(K.handle(c, b), idea, { from: a, to: b, windowsOnly: true }).events.some((e) => K.berlin(e.t).day === day);
+      if (has !== (f.want === "in")) broken.push({ ...f, now: has ? "in" : "out" });
+    }
+  } finally {
+    db.close();
+  }
+  return broken;
+}
+
 // the kept counts, in the index file beside the facts
 function readKept(index, fp) {
   if (!index) return null;
@@ -239,4 +256,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

@@ -1119,8 +1119,8 @@
    "chapter": "A4",
    "kind": "done when",
    "item": "Changing a confirmed condition so it loses a confirmed example fails a test.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "Each example he judged is kept as a fixture (in for a yes, out for a no). tests/idea-examples.test.js: a condition changed so it loses a confirmed example, or opens on a refused one, is caught and named. tests/test_simulator_ideas.py IdeaVerdicts: a new reading of the condition names every confirmed example it loses"
   },
   {
    "id": "a5-001",
