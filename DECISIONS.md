@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. Thin windows, young markets, the purge share
+- Question: PLAN.md Chapter 2's edge rules: what is thin, what is young, and where the silences come from.
+- Choice: a backtest trade is thin when under 95 percent of the minutes from 24 hours before it forms to its expiry
+  have a trade (its expiry: the style's longest hold, else its own end), or when an exchange silence falls inside. The
+  silences are read once a run from BTC and ETH by engine/silences.js, brought back from git (it was removed in a cleanup
+  when nothing read it) and held to the same fixture as server/silences.py. A market is young when Kraken listed it
+  less than 12 months before the Exam's first day (markets.json "since"). Both are shown in the report and left out of
+  its whole, its years and windows, and the account. The share purging dropped is in the report, and a swing simulation
+  is warned past 1 in 5.
+- Source: PLAN.md Chapter 2, Edge cases. Undo: revert the commit.
+
 ### 2026-11-25. Create no longer deals day 1
 - Question: PLAN.md lets a simulation's windows, style and markets change until its first window is served, but
   "Create and trade day 1" served it at once, so nothing could change (review of Chapter 2, M4).

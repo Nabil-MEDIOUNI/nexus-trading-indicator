@@ -84,11 +84,23 @@ function candlesOf(db, coin, from, to) {
 // part: the part of the history the backtest reads (PLAN.md Chapter 2, Check for a frozen setup): only trades that form
 // in it and close inside it count, a trade whose hold would cross into another part is dropped. split: his, or a test
 // world's own
-function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split, hold }) {
+// a window is clean when 95 percent of the minutes from 24 hours before it to its expiry have a trade, and no exchange
+// silence falls inside it (PLAN.md Chapter 2). Other windows are thin: shown, and left out of every gate
+const CLEAN = 0.95;
+function thinOf(pre, M, silences, a, z) {
+  const count = (T, x, y) => { const lo = (t) => { let l = 0, h = T.length; while (l < h) { const m = (l + h) >> 1; if (T[m] < t) l = m + 1; else h = m; } return l; }; return lo(y) - lo(x); };
+  const have = count(pre, a, z) + count(M.t, a, z), want = Math.max(1, Math.round((z - a) / 60000));
+  if (have / want < CLEAN) return true;
+  return (silences || []).some(([sa, sb]) => sa < z && sb >= a);
+}
+
+function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split, hold, silences }) {
   if (part != null && !H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
   const c = candlesOf(db, coin, from, to);
   const run = R.run(K.handle(c, to), setup, { from, to });
   const M = minutesOf(db, coin, from, to);
+  // the day before the span, for the clean minutes of a window that forms on its first day
+  const pre = db.prepare("SELECT t FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t").all(coin, from - DAY, from).map((r) => r.t);
   const plans = new Map(run.events.filter((e) => e.kind === "forming").map((e) => [e.plan, e]));
   const dir = setup.side === "long" ? 1 : -1, trades = [], kept = {}, atClose = setup.entry && setup.entry.at === "close";
   for (const e of run.events) {
@@ -96,7 +108,10 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
     const p = plans.get(e.plan);
     // an entry at the close is in at the close: a market entry, filled at the open of the minute that follows it
     const got = play(M, { side: dir, entryTime: e.t, entry: p.entry, stop: p.stop, target: p.target, ...(atClose ? { market: true } : {}) }, kept);
-    trades.push({ formed: p.t, filled: e.t, side: setup.side, entry: p.entry, stop: p.stop, target: p.target, ...got, year: yearOf(p.t), window: K.kzOf(p.t) });
+    // its expiry: the style's longest hold when the job gives one (known before the outcome), else its own end
+    const end = Math.min(to, hold != null ? p.t + hold : (got.at || e.t) + 60000);
+    const thin = thinOf(pre, M, silences, p.t - DAY, Math.max(end, p.t + 60000));
+    trades.push({ formed: p.t, filled: e.t, side: setup.side, entry: p.entry, stop: p.stop, target: p.target, ...got, year: yearOf(p.t), window: K.kzOf(p.t), ...(thin ? { thin: true } : {}) });
   }
   const dayList = [...new Set(c.b5.filter((b) => b.time >= from && b.time < to).map((b) => K.berlin(b.time + M5).day))];
   const daysByYear = {};
@@ -104,15 +119,17 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
   // a window is counted once: a plan read again at a new day's first close is the same window (as the search and Live
   // count it), though it may fill as a trade of its own
   const formings = run.events.filter((e) => e.kind === "forming" && !e.again && (part == null || H.inPart(part, e.t, 0, split || H.load()))).length;
+  let purged = 0;
   if (part != null) {
     // a trade is kept when it forms in the part and the style's longest hold from there stays in it (PLAN.md Chapter 2,
     // the purging step). The hold is known before the outcome: whether a trade is kept never depends on how it ended
     const sp = split || H.load(), within = (tr) => H.inPart(part, tr.formed, hold != null ? hold : Math.max(0, (tr.at || tr.filled) - tr.formed + 1), sp);
     const kept = trades.filter(within);
+    purged = trades.length - kept.length; // dropped by the purging step: its hold would cross into another part
     trades.length = 0;
     trades.push(...kept);
   }
-  return { coin, trades, formings, days: dayList.length, daysByYear, sets: baseline(c, M, trades, { sets, seed, budget, dir, from, kept }) };
+  return { coin, trades, purged, formings, days: dayList.length, daysByYear, sets: baseline(c, M, trades, { sets, seed, budget, dir, from, kept }) };
 }
 
 // against chance: each set one random close a trade, of its market, year, window and side, with its own stop and target
@@ -145,4 +162,4 @@ function baseline(c, M, trades, { sets, seed, budget, dir, from, kept = {} }) {
   return { done: sums.length, sums, counts };
 }
 
-module.exports = { market, baseline, rng, play, minutesOf, tickOf, tickBefore };
+module.exports = { market, baseline, rng, play, minutesOf, tickOf, tickBefore, thinOf, CLEAN };

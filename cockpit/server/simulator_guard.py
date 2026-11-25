@@ -244,10 +244,17 @@ def _trades_of(c, sid):
     if not os.path.exists(os.path.join(out, "done")):
         return [], None
     rows = []
-    for f in sorted(B._files(out)):
+    files = sorted(B._files(out))
+    # a market with under 12 months before the Exam counts in no gate, the account neither (PLAN.md Chapter 2)
+    young = B.young_markets({f[: -len(".json")] for f in files})
+    for f in files:
         with open(os.path.join(out, f), encoding="utf-8") as fh:
             m = json.load(fh)
+        if m["coin"] in young:
+            continue
         for i, t in enumerate(m["trades"]):
+            if t.get("thin"):
+                continue  # a thin window counts in no gate, the account neither (PLAN.md Chapter 2)
             rows.append(
                 {**t, "id": f"{sid}:{m['coin']}:{i}", "setup": sid, "market": m["coin"]}
             )

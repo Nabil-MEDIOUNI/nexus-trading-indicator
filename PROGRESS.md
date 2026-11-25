@@ -132,5 +132,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and L7 are fixed (DECISIONS.md). M4, M2 and L6 are the items c2-005, c2-006 and c2-007.
 - c2-005 passes: Create opens the simulation's page, its settings change there until day 1.
 - c2-006 passes: a simulation's account plays on the copy of his rules saved with it.
-- Next: c2-007 (Chapter 2's edge rules), then c1-003. Then Chapter 3 with A1,
+- c2-007 three of four: thin windows, young markets and the purge warning. Left: markets added later.
+- Next: c2-007's last rule, then c1-003. Then Chapter 3 with A1,
   A3 and A4.

@@ -358,6 +358,25 @@ def report(c, sid, rid, version):
     return dict(got)
 
 
+def young_markets(markets):
+    """The markets with under 12 months of history before the Exam: in no gate (PLAN.md Chapter 2)."""
+    import history_split
+    import markets as M
+
+    exam_from = history_split.exam_dates()[0]
+    y, m, d = (int(x) for x in exam_from.split("-"))
+    cut = f"{y - 1:04d}-{m:02d}-{d:02d}"
+    since = {x["coin"]: x.get("since") for x in M.MARKETS}
+    return {k for k in markets if (since.get(k) or "") > cut}
+
+
+def purged_of(markets):
+    """How many windows the purging step dropped, of how many: a swing simulation is warned past 1 in 5."""
+    dropped = sum(int(m.get("purged") or 0) for m in markets.values())
+    of = dropped + sum(len(m.get("trades") or []) for m in markets.values())
+    return {"dropped": dropped, "of": of, "share": round(dropped / of, 3) if of else 0}
+
+
 def _report(c, out, files, rid, version):
     markets, lost, trades, days = {}, [], [], 0
     sums, counts, done = None, None, SETS
@@ -399,6 +418,13 @@ def _report(c, out, files, rid, version):
         "year": lambda k: by_year_days.get(k, 365) / 365,
         "window": lambda k: span_years,
     }
+    # PLAN.md Chapter 2: a thin window, or a market with under 12 months of history before the Exam year, counts in no
+    # gate. They are shown, never mixed into the numbers a gate reads
+    young = young_markets(markets)
+    all_trades, trades = (
+        trades,
+        [t for t in trades if not t.get("thin") and t["market"] not in young],
+    )
     whole = numbers(trades, span_years)
 
     def group(key):
@@ -444,9 +470,18 @@ def _report(c, out, files, rid, version):
         "lost": lost,
         "whole": whole,
         "by_year": group("year"),
-        "by_market": group("market"),
+        "by_market": {  # every market shown, a young one too: its own numbers, never in the whole
+            k: numbers(
+                [t for t in all_trades if t["market"] == k and not t.get("thin")],
+                years_of["market"](k),
+            )
+            for k in sorted({t["market"] for t in all_trades})
+        },
         "by_window": group("window"),
         "his_days": numbers(his, span_years),
+        "thin": len([t for t in all_trades if t.get("thin")]),
+        "young": sorted(young),
+        "purged": purged_of(markets),
         "chance": chance,
         "days": days,
         "newest": [
