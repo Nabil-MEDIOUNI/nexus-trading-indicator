@@ -39,10 +39,9 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - Chapter 1 review (reviews/chapter-1.md): not holding yet. Fixed: B3 engine rows, O2 to O5 in the docs, c1-003
   reopened (0912bca0). B1 fixed (c31bee01): the leak test builds a full blind day twice, the second on a history copy
   wild after the cursor before the deal, and fails when the open day's seal guard is taken away.
-- Next: B2, the four checks of Chapter 1 by test: what the chat receives and its cut, the strict player (stop and
-  target in one minute, a limit fill, a close at a set time), what a take and a skip save against Chapter 4's decision
-  record, the same R on every page. Then O6 (the 69 headers naming the old plan), then a second look by a reviewer, then
-  Chapter 15.
+- B2 fixed (7412bfb6): the four other checks by test, their answers in answers.md. O6 fixed (a738212e): 42 headers
+  name the old plan by its place in git. O7 (ef62b1b6): the skill test reports in reviews/. O8 waits for Chapter 10.
+- A second fresh review of the Chapter 1 fixes runs in the background. Then Chapter 15.
 
 ## Build order (set in Chapter 1 from docs/simulator/inventory.md)
 
