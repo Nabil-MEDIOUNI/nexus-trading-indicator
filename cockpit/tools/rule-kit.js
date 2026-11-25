@@ -49,10 +49,13 @@ function prep(candles) {
   p = {};
   for (const tf of Object.keys(TF_MS)) {
     const bars = (SOURCE[tf](candles) || []).filter((b) => b && Number.isFinite(b.close));
-    p[tf] = bars.length ? split({ bars, evts: ME.events(bars, tf), ser: ME.series(bars, tf), lq: LS.liquiditySwings(bars, { limit: Infinity }).levels /* every level: the chart's cap of 500 would make an early close depend on how much later history is loaded */ }, TF_MS[tf]) : null;
+    // the facts index (tools/facts-index.js) holds what the engine says of these candles: read, never worked out again
+    const kept = candles.facts && candles.facts[tf];
+    p[tf] = bars.length ? split(kept ? { bars, evts: kept.evts, ser: kept.ser, lq: kept.lq } : { bars, evts: ME.events(bars, tf), ser: ME.series(bars, tf), lq: LS.liquiditySwings(bars, { limit: Infinity }).levels /* every level: the chart's cap of 500 would make an early close depend on how much later history is loaded */ }, TF_MS[tf]) : null;
   }
   const week = ((candles.htf || {})["1w"] || []).filter((b) => b && Number.isFinite(b.close));
-  p.week = week.length ? split({ bars: week, evts: ME.events(week, "1w"), ser: { ema: [] }, lq: [] }, WEEK_MS) : null;
+  const keptWeek = candles.facts && candles.facts["1w"];
+  p.week = week.length ? split({ bars: week, evts: keptWeek ? keptWeek.evts : ME.events(week, "1w"), ser: { ema: [] }, lq: [] }, WEEK_MS) : null;
   p.days = days(candles.b5 || []);
   prepared.set(candles, p);
   return p;

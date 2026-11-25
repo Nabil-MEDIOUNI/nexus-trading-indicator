@@ -99,5 +99,10 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   chosen pivot length, read through rule-kit's legAt at the close only. tests/condition-reader-legs.test.js: the planted
   leg and its 0.5 and -0.236 exactly, no lookahead on 600 reads, the internal pivot rule, the grammar. Unit 467 green.
 - The cold list's defect fixed: list-summary.json, the cold list 25 ms after a restart (was up to 477 ms against 400).
-- Next, by the build order: A5, the search engine (a facts index read only from the history, examples within 5 s, the
-  full count in the background), then A8 (one condition from the search to Live), A11 (the translation set), Chapter 2.
+- A5, first slice: tools/facts-index.js, the engine's events, series and liquidity levels per market and timeframe, built
+  read only from a history, tagged with the engine's code, read by rule-kit's prep in place of working them out. a5-001
+  passes (parity at 1,000 moments).
+- Next: the search itself (tools/search.js): a condition's candidate days from the index (its windows, weekdays and the
+  cheapest check first), the reader run on those days only, examples within 5 s, the full count in the background with
+  progress, a stop, and kept by the condition's fingerprint. Then a5-002 (5 years of 73 markets in the background) and
+  a5-003 (with Claude off).
