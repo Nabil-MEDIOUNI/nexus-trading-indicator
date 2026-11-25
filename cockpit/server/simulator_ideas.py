@@ -25,7 +25,10 @@ EVENTS = (
     "idea.answered",
     "idea.conditioned",
     "idea.examples",
+    "idea.judged",
 )
+
+NEED = 8  # PLAN.md Chapter 3: the condition is confirmed when the platform and he agree on 8 out of 8
 
 # the page's window ids to the engine's killzone names (tools/rule-kit.js kzOf)
 KZ = {
@@ -84,6 +87,7 @@ def fold(c, e):
             "setup": d.get("setup"),
             "problems": d.get("problems") or [],
             "words": d.get("words") or "",
+            "broken": d.get("broken") or [],
             "at": e["berlin"],
         }
     elif t == "idea.examples" and iid in c["ideas"]:
@@ -96,6 +100,27 @@ def fold(c, e):
             if x.get("date"):
                 # a day shown as an example is seen: never served blind (PLAN.md Chapter 3)
                 c.setdefault("seen", {})[str(x["date"])] = 1
+    elif t == "idea.judged" and iid in c["ideas"]:
+        i = c["ideas"][iid]
+        i["judged"] = {
+            "condition": d.get("condition"),
+            "verdicts": d.get("verdicts") or [],
+            "agreed": d.get("agreed", 0),
+            "of": d.get("of", 0),
+            "confirmed": bool(d.get("confirmed")),
+            "at": e["berlin"],
+        }
+        # each example he judged is kept as a fixture: in for a yes, out for a no (plan-additions A4)
+        fx = i.setdefault("fixtures", [])
+        for v in d.get("verdicts") or []:
+            fx.append(
+                {
+                    "coin": v.get("coin"),
+                    "t": v.get("t"),
+                    "want": "in" if v.get("yes") else "out",
+                    "why": v.get("why") or "",
+                }
+            )
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -218,6 +243,19 @@ def view(c):
                 "said_at": i["said_at"],
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
+                # its examples: each a real case with its market and moment, shown cut there (its day is seen)
+                "examples": [
+                    {
+                        "n": n,
+                        "kind": x["kind"],
+                        "failed": x.get("failed"),
+                        "t": x["t"],
+                        "coin": x["coin"],
+                    }
+                    for n, x in enumerate((i.get("examples") or {}).get("cases") or [])
+                ],
+                "judged": i.get("judged"),
+                "fixtures": len(i.get("fixtures") or []),
                 # its condition, for the card it was read from: a newer card makes it out of date
                 "condition": (
                     {
@@ -370,6 +408,13 @@ def _condition(c, iid, key):
     got = {"idea": None, "problems": [], "words": ""}
     if not any(x["gap"] for x in parts):
         got = K.reader({"do": "idea", "window": KZ[idea["window"]], "lines": lines})
+    # his examples kept as fixtures: the new reading must still open on each he confirmed and on none he refused
+    broken = []
+    if got["idea"] and not got["problems"] and idea.get("fixtures"):
+        broken = K.reader(
+            {"do": "fixtures", "idea": got["idea"], "fixtures": idea["fixtures"]},
+            timeout=300,
+        )["broken"]
     with C.LOG.hold(cid):
         C._write(
             cid,
@@ -382,6 +427,81 @@ def _condition(c, iid, key):
                 "setup": got["idea"] if not got["problems"] else None,
                 "problems": got["problems"],
                 "words": got["words"],
+                "broken": broken,
+            },
+        )
+    return 200, {}, view(_blank(C.course(cid)))
+
+
+def _verdicts(c, iid, key, body):
+    """His yes or no on each example, with why. The platform's own answer is in for a clear case or an edge case, out
+    for a near miss: he agrees when his yes or no says the same. Confirmed at 8 of 8. A no where the platform said in
+    (or a yes where it said out) is a disagreement: the wording changes, and a fresh set is shown (PLAN.md Chapter 3)."""
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    ex = idea.get("examples")
+    if not ex or not ex["cases"]:
+        raise C.Problem(
+            409, "examples-first", "Its examples first", "Ask for its examples first."
+        )
+    got = body.get("verdicts")
+    cases = ex["cases"]
+    ok = (
+        isinstance(got, list)
+        and len(got) == len(cases)
+        and all(
+            isinstance(v, dict)
+            and isinstance(v.get("yes"), bool)
+            and str(v.get("why") or "").strip()
+            for v in got
+        )
+    )
+    if not ok:
+        raise C.Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            f"a yes or no and why for each of the {len(cases)} examples",
+            [
+                {
+                    "pointer": "/verdicts",
+                    "detail": f"a yes or no and why for each of the {len(cases)} examples",
+                }
+            ],
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    verdicts = []
+    for x, v in zip(cases, got):
+        said_in = x["kind"] in ("clear", "edge")
+        verdicts.append(
+            {
+                "coin": x["coin"],
+                "t": x["t"],
+                "kind": x["kind"],
+                "failed": x.get("failed"),
+                "yes": v["yes"],
+                "why": str(v["why"]).strip()[:500],
+                "agree": v["yes"] == said_in,
+            }
+        )
+    agreed = sum(1 for v in verdicts if v["agree"])
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.judged",
+            {
+                "idea": iid,
+                "condition": (idea.get("condition") or {}).get("card"),
+                "verdicts": verdicts,
+                "agreed": agreed,
+                "of": len(verdicts),
+                "confirmed": len(verdicts) >= NEED and agreed == len(verdicts),
             },
         )
     return 200, {}, view(_blank(C.course(cid)))
@@ -485,6 +605,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _examples(c, rest[1], key)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "verdicts"
+        and method == "POST"
+    ):
+        return _verdicts(c, rest[1], key, body)
     raise C.Problem(
         405,
         "method-not-allowed",

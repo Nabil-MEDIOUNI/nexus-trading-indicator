@@ -98,6 +98,10 @@ function answer(q) {
     return { idea, problems: p, words: p.length ? "" : R.say({ steps: idea.steps }) };
   }
   // an idea's examples from Study (PLAN.md Chapter 3 step 2): clear cases, near misses and edge cases
+  if (q.do === "fixtures") {
+    const Search = require("./search.js");
+    return { broken: Search.checkFixtures({ history: process.env.NEXUS_KRAKEN_DB || T.HISTORY, idea: q.idea, fixtures: q.fixtures || [] }) };
+  }
   if (q.do === "ideaExamples") {
     const Search = require("./search.js");
     return Search.ideaExamples({ history: process.env.NEXUS_KRAKEN_DB || T.HISTORY, idea: q.idea, parts: q.parts, markets: q.markets, from: q.from, to: q.to, part: "study", seed: q.seed || 1, budgetMs: q.budgetMs || 8000, excludeDates: q.excludeDates || [] });

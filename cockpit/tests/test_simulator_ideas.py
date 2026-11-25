@@ -298,5 +298,96 @@ class IdeaExamples(TC.ConditionsBase):
         self.assertFalse({x["date"] for x in again} & {x["date"] for x in cases})
 
 
+class IdeaVerdicts(IdeaExamples):
+    def judged(self, cid, verdicts, key):
+        return self.act("/ideas/i1/verdicts", {"verdicts": verdicts}, key)
+
+    def test_his_yes_or_no_with_why_agreement_counted_and_each_kept_as_a_fixture(self):
+        self.day("taken")
+        cid = self.idea_read()
+        self.act("/ideas/i1/examples", {}, "x1")
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        n = len(cases)
+        self.assertGreater(n, 0)
+        # every one answered with a reason, never fewer
+        self.problem(
+            self.judged(cid, [{"yes": True, "why": "x"}] * (n + 1), "v0"),
+            422,
+            "invalid",
+        )
+        self.problem(
+            self.judged(cid, [{"yes": True, "why": " "}] * n, "v1"), 422, "invalid"
+        )
+        # he says what the platform says on all but the first
+        said = [x["kind"] in ("clear", "edge") for x in cases]
+        vs = [
+            {"yes": (not y) if k == 0 else y, "why": f"reason {k}"}
+            for k, y in enumerate(said)
+        ]
+        st, _, got = self.judged(cid, vs, "v2")
+        self.assertEqual(st, 200, got)
+        j = got["ideas"][0]["judged"]
+        self.assertEqual((j["agreed"], j["of"], j["confirmed"]), (n - 1, n, False))
+        self.assertFalse(j["verdicts"][0]["agree"])
+        self.assertEqual(got["ideas"][0]["fixtures"], n, "each judged example kept")
+
+    def test_confirmed_only_at_eight_of_eight(self):
+        self.day("taken")
+        cid = self.idea_read()
+        self.act("/ideas/i1/examples", {}, "x1")
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        vs = [{"yes": x["kind"] in ("clear", "edge"), "why": "it is"} for x in cases]
+        st, _, got = self.judged(cid, vs, "v1")
+        j = got["ideas"][0]["judged"]
+        self.assertEqual(j["agreed"], len(cases))
+        self.assertEqual(
+            j["confirmed"], len(cases) >= I.NEED, "all agree, and eight of them"
+        )
+
+    def test_a_new_reading_that_loses_a_confirmed_example_names_it(self):
+        self.day("taken")
+        cid = self.idea_read()
+        self.act("/ideas/i1/examples", {}, "x1")
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        self.judged(
+            cid,
+            [{"yes": x["kind"] in ("clear", "edge"), "why": "it is"} for x in cases],
+            "v1",
+        )
+        # the idea read again as NY instead of London: the confirmed London days are lost
+        C._write(
+            cid,
+            "card2",
+            "idea.carded",
+            {"idea": "i1", "card": C.course(cid)["ideas"]["i1"]["cards"][-1]},
+        )
+        import simulator_conditions as K
+
+        saved = K.ask, K.proposal
+        ny = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "NYAM"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        K.ask = lambda part, words, known: "x"
+        K.proposal = lambda part, text, known: (ny, "said", None)
+        try:
+            st, _, got = self.act("/ideas/i1/condition", {}, "c2")
+        finally:
+            K.ask, K.proposal = saved
+        self.assertEqual(st, 200, got)
+        broken = got["ideas"][0]["condition"]["broken"]
+        confirmed = [x for x in cases if x["kind"] in ("clear", "edge")]
+        self.assertEqual(
+            sorted((b["coin"], b["t"]) for b in broken if b["want"] == "in"),
+            sorted((x["coin"], x["t"]) for x in confirmed),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
