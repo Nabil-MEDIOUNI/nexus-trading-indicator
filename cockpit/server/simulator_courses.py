@@ -374,6 +374,9 @@ def _other_folds():
         import simulator_guard as G
 
         _OTHER_FOLDS.update({t: G.fold for t in G.EVENTS})
+        import simulator_ideas as I
+
+        _OTHER_FOLDS.update({t: I.fold for t in I.EVENTS})
     return _OTHER_FOLDS
 
 
@@ -1161,6 +1164,7 @@ def _public(c):
             "mine",
             "variants",
             "states",
+            "ideas",
         )
     }  # how you trade is read on its own (GET /how)
     out.update(_counts(c))
@@ -2752,6 +2756,10 @@ def handle(method, path, headers, read_body, query=""):
             import simulator_how as H
 
             return H.route(method, cid, rest[1:], headers, read_body)
+        if rest[1:2] == ["ideas"]:
+            import simulator_ideas as I
+
+            return I.route(method, cid, rest[1:], headers, read_body)
         if rest[1:] == ["markets", "add"] and method == "POST":
             return _add_markets(cid, headers, read_body)
         if rest[1:] == ["copy"] and method == "POST":

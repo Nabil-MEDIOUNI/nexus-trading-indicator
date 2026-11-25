@@ -348,6 +348,15 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-mkt-h { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
 /* the summary: each pick on its line with its way back */
 .sim-sum { display: grid; margin: 0; }
+/* an idea's card: its heading, its parts as the summary's rows, its questions under them */
+.sim-ideas { gap: 16px; }
+.sim-idea { display: grid; gap: 8px; }
+.sim-idea + .sim-idea, .sim-idea + .sim-idea-new { padding-top: 16px; border-top: 1px solid var(--line); }
+.sim-idea h4 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.sim-idea .k { margin: 0; }
+.sim-idea-q, .sim-idea-new { display: grid; gap: 12px; }
+.sim-idea-q p { margin: 0; }
+.sim-idea-new textarea { width: 100%; box-sizing: border-box; }
 .sim-sum-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
 .sim-sum-row + .sim-sum-row { border-top: 1px solid var(--line); }
 .sim-sum dt { font-weight: 600; font-size: var(--text-sm); }

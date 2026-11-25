@@ -40,6 +40,9 @@
     create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}), ...(o.indicators ? { indicators: o.indicators } : {}), ...(o.markets ? { markets: o.markets } : {}) }, { key }),
     archive: (id, version, key) => call("POST", `${c(id)}/archive`, {}, { key, version }),
     settings: (id, body, key) => call("POST", `${c(id)}/settings`, body || {}, { key }), // windows, style, markets before day 1
+    ideas: (id) => call("GET", `${c(id)}/ideas`), // his ideas, each with its newest card (PLAN.md Chapter 3)
+    newIdea: (id, window, words, key) => call("POST", `${c(id)}/ideas`, { window, words }, { key }),
+    answerIdea: (id, idea, answers, key) => call("POST", `${c(id)}/ideas/${idea}/answers`, { answers }, { key }),
     addMarkets: (id, markets, key) => call("POST", `${c(id)}/markets/add`, { markets }, { key }), // after the freeze, marked added later
     copy: (id, body, key) => call("POST", `${c(id)}/copy`, body || {}, { key }), // a new simulation with its settings
     life: (id, what, body, key) => call("POST", `${c(id)}/${what}`, body || {}, { key }), // rename, archive, unarchive, delete, restore

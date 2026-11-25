@@ -238,4 +238,10 @@ test("a new simulation: each of its five steps held to the layout rules at 1280 
   await page.locator(".sim-settings a", { hasText: "Change settings" }).click();
   await expect(page.locator("#simSetForm")).toBeVisible();
   await heldAt(page, "#simulatorBody");
+  // its Ideas card with a card written and its question
+  await page.locator("#simSetForm a", { hasText: "Cancel" }).click();
+  await page.locator("#simIdeaWords").fill("London takes the Asia high or low, untouched since Asia");
+  await page.locator("#simIdeaGo").click();
+  await expect(page.locator(".sim-idea h4")).toHaveText("London takes Asia");
+  await heldAt(page, "#simulatorBody");
 });

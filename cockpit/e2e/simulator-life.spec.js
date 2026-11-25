@@ -4,7 +4,7 @@
 const { test, expect, ASOF } = require("./fixtures");
 const { post } = require("./simulator-helpers");
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01" } });
+test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
 
 // the row's menu opened and one item chosen, by keys only: focus walks to the row's More button with Tab
 async function choose(page, name, item) {
@@ -146,4 +146,31 @@ test("its settings change on its page until day 1, then they are frozen", async 
   await expect(page).toHaveURL(new RegExp(`/simulator/${made.body.id}$`));
   await expect(card).toContainText("ALGO, BTC");
   await expect(card).toContainText("Added later: BTC on");
+});
+
+test("an idea from a window and his words: the card, its question asked, his answer writes the next card", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Ideas here", style: "day" }, "idea-new");
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const box = page.locator("#simIdeas");
+  await expect(box.locator("#simIdeaForm")).toBeVisible();
+  // by keys: the window, his words, Write the card
+  await tabTo(page, page.locator("#simIdeaWin"), null);
+  await page.keyboard.press("ArrowDown"); // London, after Asia
+  await expect(page.locator("#simIdeaWin")).toHaveValue("london");
+  await tabTo(page, page.locator("#simIdeaWords"), null);
+  await page.keyboard.type("London takes the Asia high or low, untouched since Asia");
+  await tabTo(page, page.locator("#simIdeaGo"));
+  const card = box.locator(".sim-idea");
+  await expect(card.locator("h4")).toHaveText("London takes Asia");
+  await expect(card).toContainText("untouched since Asia closed");
+  // the choice his words leave open is asked, never picked
+  const q = card.locator(".sim-idea-q");
+  await expect(q.locator("label")).toHaveText(["Untouched by a wick, or by a close?"]);
+  await tabTo(page, q.locator("input"), null);
+  await page.keyboard.type("By a 1m wick");
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("untouched by a 1m wick since Asia closed");
+  await expect(card.locator(".sim-idea-q")).toHaveCount(0);
 });
