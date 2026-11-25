@@ -32,5 +32,8 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - The cold list's speed test runs alone (DECISIONS.md, IDEAS.md).
 - c0-001 and c0-003 pass.
 - c0-004 passes: the 5-minute task deleted by hand at 11:31, the turn at 11:38 found none and created d6634d2a.
-- c0-002: a second skill test runs in the background with three new tasks.
+- c0-002 passes: the second skill test asked nothing, skipped no review, waited on no slow test. Its 12 findings are in
+  the skill (every tier command runs and reports, reviewers read the callers, screenshots only when something visible
+  moved, no timing test beside other runs). Its three fixes are in the branch, change tier green in 196 s, the
+  wireframes file 5 of 5. Chapter 0 is done.
 - Next: cleanup.md from the inventory, the build order into PROGRESS.md, c1-003. Then Chapter 15, the test world.
