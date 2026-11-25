@@ -17,4 +17,12 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - PLAN.md saved from the build prompt, .claude/loop.md written, the 5 minute task scheduled.
 - PROGRESS.json: 131 items from every "Done when", the test world's worlds, traders, runs, page questions, faults and
   laws, the layout tests and the known-answer tests. All failing.
-- Next: Chapter 0 (plans brought together, the skill rewritten beside the old one, the folder set up), then Chapter 1.
+- Chapter 0, step 1: plans brought together (docs/simulator/inventory.md Part 1). docs/simulator-plan.md removed
+  (118643b9), its last edits committed first (e3983abb). Old trackers moved to ~/.agents/handoff/until-done/_retired.
+- Chapter 0, step 3: the folder set up (c5439807).
+- Chapter 0, step 2: the skill written beside the old one (~/.agents/skills/until-done-next: SKILL.md, checks/,
+  decisions.md, scripts/ fast-tests, layout-check, shots). .until-done.json gives this repo's commands (05ab7ebf). A
+  fresh agent runs its three test tasks in a worktree. Swap in after its report.
+- c1-001 passes (a2aa92f5): inventory, answers, conflicts.
+- c1-002 passes (0fca05bd): the leak test. The blind routes leak nothing today.
+- Next: cleanup.md from the inventory, the build order into PROGRESS.md, c1-003. Then Chapter 15, the test world.
