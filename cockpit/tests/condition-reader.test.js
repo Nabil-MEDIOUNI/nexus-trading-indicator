@@ -272,3 +272,16 @@ test("an either one of three checks says each one, with or before each after the
   const nested = { any: [three.any[0], { any: three.any.slice(1) }] };
   assert.strictEqual(R.say({ steps: [{ checks: [nested] }] }), "First, either the window is London, or the window is NY AM, or the window is NY PM.");
 });
+test("a value with the same thing on both sides is said once", () => {
+  const step = (c) => R.say({ steps: [{ checks: [c] }] });
+  assert.strictEqual(step({ ref: { tf: "1H", fact: "swingBias" }, is: { long: 1, short: 1 } }), "First, the 1H swing direction is up.");
+  assert.strictEqual(step({ ref: { tf: "1H", fact: "swingBias" }, isnt: { long: -1, short: -1 } }), "First, the 1H swing direction is not down.");
+  assert.strictEqual(step({ ref: { fact: "session" }, is: { long: "London", short: "London" } }), "First, the window is London.");
+  assert.strictEqual(R.say({ level: { ref: { tf: "15m", fact: "leg", field: { long: "low", short: "low" } } }, name: "stop" }), "The stop is the 15m last leg, its low.");
+  assert.strictEqual(step({ ref: { tf: "5m", fact: "taken", where: { key: "Asia", side: { long: "low", short: "low" } } }, exists: true }), "First, the 5m Asia low was taken.");
+  assert.strictEqual(step({ ref: { kept: "leg", field: { long: "low", short: "low" } }, op: ">", than: 5 }), "First, the low of leg is above 5.");
+  assert.strictEqual(step({ ref: { fact: "price" }, op: ">", than: { tf: "15m", fact: "leg", field: { long: "high", short: "high" } } }), "First, the price is above the 15m last leg, its high.");
+  assert.strictEqual(step({ ref: { tf: "5m", fact: "open", where: { key: "Asia", side: { long: "high", short: "high" } } }, exists: true }), "First, the 5m Asia high is not taken yet.");
+  // two different sides are still said for each side
+  assert.strictEqual(step({ ref: { tf: "1H", fact: "swingBias" }, is: { long: 1, short: 0 } }), "First, the 1H swing direction is up on a buy and neither on a sell.");
+});

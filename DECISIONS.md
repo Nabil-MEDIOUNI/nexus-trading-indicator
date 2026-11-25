@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. A value the same on both sides, said once: which values
+- Question: the item names a by-side value ("up on a buy and up on a sell"). A by-side field and a by-side `where` value
+  are said by the same reader. Do they follow the same rule?
+- Options: the compared value only. Every by-side thing the reader says: the value, the field, the `where` value.
+- Choice: every by-side thing. Two equal sides are said once, two different sides are said for each side as before.
+- Reason: the reader's own header names all three as one form ("wherever a field, a `where` value or a compared value
+  goes"). An equal `where` value was said as "[object Object]", so leaving it out would keep a broken sentence.
+- Source: the code, `cockpit/tools/condition-reader.js`, its header "By side". The probe of 2026-11-25.
+- Undo: remove `once` and `refOnce` in `condition-reader.js` and the test "a value with the same thing on both sides is
+  said once".
+
 ### 2026-11-25. The cold list's speed test fails after other test files
 - Question: test_simulator_courses.SpeedBudgets (the list of 50 simulations, one of 20,000 events, cold, under 400 ms)
   failed in two runs of a group of server files (404 ms, 430 ms). Raise the budget, rerun, or move it?
