@@ -86,7 +86,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   no route read spoiling the next request on the connection: fixed, with a test. The Kraken code keeps the system clock.
 - The whole server suite after the dispatch change: 786 OK. The four tools the server starts load tools/clock.js,
   their durations on performance.now() (a stopped test clock never ends the scout's budget otherwise).
-- Next: the moments every run passes through (00:30 UTC,
-  midnight Berlin, both clock changes, a week end, a year end, a leap day, each session's first and last minute), and
-  the clock jumping back and the machine sleeping a day. The whole server suite runs again for the change to every
-  request's dispatch.
+- The moments (95311386): tools/test-world/moments.js and its known-answer test. The clock jumping back and the machine
+  sleeping a day are faults of part 9 (c15-048): tested on the full runs, with the live system.
+- Next: the mock chat (part 4, brought forward by the additions' Order): scripted streams standing in for Claude, a good
+  answer, a long one, a slow one, one cut half way, an error, a rate limit, a false claim about the chart, a look past
+  the cursor, an answer that draws. Built on e2e/fake-claude.py and claude_runner's CLAUDE_CMD.
