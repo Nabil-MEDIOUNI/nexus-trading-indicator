@@ -285,3 +285,46 @@ test("a value with the same thing on both sides is said once", () => {
   // two different sides are still said for each side
   assert.strictEqual(step({ ref: { tf: "1H", fact: "swingBias" }, is: { long: 1, short: 0 } }), "First, the 1H swing direction is up on a buy and neither on a sell.");
 });
+
+// ---------------------------------------------------------------- an idea's windows (PLAN.md Chapter 3)
+// the planted sweep as an idea: its steps only, no side, no entry, stop or target
+const IDEA = { bind: { windows: ["London", "Out1"], weekdays: [1, 2, 3, 4, 5] }, steps: sweep([]).steps };
+
+test("an idea needs no side and no levels, a setup still does", () => {
+  assert.deepStrictEqual(R.problems(IDEA, [], { windowsOnly: true }), []);
+  assert.match(R.problems(IDEA).join(" "), /buys or sells/);
+  assert.match(R.problems({ ...IDEA, steps: [] }, [], { windowsOnly: true }).join(" "), /step/);
+});
+
+test("an idea's windows: one a taken day, at the close its last step holds, with what its steps kept", () => {
+  for (const coin of built.markets) {
+    const taken = built.days.filter((d) => d.coin === coin && d.kind === "taken");
+    const got = R.run(K.handle(whole[coin], TO), IDEA, { from: FROM, to: TO, windowsOnly: true }).events;
+    assert.deepStrictEqual(got.map((e) => e.kind), taken.map(() => "window"), `${coin}: one window a taken day, nothing else`);
+    got.forEach((e, i) => {
+      assert.strictEqual(e.t, expected(taken[i], { cancelAtNy: false }).formedAt, `${coin}, window ${i}: opened at the close that took the Asia high`);
+      assert.ok(near(e.kept.swept.price, taken[i].asiaLow), `${coin}, window ${i}: the low it took is kept`);
+    });
+  }
+});
+
+test("an idea's windows are the same when the data is cut off at each window's open (c3-002)", () => {
+  for (const coin of built.markets) {
+    const full = R.run(K.handle(whole[coin], TO), IDEA, { from: FROM, to: TO, windowsOnly: true }).events;
+    for (const w of full) {
+      const cut = R.run(K.handle(candles(coin, w.t), w.t), IDEA, { from: FROM, to: w.t, windowsOnly: true }).events;
+      assert.deepStrictEqual(cut.map((e) => e.t), full.filter((e) => e.t <= w.t).map((e) => e.t), `${coin}: cut at ${new Date(w.t).toISOString()}`);
+    }
+  }
+});
+
+test("an idea that holds at every close of a session opens one window a Berlin day, at its first close", () => {
+  const always = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5] }, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
+  const coin = built.markets[0];
+  const got = R.run(K.handle(whole[coin], TO), always, { from: FROM, to: TO, windowsOnly: true }).events;
+  const days = got.map((e) => R.berlin(e.t).day);
+  assert.ok(got.length > 5, "a window on each weekday of the history");
+  assert.strictEqual(new Set(days).size, got.length, "one a day");
+  // a close is bound by its own time (kzOf(t)), as the reader binds it: the day's first close inside London
+  for (const e of got) assert.deepStrictEqual([K.kzOf(e.t), K.kzOf(e.t - M5)].map((w) => w === "London"), [true, false], "its first London close");
+});

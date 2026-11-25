@@ -6,6 +6,15 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. An idea's windows come from the one reader, in a windows mode
+- Question: PLAN.md Chapter 3's scout has no opinion about entries, but the reader forms a window only with an entry,
+  a stop and a target. Write a second reader for ideas, give ideas made up levels, or teach the one reader?
+- Choice: the one reader takes windowsOnly. Its steps alone are read, no side is needed, and a window opens at the close
+  its last step holds, one a market a Berlin day, with what the steps kept. The backtest and Live never pass it, so
+  their path is unchanged (its 19 tests pass as they were).
+- Reason: one reader for every part, as CLAUDE.md asks. Made up levels would put an entry into an idea that has none.
+- Undo: revert the commit.
+
 ### 2026-11-26. An idea card lives in his data, not in the repo
 - Question: PLAN.md Chapter 3 saves an idea card as docs/families/<name>/card.md. CLAUDE.md says the repo holds no
   setups and no trading rules, and his data never goes into git.

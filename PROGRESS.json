@@ -128,7 +128,7 @@
    "kind": "done when",
    "item": "The scout returns the same windows when the data is cut off at each window's open.",
    "passes": false,
-   "note": ""
+   "note": "Built for the reader's windows mode: tests/condition-reader.test.js cuts the data off at each window's open and finds the same windows. Passes once the scout of slice 4 reads its windows through it"
   },
   {
    "id": "c3-003",
