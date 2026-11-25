@@ -1,0 +1,383 @@
+{
+ "about": "The translation set of docs/simulator/plan-additions.md A11: his statements (his words, measured in phase 13a on 2026-11-24), each with its right condition, or null where the engine has no fact for it and the right answer is CANNOT. A translation is judged by what it finds (tools/test-world/translation-judge.js), never by its words. Test data: it holds no trade and no result.",
+ "items": [
+  {
+   "id": "c1",
+   "part": "context",
+   "words": "The swing structure of the daily, the 4H and the 1H sets the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "1d",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "4h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "1h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c2",
+   "part": "context",
+   "words": "I trade in the killzones: London, NY AM and NY PM",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "London"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYAM"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYPM"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c3",
+   "part": "context",
+   "words": "A session's high or low was taken, the liquidity is taken",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "taken"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c4",
+   "part": "context",
+   "words": "Equal highs or lows are liquidity",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "equal"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c5",
+   "part": "context",
+   "words": "The EMAs confirm the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "ema"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p1",
+   "part": "point of interest",
+   "words": "An untouched Asia level, a level that was not taken yet",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "open",
+         "where": {
+          "key": "Asia"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p2",
+   "part": "point of interest",
+   "words": "The previous day's high or low",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "day",
+           "field": "high"
+          },
+          "op": ">",
+          "than": {
+           "fact": "day",
+           "field": "prevHigh"
+          }
+         },
+         {
+          "ref": {
+           "fact": "day",
+           "field": "low"
+          },
+          "op": "<",
+          "than": {
+           "fact": "day",
+           "field": "prevLow"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p3",
+   "part": "point of interest",
+   "words": "The previous 4H high or low",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": ">",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "high"
+          }
+         },
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": "<",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "low"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p4",
+   "part": "point of interest",
+   "words": "A fair value gap the price has not filled",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "gaps",
+         "where": {
+          "touched": "no"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p5",
+   "part": "point of interest",
+   "words": "The fib 0.5 of the 1H or 4H internal leg",
+   "expected": null
+  },
+  {
+   "id": "p6",
+   "part": "point of interest",
+   "words": "A well tested level",
+   "expected": null
+  },
+  {
+   "id": "e1",
+   "part": "entry",
+   "words": "A closed 5m CHoCH or BOS in the direction is the trigger",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "dir"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "at"
+        },
+        "within": 300000
+       }
+      ]
+     }
+    ],
+    "level": {
+     "at": "close"
+    }
+   }
+  },
+  {
+   "id": "e2",
+   "part": "entry",
+   "words": "The 15m closed back above the level",
+   "expected": null
+  },
+  {
+   "id": "s1",
+   "part": "stop",
+   "words": "The stop goes beyond the swing that started the leg",
+   "expected": {
+    "level": {
+     "ref": {
+      "tf": "5m",
+      "fact": "leg",
+      "field": {
+       "long": "low",
+       "short": "high"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "t1",
+   "part": "target",
+   "words": "The target is the next well tested level, between 1R and 3R",
+   "expected": null
+  },
+  {
+   "id": "t2",
+   "part": "target",
+   "words": "The target is the opposite session's high or low",
+   "expected": null
+  },
+  {
+   "id": "i1",
+   "part": "invalidation",
+   "words": "The trade is off once the killzone is over",
+   "expected": {
+    "checks": [
+     {
+      "any": [
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out1"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out2"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out3"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
