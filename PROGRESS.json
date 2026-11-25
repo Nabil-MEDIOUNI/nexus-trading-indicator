@@ -1072,7 +1072,7 @@
    "kind": "done when",
    "item": "Each new fact passes the no-lookahead test (tests/engine-edge-cases.test.js style) and a known-answer test.",
    "passes": true,
-   "note": "c3ca9c0d: tests/condition-reader-legs.test.js, the chosen leg and any fib level: no lookahead on 600 reads at 100 moments, known answer on the shapes world. A2's text rule (a part with no fact becomes a proposal) is checked with A1 and A3"
+   "note": "c3ca9c0d: tests/condition-reader-legs.test.js, the chosen leg and any fib level: no lookahead on 600 reads at 100 moments, known answer on the shapes world. A2's text rule (a part with no fact becomes a proposal) is checked with A1 and A3. Strengthened after the review (29b16db2): read at 5m closes inside the hour, each leg known at a 1H close, a leg known half a candle early fails it"
   },
   {
    "id": "a3-001",
@@ -1152,7 +1152,7 @@
    "kind": "done when",
    "item": "For one condition, the windows the search finds on a span, the windows the backtest plays on it, and the windows the live detector finds when that span is replayed minute by minute are the same, one for one.",
    "passes": true,
-   "note": "tests/slow/one-condition.test.js (2 min 41 s): London taking the Asia low on two days of a test world, the search's windows, the scout's plans and the live detector run every minute (tools/condition-live.js) are the same one for one, Live seeing each at the minute its candle closed. A detector one candle late fails it"
+   "note": "tests/slow/one-condition.test.js, strengthened after the review (2d373890): two conditions, a session sweep and a short on the 1H swing leg's fib levels read through the facts index. The search's windows, the scout's plans (count equal) and the detector run every minute agree one for one, levels included, and every backtest trade is a filled trade in Live. It found and fixed a limit plan that could never fill live, and the scout counting a re-read plan twice"
   },
   {
    "id": "a9-001",
@@ -1183,8 +1183,8 @@
    "chapter": "A11",
    "kind": "done when",
    "item": "The set of sentences and drawings exists, and the real Claude's score on it is written in the chapter's review.",
-   "passes": true,
-   "note": "The set: tools/test-world/translation-set.json (his 17 statements). The real Claude's score, 15 of 17, with both misses explained, in reviews/a11-translation.md (2026-11-25)"
+   "passes": false,
+   "note": "Reopened by the review of the A sections (reviews/a-sections.md): the set holds 17 sentences and no drawing yet, drawings come with A3. The real Claude on the sentences: 10 of 12 judged by what they find, and 5 of 5 statements the engine has no fact for refused (reviews/a11-translation.md)"
   },
   {
    "id": "a12-001",
