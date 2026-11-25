@@ -90,7 +90,7 @@
     const table = (rows, id, label) => `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${label}"><table class="rp-table" id="${id}"><caption class="sr">${label}</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
       + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
     const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
-    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Archived</b><span class="k">${archived.length}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
+    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Archived</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
     if (!list.length) { body().innerHTML = head + emptyState(EMPTY.none) + old; return; }
     body().innerHTML = head + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
   }
