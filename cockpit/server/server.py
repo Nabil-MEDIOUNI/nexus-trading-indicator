@@ -295,6 +295,16 @@ class AppHandler(
             except (HttpError, OSError, ValueError):
                 self.close_connection = True
 
+    def end_headers(self):
+        # the test world's mock clock rides on every response, so the page reads the same time as the server
+        # (web/fake-clock.js). Outside the test world nothing is added
+        if clock.mocked():
+            self.send_header(
+                "Set-Cookie",
+                f"nexus_clock={os.environ.get('NEXUS_CLOCK', '').replace(',', '_')}; Path=/; SameSite=Strict",
+            )
+        super().end_headers()
+
     def do_GET(self):
         self._dispatch(False, self._get)
 
@@ -382,6 +392,7 @@ class AppHandler(
             if not read["done"]:
                 # a refusal before the body was read (an address of nothing): it is read first, or the connection is
                 # cut while the client still sends it and the client sees no answer at all
+                self._body_read = True
                 try:
                     http_utils.read_body(self.headers, self.rfile)
                 except HttpError:
@@ -410,6 +421,10 @@ class AppHandler(
         parsed = urllib.parse.urlparse(self.path)
         if self._is_v1():
             return self._v1(parsed)
+        if (
+            parsed.path == "/api/clock"
+        ):  # the one clock (clock.py): the time, its speed, whether it is a mock
+            return self._json(200, clock.state())
         if parsed.path == "/api/candles":
             self.serve_candles(parsed)
         elif parsed.path == "/api/alerts":
@@ -698,6 +713,15 @@ class AppHandler(
         parsed = urllib.parse.urlparse(self.path)
         if self._is_v1():
             return self._v1(parsed)
+        if parsed.path == "/api/test-world/clock" and shared.TEST_WORLD:
+            # the test world moves its clock: {"at": ms, "speed": n}. Unknown on any other server
+            body = self.read_json_body() or {}
+            try:
+                return self._json(
+                    200, clock.set(at=body.get("at"), speed=body.get("speed"))
+                )
+            except (TypeError, ValueError) as err:
+                return self._json(400, {"error": str(err)})
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
