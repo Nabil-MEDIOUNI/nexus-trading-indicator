@@ -116,18 +116,28 @@
   async function life(what, id) {
     closeMenu();
     const x = byId(id); if (!x || busy) return;
+    // a question he says no to gives focus back to the menu button it came from, not to the closed menu
+    const back = () => { const b = document.querySelector(`[data-more="${CSS.escape(id)}"]`); if (b) b.focus(); };
+    // after the list is drawn again: its own menu button, or the one now at its place (a row deleted), or New simulation
+    const seen = () => [...document.querySelectorAll("#simulatorBody [data-more]")].filter((b) => b.offsetParent);
+    const at = seen().findIndex((b) => b.dataset.more === id);
+    const after = () => {
+      const now = seen(), own = now.find((b) => b.dataset.more === id);
+      const b = own || now[Math.min(Math.max(at, 0), now.length - 1)] || document.querySelector('#simulatorBody a[href="/simulator/new"]');
+      if (b) b.focus();
+    };
     let body_ = {};
     if (what === "rename") {
-      const name = await askName(x.name); if (name == null) return;
+      const name = await askName(x.name); if (name == null) return back();
       body_ = { name };
     }
-    if (what === "delete" && !(await root.NexusConfirm("Delete this simulation?", `${x.name}: ${plural(x.days || 0, "day", "days")}, ${plural(x.trades || 0, "trade", "trades")}. It leaves the list with every day kept, and Settings brings it back.`, "Delete"))) return;
+    if (what === "delete" && !(await root.NexusConfirm("Delete this simulation?", `${x.name}: ${plural(x.days || 0, "day", "days")}, ${plural(x.trades || 0, "trade", "trades")}. It leaves the list with every day kept, and Settings brings it back.`, "Delete"))) return back();
     busy = true;
     const r = await API().life(id, what, body_, API().newKey());
     busy = false;
-    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return; }
+    if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return back(); }
     if (root.toast) toast({ rename: "Renamed.", archive: "Archived.", unarchive: "Taken out of the archive.", delete: "Deleted. Settings brings it back." }[what]);
-    list = null; listPage();
+    list = null; await listPage(); after();
   }
   // the name dialog: his new name, the same checks as a new simulation
   function askName(now) {
@@ -352,8 +362,12 @@
   });
   document.addEventListener("keydown", (e) => {
     const m = $("simRowMenu"); if (!m || !m.matches(":popover-open, [data-open]")) return;
-    if (e.key === "Escape") { const b = document.querySelector(`[data-more="${m.dataset.for}"]`); closeMenu(); if (b) b.focus(); }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    // Escape, and Tab out of the menu, close it and give focus back to its button: Tab then goes on from there
+    if (e.key === "Escape" || (e.key === "Tab" && m.contains(document.activeElement))) {
+      if (e.key === "Tab") e.preventDefault();
+      const b = document.querySelector(`[data-more="${m.dataset.for}"]`); closeMenu(); if (b) b.focus();
+    }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && m.contains(document.activeElement)) {
       e.preventDefault();
       const items = [...m.querySelectorAll(".menu-item")], i = items.indexOf(document.activeElement);
       items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
