@@ -1,4 +1,4 @@
-"""The check (docs/simulator-design.md, The measures, 1. Agreement. docs/simulator-plan.md, phase 7).
+"""The check (docs/simulator-design.md, The measures, 1. Agreement. the old plan (git 118643b9^), phase 7).
 
 A new day's calls are sealed with the locked version before the day is served. Once the day reaches its end his plans and
 the calls are matched one to one. The agreement shows his trades found, his passes left alone and the forming, each with

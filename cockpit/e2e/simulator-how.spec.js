@@ -1,4 +1,4 @@
-// How you trade (docs/simulator-design.md, How you trade, How a setup and a family are made. docs/simulator-plan.md, phase 5).
+// How you trade (docs/simulator-design.md, How you trade, How a setup and a family are made. the old plan (git 118643b9^), phase 5).
 // After a scripted run of trades the simulation's page says back how he trades: the lines with what each rests on, one
 // setup proposed at three alike trades and named by him, a family of two of his setups, the trade that fits none, and what
 // is on his chart and was never one of his reasons. A trade's story is read into its six parts on the day, and he fixes them.

@@ -1,5 +1,5 @@
 // From a line to a condition, on a simulation's page (docs/simulator-design.md, From a line to a condition, Locking a
-// learning. docs/simulator-plan.md, phase 6). A kept line turned into a condition, said back by the system, kept or
+// learning. the old plan (git 118643b9^), phase 6). A kept line turned into a condition, said back by the system, kept or
 // corrected in his words. A line the system cannot check yet. His bar before the count, the count on the history, the
 // lock and its version. Claude is the stand-in of e2e/fake-claude.py. The count reads the real ALGO history, read only.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-conditions.spec.js

@@ -505,7 +505,7 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 .sim-bar input { width: 100%; box-sizing: border-box; }
 .sim-bar .review-btns { padding-bottom: 0; }
 @media (max-width: 480px) { .sim-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sim-bar .review-btns { grid-column: 1 / -1; } }
-/* the Simulator as its wireframes (docs/simulator-plan.md, phase 10). One spacing scale (4 8 12 16 24), a card's padding
+/* the Simulator as its wireframes (the old plan (git 118643b9^), phase 10). One spacing scale (4 8 12 16 24), a card's padding
    the same left and right and top and bottom, a table inside a card with no border under its last row, a row that leads
    somewhere clickable on its whole width with a hover and a focus state */
 #simulatorBody .rp-card { padding: 16px 24px; }

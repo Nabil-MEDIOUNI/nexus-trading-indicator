@@ -1,4 +1,4 @@
-"""The ground is clear (docs/simulator-plan.md, phase 1): the four levels and the rules written as code are gone, no
+"""The ground is clear (the old plan (git 118643b9^), phase 1): the four levels and the rules written as code are gone, no
 file that is kept still names them, and what the new design builds on is still there and still answers.
 
 Run with: npm run test:server"""
@@ -310,7 +310,7 @@ class FromBefore(TP.DayBase):
             key="a1",
             match=f'"{one["version"]}"',
         )
-        # no dead end (docs/simulator-plan.md, phase 10): it can be archived, and its earlier log stays as it was
+        # no dead end (the old plan (git 118643b9^), phase 10): it can be archived, and its earlier log stays as it was
         self.assertEqual((st, body["status"]), (200, "archived"), body)
         with open(path, encoding="utf-8") as f:
             self.assertTrue(

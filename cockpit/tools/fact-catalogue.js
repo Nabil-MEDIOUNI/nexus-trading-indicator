@@ -61,7 +61,7 @@ const FACTS = [
   { name: "biasSince", each: true, orNull: true, gives: "moment", says: "When the swing structure's direction last changed" },
 ];
 
-const MISSING = []; // every fact phase 0 found missing is given now (docs/simulator-plan.md, phase 6)
+const MISSING = []; // every fact phase 0 found missing is given now (the old plan (git 118643b9^), phase 6)
 
 const NOT_A_FACT = [
   { name: "news", says: "A day with a major announcement", why: "The Cockpit holds no calendar" },

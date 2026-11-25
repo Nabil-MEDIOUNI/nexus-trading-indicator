@@ -1,4 +1,4 @@
-"""The whole day (docs/simulator-design.md, A day. docs/simulator-plan.md, phase 3).
+"""The whole day (docs/simulator-design.md, A day. the old plan (git 118643b9^), phase 3).
 
 A day holds everything he does in one: several trades, each finished before the next, a plan he cancels with what broke
 it, a note of a trade seen in hindsight, his grade before the result, the day ended or passed with its reason, and a day

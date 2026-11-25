@@ -1,5 +1,5 @@
 """The exam ledger (docs/simulator-design.md, Validation, in order: one exam ledger for the trader, across simulations.
-docs/simulator-plan.md, phase 9, the deciding test).
+the old plan (git 118643b9^), phase 9, the deciding test).
 
 The exam's 12 months are taken once. The ledger is the trader's, keyed by the conditions, never by a name: the same
 setup again, a later version of it, a rename, a merge and a second simulation of the same conditions are refused on those

@@ -1,4 +1,4 @@
-// The reader over ten years of one market inside a time budget, the same answer twice (docs/simulator-plan.md, phase 6,
+// The reader over ten years of one market inside a time budget, the same answer twice (the old plan (git 118643b9^), phase 6,
 // Stress). Ten years of made up 5m candles, a seeded random walk, with the timeframes above built from them and each 5m
 // candle's minutes made from its own open, low, high and close. Measured on the trader's laptop on 2026-11-24: about 10 s
 // to prepare the engine's events and 22 s to read, 1.1 GB. The budget is 90 s a run.

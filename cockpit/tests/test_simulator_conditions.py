@@ -1,5 +1,5 @@
 """From a line to a condition, and locking a learning (docs/simulator-design.md, From a line to a condition, Locking a
-learning. docs/simulator-plan.md, phase 6).
+learning. the old plan (git 118643b9^), phase 6).
 
 A kept line gets one condition from Claude, checked and said back by the reader. He keeps it or corrects it. A line the
 facts cannot express is a gap, never approximated. His bar comes before the count. The count runs the reader on the made

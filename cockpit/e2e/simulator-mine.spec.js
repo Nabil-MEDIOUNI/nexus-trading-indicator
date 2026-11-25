@@ -1,4 +1,4 @@
-// Mine or not mine (docs/simulator-design.md, The measures, 2. docs/simulator-plan.md, phase 9, the deciding test): a
+// Mine or not mine (docs/simulator-design.md, The measures, 2. the old plan (git 118643b9^), phase 9, the deciding test): a
 // marked trade's result is never shown. A sample of the backtest's trades, marked one by one, the totals only once all are
 // marked, and each trade's chart stopped at its order moment for good. On the made up history, Claude a stand-in.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-mine.spec.js

@@ -1,4 +1,4 @@
-// The layout rules of every Simulator page (docs/simulator-plan.md, phase 10, item 1), checked on the rendered page. The
+// The layout rules of every Simulator page (the old plan (git 118643b9^), phase 10, item 1), checked on the rendered page. The
 // trader found these by eye, one by one: a border under a table's last row, an R value against a card's edge, figures with
 // no gap between their rows, a line of text against a divider, a row that leads somewhere and cannot be clicked. Each rule
 // returns the elements that break it, named so a failure says where.

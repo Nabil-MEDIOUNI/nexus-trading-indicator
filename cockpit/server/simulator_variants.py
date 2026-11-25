@@ -1,4 +1,4 @@
-"""Against small changes (docs/simulator-design.md, The backtest, step by step, 5. docs/simulator-plan.md, phase 9).
+"""Against small changes (docs/simulator-design.md, The backtest, step by step, 5. the old plan (git 118643b9^), phase 9).
 
 Each number of a locked setup's conditions moved one step up and one step down: an offset in percent by 0.05, a target
 in R by 0.25, a wait by a tenth (one close at least), a time by a tenth, a compared number by a tenth. Each variant is

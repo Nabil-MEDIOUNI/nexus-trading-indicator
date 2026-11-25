@@ -1,4 +1,4 @@
-// The scout on history (docs/simulator-design.md, The backtest, step by step. docs/simulator-plan.md, phase 8). One market
+// The scout on history (docs/simulator-design.md, The backtest, step by step. the old plan (git 118643b9^), phase 8). One market
 // of a locked setup: the reader of its conditions (tools/condition-reader.js) finds every plan, its fill and its cancel,
 // and each filled plan is played to its end by the engine's strict player (engine/position-play.js playStrict, the twin of
 // server/position_result.py play_strict). Everything in R. Then against chance: for each trade, random 5m closes of the

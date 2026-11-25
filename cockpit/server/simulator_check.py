@@ -1,5 +1,5 @@
 """The check: the system's call on a new day, sealed before he sees it, compared with his (docs/simulator-design.md, The
-measures, 1. Agreement. docs/simulator-plan.md, phase 7).
+measures, 1. Agreement. the old plan (git 118643b9^), phase 7).
 
 On every blind day dealt, each locked setup's latest version reads the day alone and its calls are sealed with that
 version before the deal answers: the day is a fair test, the system cannot have learned from it. Once the day reaches its

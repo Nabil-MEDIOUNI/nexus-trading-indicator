@@ -1,4 +1,4 @@
-"""What he can do to a whole simulation (docs/simulator-plan.md, phase 10: no dead ends). Rename it, archive it and take it
+"""What he can do to a whole simulation (the old plan (git 118643b9^), phase 10: no dead ends). Rename it, archive it and take it
 out again, delete it and restore it. A delete keeps every event on disk: the simulation leaves the list and Settings brings
 it back. A simulation from an earlier build is no dead end either: it is archived, renamed or deleted like any other.
 Run with: npm run test:server"""

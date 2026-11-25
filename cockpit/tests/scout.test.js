@@ -1,4 +1,4 @@
-// The scout of tools/scout.js on the made up history (docs/simulator-plan.md, phase 8): every planted setup's trade, filled
+// The scout of tools/scout.js on the made up history (the old plan (git 118643b9^), phase 8): every planted setup's trade, filled
 // and played to its end in R, worked out here from the answer key and the minutes, never from the scout. And the baseline:
 // the same seed gives the same answer, another seed another. Run with: npm run test:unit
 "use strict";

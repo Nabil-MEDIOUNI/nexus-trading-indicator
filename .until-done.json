@@ -9,7 +9,7 @@
         "npm run lint",
         "npm run test:unit",
         "cd cockpit/tests && python -m unittest test_simulator_courses.SpeedBudgets",
-        "cd cockpit/tests && python -m unittest test_simulator_leak test_simulator_lifecycle test_simulator_conditions test_simulator_courses.Courses test_simulator_courses.CoursesAfterTheReview test_simulator_courses.CoursesAfterTheSecondReview test_simulator_courses.Systems test_simulator_courses.TheFrame test_simulator_courses.HistoryStatus test_simulator_courses.AfterTheSpeedReview"
+        "cd cockpit/tests && python -m unittest test_simulator_leak test_chapter1_checks test_simulator_lifecycle test_simulator_conditions test_simulator_courses.Courses test_simulator_courses.CoursesAfterTheReview test_simulator_courses.CoursesAfterTheSecondReview test_simulator_courses.Systems test_simulator_courses.TheFrame test_simulator_courses.HistoryStatus test_simulator_courses.AfterTheSpeedReview"
       ],
       "seconds": 900
     },

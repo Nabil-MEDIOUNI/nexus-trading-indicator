@@ -1,4 +1,4 @@
-"""Mine or not mine (docs/simulator-design.md, The measures, 2. docs/simulator-plan.md, phase 9).
+"""Mine or not mine (docs/simulator-design.md, The measures, 2. the old plan (git 118643b9^), phase 9).
 
 His own days can only show what the system misses. A random sample of the backtest's trades shows what it takes that he
 never would: each trade without its result, its chart cut at the order moment, marked "mine" or "not mine", a "not mine"
