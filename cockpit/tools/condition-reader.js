@@ -235,8 +235,10 @@ function sayRef(r) {
 }
 const sayValue = (v, r) => (isSide(v) ? (v.long === 1 && v.short === -1 ? "the trade's direction" : `${sayValue(v.long, r)} on a buy and ${sayValue(v.short, r)} on a sell`) : typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
 const OP_WORDS = { ">": "above", "<": "below", ">=": "at or above", "<=": "at or below" };
+// an either one inside an either one is one longer either one: said once, never "or either"
+const anyParts = (c) => ("any" in c ? c.any.flatMap(anyParts) : [c]);
 function sayCheck(c) {
-  if ("any" in c) return `either ${c.any.map(sayCheck).join(", or ")}`;
+  if ("any" in c) return `either ${anyParts(c).map(sayCheck).join(", or ")}`;
   const a = sayRef(c.ref);
   if ("exists" in c) {
     const r = c.ref || {}, w = r.where || {}, lvl = r.tf && [w.key, w.side].filter(Boolean).join(" ");

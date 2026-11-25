@@ -266,3 +266,9 @@ test("each new form is said back in plain words", () => {
   assert.match(R.say({ steps: [{ checks: [{ ref: { tf: "5m", fact: "lastBreak", field: "dir" }, is: { long: 1, short: -1 } }] }] }), /is the trade's direction\.$/);
   assert.match(R.say({ steps: [{ checks: [{ any: [{ ref: { fact: "session" }, is: "London" }, { ref: { fact: "session" }, is: "NYAM" }] }] }] }), /^First, either the window is London, or the window is NY AM\.$/);
 });
+test("an either one of three checks says each one, with or before each after the first", () => {
+  const three = { any: ["London", "NYAM", "NYPM"].map((w) => ({ ref: { fact: "session" }, is: w })) };
+  assert.strictEqual(R.say({ steps: [{ checks: [three] }] }), "First, either the window is London, or the window is NY AM, or the window is NY PM.");
+  const nested = { any: [three.any[0], { any: three.any.slice(1) }] };
+  assert.strictEqual(R.say({ steps: [{ checks: [nested] }] }), "First, either the window is London, or the window is NY AM, or the window is NY PM.");
+});
