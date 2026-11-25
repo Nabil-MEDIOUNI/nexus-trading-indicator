@@ -111,8 +111,14 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and counted with Claude off, no call made. The card's editor comes with Chapter 3. A5's three items pass.
 - A8: tools/condition-live.js runs a simulator condition in the live detector with the same reader. a8-001 passes: the
   search, the backtest and Live replayed minute by minute agree one for one (tests/slow, in the full tier).
-- A11: the translation set (his 17 statements, a judge by behaviour, a score through the server's own way). a11-001
-  passes: the real Claude 15 of 17 (reviews/a11-translation.md). p4's fix (the gap's filled field in the prompt) goes to
-  Chapter 3.
+- A11: the translation set and its judge. a11-001 reopened by the review: no drawing in the set yet (A3). The real Claude:
+  10 of 12 judged by what they find, 5 of 5 CANNOT right (reviews/a11-translation.md).
+- The review of the A sections (reviews/a-sections.md): fixed a2-001's test (29b16db2), a8-001's test and the two bugs it
+  found (2d373890: a limit plan that could never fill live, a re-read plan counted twice by the scout), the list summary's
+  hash and race and the count's fingerprint (a1c08465). Left for the chapters that build on them:
+  - A2: a part with no fact becomes a proposal for a new fact (Chapter 3 with A3).
+  - A8: the search's fingerprint and a setup lock's fingerprint as one object, a change a new version (Chapter 3).
+  - A5: the server and the page call the search and the index (A9, the Search page). An AI off setting of the app.
+  - The examples' two day warm up against windows that last days (with A1's long windows).
 - Next: Chapter 2, create a simulation and split the history once (Study, Check, Exam, Forward), his markets chosen from
   the 73, the style's fields. The Exam months as decided (conflicts.md 13).

@@ -4,7 +4,7 @@ Run on 2026-11-25 with `python cockpit/tools/test-world/translation-score.py`, t
 own way of asking (simulator_conditions.ask and proposal). Each answer judged by what it finds on a 90 day test world of
 two markets (tools/test-world/translation-judge.js), never by its words.
 
-**Score: 15 of 17.** About 18 seconds an answer (one took 131 s).
+**Score: 10 of 12 judged by what they find, and 5 of 5 statements the engine has no fact for refused (15 of 17 counted together).** The set has no drawing yet: they come with A3, so a11-001 is not done. About 18 seconds an answer (one took 131 s).
 
 | Id | Part | His words | Verdict | Why |
 |---|---|---|---|---|
