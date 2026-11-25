@@ -1151,8 +1151,8 @@
    "chapter": "A8",
    "kind": "done when",
    "item": "For one condition, the windows the search finds on a span, the windows the backtest plays on it, and the windows the live detector finds when that span is replayed minute by minute are the same, one for one.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/slow/one-condition.test.js (2 min 41 s): London taking the Asia low on two days of a test world, the search's windows, the scout's plans and the live detector run every minute (tools/condition-live.js) are the same one for one, Live seeing each at the minute its candle closed. A detector one candle late fails it"
   },
   {
    "id": "a9-001",
