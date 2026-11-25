@@ -47,9 +47,11 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - Chapter 15 part 1, the mock markets (a7109867): cockpit/tools/test-world/markets.js and its test (6 of 6, 12 s, in the
   fast tier). The known-answer check fails when nothing is planted, so it proves the plant. The guard inside a planted
   path never has to act at these sizes (a backstop).
-- Next: part 1's calibration. Read his history read only for a few summary numbers (the range a session, how volatility
-  clusters, how much markets move together), make the generator match them within a tolerance, a test of the match.
-  Then part 2, the mock clock.
+- Part 1's calibration (c199c9ce): calibrate.js measured 3 months of 6 markets read only into shape.json (a minute's
+  move 0.000527, NY AM 1.64 and London 0.85 of the day, weekend 0.76, clustering 0.25, together 0.63). The generator
+  reads it, a test holds a measured world within a tolerance. 7 of 7, fast tier 452 green.
+- Next: part 2, the mock clock (one clock for server, engine and page, a test that fails on a read of the system time
+  outside it, jump, run fast, stop).
 
 ## Build order (set in Chapter 1 from docs/simulator/inventory.md)
 
