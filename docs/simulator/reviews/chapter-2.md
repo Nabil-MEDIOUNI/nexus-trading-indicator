@@ -212,3 +212,21 @@ How sure: read only (a grep finds none of them).
 - Keyboard paths: Next focuses the step heading, an error focuses its field, Back keeps every pick, and the row menu works
   by Tab, arrows and Enter (`simulator-life.spec.js`, read, not run).
 - No en dash, em dash or semicolon in the new text the page or the server shows.
+
+## Nothing rebuilt (c1-003)
+
+Checked after the fixes, against docs/simulator/inventory.md, on the commits 2e83f190 to e6608a16 (1,080 lines added, 66
+removed, in 19 files of cockpit/server, tools, web and engine).
+
+| Chapter 2's work | The inventory says | What was done |
+|---|---|---|
+| Create: name, windows, style, markets | half, reuse and extend (`_create`, `newPage`) | `_create` takes markets, `newPage` became the steps. Same routes, same calls |
+| The split | missing | new: `history_split.py`, `history-split.js`, `split.json` |
+| The count by part | half, reuse the count (`_count`) | `_count` and the count tool take a part |
+| Retire | the archive exists | the archive under the plan's word, its route and event unchanged |
+| The backtest on Check, thin windows, purging | the scout exists | `scout.js`, `scout-run.js`, `simulator_scout.py` extended |
+| The Exam's window | exists | `simulator_exam.window` reads the split |
+| The account on his rules | the bodyguard, half | `simulator_guard` plays on the simulation's copy |
+| Silences | `server/silences.py` exists | its JS twin restored from git (removed in a cleanup when unused), held to the same fixture |
+
+Nothing the inventory marks "exists" was written again beside it. Every later chapter's review checks the same.

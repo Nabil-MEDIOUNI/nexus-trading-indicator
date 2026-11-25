@@ -133,5 +133,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c2-005 passes: Create opens the simulation's page, its settings change there until day 1.
 - c2-006 passes: a simulation's account plays on the copy of his rules saved with it.
 - c2-007 passes: thin windows, young markets, the purge warning, markets added later.
-- Chapter 2's seven items pass. Next: c1-003, then Chapter 3 with A1, A3 and A4. Then Chapter 3 with A1,
+- Chapter 2's seven items pass. c1-003 passes: nothing rebuilt (reviews/chapter-2.md). Each later chapter's
+  reviewer is asked the same.
+- Next: Chapter 3 with A1, A3 and A4. Then Chapter 3 with A1,
   A3 and A4.

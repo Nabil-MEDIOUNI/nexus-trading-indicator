@@ -55,8 +55,8 @@
    "chapter": 1,
    "kind": "done when",
    "item": "No chapter starts by rebuilding something the inventory marks \"exists\".",
-   "passes": false,
-   "note": "Reopened by the Chapter 1 review: a rule over later chapters. It passes when Chapter 2's reviewer confirms nothing was rebuilt"
+   "passes": true,
+   "note": "Checked for Chapter 2 against docs/simulator/inventory.md (docs/simulator/reviews/chapter-2.md, Nothing rebuilt): every change extends what exists, the new files are what the inventory marks missing. Every later chapter's review checks it again"
   },
   {
    "id": "c2-001",
