@@ -21,6 +21,8 @@ const path = require("path");
 
 const DAY = 86400000, WEEK = 7 * DAY;
 const FILE = path.join(__dirname, "..", "..", "docs", "simulator", "split.json");
+// the split a reader answers from: the trader's, or the one a test server names (NEXUS_SPLIT_FILE)
+const READ = () => process.env.NEXUS_SPLIT_FILE || FILE;
 // the dates of the split, decided once (docs/simulator/conflicts.md 13): the history from the first Monday after Kraken's
 // BTC archive begins (2013-10-06), the Exam the last 12 full months before the build day 2026-11-25
 const DATES = {
@@ -89,7 +91,7 @@ function ready(split) {
   return r;
 }
 let saved = null;
-const load = () => (saved = saved || JSON.parse(fs.readFileSync(FILE, "utf8")));
+const load = () => (saved = saved || JSON.parse(fs.readFileSync(READ(), "utf8")));
 
 function partOf(t, split = load()) {
   const r = ready(split);

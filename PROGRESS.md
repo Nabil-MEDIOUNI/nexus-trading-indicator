@@ -122,7 +122,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   - The examples' two day warm up against windows that last days (with A1's long windows).
 - Chapter 2: the split (c2-002 passes, 2e83f190). The tools take a part and keep nothing outside it (the search's count
   and examples, the scout), with tests/split-routes.test.js.
-- Next: c2-003's server side: the blind days dealt from Study only (simulator_rounds), the server's backtest on Check
-  (simulator_scout), the Exam on the split's Exam with its key (simulator_exam), the count by part (simulator_conditions),
-  each refusing a span outside its part, and a test of every route. Then the frozen fields (c2-004), then the page:
-  create, copy, pause, retire by keyboard (c2-001), the markets chosen, the style's fields.
+- c2-003 passes: the server enforces the split (blind days from Study, the backtest on Check, the Exam the split's Exam,
+  spans refused outside their part). Test servers read a test split and backtest with no part (DECISIONS.md).
+- Next: c2-004, a frozen field (windows, style, markets) cannot change after the first window is served, and a copy of
+  his account rules and gate numbers kept with the simulation. Then c2-001, the page: create, copy, pause, retire by
+  keyboard, the markets chosen from his 73, the style's fields.

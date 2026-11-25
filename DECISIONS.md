@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. The split on test servers, and the Exam's window
+- Question: the server's tests deal days of a made up history dated 2024, half of which his split puts in Check. And the
+  Exam's window was counted back from each setup's lock.
+- Choice: a test server reads a test split (NEXUS_SPLIT_FILE, tests/fixtures/split-all-study.json, every week Study up
+  to 2030) and backtests with no part (NEXUS_BACKTEST_PART empty). His server reads docs/simulator/split.json and
+  backtests on Check. The Exam is the split's Exam once it is over by the lock's day (on his server, always), cut where he
+  began to watch live. On a test server, whose split holds its Exam in 2030, the window of before stands.
+- Reason: the rule is tested where it is the subject (tests/test_split_routes.py with splits of its own,
+  tests/split-routes.test.js), and the older tests keep testing what they were written for.
+- Source: PLAN.md Chapter 2. The whole server suite: 4 failures without NEXUS_BACKTEST_PART, none with it.
+- Undo: drop the two settings from tests/test_server.py and e2e/fixtures.js.
+
 ### 2026-11-25. The split of the history (Chapter 2)
 - Question: where the history starts, what happens to the week that straddles the Exam's start, and how weeks are dealt.
 - Choice: from Monday 2013-10-07, the first after Kraken's BTC archive begins. Whole UTC weeks Monday to Sunday before

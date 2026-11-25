@@ -9,7 +9,8 @@ import json
 import os
 
 DAY = 86400000
-FILE = os.path.join(
+# the trader's split, or another one a test server names (NEXUS_SPLIT_FILE: every week Study, for the made up history)
+FILE = os.environ.get("NEXUS_SPLIT_FILE") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..",
     "..",
@@ -45,6 +46,36 @@ def _ready():
             "forward_from": _ms(s["forwardFrom"]),
         }
     return _SPLIT
+
+
+def reset():
+    """Read the file again on the next call (a test that names another split)."""
+    global _SPLIT, FILE
+    _SPLIT = None
+    FILE = os.environ.get("NEXUS_SPLIT_FILE") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..",
+        "..",
+        "docs",
+        "simulator",
+        "split.json",
+    )
+
+
+def exam_dates():
+    """The Exam's first date and the date after its last, as the split's file writes them ("YYYY-MM-DD")."""
+    with open(FILE, encoding="utf-8") as f:
+        s = json.load(f)
+    return s["exam"]["from"], s["exam"]["to"]
+
+
+def in_part(part, frm, to):
+    """Every day of [frm, to) in the part: the same as refuse_outside, as a yes or no."""
+    try:
+        refuse_outside(part, frm, to)
+        return True
+    except ValueError:
+        return False
 
 
 def part_of(ms):

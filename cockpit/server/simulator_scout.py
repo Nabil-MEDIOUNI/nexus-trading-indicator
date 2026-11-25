@@ -145,6 +145,9 @@ def _start(rid, setup, sp):
             {"coin": k, "from": a, "to": z} for k, (a, z) in sorted(sp.items())
         ],
         "sets": SETS,
+        # the backtest of a frozen setup reads Check only (PLAN.md Chapter 2): its trades form and close in Check weeks. A
+        # test server's split is all Study, so it names no part (NEXUS_BACKTEST_PART empty) to test the scout as before
+        "part": os.environ.get("NEXUS_BACKTEST_PART", "check") or None,
         "seed": seed_of(rid),
         "budget": BUDGET,
         "out": out,
