@@ -117,6 +117,8 @@ def fold(c, e):
             "words": d["words"],
             "gap": d.get("gap"),
             "asked": d.get("asked"),
+            "by": d.get("by")
+            or "claude",  # "hand": written part by part by him, no Claude asked (plan-additions A5)
             "at": e["berlin"],
             "n": e["n"],
         }
@@ -422,6 +424,9 @@ def view(c, v):
                 "gap": cond["gap"],
                 "asked": cond.get("asked"),
                 "at": cond["at"],
+                # its parts, so the page can edit them one by one with AI off, and who wrote it (plan-additions A5)
+                "condition": cond.get("condition"),
+                "by": cond.get("by") or "claude",
                 "earlier": [
                     {"words": y["words"], "gap": y["gap"], "until": y["until"]}
                     for y in x.get("condition_earlier") or []
@@ -673,6 +678,44 @@ def _line(c, lid, more, key, body):
             "Keep the line first",
             "A line gets its condition once you keep it.",
         )
+    if more == "write":
+        # written by him, part by part, as the reader's grammar takes it: the reader checks it and says it back, Claude is
+        # never asked, so it works with AI switched off (plan-additions A5). He keeps it as he keeps a proposal
+        cond = body.get("condition")
+        if not isinstance(cond, dict):
+            H._bad("/condition", "the condition, as the reader writes it")
+        got = reader(
+            {
+                "do": "check",
+                "part": x["part"],
+                "condition": cond,
+                "known": _known(c, lid),
+            }
+        )
+        if got["problems"]:
+            raise C.Problem(
+                422,
+                "condition-refused",
+                "The reader cannot check this",
+                ". ".join(got["problems"])[:300],
+                [{"pointer": "/condition", "detail": got["problems"][0][:200]}],
+            )
+        with C.LOG.hold(cid):
+            if C.LOG.key_used(cid, key):
+                return _replayed(cid, key)
+            C._write(
+                cid,
+                key,
+                "condition.proposed",
+                {
+                    "line": lid,
+                    "condition": cond,
+                    "words": got["words"],
+                    "gap": None,
+                    "by": "hand",
+                },
+            )
+            return _answer(C.course(cid))
     history, asked = [], None
     if more == "correct":
         w = body.get("words")
