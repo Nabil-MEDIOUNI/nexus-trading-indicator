@@ -92,5 +92,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   (good, long, slow, cut, error, rate limit, false claim, look past, draws, silent), a script plays them in order, each
   call logged. tests/test_mock_chat.py runs each through claude_runner: refusals carry their reason, a slow answer is
   stopped and the page never hangs. What the platform does with a false claim, a look past and a drawing is Chapter 5.
-- Next: a known-answer world for each idea shape of A1 (shape 1, the session level event, exists as the marker of the
-  mock markets; shapes 2 to 4: the higher timeframe leg with a fib entry, the retest of a zone, a combination).
+- The shapes world (A1's known-answer worlds): kind "shapes" in tools/test-world/markets.js, a quiet world with planted
+  shape 2 legs and shape 3 gap retests, keys read back through the engine's swings, gaps and strict player, exact on 8
+  seeds (tests/test-world-shapes.test.js). Shape 1 is the marker. Shape 4's key comes from the others' with the scout.
+- Next, by the build order: A2, the facts the shapes need (legs at a chosen pivot length with the moment each is known,
+  fib levels at any ratio, extensions included), each with a no-lookahead test and a known-answer test on the shapes
+  world. Then A5, A8, A11, then Chapter 2.
