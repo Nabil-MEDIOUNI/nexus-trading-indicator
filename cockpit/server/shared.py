@@ -12,6 +12,8 @@ import clock
 import market_map
 
 
+# a server started as the test world (PLAN.md Chapter 15): its clock can be moved, its pages carry the banner
+TEST_WORLD = os.environ.get("NEXUS_TEST_WORLD") == "1"
 STARTED = clock.now_s()  # when this server's code was read
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 COCKPIT_DIR = os.path.dirname(SERVER_DIR)

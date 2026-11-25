@@ -68,14 +68,18 @@ class TheMockClock(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(clock.now_ms(), start, "a stopped clock does not move")
         clock.set(at=start + 86_400_000)
-        self.assertEqual(clock.now_ms(), start + 86_400_000, "a jump of a day, still stopped")
+        self.assertEqual(
+            clock.now_ms(), start + 86_400_000, "a jump of a day, still stopped"
+        )
         clock.set(at=start - 3_600_000)
         self.assertEqual(clock.now_ms(), start - 3_600_000, "and back an hour")
 
     def test_now_in_a_zone_is_the_same_moment(self):
         import zoneinfo
 
-        clock.set(at=1_774_746_000_000, speed=0)  # 2026-03-29 01:00 UTC, the Berlin clock change
+        clock.set(
+            at=1_774_746_000_000, speed=0
+        )  # 2026-03-29 01:00 UTC, the Berlin clock change
         b = clock.now(zoneinfo.ZoneInfo("Europe/Berlin"))
         self.assertEqual(int(b.timestamp() * 1000), 1_774_746_000_000)
         self.assertEqual(b.hour, 3, "03:00 summer time")
@@ -105,3 +109,79 @@ class TheMockClock(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheClockOverHttp(test_server.ServerCase):
+    """The clock's routes, and a body no route read never spoils the next request on the same connection."""
+
+    def conn(self):
+        import http.client
+
+        return http.client.HTTPConnection(
+            "127.0.0.1", self.httpd.server_address[1], timeout=10
+        )
+
+    def test_the_clock_answers_and_only_the_test_world_moves_it(self):
+        import shared
+
+        c = self.conn()
+        c.request("GET", "/api/clock")
+        r = c.getresponse()
+        self.assertEqual(r.status, 200)
+        self.assertEqual(json.loads(r.read())["mock"], False)
+        self.assertIsNone(
+            r.getheader("Set-Cookie"), "no clock cookie outside the test world"
+        )
+        self.assertFalse(shared.TEST_WORLD)
+        c.request(
+            "POST",
+            "/api/test-world/clock",
+            body=b'{"at": 1}',
+            headers={"Content-Type": "application/json"},
+        )
+        r = c.getresponse()
+        r.read()
+        self.assertNotEqual(r.status, 200, "no clock to move outside the test world")
+        self.assertEqual(clock.mocked(), False)
+        c.close()
+
+    def test_a_body_no_route_read_never_spoils_the_next_request(self):
+        c = self.conn()
+        c.request(
+            "POST",
+            "/api/no-such-thing",
+            body=b'{"a": 1, "b": "a body of some length"}',
+            headers={"Content-Type": "application/json"},
+        )
+        r = c.getresponse()
+        r.read()
+        c.request("GET", "/api/clock")  # the same connection, kept alive
+        r = c.getresponse()
+        self.assertEqual(r.status, 200)
+        self.assertIn("now", json.loads(r.read()))
+        c.close()
+
+    def test_in_the_test_world_every_answer_carries_the_clock(self):
+        import shared
+
+        shared.TEST_WORLD = True
+        try:
+            c = self.conn()
+            c.request(
+                "POST",
+                "/api/test-world/clock",
+                body=b'{"at": 1772323200000, "speed": 0}',
+                headers={"Content-Type": "application/json"},
+            )
+            r = c.getresponse()
+            self.assertEqual(
+                (r.status, json.loads(r.read())["now"]), (200, 1772323200000)
+            )
+            c.request("GET", "/api/clock")
+            r = c.getresponse()
+            r.read()
+            self.assertIn("nexus_clock=1772323200000_", r.getheader("Set-Cookie") or "")
+            c.close()
+        finally:
+            shared.TEST_WORLD = False
+            clock.reset()

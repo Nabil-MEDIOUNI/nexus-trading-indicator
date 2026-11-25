@@ -226,6 +226,7 @@ class AppHandler(
 
     def read_json_body(self, limit=http_utils.MAX_BODY):
         """The JSON object of the request, or None when it is not valid JSON. Too large is a 413."""
+        self._body_read = True
         try:
             return http_utils.read_json(self.headers, self.rfile, limit)
         except HttpError as err:
@@ -239,6 +240,7 @@ class AppHandler(
     # ---- one guard for every route: same machine only, structured errors, a crash never kills the thread
 
     def _dispatch(self, unsafe, route):
+        self._body_read = False
         try:
             http_utils.check_local(self.headers, unsafe)
             route()
@@ -269,6 +271,26 @@ class AppHandler(
                 self._json(500, {"error": "internal error", "code": "internal"})
             except OSError:
                 self.close_connection = True
+        # a body no route read stays on the connection and would be read as the start of the next request (an answer to
+        # an unknown address, a refusal before the body): it is read and dropped, as the v1 API does, and the connection
+        # closes only when it is too large to read
+        if not self._body_read and (
+            self.headers.get("Content-Length") or "0"
+        ).strip() not in ("", "0"):
+            try:
+                http_utils.read_body(self.headers, self.rfile)
+            except (HttpError, OSError, ValueError):
+                self.close_connection = True
+
+    def end_headers(self):
+        # the test world's mock clock rides on every response, so the page reads the same time as the server
+        # (web/fake-clock.js). Outside the test world nothing is added
+        if clock.mocked():
+            self.send_header(
+                "Set-Cookie",
+                f"nexus_clock={os.environ.get('NEXUS_CLOCK', '').replace(',', '_')}; Path=/; SameSite=Strict",
+            )
+        super().end_headers()
 
     def do_GET(self):
         self._dispatch(False, self._get)
@@ -357,6 +379,7 @@ class AppHandler(
             if not read["done"]:
                 # a refusal before the body was read (an address of nothing): it is read first, or the connection is
                 # cut while the client still sends it and the client sees no answer at all
+                self._body_read = True
                 try:
                     http_utils.read_body(self.headers, self.rfile)
                 except HttpError:
@@ -385,6 +408,10 @@ class AppHandler(
         parsed = urllib.parse.urlparse(self.path)
         if self._is_v1():
             return self._v1(parsed)
+        if (
+            parsed.path == "/api/clock"
+        ):  # the one clock (clock.py): the time, its speed, whether it is a mock
+            return self._json(200, clock.state())
         if parsed.path == "/api/candles":
             self.serve_candles(parsed)
         elif parsed.path == "/api/alerts":
@@ -651,6 +678,15 @@ class AppHandler(
         parsed = urllib.parse.urlparse(self.path)
         if self._is_v1():
             return self._v1(parsed)
+        if parsed.path == "/api/test-world/clock" and shared.TEST_WORLD:
+            # the test world moves its clock: {"at": ms, "speed": n}. Unknown on any other server
+            body = self.read_json_body() or {}
+            try:
+                return self._json(
+                    200, clock.set(at=body.get("at"), speed=body.get("speed"))
+                )
+            except (TypeError, ValueError) as err:
+                return self._json(400, {"error": str(err)})
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
