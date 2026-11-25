@@ -17,17 +17,23 @@ function oneDay(app) {
   execFileSync("python", [path.join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
 }
 
-// a simulation made on the page: its name, then Next through windows, style and markets to the summary, then Create
-async function createOnPage(page, name) {
+// a simulation made on the page: its name, then Next through windows, style and markets to the summary, then Create. Its
+// page opens, and Trade day 1 deals its first day unless { trade: false }
+async function createOnPage(page, name, { trade = true } = {}) {
   await page.locator("#simNewName").fill(name);
   const go = page.locator("#simNewGo");
-  for (let i = 0; i < 5 && (await go.textContent()) !== "Create and trade day 1"; i++) {
+  for (let i = 0; i < 5 && (await go.textContent()) !== "Create"; i++) {
     const was = await page.locator("#simStepH").textContent();
     await go.click();
     if ((await page.locator("#simNewErr").textContent()) !== "") return; // a step refused: the caller reads why
     await expect(page.locator("#simStepH")).not.toHaveText(was);
   }
   await go.click();
+  // its page opens, or the form says why it was refused
+  const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : page.locator("#simNewErr").textContent().then((t) => (t ? "refused" : "")).catch(() => ""));
+  await expect.poll(where).not.toBe("");
+  if ((await where()) === "refused") return;
+  if (trade) await page.locator("#simulatorBody .sim-head [data-deal]").click();
 }
 
 // a simulation made in one request, its first day dealt: { cid, rid, round }

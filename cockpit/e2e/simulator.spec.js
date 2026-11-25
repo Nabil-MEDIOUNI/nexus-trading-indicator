@@ -66,8 +66,13 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   await expect(page.locator("#simStepH")).toHaveText("Step 3 of 5: Style");
   await page.locator("#simNewGo").click();
   await page.locator("#simNewGo").click();
-  await expect(page.locator("#simNewGo")).toHaveText("Create and trade day 1");
+  await expect(page.locator("#simNewGo")).toHaveText("Create");
   await page.locator("#simNewGo").click();
+  // its page: its settings change until day 1, which it deals by its one action
+  await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+$/);
+  await expect(page.locator(".sim-settings")).toContainText("Scalping");
+  await expect(page.locator(".sim-settings a", { hasText: "Change settings" })).toBeVisible();
+  await page.locator("#simulatorBody .sim-head [data-deal]").click();
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
   const [, cid, rid] = page.url().match(/simulator\/(c_[a-z0-9]+)\/days\/(r\d+)/);
   expect(await crumbs(page)).toEqual(["Simulator", "Simulation A", "Day 1"]);

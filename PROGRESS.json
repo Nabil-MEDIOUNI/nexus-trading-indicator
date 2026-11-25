@@ -95,8 +95,8 @@
    "chapter": 2,
    "kind": "review",
    "item": "A simulation's windows, style and markets can be changed on its own page until its first window is served, and Create makes it without dealing day 1 (review of Chapter 2, M4).",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "Create makes the simulation and opens its page, day 1 dealt from there. Its page shows a Settings card, changed on /simulator/<id>/settings until day 1 is dealt, then frozen with the way out (copy). e2e/simulator-life.spec.js changes style and markets by keyboard, deals day 1, and finds the card and the page frozen. Layout held at 1280 and 390 (simulator-wireframes)"
   },
   {
    "id": "c2-006",

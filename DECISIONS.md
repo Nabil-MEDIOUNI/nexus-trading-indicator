@@ -6,6 +6,14 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. Create no longer deals day 1
+- Question: PLAN.md lets a simulation's windows, style and markets change until its first window is served, but
+  "Create and trade day 1" served it at once, so nothing could change (review of Chapter 2, M4).
+- Choice: the summary's button is Create. It opens the simulation's page, whose one action is Trade day 1, and whose
+  Settings card changes them until then (/simulator/<id>/settings). After day 1 the card says they froze and how to copy.
+- Reason: the plan's freeze rule means something only with a moment before the first window.
+- Undo: revert the commit.
+
 ### 2026-11-25. The review of Chapter 2, acted on
 - Question: a fresh review found 15 problems (docs/simulator/reviews/chapter-2.md).
 - Choice: fixed now. H1: a backtest's run id carries its part, the split's hash and the hold, so a run made before the

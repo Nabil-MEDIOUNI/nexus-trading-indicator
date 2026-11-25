@@ -100,11 +100,43 @@ test("create a simulation in four steps and a summary with the keyboard, filled 
   expect(await page.locator("input[name=simWin]:checked").evaluateAll((l) => l.map((x) => x.value))).toEqual(["asia", "london", "ny_am"]);
   for (const s of ["Step 3 of 5: Style", "Step 4 of 5: Markets", "Step 5 of 5: Summary"]) { await tabTo(page, go); await expect(step).toHaveText(s); }
   await expect(page.locator(".sim-sum")).toContainText("BTC, ETH");
-  await expect(go).toHaveText("Create and trade day 1");
+  await expect(go).toHaveText("Create");
   await tabTo(page, go);
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+/);
   const list = await page.evaluate(() => fetch("/api/v1/courses").then((r) => r.json()));
   const made = list.courses.find((x) => x.name === "Keyed in");
   const full = await page.evaluate((id) => fetch(`/api/v1/courses/${id}`).then((r) => r.json()), made.id);
   expect([full.config.goal.style, full.config.windows.checkpoints, full.markets]).toEqual(["swing", ["asia", "london", "ny_am"], ["BTC", "ETH"]]);
+});
+
+test("its settings change on its page until day 1, then they are frozen", async ({ page, app }) => {
+  test.setTimeout(90000);
+  const { oneDay } = require("./simulator-helpers");
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Change me", style: "day" }, "set-new");
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const card = page.locator(".sim-settings");
+  await expect(card).toContainText("Day trading");
+  await tabTo(page, card.getByRole("link", { name: "Change settings" }));
+  await expect(page).toHaveURL(new RegExp(`/simulator/${made.body.id}/settings$`));
+  await expect(page.locator("#simSetFormH")).toHaveText("Settings of Change me");
+  // a radio group is one Tab stop, its checked choice: the arrows move the choice, as a keyboard user does
+  await tabTo(page, page.locator("input[name=simStyle]:checked"), "ArrowDown");
+  await expect(page.locator("input[name=simStyle]:checked")).toHaveValue("swing");
+  await tabTo(page, page.locator("[data-mkt=none]"));
+  await tabTo(page, page.locator("input[name=simMkt][value=ALGO]"), "Space");
+  await tabTo(page, page.locator("#simSetGo"));
+  await expect(page).toHaveURL(new RegExp(`/simulator/${made.body.id}$`));
+  await expect(card).toContainText("Swing trading");
+  await expect(card).toContainText("ALGO");
+  // day 1 dealt: frozen, the card says so and offers no change, its settings page neither
+  await page.locator("#simulatorBody .sim-head [data-deal]").click();
+  await expect(page).toHaveURL(/\/days\/r\d+/);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await expect(card).toContainText("Frozen since day 1 was dealt");
+  await expect(card.getByRole("link", { name: "Change settings" })).toHaveCount(0);
+  await page.goto(`/simulator/${made.body.id}/settings?asof=${ASOF}`);
+  await expect(page.locator("#simSetForm")).toHaveCount(0);
+  await expect(page.locator("#simulatorBody")).toContainText("froze when day 1 was dealt");
 });

@@ -50,6 +50,8 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Name, Windows, Style, Markets, Summary | The five steps of a new simulation |
 | Step N of N: Name, Step N of N: Windows, Step N of N: Style, Step N of N: Markets, Step N of N: Summary | The heading of the step on screen |
 | Next, Back, Change, All N, None | Moving through the steps, and picking every market or none |
+| Create | Makes the simulation and opens its page. Day 1 is dealt from there, by Trade day N |
+| Settings, Change settings, Save | A simulation's windows, style and markets on its page, changed until day 1 is dealt, then frozen |
 | Trade day N | The one action of a simulation: open its next blind day |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |
