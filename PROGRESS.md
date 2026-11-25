@@ -146,5 +146,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
      then the count by part (search.js exists).
   4. The facts sheet with its baseline (c3-004), the scout's cut-off test (c3-002), live-vs-backtest (c3-003).
   5. A1's four shapes with their known-answer worlds, A3 (from a drawing), A4's missed case.
-- Next: slice 3, the examples. Then Chapter 3 with A1,
+- Slice 3 in part: the examples are found (tools/search.js ideaExamples, POST /ideas/<id>/examples, each day marked
+  seen). Left: the page, his yes or no with why, 8 of 8, and the fixtures (A4).
+- Next: the rest of slice 3. Then Chapter 3 with A1,
   A3 and A4.

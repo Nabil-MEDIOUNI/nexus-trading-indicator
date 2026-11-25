@@ -1,0 +1,77 @@
+// An idea's examples (PLAN.md Chapter 3 step 2, plan-additions A4): clear cases, near misses that fail the idea in exactly
+// one check, and edge cases at the session's edges, each checked here against the reader's own windows, never against
+// the search. Run: node --test cockpit/tests/idea-examples.test.js
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { DatabaseSync } = require("node:sqlite");
+const W = require("../tools/test-world/markets.js");
+const X = require("../tools/facts-index.js");
+const S = require("../tools/search.js");
+const K = require("../tools/rule-kit.js");
+const R = require("../tools/condition-reader.js");
+
+const DAY = 86400000;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-test-ideas-"));
+test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {} });
+const world = W.build({ size: "tiny", kind: "edge", seed: 4, dir, days: 90, markets: 4 });
+const from = world.from + 3 * DAY, to = world.to;
+// two card parts: London takes the Asia low (part 0), and the 1H swing is up (part 1)
+const TAKEN = { ref: { tf: "5m", fact: "taken", where: { key: "Asia", side: "low" } }, exists: true };
+const UP = { ref: { tf: "1h", fact: "swingBias" }, is: 1 };
+const idea = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, steps: [{ checks: [TAKEN] }, { checks: [UP] }] };
+const parts = [0, 1];
+
+function reader(coin) {
+  const db = new DatabaseSync(world.file, { readOnly: true });
+  const c = X.candles(db, coin, from, to), q = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  c.minutes = (a, z) => q.all(coin, a, Math.min(z, to));
+  const h = K.handle(c, to);
+  const windows = R.run(h, idea, { from, to, windowsOnly: true }).events;
+  return { windows, at: (t) => { const h2 = K.handle(c, to); return K.at(h2, t); }, db };
+}
+const day = (coin, t) => `${coin}|${K.berlin(t).day}`;
+
+test("a near miss leaves out one check, a clear case none", () => {
+  const l = S.loosened(idea);
+  assert.deepStrictEqual(l.map((x) => [x.step, x.check]), [[0, 0], [1, 0]]);
+  assert.deepStrictEqual(l[0].idea.steps, [{ checks: [UP] }]);
+});
+
+test("clear, near and edge cases from the reader's own windows, one a market a day", () => {
+  const got = S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, seed: 3, budgetMs: 60000 });
+  assert.strictEqual(got.clear.length, 3, "three clear cases");
+  assert.ok(got.near.length >= 1, "at least one near miss in 90 days of four markets");
+  const runs = Object.fromEntries(world.markets.map((m) => [m, reader(m)]));
+  try {
+    const seen = new Set();
+    for (const e of [...got.clear, ...got.near, ...got.edge]) {
+      assert.ok(!seen.has(day(e.coin, e.t)), "one a market a day");
+      seen.add(day(e.coin, e.t));
+    }
+    for (const e of [...got.clear, ...got.edge]) {
+      assert.ok(runs[e.coin].windows.some((w) => w.t === e.t), `${e.kind}: a window of the whole idea`);
+      const edge = !["London"].includes(K.kzOf(e.t - S.EDGE)) || !["London"].includes(K.kzOf(e.t + S.EDGE));
+      assert.strictEqual(edge, e.kind === "edge", `${e.kind} at ${new Date(e.t).toISOString()}`);
+    }
+    for (const e of got.near) {
+      assert.ok(!runs[e.coin].windows.some((w) => day(e.coin, w.t) === day(e.coin, e.t)), "the whole idea opens no window that day");
+      const failed = idea.steps[e.step].checks[e.check];
+      assert.strictEqual(R.holds(failed, runs[e.coin].at(e.t), {}, "long"), false, `the check it fails, part ${e.failed}, is false at its close`);
+      assert.strictEqual(e.failed, parts[e.step]);
+    }
+  } finally {
+    for (const r of Object.values(runs)) r.db.close();
+  }
+});
+
+test("a day seen is never shown, and examples come from Study only", () => {
+  const first = S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, seed: 3, budgetMs: 60000 });
+  const exclude = first.clear.map((e) => day(e.coin, e.t));
+  const again = S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, seed: 3, budgetMs: 60000, exclude });
+  for (const e of [...again.clear, ...again.near, ...again.edge]) assert.ok(!exclude.includes(day(e.coin, e.t)));
+  assert.throws(() => S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, part: "check" }), /Study only/);
+});

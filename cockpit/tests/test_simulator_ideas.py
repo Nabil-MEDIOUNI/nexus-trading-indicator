@@ -5,6 +5,7 @@ import os
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
+import test_simulator_conditions as TC
 import test_simulator_rounds as TR
 
 import claude_runner
@@ -200,6 +201,101 @@ class IdeaCondition(Ideas):
             (gap["condition"], gap["said"]), (None, "The system cannot check this yet.")
         )
         self.assertIn("well tested", gap["gap"])
+
+
+SWEPT = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
+
+
+class IdeaExamples(TC.ConditionsBase):
+    """On the made up history of planted London sweeps: the idea's condition written as the read writes it, then its
+    examples from the search."""
+
+    def idea_read(self):
+        cid = self.c["id"]
+        card = {
+            "name": "London takes the Asia low",
+            "condition": [{"part": "context", "words": "London takes the Asia low"}],
+            "why": "",
+            "expect": "",
+            "drop_if": "",
+            "window": {"opens": "", "expires": ""},
+            "questions": [],
+        }
+        C._write(
+            cid,
+            "said",
+            "idea.said",
+            {"idea": "i1", "window": "london", "words": "London takes the Asia low"},
+        )
+        C._write(cid, "card", "idea.carded", {"idea": "i1", "card": card})
+        cond = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "London"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        setup = {
+            "bind": {"windows": ["London"], "weekdays": [1, 2, 3, 4, 5, 6, 7]},
+            "steps": cond["steps"],
+        }
+        C._write(
+            cid,
+            "cond",
+            "idea.conditioned",
+            {
+                "idea": "i1",
+                "card": 1,
+                "parts": [
+                    {
+                        "part": "context",
+                        "words": "x",
+                        "condition": cond,
+                        "said": "x",
+                        "gap": None,
+                    }
+                ],
+                "setup": setup,
+                "problems": [],
+                "words": "x",
+            },
+        )
+        return cid
+
+    def test_examples_come_after_the_condition_from_planted_days_and_are_marked_seen(
+        self,
+    ):
+        self.day("taken")  # the simulation, its one dealt day seen already
+        cid = self.c["id"]
+        C._write(
+            cid, "said0", "idea.said", {"idea": "i9", "window": "london", "words": "w"}
+        )
+        st, _, got = self.act("/ideas/i9/examples", {}, "x0")
+        self.assertEqual((st, self.kind(got)), (409, "condition-first"))
+        self.idea_read()
+        st, _, got = self.act("/ideas/i1/examples", {}, "x1")
+        self.assertEqual(st, 200, got)
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        clear = [x for x in cases if x["kind"] in ("clear", "edge")]
+        self.assertTrue(clear, "the planted sweeps give windows")
+        taken = {
+            TC.TH.TD.TP.date_of(d) for d in self.known["days"] if d["kind"] == "taken"
+        }
+        for x in clear:
+            self.assertIn(
+                x["date"], taken, "a window of the idea is a planted sweep day"
+            )
+        seen = C.course(cid)["seen"]
+        for x in cases:
+            self.assertIn(x["date"], seen, "a day shown as an example is seen")
+        # a fresh set never shows a day already seen
+        st, _, got = self.act("/ideas/i1/examples", {}, "x2")
+        self.assertEqual(st, 200, got)
+        again = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        self.assertFalse({x["date"] for x in again} & {x["date"] for x in cases})
 
 
 if __name__ == "__main__":
