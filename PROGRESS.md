@@ -111,5 +111,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and counted with Claude off, no call made. The card's editor comes with Chapter 3. A5's three items pass.
 - A8: tools/condition-live.js runs a simulator condition in the live detector with the same reader. a8-001 passes: the
   search, the backtest and Live replayed minute by minute agree one for one (tests/slow, in the full tier).
-- Next: A11, the translation set: sentences and drawings each with its right condition, measured with the mock chat and,
-  once a chapter, the real Claude. Then Chapter 2.
+- A11: the translation set (his 17 statements, a judge by behaviour, a score through the server's own way). a11-001
+  passes: the real Claude 15 of 17 (reviews/a11-translation.md). p4's fix (the gap's filled field in the prompt) goes to
+  Chapter 3.
+- Next: Chapter 2, create a simulation and split the history once (Study, Check, Exam, Forward), his markets chosen from
+  the 73, the style's fields. The Exam months as decided (conflicts.md 13).
