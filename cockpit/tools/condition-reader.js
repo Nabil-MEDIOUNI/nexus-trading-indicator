@@ -7,6 +7,9 @@
 //   const R = require("./condition-reader.js");
 //   R.problems(setup)                 what is wrong with a setup, in plain words ([] when nothing is)
 //   R.run(handle, setup, { from, to }) -> { events, state }
+//   R.run(handle, idea, { from, to, windowsOnly: true }) -> { events: [{ kind: "window", t, known, kept }], state }
+//     an idea's windows (PLAN.md Chapter 3): its steps only, no entry, stop or target, no side needed. A window opens at
+//     the close its last step holds, one a market a Berlin day. The backtest and Live never pass it
 //     events  in order: { kind: "forming", t, known, plan, entry, stop, target }
 //                       { kind: "entry", t (the fill minute), known, plan, price }
 //                       { kind: "cancel", t, known, plan, why: "cancel" | "day" }
@@ -106,10 +109,10 @@ function levelProblems(l, name, kept, isTarget) {
   if ("pct" in l && !Number.isFinite(l.pct)) return [`the ${name}: the offset is not a number`];
   return refProblems(l.ref, `the ${name}`, kept);
 }
-function problems(s, known = []) {
+function problems(s, known = [], { windowsOnly = false } = {}) {
   if (!s || typeof s !== "object") return ["a setup is missing"];
   const out = [];
-  if (!["long", "short"].includes(s.side)) out.push("a setup buys or sells");
+  if (!(windowsOnly && s.side == null) && !["long", "short"].includes(s.side)) out.push("a setup buys or sells");
   const b = s.bind || {};
   if (!Array.isArray(b.windows) || !b.windows.length || b.windows.some((w) => !F.WINDOWS.includes(w))) out.push("its windows are not windows of the day");
   if (!Array.isArray(b.weekdays) || !b.weekdays.length || b.weekdays.some((d) => !(Number.isInteger(d) && d >= 1 && d <= 7))) out.push("its weekdays are not 1 to 7");
@@ -122,6 +125,7 @@ function problems(s, known = []) {
     for (const c of st.checks) out.push(...checkProblems(c, where, kept));
     for (const [name, ref] of Object.entries(st.keep || {})) { out.push(...refProblems(ref, `${where}, what it keeps`, kept)); kept.add(name); }
   });
+  if (windowsOnly) return out; // an idea's windows: its steps, nothing after them
   out.push(...levelProblems(s.entry, "entry", kept), ...levelProblems(s.stop, "stop", kept), ...levelProblems(s.target, "target", kept, true));
   if (!Array.isArray(s.cancel)) out.push("what calls it off is a list, empty or not");
   else for (const c of s.cancel) out.push(...checkProblems(c, "what calls it off", kept));
@@ -175,16 +179,23 @@ function levels(s, chart, kept) {
   return { entry, stop, target };
 }
 
-function run(h, s, { from, to, formingsOnly = false }) {
-  const bad = problems(s);
+function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
+  const bad = problems(s, [], { windowsOnly });
   if (bad.length) throw new Error(`the setup cannot be read: ${bad.join(". ")}`);
   if (to > K.capOf(h)) throw new Error("nothing may be read after the moment it is read at");
-  const dir = s.side === "long" ? 1 : -1, windows = new Set(s.bind.windows), weekdays = new Set(s.bind.weekdays);
+  const side = s.side || "long", dir = side === "long" ? 1 : -1, windows = new Set(s.bind.windows), weekdays = new Set(s.bind.weekdays);
   const state = { step: 0, since: null, kept: {}, plan: null, n: 0 };
   const events = [];
   let prev = null, index = -1;
   const reset = () => { state.step = 0; state.since = null; state.kept = {}; };
+  let lastDay = null; // windowsOnly: the Berlin day of its last window, one a day
   const form = (t, chart, again) => {
+    if (windowsOnly) {
+      const day = berlin(t).day;
+      if (day !== lastDay) { lastDay = day; events.push({ kind: "window", t, known: t, kept: JSON.parse(JSON.stringify(state.kept)) }); }
+      reset();
+      return true;
+    }
     const lv = levels(s, chart, state.kept);
     if (!lv) { reset(); return false; }
     state.n += 1;
@@ -207,7 +218,7 @@ function run(h, s, { from, to, formingsOnly = false }) {
       if (fill) {
         events.push({ kind: "entry", t: fill.t, known: t, plan: p.id, price: dir > 0 ? Math.min(fill.o, p.entry) : Math.max(fill.o, p.entry) });
         state.plan = null; reset();
-      } else if (s.cancel.some((c) => holds(c, chart, state.kept, s.side))) {
+      } else if (s.cancel.some((c) => holds(c, chart, state.kept, side))) {
         events.push({ kind: "cancel", t, known: t, plan: p.id, why: "cancel" });
         state.plan = null; reset();
       } else if (bound && b.day !== p.day) {
@@ -221,8 +232,8 @@ function run(h, s, { from, to, formingsOnly = false }) {
     // the steps, one a close: the waiting one, or the first again when the wait ran out
     if (state.step > 0 && s.steps[state.step].wait != null && index - state.since > s.steps[state.step].wait) reset();
     const st = s.steps[state.step];
-    if (st.checks.every((c) => holds(c, chart, state.kept, s.side))) {
-      for (const [name, ref] of Object.entries(st.keep || {})) state.kept[name] = value(ref, chart, state.kept, s.side);
+    if (st.checks.every((c) => holds(c, chart, state.kept, side))) {
+      for (const [name, ref] of Object.entries(st.keep || {})) state.kept[name] = value(ref, chart, state.kept, side);
       if (state.step === s.steps.length - 1) form(t, chart, false);
       else { state.step += 1; state.since = index; }
     }
