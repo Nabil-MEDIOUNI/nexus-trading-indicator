@@ -38,6 +38,8 @@ TYPE = r"^[a-z]+(\.[a-z_]+)+$"
 VERSIONS = {
     "course.created": 1,  # a course made with its whole configuration, ready to play
     "course.configured": 1,  # its windows, style or markets changed before its first window was served
+    "course.paused": 1,  # he paused it: no new day is dealt
+    "course.resumed": 1,  # he resumed it
     "course.archived": 1,
     "course.unarchived": 1,  # taken out of the archive: back to what it was
     "course.deleted": 1,  # out of the list, its events kept: Settings restores it

@@ -180,7 +180,7 @@
     const back = (title, xs, what, label) => (xs.length ? `<section class="set-card sim-set-back" aria-labelledby="setSimBack-${what}"><h3 id="setSimBack-${what}">${title}</h3><ul class="sim-back-list">${xs.map((x) => `<li><span class="sim-back-name"><b>${esc(x.name)}</b><span class="k">${esc(STYLE_NAME[x.style] || "")}, ${x.days || 0} ${x.days === 1 ? "day" : "days"}</span></span><button type="button" class="btn ghost sm" data-sim-back="${what}" data-id="${esc(x.id)}">${label}</button></li>`).join("")}</ul></section>` : "");
     // inside the grid that spaces the cards, a whole row each: never a card beside the grid with no gap of its own
     const grid = box.querySelector(".sim-set") || box;
-    grid.insertAdjacentHTML("beforeend", back("Archived", archived, "unarchive", "Take out of the archive") + back("Deleted simulations", deleted, "restore", "Restore"));
+    grid.insertAdjacentHTML("beforeend", back("Retired", archived, "unarchive", "Bring back") + back("Deleted simulations", deleted, "restore", "Restore"));
     box.querySelectorAll("[data-sim-back]").forEach((b) => b.addEventListener("click", async () => {
       const r2 = await SimulatorApi.life(b.dataset.id, b.dataset.simBack, {}, SimulatorApi.newKey());
       if (!r2.ok) { if (window.toast) toast(r2.problem.detail || r2.problem.title, true); return; }

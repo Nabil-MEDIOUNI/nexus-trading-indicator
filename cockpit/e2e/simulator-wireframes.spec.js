@@ -40,7 +40,7 @@ test("the first page: rows open their simulation, each has its action and its me
   await expect(rows.nth(1).locator(".sim-stands")).toHaveText("From an earlier build");
   await expect(rows.nth(1).locator(".sim-act")).toContainText("Open");
   // a count carries its unit: "1 simulation", "2 simulations"
-  await expect(page.locator(".sim-archived summary b")).toHaveText("Archived");
+  await expect(page.locator(".sim-archived summary b")).toHaveText("Retired");
   await expect(page.locator(".sim-archived summary .k")).toHaveText("1 simulation");
   await page.locator(".sim-archived summary").click();
   await expect(page.locator("#simArchived tbody tr")).toHaveCount(1);
@@ -62,13 +62,13 @@ test("the first page: rows open their simulation, each has its action and its me
   await expect(rows.nth(0).locator(".sim-name")).toHaveText("London only");
   // the earlier build's one: archived from its menu, then taken out again
   await rows.nth(1).getByRole("button", { name: "More for Old one" }).click();
-  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Archive" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Retire" }).click();
   await expect(rows).toHaveCount(1);
   await page.locator(".sim-archived summary").click();
   await expect(page.locator("#simArchived tbody tr")).toHaveCount(2);
   await expect(page.locator(".sim-archived summary .k")).toHaveText("2 simulations");
   await page.locator("#simArchived").getByRole("button", { name: "More for Old one" }).click();
-  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Take out of the archive" }).click();
+  await page.locator("#simRowMenu").getByRole("menuitem", { name: "Bring back" }).click();
   await expect(rows).toHaveCount(2);
   // delete: asked first, Keep it changes nothing, Delete takes it off the list
   await rows.nth(1).getByRole("button", { name: "More for Old one" }).click();
@@ -85,7 +85,7 @@ test("the first page: rows open their simulation, each has its action and its me
   // Settings brings it back, and shows the archived one with its way out
   await page.goto(`/settings/simulator?asof=${ASOF}`);
   await expect(page.locator("#setSimBack-restore")).toHaveText("Deleted simulations");
-  await expect(page.locator("#setSimBack-unarchive")).toHaveText("Archived");
+  await expect(page.locator("#setSimBack-unarchive")).toHaveText("Retired");
   await heldAt(page, "#setSim");
   await page.locator("[data-sim-back=restore]").click();
   await expect(page.locator("#setSimBack-restore")).toHaveCount(0);
@@ -125,8 +125,7 @@ test("the first page by keys alone: Tab reaches a simulation's Delete, Escape cl
   // Space opens it too, Enter on Delete asks first, Escape is Keep it: nothing deleted, focus back on the menu button
   await page.keyboard.press("Space");
   await expect(menu).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp"); // Delete is the last item, whatever comes before it
   await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(ask).toBeVisible();
