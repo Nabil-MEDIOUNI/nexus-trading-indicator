@@ -135,5 +135,15 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c2-007 passes: thin windows, young markets, the purge warning, markets added later.
 - Chapter 2's seven items pass. c1-003 passes: nothing rebuilt (reviews/chapter-2.md). Each later chapter's
   reviewer is asked the same.
-- Next: Chapter 3 with A1, A3 and A4. Then Chapter 3 with A1,
+- Chapter 3, in slices (c3-001 passes when all of 1 to 3 do):
+  1. The idea card: a window and his words, Claude's card, its questions asked, his answers make the next card, the card
+     in his data. Done (simulator_ideas.py, tests/test_simulator_ideas.py, e2e/simulator-life.spec.js).
+  2. The card's parts read into one condition by the writer that exists (simulator_conditions ask and proposal). The
+     reader forms a window only with entry, stop and target: an idea's window needs a way to form without them that the
+     backtest and Live share. Decide with a test of the reader.
+  3. The examples (3 clear, 3 near misses, 2 edge cases, from Study, yes or no with why, 8 of 8), kept as fixtures (A4),
+     then the count by part (search.js exists).
+  4. The facts sheet with its baseline (c3-004), the scout's cut-off test (c3-002), live-vs-backtest (c3-003).
+  5. A1's four shapes with their known-answer worlds, A3 (from a drawing), A4's missed case.
+- Next: slice 2. Then Chapter 3 with A1,
   A3 and A4.

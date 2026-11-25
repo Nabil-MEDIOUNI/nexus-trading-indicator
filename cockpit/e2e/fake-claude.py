@@ -28,6 +28,37 @@ if (
         print("target: the next high")
         print("invalidation: not said")
     sys.exit(0)
+if "WRITE THE IDEA CARD" in prompt:  # an idea card (server/simulator_ideas.py)
+    import json
+
+    answered = "HE ANSWERED:" in prompt
+    print(
+        json.dumps(
+            {
+                "name": "London takes Asia",
+                "condition": [
+                    {"part": "context", "words": "London takes the Asia high or low"},
+                    {
+                        "part": "context",
+                        "words": "untouched by a 1m wick since Asia closed"
+                        if answered
+                        else "untouched since Asia closed",
+                    },
+                ],
+                "why": "Stops above and below Asia are taken, and the move runs out",
+                "expect": "",
+                "drop_if": "",
+                "window": {
+                    "opens": "the close of the 1m candle that touches the level",
+                    "expires": "London close",
+                },
+                "questions": []
+                if answered
+                else ["Untouched by a wick, or by a close?"],
+            }
+        )
+    )
+    sys.exit(0)
 if (
     "WRITE THE CONDITION" in prompt
 ):  # a line's condition (server/simulator_conditions.py)

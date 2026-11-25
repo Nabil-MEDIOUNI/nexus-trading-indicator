@@ -1,0 +1,309 @@
+"""A simulation's ideas (PLAN.md Chapter 3, step 1): he picks a session window and says what he looks for, in his words.
+Claude writes it back as an idea card: the condition one part a line, why it should work, what he expects to do with it,
+what would make him drop it, and the decision window. Where his words leave a choice open, the card asks him: it never
+picks. His answers make the next version of the card.
+
+The card is his: kept in his data beside the simulation (ideas/<id>/card.md), never in the repo (CLAUDE.md: the repo
+holds no setups and no trading rules, DECISIONS.md 2026-11-25).
+
+  POST /courses/<id>/ideas                     {window, words}         a new idea, its card written by Claude
+  POST /courses/<id>/ideas/<idea>/answers      {answers: [text]}       his answers to the card's questions, a new card
+  GET  /courses/<id>/ideas                                             his ideas, each with its newest card
+
+Events: idea.said (his window and words), idea.carded (a card, its version), idea.answered (his answers)."""
+
+import json
+import os
+
+import claude_runner
+import simulator_courses as C
+from http_utils import HttpError
+
+EVENTS = ("idea.said", "idea.carded", "idea.answered")
+
+# the parts a card's condition may have, the grammar's own (simulator_conditions.ASK)
+PARTS = ("context", "point of interest", "invalidation")
+
+CARD = """WRITE THE IDEA CARD
+A trader says what he looks for in one session window of the day, in his words. Write it back as an idea card. Use his
+words and nothing else: never add a reason, a filter or a number he did not say. Where his words leave a choice open (which
+level, which leg, which timeframe, how long it may wait), do not pick: ask him, one short question each.
+
+THE FORMAT (JSON, nothing else)
+{"name": "a short name, 2 to 5 words",
+ "condition": [{"part": "context" | "point of interest" | "invalidation", "words": "one part, in exact words"}],
+ "why": "who is on the other side of the trade, and why they lose, as he said it, or empty",
+ "expect": "what he expects to do with it, as far as he knows now, or empty",
+ "drop_if": "what result would make him drop it, or empty",
+ "window": {"opens": "the moment a window opens, at a candle's close", "expires": "when it expires"},
+ "questions": ["a question for each choice his words leave open"]}"""
+
+
+def _blank(c):
+    c.setdefault("ideas", {})
+    return c
+
+
+def fold(c, e):
+    _blank(c)
+    t, d = e["type"], e["data"]
+    iid = str(d.get("idea") or "")
+    if t == "idea.said":
+        c["ideas"][iid] = {
+            "id": iid,
+            "window": str(d.get("window") or ""),
+            "words": str(d.get("words") or ""),
+            "said_at": e["berlin"],
+            "cards": [],
+            "answers": [],
+        }
+    elif t == "idea.carded" and iid in c["ideas"]:
+        c["ideas"][iid]["cards"].append({**(d.get("card") or {}), "at": e["berlin"]})
+    elif t == "idea.answered" and iid in c["ideas"]:
+        c["ideas"][iid]["answers"].append(
+            {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
+        )
+    return c
+
+
+def card_of(text):
+    """The card from Claude's answer, every field checked: a card that cannot be read is refused, never kept half."""
+    t = str(text).strip()
+    j = t[t.find("{") : t.rfind("}") + 1] if "{" in t else ""
+    try:
+        got = json.loads(j)
+    except ValueError:
+        return None
+    if not isinstance(got, dict):
+        return None
+    cond = [
+        {"part": x.get("part"), "words": str(x.get("words") or "").strip()}
+        for x in got.get("condition") or []
+        if isinstance(x, dict)
+        and x.get("part") in PARTS
+        and str(x.get("words") or "").strip()
+    ]
+    name = str(got.get("name") or "").strip()[:40]
+    win = got.get("window") if isinstance(got.get("window"), dict) else {}
+    if not name or not cond:
+        return None
+    return {
+        "name": name,
+        "condition": cond,
+        "why": str(got.get("why") or "").strip(),
+        "expect": str(got.get("expect") or "").strip(),
+        "drop_if": str(got.get("drop_if") or "").strip(),
+        "window": {
+            "opens": str(win.get("opens") or "").strip(),
+            "expires": str(win.get("expires") or "").strip(),
+        },
+        "questions": [
+            str(q).strip() for q in got.get("questions") or [] if str(q).strip()
+        ][:8],
+    }
+
+
+def _ask(window, words, earlier=None):
+    lines = [CARD, "", f"THE WINDOW: {window}", f"HIS WORDS: {words}"]
+    for a in earlier or []:
+        for q, ans in zip(a["questions"], a["answers"]):
+            lines += ["", f"YOU ASKED: {q}", f"HE ANSWERED: {ans}"]
+    lines += ["", "ANSWER: the JSON of the card"]
+    try:
+        text = claude_runner.ask_claude("\n".join(lines))
+    except HttpError as e:
+        raise C.Problem(
+            409 if e.code == "stopped" else 502,
+            "stopped" if e.code == "stopped" else "claude-unavailable",
+            "Claude did not answer",
+            f"{e.message} Nothing was written.",
+        ) from None
+    card = card_of(text)
+    if card is None:
+        raise C.Problem(
+            502,
+            "card-unreadable",
+            "The card could not be read",
+            "Claude's answer was not a card. Nothing was written. Try again.",
+        )
+    return card
+
+
+def card_md(idea, card):
+    """The card as he reads it, in his data: plain words, one part a line."""
+    out = [
+        f"# {card['name']}",
+        "",
+        f"Window: {idea['window']}",
+        f"In his words: {idea['words']}",
+        "",
+        "## The condition",
+        "",
+    ]
+    out += [f"- {x['part'].capitalize()}: {x['words']}" for x in card["condition"]]
+    for title, key in (
+        ("Why it should work", "why"),
+        ("What he expects to do with it", "expect"),
+        ("What would make him drop it", "drop_if"),
+    ):
+        out += ["", f"## {title}", "", card[key] or "Not known yet."]
+    out += [
+        "",
+        "## The decision window",
+        "",
+        f"- Opens: {card['window']['opens'] or 'Not said yet.'}",
+        f"- Expires: {card['window']['expires'] or 'Not said yet.'}",
+    ]
+    if card["questions"]:
+        out += ["", "## Open questions", ""] + [f"- {q}" for q in card["questions"]]
+    return "\n".join(out) + "\n"
+
+
+def _write_card(cid, idea, card):
+    folder = os.path.join(C.ROOT, cid, "ideas", idea["id"])
+    os.makedirs(folder, exist_ok=True)
+    tmp = os.path.join(folder, "card.md.part")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(card_md(idea, card))
+    os.replace(tmp, os.path.join(folder, "card.md"))
+
+
+def view(c):
+    _blank(c)
+    out = []
+    for iid in sorted(c["ideas"], key=lambda k: int(k[1:]) if k[1:].isdigit() else 0):
+        i = c["ideas"][iid]
+        out.append(
+            {
+                "id": iid,
+                "window": i["window"],
+                "words": i["words"],
+                "said_at": i["said_at"],
+                "card": i["cards"][-1] if i["cards"] else None,
+                "version": len(i["cards"]),
+            }
+        )
+    return {"ideas": out}
+
+
+WINDOWS = (
+    "asia",
+    "london",
+    "after_london",
+    "ny_am",
+    "ny_midday",
+    "ny_pm",
+    "after_ny_pm",
+)
+
+
+def _new(c, key, body):
+    window, words = body.get("window"), str(body.get("words") or "").strip()
+    errors = []
+    if window not in WINDOWS:
+        errors.append({"pointer": "/window", "detail": "one of the session windows"})
+    if not words or len(words) > 2000:
+        errors.append(
+            {"pointer": "/words", "detail": "your words, 1 to 2000 characters"}
+        )
+    if errors:
+        raise C.Problem(
+            422, "invalid", "A value is not allowed", errors[0]["detail"], errors
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 201, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    card = _ask(
+        window, words
+    )  # Claude first: nothing is written when it does not answer
+    with C.LOG.hold(cid):
+        now = _blank(C.course(cid))
+        iid = f"i{len(now['ideas']) + 1}"
+        C._write(cid, key, "idea.said", {"idea": iid, "window": window, "words": words})
+        C._write(
+            cid, f"{C.SERVER_KEY}card|{key}", "idea.carded", {"idea": iid, "card": card}
+        )
+        idea = _blank(C.course(cid))["ideas"][iid]
+        _write_card(cid, idea, card)
+    return 201, {}, view(_blank(C.course(cid)))
+
+
+def _answers(c, iid, key, body):
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    asked = (idea["cards"][-1] if idea["cards"] else {}).get("questions") or []
+    got = body.get("answers")
+    if not asked:
+        raise C.Problem(
+            409, "no-question", "Nothing is asked", "The card asks no question now."
+        )
+    if (
+        not isinstance(got, list)
+        or len(got) != len(asked)
+        or not all(str(a).strip() for a in got)
+    ):
+        raise C.Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            f"one answer for each of the {len(asked)} questions",
+            [
+                {
+                    "pointer": "/answers",
+                    "detail": f"one answer for each of the {len(asked)} questions",
+                }
+            ],
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    earlier = idea["answers"] + [
+        {"questions": asked, "answers": [str(a).strip() for a in got]}
+    ]
+    card = _ask(idea["window"], idea["words"], earlier)
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.answered",
+            {"idea": iid, "questions": asked, "answers": [str(a).strip() for a in got]},
+        )
+        C._write(
+            cid, f"{C.SERVER_KEY}card|{key}", "idea.carded", {"idea": iid, "card": card}
+        )
+        _write_card(cid, _blank(C.course(cid))["ideas"][iid], card)
+    return 200, {}, view(_blank(C.course(cid)))
+
+
+def route(method, cid, rest, headers, read_body):
+    """/ideas (GET, POST) and /ideas/<id>/answers (POST)."""
+    c = C.course(cid)
+    if not c:
+        read_body()
+        raise C._not_found()
+    _blank(c)
+    if rest == ["ideas"] and method == "GET":
+        read_body()
+        return 200, {}, view(c)
+    key = C._need_key(headers)
+    body = C._body(read_body)
+    if c["status"] != "locked":
+        raise C._not_playing("takes a new idea")
+    if rest == ["ideas"] and method == "POST":
+        return _new(c, key, body)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "answers"
+        and method == "POST"
+    ):
+        return _answers(c, rest[1], key, body)
+    raise C.Problem(
+        405,
+        "method-not-allowed",
+        "Not allowed",
+        "This address does not take this request.",
+    )

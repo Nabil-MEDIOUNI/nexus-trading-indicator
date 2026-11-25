@@ -341,8 +341,49 @@
       + (mine.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
         + `<tbody>${mine.map((d) => `<tr class="sim-row" data-open="${home()}/days/${esc(d.id)}"><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a>${d.added_later ? ' <span class="pill">Added later</span>' : ""}</th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div>`
         : sim.status === "locked" ? emptyState(EMPTY.noDays) : `<p class="k">No day was ended in it.</p>`);
-    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + set + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + set + (sim.status === "locked" ? `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>` : "") + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
     if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode: "summary", days: daysPart });
+    if (sim.status === "locked") ideasPart(my, cid);
+  }
+  // ---- its ideas (PLAN.md Chapter 3): a window and his words, the card Claude writes back, the card's questions
+  let ideaErr = "";
+  async function ideasPart(my, cid) {
+    const r = await API().ideas(cid);
+    if (my !== token || !$("simIdeas")) return;
+    const ideas = r.ok ? r.data.ideas : [];
+    const cardOf = (i) => {
+      const k = i.card, q = k.questions || [];
+      const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
+      return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
+        + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}</dl>`
+        + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
+        + `</article>`;
+    };
+    $("simIdeas").innerHTML = `<h3 id="simIdeasH">Ideas</h3>`
+      + (ideas.length ? ideas.map(cardOf).join("") : `<p class="k">Pick a session window and say what you look for there. Claude writes it back as a card, and asks where your words leave a choice open.</p>`)
+      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>`
+      + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
+      + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`;
+  }
+  async function sendIdea(form) {
+    if (busy || !sim) return;
+    const cid = sim.id, btn = form.querySelector("button[type=submit]");
+    let r;
+    if (form.id === "simIdeaForm") {
+      const words = $("simIdeaWords").value.trim();
+      if (!words) { ideaErr = "Say what you look for."; return ideasPart(token, cid).then(() => $("simIdeaWords") && $("simIdeaWords").focus()); }
+      busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+      r = await API().newIdea(cid, $("simIdeaWin").value, words, API().newKey());
+    } else {
+      const answers = [...form.querySelectorAll("input")].map((x) => x.value.trim());
+      if (answers.some((a) => !a)) { const empty = [...form.querySelectorAll("input")].find((x) => !x.value.trim()); if (empty) empty.focus(); return; }
+      busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+      r = await API().answerIdea(cid, form.dataset.idea, answers, API().newKey());
+    }
+    busy = false;
+    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    await ideasPart(token, cid);
+    if (r.ok && root.toast) toast("The card is written.");
   }
   // ---- /simulator/<id>/settings: its windows, style and markets, while no day was dealt
   let setDraft = null;
@@ -521,6 +562,7 @@
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simNewForm") { e.preventDefault(); return create(); }
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSettings(); }
+    if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
   });
 
   root.SimulatorView = {

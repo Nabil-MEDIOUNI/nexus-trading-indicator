@@ -6,6 +6,14 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. An idea card lives in his data, not in the repo
+- Question: PLAN.md Chapter 3 saves an idea card as docs/families/<name>/card.md. CLAUDE.md says the repo holds no
+  setups and no trading rules, and his data never goes into git.
+- Choice: the card is kept in his data beside the simulation, cockpit/data/simulator/<id>/ideas/<idea>/card.md, and
+  shown on the simulation's page. The repo keeps only the code that writes it.
+- Reason: an idea card is his trading idea. CLAUDE.md, the project's rules, wins over a path in the plan.
+- Undo: write the same file under docs/families instead (simulator_ideas._write_card).
+
 ### 2026-11-25. Thin windows, young markets, the purge share
 - Question: PLAN.md Chapter 2's edge rules: what is thin, what is young, and where the silences come from.
 - Choice: a backtest trade is thin when under 95 percent of the minutes from 24 hours before it forms to its expiry
