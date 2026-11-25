@@ -15,8 +15,8 @@
    "chapter": 0,
    "kind": "done when",
    "item": "The new skill passed its three test tasks without a question, a skipped review or a wait on a slow test.",
-   "passes": false,
-   "note": "First test 2026-11-25: 3 tasks done, no question, but it waited on the full server suite. 13 findings fixed, skill swapped in. Second test running"
+   "passes": true,
+   "note": "Second test 2026-11-25 on the swapped-in skill: 3 tasks, no question, no skipped review, no wait on a slow test (one allowed rerun of the speed test beside other agents). Its 12 findings folded into the skill. Fixes 6de39fe0, 4f533060, bed5b622"
   },
   {
    "id": "c0-003",
