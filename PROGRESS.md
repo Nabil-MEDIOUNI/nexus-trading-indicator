@@ -36,7 +36,13 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
   the skill (every tier command runs and reports, reviewers read the callers, screenshots only when something visible
   moved, no timing test beside other runs). Its three fixes are in the branch, change tier green in 196 s, the
   wireframes file 5 of 5. Chapter 0 is done.
-- Next: cleanup.md from the sweep, c1-003. Then Chapter 15, the test world (the build order below).
+- Chapter 1 review (reviews/chapter-1.md): not holding yet. Fixed: B3 engine rows, O2 to O5 in the docs, c1-003
+  reopened (0912bca0). B1 fixed (c31bee01): the leak test builds a full blind day twice, the second on a history copy
+  wild after the cursor before the deal, and fails when the open day's seal guard is taken away.
+- Next: B2, the four checks of Chapter 1 by test: what the chat receives and its cut, the strict player (stop and
+  target in one minute, a limit fill, a close at a set time), what a take and a skip save against Chapter 4's decision
+  record, the same R on every page. Then O6 (the 69 headers naming the old plan), then a second look by a reviewer, then
+  Chapter 15.
 
 ## Build order (set in Chapter 1 from docs/simulator/inventory.md)
 
