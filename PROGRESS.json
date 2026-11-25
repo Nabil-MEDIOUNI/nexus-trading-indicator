@@ -1049,6 +1049,190 @@
    "item": "Known-answer test: the end-to-end script runs once with AI switched off, and every step still works",
    "passes": false,
    "note": ""
+  },
+  {
+   "id": "a1-001",
+   "chapter": "A1",
+   "kind": "done when",
+   "item": "The four shapes each pass a known-answer test: the scout finds exactly the planted windows, opened at the right minute, never earlier.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a1-002",
+   "chapter": "A1",
+   "kind": "done when",
+   "item": "A shape 2 idea is taken from his sentence to a confirmed condition and a count, as Chapter 3 does for shape 1.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a2-001",
+   "chapter": "A2",
+   "kind": "done when",
+   "item": "Each new fact passes the no-lookahead test (tests/engine-edge-cases.test.js style) and a known-answer test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a3-001",
+   "chapter": "A3",
+   "kind": "done when",
+   "item": "He can go from a drawing on a chart he picked to a confirmed condition, with no sentence typed.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a4-001",
+   "chapter": "A4",
+   "kind": "done when",
+   "item": "A missed case he points to gets an answer naming the failed part, in a browser test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a4-002",
+   "chapter": "A4",
+   "kind": "done when",
+   "item": "Changing a confirmed condition so it loses a confirmed example fails a test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a5-001",
+   "chapter": "A5",
+   "kind": "done when",
+   "item": "The index gives the same facts as the live engine on 1,000 random moments (a parity test).",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a5-002",
+   "chapter": "A5",
+   "kind": "done when",
+   "item": "A 5-year count over his 73 markets finishes in the background without slowing the page.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a5-003",
+   "chapter": "A5",
+   "kind": "done when",
+   "item": "A condition is edited and counted with Claude switched off.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a6-001",
+   "chapter": "A6",
+   "kind": "done when",
+   "item": "A planted \"narrow peak\" world in the test world passes the frozen rules alone and is refused by the neighbour check.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a6-002",
+   "chapter": "A6",
+   "kind": "done when",
+   "item": "Gate 3's report shows kappa, and a planted world of an idea skipped 90 percent of the time shows a high percent with a low kappa.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a7-001",
+   "chapter": "A7",
+   "kind": "done when",
+   "item": "The forward report shows both results for every taken trade, and the difference in R.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a8-001",
+   "chapter": "A8",
+   "kind": "done when",
+   "item": "For one condition, the windows the search finds on a span, the windows the backtest plays on it, and the windows the live detector finds when that span is replayed minute by minute are the same, one for one.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a9-001",
+   "chapter": "A9",
+   "kind": "done when",
+   "item": "A question asked on the Search page and carried to a simulation keeps its condition, its fingerprint and its confirmed examples.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a9-002",
+   "chapter": "A9",
+   "kind": "done when",
+   "item": "The Search page never draws a chart of Check, Exam or Forward, in a browser test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a10-001",
+   "chapter": "A10",
+   "kind": "done when",
+   "item": "A shape search returns charts from Study only, never uses a candle after the cursor, and gives the same list twice.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a11-001",
+   "chapter": "A11",
+   "kind": "done when",
+   "item": "The set of sentences and drawings exists, and the real Claude's score on it is written in the chapter's review.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a12-001",
+   "chapter": "A12",
+   "kind": "done when",
+   "item": "A count stopped by a restart finishes after it, with the same result as one that was never stopped.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a13-001",
+   "chapter": "A13",
+   "kind": "done when",
+   "item": "A replayed day with a planted outage lists its trades as \"missed while down\".",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a13-002",
+   "chapter": "A13",
+   "kind": "done when",
+   "item": "An alert whose entry was already passed is shown as late, in a browser test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a14-001",
+   "chapter": "A14",
+   "kind": "done when",
+   "item": "A replayed day where an open trade's worst point would breach the daily limit is shown as a breach on equity.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a14-002",
+   "chapter": "A14",
+   "kind": "done when",
+   "item": "The balance he enters and the book's balance are shown side by side with their gap.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "a15-001",
+   "chapter": "A15",
+   "kind": "done when",
+   "item": "A copy made by the daily backup is brought back into a fresh test world and every simulation opens with the same answers.",
+   "passes": false,
+   "note": ""
   }
  ]
 }
