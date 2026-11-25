@@ -1071,8 +1071,8 @@
    "chapter": "A2",
    "kind": "done when",
    "item": "Each new fact passes the no-lookahead test (tests/engine-edge-cases.test.js style) and a known-answer test.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "c3ca9c0d: tests/condition-reader-legs.test.js, the chosen leg and any fib level: no lookahead on 600 reads at 100 moments, known answer on the shapes world. A2's text rule (a part with no fact becomes a proposal) is checked with A1 and A3"
   },
   {
    "id": "a3-001",
