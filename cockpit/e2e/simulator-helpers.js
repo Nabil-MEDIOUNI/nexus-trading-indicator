@@ -17,6 +17,19 @@ function oneDay(app) {
   execFileSync("python", [path.join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
 }
 
+// a simulation made on the page: its name, then Next through windows, style and markets to the summary, then Create
+async function createOnPage(page, name) {
+  await page.locator("#simNewName").fill(name);
+  const go = page.locator("#simNewGo");
+  for (let i = 0; i < 5 && (await go.textContent()) !== "Create and trade day 1"; i++) {
+    const was = await page.locator("#simStepH").textContent();
+    await go.click();
+    if ((await page.locator("#simNewErr").textContent()) !== "") return; // a step refused: the caller reads why
+    await expect(page.locator("#simStepH")).not.toHaveText(was);
+  }
+  await go.click();
+}
+
 // a simulation made in one request, its first day dealt: { cid, rid, round }
 async function newCourse(page, name = "Teaching") {
   const c = await api(page, "POST", "/api/v1/courses", { name, style: "day" }, { "Idempotency-Key": `${name}-new` });
@@ -110,4 +123,4 @@ async function lockedSetup(page) {
 
 const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
 
-module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND };
+module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage };

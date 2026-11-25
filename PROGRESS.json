@@ -63,8 +63,8 @@
    "chapter": 2,
    "kind": "done when",
    "item": "I can create, copy, pause and retire a simulation from the page, with the keyboard.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/simulator-life.spec.js: by keys alone, create in four steps and a summary (filled in from the last simulation, Back keeps every pick, the markets sent), copy, pause, resume, retire and bring back. e2e/simulator.spec.js walks the steps and their refusals, e2e/simulator-wireframes.spec.js holds each step to the layout rules at 1280 and 390"
   },
   {
    "id": "c2-002",

@@ -333,6 +333,26 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 /* a new simulation: one form */
 .sim-new { display: grid; gap: 20px; max-width: 640px; margin: 0 auto; }
 .sim-new > h2 { margin: 0; font-size: 20px; }
+/* its steps: the one on screen marked, the ones behind it done. Plain text, never a control */
+.sim-new-steps { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--ink2); }
+.sim-new-steps li { display: flex; align-items: center; gap: 6px; }
+.sim-step-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+.sim-new-steps li.done .sim-step-n { border-color: var(--accent); color: var(--accent); }
+.sim-new-steps li[aria-current="step"] { color: var(--ink); font-weight: 600; }
+.sim-new-steps li[aria-current="step"] .sim-step-n { border-color: var(--accent); background: var(--accent); color: #fff; }
+.sim-step-h { margin: 0; font-size: 16px; }
+.sim-step-h:focus { outline: none; }
+.sim-step-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sim-choices-m { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.sim-mkt-group { display: grid; gap: 8px; }
+.sim-mkt-h { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink2); }
+/* the summary: each pick on its line with its way back */
+.sim-sum { display: grid; margin: 0; }
+.sim-sum-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
+.sim-sum-row + .sim-sum-row { border-top: 1px solid var(--line); }
+.sim-sum dt { font-weight: 600; font-size: var(--text-sm); }
+.sim-sum dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
+@media (max-width: 520px) { .sim-sum-row { grid-template-columns: 1fr auto; } .sim-sum-row dd:first-of-type { grid-column: 1 / -1; grid-row: 2; } }
 .sim-choices-s { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } /* the short choices side by side, one column on a phone */
 .sim-field { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .sim-field > label, .sim-field > legend { margin: 0 0 2px; padding: 0; font-size: 16px; font-weight: 600; }

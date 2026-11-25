@@ -1,7 +1,7 @@
 // The Simulator (docs/simulator-design.md): he trades real past days played blind, one at a time, and says why. Its
 // addresses:
 //   /simulator                          his simulations, one row each (an empty state while he has none)
-//   /simulator/new                      a new simulation: its name, style, windows and chart layers
+//   /simulator/new                      a new simulation: name, windows, style, markets, then a summary
 //   /simulator/<id>                     a simulation: its next day and its days
 //   /simulator/<id>/days/<day>          a day, in the Reviews page's frame (simulator-day.js)
 // An address of before leads to the list. The pieces are the platform's own: .rp-head, .rp-card, .rp-table, .btn, the
@@ -169,8 +169,10 @@
     });
   }
 
-  // ---- /simulator/new: one form
-  const fresh = () => ({ name: "", style: "day", windows: WINDOWS.map((w) => w[0]), layers: LAYERS.map((l) => l[0]).filter((k) => !LAYERS_OFF.includes(k)), err: "", at: "", key: null });
+  // ---- /simulator/new: four short steps and a summary (PLAN.md Chapter 2). Its steps show, Back keeps every pick, and it
+  // fills in from his last simulation. Only the step on screen is drawn: the draft holds the rest
+  const STEPS = [["name", "Name"], ["windows", "Windows"], ["style", "Style"], ["markets", "Markets"], ["summary", "Summary"]];
+  const fresh = () => ({ step: 0, name: "", style: "day", windows: WINDOWS.map((w) => w[0]), layers: LAYERS.map((l) => l[0]).filter((k) => !LAYERS_OFF.includes(k)), markets: null, from: "", err: "", at: "", key: null, filled: false });
   const draft = fresh();
   // today's hours of a window, in Berlin time, from the clock the sessions follow (one hour earlier in the weeks the US and
   // Europe change clocks apart): the engine's own (killzones.js), else the usual ones
@@ -179,38 +181,94 @@
     const w = root.NexusKillzones ? NexusKillzones.day(Date.now()).find((x) => x.sess === SESS[k]) : null;
     return w && w.startText && w.endText ? `${w.startText} to ${w.endText}` : usual;
   }
+  const ALL = () => (root.NexusMarkets ? NexusMarkets.COINS.slice() : []);
+  // the first time the form opens: his markets in Settings, then his last simulation's windows, style, markets and layers
+  async function fillIn() {
+    draft.filled = true;
+    let mine = [];
+    try { const r = await fetch("/api/settings"); if (r.ok) mine = ((await r.json()).settings || {}).coins || []; } catch (e) { /* every market */ }
+    draft.markets = mine.filter((c) => ALL().includes(c));
+    if (!draft.markets.length) draft.markets = ALL();
+    const l = await API().list();
+    const last = l.ok ? l.data.courses.filter((x) => x.status !== "deleted").sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] : null;
+    if (!last) return;
+    const g = await API().get(last.id);
+    if (!g.ok) return;
+    const c = g.data.config || {};
+    if (c.goal && STYLE_NAME[c.goal.style]) draft.style = c.goal.style;
+    if (c.windows && Array.isArray(c.windows.checkpoints) && c.windows.checkpoints.length) draft.windows = c.windows.checkpoints.filter((w) => WINDOWS.some((x) => x[0] === w));
+    if (Array.isArray(g.data.markets) && g.data.markets.length) draft.markets = g.data.markets.filter((m) => ALL().includes(m));
+    const on = new Set((c.chart && c.chart.indicators) || []);
+    if (on.size) draft.layers = LAYERS.filter(([, , keys]) => keys.some((k) => on.has(k))).map((x) => x[0]);
+    draft.from = g.data.name || "";
+  }
+  const nameOf = (list, k) => (list.find((x) => x[0] === k) || [, k])[1];
   function newPage(focus) {
     frame(false); token++;
+    if (!draft.filled) { const my = token; return fillIn().then(() => { if (my === token) newPage(focus); }); }
     const choice = (name, value, label, text, type, on) => `<label class="sim-choice"><input type="${type}" name="${name}" value="${value}"${on ? " checked" : ""}><span><b>${label}</b>${text ? `<span>${text}</span>` : ""}</span></label>`;
     const bad = (at) => (draft.at === at ? ' aria-invalid="true"' : "");
+    const at = STEPS[draft.step][0], last = draft.step === STEPS.length - 1;
+    const steps = `<ol class="sim-new-steps" aria-label="Steps">${STEPS.map(([, label], i) => `<li${i === draft.step ? ' aria-current="step"' : ""}${i < draft.step ? ' class="done"' : ""}><span class="sim-step-n">${i + 1}</span><span>${label}</span></li>`).join("")}</ol>`;
+    let part = "";
+    if (at === "name") part = `<div class="sim-field"><label for="simNewName">Name</label><input type="text" id="simNewName" maxlength="28" autocomplete="off" spellcheck="false" required placeholder="Name it your way" aria-describedby="simNewErr"${bad("name")} value="${esc(draft.name)}">${draft.from ? `<p class="k">Its windows, style, markets and chart start as in ${esc(draft.from)}.</p>` : ""}</div>`;
+    if (at === "windows") part = `<fieldset class="sim-field" aria-describedby="simWinHint"><legend class="sr">Windows</legend><p class="k" id="simWinHint">The stretches of the day you trade, today's hours in Berlin time. One you switch off is left out for the system too.</p><div class="sim-choices sim-choices-s">${WINDOWS.map(([v, l, t]) => choice("simWin", v, l, hoursOf(v, t), "checkbox", draft.windows.includes(v))).join("")}</div></fieldset>`;
+    if (at === "style") part = `<fieldset class="sim-field"><legend class="sr">Style</legend><div class="sim-choices">${STYLES.map(([v, l, t]) => choice("simStyle", v, l, t, "radio", draft.style === v)).join("")}</div></fieldset>`;
+    if (at === "markets") {
+      const groups = root.NexusMarkets ? NexusMarkets.GROUPS.map((g) => [g, NexusMarkets.MARKETS.filter((m) => m.group === g).map((m) => m.coin)]).filter(([, l]) => l.length) : [["Markets", ALL()]];
+      part = `<fieldset class="sim-field" aria-describedby="simMktHint"><legend class="sr">Markets</legend><p class="k" id="simMktHint">The markets you really trade. Your days are dealt from these only.</p>`
+        + `<div class="review-btns"><button type="button" class="btn sm" data-mkt="all">All ${ALL().length}</button><button type="button" class="btn sm" data-mkt="none">None</button></div>`
+        + groups.map(([g, list]) => `<div class="sim-mkt-group" role="group" aria-label="${esc(g)}"><p class="sim-mkt-h">${esc(g)}</p><div class="sim-choices sim-choices-m">${list.map((m) => choice("simMkt", m, m, "", "checkbox", draft.markets.includes(m))).join("")}</div></div>`).join("")
+        + `</fieldset>`;
+    }
+    if (at === "summary") {
+      const row = (k, label, v, step) => `<div class="sim-sum-row"><dt>${label}</dt><dd>${v}</dd><dd><button type="button" class="btn sm" data-step="${step}" aria-label="Change ${k}">Change</button></dd></div>`;
+      const mk = draft.markets.length === ALL().length ? `All ${ALL().length}` : draft.markets.length > 8 ? `${draft.markets.slice(0, 8).join(", ")} and ${draft.markets.length - 8} more` : draft.markets.join(", ");
+      part = `<dl class="sim-sum">${row("the name", "Name", esc(draft.name), 0)}${row("the windows", "Windows", esc(draft.windows.map((w) => nameOf(WINDOWS, w)).join(", ")), 1)}${row("the style", "Style", esc(STYLE_NAME[draft.style]), 2)}${row("the markets", "Markets", esc(mk), 3)}</dl>`
+        + `<p class="k">Windows, style and markets freeze when its first window is served. To change one after that, you copy the simulation.</p>`
+        + `<fieldset class="sim-field"><legend>On the chart</legend><div class="sim-choices sim-choices-s">${LAYERS.map(([v, l, , hint]) => choice("simLayer", v, l, hint || "", "checkbox", draft.layers.includes(v))).join("")}</div></fieldset>`;
+    }
     body().innerHTML = crumbs([["Simulator", "/simulator"], ["New simulation"]])
-      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><h2 id="simNewH">New simulation</h2>`
-      + `<div class="sim-field"><label for="simNewName">Name</label><input type="text" id="simNewName" maxlength="28" autocomplete="off" spellcheck="false" required placeholder="Name it your way" aria-describedby="simNewErr"${bad("name")} value="${esc(draft.name)}"></div>`
-      + `<fieldset class="sim-field"><legend>Style</legend><div class="sim-choices">${STYLES.map(([v, l, t]) => choice("simStyle", v, l, t, "radio", draft.style === v)).join("")}</div></fieldset>`
-      + `<fieldset class="sim-field" aria-describedby="simWinHint"><legend>Windows</legend><p class="k" id="simWinHint">The stretches of the day you trade, today's hours in Berlin time. One you switch off is left out for the system too.</p><div class="sim-choices sim-choices-s">${WINDOWS.map(([v, l, t]) => choice("simWin", v, l, hoursOf(v, t), "checkbox", draft.windows.includes(v))).join("")}</div></fieldset>`
-      + `<fieldset class="sim-field"><legend>On the chart</legend><div class="sim-choices sim-choices-s">${LAYERS.map(([v, l, , hint]) => choice("simLayer", v, l, hint || "", "checkbox", draft.layers.includes(v))).join("")}</div></fieldset>`
+      + `<form class="rp-card sim-new" id="simNewForm" novalidate aria-labelledby="simNewH"><h2 id="simNewH">New simulation</h2>${steps}`
+      + `<h3 class="sim-step-h" id="simStepH" tabindex="-1">Step ${draft.step + 1} of ${STEPS.length}: ${STEPS[draft.step][1]}</h3>${part}`
       + `<p class="sim-err" id="simNewErr" role="alert">${esc(draft.err)}</p>`
-      + `<div class="sim-actions"><a class="btn" href="/simulator">Cancel</a><button type="submit" class="btn primary" id="simNewGo">Create and trade day 1</button></div></form>`;
-    if (focus) { const el = draft.at === "windows" ? body().querySelector("input[name=simWin]") : $("simNewName"); if (el) el.focus(); }
+      + `<div class="sim-actions"><a class="btn" href="/simulator">Cancel</a>${draft.step ? '<button type="button" class="btn" id="simNewBack">Back</button>' : ""}<button type="submit" class="btn primary" id="simNewGo">${last ? "Create and trade day 1" : "Next"}</button></div></form>`;
+    if (focus) {
+      const el = draft.at ? body().querySelector(draft.at === "name" ? "#simNewName" : `input[name=${{ windows: "simWin", markets: "simMkt" }[draft.at] || "simWin"}]`) : at === "name" ? $("simNewName") : $("simStepH");
+      if (el) el.focus();
+    }
     if (root.setTitle) setTitle("New simulation", "Simulator");
   }
   function readForm() {
     const f = $("simNewForm"); if (!f) return;
     const all = (n) => [...f.querySelectorAll(`input[name=${n}]:checked`)].map((x) => x.value);
-    draft.name = $("simNewName").value.trim();
-    draft.style = all("simStyle")[0] || "day";
-    draft.windows = all("simWin"); draft.layers = all("simLayer");
+    const at = STEPS[draft.step][0];
+    if (at === "name") draft.name = $("simNewName").value.trim();
+    if (at === "windows") draft.windows = all("simWin");
+    if (at === "style") draft.style = all("simStyle")[0] || "day";
+    if (at === "markets") draft.markets = all("simMkt");
+    if (at === "summary") draft.layers = all("simLayer");
   }
+  // what a step needs before the next: said at its field, focus on it
+  function stepProblem() {
+    const at = STEPS[draft.step][0];
+    if (at === "name" && !draft.name) return ["Give this simulation a name.", "name"];
+    if (at === "windows" && !draft.windows.length) return ["Leave one window on at least.", "windows"];
+    if (at === "markets" && !draft.markets.length) return ["Pick one market at least.", "markets"];
+    return null;
+  }
+  function toStep(i) { readForm(); draft.err = ""; draft.at = ""; draft.step = Math.max(0, Math.min(STEPS.length - 1, i)); newPage(true); }
   async function create() {
     if (busy) return;
     readForm(); draft.err = ""; draft.at = "";
-    if (!draft.name) { draft.err = "Give this simulation a name."; draft.at = "name"; return newPage(true); }
-    if (!draft.windows.length) { draft.err = "Leave one window on at least."; draft.at = "windows"; return newPage(true); }
+    const p = stepProblem();
+    if (p) { [draft.err, draft.at] = p; return newPage(true); }
+    if (draft.step < STEPS.length - 1) { draft.step++; return newPage(true); }
     busy = true;
     const btn = $("simNewGo"); btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const key = draft.key || (draft.key = API().newKey()); // a double click or a retry: the same key, one simulation
     const indicators = LAYERS.filter(([k]) => draft.layers.includes(k)).flatMap((l) => l[2]);
-    const r = await API().create({ name: draft.name, style: draft.style, sessions: draft.windows, indicators }, key);
+    const r = await API().create({ name: draft.name, style: draft.style, sessions: draft.windows, indicators, markets: draft.markets }, key);
     if (r.ok) {
       const d = await API().deal(r.data.id, `${key}|first`); // its first day, under its own key: one first day
       busy = false;
@@ -222,7 +280,7 @@
     }
     busy = false; draft.key = null;
     const k = API().kind(r.problem), onName = ((r.problem.errors || [])[0] || {}).pointer === "/name";
-    draft.at = k === "name-taken" || onName ? "name" : "";
+    if (k === "name-taken" || onName) { draft.step = 0; draft.at = "name"; }
     draft.err = k === "name-taken" ? "Another simulation has this name. Pick another." : k === "invalid" && onName ? "Use 1 to 28 characters: letters, digits and spaces." : r.problem.detail || r.problem.title;
     newPage(true);
   }
@@ -360,6 +418,9 @@
     if (!shown) return;
     const t = e.target.closest && e.target.closest("#simulatorBody button"); // its links are the desk's own (main.js)
     if (!t || t.getAttribute("aria-disabled") === "true") return;
+    if (t.id === "simNewBack") return toStep(draft.step - 1);
+    if (t.dataset.step) return toStep(+t.dataset.step);
+    if (t.dataset.mkt) { body().querySelectorAll("input[name=simMkt]").forEach((x) => { x.checked = t.dataset.mkt === "all"; }); return; }
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });

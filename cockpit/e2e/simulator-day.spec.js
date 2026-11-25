@@ -7,7 +7,7 @@
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, openDay, day } = require("./simulator-helpers");
+const { api, oneDay, newCourse, openDay, day, createOnPage } = require("./simulator-helpers");
 const { layoutProblems } = require("./layout-rules");
 // the day's side held to the layout rules at a stage of the walk (the old plan (git 118643b9^), phase 10)
 const held = async (page, at) => expect(await layoutProblems(page, "#simDetail"), at).toEqual([]);
@@ -279,8 +279,7 @@ test("from New simulation through a day of several trades to the saved day: a pl
   await page.setViewportSize({ width: 1440, height: 900 });
   oneDay(app);
   await page.goto(`/simulator/new?asof=${ASOF}`);
-  await page.locator("#simNewName").fill("Simulation A");
-  await page.locator("#simNewGo").click();
+  await createOnPage(page, "Simulation A");
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
   const [, cid, rid] = page.url().match(/simulator\/(c_[a-z0-9]+)\/days\/(r\d+)/);
   await openDay(page, cid, rid);
