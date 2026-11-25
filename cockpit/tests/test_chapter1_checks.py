@@ -9,6 +9,7 @@ import test_simulator_day as TD
 import test_simulator_plan as TP
 
 import position_result as P
+import simulator_blind as B
 import simulator_courses as C
 
 M = 60000
@@ -18,6 +19,21 @@ T0 = 1_736_834_400_000  # a minute boundary
 def rows(*bars):
     """1m rows from (o, h, l, c), one a minute from T0."""
     return [[T0 + i * M, o, h, lo, c, 1.0] for i, (o, h, lo, c) in enumerate(bars)]
+
+
+class MadeUpCandles:
+    """The day's candles from the made up history, as the other simulator tests take them: never the candle store, which
+    would stay open in the test folder and break every later test that clears it."""
+
+    candles = TD.TheTalks.candles
+
+    def setUp(self):
+        super().setUp()
+        self.real_fetch, B.fetch = B.fetch, self.candles
+
+    def tearDown(self):
+        B.fetch = self.real_fetch
+        super().tearDown()
 
 
 class TheStrictPlayer(unittest.TestCase):
@@ -64,7 +80,7 @@ class TheStrictPlayer(unittest.TestCase):
         self.assertEqual((got["exit"], got["R"]), ("open", None))
 
 
-class WhatATakeAndASkipSave(TD.DayBase):
+class WhatATakeAndASkipSave(MadeUpCandles, TD.DayBase):
     """Check 4: what the simulator saves for a take and for a skip, beside the decision record of Chapter 4."""
 
     def test_a_take_saves_the_order_its_moment_and_its_grade(self):
@@ -112,7 +128,7 @@ class WhatATakeAndASkipSave(TD.DayBase):
         )
 
 
-class TheSameREverywhere(TD.DayBase):
+class TheSameREverywhere(MadeUpCandles, TD.DayBase):
     """Check 5: one trade gives the same R on every answer that shows it."""
 
     def test_a_stopped_trade_reads_minus_one_r_on_the_day_the_simulation_and_the_list(
@@ -146,7 +162,7 @@ class TheSameREverywhere(TD.DayBase):
         self.assertEqual(listed["R"], on_the_day, "the first page's R")
 
 
-class WhatTheChatReceives(TP.KnownDays):
+class WhatTheChatReceives(MadeUpCandles, TP.KnownDays):
     """Check 2: what the chat receives, and that it is cut at the cursor. The cut is proven by test_simulator_leak.py
     (both talk prompts unchanged when the future changes). Here: what the prompt holds at all."""
 
