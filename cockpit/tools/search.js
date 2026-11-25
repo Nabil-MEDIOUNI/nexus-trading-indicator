@@ -20,6 +20,7 @@ const crypto = require("crypto");
 const R = require("./condition-reader.js");
 const K = require("./rule-kit.js");
 const X = require("./facts-index.js");
+const H = require("./history-split.js");
 
 const DAY = 86400000, M5 = 300000;
 // the code whose answer a count is: the reader, the kit, the facts it may name and the candles it loads, besides the
@@ -59,8 +60,17 @@ function source(db, index, coin, a, b, from, to) {
 const windowsOf = (events) => events.filter((e) => e.kind === "forming" && !e.again);
 const pick = (e, coin) => ({ coin, t: e.t, entry: e.entry, stop: e.stop, target: e.target });
 
-function count({ history, index, setup, markets, from, to, onProgress, stopped }) {
-  const fp = fingerprint(setup, markets, from, to);
+// a part of the history given (PLAN.md Chapter 2): only windows that open in it and stay in it for `hold` count. `split`
+// is his (docs/simulator/split.json) unless a test world gives its own
+function partFilter(part, hold, split) {
+  if (part == null) return () => true;
+  if (!H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
+  return (t) => H.inPart(part, t, hold || 0, split || H.load());
+}
+
+function count({ history, index, setup, markets, from, to, onProgress, stopped, part, hold, split }) {
+  const keepIn = partFilter(part, hold, split);
+  const fp = fingerprint(setup, markets, from, to) + (part ? `|${part}|${hold || 0}` : "");
   const kept = readKept(index, fp);
   if (kept) return { ...kept, kept: true };
   const db = openHistory(history), out = {};
@@ -69,7 +79,7 @@ function count({ history, index, setup, markets, from, to, onProgress, stopped }
     for (let i = 0; i < markets.length; i++) {
       if (stopped && stopped()) { done = false; break; }
       const coin = markets[i], c = source(db, index, coin, from, to, from, to);
-      const found = windowsOf(R.run(K.handle(c, to), setup, { from, to }).events);
+      const found = windowsOf(R.run(K.handle(c, to), setup, { from, to }).events).filter((e) => keepIn(e.t));
       const days = new Set(found.map((e) => K.berlin(e.t).day)).size;
       out[coin] = { windows: found.length, days };
       windows += found.length;
@@ -83,7 +93,10 @@ function count({ history, index, setup, markets, from, to, onProgress, stopped }
   return answer;
 }
 
-function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, budgetMs = 5000 }) {
+function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, budgetMs = 5000, part, hold, split }) {
+  // examples are what he is shown: Study only, when the history is split (PLAN.md Chapter 2)
+  if (part != null && part !== "study") throw new Error("examples come from Study only");
+  const keepIn = partFilter(part, hold, split);
   const t0 = performance.now(), db = openHistory(history);
   // every month of every market, in an order the seed sets: a small generator, the same order on every machine
   const months = [];
@@ -105,7 +118,7 @@ function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, b
       if (seenMarket.has(m.coin) && seenMarket.size < markets.length) continue;
       const start = Math.max(from, m.a - LEAD);
       const c = source(db, index, m.coin, start, m.b, from, to);
-      const found = windowsOf(R.run(K.handle(c, m.b), setup, { from: start, to: m.b }).events).filter((e) => e.t >= m.a);
+      const found = windowsOf(R.run(K.handle(c, m.b), setup, { from: start, to: m.b }).events).filter((e) => e.t >= m.a && keepIn(e.t));
       for (const e of found) {
         const day = `${m.coin}|${K.berlin(e.t).day}`;
         if (seenDay.has(day)) continue;

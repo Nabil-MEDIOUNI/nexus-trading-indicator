@@ -16,6 +16,7 @@ const R = require("./condition-reader.js");
 const K = require("./rule-kit.js");
 const T = require("./history-candles.js");
 const P = require("../engine/position-play.js");
+const H = require("./history-split.js");
 
 const MIN = 60000, M5 = 5 * MIN, DAY = 86400000;
 
@@ -80,7 +81,11 @@ function candlesOf(db, coin, from, to) {
   };
 }
 
-function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000 }) {
+// part: the part of the history the backtest reads (PLAN.md Chapter 2, Check for a frozen setup): only trades that form
+// in it and close inside it count, a trade whose hold would cross into another part is dropped. split: his, or a test
+// world's own
+function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split }) {
+  if (part != null && !H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
   const c = candlesOf(db, coin, from, to);
   const run = R.run(K.handle(c, to), setup, { from, to });
   const M = minutesOf(db, coin, from, to);
@@ -98,7 +103,13 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
   for (const d of dayList) { const y = new Date(d * DAY).getUTCFullYear(); daysByYear[y] = (daysByYear[y] || 0) + 1; }
   // a window is counted once: a plan read again at a new day's first close is the same window (as the search and Live
   // count it), though it may fill as a trade of its own
-  const formings = run.events.filter((e) => e.kind === "forming" && !e.again).length;
+  const formings = run.events.filter((e) => e.kind === "forming" && !e.again && (part == null || H.inPart(part, e.t, 0, split || H.load()))).length;
+  if (part != null) {
+    const sp = split || H.load(), within = (tr) => H.inPart(part, tr.formed, 0, sp) && H.inPart(part, tr.at || tr.filled, 0, sp) && H.inPart(part, tr.formed, Math.max(0, (tr.at || tr.filled) - tr.formed + 1), sp);
+    const kept = trades.filter(within);
+    trades.length = 0;
+    trades.push(...kept);
+  }
   return { coin, trades, formings, days: dayList.length, daysByYear, sets: baseline(c, M, trades, { sets, seed, budget, dir, from, kept }) };
 }
 
