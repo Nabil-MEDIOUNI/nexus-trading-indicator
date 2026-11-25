@@ -1,4 +1,4 @@
-"""A planned trade on a blind day (docs/simulator-design.md, A day. docs/simulator-plan.md, phase 2).
+"""A planned trade on a blind day (docs/simulator-design.md, A day. the old plan (git 118643b9^), phase 2).
 
 He plans a position where he would take it: an entry the price has to come to, a stop and a target. The plan waits. It
 fills only when the price trades through its entry, never on a touch. A plan the price did not reach by the day's end

@@ -1,4 +1,4 @@
-"""The scout on history (docs/simulator-design.md, The backtest, step by step. docs/simulator-plan.md, phase 8).
+"""The scout on history (docs/simulator-design.md, The backtest, step by step. the old plan (git 118643b9^), phase 8).
 
 A locked setup's latest version on every day of the simulation's markets before the exam's 12 months, one reader and the
 strict player (tools/scout.js), in a pool with a memory floor (tools/pool.js). Before it runs his bar for what it must show

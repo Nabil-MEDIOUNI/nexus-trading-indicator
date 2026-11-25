@@ -1,4 +1,4 @@
-// The check (docs/simulator-design.md, The measures, 1. Agreement. docs/simulator-plan.md, phase 7). The deciding test:
+// The check (docs/simulator-design.md, The measures, 1. Agreement. the old plan (git 118643b9^), phase 7). The deciding test:
 // the seal is written before the day's chart is served, and the agreement shows the trades found, the passes left alone
 // and the forming, sealed apart from the run again, each with its range. Two real ALGO days: the first trains and locks a
 // setup, the second is dealt and sealed. Claude is the stand-in of e2e/fake-claude.py.

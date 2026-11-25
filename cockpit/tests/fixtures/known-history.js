@@ -1,4 +1,4 @@
-// A made up history where every right answer is known (docs/simulator-plan.md, phase 0). Each phase's deciding test
+// A made up history where every right answer is known (the old plan (git 118643b9^), phase 0). Each phase's deciding test
 // stands on it and adds what it needs. Nothing here is the trader's: the days are planted market events, a session's low
 // taken or left alone, a gap left open, at minutes fixed by the script below.
 //

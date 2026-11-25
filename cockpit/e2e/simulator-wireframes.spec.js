@@ -1,4 +1,4 @@
-// The Simulator's pages as their wireframes, with no dead end (docs/simulator-plan.md, phase 10, the deciding test). Each
+// The Simulator's pages as their wireframes, with no dead end (the old plan (git 118643b9^), phase 10, the deciding test). Each
 // page is opened on the real app with real data, at 1280 and 390, and held to the layout rules (layout-rules.js): no border
 // under a table's last row, no text against a card's edge or a divider, no two blocks of text touching, a card's padding
 // even, a row that leads somewhere clickable as a whole, nothing wider than the page. And every thing shown can be acted on.

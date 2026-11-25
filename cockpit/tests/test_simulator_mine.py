@@ -1,4 +1,4 @@
-"""Mine or not mine (docs/simulator-design.md, The measures, 2. docs/simulator-plan.md, phase 9).
+"""Mine or not mine (docs/simulator-design.md, The measures, 2. the old plan (git 118643b9^), phase 9).
 
 A sample of the backtest's trades, each without its result, marked for good. The totals of mine against not mine appear
 only once every trade is marked, never a trade's own result. On the made up history's backtest of the planted sweep.

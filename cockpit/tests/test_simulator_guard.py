@@ -1,4 +1,4 @@
-"""The bodyguard (docs/simulator-plan.md, phase 11, the deciding test), on a known trade list: one trade at a time, only
+"""The bodyguard (the old plan (git 118643b9^), phase 11, the deciding test), on a known trade list: one trade at a time, only
 earned setups, two at one moment to the stronger record, each trade left out with its reason, and accounts started on
 every day giving the known share passed, played by trader_book itself. Run with: npm run test:server"""
 

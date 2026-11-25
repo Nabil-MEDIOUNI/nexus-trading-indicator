@@ -1,4 +1,4 @@
-"""A chart cut at a moment (Mine or not mine, docs/simulator-plan.md phase 10, item 6): the candle route's cut=<ms> answers
+"""A chart cut at a moment (Mine or not mine, the old plan (git 118643b9^) phase 10, item 6): the candle route's cut=<ms> answers
 the candles as they stood then. None opens at or after the cut, and the candle around it is built from the minutes before
 the cut only, so its high, low and close never hold a price from after the order. Run with: npm run test:server"""
 

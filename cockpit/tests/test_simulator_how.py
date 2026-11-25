@@ -1,5 +1,5 @@
 """How you trade, setups and families (docs/simulator-design.md, How you trade and How a setup and a family are made.
-docs/simulator-plan.md, phase 5).
+the old plan (git 118643b9^), phase 5).
 
 A submitted trade's story is read into six parts (Kept from this day), which he fixes. His days are read into lines in his
 words, each resting on the trades and passes it names, which he keeps or drops and corrects. When three of his trades are

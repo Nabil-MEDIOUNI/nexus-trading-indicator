@@ -1,4 +1,4 @@
-// The design of the whole platform (docs/simulator-plan.md, phase 12, the deciding test). Many simulations in every state,
+// The design of the whole platform (the old plan (git 118643b9^), phase 12, the deciding test). Many simulations in every state,
 // and every page of the platform, each at every width from a small phone to a wide screen, his laptop (1536 by 864)
 // included, held to the layout rules (layout-rules.js). One report lists every slip by page and width, so a run shows all
 // that is left to fix; the test passes when the report is empty. NEXUS_SHOTS=<folder> keeps a picture of each.

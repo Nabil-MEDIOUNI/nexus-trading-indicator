@@ -1,4 +1,4 @@
-// The reader of a setup's conditions (docs/simulator-design.md, From a line to a condition. docs/simulator-plan.md,
+// The reader of a setup's conditions (docs/simulator-design.md, From a line to a condition. the old plan (git 118643b9^),
 // phase 6), on the made up history of tests/fixtures/known-history.js. The deciding test: the reader finds every planted
 // setup with its forming, its entry and its cancel, and a run cut at any moment equals the whole run up to that moment.
 // What the reader should find is worked out here from the answer key and the minutes, never from the reader.
@@ -227,7 +227,7 @@ test("the day's and the week's facts are read by their field: a stop on the prev
   assert.ok(near(got[0].stop, at.day.prevLow * 0.99), `${got[0].stop} against ${at.day.prevLow * 0.99}`);
 });
 
-// ---- the grammar his words needed (docs/simulator-plan.md, phase 13a, 2026-11-24): a value a side, either one, a trigger
+// ---- the grammar his words needed (the old plan (git 118643b9^), phase 13a, 2026-11-24): a value a side, either one, a trigger
 const runOf = (s) => R.run(K.handle(whole[built.markets[0]], TO), s, { from: FROM, to: TO }).events;
 test("a value a side reads as the setup's own: the sweep by side finds what the sweep finds", () => {
   const plain = sweep([]);

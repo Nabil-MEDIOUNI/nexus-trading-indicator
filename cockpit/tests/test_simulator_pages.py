@@ -1,4 +1,4 @@
-"""What the Simulator's pages are given (docs/simulator-design.md, The three pages. docs/simulator-plan.md, phase 4).
+"""What the Simulator's pages are given (docs/simulator-design.md, The three pages. the old plan (git 118643b9^), phase 4).
 
 The first page's row of a simulation, a day's number, the market and the date once a day is done, the windows and the
 chart layers a new simulation is made with, and a saved day edited with the earlier one kept. On the made up history

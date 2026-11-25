@@ -1,4 +1,4 @@
-"""The bodyguard (docs/simulator-design.md, The bodyguard, decision 31. docs/simulator-plan.md, phase 11).
+"""The bodyguard (docs/simulator-design.md, The bodyguard, decision 31. the old plan (git 118643b9^), phase 11).
 
 The scout finds and measures every trade of a locked setup. The bodyguard chooses which of them the account takes, and
 hands that shorter list to trader_book.book, which plays it against the firm's three limits and nothing else. It never

@@ -1,5 +1,5 @@
 """From a line to a condition, and locking a learning (docs/simulator-design.md, From a line to a condition, Locking a
-learning. docs/simulator-plan.md, phase 6).
+learning. the old plan (git 118643b9^), phase 6).
 
 A line he kept gets one condition, proposed by Claude over the facts the engine gives (tools/fact-catalogue.js), checked
 and said back in plain words by the reader itself (tools/condition-cli.js), never by Claude. He keeps it or corrects it in

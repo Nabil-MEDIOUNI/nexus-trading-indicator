@@ -1,4 +1,4 @@
-// The scout's stress on the real history (docs/simulator-plan.md, phase 8, Stress: every market over ten years inside a
+// The scout's stress on the real history (the old plan (git 118643b9^), phase 8, Stress: every market over ten years inside a
 // time budget and under the memory floor). Every market of engine/markets.js, from its first minute, ten years at most,
 // up to the exam's cut, a plain sweep setup, through the runner and its pool (tools/scout-run.js, tools/pool.js). It
 // writes its markets' files and a summary under the data home (scout-stress/), and samples the free memory every 5 s.

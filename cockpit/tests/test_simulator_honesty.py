@@ -1,4 +1,4 @@
-"""The honesty checks (docs/simulator-design.md, The backtest, step by step, 5 and 6, Locking a learning. docs/simulator-plan.md,
+"""The honesty checks (docs/simulator-design.md, The backtest, step by step, 5 and 6, Locking a learning. the old plan (git 118643b9^),
 phase 9): each number of a condition moved one step up and down and backtested, the tries counted a setup and summed a
 family that never falls, an edit that never changes a locked version, and 40 versions on one page.
 Run with: npm run test:server"""
@@ -184,7 +184,7 @@ if __name__ == "__main__":
 
 
 class Edges(TS.ScoutBase):
-    """The review's findings of phase 9 (docs/simulator-plan.md, phase 10, item 6)."""
+    """The review's findings of phase 9 (the old plan (git 118643b9^), phase 10, item 6)."""
 
     def test_an_offset_is_never_moved_across_zero(self):
         self.assertEqual(V._steps(0.03, "pct"), [0.08])

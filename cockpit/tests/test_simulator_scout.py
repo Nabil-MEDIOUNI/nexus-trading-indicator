@@ -1,4 +1,4 @@
-"""The scout on history (docs/simulator-design.md, The backtest, step by step. docs/simulator-plan.md, phase 8).
+"""The scout on history (docs/simulator-design.md, The backtest, step by step. the old plan (git 118643b9^), phase 8).
 
 A locked setup run on the simulation's markets before the exam's months, from its bar first, the history's stamp
 recorded. Its trades and its report known from the made up history's answer key. Run twice it is computed once, a run

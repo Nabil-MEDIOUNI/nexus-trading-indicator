@@ -9,7 +9,7 @@ const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = requir
 const controlAudit = require("./control-audit");
 const { api, oneDay, newCourse, openDay, day } = require("./simulator-helpers");
 const { layoutProblems } = require("./layout-rules");
-// the day's side held to the layout rules at a stage of the walk (docs/simulator-plan.md, phase 10)
+// the day's side held to the layout rules at a stage of the walk (the old plan (git 118643b9^), phase 10)
 const held = async (page, at) => expect(await layoutProblems(page, "#simDetail"), at).toEqual([]);
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });

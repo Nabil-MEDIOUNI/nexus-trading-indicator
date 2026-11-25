@@ -717,7 +717,7 @@ def course(cid):
     got = LOG.read(cid)
     c = _fold(cid, got["events"])
     # a log that holds events this code no longer knows was written by an earlier build: the simulation is kept as it
-    # was and read only (docs/simulator-plan.md, phase 1). Its days were dealt and judged by other rules than today's.
+    # was and read only (the old plan (git 118643b9^), phase 1). Its days were dealt and judged by other rules than today's.
     # A system of that build too: its rules no longer run, and what it did after those events cannot be read
     if c and c["status"] not in ("archived", "deleted") and got["unknown"]:
         c["status"] = "before"

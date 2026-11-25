@@ -1,4 +1,4 @@
-// The made up history of tests/fixtures/known-history.js holds exactly what its answer key says (docs/simulator-plan.md,
+// The made up history of tests/fixtures/known-history.js holds exactly what its answer key says (the old plan (git 118643b9^),
 // phase 0). Every later deciding test stands on it, so the key is checked here against the minutes that were written, and
 // the engine's reading of the history is checked against a second reading written here. Run with: npm run test:unit
 "use strict";

@@ -1,5 +1,5 @@
 """The exam (docs/simulator-design.md, Validation, in order: the exam's 12 months, and one exam ledger for the trader.
-docs/simulator-plan.md, phase 9).
+the old plan (git 118643b9^), phase 9).
 
 The exam is the newest 12 months, kept back from everything else, taken once a version against the bar he wrote. Its two
 dates are written at the lock, so they never move with today, and the days he watched live are left out. The ledger is

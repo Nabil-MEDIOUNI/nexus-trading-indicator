@@ -1,4 +1,4 @@
-// The bodyguard on its page (docs/simulator-design.md, The bodyguard. docs/simulator-plan.md, phase 11, the deciding test
+// The bodyguard on its page (docs/simulator-design.md, The bodyguard. the old plan (git 118643b9^), phase 11, the deciding test
 // in the browser): a setup put on watch on his word, earned once its exam passed, the account on history with what it left
 // out and its three checks, and Make it a system on his word.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-account.spec.js

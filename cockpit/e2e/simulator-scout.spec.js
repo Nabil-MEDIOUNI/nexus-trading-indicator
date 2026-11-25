@@ -1,4 +1,4 @@
-// The scout on history (docs/simulator-design.md, The backtest, step by step. docs/simulator-plan.md, phase 8). The
+// The scout on history (docs/simulator-design.md, The backtest, step by step. the old plan (git 118643b9^), phase 8). The
 // deciding test: a scripted simulation whose backtest numbers are known in advance, by setup and by year, his own days
 // reported apart. The server reads the made up history of tests/fixtures/known-history.js, whose trades the scout's unit
 // test holds to the answer key (tests/scout.test.js). Claude is the stand-in of e2e/fake-claude.py, its setup one that

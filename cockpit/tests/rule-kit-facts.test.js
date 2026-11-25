@@ -1,4 +1,4 @@
-// The facts tools/rule-kit.js gives since phase 6 (docs/simulator-plan.md, phase 6: the facts phase 0 found missing, each
+// The facts tools/rule-kit.js gives since phase 6 (the old plan (git 118643b9^), phase 6: the facts phase 0 found missing, each
 // with its no lookahead test). tests/fact-catalogue.test.js holds their shapes to the catalogue and
 // tests/known-history.test.js compares whole readings at 16 closes. Here each new fact is read at every hour of a week of
 // the made up history, once with all of it and once with the history cut there, and the Liquidity Swings levels, which
