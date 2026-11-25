@@ -402,6 +402,10 @@ def _fold_one(cid, c, e):
             else None,
             "rules": d.get("rules") if isinstance(d.get("rules"), dict) else None,
             "gates": d.get("gates") if isinstance(d.get("gates"), dict) else None,
+            "copied_from": d.get("copied_from")
+            if isinstance(d.get("copied_from"), str)
+            else None,
+            "paused": False,  # he paused it: no new day is dealt until he resumes it
             "seen": {},  # the Berlin dates seen, on every market at once
             "version": e["n"],
         }
@@ -437,6 +441,10 @@ def _fold_one(cid, c, e):
     elif t == "course.restored":
         if c["status"] == "deleted":
             c["status"], c["deleted_at"] = c.pop("was_deleted", "locked"), None
+    elif t == "course.paused":
+        c["paused"] = True
+    elif t == "course.resumed":
+        c["paused"] = False
     elif t == "course.renamed":
         c["renamed"] = (
             str(d.get("name") or "") or None
@@ -984,6 +992,7 @@ def _light(c):
             "archived_at",
             "graduated_at",
             "deleted_at",
+            "paused",
         )
     }
     out.update(_counts(c))
@@ -1203,6 +1212,41 @@ def _create(headers, read_body):
     return _answer(201, course(cid), replayed, {"Location": f"/api/v1/courses/{cid}"})
 
 
+def _copy(cid, headers, read_body):
+    """POST /courses/<id>/copy {name}: a new simulation with its windows, style, markets and chart, nothing it traded. The
+    way to change what froze at the first window (PLAN.md Chapter 2). The copy keeps his rules as Settings hold them now."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    unknown = [k for k in body if k != "name"]
+    if unknown:
+        e = [
+            {"pointer": _ptr(k), "detail": f"{k} is not a field of a copy"}
+            for k in unknown[:20]
+        ]
+        raise Problem(422, "invalid", "A value is not allowed", e[0]["detail"], e)
+    src = course(cid)
+    if src is None or src["status"] == "deleted":
+        raise _not_found()
+    goal = check_part(
+        "goal", {"name": body.get("name"), "style": src["config"]["goal"]["style"]}
+    )
+    data = {"config": json.loads(json.dumps(src["config"]))}
+    data["config"]["goal"]["name"] = goal["name"]
+    data["markets"] = list(src.get("markets") or []) or _his_markets()
+    data["rules"] = _his_rules()
+    data["gates"] = json.loads(json.dumps(src.get("gates") or GATES))
+    data["copied_from"] = cid
+    nid = _id_of(key)
+    with _CREATE, LOG.hold(nid):
+        same = LOG.same_request(nid, key, "course.created", data)
+        if same is False:
+            raise _key_reused()
+        if same is None:
+            _name_free(goal["name"])
+        replayed = _write(nid, key, "course.created", data)
+    return _answer(201, course(nid), replayed, {"Location": f"/api/v1/courses/{nid}"})
+
+
 def _configure(cid, headers, read_body):
     """POST /courses/<id>/settings: {sessions, style, markets}, any of them, while no window was served. Once one was,
     they are frozen: a 409 that says to copy the simulation (PLAN.md Chapter 2)."""
@@ -1284,6 +1328,16 @@ _LIFE = {  # what he can do to a whole simulation: (the event, the states it may
         "It is deleted already.",
     ),
     "restore": ("course.restored", ("deleted",), "It is not deleted."),
+    "pause": (
+        "course.paused",
+        ("locked",),
+        "Only a simulation being traded is paused.",
+    ),
+    "resume": (
+        "course.resumed",
+        ("locked",),
+        "Only a simulation being traded is resumed.",
+    ),
     "rename": (
         "course.renamed",
         ("locked", "before", "archived", "graduated"),
@@ -1324,6 +1378,13 @@ def _life(what, cid, headers, read_body):
         _match(headers, c)
         if c["status"] not in may:
             raise Problem(409, "course-" + what, "Not now", refused)
+        if what in ("pause", "resume") and bool(c.get("paused")) == (what == "pause"):
+            raise Problem(
+                409,
+                "course-" + what,
+                "Not now",
+                "It is paused already." if what == "pause" else "It is not paused.",
+            )
         if what == "rename":
             _name_free(data["name"], but=cid)
         if what in ("restore", "unarchive"):
@@ -1452,6 +1513,13 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 return 200, {"Idempotent-Replayed": "true"}, _one(c, rid)
         if used:
             raise _key_reused()
+        if c.get("paused"):
+            raise Problem(
+                409,
+                "course-paused",
+                "The simulation is paused",
+                "Resume it to trade its next day. Its days are kept as they were.",
+            )
         if c["status"] != "locked":
             raise Problem(
                 409,
@@ -2608,6 +2676,8 @@ def handle(method, path, headers, read_body, query=""):
             import simulator_how as H
 
             return H.route(method, cid, rest[1:], headers, read_body)
+        if rest[1:] == ["copy"] and method == "POST":
+            return _copy(cid, headers, read_body)
         if rest[1:] == ["settings"] and method == "POST":
             return _configure(cid, headers, read_body)
         if rest[1:] == ["archive"] and method == "POST":

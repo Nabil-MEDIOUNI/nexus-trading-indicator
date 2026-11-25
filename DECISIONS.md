@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. Pause, copy and retire a simulation
+- Question: PLAN.md Chapter 2 names the states paused and retired, and asks for copy, pause and retire from the page.
+- Choice: Retire is the page's word for the archive that already worked (same route, same event, its list "Retired",
+  its way back "Bring back"). Pause is a flag beside the state, not a new state: a paused simulation deals no new day,
+  and everything that reads "is it playing" works as before. Copy makes a new simulation with the windows, style, markets
+  and chart of the first, none of its days, and his rules as Settings hold them now, and it is not frozen.
+- Reason: no feature that works is removed, and no check of the state had to change.
+- Source: PLAN.md Chapter 2, "Its states" and "What is frozen". Tests: tests/test_simulation_settings.py PauseAndCopy,
+  e2e/simulator-life.spec.js.
+- Undo: revert the commit. The route /archive never changed.
+
 ### 2026-11-25. The split on test servers, and the Exam's window
 - Question: the server's tests deal days of a made up history dated 2024, half of which his split puts in Check. And the
   Exam's window was counted back from each setup's lock.

@@ -16,7 +16,7 @@
     none: { icon: "sim", title: "No simulation yet", text: "In a simulation you trade past days one at a time and say why. It learns how you trade, tests that on years of history, and becomes a system.", action: { label: "New simulation", href: "/simulator/new" } },
     noSim: { icon: "sim", title: "Simulation not found", text: "There is no simulation at this address.", action: { label: "Simulator", href: "/simulator" } },
     noDay: { icon: "sim", title: "Day not found", text: "This simulation has no day at this address.", action: { label: "Simulator", href: "/simulator" } },
-    archived: { icon: "sim", title: "Archived", text: "This simulation is archived and kept as it was.", action: { label: "Simulator", href: "/simulator" } },
+    archived: { icon: "sim", title: "Retired", text: "This simulation is retired and kept as it was.", action: { label: "Simulator", href: "/simulator" } },
     nowhere: { icon: "sim", title: "Page not found", text: "There is no page at this address. Check it, or go back to your simulations.", action: { label: "Simulator", href: "/simulator" } },
     noDays: { icon: "sim", title: "No day ended yet", text: "A day you end is listed here with what you did and its result.", action: null },
   };
@@ -58,7 +58,8 @@
   // where a simulation stands, in words (the column "The system is")
   function stands(x) {
     if (x.status === "before") return "From an earlier build";
-    if (x.status === "archived") return "Archived";
+    if (x.status === "archived") return "Retired";
+    if (x.paused) return "Paused";
     if (x.status === "graduated") return "A system";
     if (x.open) return `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}`;
     return "Learning how you trade";
@@ -90,7 +91,7 @@
     const table = (rows, id, label) => `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${label}"><table class="rp-table" id="${id}"><caption class="sr">${label}</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
       + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
     const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
-    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Archived</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Archived")}</details>` : "";
+    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Retired</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Retired")}</details>` : "";
     if (!list.length) { body().innerHTML = head + emptyState(EMPTY.none) + old; return; }
     body().innerHTML = head + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
   }
@@ -100,7 +101,11 @@
     const m = $("simRowMenu"), x = byId(btn.dataset.more);
     if (!m || !x) return;
     const item = (what, label, icon, danger) => `<button type="button" class="menu-item${danger ? " danger" : ""}" role="menuitem" data-life="${what}" data-id="${esc(x.id)}">${ic(icon, "sm")}<span>${label}</span></button>`;
-    m.innerHTML = item("rename", "Rename", "pencil") + (x.status === "archived" ? item("unarchive", "Take out of the archive", "reset") : item("archive", "Archive", "down")) + `<div class="menu-sep" role="separator"></div>` + item("delete", "Delete", "trash", true);
+    const playing = x.status === "locked";
+    m.innerHTML = item("rename", "Rename", "pencil") + item("copy", "Copy", "copy")
+      + (playing ? (x.paused ? item("resume", "Resume", "play") : item("pause", "Pause", "pause")) : "")
+      + (x.status === "archived" ? item("unarchive", "Bring back", "reset") : item("archive", "Retire", "down"))
+      + `<div class="menu-sep" role="separator"></div>` + item("delete", "Delete", "trash", true);
     try { m.showPopover(); } catch (e) { m.setAttribute("data-open", ""); }
     const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
     m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
@@ -131,17 +136,29 @@
       const name = await askName(x.name); if (name == null) return back();
       body_ = { name };
     }
+    if (what === "copy") { // a new simulation with its windows, style and markets: the way to change what froze
+      const name = await askName(`${x.name} copy`.slice(0, 28), "Copy the simulation", "Copy"); if (name == null) return back();
+      busy = true;
+      const r = await API().copy(id, { name }, API().newKey());
+      busy = false;
+      if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return back(); }
+      if (root.toast) toast("Copied. Its days start empty.");
+      list = null; sim = null;
+      return go(`/simulator/${r.data.id}`);
+    }
     if (what === "delete" && !(await root.NexusConfirm("Delete this simulation?", `${x.name}: ${plural(x.days || 0, "day", "days")}, ${plural(x.trades || 0, "trade", "trades")}. It leaves the list with every day kept, and Settings brings it back.`, "Delete"))) return back();
     busy = true;
     const r = await API().life(id, what, body_, API().newKey());
     busy = false;
     if (!r.ok) { if (root.toast) toast(r.problem.detail || r.problem.title, true); return back(); }
-    if (root.toast) toast({ rename: "Renamed.", archive: "Archived.", unarchive: "Taken out of the archive.", delete: "Deleted. Settings brings it back." }[what]);
+    if (root.toast) toast({ rename: "Renamed.", archive: "Retired.", unarchive: "Brought back.", pause: "Paused. No new day until you resume it.", resume: "Resumed.", delete: "Deleted. Settings brings it back." }[what]);
     list = null; await listPage(); after();
   }
   // the name dialog: his new name, the same checks as a new simulation
-  function askName(now) {
+  function askName(now, title, button) {
     const d = $("simRename"), f = $("simRenameName");
+    $("simRenameH").textContent = title || "Rename the simulation";
+    d.querySelector("button[type=submit]").textContent = button || "Save";
     f.value = now; $("simRenameErr").textContent = "";
     d.showModal(); f.select();
     return new Promise((resolve) => {

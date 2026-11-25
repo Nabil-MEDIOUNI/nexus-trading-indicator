@@ -126,5 +126,86 @@ class Settings(TR.RoundsBase):
         self.assertIsNone(got["markets"], "made before: every market")
 
 
+class PauseAndCopy(TR.RoundsBase):
+    def life(self, cid, what, key):
+        return self.req("POST", f"/api/v1/courses/{cid}/{what}", {}, key=key)
+
+    def test_a_paused_simulation_deals_no_day_until_resumed(self):
+        self.days("BTC", ["2024-01-09", "2024-01-10"])
+        c = self.made()
+        st, _, got = self.life(c["id"], "pause", "p1")
+        self.assertEqual((st, got["paused"]), (200, True), got)
+        self.problem(self.life(c["id"], "pause", "p2"), 409, "course-pause")
+        self.problem(self.deal(c["id"], "d-paused"), 409, "course-paused")
+        lines = {x["id"]: x for x in self.req("GET", "/api/v1/courses")[2]["courses"]}
+        self.assertTrue(lines[c["id"]]["paused"], "the list says it is paused")
+        st, _, got = self.life(c["id"], "resume", "r1")
+        self.assertEqual((st, got["paused"]), (200, False), got)
+        st, _, r = self.deal(c["id"], "d-resumed")
+        self.assertEqual(st, 201, r)
+
+    def test_a_copy_keeps_the_settings_and_none_of_the_days_and_is_not_frozen(self):
+        self.days("ETH", ["2024-01-09", "2024-01-10"])
+        st, _, src = self.req(
+            "POST",
+            "/api/v1/courses",
+            {
+                "name": "First",
+                "style": "swing",
+                "sessions": ["london"],
+                "markets": ["ETH"],
+            },
+            key="src-1",
+        )
+        self.assertEqual(st, 201, src)
+        st, _, r = self.deal(src["id"], "d1")
+        self.assertEqual(st, 201, r)
+        st, _, cp = self.req(
+            "POST",
+            f"/api/v1/courses/{src['id']}/copy",
+            {"name": "First copy"},
+            key="cp-1",
+        )
+        self.assertEqual(st, 201, cp)
+        got = C.course(cp["id"])
+        self.assertEqual(
+            (
+                got["config"]["goal"],
+                got["config"]["windows"]["checkpoints"],
+                got["markets"],
+                got["copied_from"],
+            ),
+            ({"name": "First copy", "style": "swing"}, ["london"], ["ETH"], src["id"]),
+        )
+        self.assertEqual(got["rounds"], {}, "none of its days")
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cp['id']}/settings",
+            {"style": "day"},
+            key="cp-set",
+        )
+        self.assertEqual(st, 200, got)
+        # the same key gives the same copy, a name in use is refused
+        st, h, again = self.req(
+            "POST",
+            f"/api/v1/courses/{src['id']}/copy",
+            {"name": "First copy"},
+            key="cp-1",
+        )
+        self.assertEqual(
+            (again["id"], h.get("Idempotent-Replayed")), (cp["id"], "true")
+        )
+        self.problem(
+            self.req(
+                "POST",
+                f"/api/v1/courses/{src['id']}/copy",
+                {"name": "First"},
+                key="cp-2",
+            ),
+            409,
+            "name-taken",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
