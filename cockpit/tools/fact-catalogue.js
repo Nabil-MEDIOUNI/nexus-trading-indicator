@@ -51,7 +51,13 @@ const FACTS = [
   },
   { name: "equal", each: true, list: 2, says: "The last equal highs or lows", fields: { side: "word", price: "price", at: "moment" }, values: { side: SIDES } },
   { name: "candle", each: true, orNull: true, fields: { open: "price", high: "price", low: "price", close: "price", at: "moment" }, says: "The last closed candle of the timeframe and when it closed. On 4H it is the previous 4H candle" },
-  { name: "leg", each: true, orNull: true, fields: { high: "price", low: "price", half: "price", dir: "direction", at: "moment" }, says: "The last leg: the two newest swings, its half, up when it ends on the high" },
+  {
+    name: "leg", each: true, orNull: true, fields: { high: "price", low: "price", half: "price", dir: "direction", at: "moment" },
+    // plan-additions A2: a ref may name the kind (the swing leg or the internal leg) and the pivot length, and a level may
+    // take any fib ratio of it (condition-reader.js)
+    options: { kind: ["swing", "internal"], pivot: "a whole number of candles, 2 to 50" },
+    says: "The last leg: the two newest swings, its half, up when it ends on the high. Also the swing or the internal leg at a chosen pivot length, and any fib level of it, extensions included",
+  },
   {
     name: "liquidity", each: true, list: 2, upTo: true, fields: { side: "word", price: "price", at: "moment" }, values: { side: SIDES },
     seenIn: "tests/rule-kit-facts.test.js", // the made up history shows each level only once it is closed through
@@ -70,4 +76,10 @@ const NOT_A_FACT = [
   { name: "earlier", says: "The result of an earlier trade of the same day", why: "It would make the system's trades depend on each other" },
 ];
 
-module.exports = { FACTS, MISSING, NOT_A_FACT, TIMEFRAMES, WINDOWS, SESSIONS };
+// the pivot length a leg is read at when a condition names none: the one the market map reads its swings at
+// (engine/map-events.js, the overlay's settings: the trader's chart uses 10 on every timeframe)
+const O = require("../engine/nexus-overlay.js");
+const TF_MIN = { "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440 };
+const pivotOf = (tf) => (TF_MIN[tf] < 60 ? O.SETTINGS.lowerLen : O.SETTINGS.swingLen);
+
+module.exports = { FACTS, MISSING, NOT_A_FACT, TIMEFRAMES, WINDOWS, SESSIONS, pivotOf };

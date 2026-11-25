@@ -18,7 +18,9 @@
 //   steps     [{ checks: [check], wait: closes it may wait after the step before (none: no limit), keep: { name: ref } }]
 //             One step a close, each at a later close than the one before. The last step forms the plan
 //   entry, stop, target   a level: { ref, pct } (a price and at most one offset in percent of it), the target also { r }
-//             (that many times the risk from the entry). The entry also { at: "close" }: at the forming close
+//             (that many times the risk from the entry). The entry also { at: "close" }: at the forming close. Or
+//             { ref: a leg, fib: ratio }: the leg's end plus ratio times its start minus its end, as the fib tool draws
+//             it (0 the leg's end, 1 its start, 0.5 its half, -0.236 the extension beyond its end)
 //   cancel    [check]: any of them true at a 5m close after the forming calls the plan off. A fill in a minute before that
 //             close comes first
 // A check:    { ref, is } | { ref, isnt } | { ref, exists } | { ref, within: ms } | { ref, op: ">" "<" ">=" "<=", than }
@@ -27,7 +29,8 @@
 //             sell (the stop beyond the leg: its low on a buy, its high on a sell. A break in the trade's direction)
 // An entry line may also bring steps: they come last, after the context's and the point of interest's (a trigger)
 // A ref:      { fact } (t, session, price) | { tf, fact } (a timeframe's fact, its `field` of an object, or the first item
-//             of a list that matches `where`) | { kept, field } (what an earlier step kept)
+//             of a list that matches `where`) | { kept, field } (what an earlier step kept). The leg also at a chosen
+//             pivot length: { tf, fact: "leg", kind: "swing" | "internal", pivot: candles } (plan-additions A2)
 // A fill happens only when the price trades through the entry: a buy when a minute's low goes under it, at the lower of
 // that minute's open and the entry. A plan that still stands at the first close of the next Berlin day inside the windows
 // is called off there and forms again as a new plan, its levels read again from what its steps kept.
@@ -57,6 +60,9 @@ function refProblems(ref, where, kept) {
     return [];
   }
   if (!F.TIMEFRAMES.includes(ref.tf)) return [`${where}: "${ref.tf}" is not a timeframe the system reads`];
+  if (("kind" in ref || "pivot" in ref) && ref.fact !== "leg") return [`${where}: only the leg takes a kind and a pivot length`];
+  if ("kind" in ref && !["swing", "internal"].includes(ref.kind)) return [`${where}: a leg is a swing leg or an internal leg`];
+  if ("pivot" in ref && !(Number.isInteger(ref.pivot) && ref.pivot >= 2 && ref.pivot <= 50)) return [`${where}: a pivot length is a whole number of candles from 2 to 50`];
   if (f.only && !f.only.includes(ref.tf)) return [`${where}: ${ref.fact} is given on ${f.only.join(" and ")} only`];
   const out = [];
   for (const fl of isSide(ref.field) ? [ref.field.long, ref.field.short] : ref.field != null ? [ref.field] : []) if (!(f.fields && fl in f.fields)) out.push(`${where}: ${ref.fact} has no "${fl}"`);
@@ -86,6 +92,14 @@ function checkProblems(c, where, kept) {
 function levelProblems(l, name, kept, isTarget) {
   if (!l || typeof l !== "object") return [`the ${name} is missing`];
   if (name === "entry" && l.at === "close" && Object.keys(l).length === 1) return [];
+  if ("fib" in l) {
+    const fibs = isSide(l.fib) ? [l.fib.long, l.fib.short] : [l.fib];
+    if (Object.keys(l).length !== 2 || !fibs.every(Number.isFinite)) return [`the ${name}: a leg and one fib ratio`];
+    const r = l.ref || {};
+    if (!("kept" in r) && r.fact !== "leg") return [`the ${name}: a fib ratio is of a leg`];
+    if (r.field != null) return [`the ${name}: a fib ratio is of the whole leg, not its ${r.field}`];
+    return refProblems(r, `the ${name}`, kept);
+  }
   const ways = ["pct", "r"].filter((k) => k in l);
   if (isTarget && "r" in l) return Object.keys(l).length === 1 && Number.isFinite(l.r) && l.r > 0 ? [] : [`the ${name}: one number, the R it is from the entry`];
   if (ways.length > 1 || "r" in l) return [`the ${name}: one price and at most one offset`];
@@ -125,7 +139,7 @@ function value(ref0, chart, kept, side) {
   }
   const f = chart.tf[ref.tf];
   if (!f) return null;
-  const x = f[ref.fact];
+  const x = ref.fact === "leg" && ("kind" in ref || "pivot" in ref) && chart.legAt ? chart.legAt(ref.tf, ref.kind, ref.pivot || F.pivotOf(ref.tf)) : f[ref.fact];
   if (Array.isArray(x)) { const item = x.find((it) => matches(it, ref.where, side)); return item == null ? null : ref.field != null ? (item[ref.field] ?? null) : item; }
   if (x && typeof x === "object") return ref.field != null ? (x[ref.field] ?? null) : x;
   return x ?? null;
@@ -143,6 +157,12 @@ function holds(c, chart, kept, side) {
 }
 function level(l, chart, kept, side) {
   if (l.at === "close") return chart.price;
+  if ("fib" in l) {
+    const leg = value(l.ref, chart, kept, side);
+    if (!leg || typeof leg !== "object" || !Number.isFinite(leg.high) || !Number.isFinite(leg.low)) return null;
+    const end = leg.dir === 1 ? leg.high : leg.low, start = leg.dir === 1 ? leg.low : leg.high;
+    return end + bySide(l.fib, side) * (start - end);
+  }
   const p = value(l.ref, chart, kept, side);
   return typeof p === "number" ? p * (1 + (l.pct || 0) / 100) : null;
 }
@@ -233,8 +253,9 @@ function sayRef(ref) {
   if (isSide(r.field)) return `${sayRef({ ...r, field: null })}, its ${fieldName(r.field.long)} on a buy and its ${fieldName(r.field.short)} on a sell`;
   if ("kept" in r) return r.field ? `the ${FIELDS[r.field] || r.field} of ${r.kept}` : r.kept;
   if (TOP.includes(r.fact)) return r.field ? `${r.fact === "day" ? "the" : "the weekly"} ${FIELDS[r.field] || r.field}`.replace("the weekly swingBias", "the weekly swing direction").replace("the weekly internal", "the weekly direction of the last CHoCH or BOS").replace("the high", "today's high").replace("the low", "today's low") : NAMES[r.fact];
-  const w = r.where || {}, named = [w.key, w.side, w.label, w.kind].filter(Boolean).join(" ");
-  const what = `the ${r.tf} ${named ? `${named} ` : ""}${NAMES[r.fact] || r.fact}`;
+  const w = r.where || {}, named = [w.key, w.side, w.label, w.kind, r.fact === "leg" && r.kind === "internal" ? "internal" : null].filter(Boolean).join(" ");
+  const pivot = r.fact === "leg" && r.pivot ? ` at a pivot length of ${r.pivot}` : "";
+  const what = `the ${r.tf} ${named ? `${named} ` : ""}${NAMES[r.fact] || r.fact}${pivot}`;
   return r.field ? `${what}, its ${FIELDS[r.field] || r.field}` : what;
 }
 const sayValue = (v, r) => (isSide(v) && once(v) !== v ? sayValue(v.long, r) : isSide(v) ? (v.long === 1 && v.short === -1 ? "the trade's direction" : `${sayValue(v.long, r)} on a buy and ${sayValue(v.short, r)} on a sell`) : typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
@@ -259,6 +280,11 @@ function sayLevel(l, name) {
   if (!l) return "";
   if (l.at === "close") return `The ${name} is the price at the close it forms.`;
   if ("r" in l) return `The ${name} is ${l.r}R from the entry.`;
+  if ("fib" in l) {
+    // "the 0.5 level of the 1h leg", a ratio a side when the two differ
+    const word = isSide(l.fib) && l.fib.long !== l.fib.short ? `the ${l.fib.long} level on a buy and the ${l.fib.short} level on a sell` : `the ${isSide(l.fib) ? l.fib.long : l.fib} level`;
+    return `The ${name} is ${word} of ${sayRef(l.ref)}.`;
+  }
   const pct = l.pct ? ` ${l.pct > 0 ? "plus" : "minus"} ${Math.abs(l.pct)} percent` : "";
   return `The ${name} is ${sayRef(l.ref)}${pct}.`;
 }
@@ -327,4 +353,4 @@ function assemble({ side, bind, lines }) {
 
 const VERSION = 1; // the reader's own version: a change of what it finds is a new number (a lock names it)
 
-module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, VERSION };
+module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, level, VERSION };
