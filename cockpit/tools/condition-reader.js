@@ -224,8 +224,12 @@ const DIRS = { 1: "up", "-1": "down", 0: "neither" };
 const WINDOW_NAMES = { Asia: "Asia", London: "London", Out1: "After London", NYAM: "NY AM", Out2: "NY midday", NYPM: "NY PM", Out3: "After NY PM" }; // the page's names
 // a field or a value a side, said for both: "its low on a buy and its high on a sell"
 const fieldName = (f) => FIELDS[f] || f;
-function sayRef(r) {
-  if (!r) return "";
+// the same thing on both sides is said once: "up", never "up on a buy and up on a sell"
+const once = (x) => (isSide(x) && x.long === x.short ? x.long : x);
+const refOnce = (r) => (r ? { ...r, ...("field" in r && { field: once(r.field) }), ...(r.where && { where: Object.fromEntries(Object.entries(r.where).map(([k, v]) => [k, once(v)])) }) } : r);
+function sayRef(ref) {
+  if (!ref) return "";
+  const r = refOnce(ref);
   if (isSide(r.field)) return `${sayRef({ ...r, field: null })}, its ${fieldName(r.field.long)} on a buy and its ${fieldName(r.field.short)} on a sell`;
   if ("kept" in r) return r.field ? `the ${FIELDS[r.field] || r.field} of ${r.kept}` : r.kept;
   if (TOP.includes(r.fact)) return r.field ? `${r.fact === "day" ? "the" : "the weekly"} ${FIELDS[r.field] || r.field}`.replace("the weekly swingBias", "the weekly swing direction").replace("the weekly internal", "the weekly direction of the last CHoCH or BOS").replace("the high", "today's high").replace("the low", "today's low") : NAMES[r.fact];
@@ -233,7 +237,7 @@ function sayRef(r) {
   const what = `the ${r.tf} ${named ? `${named} ` : ""}${NAMES[r.fact] || r.fact}`;
   return r.field ? `${what}, its ${FIELDS[r.field] || r.field}` : what;
 }
-const sayValue = (v, r) => (isSide(v) ? (v.long === 1 && v.short === -1 ? "the trade's direction" : `${sayValue(v.long, r)} on a buy and ${sayValue(v.short, r)} on a sell`) : typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
+const sayValue = (v, r) => (isSide(v) && once(v) !== v ? sayValue(v.long, r) : isSide(v) ? (v.long === 1 && v.short === -1 ? "the trade's direction" : `${sayValue(v.long, r)} on a buy and ${sayValue(v.short, r)} on a sell`) : typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
 const OP_WORDS = { ">": "above", "<": "below", ">=": "at or above", "<=": "at or below" };
 // an either one inside an either one is one longer either one: said once, never "or either"
 const anyParts = (c) => ("any" in c ? c.any.flatMap(anyParts) : [c]);
@@ -241,7 +245,7 @@ function sayCheck(c) {
   if ("any" in c) return `either ${anyParts(c).map(sayCheck).join(", or ")}`;
   const a = sayRef(c.ref);
   if ("exists" in c) {
-    const r = c.ref || {}, w = r.where || {}, lvl = r.tf && [w.key, w.side].filter(Boolean).join(" ");
+    const r = refOnce(c.ref) || {}, w = r.where || {}, lvl = r.tf && [w.key, w.side].filter(Boolean).join(" ");
     if (r.fact === "taken" && lvl) return c.exists ? `the ${r.tf} ${lvl} was taken` : `the ${r.tf} ${lvl} was not taken`;
     if (r.fact === "open" && lvl) return c.exists ? `the ${r.tf} ${lvl} is not taken yet` : `the ${r.tf} ${lvl} is taken`;
     return c.exists ? `there is ${a.replace(/^the /, r.fact === "gaps" || r.fact === "swings" ? "a " : "the ")}` : `there is no ${a.replace(/^the /, "")}`;
