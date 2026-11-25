@@ -31,7 +31,6 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
   The new skill is swapped in. The old one is in ~/.agents/skills-retired/until-done-2026-11-25.
 - The cold list's speed test runs alone (DECISIONS.md, IDEAS.md).
 - c0-001 and c0-003 pass.
-- c0-004 under test at 11:31: the 5-minute task b7a7d91d deleted by hand, a one-time task cd41bc92 fires at 11:38. That
-  turn must create the 5-minute task again. If this note is read and no 5-minute task exists: create it, then mark c0-004.
+- c0-004 passes: the 5-minute task deleted by hand at 11:31, the turn at 11:38 found none and created d6634d2a.
 - c0-002: a second skill test runs in the background with three new tasks.
 - Next: cleanup.md from the inventory, the build order into PROGRESS.md, c1-003. Then Chapter 15, the test world.
