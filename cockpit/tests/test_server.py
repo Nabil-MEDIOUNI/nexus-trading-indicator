@@ -20,6 +20,13 @@ TMP = tempfile.mkdtemp(prefix="nexus-journal-test-")
 # the temp folders are removed when the run ends (3,800 of them had piled up in the temp folder, about 3 GB)
 atexit.register(shutil.rmtree, TMP, True)
 os.environ["NEXUS_JOURNAL_DIR"] = TMP
+# the made up history's days are never refused by the trader's split: a test split where every week is Study (a test of
+# the split itself names its own)
+# with every week Study there is no Check to backtest on: the scout's tests run with no part, as before the split
+os.environ["NEXUS_BACKTEST_PART"] = ""
+os.environ["NEXUS_SPLIT_FILE"] = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "fixtures", "split-all-study.json"
+)
 os.environ.setdefault(
     "NEXUS_SETUPS_FILE", os.path.join(TMP, "setups.json")
 )  # a test writes its own, or none

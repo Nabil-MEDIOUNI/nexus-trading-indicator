@@ -79,8 +79,8 @@
    "chapter": 2,
    "kind": "done when",
    "item": "A test proves every data route refuses dates outside the part it was given.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_split_routes.py (the server: blind days from Study only, the backtest's job on Check, the Exam the split's Exam, a span outside its part refused) and tests/split-routes.test.js (the tools: the count keeps its part, examples Study only, the scout keeps trades formed and closed in its part, refusals name the first day outside)"
   },
   {
    "id": "c2-004",

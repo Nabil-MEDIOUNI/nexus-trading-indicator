@@ -420,6 +420,16 @@ def draw(c, key, seen=()):
     return choices[seed % len(choices)] if choices else None
 
 
+def in_study(date):
+    """The whole Berlin day of a date inside Study (server/history_split.py)."""
+    import history_split
+
+    start = readable_days.midnight(date)
+    return history_split.in_part(
+        "study", start, readable_days.midnight(readable_days.next_date(date))
+    )
+
+
 def candidates(c, key, seen=()):
     """(every (market, date) a deal may give, the deal's seed): the seed picks the plain draw, choices[seed % len]."""
     path = INDEX()
@@ -444,11 +454,13 @@ def candidates(c, key, seen=()):
     )
     # a day when the clock changes is never dealt: its 23 or 25 hours would give the date away (a Sunday, so this
     # only bites when weekends are dealt)
+    # Study only: a blind day is a day he decides on, and only Study days are shown to him (PLAN.md Chapter 2, the split).
+    # The whole Berlin day, from its midnight to the next, inside Study
     choices = [
         (coin, d)
         for coin in sorted(by_coin)
         for d in by_coin[coin]
-        if not cfg["days"]["weekends"] or whole_day(d)
+        if (not cfg["days"]["weekends"] or whole_day(d)) and in_study(d)
     ]
     seed = int(hashlib.sha256(f"{c['id']}|{key}".encode("utf-8")).hexdigest(), 16)
     return choices, seed

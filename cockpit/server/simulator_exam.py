@@ -160,9 +160,18 @@ def lineage(c, sid, seen=None):
 
 
 def window(locked_on, months, watched_from):
-    """The exam's two dates: `months` back from the lock's day to it, cut where the days he watched live begin."""
-    a = S.sealed_from(locked_on, months)
-    z = locked_on if not watched_from or watched_from >= locked_on else watched_from
+    """The exam's two dates, cut where the days he watched live begin. The split's Exam (PLAN.md Chapter 2,
+    docs/simulator/split.json) when it is over by the lock's day, the same for every setup. Otherwise, as before the
+    split, `months` back from the lock's day to it (a test server's split holds its Exam in years to come)."""
+    import history_split
+
+    ef, et = history_split.exam_dates()
+    if et <= locked_on:
+        a, z = ef, et
+    else:
+        a, z = S.sealed_from(locked_on, months), locked_on
+    if watched_from and watched_from < z:
+        z = max(a, watched_from)
     return a, z
 
 
