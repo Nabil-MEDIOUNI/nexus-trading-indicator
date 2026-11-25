@@ -1,7 +1,36 @@
 {
-  "fastTests": "npm run test:unit",
-  "fastBudgetSeconds": 120,
+  "tiers": {
+    "fast": {
+      "cmd": "npm run test:unit",
+      "seconds": 120
+    },
+    "change": {
+      "cmd": [
+        "npm run lint",
+        "npm run test:unit",
+        "cd cockpit/tests && python -m unittest test_simulator_courses.SpeedBudgets",
+        "cd cockpit/tests && python -m unittest test_simulator_leak test_simulator_lifecycle test_simulator_conditions test_simulator_courses.Courses test_simulator_courses.CoursesAfterTheReview test_simulator_courses.CoursesAfterTheSecondReview test_simulator_courses.Systems test_simulator_courses.TheFrame test_simulator_courses.HistoryStatus test_simulator_courses.AfterTheSpeedReview"
+      ],
+      "seconds": 900
+    },
+    "full": {
+      "cmd": [
+        "npm run lint",
+        "npm run test:unit",
+        "npm run test:server"
+      ],
+      "seconds": 3600
+    }
+  },
   "layoutCheck": "npx playwright test cockpit/e2e/platform-layout.spec.js --reporter=line --retries=0 -g \"{page}\"",
+  "layoutPages": [
+    "the Simulator in every state",
+    "the rest of the platform",
+    "the check catches the trader's slips"
+  ],
   "layoutBudgetSeconds": 600,
-  "env": { "PW_CHANNEL": "chrome" }
+  "env": {
+    "PW_CHANNEL": "chrome"
+  },
+  "timingAlone": "test_simulator_courses.SpeedBudgets runs alone in its own process: its cold list budget (400 ms) is near its real cost (300 to 380 ms alone) and fails after other files. Logged in DECISIONS.md 2026-11-25"
 }
