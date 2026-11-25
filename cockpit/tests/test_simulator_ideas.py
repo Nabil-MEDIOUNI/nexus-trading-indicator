@@ -127,5 +127,80 @@ class Ideas(TR.RoundsBase):
         self.assertEqual((got["name"], got["questions"]), ("A", ["q?"]))
 
 
+class IdeaCondition(Ideas):
+    def carded(self, words="London takes the Asia high or low, untouched since Asia"):
+        c = self.made()
+        self.assertEqual(
+            self.ideas(c["id"], {"window": "london", "words": words}, "i1")[0], 201
+        )
+        return c
+
+    def condition(self, cid, key):
+        return self.req(
+            "POST", f"/api/v1/courses/{cid}/ideas/i1/condition", {}, key=key
+        )
+
+    def test_questions_first_then_each_part_read_and_said_back_as_one_idea(self):
+        c = self.carded()
+        self.problem(self.condition(c["id"], "k0"), 409, "questions-open")
+        self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/ideas/i1/answers",
+            {"answers": ["By a 1m wick"]},
+            key="a1",
+        )
+        st, _, got = self.condition(c["id"], "k1")
+        self.assertEqual(st, 200, got)
+        cond = got["ideas"][0]["condition"]
+        self.assertEqual([x["part"] for x in cond["parts"]], ["context", "context"])
+        self.assertTrue(
+            all(x["condition"] and x["said"] and not x["gap"] for x in cond["parts"]),
+            cond["parts"],
+        )
+        setup = cond["setup"]
+        self.assertEqual(setup["bind"]["windows"], ["London"])
+        self.assertEqual(len(setup["steps"]), 2, "one step a part, in the card's order")
+        self.assertNotIn("side", setup, "an idea has no side")
+        self.assertNotIn("entry", setup, "and no entry")
+        self.assertEqual((cond["problems"], cond["out_of_date"]), ([], False))
+        self.assertTrue(cond["words"])
+        # a newer card: the condition was read from the one before
+        C._write(
+            c["id"],
+            "newer",
+            "idea.carded",
+            {"idea": "i1", "card": C.course(c["id"])["ideas"]["i1"]["cards"][-1]},
+        )
+        st, _, got = self.req("GET", f"/api/v1/courses/{c['id']}/ideas")
+        self.assertTrue(got["ideas"][0]["condition"]["out_of_date"])
+
+    def test_a_part_the_engine_cannot_check_leaves_the_idea_waiting_never_approximated(
+        self,
+    ):
+        c = self.carded()
+        self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/ideas/i1/answers",
+            {"answers": ["By a 1m wick"]},
+            key="a1",
+        )
+        card = C.course(c["id"])["ideas"]["i1"]["cards"][-1]
+        card = {
+            **card,
+            "condition": card["condition"]
+            + [{"part": "context", "words": "at a well tested level"}],
+        }
+        C._write(c["id"], "tested", "idea.carded", {"idea": "i1", "card": card})
+        st, _, got = self.condition(c["id"], "k2")
+        self.assertEqual(st, 200, got)
+        cond = got["ideas"][0]["condition"]
+        self.assertIsNone(cond["setup"], "no idea while a part is missing")
+        gap = cond["parts"][-1]
+        self.assertEqual(
+            (gap["condition"], gap["said"]), (None, "The system cannot check this yet.")
+        )
+        self.assertIn("well tested", gap["gap"])
+
+
 if __name__ == "__main__":
     unittest.main()

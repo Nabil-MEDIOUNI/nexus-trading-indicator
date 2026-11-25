@@ -54,6 +54,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Settings, Change settings, Save | A simulation's windows, style and markets on its page, changed until day 1 is dealt, then frozen |
 | Ideas, Window, What you look for, Write the card | A simulation's ideas: a session window and his words, written back by Claude as a card (PLAN.md Chapter 3) |
 | Context, Point of interest, Invalidation, Why it should work, What you expect, You drop it if, Opens, Expires | The parts of an idea card |
+| Read the condition, Read it again, What the system reads, From an earlier card, Not yet | An idea card's parts read into one condition: each said back as the system checks it, or what it cannot check yet |
 | Your words leave a choice open, Your words leave choices open, Answer | The card's questions: a choice his words leave open is asked, never picked |
 | Add markets, Add, Added later | After day 1 a market can still be added. Its days are marked Added later once they are done |
 | Trade day N | The one action of a simulation: open its next blind day |

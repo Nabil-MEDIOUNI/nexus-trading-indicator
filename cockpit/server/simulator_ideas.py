@@ -19,7 +19,18 @@ import claude_runner
 import simulator_courses as C
 from http_utils import HttpError
 
-EVENTS = ("idea.said", "idea.carded", "idea.answered")
+EVENTS = ("idea.said", "idea.carded", "idea.answered", "idea.conditioned")
+
+# the page's window ids to the engine's killzone names (tools/rule-kit.js kzOf)
+KZ = {
+    "asia": "Asia",
+    "london": "London",
+    "after_london": "Out1",
+    "ny_am": "NYAM",
+    "ny_midday": "Out2",
+    "ny_pm": "NYPM",
+    "after_ny_pm": "Out3",
+}
 
 # the parts a card's condition may have, the grammar's own (simulator_conditions.ASK)
 PARTS = ("context", "point of interest", "invalidation")
@@ -56,9 +67,19 @@ def fold(c, e):
             "said_at": e["berlin"],
             "cards": [],
             "answers": [],
+            "condition": None,
         }
     elif t == "idea.carded" and iid in c["ideas"]:
         c["ideas"][iid]["cards"].append({**(d.get("card") or {}), "at": e["berlin"]})
+    elif t == "idea.conditioned" and iid in c["ideas"]:
+        c["ideas"][iid]["condition"] = {
+            "card": d.get("card"),
+            "parts": d.get("parts") or [],
+            "setup": d.get("setup"),
+            "problems": d.get("problems") or [],
+            "words": d.get("words") or "",
+            "at": e["berlin"],
+        }
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -181,6 +202,15 @@ def view(c):
                 "said_at": i["said_at"],
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
+                # its condition, for the card it was read from: a newer card makes it out of date
+                "condition": (
+                    {
+                        **i["condition"],
+                        "out_of_date": i["condition"]["card"] != len(i["cards"]),
+                    }
+                    if i.get("condition")
+                    else None
+                ),
             }
         )
     return {"ideas": out}
@@ -278,8 +308,71 @@ def _answers(c, iid, key, body):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+def _condition(c, iid, key):
+    """The card's parts read into one condition by the writer of lines (simulator_conditions ask and proposal), each
+    checked and said back by the reader, then assembled as an idea in the reader's windows mode. A part the engine cannot
+    check yet says what it lacks: the idea waits for it, nothing is approximated."""
+    import simulator_conditions as K
+
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    card = idea["cards"][-1] if idea["cards"] else None
+    if not card:
+        raise C.Problem(409, "no-card", "No card yet", "The idea has no card to read.")
+    if card["questions"]:
+        raise C.Problem(
+            409,
+            "questions-open",
+            "Its questions first",
+            "Answer the card's questions first: a choice your words leave open is yours to make.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    parts, lines, known = [], [], []
+    for x in card["condition"]:
+        cond, said, gap = K.proposal(
+            x["part"], K.ask(x["part"], x["words"], known), known
+        )
+        parts.append(
+            {
+                "part": x["part"],
+                "words": x["words"],
+                "condition": cond,
+                "said": said,
+                "gap": gap,
+            }
+        )
+        if cond:
+            lines.append({"part": x["part"], "condition": cond})
+            known += [
+                k for st in cond.get("steps") or [] for k in (st.get("keep") or {})
+            ]
+    got = {"idea": None, "problems": [], "words": ""}
+    if not any(x["gap"] for x in parts):
+        got = K.reader({"do": "idea", "window": KZ[idea["window"]], "lines": lines})
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.conditioned",
+            {
+                "idea": iid,
+                "card": len(idea["cards"]),
+                "parts": parts,
+                "setup": got["idea"] if not got["problems"] else None,
+                "problems": got["problems"],
+                "words": got["words"],
+            },
+        )
+    return 200, {}, view(_blank(C.course(cid)))
+
+
 def route(method, cid, rest, headers, read_body):
-    """/ideas (GET, POST) and /ideas/<id>/answers (POST)."""
+    """/ideas (GET, POST), /ideas/<id>/answers (POST) and /ideas/<id>/condition (POST)."""
     c = C.course(cid)
     if not c:
         read_body()
@@ -301,6 +394,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _answers(c, rest[1], key, body)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "condition"
+        and method == "POST"
+    ):
+        return _condition(c, rest[1], key)
     raise C.Problem(
         405,
         "method-not-allowed",
