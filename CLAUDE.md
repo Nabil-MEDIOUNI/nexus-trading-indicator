@@ -3,8 +3,8 @@
 The trading platform of one trader. Goal: pass the 5,000 USD Kraken prop evaluation, activate the funded account, receive
 the first payout.
 
-The Nexus Cockpit is a local trading desk. Its home is the Simulator (`/`, `docs/simulator-design.md`, built along
-`docs/simulator-plan.md`): his simulations (a course in the code), where he trades past days played blind and says why,
+The Nexus Cockpit is a local trading desk. Its home is the Simulator (`/`, built along `PLAN.md`, tracked in
+`PROGRESS.json` and `PROGRESS.md`, `docs/simulator-design.md` kept as a reference): his simulations (a course in the code), where he trades past days played blind and says why,
 so the system learns how he trades. The rail holds the Simulator, the Chart, Settings and Help. A
 simulation he makes a system has its own pages, and those (Live, Reviews, Backtest, Forward, Accounts, Statistics, Improve) answer under `/systems/<id>/`:
 `web/system-path.js` reads the prefix off for their code and writes it back. Their old addresses lead to the Simulator.
