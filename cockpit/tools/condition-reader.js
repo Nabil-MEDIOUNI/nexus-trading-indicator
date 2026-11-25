@@ -22,7 +22,10 @@
 //   cancel    [check]: any of them true at a 5m close after the forming calls the plan off. A fill in a minute before that
 //             close comes first
 // A check:    { ref, is } | { ref, isnt } | { ref, exists } | { ref, within: ms } | { ref, op: ">" "<" ">=" "<=", than }
-//             `than` a number or a ref. At most one number a check
+//             `than` a number or a ref. At most one number a check. { any: [check] }: one of them holds ("either one")
+// By side:    wherever a field, a `where` value or a compared value goes, { long: a, short: b } is a on a buy and b on a
+//             sell (the stop beyond the leg: its low on a buy, its high on a sell. A break in the trade's direction)
+// An entry line may also bring steps: they come last, after the context's and the point of interest's (a trigger)
 // A ref:      { fact } (t, session, price) | { tf, fact } (a timeframe's fact, its `field` of an object, or the first item
 //             of a list that matches `where`) | { kept, field } (what an earlier step kept)
 // A fill happens only when the price trades through the entry: a buy when a minute's low goes under it, at the lower of
@@ -39,6 +42,9 @@ const TOP = ["t", "session", "price", "day", "weekly"];
 const berlin = K.berlin; // the Berlin day a close belongs to, and its weekday (tools/rule-kit.js)
 
 // ---------------------------------------------------------------- the format
+// { long, short }: one value a side, the setup's own read at the close. Anything else is the value itself
+const isSide = (x) => !!x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length === 2 && "long" in x && "short" in x;
+const bySide = (x, side) => (isSide(x) ? x[side] : x);
 function refProblems(ref, where, kept) {
   if (!ref || typeof ref !== "object") return [`${where}: a reference is missing`];
   if ("kept" in ref) return kept.has(ref.kept) ? [] : [`${where}: "${ref.kept}" is not kept by an earlier step`];
@@ -46,21 +52,26 @@ function refProblems(ref, where, kept) {
   if (!f) return [`${where}: "${ref.fact}" is not a fact the system knows`];
   if (TOP.includes(ref.fact)) {
     if (ref.tf) return [`${where}: ${ref.fact} has no timeframe`];
-    if (f.fields && !(ref.field in f.fields)) return [`${where}: ${ref.fact} gives ${Object.keys(f.fields).join(", ")}`];
+    const tops = isSide(ref.field) ? [ref.field.long, ref.field.short] : [ref.field];
+    if (f.fields && tops.some((x) => !(x in f.fields))) return [`${where}: ${ref.fact} gives ${Object.keys(f.fields).join(", ")}`];
     return [];
   }
   if (!F.TIMEFRAMES.includes(ref.tf)) return [`${where}: "${ref.tf}" is not a timeframe the system reads`];
   if (f.only && !f.only.includes(ref.tf)) return [`${where}: ${ref.fact} is given on ${f.only.join(" and ")} only`];
   const out = [];
-  if (ref.field != null && !(f.fields && ref.field in f.fields)) out.push(`${where}: ${ref.fact} has no "${ref.field}"`);
+  for (const fl of isSide(ref.field) ? [ref.field.long, ref.field.short] : ref.field != null ? [ref.field] : []) if (!(f.fields && fl in f.fields)) out.push(`${where}: ${ref.fact} has no "${fl}"`);
   for (const [k, v] of Object.entries(ref.where || {})) {
     if (!(f.fields && k in f.fields)) out.push(`${where}: ${ref.fact} has no "${k}"`);
-    else if (f.values && f.values[k] && !f.values[k].includes(v)) out.push(`${where}: "${v}" is not a ${k} of ${ref.fact}`);
+    else for (const one of isSide(v) ? [v.long, v.short] : [v]) if (f.values && f.values[k] && !f.values[k].includes(one)) out.push(`${where}: "${one}" is not a ${k} of ${ref.fact}`);
   }
   return out;
 }
 function checkProblems(c, where, kept) {
   if (!c || typeof c !== "object") return [`${where}: a check is missing`];
+  if ("any" in c) {
+    if (!Array.isArray(c.any) || c.any.length < 2) return [`${where}: "either one" is two checks or more`];
+    return c.any.flatMap((x) => checkProblems(x, where, kept));
+  }
   const kinds = ["is", "isnt", "exists", "within", "op"].filter((k) => k in c);
   if (kinds.length !== 1) return [`${where}: a check says one thing: is, isnt, exists, within or a comparison`];
   const out = refProblems(c.ref, where, kept);
@@ -104,8 +115,9 @@ function problems(s, known = []) {
 }
 
 // ---------------------------------------------------------------- reading
-const matches = (item, where) => !where || Object.entries(where).every(([k, v]) => item[k] === v);
-function value(ref, chart, kept) {
+const matches = (item, where, side) => !where || Object.entries(where).every(([k, v]) => item[k] === bySide(v, side));
+function value(ref0, chart, kept, side) {
+  const ref = isSide(ref0.field) ? { ...ref0, field: ref0.field[side] } : ref0;
   if ("kept" in ref) { const k = kept[ref.kept]; return k == null ? null : ref.field != null ? (k[ref.field] ?? null) : k; }
   if (TOP.includes(ref.fact)) {
     const x = chart[ref.fact];
@@ -114,30 +126,31 @@ function value(ref, chart, kept) {
   const f = chart.tf[ref.tf];
   if (!f) return null;
   const x = f[ref.fact];
-  if (Array.isArray(x)) { const item = x.find((it) => matches(it, ref.where)); return item == null ? null : ref.field != null ? (item[ref.field] ?? null) : item; }
+  if (Array.isArray(x)) { const item = x.find((it) => matches(it, ref.where, side)); return item == null ? null : ref.field != null ? (item[ref.field] ?? null) : item; }
   if (x && typeof x === "object") return ref.field != null ? (x[ref.field] ?? null) : x;
   return x ?? null;
 }
-function holds(c, chart, kept) {
-  const v = value(c.ref, chart, kept);
+function holds(c, chart, kept, side) {
+  if ("any" in c) return c.any.some((x) => holds(x, chart, kept, side));
+  const v = value(c.ref, chart, kept, side);
   if ("exists" in c) return (v != null) === !!c.exists;
   if (v == null) return false;
-  if ("is" in c) return v === c.is;
-  if ("isnt" in c) return v !== c.isnt;
+  if ("is" in c) return v === bySide(c.is, side);
+  if ("isnt" in c) return v !== bySide(c.isnt, side);
   if ("within" in c) return typeof v === "number" && chart.t - v <= c.within;
-  const w = typeof c.than === "number" ? c.than : value(c.than, chart, kept);
+  const w = typeof c.than === "number" ? c.than : value(c.than, chart, kept, side);
   return typeof v === "number" && typeof w === "number" && OPS[c.op](v, w);
 }
-function level(l, chart, kept) {
+function level(l, chart, kept, side) {
   if (l.at === "close") return chart.price;
-  const p = value(l.ref, chart, kept);
+  const p = value(l.ref, chart, kept, side);
   return typeof p === "number" ? p * (1 + (l.pct || 0) / 100) : null;
 }
 // the three levels of a plan formed at this close, or null when they make no trade (a stop or a target on the wrong side)
 function levels(s, chart, kept) {
-  const dir = s.side === "long" ? 1 : -1, entry = level(s.entry, chart, kept), stop = level(s.stop, chart, kept);
+  const dir = s.side === "long" ? 1 : -1, entry = level(s.entry, chart, kept, s.side), stop = level(s.stop, chart, kept, s.side);
   if (entry == null || stop == null || !(dir * (entry - stop) > 0)) return null;
-  const target = "r" in s.target ? entry + dir * s.target.r * Math.abs(entry - stop) : level(s.target, chart, kept);
+  const target = "r" in s.target ? entry + dir * s.target.r * Math.abs(entry - stop) : level(s.target, chart, kept, s.side);
   if (target == null || !(dir * (target - entry) > 0)) return null;
   return { entry, stop, target };
 }
@@ -174,7 +187,7 @@ function run(h, s, { from, to, formingsOnly = false }) {
       if (fill) {
         events.push({ kind: "entry", t: fill.t, known: t, plan: p.id, price: dir > 0 ? Math.min(fill.o, p.entry) : Math.max(fill.o, p.entry) });
         state.plan = null; reset();
-      } else if (s.cancel.some((c) => holds(c, chart, state.kept))) {
+      } else if (s.cancel.some((c) => holds(c, chart, state.kept, s.side))) {
         events.push({ kind: "cancel", t, known: t, plan: p.id, why: "cancel" });
         state.plan = null; reset();
       } else if (bound && b.day !== p.day) {
@@ -188,8 +201,8 @@ function run(h, s, { from, to, formingsOnly = false }) {
     // the steps, one a close: the waiting one, or the first again when the wait ran out
     if (state.step > 0 && s.steps[state.step].wait != null && index - state.since > s.steps[state.step].wait) reset();
     const st = s.steps[state.step];
-    if (st.checks.every((c) => holds(c, chart, state.kept))) {
-      for (const [name, ref] of Object.entries(st.keep || {})) state.kept[name] = value(ref, chart, state.kept);
+    if (st.checks.every((c) => holds(c, chart, state.kept, s.side))) {
+      for (const [name, ref] of Object.entries(st.keep || {})) state.kept[name] = value(ref, chart, state.kept, s.side);
       if (state.step === s.steps.length - 1) form(t, chart, false);
       else { state.step += 1; state.since = index; }
     }
@@ -209,17 +222,21 @@ const NAMES = {
 const FIELDS = { prevHigh: "previous day's high", prevLow: "previous day's low", at: "time", of: "session's start", lo: "bottom", hi: "top", half: "half", dir: "direction" };
 const DIRS = { 1: "up", "-1": "down", 0: "neither" };
 const WINDOW_NAMES = { Asia: "Asia", London: "London", Out1: "After London", NYAM: "NY AM", Out2: "NY midday", NYPM: "NY PM", Out3: "After NY PM" }; // the page's names
+// a field or a value a side, said for both: "its low on a buy and its high on a sell"
+const fieldName = (f) => FIELDS[f] || f;
 function sayRef(r) {
   if (!r) return "";
+  if (isSide(r.field)) return `${sayRef({ ...r, field: null })}, its ${fieldName(r.field.long)} on a buy and its ${fieldName(r.field.short)} on a sell`;
   if ("kept" in r) return r.field ? `the ${FIELDS[r.field] || r.field} of ${r.kept}` : r.kept;
   if (TOP.includes(r.fact)) return r.field ? `${r.fact === "day" ? "the" : "the weekly"} ${FIELDS[r.field] || r.field}`.replace("the weekly swingBias", "the weekly swing direction").replace("the weekly internal", "the weekly direction of the last CHoCH or BOS").replace("the high", "today's high").replace("the low", "today's low") : NAMES[r.fact];
   const w = r.where || {}, named = [w.key, w.side, w.label, w.kind].filter(Boolean).join(" ");
   const what = `the ${r.tf} ${named ? `${named} ` : ""}${NAMES[r.fact] || r.fact}`;
   return r.field ? `${what}, its ${FIELDS[r.field] || r.field}` : what;
 }
-const sayValue = (v, r) => (typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
+const sayValue = (v, r) => (isSide(v) ? (v.long === 1 && v.short === -1 ? "the trade's direction" : `${sayValue(v.long, r)} on a buy and ${sayValue(v.short, r)} on a sell`) : typeof v === "number" && r && !("kept" in r) && ["swingBias", "internal", "ema"].includes(r.fact) ? DIRS[v] : r && r.fact === "session" ? WINDOW_NAMES[v] || String(v) : String(v));
 const OP_WORDS = { ">": "above", "<": "below", ">=": "at or above", "<=": "at or below" };
 function sayCheck(c) {
+  if ("any" in c) return `either ${c.any.map(sayCheck).join(", or ")}`;
   const a = sayRef(c.ref);
   if ("exists" in c) {
     const r = c.ref || {}, w = r.where || {}, lvl = r.tf && [w.key, w.side].filter(Boolean).join(" ");
@@ -248,6 +265,7 @@ function sayStep(st, i) {
 // a whole setup, or one line's part of it: { steps } | { checks } (what calls it off) | { level, name }
 function say(x) {
   if (!x) return "";
+  if (x.level && x.steps) return [...x.steps.map(sayStep), sayLevel(x.level, x.name || "level")].join(" "); // an entry with its trigger
   if (x.level) return sayLevel(x.level, x.name || "level");
   if (x.checks && !x.steps) return x.checks.length ? `It is called off when ${x.checks.map(sayCheck).join(", or when ")}.` : "";
   const out = (x.steps || []).map(sayStep);
@@ -281,6 +299,11 @@ function partProblems(part, c, known = []) {
     for (const x of c.checks) out.push(...checkProblems(x, "what calls it off", kept));
     return out;
   }
+  if (part === "entry" && c.steps) { // a trigger: its steps, then its level
+    const st = partProblems("context", { steps: c.steps }, known);
+    for (const name of keeps(c)) kept.add(name);
+    return [...st, ...levelProblems(c.level, part, kept, false)];
+  }
   if (["entry", "stop", "target"].includes(part)) return levelProblems(c.level, part, kept, part === "target");
   return [`"${part}" is not a part of a setup`];
 }
@@ -290,7 +313,7 @@ const keeps = (c) => (c && c.steps ? c.steps.flatMap((st) => Object.keys(st.keep
 function assemble({ side, bind, lines }) {
   const steps = [], cancel = [], out = { side, bind, steps, cancel };
   const by = (part) => lines.filter((l) => l.part === part && l.condition);
-  for (const part of ["context", "point of interest"]) for (const l of by(part)) steps.push(...(l.condition.steps || []));
+  for (const part of ["context", "point of interest", "entry"]) for (const l of by(part)) steps.push(...(l.condition.steps || [])); // an entry's trigger steps come last
   for (const k of ["entry", "stop", "target"]) { const l = by(k)[0]; if (l) out[k] = l.condition.level; }
   for (const l of by("invalidation")) cancel.push(...(l.condition.checks || []));
   return out;
