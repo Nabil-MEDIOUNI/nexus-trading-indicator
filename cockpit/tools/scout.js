@@ -11,6 +11,7 @@
 //     sets    the baseline's sums of R a set, and how many trades each holds, for as many sets as the budget allowed
 //   S.rng(seed)   the seeded random numbers (mulberry32)
 "use strict";
+require("./clock.js"); // the time of day from the test world's clock when the server runs one (PLAN.md Chapter 15)
 const R = require("./condition-reader.js");
 const K = require("./rule-kit.js");
 const T = require("./history-candles.js");
@@ -110,9 +111,9 @@ function baseline(c, M, trades, { sets, seed, budget, dir, from, kept = {} }) {
     if (!pools.has(k)) pools.set(k, []);
     pools.get(k).push(t);
   }
-  const next = rng(seed), sums = [], counts = [], t0 = Date.now();
+  const next = rng(seed), sums = [], counts = [], t0 = performance.now(); // its time budget: the system's clock, a stopped test clock never ends it
   for (let s = 0; s < sets && done.length; s++) {
-    if (Date.now() - t0 > budget) break; // inside its time budget: as many sets as it allowed, said on the page
+    if (performance.now() - t0 > budget) break; // inside its time budget: as many sets as it allowed, said on the page
     let sum = 0, n = 0;
     for (const tr of done) {
       const pool = pools.get(`${tr.year}|${tr.window}`);

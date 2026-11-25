@@ -8,8 +8,8 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const TOOLS = path.join(__dirname, "..", "tools");
-// started by the server: the detector, its daily re-run and the market map
-const SERVER_TOOLS = ["detect-live.js", "live-vs-backtest.js", "build-map.js"];
+// started by the server: the detector, its daily re-run, the market map and the scout
+const SERVER_TOOLS = ["detect-live.js", "live-vs-backtest.js", "build-map.js", "scout.js"];
 
 test("every tool the server starts loads the clock before anything else", () => {
   for (const f of SERVER_TOOLS) {

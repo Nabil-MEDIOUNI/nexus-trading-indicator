@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. Which tools read the test world's clock
+- Question: 11 tool files read the time. Which must follow the test world's clock?
+- Choice: the four the server starts (detect-live.js, live-vs-backtest.js, build-map.js, scout.js) load tools/clock.js
+  first. Every duration in them (a time budget, "built in n s") is measured with performance.now(), the system's
+  clock. The tools run by hand (the stress runs, chart-speed, the TradingView tools) keep the system's clock: their
+  reads are durations or a real chart's time.
+- Reason: a stopped test clock would never end the scout's time budget. The server keeps the same rule (clock.py).
+- Source: PLAN.md Chapter 15 part 2, tests/test-world-tool-clock.test.js.
+- Undo: remove the require line from a tool.
+
 ### 2026-11-25. His account's day (his decision)
 - Question: PLAN.md, from Kraken's page, measures the 3 percent daily loss from the balance at 00:30 UTC. trader_book.py
   turns the day at midnight Berlin. Which day counts for which limit?
