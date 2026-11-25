@@ -6,6 +6,36 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-25. His account's day (his decision)
+- Question: PLAN.md, from Kraken's page, measures the 3 percent daily loss from the balance at 00:30 UTC. trader_book.py
+  turns the day at midnight Berlin. Which day counts for which limit?
+- Options: the firm's day for both, his day for both, or each limit on its own day.
+- Choice: his, in FROM-ME.md on 2026-11-25. Kraken's 3 percent daily loss is measured from the balance at 00:30 UTC, as
+  Kraken's page says. His own limits (the day stop at -1R, 5 trades a day, 3 on one side) run on the Berlin day from
+  midnight. The bodyguard is built to it.
+- Reason: his word. Each rule is measured against the day it is checked on.
+- Source: FROM-ME.md, 2026-11-25. PLAN.md Chapter 9. docs/simulator/plan-additions.md A14.
+- Undo: only by his word.
+
+### 2026-11-25. The plan additions are part of the plan (his decision)
+- Question: how docs/simulator/plan-additions.md (A1 to A15) stands beside PLAN.md.
+- Choice: his, in FROM-ME.md on 2026-11-25. PLAN.md stays unchanged. Where the additions say more than PLAN.md, they win.
+  Their 23 Done when lines are items a1-001 to a15-001 in PROGRESS.json. The build order follows their Order section.
+  When the product asks him something on the idea card (which leg, which reading), that is the product working. The
+  build still asks him nothing and waits for nothing.
+- Reason: his word.
+- Source: FROM-ME.md, 2026-11-25. The additions were read in full before they were copied: nothing in them changes his
+  account, his Kraken code, his markets or his data (A7 says the Kraken code does not change, A14 leaves his day to him).
+- Undo: only by his word.
+
+### 2026-11-25. The mock chat comes with the first parts of the test world
+- Question: the additions' Order says "Chapter 15, parts 1 and 2 only (the mock markets, clock and chat)". In PLAN.md the
+  mock chat is part 4.
+- Choice: the mock chat is built with parts 1 and 2, before A2, A5, A8 and A11. The translation set of A11 needs it.
+- Reason: the Order names it, and A11 is measured with the mock chat.
+- Source: docs/simulator/plan-additions.md, Order and A11.
+- Undo: move the mock chat after A11 in the build order.
+
 ### 2026-11-25. A name that differs only by letter case or by spaces at its ends
 - Question: is "London " the same name as "london" when he renames a simulation?
 - Options: the same name, refused while the other is in the list. Two names, both allowed.

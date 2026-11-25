@@ -8,6 +8,7 @@ Two parts: the plans and trackers that existed before PLAN.md (Chapter 0), and t
 |---|---|---|
 | docs/simulator-plan.md | The earlier build plan, phases 0 to 15, with done notes for 0 to 12 | replaced: by PLAN.md. Deleted. Its done phases are listed as "exists" in Part 2 |
 | docs/simulator-design.md | The earlier design: the cycle of blind random days, "The words", the decision log 1 to 63 | still a reference: its decision log is carried into DECISIONS.md, "The words" is read by the label test until Chapter 13's strings file replaces it. Its random-day cycle is replaced by the funnel |
+| docs/simulator/plan-additions.md | His additions to PLAN.md, A1 to A15 (2026-11-25) | part of the plan: where it says more than PLAN.md, it wins. Its Done when lines are a1-001 and on |
 | docs/simulator.md | What was measured and decided about the market data | still a reference: the Kraken history facts stand (PLAN.md, never change the history) |
 | CLAUDE.md (repo) | The repo's rules | still a reference: its account and Kraken rules always stand. It now points to PLAN.md |
 | ~/.claude/CLAUDE.md | The trader's global rules: plain words, no dash, the layout rules | still a reference |

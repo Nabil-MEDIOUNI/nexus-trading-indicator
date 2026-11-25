@@ -53,27 +53,18 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - Next: part 2, the mock clock (one clock for server, engine and page, a test that fails on a read of the system time
   outside it, jump, run fast, stop).
 
-## Build order (set in Chapter 1 from docs/simulator/inventory.md)
+## Build order (rewritten 2026-11-25 from docs/simulator/plan-additions.md, Order)
 
-The simulator stays usable at every step: random days keep working until the windows of an idea replace them, and his
-data of before is kept and marked. Each step reuses what the inventory marks "exists" or "half", never rebuilds it.
+The simulator stays usable at every step. Each step reuses what the inventory marks "exists" or "half", never rebuilds it.
 
-1. Chapter 15, the test world, parts 1 to 6: mock markets, clock, Kraken feed and chat, the scripted traders, one
-   command, the full-cycle runs, page stress, faults and the random journeys. Built on what exists: known-history.js,
-   NEXUS_TODAY and fake-clock.js, fake-claude.py, the scripted helpers, serverPool's own port and data.
-2. Chapter 2, the split at creation (Study, Check, Exam, Forward), the markets of a simulation, the style's fields. Extends
-   _create, keeps the exam ledger.
-3. Chapter 3, the idea card, the examples and near misses, the count and Gate 1. Reuses the condition writer and reader
-   and the count.
-4. Chapter 4, serving the idea's windows blind, commit, reveal, the decision record. Reuses the rounds' serving and blind
-   view, replaces their source.
-5. Chapter 5, the chat on demand with the engine's data, the drawings and the claims.
-6. Chapter 6, batches of 40 and the batch report. Gate 2.
-7. Chapter 7, rules from his trades, side by side, the system trades and he reviews. Gate 3 and the freeze.
-8. Chapter 8, the Check backtest, the random baseline, the try ledger. Gate 4.
-9. Chapter 9, the Exam year and accounts. Gate 5.
-10. Chapter 10, forward, the live system from the release, the loss review. Gate 6.
-11. Chapter 11, families together and the bodyguard's limits.
-12. Chapter 12, the pages, Settings and Help around the cycle.
-13. Chapter 13, the design standard and its tests. Its tokens file is read from the values listed in the inventory.
-14. Chapter 14, the fresh reviewers and the known-answer tests, run at the end of each chapter above and once over all.
+1. The rest of Chapter 1: done (c1-003 waits for Chapter 2's reviewer).
+2. Chapter 15, the first parts: the mock markets (done), the mock clock (the server and its tools done, the page and the
+   moments still to come), the mock chat, and a known-answer world for each idea shape of A1 (the session level event,
+   the higher timeframe leg with a fib entry, the retest of a zone, a combination).
+3. A2 (legs at a chosen pivot length, fib levels at any ratio), A5 (the search engine on a facts index), A8 (one
+   condition from the search to Live), A11 (the translation set). Then Chapter 2 (the split of the history at creation).
+4. Chapter 3 with A1, A3 and A4 (every shape, an idea from a chart, the example loop both ways). Then A9 (the Search
+   page) and A10 (charts that look like this one).
+5. Then Chapters 4 to 14, with A6 inside Chapters 7 and 8, A7, A13 and A14 inside Chapters 9 to 11, and A12 and A15
+   inside Chapter 12. The rest of Chapter 15 (the full-cycle runs, page stress, faults, journeys) grows beside each
+   chapter.
