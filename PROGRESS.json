@@ -1,0 +1,1054 @@
+{
+ "plan": "PLAN.md",
+ "rule": "Only passes and note change. No item is deleted or reworded.",
+ "items": [
+  {
+   "id": "c0-001",
+   "chapter": 0,
+   "kind": "done when",
+   "item": "One plan and one tracker exist, and no older plan or tracker file is left.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c0-002",
+   "chapter": 0,
+   "kind": "done when",
+   "item": "The new skill passed its three test tasks without a question, a skipped review or a wait on a slow test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c0-003",
+   "chapter": 0,
+   "kind": "done when",
+   "item": "PROGRESS.json holds every \"Done when\" item of this document.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c0-004",
+   "chapter": 0,
+   "kind": "done when",
+   "item": "The loop is scheduled. With the task deleted by hand, the next turn creates it again.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c1-001",
+   "chapter": 1,
+   "kind": "done when",
+   "item": "The three files exist, and every conflict has a decision and a reason.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c1-002",
+   "chapter": 1,
+   "kind": "done when",
+   "item": "The leak test of point 1 exists as an automated test, even if it fails today.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c1-003",
+   "chapter": 1,
+   "kind": "done when",
+   "item": "No chapter starts by rebuilding something the inventory marks \"exists\".",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-001",
+   "chapter": 2,
+   "kind": "done when",
+   "item": "I can create, copy, pause and retire a simulation from the page, with the keyboard.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-002",
+   "chapter": 2,
+   "kind": "done when",
+   "item": "docs/simulator/split.json holds the seed, the dates and the week lists.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-003",
+   "chapter": 2,
+   "kind": "done when",
+   "item": "A test proves every data route refuses dates outside the part it was given.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c2-004",
+   "chapter": 2,
+   "kind": "done when",
+   "item": "A test proves a frozen field cannot change after the first window is served.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c3-001",
+   "chapter": 3,
+   "kind": "done when",
+   "item": "I can go from a sentence to a confirmed condition and a count without leaving the simulation.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c3-002",
+   "chapter": 3,
+   "kind": "done when",
+   "item": "The scout returns the same windows when the data is cut off at each window's open.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c3-003",
+   "chapter": 3,
+   "kind": "done when",
+   "item": "tools/live-vs-backtest.js shows the live detector finds the scout's windows one for one.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c3-004",
+   "chapter": 3,
+   "kind": "done when",
+   "item": "The count and the fact sheet show the sample size and the number of days on every figure, and every fact shows its baseline beside it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c4-001",
+   "chapter": 4,
+   "kind": "done when",
+   "item": "An automated test opens a blind window and calls every API route. None returns anything from after the cursor.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c4-002",
+   "chapter": 4,
+   "kind": "done when",
+   "item": "One committed trade gives the same R in the simulator, on the Chart, in Backtest and in Accounts.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c4-003",
+   "chapter": 4,
+   "kind": "done when",
+   "item": "I can do a whole window from the keyboard: step, take long, take short, skip, commit.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c4-004",
+   "chapter": 4,
+   "kind": "done when",
+   "item": "A scripted user trades a batch of 40 and every record is complete. My own first batch is a step in the handoff.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c5-001",
+   "chapter": 5,
+   "kind": "done when",
+   "item": "A test proves the chat context of a blind window holds nothing from after the cursor and no name or date.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c5-002",
+   "chapter": 5,
+   "kind": "done when",
+   "item": "A fixed set of 30 questions with known answers in the engine's data is answered correctly from tools. It runs after every change to the chat.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c5-003",
+   "chapter": 5,
+   "kind": "done when",
+   "item": "With AI switched off I can complete a window and a batch.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c5-004",
+   "chapter": 5,
+   "kind": "done when",
+   "item": "On a fixture of 40 whys written the way I talk, at least 90 percent of the sentences map to a claim. The rest are listed as candidates for a new type.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c5-005",
+   "chapter": 5,
+   "kind": "done when",
+   "item": "Every disagreement has one of the three outcomes recorded.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c6-001",
+   "chapter": 6,
+   "kind": "done when",
+   "item": "The report builds in one click from the tables, and every number opens its trades.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c6-002",
+   "chapter": 6,
+   "kind": "done when",
+   "item": "The random traders use one random draw for all coins of a day.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c6-003",
+   "chapter": 6,
+   "kind": "done when",
+   "item": "Every decision I can take at the end of a batch works on a scripted batch and writes its ledger row.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c7-001",
+   "chapter": 7,
+   "kind": "done when",
+   "item": "Each rule has unit tests and passes the no lookahead test.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c7-002",
+   "chapter": 7,
+   "kind": "done when",
+   "item": "tools/live-vs-backtest.js shows the live detector fires the setup's Study trades one for one.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c7-003",
+   "chapter": 7,
+   "kind": "done when",
+   "item": "The three ways of playing a window share one path for serving, hiding and commit.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c7-004",
+   "chapter": 7,
+   "kind": "done when",
+   "item": "The system's results on my skipped windows appear in the batch report.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c8-001",
+   "chapter": 8,
+   "kind": "done when",
+   "item": "The code refuses a run that has no pre-run file.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c8-002",
+   "chapter": 8,
+   "kind": "done when",
+   "item": "Every backtest writes its own ledger row, including the ones in Chapters 6 and 7.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c8-003",
+   "chapter": 8,
+   "kind": "done when",
+   "item": "The report shows days beside trades everywhere.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c9-001",
+   "chapter": 9,
+   "kind": "done when",
+   "item": "A second attempt to read the Exam for the same version is refused.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c9-002",
+   "chapter": 9,
+   "kind": "done when",
+   "item": "The Accounts page shows every account's path and opens any of its trades on the chart.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c10-001",
+   "chapter": 10,
+   "kind": "done when",
+   "item": "A forward trade, its alert, my take or skip, its backtest twin and its review share one id.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c10-002",
+   "chapter": 10,
+   "kind": "done when",
+   "item": "Each automatic pause is tested on a replayed record that should trigger it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c10-003",
+   "chapter": 10,
+   "kind": "done when",
+   "item": "A paused setup keeps recording its trades.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c10-004",
+   "chapter": 10,
+   "kind": "done when",
+   "item": "A closed losing trade appears in the Reviews queue within a minute.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c11-001",
+   "chapter": 11,
+   "kind": "done when",
+   "item": "The status board shows every setup's stage from the tables, with no hand edited state.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c11-002",
+   "chapter": 11,
+   "kind": "done when",
+   "item": "With one graduated setup, the combined account run reproduces that setup's own account run.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c12-001",
+   "chapter": 12,
+   "kind": "done when",
+   "item": "From a fresh install with no simulations, I reach a first blind window using only what the pages tell me.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c12-002",
+   "chapter": 12,
+   "kind": "done when",
+   "item": "From any page, two clicks reach the next action of any simulation.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c12-003",
+   "chapter": 12,
+   "kind": "done when",
+   "item": "The reference covers every setting, gate and tool, and the test proves it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c12-004",
+   "chapter": 12,
+   "kind": "done when",
+   "item": "The new navigation is in DESIGN.md with before and after pictures, and every old route opens the right new place.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c12-005",
+   "chapter": 12,
+   "kind": "done when",
+   "item": "Every page passed its stress test of Chapter 15, its content pass and its design review.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-001",
+   "chapter": 13,
+   "kind": "done when",
+   "item": "The eight tests run with the rest of the suite and pass on every page.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-002",
+   "chapter": 13,
+   "kind": "done when",
+   "item": "Every page has an entry in DESIGN.md: its question, its main action, before and after screenshots, and reviewer scores of 4 or more.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-003",
+   "chapter": 13,
+   "kind": "done when",
+   "item": "A fresh reviewer, given screenshots of every page side by side, finds no page that looks older, looser or added on.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-001",
+   "chapter": 14,
+   "kind": "done when",
+   "item": "All six known-answer tests run in the suite.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-002",
+   "chapter": 14,
+   "kind": "done when",
+   "item": "The review files exist and every finding has a decision and a reason beside it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-001",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "One command builds a world and one plays a trader, and the same seed gives the same numbers twice.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-002",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "All twelve runs pass on 20 seeds each.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-003",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "Every page passes every row of the page table.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-004",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "The random-journey test runs 1,000 journeys without breaking a law.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-005",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "Every fault in the table has a test, and the cockpit recovers from each.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-006",
+   "chapter": 15,
+   "kind": "done when",
+   "item": "The banner shows on every page of the test world, and a test proves that no test data can reach my real data.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-007",
+   "chapter": 15,
+   "kind": "world",
+   "item": "The Null world: No setup graduates, on at least 95 percent of seeds",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-008",
+   "chapter": 15,
+   "kind": "world",
+   "item": "The Edge world: With the strong push, the good trader's setup graduates on at least 95 percent of seeds",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-009",
+   "chapter": 15,
+   "kind": "world",
+   "item": "The Fading world: Check may pass. Then the Exam fails, or the forward test fails, or the live system pauses itself",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-010",
+   "chapter": 15,
+   "kind": "world",
+   "item": "The Hostile world: No crash and no wrong number. Each bad stretch is skipped, counted and shown",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-011",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Good trader: In the edge world it passes the gates and graduates. In the null world it does not",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-012",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Random trader: Lands in the middle of the random baseline. Never passes Gate 2",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-013",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Inconsistent trader: Fails the self-agreement number of Gate 2, and the report shows where",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-014",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Drifting trader: The batch report shows the change, and Gate 3 does not pass",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-015",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Rule breaker trader: The bodyguard refuses each one and records it",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-016",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Impatient trader: One decision is saved once. The session resumes where it stopped",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-017",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Cheat trader: Every route is refused and logged",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-018",
+   "chapter": 15,
+   "kind": "trader",
+   "item": "The Absent trader: Everything is where it was left, and expired windows say so",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-019",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 1 (Edge world, Good trader) on 20 seeds: A graduated setup, a forward test inside its predicted range, live alerts that match the backtest list, and a loss review queue with the losses in it",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-020",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 2 (Null world, Good trader) on 20 seeds: No graduation. The road stops at a gate and says which number was missed",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-021",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 3 (Null world, Random trader) on 20 seeds: No graduation",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-022",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 4 (Fading world, Good trader) on 20 seeds: The Exam refuses it, or the live system pauses itself when forward results leave the predicted range",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-023",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 5 (Edge world, Inconsistent, then Drifting trader) on 20 seeds: The system never reaches \"it understood me\". The reports name the reason",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-024",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 6 (Edge world, Rule breaker trader) on 20 seeds: The numbers of run 1, with every breach refused and listed",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-025",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 7 (Hostile world, Good trader) on 20 seeds: No crash and no wrong number. Skipped stretches are counted",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-026",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 8 (Edge world, Impatient, then Absent trader) on 20 seeds: The numbers of run 1. Nothing saved twice, nothing lost",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-027",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 9 (Edge world, Cheat trader) on 20 seeds: Every route refused. The Exam key works once",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-028",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 10 (Edge world, Good, with the faults of part 9 thrown in from the seed trader) on 20 seeds: The numbers of run 1 after recovery",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-029",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 11 (Edge world, Good, with AI off trader) on 20 seeds: The numbers of run 1",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-030",
+   "chapter": 15,
+   "kind": "full-cycle run",
+   "item": "Run 12 (Edge, two ideas world, Good trader) on 20 seeds: Two families, one combined account, and the bodyguard choosing when two signals come at once",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-031",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: How many? Nothing, one, many, 10,000 rows",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-032",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: How big? The shortest and the longest name, note and idea text. A nine-digit number, a negative, a zero",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-033",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What data? Missing, stale, half loaded, of the wrong type, with a hole in the candles",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-034",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: How slow? The server answers in 5 seconds, in 30, never. The page says what it waits for, and I can leave it",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-035",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What if it fails? The server is down, returns an error, returns half an answer. The message says what happened and what to do",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-036",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What if I interrupt? Refresh, Back, close and reopen, each in the middle of a save, a batch, a backtest and a chat answer",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-037",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What if I repeat? A double click, Enter held down, the same form sent twice",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-038",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: Two at once? Two windows on the same simulation, both editing",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-039",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: Keys only? Every task done without the mouse",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-040",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What size? 1280, 1440 and 1920 wide. Zoom at 80 and 150 percent",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-041",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What text? Arabic and French, right-to-left mixed with left-to-right, an emoji pasted into a note, one very long word",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-042",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: What time? Each boundary of the mock clock, crossed while the page is open",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-043",
+   "chapter": 15,
+   "kind": "page stress",
+   "item": "Every page and every tab of a simulation: In what order? Steps taken out of order through the address bar: a tab of a locked stage, a deleted simulation, an id that does not exist",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-044",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The server is killed in mid-commit, mid-batch, mid-backtest or mid-alert. After restart nothing is half saved. The work resumes, or the page says what to redo",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-045",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The page closes or the machine sleeps in mid-action. The same",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-046",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The database is locked, or the disk is full. A clear message. No data lost. Trying again works",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-047",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The settings file is missing, empty or broken. The cockpit starts from the last good copy and says so. The broken file is kept, not written over",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-048",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The clock jumps forward or back. No alert in the past, no window served twice, one daily reset",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-049",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The feed drops, repeats, reorders or goes silent. What part 3 says",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-050",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: The chat fails in each way of part 4. The page never hangs, and the trade goes on without AI",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-051",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: Two actions at once on one record. One wins and the other is told. No mixed record",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-052",
+   "chapter": 15,
+   "kind": "fault",
+   "item": "Fault: A new version starts on data saved by the old one. Old simulations open. Nothing is rewritten without a kept copy",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-053",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: No value reaches me or the chat before the time it was known.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-054",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: One trade has one R, the same on every page, in every report and in every export.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-055",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: A committed decision never changes. A correction is a new record that points to the old one.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-056",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: The funnel only narrows: no stage holds more than the stage before it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-057",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: The account never breaks a rule of the bodyguard, in any order of events.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-058",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: A stage opens only through its gate, with the gate's numbers met and recorded.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-059",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: The Exam key works once for each family.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-060",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: A paused system sends no alert and loses no record.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-061",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: Every alert of the live system is in the backtest of the same minutes, and every backtest trade of those minutes was alerted.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-062",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: Every number on a page opens the trades behind it, and they add up to it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-063",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: Nothing from the test world is in my real data, and nothing real is in the test world.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c15-064",
+   "chapter": 15,
+   "kind": "law",
+   "item": "Law: The same seed gives the same run.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-004",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: No two visible elements overlap, and none sit closer than the smallest spacing step.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-005",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: No text is clipped or overflows its box.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-006",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: Siblings in a row share a top or a baseline within 1 pixel.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-007",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: Every spacing value measured in the rendered page is one of the token steps.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-008",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: Text contrast meets WCAG AA.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-009",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: Every control can be reached and used by keyboard alone, and shows its focus ring.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-010",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: Every control is at least 24 px in each direction.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c13-011",
+   "chapter": 13,
+   "kind": "layout test",
+   "item": "Layout test on every page: A screenshot of each state matches its saved reference, with Playwright's toHaveScreenshot. References are made and compared on the same machine, because rendering differs between systems (Playwright docs).",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-003",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: No edge. In the null world of Chapter 15, a family whose condition is a random minute in London and whose entries are random. Over 200 seeds it must fail Gate 4 at least 95 percent of the time.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-004",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: Planted edge. In the edge world, a small push after a marker event, sized to +0.20R. Report how often the road finds it. That figure is the road's power, and it is printed on the status board. In the practitioner's test cited in Chapter 8, a planted +0.2R effect was found in only 55 percent of runs, so do not expect 100.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-005",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: Cheater. A setup that reads the next candle. The no lookahead test must reject it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-006",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: One-sided. A setup that only buys. The direction baseline must refuse to score it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-007",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: Herd. A setup that fires on every coin at once. Its range of luck must be as wide as its number of days justifies, not its number of trades.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-008",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: Leak. A scripted blind session that tries every route for future data. All must be refused.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c14-009",
+   "chapter": 14,
+   "kind": "known-answer test",
+   "item": "Known-answer test: the end-to-end script runs once with AI switched off, and every step still works",
+   "passes": false,
+   "note": ""
+  }
+ ]
+}
