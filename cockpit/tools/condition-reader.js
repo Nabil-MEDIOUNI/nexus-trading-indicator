@@ -353,4 +353,4 @@ function assemble({ side, bind, lines }) {
 
 const VERSION = 1; // the reader's own version: a change of what it finds is a new number (a lock names it)
 
-module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, level, VERSION };
+module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, level, holds, VERSION };
