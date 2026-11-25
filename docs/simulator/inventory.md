@@ -62,14 +62,14 @@ and has tests. "Half" means part of it exists. The funnel column says what the n
 
 | Piece | State | Where | The gap |
 |---|---|---|---|
-| The level ledger | half | engine/map-events.js (each level and its touches, by time), server/market_map.py (read in process) | No ledger by that name. The idea's scout (Chapter 3) reads a level's touches from map-events, never a second ledger |
+| The level ledger | missing | engine/map-events.js has a session high or low "taken" event and an FVG's end, server/market_map.py reads them | No ledger of a level's 1m touches. PLAN.md Chapter 3 needs "no 1m wick on either level between Asia close and London open": built in Chapter 3 beside map-events, never a second map |
 | The market map | exists | tools/build-map.js, engine/map-events.js, server/market_map.py, tests map-events*.test.js, test_market_map.py | none |
 | Entry state | exists | engine/entry-state.js, tools/entry-state.js, tests/entry-state.test.js | none |
 | The strict player | exists | server/position_result.py play_strict, tests/fixtures/position-play-strict-cases.json | No exit at a set time: a trade ends at its stop, its target or the end of the rows given. Chapter 4 needs a close at a time |
 | The bodyguard | half | server/simulator_guard.py (setups that earned their place, one trade at a time), tests/test_simulator_guard.py | His limits of PLAN.md (5 a day, 3 on one side, the day stops at -1R, risk halves at -3 percent) as his settings |
 | Prop math (the account) | exists | server/trader_book.py (every trade played at riskPct against the firm's three limits), accounts_api.py, tests/test_trader_book.py | The plan's name prop-math.js is this: no new file. Chapters 9 and 11 read trader_book |
 | The detector | half | tools/detect-live.js, server/live_detect.py, live_runner.py | Reads setups/setups.json, not a released system (step 12 above) |
-| Live against backtest | exists | tools/live-vs-backtest.js, tests/live-vs-backtest-idle.test.js | none |
+| Live against backtest | half | tools/live-vs-backtest.js, tests/live-vs-backtest-idle.test.js | Only the idle case is tested. Nothing proves the same trades one for one on a day with trades: Chapter 10's test |
 | The Reviews chat and drawing tools | exists | reviews_ask.py, reviews_claude.py, trade_picture.py, web/reviews-claude.js, the chart's drawing tools (chart_drawings.py, engine/drawn.js) | Claude is shown a picture of the chart (trade_picture.py). Conflict 3: the engine's data replaces it |
 
 ### The test world (Chapter 15)

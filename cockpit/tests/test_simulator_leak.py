@@ -128,10 +128,19 @@ class LeakOfAFullDay(TK.CheckBase):
         self.deal_day("taken", "deal2")
         moved = self.to(420, "lk-m")
         st, _, got = self.plan(
-            "lk-p1", "long", None, self.base - 1.0, self.base + 2.0, 420
+            "lk-p1", "long", None, self.base - 0.1, self.base + 0.15, 420
         )
         self.assertEqual(st, 201, got)
         placed, pos = got, got["positions"][-1]["id"]
+        # the day moves on an hour, so the position fills, and closes when its stop or target is reached: its fill, its
+        # time and its result are among the answers compared
+        moved = self.to(480, "lk-m2")
+        self.assertIn(
+            "fill", moved["positions"][-1], "the position filled before the cursor"
+        )
+        self.assertIsNotNone(
+            moved["positions"][-1].get("result"), "and closed before it, with its R"
+        )
         self.assertEqual(
             self.req(
                 "PUT",
