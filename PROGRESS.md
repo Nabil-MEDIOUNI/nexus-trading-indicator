@@ -25,4 +25,13 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
   fresh agent runs its three test tasks in a worktree. Swap in after its report.
 - c1-001 passes (a2aa92f5): inventory, answers, conflicts.
 - c1-002 passes (0fca05bd): the leak test. The blind routes leak nothing today.
+- The skill test's report: 3 tasks done with no question, but it waited on the full server suite. Its 13 findings are
+  fixed (tiers fast, change, full in .until-done.json, workers never run over 15 minutes, a phone width in shots, the
+  layout page names, the review after each change). Its three fixes are in the branch (cherry-picked, tests pass).
+  The new skill is swapped in. The old one is in ~/.agents/skills-retired/until-done-2026-11-25.
+- The cold list's speed test runs alone (DECISIONS.md, IDEAS.md).
+- c0-001 and c0-003 pass.
+- c0-004 under test at 11:31: the 5-minute task b7a7d91d deleted by hand, a one-time task cd41bc92 fires at 11:38. That
+  turn must create the 5-minute task again. If this note is read and no 5-minute task exists: create it, then mark c0-004.
+- c0-002: a second skill test runs in the background with three new tasks.
 - Next: cleanup.md from the inventory, the build order into PROGRESS.md, c1-003. Then Chapter 15, the test world.
