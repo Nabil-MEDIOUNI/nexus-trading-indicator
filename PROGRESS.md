@@ -120,5 +120,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   - A8: the search's fingerprint and a setup lock's fingerprint as one object, a change a new version (Chapter 3).
   - A5: the server and the page call the search and the index (A9, the Search page). An AI off setting of the app.
   - The examples' two day warm up against windows that last days (with A1's long windows).
-- Next: Chapter 2, create a simulation and split the history once (Study, Check, Exam, Forward), his markets chosen from
-  the 73, the style's fields. The Exam months as decided (conflicts.md 13).
+- Chapter 2: the split (c2-002 passes, 2e83f190). The tools take a part and keep nothing outside it (the search's count
+  and examples, the scout), with tests/split-routes.test.js.
+- Next: c2-003's server side: the blind days dealt from Study only (simulator_rounds), the server's backtest on Check
+  (simulator_scout), the Exam on the split's Exam with its key (simulator_exam), the count by part (simulator_conditions),
+  each refusing a span outside its part, and a test of every route. Then the frozen fields (c2-004), then the page:
+  create, copy, pause, retire by keyboard (c2-001), the markets chosen, the style's fields.
