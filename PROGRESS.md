@@ -105,8 +105,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - A5, the search: tools/search.js, the count (the reader's full run a market, from the facts index, kept by its
   fingerprint, progress, a stop) and examples (seeded months with a two day warm up, within 5 s, each a window of the
   full count). tests/search.test.js, unit 474 green twice.
-- a5-002 running since 17:36 Berlin, detached (pid 15336, below normal priority): tools/search-run.js builds the facts
-  index of his 73 markets over 2021-11-01 to 2026-11-01 read only, then counts London taking the Asia low. Log:
-  %LOCALAPPDATA%/nexus-trading-indicator/search/search-run.log. The desk's answers before it: the list 5 ms, three days
-  of candles 4 ms (median of 20). During it: the same. When it finishes: its times and the index's size into the item's
-  note, the page timed again, and a5-002 passes if the count finished and the page held. Then a5-003, A8, A11, Ch. 2.
+- a5-002 passes: the index of his 73 markets over five years in 6.0 min (361 MB), the count in 5.8 min, the desk's answers
+  unchanged during it (5 ms and 4 to 5 ms). Index and log under %LOCALAPPDATA%/nexus-trading-indicator/search.
+- Next: a5-003, a condition edited part by part and counted with Claude switched off. Then A8, A11, Chapter 2.
