@@ -35,15 +35,31 @@ const NAMES = "ABCDEFGHIJKL".split("").map((x) => `TEST-${x}`);
 const RISK = 0.003; // the marker trade's stop, as a part of the price
 const WIN = { strong: 0.5, subtle: 0.4 }; // a 2R target: 3p - 1 is +0.50R at p 0.5, +0.20R at p 0.4
 
-// the defaults until calibrate.js measures the trader's history: the size of a minute's move, the session's weight on it,
-// how long a busy or quiet stretch lasts, and how much the markets move together
-const SHAPE = {
-  minuteVol: 0.0007,
-  session: { Asia: 0.8, London: 1.3, NYAM: 1.5, NYLunch: 1.0, NYPM: 1.1, none: 0.7 },
-  weekend: 0.6,
-  cluster: { keep: 0.97, shock: 0.2 },
-  together: 0.6,
-};
+// The shape of the walk, from the numbers calibrate.js measured on the trader's history (shape.json): never a candle of
+// it. The walk's own settings are fitted so a world measured by calibrate.measure gives those numbers back
+// (tests/test-world-markets.test.js holds them within a tolerance). Without shape.json, the defaults of before.
+const MEASURED = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "shape.json"), "utf8")); } catch { return null; }
+})();
+const SHAPE = MEASURED
+  ? {
+      // a minute's mean |move| is about 0.79 of the walk's sigma here (0.80 for a normal draw, the markets' spread of
+      // sizes and the clusters move it a little): fitted on tiny worlds, 2026-11-25
+      minuteVol: MEASURED.minuteVol / 0.79,
+      session: { ...MEASURED.session },
+      weekend: MEASURED.weekend,
+      // an hour's |move| then correlates with the next hour's as measured (0.25): fitted on tiny worlds, 2026-11-25
+      cluster: { keep: 0.997, shock: 0.36 },
+      // two markets' minutes correlate about as the square of this
+      together: Math.sqrt(MEASURED.together),
+    }
+  : {
+      minuteVol: 0.0007,
+      session: { Asia: 0.8, London: 1.3, NYAM: 1.5, NYLunch: 1.0, NYPM: 1.1, none: 0.7 },
+      weekend: 0.6,
+      cluster: { keep: 0.97, shock: 0.2 },
+      together: 0.6,
+    };
 
 // mulberry32: a small generator that gives the same numbers for the same seed on every machine
 function random(seed) {
