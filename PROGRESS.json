@@ -112,7 +112,7 @@
    "kind": "review",
    "item": "Chapter 2's edge rules: thin windows (95 percent of minutes, silences) tagged and left out of gates, markets under 12 months before the Exam in no gate, the warning when purging drops more than 1 swing window in 5, markets added later marked (review of Chapter 2, L6).",
    "passes": false,
-   "note": ""
+   "note": "Done: thin windows (95 percent of minutes from 24 hours before to the expiry, an exchange silence inside) tagged by the backtest, shown and left out of the numbers and the account. Markets with under 12 months before the Exam shown apart, in no gate and not in the account. The purge share counted, a swing simulation warned past 1 in 5 (tests/thin-windows.test.js, tests/test_chapter2_edges.py). Left: markets added later"
   },
   {
    "id": "c3-001",

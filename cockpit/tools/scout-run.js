@@ -8,6 +8,26 @@ const fs = require("fs");
 const path = require("path");
 const Pool = require("./pool.js");
 
+// a month at a time, so years of BTC and ETH minutes are never held at once. A silence that runs across a month's end is
+// one: two that touch are joined
+function silencesOver(from, to) {
+  const { DatabaseSync } = require("node:sqlite");
+  const T = require("./history-candles.js"), S = require("../engine/silences.js");
+  const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true }), out = [];
+  try {
+    const ask = db.prepare("SELECT t FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t"), MONTH = 30 * 86400000;
+    for (let a = from; a < to; a += MONTH) {
+      const z = Math.min(to, a + MONTH), times = (pair) => ask.all(pair, a, z).map((r) => r.t);
+      for (const s of S.silencesOfBoth(times("BTC"), times("ETH"), a, z)) {
+        const last = out[out.length - 1];
+        if (last && s[0] <= last[1] + 60000) last[1] = Math.max(last[1], s[1]);
+        else out.push([s[0], s[1]]);
+      }
+    }
+  } finally { db.close(); }
+  return out;
+}
+
 let input = "";
 process.stdin.on("data", (d) => { input += d; });
 process.stdin.on("end", async () => {
@@ -21,7 +41,9 @@ process.stdin.on("end", async () => {
   const left = job.markets.filter((m) => !fs.existsSync(file(m.coin)));
   let done = job.markets.length - left.length;
   // part: the part of the history the backtest reads (PLAN.md Chapter 2): Check for a frozen setup
-  const jobs = left.map((m) => ({ coin: m.coin, setup: job.setup, from: m.from, to: m.to, sets: job.sets, seed: job.seed, budget: job.budget, part: job.part, hold: job.hold }));
+  // the exchange's silences over the whole span, read once (BTC and ETH, engine/silences.js): a window with one is thin
+  const silences = left.length ? silencesOver(Math.min(...left.map((m) => m.from)) - 86400000, Math.max(...left.map((m) => m.to))) : [];
+  const jobs = left.map((m) => ({ coin: m.coin, setup: job.setup, from: m.from, to: m.to, sets: job.sets, seed: job.seed, budget: job.budget, part: job.part, hold: job.hold, silences: silences.filter(([a, b]) => b >= m.from - 86400000 && a < m.to) }));
   await Pool.run(path.join(__dirname, "scout-worker.js"), jobs, {
     size: job.size || Pool.SIZE,
     timeout: job.timeout || 3 * 3600000, // a worker that hangs gives its market up after three hours

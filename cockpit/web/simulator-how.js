@@ -138,6 +138,12 @@
         const h = rep.his_days;
         out.push(`<p class="k">Your own days in it: ${h.too_few ? `${plural(h.n, "trade", "trades")}, too few for a number` : `${h.n} trades, ${h.win_rate} percent won, ${h.avg_r}R a trade`}.</p>`);
         if (rep.lost.length) out.push(`<p class="sim-err">Lost to an error: ${esc(rep.lost.map((x) => x.market).join(", "))}.</p>`);
+        // PLAN.md Chapter 2: thin windows and young markets are shown and left out of the numbers. A swing simulation is
+        // warned when purging dropped more than 1 window in 5
+        if (rep.thin) out.push(`<p class="k">${plural(rep.thin, "thin window", "thin windows")} left out of the numbers: under 95 percent of their minutes traded, or an exchange silence inside.</p>`);
+        if (rep.young && rep.young.length) out.push(`<p class="k">Left out of the numbers, under 12 months of history before the Exam: ${esc(rep.young.join(", "))}.</p>`);
+        const pg = rep.purged;
+        if (pg && pg.share > 0.2 && sim && (sim.config || {}).goal && sim.config.goal.style === "swing") out.push(`<p class="sim-err" role="status">${Math.round(pg.share * 100)} percent of its windows were dropped: their hold would have crossed into a week of another part. Its numbers rest on fewer trades than it found.</p>`);
         out.push(tableOf("Year", Object.entries(rep.by_year)), tableOf("Window", Object.entries(rep.by_window).map(([k, m]) => [WIN[k] || k, m])), tableOf("Market", Object.entries(rep.by_market)));
         if (rep.newest.length) {
           out.push(`<details class="sim-more"><summary><b>Newest trades</b></summary><p class="k">The latest ${rep.newest.length} of ${rep.trades}. The numbers count every one.</p><ul class="sd-notes">${rep.newest.map((t) => `<li>${esc(t.market)}, ${esc(new Date(t.formed).toISOString().slice(0, 10))}, ${esc(WIN[t.window] || t.window)}: ${esc(t.exit)}, ${t.R}R</li>`).join("")}</ul></details>`);
