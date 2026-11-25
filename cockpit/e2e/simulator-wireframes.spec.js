@@ -231,4 +231,11 @@ test("a new simulation: each of its five steps held to the layout rules at 1280 
     await heldAt(page, "#simulatorBody");
     if (i < 4) await page.locator("#simNewGo").click();
   }
+  // created: its page with its settings card, and the page that changes them
+  await page.locator("#simNewGo").click();
+  await expect(page.locator(".sim-settings")).toBeVisible();
+  await heldAt(page, "#simulatorBody");
+  await page.locator(".sim-settings a", { hasText: "Change settings" }).click();
+  await expect(page.locator("#simSetForm")).toBeVisible();
+  await heldAt(page, "#simulatorBody");
 });

@@ -130,5 +130,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   from his last one, by keyboard. Copy, pause, resume, retire and bring back from its menu.
 - The fresh review of Chapter 2 (docs/simulator/reviews/chapter-2.md) found 15 problems. H1 to H3, M1, M3, M5, L1 to L3
   and L7 are fixed (DECISIONS.md). M4, M2 and L6 are the items c2-005, c2-006 and c2-007.
-- Next: c2-005 (settings on the simulation's page before day 1), c2-006, c2-007, then c1-003. Then Chapter 3 with A1,
+- c2-005 passes: Create opens the simulation's page, its settings change there until day 1.
+- Next: c2-006 (the account on the simulation's copy of his rules), c2-007, then c1-003. Then Chapter 3 with A1,
   A3 and A4.
