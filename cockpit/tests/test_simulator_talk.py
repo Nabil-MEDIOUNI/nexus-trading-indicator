@@ -174,6 +174,48 @@ else:
         self.assertEqual(reply, f"The Asia low was {asia[-1]['low']}.")
         self.assertNotIn("ASK", reply)
 
+    def test_a_lookup_in_a_trade_s_talk_stops_at_its_order_never_at_the_day_s_later_moment(
+        self,
+    ):
+        """The review of Chapter 5, H1: a trade's talk sees the day up to its order, its lookups too. The day moved on 4
+        hours after the order, the price rising all the while: the range Claude is told ends at the order."""
+        self.use(
+            r"""import sys, json
+p = sys.stdin.read()
+if "YOUR LOOKUPS AND THEIR ANSWERS" not in p:
+    print("ASK range {}")
+else:
+    ans = json.loads(p.split("ASK range {}\n", 1)[1].split("\n", 1)[0])
+    print("high_at " + str(ans.get("high_at")))
+"""
+        )
+        c, r, start = self.placed()
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{c['id']}/rounds/{r['id']}/moves",
+            {"to": start + 4 * H},
+            key="later",
+        )
+        self.assertEqual(st, 200, got)
+        st, _, body = self.talk(c, r, start, "Was my entry early?", "t-later")
+        self.assertEqual(st, 201, body)
+        reply = body["positions"][0]["lesson"]["said"][-1]["words"]
+        # the order stands at the day's first minute: at it, the day has no minute yet, and nothing after it is told
+        self.assertEqual(
+            reply, "high_at None", "the day's high after the order is never told"
+        )
+
+    def test_every_prompt_forbids_an_opinion_on_direction_quality_or_outcome(self):
+        """The review of Chapter 5, H3 (PLAN.md Chapter 5, Before commit in a blind window: You may not)."""
+        c = self.course()
+        r = self.deal_one(c)
+        self.assertEqual(
+            self.req("POST", self.url(c, r), {"words": "Long here?"}, key="op")[0], 201
+        )
+        p = self.prompts()[0]
+        self.assertIn("Never give an opinion on direction, quality or outcome", p)
+        self.assertIn("never suggest a level, an entry, a stop or a target", p)
+
     def test_claude_opens_the_talk_of_a_position_he_just_placed(self):
         c, r, start = self.placed()
         st, _, body = self.req(

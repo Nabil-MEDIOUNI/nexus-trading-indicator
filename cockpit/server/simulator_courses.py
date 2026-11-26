@@ -2384,16 +2384,14 @@ def _talk(c, rid, headers, read_body):
             _write(cid, key, "lesson.said", data)
         c = course(cid)
         r = c["rounds"][rid]
-        ask = T.prompt(
-            c,
-            r,
-            S.position_of(r, {"id": pid, "at": at}) if at is not None else None,
-            start=start,
-        )
+        about = S.position_of(r, {"id": pid, "at": at}) if at is not None else None
+        ask = T.prompt(c, r, about, start=start)
+        # the lookups stop where the prompt does: a trade's order moment, or the day's moment
+        upto = about.get("from", about["at"]) if about else None
         if start:  # under the same hold as the check above
             _STARTING.add(reply_key)
     try:
-        reply = _with_lookups(ask, cid, rid)
+        reply = _with_lookups(ask, cid, rid, upto)
     except HttpError as e:
         raise Problem(
             409 if e.code in ("stopped", "claude-off") else 502,
@@ -2415,7 +2413,7 @@ def _talk(c, rid, headers, read_body):
     return 201, {}, _one(c, rid)
 
 
-def _with_lookups(ask, cid, rid):
+def _with_lookups(ask, cid, rid, upto=None):
     """Claude's reply, its lookups answered (PLAN.md Chapter 5, What you can ask for): a reply that asks (ASK <name> <json>)
     gets the engine's answers, up to the cursor, and is asked again, at most simulator_asks.ASK_ROUNDS times. The answer
     he sees never holds an ASK line."""
@@ -2433,7 +2431,7 @@ def _with_lookups(ask, cid, rid):
         said = []
         for name, args in wanted:
             try:
-                got = A.run(c, rid, name, args)
+                got = A.run(c, rid, name, args, upto)
             except Problem as e:
                 got = {"ok": False, "why": e.detail}
             said.append(f"ASK {name} {json.dumps(args)}\n{json.dumps(got)}")

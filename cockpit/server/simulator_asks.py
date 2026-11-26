@@ -57,7 +57,7 @@ def _minute_of_clock(r, hhmm):
     return None
 
 
-def run(c, rid, name, args):
+def run(c, rid, name, args, upto=None):
     """One lookup on a day of a simulation, up to its cursor."""
     import simulator_blind as B
     import simulator_claims as K
@@ -68,7 +68,9 @@ def run(c, rid, name, args):
         return {"ok": False, "why": "no such day"}
     if name not in NAMES:
         return {"ok": False, "why": f"no lookup named {name}: {', '.join(NAMES)}"}
-    at = r["moment"]  # the cursor: nothing after it, ever
+    # the cursor: nothing after it, ever. A trade's talk passes its order moment, never the day's later one (the review
+    # of Chapter 5, H1: Claude learned how a trade ended from a lookup)
+    at = min(r["moment"], r["end"]) if upto is None else min(upto, r["moment"])
     _, now, _, k = C._prices_now(c, r, at)
     rows = [x for x in B.minutes(r["coin"], at - 8 * B.DAY, at) if x[0] + B.M <= at]
     day = [x for x in rows if x[0] >= r["start"]]

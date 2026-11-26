@@ -90,7 +90,10 @@ ASK range {}               the day's low and high so far, with their times
 ASK crossed {"level": "Asia low"}   the first minute that traded through that level
 ASK state {"tf": "1h"}     swing, internal, last break, EMA and a gap the price is in, on 5m, 15m, 1h, 4h or 1d
 ASK measure {"from": "08:00", "to": "09:30"}   the change in percent between two closes of the day
-Each answer stops at the moment below, as everything you see does."""
+Each answer stops at the moment below, as everything you see does.
+Use the lookups to check what he says, never to judge his trade. Never give an opinion on direction, quality or outcome,
+and never suggest a level, an entry, a stop or a target. If he asks for one, say you check his reasons and leave the
+decision to him."""
 
 
 def prompt(c, r, pos, start=False):
