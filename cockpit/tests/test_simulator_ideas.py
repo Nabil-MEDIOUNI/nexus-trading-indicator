@@ -1172,6 +1172,214 @@ class MarkedMoments(IdeaExamples):
         self.assertEqual(st, 422)
 
 
+class ThreeIdeasToTheirFacts(TC.ConditionsBase):
+    """Update 1, c16-001: three different ideas in the test world, one from a sentence (Claude's stand-in), one from the
+    form and one from marked moments, each taken on its own routes to confirmed examples, a count, Paths and its plain
+    version. Nothing written by hand. On the test world of Chapter 15 (tools/test-world/markets.js, planted edges, 90 days
+    on 4 markets): the planted history of the other tests is too small for 8 examples."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil
+        import sqlite3
+        import subprocess
+        import tempfile
+
+        super(
+            TC.TH.TD.TP.KnownDays, cls
+        ).setUpClass()  # not the planted history: the world below
+        cls.dir = tempfile.mkdtemp(prefix="nexus-world-")
+        js = "const W=require(process.argv[1]+'/tools/test-world/markets.js');const w=W.build({size:'tiny',kind:'edge',seed:4,dir:process.argv[2],days:90,markets:4,names:['BTC','ETH','SOL','XRP']});console.log(JSON.stringify({file:w.file,markets:w.markets,from:w.from,to:w.to}))"
+        out = subprocess.run(
+            [
+                "node",
+                "--no-warnings",
+                "-e",
+                js,
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."),
+                cls.dir,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if out.returncode:
+            shutil.rmtree(cls.dir, ignore_errors=True)
+            raise RuntimeError(out.stderr[-400:])
+        cls.known = {**json.loads(out.stdout.strip().splitlines()[-1]), "days": []}
+        cls.db = sqlite3.connect(cls.known["file"], check_same_thread=False)
+
+    def setUp(self):
+        super().setUp()
+        import simulator_rounds as S
+
+        S.TODAY = lambda: (
+            "2027-06-01"
+        )  # the world (March to May 2026) is past and out of the sealed months
+        self.saved_cmd, claude_runner.CLAUDE_CMD = (
+            claude_runner.CLAUDE_CMD,
+            FAKE,
+        )  # Claude's stand-in
+
+    def tearDown(self):
+        claude_runner.CLAUDE_CMD = self.saved_cmd
+        super().tearDown()
+
+    def walk(self, cid, iid, tag):
+        st, _, got = self.act(f"/ideas/{iid}/examples", {}, f"{tag}-x")
+        self.assertEqual(st, 200, got)
+        cases = C.course(cid)["ideas"][iid]["examples"]["cases"]
+        verdicts = [
+            {"yes": x["kind"] in ("clear", "edge"), "why": "as I read it"}
+            for x in cases
+        ]
+        st, _, got = self.act(
+            f"/ideas/{iid}/verdicts", {"verdicts": verdicts}, f"{tag}-v"
+        )
+        self.assertEqual(st, 200, got)
+        self.assertTrue(
+            C.course(cid)["ideas"][iid]["judged"]["confirmed"],
+            f"{tag}: confirmed at {len(cases)} of 8",
+        )
+        st, _, got = self.act(f"/ideas/{iid}/count", {}, f"{tag}-n")
+        self.assertEqual(st, 202, got)
+        t0 = time.time()
+        while time.time() - t0 < 180:
+            idea = next(
+                x
+                for x in self.act("/ideas", None, None, "GET")[2]["ideas"]
+                if x["id"] == iid
+            )
+            if idea["count"] and not idea["counting"]:
+                break
+            time.sleep(0.3)
+        paths = idea["count"]["parts"]["paths"]
+        self.assertGreater(paths["cases"], 0, f"{tag}: its paths")
+        self.assertEqual(len(paths["cells"]), 16, f"{tag}: which came first")
+        self.assertGreater(paths["plain"]["trades"], 0, f"{tag}: its plain version")
+
+    def test_from_a_sentence_from_the_form_and_from_marked_moments_to_paths_and_a_plain_backtest(
+        self,
+    ):
+        import datetime
+
+        # every day of the world readable on its four markets, as a real history's are
+        first = datetime.date.fromtimestamp(
+            self.known["from"] / 1000
+        ) + datetime.timedelta(days=4)
+        dates = [(first + datetime.timedelta(days=k)).isoformat() for k in range(80)]
+        for coin in self.known["markets"]:
+            self.days(coin, dates)
+        self.c, _ = self.create("Three ideas", markets=self.known["markets"])
+        cid = self.c["id"]
+        # 1. from a sentence: Claude's stand-in writes the card, asks once, reads the condition
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas",
+            {"window": "london", "words": "London takes the Asia low"},
+            key="s1",
+        )
+        self.assertEqual(st, 201, got)
+        self.assertEqual(
+            self.act("/ideas/i1/answers", {"answers": ["By a wick"]}, "s1-a")[0], 200
+        )
+        self.assertEqual(self.act("/ideas/i1/condition", {}, "s1-c")[0], 200)
+        self.walk(cid, "i1", "sentence")
+        # 2. from the form: the same London sweep, built from the engine's facts
+        cond = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "London"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/form",
+            {
+                "window": "london",
+                "name": "From the form",
+                "parts": [{"part": "context", "condition": cond}],
+            },
+            key="f2",
+        )
+        self.assertEqual(st, 201, got)
+        self.walk(cid, "i2", "form")
+        # 3. from marked moments: three sweeps he saw (clear examples of the form idea), the facts they share, his ticks
+        seen = [
+            x
+            for x in C.course(cid)["ideas"]["i2"]["examples"]["cases"]
+            if x["kind"] == "clear"
+        ][:3]
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/moments",
+            {"moments": [{"coin": x["coin"], "at": x["t"]} for x in seen]},
+            key="m3",
+        )
+        self.assertEqual(st, 200, got)
+        ticked = [x for x in got["shared"] if x["ref"] == {"fact": "session"}] + [
+            {"ref": SWEPT, "exists": True}
+        ]
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/form",
+            {
+                "window": "london",
+                "name": "Like these",
+                "parts": [
+                    {"part": "context", "condition": {"steps": [{"checks": ticked}]}}
+                ],
+            },
+            key="m3-f",
+        )
+        self.assertEqual(st, 201, got)
+        self.walk(cid, "i3", "moments")
+
+    def test_with_ai_off_the_same_works_from_the_form(self):
+        """Update 1, c16-002: Claude switched off, an idea from the form reaches the same confirmed examples, count, Paths
+        and plain version. Any call to Claude would refuse and stop the walk."""
+        import datetime
+
+        import settings_store
+
+        settings_store.set_settings({"claude": False})
+        self.addCleanup(settings_store.set_settings, {"claude": True})
+        first = datetime.date.fromtimestamp(
+            self.known["from"] / 1000
+        ) + datetime.timedelta(days=4)
+        dates = [(first + datetime.timedelta(days=k)).isoformat() for k in range(80)]
+        for coin in self.known["markets"]:
+            self.days(coin, dates)
+        self.c, _ = self.create("No AI", markets=self.known["markets"])
+        cid = self.c["id"]
+        cond = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "London"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/form",
+            {
+                "window": "london",
+                "name": "No AI",
+                "parts": [{"part": "context", "condition": cond}],
+            },
+            key="na",
+        )
+        self.assertEqual(st, 201, got)
+        self.walk(cid, "i1", "form, AI off")
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,
