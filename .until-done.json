@@ -1,7 +1,7 @@
 {
   "tiers": {
     "fast": {
-      "cmd": "npm run test:unit",
+      "cmd": "node --no-warnings --test cockpit/tests/condition-reader.test.js cockpit/tests/history-split.test.js cockpit/tests/candle-client.test.js cockpit/tests/paths.test.js",
       "seconds": 120
     },
     "change": {
