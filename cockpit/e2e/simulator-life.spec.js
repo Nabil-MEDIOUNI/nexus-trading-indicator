@@ -237,6 +237,14 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await expect(facts.locator("dd").first().locator(".sim-fact")).toHaveCount(2);
   await expect(facts.locator("dd").first()).toContainText(/Its windows: higher in \d+% of \d+ cases on \d+ days/);
   await expect(facts.locator("dd").first()).toContainText(/A random minute: higher in \d+% of \d+ cases on \d+ days/);
+  // Paths (Update 1, Chapter 16 Part 2): what price did next, its cases and days, the fan or why none, which came first
+  const paths = n.locator(".sim-paths");
+  await expect(paths).toContainText("What price did next");
+  await expect(paths).toContainText(/\d+ cases? on \d+ days?/);
+  await expect(paths.locator(".sim-first tbody tr")).toHaveCount(4);
+  await expect(paths.locator(".sim-first thead th")).toHaveText(["Target, stop", "Stop 0.5", "Stop 1", "Stop 1.5", "Stop 2"]);
+  expect(await layoutProblems(page, ".sim-paths")).toEqual([]);
+  if (process.env.SHOT) await paths.screenshot({ path: process.env.SHOT });
 });
 
 test("a case it missed, asked by keys: the part that failed, what it found, by how much, the change; outside its window said so", async ({ page, app }) => {

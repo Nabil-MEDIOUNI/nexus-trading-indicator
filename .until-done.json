@@ -24,6 +24,7 @@
             "skip": ["test_server", "server"],
             "lazy": false,
             "names": true,
+            "hubs": ["simulator_courses"],
             "mentions": ["cockpit/tools", "cockpit/engine"]
           }
         ],

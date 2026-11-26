@@ -86,7 +86,7 @@ function ideaCount(idea, markets, from, to) {
   const Search = require("./search.js");
   const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
   const parts = { study: [], check: [], exam: [] };
-  let out_facts = null;
+  let out_facts = null, out_paths = null;
   const byCoin = {};
   try {
     for (const coin of markets) {
@@ -102,6 +102,19 @@ function ideaCount(idea, markets, from, to) {
     for (const coin of markets) factDays[coin] = byCoin[coin].filter((e) => !servedHalf(K.berlin(e.t).day));
     out_facts = Search.ideaFacts({ db, idea, markets, from, to, windows: factDays });
     if (out_facts) out_facts.half = true;
+    // Paths (UPDATE-1.md Chapter 16, Part 2): on the same half, with the two comparisons. Kept small: the fan every 5
+    // minutes, a comparison's fan as its middle half, each cell's range of luck; never a case as it is
+    const mine = Search.ideaPaths({ db, idea, markets, windows: factDays });
+    const comp = Search.ideaComparisons({ db, idea, markets, windows: factDays, paths: mine });
+    const thin = (fan, keep) => fan.filter((x) => x.i % 5 === 0).map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => keep.includes(k))));
+    const range = (r) => (r ? { value: +r.value.toFixed(3), low: +r.low.toFixed(3), high: +r.high.toFixed(3), days: r.days, cases: r.cases } : null);
+    out_paths = {
+      half: true, yardstick: mine.yardstick, side: mine.side, cases: mine.cases, days: mine.days, unclean: mine.unclean,
+      fan: thin(mine.fan, ["i", "n", "p10", "p25", "p50", "p75", "p90"]), first: mine.first,
+      normal: { cases: comp.normal.cases, days: comp.normal.days, fan: thin(comp.normal.fan, ["i", "p25", "p50", "p75"]) },
+      move: { cases: comp.move.cases, days: comp.move.days, fan: thin(comp.move.fan, ["i", "p25", "p50", "p75"]) },
+      cells: comp.cells.map((c) => ({ target: c.target, stop: c.stop, idea: range(c.idea), normal: range(c.normal), move: range(c.move), differs: c.differs })),
+    };
   } finally { db.close(); }
   // the weeks of each part inside the span: a part's windows a week are over its own weeks
   const split = H.load(), iso = (t) => new Date(t).toISOString().slice(0, 10), monday = (t) => iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY);
@@ -127,6 +140,7 @@ function ideaCount(idea, markets, from, to) {
   // the clustering: on a day with a window, how many it holds across his markets
   out.study.a_day = out.study.days ? Math.round((s.length / out.study.days) * 10) / 10 : null;
   out.facts = out_facts; // what price usually does after its Study windows, beside a random minute (Study only)
+  out.paths = out_paths; // what price did next, in yardsticks, beside its two comparisons (Update 1, Chapter 16 Part 2)
   // the windows a session serves from (PLAN.md Chapter 4), the half of Study the facts never read: its count stays `windows`
   out.study.moments = s.filter((w) => servedHalf(K.berlin(w.t).day)).map((w) => [w.coin, w.t]);
   return out;
