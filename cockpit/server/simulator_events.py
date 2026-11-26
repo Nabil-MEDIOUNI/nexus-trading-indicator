@@ -56,6 +56,8 @@ VERSIONS = {
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.cancelled": 1,  # a plan he withdrew before it filled, with what broke it
     "round.submitted": 1,  # a trade finished: it has its outcome and he submitted it
+    "round.why": 1,  # his why at the cursor, as claims checked against the engine there (PLAN.md Chapter 5)
+    "round.claim_outcome": 1,  # a disagreement settled: misread, the engine wrong, or a different meaning
     "round.noted": 1,  # a trade he noticed afterwards: seen in hindsight, not counted
     "round.looked": 1,  # a timeframe he opened, in the order he opened them: never a reason
     "round.ended": 1,  # the day ended by him. With no plan made it is a pass, with its reason

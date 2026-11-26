@@ -558,6 +558,8 @@ def view(c, rid, r):
         # his drawings on the day, as he left them, at the shown times
         "drawings": [moved_drawing(d, s) for d in r.get("drawings") or []],
         "talk": r.get("talk"),  # the day's own talk with Claude
+        # his whys as claims, each with the engine's value at its minute: directions, percent and R, never a price
+        "whys": [{**w, "at": w["at"] + s} for w in r.get("whys") or []],
         # trades he noticed afterwards: kept, never counted
         "notes": [{**n, "at": n["at"] + s} for n in r.get("notes") or []],
         # the timeframes he opened, in order
