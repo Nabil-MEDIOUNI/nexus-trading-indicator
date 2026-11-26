@@ -89,3 +89,20 @@ test("his examples kept as fixtures: a condition that loses a confirmed one, or 
   const opened = S.checkFixtures({ history: world.file, idea: looser, fixtures });
   assert.strictEqual(opened.filter((f) => f.want === "out").length, got.near.filter((e) => e.step === 1).length);
 });
+
+test("the scout of an idea finds the same windows when the data is cut off at each window's open (c3-002)", () => {
+  const db = S.openHistory(world.file);
+  try {
+    for (const coin of world.markets) {
+      const full = S.ideaWindows(db, null, coin, idea, from, to);
+      assert.ok(full.length > 0, `${coin} has windows`);
+      for (const w of full) {
+        const cut = S.ideaWindows(db, null, coin, idea, from, w.t + 1);
+        assert.deepStrictEqual(cut.map((e) => e.t), full.filter((e) => e.t <= w.t).map((e) => e.t), `${coin}, cut at ${new Date(w.t).toISOString()}`);
+        assert.deepStrictEqual(cut[cut.length - 1].kept, w.kept, "what its steps kept is the same too");
+      }
+    }
+  } finally {
+    db.close();
+  }
+});

@@ -127,8 +127,8 @@
    "chapter": 3,
    "kind": "done when",
    "item": "The scout returns the same windows when the data is cut off at each window's open.",
-   "passes": false,
-   "note": "Built for the reader's windows mode: tests/condition-reader.test.js cuts the data off at each window's open and finds the same windows. Passes once the scout of slice 4 reads its windows through it"
+   "passes": true,
+   "note": "An idea's scout is tools/search.js ideaWindows, the reader's windows mode, read by the count and the examples. tests/idea-examples.test.js cuts the data off at each window's open on every market of the test world: the same windows, with what their steps kept. tests/condition-reader.test.js holds the reader itself to it"
   },
   {
    "id": "c3-003",

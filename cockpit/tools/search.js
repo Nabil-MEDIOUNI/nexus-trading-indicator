@@ -204,6 +204,14 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   return out;
 }
 
+// an idea's windows on one market over [from, to): the scout of an idea (PLAN.md Chapter 3 step 3), the reader's windows
+// mode on the candles as they stood, read from LEAD before `from` so what it carries is warm. The count reads every market
+// through it. A run cut at a window's open finds the same windows up to there (tests/idea-examples.test.js)
+function ideaWindows(db, index, coin, idea, from, to) {
+  const a = from - LEAD, c = source(db, index, coin, a, to, a, to);
+  return R.run(K.handle(c, to), idea, { from: a, to, windowsOnly: true }).events.filter((e) => e.t >= from);
+}
+
 // his examples kept as fixtures (plan-additions A4): each { coin, t, want: "in" | "out" }. The idea must still open a
 // window on that market's Berlin day for each one he confirmed, and none for each he refused. -> the ones it breaks
 function checkFixtures({ history, index, idea, fixtures }) {
@@ -256,4 +264,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
