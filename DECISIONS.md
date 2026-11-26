@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The fact sheet in percent until the shapes come
+- Question: PLAN.md Chapter 3's facts are in Asia ranges (back inside the range, how far in ranges). That needs the
+  range the idea keeps, which A1's shape 1 scout gives.
+- Choice: for any idea now, measured forward from the price at its open at 30 minutes, 1 hour, 3 hours and the
+  window's end: how often price is higher, the middle return and its spread, how far it ran up and down, in percent of
+  price. Each line with its cases and days, beside one random minute of the same session window a Study day a market.
+  The units in ranges and the splits by tag (100 windows on 50 days) come with A1.
+- Reason: a fact sheet every idea can have today, honest about its sample, and the baseline the plan asks for.
+- Undo: revert the commit.
+
 ### 2026-11-26. The count says weeks, not a verdict
 - Question: PLAN.md Chapter 3 compares the windows a week with the trades passing his account "in my target time"
   needs. His target time is not in his settings.

@@ -106,3 +106,38 @@ test("the scout of an idea finds the same windows when the data is cut off at ea
     db.close();
   }
 });
+
+// ---------------------------------------------------------------- the fact sheet (c3-004)
+const ALL_STUDY = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "split-all-study.json"), "utf8"));
+
+test("the fact sheet: every Study window measured forward, each figure with its count and days, beside a random minute", () => {
+  const db = S.openHistory(world.file);
+  try {
+    const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, from, to)]));
+    const n = Object.values(windows).reduce((a, x) => a + x.length, 0);
+    const got = S.ideaFacts({ db, idea, markets: world.markets, from, to, windows, split: ALL_STUDY });
+    assert.strictEqual(got.windows.n, n, "every window measured");
+    assert.ok(got.windows.days > 0 && got.windows.days <= n);
+    for (const side of [got.windows, got.baseline]) {
+      for (const h of got.horizons) {
+        const f = side.at[h];
+        assert.ok(Number.isInteger(f.n) && Number.isInteger(f.days), `${h}: its count and its days`);
+        if (f.n) for (const k of ["ret", "up", "down"]) assert.ok(f[k].low <= f[k].mid && f[k].mid <= f[k].high, `${h} ${k}: the middle inside its spread`);
+      }
+    }
+    // the baseline: one random minute of the session window a market a day with candles there
+    assert.ok(got.baseline.n > got.windows.n, "more random minutes than windows: a day each");
+    // one window by hand: the close it opened at, then 30 minutes of minutes
+    const coin = world.markets.find((m) => windows[m].length), w = windows[coin][0];
+    const q = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+    const p = q.all(coin, w.t - 60000, w.t)[0].c, rows = q.all(coin, w.t, w.t + 30 * 60000);
+    const hand = { ret: (rows[rows.length - 1].c / p - 1) * 100, up: (Math.max(...rows.map((m) => m.h)) / p - 1) * 100 };
+    const one = S.ideaFacts({ db, idea, markets: [coin], from, to, windows: { [coin]: [w] }, split: ALL_STUDY }).windows.at["30 minutes"];
+    assert.strictEqual(one.n, 1);
+    assert.ok(Math.abs(one.ret.mid - hand.ret) < 0.001 && Math.abs(one.up.mid - hand.up) < 0.001, `${JSON.stringify(one)} against ${JSON.stringify(hand)}`);
+    // the same seed, the same sheet
+    assert.deepStrictEqual(S.ideaFacts({ db, idea, markets: world.markets, from, to, windows, split: ALL_STUDY }), got);
+  } finally {
+    db.close();
+  }
+});

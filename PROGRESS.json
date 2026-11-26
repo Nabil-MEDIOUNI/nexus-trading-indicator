@@ -143,8 +143,8 @@
    "chapter": 3,
    "kind": "done when",
    "item": "The count and the fact sheet show the sample size and the number of days on every figure, and every fact shows its baseline beside it.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "The count shows windows and days on each part, the fact sheet (tools/search.js ideaFacts) each time with its cases and days, its windows beside a random minute of the same session window on each Study day. tests/idea-examples.test.js works one window out by hand and holds every figure to its count and days. Range units and tag splits come with A1's shapes"
   },
   {
    "id": "c4-001",

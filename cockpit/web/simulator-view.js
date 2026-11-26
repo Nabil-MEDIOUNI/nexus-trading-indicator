@@ -399,8 +399,18 @@
       + `${row("By year", Object.entries(s.by_year || {}).sort((a, b) => a[0] - b[0]).map(([y, v]) => `${y} ${v}`).join(", "))}${row("By market", top(s.by_market, 8))}`
       + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${s.by_weekday[d]}`).join(", "))}`
       + `${s.a_day != null ? row("On a day with one", `${s.a_day} ${s.a_day === 1 ? "window" : "windows"} across your markets`) : ""}</dl>`
+      + factsOf(p.facts)
       + (e.a_week ? `<p>About ${e.a_week} windows a week on your markets. Passing your account takes about ${e.trades_needed} trades at +0.20R a trade: ${e.weeks_every} weeks taking every window, ${e.weeks_four_in_ten} weeks taking 4 in 10.</p>` : `<p>No window on Study: it cannot carry an account.</p>`)
       + `</div>`;
+  }
+  // what price usually does after its windows, beside a random minute of the same session window (PLAN.md Chapter 3):
+  // each line with its count and days. Facts describe: no entry, no stop, no R, never a signal
+  function factsOf(f) {
+    if (!f || !f.windows.n) return "";
+    const pct = (x) => `${x > 0 ? "+" : ""}${x.toFixed(2)}%`;
+    const line = (label, a) => (a && a.n ? `<span class="sim-fact"><b>${label}</b>: higher in ${a.higher}% of ${plural(a.n, "case", "cases")} on ${plural(a.days, "day", "days")}, middle ${pct(a.ret.mid)} (half between ${pct(a.ret.low)} and ${pct(a.ret.high)}), ran up ${a.up.mid.toFixed(2)}% and down ${a.down.mid.toFixed(2)}%</span>` : `<span class="sim-fact"><b>${label}</b>: none</span>`);
+    return `<p><b>What price usually does</b></p><p class="k">Measured forward from the price at its open, on Study only. A fact matters only where it differs from a random minute of the same window.</p>`
+      + `<dl class="sim-sum">${f.horizons.map((h) => `<div class="sim-sum-row"><dt>After ${esc(h)}</dt><dd>${line("Its windows", f.windows.at[h])}${line("A random minute", f.baseline.at[h])}</dd></div>`).join("")}</dl>`;
   }
   async function askCount(btn) {
     if (busy || !sim) return;
