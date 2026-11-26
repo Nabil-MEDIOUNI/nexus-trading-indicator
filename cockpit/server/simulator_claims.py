@@ -17,12 +17,12 @@ import re
 TYPES = ("bias", "trigger", "level", "zone", "tool", "stop", "target", "skip")
 
 _TF = [
-    (r"\b1 ?m(in)?\b|\b1-minute\b", "1m"),
-    (r"\b5 ?m(in)?\b", "5m"),
-    (r"\b15 ?m(in)?\b", "15m"),
-    (r"\b30 ?m(in)?\b", "30m"),
-    (r"\b1 ?h(our)?\b|\bh1\b", "1h"),
-    (r"\b4 ?h(our)?\b|\bh4\b", "4h"),
+    (r"\b1[ -]?m(in(ute)?s?)?\b|\bone minute\b", "1m"),
+    (r"\b5[ -]?m(in(ute)?s?)?\b|\bfive minutes?\b", "5m"),
+    (r"\b15[ -]?m(in(ute)?s?)?\b|\bfifteen minutes?\b", "15m"),
+    (r"\b30[ -]?m(in(ute)?s?)?\b|\bthirty minutes?\b", "30m"),
+    (r"\b1[ -]?h(our)?s?\b|\bh1\b|\bone hour\b|\bhourly\b", "1h"),
+    (r"\b4[ -]?h(our)?s?\b|\bh4\b|\bfour hours?\b", "4h"),
     (r"\bdaily\b|\b1d\b|\bd1\b", "1d"),
     (r"\bweekly\b|\b1w\b", "1w"),
     (r"\bhtf\b|\bhigher time ?frames?\b", "htf"),
@@ -43,8 +43,8 @@ _LEVELS = [
     (r"\bweekly low\b", "weekly low"),
     (r"\bdaily high\b", "daily high"),
     (r"\bdaily low\b", "daily low"),
-    (r"\basian? high\b", "Asia high"),
-    (r"\basian? low\b", "Asia low"),
+    (r"\basian? (session |range )?high\b", "Asia high"),
+    (r"\basian? (session |range )?low\b", "Asia low"),
     (r"\blondon high\b", "London high"),
     (r"\blondon low\b", "London low"),
     (r"\bnew york high\b|\bny high\b", "New York high"),
@@ -65,13 +65,17 @@ _ZONES = [
     (r"\bpremium\b", "premium"),
     (r"\bdiscount\b", "discount"),
 ]
-_RATIO = r"\b0?\.(5|618|62|705|79|382|786)\b|\b(50|61\.8|70\.5|79) ?%"
+_RATIO = r"\b0?\.(5|618|62|705|79|382|786)\b(?!\s?%)|\b(50|61\.8|70\.5|79) ?%"
 _TOOL = rf"\bfib(onacci)?\b|\bgolden pocket\b|\bequilibrium\b|{_RATIO}"
 _STOP = r"\bstop(?! hunt)\b|\bsl\b|\binvalidation\b"
-_TARGET = r"\btarget(ed|ing|s)?\b|\btp\b|\btake profit\b|\bquick win\b|\brunner\b|\bpartials?\b|\b\d+(\.\d+)? ?r\b"
+_TARGET = (
+    r"\btarget(ed|ing|s)?\b|\btp\b|\btake profit\b|\btook profit\b|\btaking profit\b|\bquick win\b|\brunner\b"
+    r"|\bpartials?\b|\b\d+(\.\d+)? ?r\b|\b(rr|r:r|risk reward)\b"
+)
 _SKIP = (
-    r"\bskip(ped|ping)?\b|\bno trade\b|\bpass(ed)?\b|\bdidn'?t take\b|\bdid not take\b|\btoo deep\b|\bno reaction\b"
-    r"|\bchop(py)?\b|\bnothing clean\b|\bnews\b|\btoo late\b|\btoo far\b|\bwindow was ending\b|\bsession was ending\b"
+    r"\bskip(ped|ping)?\b|\bno trade\b|\bpass(ed)?\b(?! (through|above|below|over|under|into)\b)|\bdidn'?t take\b"
+    r"|\bdid not take\b|\btoo deep\b|\bno reaction\b|\bchop(py)?\b|\bnothing clean\b|\btoo late\b|\btoo far\b"
+    r"|\bwindow was ending\b|\bsession was ending\b"
 )
 _STRUCT = r"\bswing\b|\binternal\b|\bstructure\b|\btrend\b|\bbias\b|\bema\b"
 _ADJ = r"\b(bullish|bearish|uptrend|downtrend)\b"
@@ -84,7 +88,10 @@ _EVENT = [
     ),
     (r"\bbos\b|\bbreak of structure\b|\bbroke structure\b", "BOS"),
 ]
-_SWEEP = r"\bswe(e)?pt?\b|\bsweep(s|ing)?\b|\bgrab(bed)?\b|\braid(ed)?\b|\btook\b|\btaken\b|\bstop hunt\b"
+_SWEEP = (
+    r"\bswe(e)?pt?\b|\bsweep(s|ing)?\b|\bgrab(bed)?\b|\braid(ed)?\b|\btaken\b|\bstop hunt\b"
+    r"|\btook\b(?! (profit|partials|the long|the short|the trade|it)\b)"
+)
 
 
 def _find(pairs, s):
@@ -92,14 +99,26 @@ def _find(pairs, s):
 
 
 def _dir(s):
-    m = re.search(_DIR, s)
-    if not m:
+    """The direction a clause says: the word after the structure it names when it names one ("Short because the 1H
+    swing is bullish" is a swing up), else the first. "not" or "no longer" before it gives "not up" or "not down"."""
+    found = list(re.finditer(_DIR, s))
+    if not found:
         return None
-    return "up" if m.group(1) in ("bullish", "up", "long", "uptrend") else "down"
+    st = re.search(r"\b(swing|internal|ema|structure|trend)\b", s)
+    m = next((x for x in found if st and x.start() > st.start()), found[0])
+    d = "up" if m.group(1) in ("bullish", "up", "long", "uptrend") else "down"
+    before = s[max(0, m.start() - 16) : m.start()]
+    return (
+        f"not {d}"
+        if re.search(r"\b(not|no longer|isn'?t|wasn'?t|never)\b", before)
+        else d
+    )
 
 
 def _r(s):
-    m = re.search(r"\b(\d+(\.\d+)?) ?r\b", s)
+    m = re.search(r"\b(\d+(\.\d+)?) ?r\b", s) or re.search(
+        r"\b1 ?: ?(\d+(\.\d+)?)\b", s
+    )  # "2R", or "RR is 1:3"
     return float(m.group(1)) if m else None
 
 
@@ -107,9 +126,7 @@ def sentences(text):
     """His why cut into sentences: at a full stop, a question or an exclamation mark, or a new line. A price's dot stays."""
     out = []
     for line in str(text or "").splitlines():
-        out += [
-            x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", line) if x.strip()
-        ]
+        out += [x.strip() for x in re.split(r"(?<=[.!?])\s+", line) if x.strip()]
     return out
 
 
@@ -178,11 +195,26 @@ def _clause(c):
                     "event": event or "sweep",
                     "dir": _dir(c) if event else None,
                     "level": level,
+                    # the structure that broke, when he names it (the engine reads the internal one)
+                    "kind": next(
+                        (k for k in ("swing", "internal") if re.search(rf"\b{k}\b", c)),
+                        None,
+                    )
+                    if event
+                    else None,
                 },
             }
         )
     if level:
-        out.append({"type": "level", "params": {"name": level}})
+        # "close" or "far" is what the check holds the distance to, in Asia ranges (the review of Chapter 5, M5)
+        near = (
+            True
+            if re.search(r"\b(close|near|nearby|right at|just (above|below))\b", c)
+            else False
+            if re.search(r"\b(far|away|distant)\b", c)
+            else None
+        )
+        out.append({"type": "level", "params": {"name": level, "near": near}})
     if zone:
         out.append({"type": "zone", "params": {"kind": zone, "tf": tf, "dir": _dir(c)}})
     return out
@@ -203,9 +235,14 @@ def _side(c):
 
 
 def _ratio(c):
-    m = re.search(r"\b0?\.(5|618|62|705|79|382|786)\b", c)
+    m = re.search(
+        r"\b0?\.(5|618|62|705|79|382|786)\b(?!\s?%)", c
+    )  # "0.5% above entry" is no ratio
     if m:
         return float("0." + m.group(1))
+    m = re.search(r"\b(50|61\.8|70\.5|79) ?%", c)  # "the 50% retrace"
+    if m:
+        return {"50": 0.5, "61.8": 0.618, "70.5": 0.705, "79": 0.79}[m.group(1)]
     if re.search(r"\bgolden pocket\b", c):
         return 0.62
     if re.search(r"\bequilibrium\b", c):
@@ -261,6 +298,8 @@ def types_of(sentence):
 
 # ---- each claim against the engine at the cursor (PLAN.md Chapter 5, Claims: "What the engine checks")
 DAY = 86400000
+# the minutes his levels are read from: the previous week whole from any cursor, Sunday 23:59 too (review 5, M2)
+LEVELS_SPAN = 15 * DAY
 HOUR = 3600000
 _TF_STATE = {"htf": "4h"}  # "HTF" is read on the 4H
 
@@ -279,7 +318,11 @@ def levels_at(rows, at):
             return
         after = [r for r in rows if r[0] > made]
         swept = any((r[2] > price) if side == "high" else (r[3] < price) for r in after)
-        out[name] = {"price": price, "swept": swept}
+        out[name] = {
+            "price": price,
+            "swept": swept,
+            "made": made,
+        }  # made: kept on the server, never shown
 
     for box in reversed(RC.sessions(rows, at, keep=40, raw=True)):
         name = {"Asia": "Asia", "London": "London", "New York AM": "New York"}.get(
@@ -304,6 +347,41 @@ def levels_at(rows, at):
             put(f"{name} high", hi[2], hi[0], "high")
             put(f"{name} low", lo[3], lo[0], "low")
     return out
+
+
+def first_cross(rows, level, high):
+    """The first minute after a level was made that traded through it, or None (the review of Chapter 5, M3: never a
+    minute before the level was there)."""
+    made = level.get("made", -1)
+    hit = next(
+        (
+            r
+            for r in rows
+            if r[0] > made
+            and (r[2] > level["price"] if high else r[3] < level["price"])
+        ),
+        None,
+    )
+    return hit[0] if hit else None
+
+
+_TF_MS = {
+    "1m": 60000,
+    "5m": 300000,
+    "15m": 900000,
+    "30m": 1800000,
+    "1h": 3600000,
+    "4h": 14400000,
+    "1d": 86400000,
+}
+RECENT_CANDLES = (
+    12  # a break he names as his trigger is one of the last 12 candles of its timeframe
+)
+
+
+def _ago(ms):
+    m = round(ms / 60000)
+    return f"{m} minutes ago" if m < 120 else f"{round(m / 60)} hours ago"
 
 
 def _pct(a, b):
@@ -335,14 +413,40 @@ def check(claims, state, levels, price, pos=None):
                 else f["swing"]["bias"]
             )
             engine = f"{p['tf'].upper() if p['tf'] != '1d' else 'Daily'} {kind} {v}"
-            agree = v == p.get("dir")
+            want = p.get("dir") or ""
+            agree = v != want[4:] if want.startswith("not ") else v == want
+        elif (
+            t == "trigger"
+            and p.get("event") in ("CHoCH", "BOS")
+            and p.get("kind") == "swing"
+        ):
+            engine = "the engine reads the breaks of internal structure only"  # no answer, said (M4)
         elif t == "trigger" and p.get("event") in ("CHoCH", "BOS") and f:
             lb = f["internal"].get("lastBreak")
-            engine = f"last break {lb['kind']} {lb['dir']}" if lb else "no break yet"
+            age = (
+                f["closedTo"] - lb["at"]
+                if lb
+                and isinstance(f.get("closedTo"), (int, float))
+                and lb.get("at") is not None
+                else None
+            )
+            engine = (
+                (
+                    f"last break {lb['kind']} {lb['dir']}"
+                    + (f", {_ago(age)}" if age is not None else "")
+                )
+                if lb
+                else "no break yet"
+            )
+            # the break he names is a recent one: within the last candles of its timeframe (the review of Chapter 5, M4)
+            recent = age is None or age <= RECENT_CANDLES * _TF_MS.get(
+                p.get("tf"), 300000
+            )
             agree = bool(
                 lb
                 and lb["kind"] == p["event"]
                 and (p.get("dir") is None or lb["dir"] == p["dir"])
+                and recent
             )
         elif (
             t == "trigger"
@@ -354,8 +458,21 @@ def check(claims, state, levels, price, pos=None):
             agree = lv["swept"]
         elif t == "level" and p.get("name") in (levels or {}) and price:
             lv = levels[p["name"]]
-            engine = f"{p['name']} {_away(lv['price'], price)}, {'swept' if lv['swept'] else 'not swept'}"
-            agree = True
+            # its distance in percent and in Asia ranges: "close" agrees within one range, "far" beyond it (M5)
+            hi, lo = (
+                (levels.get("Asia high") or {}).get("price"),
+                (levels.get("Asia low") or {}).get("price"),
+            )
+            ranges = (
+                abs(lv["price"] - price) / (hi - lo) if hi and lo and hi > lo else None
+            )
+            engine = (
+                f"{p['name']} {_away(lv['price'], price)}"
+                + (f", {ranges:.1f} Asia ranges" if ranges is not None else "")
+                + f", {'swept' if lv['swept'] else 'not swept'}"
+            )
+            near = p.get("near")
+            agree = None if near is None or ranges is None else (ranges <= 1) == near
         elif t == "zone" and p.get("kind") == "fair value gap":
             g = (state or {}).get(p.get("tf") or "15m") or {}
             fvg = g.get("fvg") or {}
@@ -384,7 +501,16 @@ def check(claims, state, levels, price, pos=None):
                     else pos["stop"] < lv["price"]
                 )
                 engine = f"stop {abs(_pct(pos['stop'], lv['price'])):.2f}% {'beyond' if beyond else 'inside'} the {p['level']}"
-                agree = beyond
+                # the side he says, above or below, is checked too (the review of Chapter 5, L6)
+                side = p.get("side")
+                on_side = (
+                    (pos["stop"] > lv["price"])
+                    if side == "above"
+                    else (pos["stop"] < lv["price"])
+                    if side == "below"
+                    else True
+                )
+                agree = beyond and on_side
             else:
                 engine = (
                     f"stop {abs(_pct(pos['stop'], pos['entry'])):.2f}% from the entry"

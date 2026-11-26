@@ -89,6 +89,58 @@ class ThePicker(unittest.TestCase):
         self.assertEqual(wrong, [])
 
 
+class LooseSentences(unittest.TestCase):
+    """The review of Chapter 5, M1: sentences he would really write, each with what it must give."""
+
+    def claims(self, text):
+        return [(x["type"], x["params"]) for x in K.parse(text)["claims"]]
+
+    def test_a_small_letter_still_starts_a_sentence(self):
+        got = K.parse("asia low got swept. 5m choch up. target 2r")
+        self.assertEqual(got["sentences"], 3)
+        self.assertEqual(
+            [x["type"] for x in got["claims"]],
+            ["trigger", "level", "trigger", "target"],
+        )
+
+    def test_not_and_no_longer_turn_the_direction(self):
+        self.assertEqual(
+            self.claims("1H is not bullish."),
+            [("bias", {"tf": "1h", "kind": None, "dir": "not up"})],
+        )
+        self.assertEqual(
+            self.claims("4H swing is no longer bearish.")[0][1]["dir"], "not down"
+        )
+
+    def test_the_direction_is_the_one_its_structure_names(self):
+        self.assertEqual(
+            self.claims("Short because the 1H swing is bullish.")[0][1],
+            {"tf": "1h", "kind": "swing", "dir": "up"},
+        )
+
+    def test_a_timeframe_spelled_out(self):
+        self.assertEqual(self.claims("The 5 minute CHoCH was up.")[0][1]["tf"], "5m")
+        self.assertEqual(self.claims("Into the 15 minute FVG.")[0][1]["tf"], "15m")
+        self.assertEqual(self.claims("The 4 hour swing is bearish.")[0][1]["tf"], "4h")
+
+    def test_no_false_skip_sweep_or_ratio(self):
+        self.assertEqual(K.types_of("Price passed through the London high."), ["level"])
+        self.assertEqual(K.types_of("The news was bullish."), [])
+        self.assertEqual(K.types_of("I took profit at the Asia high."), ["target"])
+        self.assertEqual(self.claims("Stop 0.5% above entry.")[0][1]["tool"], None)
+
+    def test_names_he_uses_for_levels_targets_and_ratios(self):
+        self.assertEqual(
+            K.types_of("Asia session high was taken."), ["trigger", "level"]
+        )
+        self.assertEqual(K.types_of("Asian range low swept."), ["trigger", "level"])
+        self.assertEqual(
+            self.claims("RR is 1:3.")[0],
+            ("target", {"R": 3.0, "level": None, "tf": None}),
+        )
+        self.assertEqual(self.claims("Entry on the 50% retrace.")[0][1]["ratio"], 0.5)
+
+
 class TheParameters(unittest.TestCase):
     def one(self, text, kind):
         got = [x for x in K.parse(text)["claims"] if x["type"] == kind]
@@ -108,7 +160,7 @@ class TheParameters(unittest.TestCase):
     def test_a_trigger_names_its_event_and_a_sweep_its_level(self):
         self.assertEqual(
             self.one("5m CHoCH down.", "trigger"),
-            {"tf": "5m", "event": "CHoCH", "dir": "down", "level": None},
+            {"tf": "5m", "event": "CHoCH", "dir": "down", "level": None, "kind": None},
         )
         self.assertEqual(
             self.one("Asia low got swept.", "trigger")["level"], "Asia low"
@@ -175,6 +227,29 @@ LEVELS = {
 }
 
 
+class TheLevelsSpan(unittest.TestCase):
+    """The review of Chapter 5, M2: the minutes read for his levels reach back over the whole previous week from any
+    cursor, Sunday 23:59 too, and the routes read that span."""
+
+    def test_the_span_holds_the_previous_week_from_a_sunday_night(self):
+        H = 3600000
+        sunday = (
+            1705272000000 + 23 * H + 59 * 60000
+        )  # Sun 14 Jan 2024 23:59 Berlin is 22:59 UTC
+        prev_monday = 1704668400000 - 7 * 24 * H  # Mon 1 Jan 2024 00:00 Berlin
+        self.assertLessEqual(sunday - K.LEVELS_SPAN, prev_monday)
+
+    def test_the_routes_read_that_span(self):
+        import inspect
+
+        import simulator_asks
+        import simulator_courses
+
+        for mod in (simulator_asks, simulator_courses):
+            self.assertNotIn("8 * B.DAY", inspect.getsource(mod), mod.__name__)
+            self.assertIn("K.LEVELS_SPAN", inspect.getsource(mod), mod.__name__)
+
+
 class TheCheck(unittest.TestCase):
     """Each claim against the engine (PLAN.md Chapter 5): its value beside it, agree or not, or no answer."""
 
@@ -206,7 +281,7 @@ class TheCheck(unittest.TestCase):
             got,
             [
                 ("trigger", "Asia low swept", True),
-                ("level", "Asia low 1.00% below, swept", True),
+                ("level", "Asia low 1.00% below, swept", None),
             ],
         )
 
@@ -246,6 +321,71 @@ class TheCheck(unittest.TestCase):
         )  # no position yet
 
 
+class AfterTheReview(unittest.TestCase):
+    """The review of Chapter 5: M3, M4, M5, L6."""
+
+    def test_a_level_knows_when_it_was_made_and_crossed_looks_after_it(self):
+        H, M = 3600000, 60000
+        day = 1704668400000  # Mon 8 Jan 2024 00:00 Berlin
+        # 03:00 trades at 101, London (08:00 to 11:00) makes its high of 100.5 at 09:30: crossing it at 03:00 is not one
+        rows = [[day + 3 * H, 100, 101, 99.9, 100, 1]] + [
+            [day + 8 * H + i * M, 100, 100.5 if i == 90 else 100.2, 99.9, 100, 1]
+            for i in range(180)
+        ]
+        rows += [[day + 12 * H, 100, 100.8, 100, 100.6, 1]]
+        lv = K.levels_at(rows, day + 13 * H)["London high"]
+        self.assertEqual((lv["price"], lv["made"]), (100.5, day + 8 * H + 90 * M))
+        self.assertEqual(K.first_cross(rows, lv, True), day + 12 * H)
+
+    def test_a_break_is_checked_with_its_time_and_a_swing_break_has_no_answer(self):
+        old = state(brk=("CHoCH", "down"))
+        for f in old.values():
+            f["internal"]["lastBreak"]["at"] = 0
+            f["closedTo"] = (
+                100 * 3600000
+            )  # the break is 100 hours old: not the trigger he means
+        got = K.check(K.parse("5m CHoCH down.")["claims"], old, LEVELS, 100.0)[0]
+        self.assertFalse(got["agree"])
+        self.assertIn("ago", got["engine"])
+        swing = K.check(K.parse("1H swing CHoCH up.")["claims"], state(), LEVELS, 100.0)
+        self.assertEqual(
+            [(x["type"], x["agree"]) for x in swing if x["type"] == "trigger"],
+            [("trigger", None)],
+        )
+
+    def test_a_level_said_close_or_far_is_checked_in_asia_ranges(self):
+        lv = {
+            "Asia low": {"price": 95.0, "swept": False},
+            "Asia high": {"price": 96.0, "swept": False},
+        }
+        far = K.check(K.parse("Asia low is close.")["claims"], state(), lv, 100.0)[0]
+        self.assertEqual(
+            (far["agree"], far["engine"]),
+            (False, "Asia low 5.00% below, 5.0 Asia ranges, not swept"),
+        )
+        near = K.check(
+            K.parse("Asia high is close.")["claims"],
+            state(),
+            {
+                "Asia high": {"price": 99.5, "swept": False},
+                "Asia low": {"price": 98.5, "swept": False},
+            },
+            100.0,
+        )[0]
+        self.assertTrue(near["agree"])
+
+    def test_a_stop_on_the_wrong_side_of_its_level_differs(self):
+        short = {"side": "short", "entry": 100.0, "stop": 101.2, "target": 97.6}
+        got = K.check(
+            K.parse("Stop below the previous day high.")["claims"],
+            state(),
+            LEVELS,
+            100.0,
+            short,
+        )[0]
+        self.assertFalse(got["agree"])
+
+
 class TheLevels(unittest.TestCase):
     def test_the_previous_day_and_its_sweep_from_the_minutes(self):
         H, M = 3600000, 60000
@@ -259,7 +399,10 @@ class TheLevels(unittest.TestCase):
             for i in range(30)
         ]
         got = K.levels_at(rows, day + 3 * H)
-        self.assertEqual(got["previous day high"], {"price": 100.5, "swept": True})
+        self.assertEqual(
+            got["previous day high"],
+            {"price": 100.5, "swept": True, "made": day - 20 * H + 30 * M},
+        )
         self.assertEqual(got["previous day low"]["price"], 99.9)
 
 

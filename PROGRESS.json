@@ -207,8 +207,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "With AI switched off I can complete a window and a batch.",
-   "passes": true,
-   "note": "Settings has Ask Claude (settings.json key claude, added, default on). Off: claude_runner.ask_claude refuses with 409 claude-off, the day starts no talk, and his claims are picked from lists, each written as a sentence the claims reader knows (tests/test_simulator_claims.py ThePicker: every pick reads back as its claim). e2e/simulator-day.spec.js 'with Claude off a whole day is done'. tests/test_simulator_batch.py ScriptedBatch runs its 40 days with Claude off"
+   "passes": false,
+   "note": "Reopened by the review of Chapter 5 (M7): with Claude off a blind day and a batch complete, but a window needs an idea, and only Claude writes an idea card. It passes again with c16-002 (an idea from the form with AI off, U1-1). Built so far: the switch, the claim picker, the batch proving the switch (talk refused with claude-off)"
   },
   {
    "id": "fix-003",

@@ -72,7 +72,7 @@ def run(c, rid, name, args, upto=None):
     # of Chapter 5, H1: Claude learned how a trade ended from a lookup)
     at = min(r["moment"], r["end"]) if upto is None else min(upto, r["moment"])
     _, now, _, k = C._prices_now(c, r, at)
-    rows = [x for x in B.minutes(r["coin"], at - 8 * B.DAY, at) if x[0] + B.M <= at]
+    rows = [x for x in B.minutes(r["coin"], at - K.LEVELS_SPAN, at) if x[0] + B.M <= at]
     day = [x for x in rows if x[0] >= r["start"]]
 
     def px(p):
@@ -126,14 +126,13 @@ def run(c, rid, name, args, upto=None):
                 "why": "no such level: " + ", ".join(sorted(K.levels_at(rows, at))),
             }
         high = "high" in str(args.get("level"))
-        hit = next(
-            (x for x in day if (x[2] > lv["price"] if high else x[3] < lv["price"])),
-            None,
-        )
+        hit = K.first_cross(
+            rows, lv, high
+        )  # never a minute before the level was made (the review of Chapter 5, M3)
         return {
             "ok": True,
             "level": px(lv["price"]),
-            "crossed_at": _clock(hit[0]) if hit else None,
+            "crossed_at": _clock(hit) if hit else None,
         }
     if name == "state":
         tf = str(args.get("tf") or "")

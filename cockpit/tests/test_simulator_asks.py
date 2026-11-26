@@ -63,7 +63,29 @@ class TheThirtyQuestions(TD.DayBase):
                     lambda a, b: a == b,
                 ),
             ]
-            if kind == "taken":
+            # the planted day before it on this market, from the same key: the previous day's high and low (review 5, M8)
+            prev = self.prev_day(coin, d)
+            if prev is not None:
+                lv = self.ask("levels")["levels"]
+                questions = (
+                    questions[:1]
+                    + questions[2:4]
+                    + [
+                        (
+                            "the previous day's high",
+                            lv["previous day high"]["price"] * k,
+                            prev["high"],
+                            close,
+                        ),
+                        (
+                            "the previous day's low",
+                            lv["previous day low"]["price"] * k,
+                            prev["low"],
+                            close,
+                        ),
+                    ]
+                )
+            elif kind == "taken":
                 questions.append(
                     (
                         "the day's low and its time",
@@ -72,7 +94,7 @@ class TheThirtyQuestions(TD.DayBase):
                         lambda a, b: close(a[0], b[0]) and a[1] == b[1],
                     )
                 )
-            else:
+            elif prev is None:
                 questions.append(("the day's high", rng["high"] * k, d["high"], close))
             for q, got, want, same in questions:
                 asked += 1
@@ -88,6 +110,17 @@ class TheThirtyQuestions(TD.DayBase):
             self.assertEqual(st, 200, got)
         self.assertEqual(asked, 30)
         self.assertEqual(wrong, [])
+
+    def prev_day(self, coin, d):
+        """The planted day the Berlin day before this one, on this market, or None (a Monday's Sunday is not planted)."""
+        return next(
+            (
+                x
+                for x in self.known["days"]
+                if x["coin"] == coin and x["berlinStart"] == d["berlinStart"] - 86400000
+            ),
+            None,
+        )
 
     def test_a_lookup_never_reads_past_the_cursor(self):
         c, r, d = self.day("taken", "BTC", 0)
