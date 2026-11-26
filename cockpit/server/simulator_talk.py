@@ -81,9 +81,21 @@ def _candles(c, r, upto, tf="15m", frm=None):
     )
 
 
+LOOKUPS = """THE ENGINE'S LOOKUPS, FOR YOU ONLY
+Every number you give him comes from the candles below or from a lookup, never from memory. If neither has it, say
+the chart does not say. To ask, reply with only lines like these, one a lookup, and you get the answers:
+ASK sessions {}            each session so far: its high and low
+ASK levels {}              his named levels (previous day, previous week, Asia, London, New York): price, swept or not
+ASK range {}               the day's low and high so far, with their times
+ASK crossed {"level": "Asia low"}   the first minute that traded through that level
+ASK state {"tf": "1h"}     swing, internal, last break, EMA and a gap the price is in, on 5m, 15m, 1h, 4h or 1d
+ASK measure {"from": "08:00", "to": "09:30"}   the change in percent between two closes of the day
+Each answer stops at the moment below, as everything you see does."""
+
+
 def prompt(c, r, pos, start=False):
     """The whole prompt for Claude's next reply: about one position, or about the day when `pos` is None."""
-    lines = [TEACH, "", "THE DAY"]
+    lines = [TEACH, "", LOOKUPS, "", "THE DAY"]
     lines.append(
         "A past day of a market, its name and date hidden."
         + (

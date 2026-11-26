@@ -2273,7 +2273,6 @@ def _talk(c, rid, headers, read_body):
     {"start": true} for Claude to open it. Both are kept, never changed. Claude is asked outside the course's hold (a reply
     can take minutes). When Claude cannot answer, his words stay and the answer says why. A retry of the same request never
     asks Claude twice."""
-    import claude_runner
     import simulator_talk as T
     from http_utils import HttpError
 
@@ -2394,7 +2393,7 @@ def _talk(c, rid, headers, read_body):
         if start:  # under the same hold as the check above
             _STARTING.add(reply_key)
     try:
-        reply = claude_runner.ask_claude(ask)
+        reply = _with_lookups(ask, cid, rid)
     except HttpError as e:
         raise Problem(
             409 if e.code in ("stopped", "claude-off") else 502,
@@ -2414,6 +2413,41 @@ def _talk(c, rid, headers, read_body):
             )
         c = course(cid)
     return 201, {}, _one(c, rid)
+
+
+def _with_lookups(ask, cid, rid):
+    """Claude's reply, its lookups answered (PLAN.md Chapter 5, What you can ask for): a reply that asks (ASK <name> <json>)
+    gets the engine's answers, up to the cursor, and is asked again, at most simulator_asks.ASK_ROUNDS times. The answer
+    he sees never holds an ASK line."""
+    import re
+
+    import claude_runner
+    import simulator_asks as A
+
+    reply = claude_runner.ask_claude(ask)
+    for _ in range(A.ASK_ROUNDS):
+        wanted = A.asks_in(reply)[:4]
+        if not wanted:
+            break
+        c = course(cid)
+        said = []
+        for name, args in wanted:
+            try:
+                got = A.run(c, rid, name, args)
+            except Problem as e:
+                got = {"ok": False, "why": e.detail}
+            said.append(f"ASK {name} {json.dumps(args)}\n{json.dumps(got)}")
+        ask = (
+            ask
+            + "\n\nYOUR LOOKUPS AND THEIR ANSWERS\n"
+            + "\n".join(said)
+            + "\n\nNow answer him. Every number you give comes from these answers or from the candles above."
+        )
+        reply = claude_runner.ask_claude(ask)
+    return (
+        re.sub(r"(?m)^\s*ASK\s+[a-z]+.*$\n?", "", reply).strip()
+        or "The chart does not say."
+    )
 
 
 def _position(c, rid, headers, read_body):

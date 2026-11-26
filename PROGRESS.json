@@ -199,8 +199,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "A fixed set of 30 questions with known answers in the engine's data is answered correctly from tools. It runs after every change to the chat.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "server/simulator_asks.py: the engine's lookups (sessions, levels, range, crossed, state, measure), each up to the cursor, on the page's scale. tests/test_simulator_asks.py: 30 questions on six planted days answered correctly, their answers from the planted history's own key. The talk answers Claude's ASK lines and asks again (simulator_courses._with_lookups, test_simulator_talk 'lookups are answered'). It runs with the server tests after every change to the chat"
   },
   {
    "id": "c5-003",

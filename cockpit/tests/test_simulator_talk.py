@@ -141,6 +141,39 @@ class Talk(TalkBase):
         self.assertIn("The weekly is down", self.prompts()[0])
         self.assertIn("None yet.", self.prompts()[0])
 
+    def test_claude_s_lookups_are_answered_and_its_reply_gives_their_numbers(self):
+        """PLAN.md Chapter 5, c5-002: a reply that asks (ASK sessions {}) gets the engine's answer and is asked again. What
+        he reads gives the number the lookup gave, and never an ASK line."""
+        import simulator_asks as A
+
+        self.use(
+            r"""import sys, json
+p = sys.stdin.read()
+if "YOUR LOOKUPS AND THEIR ANSWERS" not in p:
+    print("ASK sessions {}")
+else:
+    ans = json.loads(p.split("ASK sessions {}\n", 1)[1].split("\n", 1)[0])
+    asia = [x for x in ans["sessions"] if x["name"] == "Asia"]
+    print("The Asia low was %s." % (asia[-1]["low"] if asia else "not there"))
+"""
+        )
+        c = self.course()
+        r = self.deal_one(c)
+        st, _, body = self.req(
+            "POST", self.url(c, r), {"words": "Where was the Asia low?"}, key="ask-talk"
+        )
+        self.assertEqual(st, 201, body)
+        reply = body["talk"]["said"][-1]["words"]
+        course = C.course(c["id"])
+        asia = [
+            x
+            for x in A.run(course, r["id"], "sessions", {})["sessions"]
+            if x["name"] == "Asia"
+        ]
+        self.assertTrue(asia, "the day has its Asia session")
+        self.assertEqual(reply, f"The Asia low was {asia[-1]['low']}.")
+        self.assertNotIn("ASK", reply)
+
     def test_claude_opens_the_talk_of_a_position_he_just_placed(self):
         c, r, start = self.placed()
         st, _, body = self.req(
