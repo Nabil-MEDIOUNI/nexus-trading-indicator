@@ -53,6 +53,7 @@ class Leak(TD.DayBase):
             f"{base}/rounds/{rid}",
             f"{base}/how",
             f"{base}/account",
+            f"{base}/ideas",  # his ideas: their examples and counts are of Study days, never of this one
             "/api/v1/courses",
         ]
         # the candles asked from ten days before the moment to two days after it: the server must stop at the moment
@@ -89,6 +90,44 @@ class Leak(TD.DayBase):
         after = self.answers()
         changed = sorted(p for p in before if before[p] != after[p])
         self.assertEqual(changed, [], "these answers read past the cursor")
+
+    def test_a_window_of_his_idea_answers_nothing_past_its_cursor(self):
+        """PLAN.md Chapter 4, c4-001: a window round, dealt at its window's open inside the day, the same check."""
+        c, r, d = self.day("taken")
+        cid = self.c["id"]
+        self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds/{r['id']}/end",
+            {"why": "the test"},
+            key="leak-end",
+        )
+        day = C.course(cid)["rounds"][r["id"]]
+        # a window round on the same market and day, its cursor at 08:00 Berlin, written as the deal writes it
+        opens = day["start"] + 8 * 3600000
+        C._write(
+            cid,
+            "leak-window",
+            "round.dealt",
+            {
+                "kind": "window",
+                "coin": day["coin"],
+                "date": day["date"],
+                "moment": opens,
+                "idea": "i1",
+            },
+        )
+        rid = f"r{C.LOG.event_of(cid, 'leak-window')['n']}"
+        self.assertEqual(
+            C.course(cid)["rounds"][rid]["moment"],
+            opens,
+            "the cursor at the window's open",
+        )
+        self.r = {"id": rid}
+        before = self.answers()
+        self.cut = opens
+        after = self.answers()
+        changed = sorted(p for p in before if before[p] != after[p])
+        self.assertEqual(changed, [], "these answers read past the window's cursor")
 
     def test_the_test_catches_a_leak(self):
         """Proof that the test can fail: a cut one hour before the moment changes what the day has already shown."""

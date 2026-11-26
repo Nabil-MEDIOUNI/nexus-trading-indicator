@@ -484,11 +484,12 @@ def _fold_one(cid, c, e):
             d.get("release") or []
         )  # what Live trades: each earned setup's locked version
     elif t == "round.dealt":
-        if c["status"] != "locked" or d.get("kind") != "blind":
+        if c["status"] != "locked" or d.get("kind") not in ("blind", "window"):
             return c  # a round of a course that is not playing, or of a kind this code does not know, is passed over
         start, end = S.day_bounds(str(d["date"]), S.day_from(c))
         c["rounds"][f"r{e['n']}"] = {
-            "kind": "blind",
+            "kind": d.get("kind"),
+            "idea": d.get("idea") if d.get("kind") == "window" else None,
             "coin": str(d["coin"]),
             "date": str(d["date"]),
             "at": e["berlin"],
@@ -503,7 +504,12 @@ def _fold_one(cid, c, e):
                 ),
                 default=0,
             ),
-            "moment": start,
+            # a window opens at its window's close (PLAN.md Chapter 4), a blind day at the day's start
+            "moment": d["moment"]
+            if d.get("kind") == "window"
+            and isinstance(d.get("moment"), int)
+            and start <= d["moment"] < end
+            else start,
             "end": end,
             # PLAN.md Chapter 2: a market added after the freeze, its windows marked
             **(
@@ -1370,6 +1376,27 @@ def _ms_of(date):
     )  # midday: the day's own part
 
 
+def _pick_window(c, iid, key):
+    """A window of his idea for the session (PLAN.md Chapter 4): unseen, Study, spread evenly over years and markets.
+    The one of the year and the market served least so far, a seeded draw between equals. (coin, date, t) or None."""
+    import simulator_ideas as I
+
+    choices = I.window_choices(c, iid, _seen_everywhere())
+    if not choices:
+        return None
+    served = [r for r in c["rounds"].values() if r.get("kind") == "window"]
+    by_year, by_coin = {}, {}
+    for r in served:
+        by_year[r["date"][:4]] = by_year.get(r["date"][:4], 0) + 1
+        by_coin[r["coin"]] = by_coin.get(r["coin"], 0) + 1
+    least = min((by_year.get(d[:4], 0), by_coin.get(coin, 0)) for coin, d, _ in choices)
+    pool = [
+        x for x in choices if (by_year.get(x[1][:4], 0), by_coin.get(x[0], 0)) == least
+    ]
+    seed = int(hashlib.sha256(f"{c['id']}|{key}".encode()).hexdigest(), 16)
+    return pool[seed % len(pool)]
+
+
 def _copy(cid, headers, read_body):
     """POST /courses/<id>/copy {name}: a new simulation with its windows, style, markets and chart, nothing it traded. The
     way to change what froze at the first window (PLAN.md Chapter 2). The copy keeps his rules as Settings hold them now."""
@@ -1689,13 +1716,17 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
     key = _need_key(headers)
     body = _body(read_body)
     kind = body.get("kind", "blind")
-    if kind not in S.KINDS or set(body) - {"kind"}:
+    if (
+        kind not in S.KINDS
+        or set(body) - {"kind", "idea"}
+        or (kind == "window") != ("idea" in body)
+    ):
         raise Problem(
             422,
             "invalid",
             "A value is not allowed",
-            "A round is blind, the only kind.",
-            [{"pointer": "/kind", "detail": "blind"}],
+            "A round is a blind day, or a window of one of his ideas: {kind: window, idea}.",
+            [{"pointer": "/kind", "detail": "blind, or window with its idea"}],
         )
     with LOG.hold(cid):
         c = course(cid)
@@ -1745,11 +1776,16 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 "Continue the day you left open. The next day opens once it is ended.",
                 more={"day": still},
             )
+        moment = None
         try:
-            choices, seed = S.candidates(c, key, _seen_everywhere())
-            got = (
-                choices[seed % len(choices)] if choices else None
-            )  # a random unseen day
+            if kind == "window":
+                got = _pick_window(c, body["idea"], key)
+                moment = got[2] if got else None
+            else:
+                choices, seed = S.candidates(c, key, _seen_everywhere())
+                got = (
+                    choices[seed % len(choices)] if choices else None
+                )  # a random unseen day
         except S.NotReady as err:
             raise Problem(
                 503,
@@ -1764,7 +1800,13 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 "No day left",
                 "You have seen every past day there is. The newest 12 months are kept back.",
             )
-        _write(cid, key, "round.dealt", {"kind": kind, "coin": got[0], "date": got[1]})
+        _write(
+            cid,
+            key,
+            "round.dealt",
+            {"kind": kind, "coin": got[0], "date": got[1]}
+            | ({"moment": moment, "idea": body["idea"]} if kind == "window" else {}),
+        )
         rid = f"r{LOG.event_of(cid, key)['n']}"  # the event this deal wrote, never the newest of the list
         import simulator_check as X
 

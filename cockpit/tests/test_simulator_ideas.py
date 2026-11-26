@@ -815,6 +815,114 @@ class ShapeSearch(IdeaExamples):
             history_split.reset()
 
 
+class WindowRounds(IdeaExamples):
+    """PLAN.md Chapter 4, serve: a window of his confirmed idea, dealt as a blind round at the window's open."""
+
+    def counted(self):
+        self.day("taken")
+        cid = self.c["id"]
+        # the day the base dealt is left open: ended, so the next can be dealt
+        for rid in list(C.course(cid)["rounds"]):
+            self.req(
+                "POST",
+                f"/api/v1/courses/{cid}/rounds/{rid}/end",
+                {"why": "the test"},
+                key=f"end-{rid}",
+            )
+        self.idea_read()
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds",
+            {"kind": "window", "idea": "i1"},
+            key="w0",
+        )
+        self.assertEqual((st, self.kind(got)), (409, "confirm-first"))
+        C._write(
+            cid,
+            "conf",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "reading": 1,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        self.problem(
+            self.req(
+                "POST",
+                f"/api/v1/courses/{cid}/rounds",
+                {"kind": "window", "idea": "i1"},
+                key="w1",
+            ),
+            409,
+            "count-first",
+        )
+        self.act("/ideas/i1/count", {}, "n1")
+        t0 = time.time()
+        while time.time() - t0 < 120:
+            idea = self.act("/ideas", None, None, "GET")[2]["ideas"][0]
+            if idea["count"] and not idea["counting"]:
+                break
+            time.sleep(0.3)
+        self.assertNotIn(
+            "moments",
+            idea["count"]["parts"]["study"],
+            "the page never carries the window list",
+        )
+        return cid
+
+    def test_a_window_is_dealt_at_its_open_unseen_and_another_after_it(self):
+        cid = self.counted()
+        windows = C.course(cid)["ideas"]["i1"]["count"]["parts"]["study"]["moments"]
+        self.assertTrue(windows)
+        st, _, r = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds",
+            {"kind": "window", "idea": "i1"},
+            key="w2",
+        )
+        self.assertEqual(st, 201, r)
+        rd = C.course(cid)["rounds"][r["id"]]
+        self.assertEqual(rd["kind"], "window")
+        self.assertIn(
+            [rd["coin"], rd["moment"]],
+            [list(w) for w in windows],
+            "one of its windows, the cursor at its open",
+        )
+        self.assertNotIn("coin", r, "blind: no market while it is open")
+        self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds/{r['id']}/end",
+            {"why": "the test"},
+            key="end-w2",
+        )
+        st, _, r2 = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds",
+            {"kind": "window", "idea": "i1"},
+            key="w3",
+        )
+        if st == 201:
+            self.assertNotEqual(
+                C.course(cid)["rounds"][r2["id"]]["date"],
+                rd["date"],
+                "never a day seen",
+            )
+        else:
+            self.assertEqual(self.kind(r2), "no-day-left")
+        self.problem(
+            self.req(
+                "POST", f"/api/v1/courses/{cid}/rounds", {"kind": "window"}, key="w4"
+            ),
+            422,
+            "invalid",
+        )
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,

@@ -120,6 +120,7 @@ function ideaCount(idea, markets, from, to) {
   // the clustering: on a day with a window, how many it holds across his markets
   out.study.a_day = out.study.days ? Math.round((s.length / out.study.days) * 10) / 10 : null;
   out.facts = out_facts; // what price usually does after its Study windows, beside a random minute (Study only)
+  out.study.moments = s.map((w) => [w.coin, w.t]); // the windows a session serves from (PLAN.md Chapter 4): its count stays `windows`
   return out;
 }
 
