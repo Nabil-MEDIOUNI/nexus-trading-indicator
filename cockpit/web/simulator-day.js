@@ -37,6 +37,7 @@
 
   let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
   let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
+  let why = ""; // his why not sent yet, kept through the repaints of every candle (PLAN.md Chapter 5)
   const talks = new Map(); // a talk's key ("day" or a trade's id) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
   let ask = null, grade = null, err = "", errAt = ""; // the small form open in the panel, his grade for the plan, the last refusal and the place it belongs to
@@ -196,6 +197,23 @@
     return `<div class="review-btns"><button type="button" class="btn${last ? " primary" : ""}" data-ask="pass">No trade today</button>${last ? "" : '<button type="button" class="btn ghost" id="sdKnown">I know this day</button>'}</div>`;
   }
 
+  // his whys as claims, each beside the engine's value at its minute. A claim the engine disagrees with waits for one of
+  // three answers (PLAN.md Chapter 5), and the day ends once each has one
+  const CLAIM = { bias: "a bias", trigger: "a trigger", level: "a level", zone: "a zone", tool: "a tool", stop: "a stop", target: "a target", skip: "a skip" };
+  const OUTCOME = { misread: "I misread", engine: "The engine is wrong", meaning: "We mean different things" };
+  function whysHtml() {
+    return `<div class="sd-pos sd-whys">` + (round.whys || []).map((w, n) => `<h5 class="sd-sub">Your why at ${esc(clock(w.at))}</h5><ul class="sd-notes sd-claims">${w.claims.map((x, i) => {
+      const said = w.outcomes[String(i)], key = `meaning:${n}:${i}`;
+      const verdict = x.agree === true ? "The chart agrees" : x.agree === false ? "The chart differs" : "The chart cannot check this";
+      const engine = x.engine ? `: ${esc(x.engine)}` : "";
+      const settle = x.agree === false && !said && !on.readOnly
+        ? (ask === key ? small(key, "What do you mean by it?", "The word as you use it, so the chart can learn it", "Save the meaning")
+          : `<div class="review-btns">${Object.entries(OUTCOME).map(([k, v]) => `<button type="button" class="btn" data-outcome="${k}" data-why="${n}" data-claim="${i}">${v}</button>`).join("")}</div>`)
+        : said ? `<p class="k">You said: ${esc(OUTCOME[said.outcome] || said.outcome)}${said.words ? `, ${esc(said.words)}` : ""}.</p>` : "";
+      return `<li><div class="sd-claim"><p>${esc(x.words)}</p><p class="k">Read as ${CLAIM[x.type] || esc(x.type)}. ${verdict}${engine}.</p>${settle}</div></li>`;
+    }).join("")}${w.candidates.map((s) => `<li><div class="sd-claim"><p>${esc(s)}</p><p class="k">Not read as a claim.</p></div></li>`).join("")}</ul>`).join("") + errLine("outcome") + `</div>`;
+  }
+
   function draftHtml(d) {
     const price = priceNow(), k = d.tool === "long" ? 1 : -1, en = d.points[0].p, st = d.points[1].p, tg = d.points[2].p;
     const head = `<p class="sd-line"><b>${SIDE[d.tool]}</b><span class="k">not placed yet</span></p>`;
@@ -207,6 +225,7 @@
     return `<div class="sd-pos is-draft" data-plan="${plan ? "1" : ""}">${head}`
       + (ok ? nums([["Entry", fmt(entry)], ["Stop", fmt(st)], ["Target", fmt(tg)], ["Reward", reward(entry, st, tg)]]) + `<p class="k">${esc(says)}</p>`
         + `<fieldset class="sd-grade" aria-describedby="sdGradeHint"><legend>Your grade</legend><p class="k" id="sdGradeHint">Given before the result, A, B or C.</p><div class="review-seg" role="group">${["A", "B", "C"].map((g) => `<button type="button" data-grade="${g}" aria-pressed="${grade === g}">${g}</button>`).join("")}</div></fieldset>`
+        + `<div class="sd-ask"><label for="sdWhy">Your why</label><textarea id="sdWhy" rows="3" maxlength="2000" placeholder="What you see, in your words. Each sentence is checked against the chart.">${esc(why)}</textarea></div>`
         + `<div class="review-btns"><button type="button" class="btn primary" id="sdGo">Go</button></div><p class="k">${esc(T.go)}</p>`
         : `<p class="k">${d.tool === "long" ? "A buy has its stop under the entry and its target above it." : "A sell has its stop above the entry and its target under it."} Drag them on the chart.</p>`)
       + `${errLine("draft")}</div>`;
@@ -232,7 +251,7 @@
   }
   // the small form open must fit the day as it is now: a plan that filled has no cancel, a day with a plan has no pass
   function fixAsk() {
-    if (!round || !ask) return;
+    if (!round || !ask || ask.startsWith("meaning:")) return; // a meaning is asked while its claim waits
     const all = round.positions || [], o = openPos();
     const fits = { pass: !all.length && !ended() && !on.readOnly, cancel: !!(o && o.plan && o.fill == null), change: !!(o && o.plan && o.fill == null), note: !on.readOnly && !ended() && all.length > 0, edit: round.status === "done" && !on.readOnly };
     if (!fits[ask]) { if (errAt === ask) { err = ""; errAt = ""; } delete asked_[ask]; ask = null; }
@@ -277,6 +296,7 @@
           + `</details></li>`;
       }).join("")}</ol>`);
     }
+    if ((round.whys || []).length) list.push(whysHtml());
     // what comes next: a first plan, another trade, or the end of the day. Beside a draft only the way to end the day
     const passForm = () => `<div class="review-nopos"><h5 class="sd-sub">No trade today</h5>${small("pass", "Why not?", "What the day lacked for a trade of yours", "Submit the pass")}</div>`;
     if (free && ask === "pass") list.push(passForm());
@@ -385,8 +405,16 @@
     const body = { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment };
     if (box.dataset.plan) body.entry = d.points[0].p;
     if (grade) body.grade = grade;
-    act(() => API().position(course.id, round.id, body, API().newKey()), () => {
-      grade = null;
+    const words = why.trim();
+    act(async () => {
+      if (words) {
+        const draft = { side: body.side, stop: body.stop, target: body.target, ...(body.entry != null ? { entry: body.entry } : {}) };
+        const w = await API().why(course.id, round.id, { words, draft }, API().newKey());
+        if (!w.ok) return w;
+      }
+      return API().position(course.id, round.id, body, API().newKey());
+    }, () => {
+      grade = null; why = "";
       const mine = (round.positions || [])[(round.positions || []).length - 1];
       // placed: it stays as placed, at the entry the server took (the price now when it was not a plan)
       const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true, points: mine ? x.points.map((pt, i) => (i === 0 ? { ...pt, p: mine.entry } : pt)) : x.points } : x));
@@ -407,6 +435,10 @@
   }
   function asked(form) {
     const kind = form.dataset.ask, words = ((form.querySelector("textarea") || {}).value || "").trim(), o = openPos();
+    if (kind.startsWith("meaning:")) {
+      const [, n, i] = kind.split(":").map(Number);
+      return act(() => API().outcome(course.id, round.id, { why: n, claim: i, outcome: "meaning", words }, API().newKey()), () => { ask = null; }, kind, "#sdPos .sd-claims");
+    }
     if (kind === "pass") return act(() => API().end(course.id, round.id, { why: words }, API().newKey()), null, "pass", "#sdNext");
     if (kind === "edit") return act(() => API().edit(course.id, round.id, { why: words }, API().newKey()), null, "edit", "#sdDone [data-ask=edit]");
     if (kind === "note") return act(() => API().note(course.id, round.id, { words, at: round.moment }, API().newKey()), null, "note", "#sdHind [data-ask=note]");
@@ -500,6 +532,11 @@
     const t = e.target.closest && e.target.closest("#simDetail button");
     if (!t || t.disabled || t.getAttribute("aria-disabled") === "true") return;
     if (t.id === "sdGo") return go();
+    if (t.dataset.outcome) {
+      const n = Number(t.dataset.why), i = Number(t.dataset.claim);
+      if (t.dataset.outcome === "meaning") { ask = `meaning:${n}:${i}`; err = ""; errAt = ""; paintPos(); const f = $("sdAsk"); if (f) f.focus(); return; }
+      return act(() => API().outcome(course.id, round.id, { why: n, claim: i, outcome: t.dataset.outcome }, API().newKey()), null, "outcome", "#sdPos .sd-claims");
+    }
     if (t.id === "sdReload") return location.reload();
     if (t.dataset.grade) { grade = grade === t.dataset.grade ? null : t.dataset.grade; return paintPos(); }
     if (t.dataset.submit) return submitTrade(t.dataset.submit);
@@ -536,6 +573,7 @@
     const a = e.target.closest && e.target.closest("#simDetail .sd-ask");
     if (a && a.dataset.ask === "change") { const o = openPos(); asked_.change = { ...(asked_.change && o && asked_.change.id === o.id ? asked_.change : {}), id: o && o.id, [e.target.name]: e.target.value }; }
     else if (a) asked_[a.dataset.ask] = e.target.value;
+    if (e.target.id === "sdWhy") why = e.target.value;
     if (e.target.closest && e.target.closest("#simDetail .sd-kept-fix")) keptDraft[e.target.name] = e.target.value;
   });
   document.addEventListener("submit", (e) => {
@@ -558,7 +596,7 @@
       if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
+      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; why = ""; err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
       for (const k of Object.keys(keptDraft)) delete keptDraft[k];
       for (const k of Object.keys(asked_)) delete asked_[k];
       talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];

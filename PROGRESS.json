@@ -223,8 +223,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "Every disagreement has one of the three outcomes recorded.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "A claim the engine disagrees with takes one of three outcomes (POST /rounds/<id>/outcome: misread, the engine wrong kept as a bug with its snapshot, a different meaning kept in the glossary), once, and a day ends only once each has one (409 claims-open). tests/test_simulator_claims.py TheWhyOnADay. On the page: e2e/simulator-day.spec.js 'his why before Go is read as claims'"
   },
   {
    "id": "c6-001",

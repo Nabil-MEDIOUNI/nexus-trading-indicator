@@ -467,6 +467,10 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 .sd-n { min-width: 16px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .sd-out { margin-left: auto; font-variant-numeric: tabular-nums; }
 .sd-sub { margin: 4px 0 0; color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
+/* his why as claims: the list spaces its claims, each claim its own lines and buttons (never a grid on the li) */
+.sd-claims { gap: 12px; }
+.sd-claim { display: grid; gap: 8px; }
+.sd-claim > p { margin: 0; }
 .sd-notes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .sd-ask { display: grid; gap: 6px; }
 .sd-ask > label { font-size: var(--text-sm); font-weight: 600; }

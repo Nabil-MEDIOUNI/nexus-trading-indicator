@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. His why on the day, and a disagreement settled before the day ends
+- Where: a "Your why" box beside the grade, sent with the draft when he presses Go, before the trade is placed (the
+  plan: the why before commit). Each sentence is shown first, then how it was read and what the chart says. A sentence
+  read as nothing says so.
+- A disagreement shows the plan's three answers as buttons. "We mean different things" asks what the word means to him
+  and keeps it in the simulation's glossary. "The engine is wrong" keeps the claim with its value as a bug. The day
+  ends only once each disagreement has its answer, as it ends only once each trade is submitted.
+- The replay test's fast play now starts at New York AM: ALGO had no trade from 09:00 to 12:00 on its test day, and a
+  step through a quiet stretch costs a server move and an empty fetch, slow under the load of three test workers. The
+  quiet stretch has its own test (fix-002). Its speed is a point for the speed work.
+- Undo: revert the commit.
+
 ### 2026-11-26. His why read as claims in plain code
 - Question: PLAN.md Chapter 5 maps each sentence of his why to claims of a fixed list. By Claude or by code?
 - Choice: by plain code (server/simulator_claims.py), so it works with AI switched off, gives the same claims every

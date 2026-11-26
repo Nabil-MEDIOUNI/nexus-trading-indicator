@@ -191,7 +191,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - The check of each claim against the engine (simulator_claims.check, levels_at) is built and unit tested.
 - The why route (POST /rounds/<id>/why) checks and saves his claims at the cursor, /outcome settles a disagreement one
   of three ways, and a day ends only once each has its outcome. Server only so far.
-- Next: the page (a why before Go, the claims beside the engine's values, the three outcomes), then then c5-005 (the three outcomes), c5-003 (AI off,
+- c5-005 passes: his why on the page before Go, each claim beside the chart's value, the three outcomes.
+- Speed to look at: a step in a quiet stretch costs a server move and an empty fetch (the plan: a step under 100 ms).
+- Next: then c5-005 (the three outcomes), c5-003 (AI off,
   claims from lists), c5-002 (30 questions).
 - A flake to watch: e2e/simulator.spec.js failed 1 of 9 once (a 10 s wait), run right after simulator-day. Green 9 of 9
   twice after, alone. Then Chapter 3 with A1,
