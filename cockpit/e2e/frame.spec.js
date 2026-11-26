@@ -7,11 +7,11 @@ const { test, expect, SYS, ASOF } = require("./fixtures");
 const visibleRail = (page) => page.locator("#rail .rail-btn:not(.rail-fold):visible").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 
 test.describe("the frame", () => {
-  test("home is the Simulator, the rail holds four entries and no system's controls", async ({ page }) => {
+  test("home is the Simulator, the rail holds five entries and no system's controls", async ({ page }) => {
     await page.goto(`/?asof=${ASOF}`);
     await expect(page.locator("#simulatorTab")).toBeVisible();
     await expect(page).toHaveTitle(/Simulator/);
-    expect(await visibleRail(page)).toEqual(["Simulator", "Chart", "Help", "Settings"]);
+    expect(await visibleRail(page)).toEqual(["Simulator", "Search", "Chart", "Help", "Settings"]); // Search: plan-additions A9
     await expect(page.locator("#pauseBtn")).toBeHidden();
     await expect(page.locator("#topAcct")).toBeHidden();
     await expect(page.locator("#railSimulator")).toHaveAttribute("aria-current", "page");

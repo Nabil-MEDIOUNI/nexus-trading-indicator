@@ -4,11 +4,12 @@
 // detector's trades), Backtest (the families and the found trades), Reviews (the trader's own trades), Chart and
 // Statistics, with Settings behind the gear. A trade of any list opens the same review page (the Review's panel, "reviews"):
 // /forward/trade/<id>, /backtest/trade/<id>, /trade/<id>.
-const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["live", "railLive", "liveTab"], ["chart", "railChart", "chartTab"], ["reviews", "railReviews", "reviewsTab"], ["statistics", "railStatistics", "statisticsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
+const MAIN_TABS = [["simulator", "railSimulator", "simulatorTab"], ["search", "railSearch", "simulatorTab"], ["live", "railLive", "liveTab"], ["chart", "railChart", "chartTab"], ["reviews", "railReviews", "reviewsTab"], ["statistics", "railStatistics", "statisticsTab"], ["help", "helpBtn", "helpTab"], ["improve", "railImprove", "improveTab"], ["accounts", "railAccounts", "accountsTab"], ["settings", "settingsBtn", "settingsTab"]];
 // the three lists of trades share the review page (the trader, 2026-10-18: "the chart next to the trades, I can switch between
 // trades fast"): Forward test the detector's trades, Backtest the found ones, Reviews the trader's own
 const AREAS = {
-  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] }, // the trader's simulations: blind past days, traded and talked through (docs/simulator-design.md)
+  simulator: { btn: "railSimulator", views: [["simulator", "/simulator"]] },
+  search: { btn: "railSearch", views: [["search", "/search"]] }, // ask the history with no simulation open (plan-additions A9): the Simulator's panel draws it // the trader's simulations: blind past days, traded and talked through (docs/simulator-design.md)
   live: { btn: "railLive", views: [["live", "/live"], ["reviews:live", "/live"]] }, // Live: the detector's open trades, each opens at /live/trade/<id>
   forward: { btn: "railForward", views: [["reviews:forward", "/forward"]] },
   backtest: { btn: "railBacktest", views: [["reviews:backtest", "/backtest"]] },
@@ -26,14 +27,14 @@ const SYSTEM_AREAS = ["live", "forward", "backtest", "reviews", "statistics", "i
 const onSystem = () => !!(window.SystemPath && SystemPath.system());
 // a system's page on screen, or a tool (the Chart, Settings, Help) opened from one: its rail and its pages are a click away
 const inSystem = () => onSystem() || !!(window.SystemPath && SystemPath.inside());
-const PATH_VIEW = { "/simulator": "simulator", "/": "simulator", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
+const PATH_VIEW = { "/simulator": "simulator", "/search": "search", "/": "simulator", "/live": "live", "/forward": "reviews:forward", "/backtest": "reviews:backtest", "/backtest/found": "reviews:backtest", "/reviews": "reviews:all", "/review": "reviews:all", "/chart": "chart", "/statistics": "statistics", "/improve": "improve", "/accounts": "accounts", "/settings": "settings", "/stats": "statistics" };
 // the addresses of before (the server forwards them, a link inside the page lands here): written anew as the page's own
 const OLD_PATHS = ["/review", "/stats", "/backtest/found"];
 // the tab names of before in an old /#tab= address
 const OLD_TABS = { day: "live", lab: "reviews", reports: "statistics" };
 // the one address of before that the page itself still links to (Settings, Help): the families page, now the trade list
 const PAGE_ALIAS = { "/backtest/setups": "reviews:backtest" };
-const tabNow = () => (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS.find(([n]) => n === "chart"))[0]; // none shown yet: the Chart, as before the Simulator came first
+const tabNow = () => { const t = document.documentElement.dataset.tab; if (t && MAIN_TABS.some(([n, , p]) => n === t && !$(p).hidden)) return t; return (MAIN_TABS.find(([, , panel]) => !$(panel).hidden) || MAIN_TABS.find(([n]) => n === "chart"))[0]; }; // none shown yet: the Chart, as before the Simulator came first
 // the view on screen: the panel, for the Review's panel with its list
 function viewNow() {
   const tab = tabNow();
@@ -56,14 +57,14 @@ function showView(view, push) {
 }
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
-  for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
+  for (const [, , panel] of MAIN_TABS) $(panel).hidden = !MAIN_TABS.some(([n, , p]) => p === panel && n === name); // a shared panel: shown for any of its areas
   // Reviews gives the chart and its full width layout back first: a page shown after it (a Simulator day) borrows both
   if (name !== "reviews") ReviewsView.hide();
   if (window.LiveView) { if (name === "live") LiveView.show(); else LiveView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
   if (name === "statistics" && window.StatisticsView) StatisticsView.show();
   if (window.ImproveView) { if (name === "improve") ImproveView.show(); else ImproveView.hide(); }
-  if (window.SimulatorView) { if (name === "simulator") SimulatorView.show(); else SimulatorView.hide(); }
+  if (window.SimulatorView) { if (name === "simulator" || name === "search") SimulatorView.show(); else SimulatorView.hide(); }
   if (window.AccountsView) { if (name === "accounts") AccountsView.show(); else AccountsView.hide(); }
   if (window.HelpView) { if (name === "help") HelpView.show(); else HelpView.hide(); }
   if (window.PlanView) { if (name === "chart" && window.ChartDesk && ChartDesk.panel === "plan") PlanView.show(); else PlanView.hide(); } // the plan lives in the Chart's Plan panel
@@ -75,7 +76,7 @@ function showTab(name, push) {
   if (push !== false) writeHash();
 }
 // an address of nothing (the server answered it 404 with the page): its page says so and no rail item is lit
-const KNOWN_PATH = /^\/($|simulator(\/|$)|chart(\/|$)|settings(\/|$)|help(\/|$))/;
+const KNOWN_PATH = /^\/($|simulator(\/|$)|search\/?$|chart(\/|$)|settings(\/|$)|help(\/|$))/;
 const SIM_PATH = /^\/simulator(\/(new|start|(levels|days|path)(\/.*)?|c_[a-z0-9]{6,24}(\/.*)?))?\/?$/; // the Simulator's own addresses (simulator-view.js routes them, index.html's first frame reads the same)
 const nowhere = () => (window.SystemPath && SystemPath.system() ? !SystemPath.isPage(SystemPath.path()) : (!KNOWN_PATH.test(location.pathname) || (/^\/simulator\//.test(location.pathname) && !SIM_PATH.test(location.pathname))) && !(window.SystemPath && SystemPath.isPage(SystemPath.path())));
 // the rail follows the panel on screen
@@ -86,7 +87,7 @@ function paintRail() {
   paintTitle();
 }
 // the browser's title follows the page on screen (setTitle in ui-kit.js): "<part> | <page> | Nexus Cockpit"
-const AREA_TITLE = { simulator: "Simulator", live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
+const AREA_TITLE = { simulator: "Simulator", search: "Search", live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
 const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
 function paintTitle() {
   const tab = tabNow();
@@ -99,11 +100,12 @@ function paintTitle() {
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
   e.preventDefault();
   // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
-  if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator"); // the rail's Simulator: his path, from wherever he is (the trader, 2026-11-22)
+  if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator");
+  if (k === "search" && location.pathname !== "/search") history.pushState({ nx: 1 }, "", "/search"); // the Simulator view routes from the address // the rail's Simulator: his path, from wherever he is (the trader, 2026-11-22)
   showView(a.views[0][0]);
 }); }
 $("rail").addEventListener("keydown", (e) => {
-  const keys = ["simulator", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
+  const keys = ["simulator", "search", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
   e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();
