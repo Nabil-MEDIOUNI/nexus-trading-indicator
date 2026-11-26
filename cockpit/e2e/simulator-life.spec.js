@@ -227,8 +227,8 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await expect(n.locator(".sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days, about [0-9.]+ a week$/); // every London day of its history
   await expect(n).toContainText("Passing your account takes about 50 trades at +0.20R a trade");
   // years in order, weekdays Monday first, one window said as one
-  await expect(n.locator(".sim-sum").first().locator("dd").nth(3)).toHaveText(/^2024 \d+, 2025 \d+/);
-  await expect(n.locator(".sim-sum").first().locator("dd").nth(5)).toHaveText(/^Monday \d+, Tuesday \d+/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(3)).toHaveText(/^2024 \d+ on \d+ days, 2025 \d+ on \d+ days/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(5)).toHaveText(/^Monday \d+ on \d+ days, Tuesday \d+ on \d+ days/);
   await expect(n.locator(".sim-sum").first().locator("dd").nth(6)).toHaveText("1 window across your markets");
   // what price usually does: each time with its windows and a random minute beside, each with its count and days
   const facts = n.locator(".sim-sum").nth(1);

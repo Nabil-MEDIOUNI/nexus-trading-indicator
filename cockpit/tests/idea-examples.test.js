@@ -170,3 +170,14 @@ test("a case he says it missed: the part that failed, what it found, by how much
     db.close();
   }
 });
+
+test("a case he says it missed, before that day's window: it opened later that day (review L3)", () => {
+  const db = S.openHistory(world.file);
+  try {
+    const w = world.markets.map((m) => S.ideaWindows(db, null, m, idea, from, to).map((x) => ({ ...x, coin: m }))).flat().find((x) => K.kzOf(x.t - 5 * 60000) === "London");
+    assert.ok(w, "a window five minutes into London or later");
+    assert.deepStrictEqual(S.whyNot({ db, idea, coin: w.coin, t: w.t - 5 * 60000, parts }), { found: false, later: w.t });
+  } finally {
+    db.close();
+  }
+});

@@ -534,8 +534,18 @@ class IdeaCount(IdeaExamples):
             "one window a planted sweep: the test split is all Study",
         )
         self.assertEqual((n["check"]["windows"], n["exam"]["windows"]), (0, 0))
-        self.assertEqual(sum(n["study"]["by_market"].values()), n["study"]["windows"])
-        self.assertEqual(sum(n["study"]["by_weekday"].values()), n["study"]["windows"])
+        self.assertEqual(
+            sum(x["windows"] for x in n["study"]["by_market"].values()),
+            n["study"]["windows"],
+        )
+        self.assertEqual(
+            sum(x["windows"] for x in n["study"]["by_weekday"].values()),
+            n["study"]["windows"],
+        )
+        for x in list(n["study"]["by_year"].values()) + list(
+            n["study"]["by_market"].values()
+        ):
+            self.assertTrue(0 < x["days"] <= x["windows"], "every figure with its days")
         e = idea["count"]["enough"]
         rules = C.course(cid).get("rules") or {"passPct": 10, "riskPct": 1}
         self.assertEqual(
@@ -551,6 +561,8 @@ class IdeaFromDrawing(IdeaExamples):
     def setUp(self):
         super().setUp()
         self.saved_cmd, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+        # no drawing of another test: the drawings are kept in the test's data folder, shared by its tests
+        self.req("POST", "/api/drawings", {"coin": "BTC", "drawings": []})
 
     def tearDown(self):
         claude_runner.CLAUDE_CMD = self.saved_cmd
@@ -598,6 +610,89 @@ class IdeaFromDrawing(IdeaExamples):
             [x["words"] for x in card["condition"]][1], "the 4H swing is down"
         )
         self.assertEqual((card["questions"], "readings" in card), ([], False))
+
+
+class AfterTheReview(IdeaExamples):
+    """The review of Chapter 3: M7 (the drawing up to his moment) and M8 (a count that fails says why)."""
+
+    def tearDown(self):
+        self.req(
+            "POST", "/api/drawings", {"coin": "BTC", "drawings": []}
+        )  # left as it found them
+        super().tearDown()
+
+    def test_only_the_points_up_to_his_moment_reach_claude_and_each_of_their_days_is_seen(
+        self,
+    ):
+        import simulator_ideas as I2
+
+        self.day("taken")
+        cid, at = self.c["id"], 1704790800000
+        before, after = at - 2 * 86400000, at + 3600000
+        line = {
+            "id": "l1",
+            "tool": "path",
+            "points": [{"t": before, "p": 100.0}, {"t": after, "p": 101.0}],
+            "style": {},
+        }
+        self.req("POST", "/api/drawings", {"coin": "BTC", "drawings": [line]})
+        asked = []
+        real = I2.claude_runner.ask_claude
+        I2.claude_runner.ask_claude = lambda prompt, *a, **k: (
+            asked.append(prompt) or real(prompt, *a, **k)
+        )
+        saved, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+        try:
+            st, _, got = self.act("/ideas/drawing", {"coin": "BTC", "at": at}, "dm1")
+        finally:
+            I2.claude_runner.ask_claude, claude_runner.CLAUDE_CMD = real, saved
+        self.assertEqual(st, 201, got)
+        self.assertIn(str(before), asked[0])
+        self.assertNotIn(str(after), asked[0], "a point after his moment is never sent")
+        self.assertIn(
+            "2024-01-07", C.course(cid)["seen"], "the day of a point he sent is seen"
+        )
+
+    def test_a_count_that_fails_says_why(self):
+        import simulator_conditions as K
+
+        self.day("taken")
+        cid = self.idea_read()
+        C._write(
+            cid,
+            "conf",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "reading": 1,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        real = K.reader
+
+        def failing(q, timeout=60):
+            if q.get("do") == "ideaCount":
+                raise C.Problem(502, "x", "x", "the history could not be read")
+            return real(q, timeout)
+
+        K.reader = failing
+        try:
+            st, _, got = self.act("/ideas/i1/count", {}, "cf1")
+            self.assertEqual(st, 202, got)
+            t0 = time.time()
+            while time.time() - t0 < 30:
+                idea = self.act("/ideas", None, None, "GET")[2]["ideas"][0]
+                if idea["count_failed"] and not idea["counting"]:
+                    break
+                time.sleep(0.2)
+        finally:
+            K.reader = real
+        self.assertEqual(idea["count_failed"]["why"], "the history could not be read")
+        self.assertIsNone(idea["count"])
 
 
 class IdeaMissed(IdeaExamples):
