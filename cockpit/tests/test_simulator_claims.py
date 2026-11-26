@@ -126,6 +126,25 @@ class TheParameters(unittest.TestCase):
             self.one("Entry at the 0.62 of this leg.", "tool")["ratio"], 0.62
         )
 
+    def test_two_claims_of_one_type_in_a_sentence_stay_two_when_they_differ(self):
+        """The review of Chapter 5, H2: the plan's own example. Clauses merge only when they do not disagree."""
+        got = [
+            x["params"]
+            for x in K.parse("1H swing is bearish, 1H internal is bullish.")["claims"]
+        ]
+        self.assertEqual(
+            got,
+            [
+                {"tf": "1h", "kind": "swing", "dir": "down"},
+                {"tf": "1h", "kind": "internal", "dir": "up"},
+            ],
+        )
+        self.assertEqual(
+            len(K.parse("Target the Asia high, about 2R.")["claims"]),
+            1,
+            "these fill each other",
+        )
+
     def test_a_price_s_dot_never_cuts_a_sentence(self):
         self.assertEqual(
             K.sentences("Swept 121.27 then flipped. Target 2R."),

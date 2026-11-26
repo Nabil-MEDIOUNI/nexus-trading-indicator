@@ -217,7 +217,21 @@ def _of_sentence(s):
     found = []
     for c in clauses(s):
         for x in _clause(c):
-            same = next((y for y in found if y["type"] == x["type"]), None)
+            # clauses of one type merge only when they do not disagree ("target the Asia high, about 2R" is one target,
+            # "1H swing is bearish, 1H internal is bullish" two biases: the review of Chapter 5, H2)
+            same = next(
+                (
+                    y
+                    for y in found
+                    if y["type"] == x["type"]
+                    and all(
+                        y["params"].get(k) in (None, v)
+                        for k, v in x["params"].items()
+                        if v is not None
+                    )
+                ),
+                None,
+            )
             if same is None:
                 found.append(x)
             else:
