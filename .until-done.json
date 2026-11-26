@@ -11,6 +11,24 @@
         "cd cockpit/tests && python -m unittest test_simulator_courses.SpeedBudgets",
         "cd cockpit/tests && python -m unittest test_simulator_leak test_chapter1_checks test_simulator_lifecycle test_simulator_conditions test_simulator_courses.Courses test_simulator_courses.CoursesAfterTheReview test_simulator_courses.CoursesAfterTheSecondReview test_simulator_courses.Systems test_simulator_courses.TheFrame test_simulator_courses.HistoryStatus test_simulator_courses.AfterTheSpeedReview test_simulator_courses.TheListsSummary"
       ],
+      "reaches": {
+        "always": ["npm run lint", "npm run test:unit"],
+        "rules": [
+          {
+            "src": "cockpit/server",
+            "tests": "cockpit/tests",
+            "pattern": "test_*.py",
+            "lang": "python",
+            "run": "cd cockpit/tests && python -m unittest {modules}",
+            "alone": ["test_simulator_courses"],
+            "skip": ["test_server", "server"],
+            "lazy": false,
+            "names": true,
+            "mentions": ["cockpit/tools", "cockpit/engine"]
+          }
+        ],
+        "covered": ["cockpit/web", "cockpit/engine", "cockpit/tools", "cockpit/e2e", "cockpit/tests", "docs"]
+      },
       "seconds": 900
     },
     "full": {
