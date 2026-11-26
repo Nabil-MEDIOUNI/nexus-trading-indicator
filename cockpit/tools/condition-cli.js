@@ -76,6 +76,48 @@ function count(setup, markets, from, to, part) {
   return out;
 }
 
+// an idea's windows counted (PLAN.md Chapter 3 step 4): every market over [from, to) in the reader's windows mode, each
+// window sorted to its part of the history. Study gives the whole story, Check and the Exam their counts only
+function ideaCount(idea, markets, from, to) {
+  const { DatabaseSync } = require("node:sqlite");
+  const H = require("./history-split.js");
+  const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const parts = { study: [], check: [], exam: [] };
+  try {
+    for (const coin of markets) {
+      const load = (tf, back) => T.load(db, coin, tf, from - back, to);
+      const c = {
+        b5: load("5m", 10 * DAY), b15: load("15m", 20 * DAY), b1h: load("1h", 60 * DAY),
+        htf: { "4h": load("4h", 240 * DAY), "1d": load("1d", 700 * DAY), "1w": load("1w", 1400 * DAY) },
+        minutes: (a, z) => ask.all(coin, a, z),
+      };
+      for (const e of R.run(K.handle(c, to), idea, { from, to, windowsOnly: true }).events) {
+        const p = H.partOf(e.t);
+        if (parts[p]) parts[p].push({ coin, t: e.t });
+      }
+    }
+  } finally { db.close(); }
+  // the weeks of each part inside the span: a part's windows a week are over its own weeks
+  const split = H.load(), iso = (t) => new Date(t).toISOString().slice(0, 10), monday = (t) => iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY);
+  const weeksOf = (list) => list.filter((w) => w >= monday(from) && w < iso(to)).length;
+  const weeks = { study: weeksOf(split.weeks.study), check: weeksOf(split.weeks.check), exam: Math.max(0, Math.round((Math.min(to, Date.parse(split.exam.to)) - Math.max(from, Date.parse(split.exam.from))) / (7 * DAY))) };
+  const days = (list) => new Set(list.map((w) => K.berlin(w.t).day)).size;
+  const by = (list, key) => { const out = {}; for (const w of list) { const k = key(w); out[k] = (out[k] || 0) + 1; } return out; };
+  const WD = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const out = {};
+  for (const [p, list] of Object.entries(parts)) {
+    out[p] = { windows: list.length, days: days(list), weeks: weeks[p], a_week: weeks[p] ? Math.round((list.length / weeks[p]) * 10) / 10 : null };
+  }
+  const s = parts.study;
+  out.study.by_year = by(s, (w) => new Date(w.t).getUTCFullYear());
+  out.study.by_market = by(s, (w) => w.coin);
+  out.study.by_weekday = by(s, (w) => WD[K.berlin(w.t).weekday]);
+  // the clustering: on a day with a window, how many it holds across his markets
+  out.study.a_day = out.study.days ? Math.round((s.length / out.study.days) * 10) / 10 : null;
+  return out;
+}
+
 function answer(q) {
   if (q.do === "versions") return versions();
   // what Claude may name: the facts, their timeframes and windows (server/simulator_conditions.py writes it in the prompt)
@@ -98,6 +140,7 @@ function answer(q) {
     return { idea, problems: p, words: p.length ? "" : R.say({ steps: idea.steps }) };
   }
   // an idea's examples from Study (PLAN.md Chapter 3 step 2): clear cases, near misses and edge cases
+  if (q.do === "ideaCount") return ideaCount(q.idea, q.markets, q.from, q.to);
   if (q.do === "fixtures") {
     const Search = require("./search.js");
     return { broken: Search.checkFixtures({ history: process.env.NEXUS_KRAKEN_DB || T.HISTORY, idea: q.idea, fixtures: q.fixtures || [] }) };

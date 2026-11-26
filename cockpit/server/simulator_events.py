@@ -106,6 +106,8 @@ VERSIONS = {
     "idea.said": 1,  # his window and his words for a new idea (simulator_ideas.py)
     "idea.carded": 1,  # the idea card Claude wrote back, a version each
     "idea.answered": 1,  # his answers to the card's questions
+    "idea.count_asked": 1,  # he asked for its windows counted
+    "idea.counted": 1,  # its windows counted by part, and the weeks an account takes on them
     "idea.judged": 1,  # his yes or no and why on each example, and whether they agree 8 of 8
     "idea.examples": 1,  # its examples from Study, each day marked seen
     "idea.conditioned": 1,  # the card's parts read into one condition, each said back or its gap

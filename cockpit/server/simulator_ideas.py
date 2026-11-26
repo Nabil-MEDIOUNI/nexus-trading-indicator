@@ -14,6 +14,7 @@ Events: idea.said (his window and words), idea.carded (a card, its version), ide
 
 import json
 import os
+import threading
 
 import claude_runner
 import simulator_courses as C
@@ -26,7 +27,11 @@ EVENTS = (
     "idea.conditioned",
     "idea.examples",
     "idea.judged",
+    "idea.counted",
 )
+_jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
+_jobs_lock = threading.Lock()
+EDGE_R = 0.20  # PLAN.md Chapter 3: the trades a week passing needs at +0.20R a trade
 
 NEED = 8  # PLAN.md Chapter 3: the condition is confirmed when the platform and he agree on 8 out of 8
 
@@ -121,6 +126,13 @@ def fold(c, e):
                     "why": v.get("why") or "",
                 }
             )
+    elif t == "idea.counted" and iid in c["ideas"]:
+        c["ideas"][iid]["count"] = {
+            "condition": d.get("condition"),
+            "parts": d.get("parts") or {},
+            "enough": d.get("enough") or {},
+            "at": e["berlin"],
+        }
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -255,6 +267,8 @@ def view(c):
                     for n, x in enumerate((i.get("examples") or {}).get("cases") or [])
                 ],
                 "judged": i.get("judged"),
+                "count": i.get("count"),
+                "counting": (c["id"], iid) in _jobs,
                 "fixtures": len(i.get("fixtures") or []),
                 # its condition, for the card it was read from: a newer card makes it out of date
                 "condition": (
@@ -507,6 +521,107 @@ def _verdicts(c, iid, key, body):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+def enough(c, study):
+    """Whether the windows can carry an account (PLAN.md Chapter 3): the trades passing needs at +0.20R a trade, from the
+    copy of his rules saved with the simulation, and the weeks it takes taking every window, and taking 4 in 10. His own
+    target time is not in his settings yet, so the page says the weeks and passes no verdict."""
+    import settings_store
+
+    r = c.get("rules") or {}
+    if not r:
+        s = settings_store.load_settings()
+        r = {"passPct": s["account"]["passPct"], "riskPct": s["riskPct"]}
+    need = round(float(r["passPct"]) / float(r["riskPct"]) / EDGE_R)
+    a_week = study.get("a_week") or 0
+    return {
+        "trades_needed": need,
+        "a_week": a_week,
+        "weeks_every": round(need / a_week, 1) if a_week else None,
+        "weeks_four_in_ten": round(need / (0.4 * a_week), 1) if a_week else None,
+    }
+
+
+def _count_job(cid, iid, key, q, card):
+    import simulator_conditions as K
+
+    try:
+        got = K.reader(q, timeout=6 * 3600)
+        with C.LOG.hold(cid):
+            c = _blank(C.course(cid))
+            C._write(
+                cid,
+                f"{C.SERVER_KEY}count|{key}",
+                "idea.counted",
+                {
+                    "idea": iid,
+                    "condition": card,
+                    "parts": got,
+                    "enough": enough(c, got["study"]),
+                },
+            )
+    finally:
+        with _jobs_lock:
+            _jobs.pop((cid, iid), None)
+
+
+def _count(c, iid, key):
+    """Its windows counted on every market of the simulation and every part of the history, in the background: Study in
+    full, Check and the Exam their counts only (PLAN.md Chapter 3 step 4). Only once the condition is confirmed."""
+    import history_split
+    import readable_days
+    import simulator_conditions as K
+    import simulator_rounds as S
+
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    if not (idea.get("judged") or {}).get("confirmed"):
+        raise C.Problem(
+            409,
+            "confirm-first",
+            "Confirm it first",
+            "Its condition is confirmed when you and the system agree on 8 of 8 examples.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 202, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    sp = K.span(c)
+    mine = set(c.get("markets") or sp)
+    sp = {k: v for k, v in sp.items() if k in mine}
+    if not sp:
+        raise C.Problem(
+            409,
+            "no-history",
+            "No history",
+            "No market of this simulation has readable days.",
+        )
+    to = min(history_split.exam_dates()[1], S.TODAY())
+    q = {
+        "do": "ideaCount",
+        "idea": idea["condition"]["setup"],
+        "markets": sorted(sp),
+        "from": readable_days.midnight(min(a for a, _ in sp.values())),
+        "to": readable_days.midnight(to),
+    }
+    with _jobs_lock:
+        if (cid, iid) in _jobs:
+            raise C.Problem(
+                409, "count-running", "It is counting", "Wait for the count to end."
+            )
+        _jobs[(cid, iid)] = {"state": "running"}
+    with C.LOG.hold(cid):
+        C._write(cid, key, "idea.count_asked", {"idea": iid})
+    threading.Thread(
+        target=_count_job,
+        args=(cid, iid, key, q, idea["condition"]["card"]),
+        daemon=True,
+        name=f"idea-count-{iid}",
+    ).start()
+    return 202, {}, view(_blank(C.course(cid)))
+
+
 def _examples(c, iid, key):
     """Its examples from Study: 3 clear cases, 3 near misses and 2 edge cases (PLAN.md Chapter 3 step 2), found by code
     from the simulation's markets, never a day seen in any simulation. Each near miss names the card part it fails."""
@@ -612,6 +727,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _verdicts(c, rest[1], key, body)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "count"
+        and method == "POST"
+    ):
+        return _count(c, rest[1], key)
     raise C.Problem(
         405,
         "method-not-allowed",

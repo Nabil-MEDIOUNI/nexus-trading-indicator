@@ -151,5 +151,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   On the page: each example opens on the chart cut at its moment, judged by keys, the agreement and each
   disagreement said (e2e/simulator-life.spec.js). Slice 3 done but the count: the count of an idea's windows by part
   on the page is what c3-001 still needs.
-- Next: the count of a confirmed idea's windows, by part, on its card (c3-001), then slice 4. Then Chapter 3 with A1,
+- c3-001 passes: from his sentence to a confirmed condition and a count, all on the simulation's page.
+- Next: slice 4, the facts sheet with its baseline (c3-004), the scout's cut-off test (c3-002), live-vs-backtest (c3-003). Then Chapter 3 with A1,
   A3 and A4.

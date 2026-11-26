@@ -119,8 +119,8 @@
    "chapter": 3,
    "kind": "done when",
    "item": "I can go from a sentence to a confirmed condition and a count without leaving the simulation.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "On the simulation's page: a window and his words, the card and its questions, the parts read into one condition, its examples judged to 8 of 8, its windows counted by part with the weeks an account takes (simulator_ideas.py, tests/test_simulator_ideas.py, e2e/simulator-life.spec.js, held to the layout rules in e2e/simulator-wireframes.spec.js)"
   },
   {
    "id": "c3-002",

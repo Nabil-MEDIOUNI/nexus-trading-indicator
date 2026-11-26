@@ -2,7 +2,7 @@
 // bring back, from its row's menu. Every step is a key: Tab and Enter to the menu, the arrows inside it, Enter to choose.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-life.spec.js
 const { test, expect, ASOF } = require("./fixtures");
-const { post, writeIdea } = require("./simulator-helpers");
+const { post, writeIdea, oneDay } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
 
@@ -210,4 +210,24 @@ test("its examples judged by keys: each opens on the chart cut at its moment, th
   await expect(box.locator("li")).toContainText("ETH");
   await expect(box.locator("li")).toContainText("the system says it is one, at the edge of its window. You said no: too late in London");
   await expect(page.locator("#simIdeas [data-ex]")).toHaveText("Show a fresh set");
+});
+
+test("a confirmed idea's windows counted by keys: by part, and the weeks an account takes on them", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Count them", style: "day", markets: ["ALGO"] }, "count-new");
+  writeIdea(app, made.body.id, { confirmed: true });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await expect(page.locator("#simIdeas")).toContainText("The condition is confirmed.");
+  await tabTo(page, page.locator("[data-count]"));
+  const n = page.locator(".sim-idea-count");
+  await expect(n).toBeVisible({ timeout: 60000 });
+  await expect(n.locator("dt")).toHaveText(["Study", "Check", "Exam", "By year", "By market", "By weekday", "On a day with one"]);
+  await expect(n.locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days, about [0-9.]+ a week$/); // every London day of its history
+  await expect(n).toContainText("Passing your account takes about 50 trades at +0.20R a trade");
+  // years in order, weekdays Monday first, one window said as one
+  await expect(n.locator("dd").nth(3)).toHaveText(/^2024 \d+, 2025 \d+/);
+  await expect(n.locator("dd").nth(5)).toHaveText(/^Monday \d+, Tuesday \d+/);
+  await expect(n.locator("dd").nth(6)).toHaveText("1 window across your markets");
 });
