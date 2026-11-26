@@ -1281,6 +1281,393 @@
    "item": "A copy made by the daily backup is brought back into a fresh test world and every simulation opens with the same answers.",
    "passes": false,
    "note": ""
+  },
+  {
+   "id": "c16-001",
+   "chapter": 16,
+   "kind": "done when",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "From a sentence I reach confirmed examples, a count, paths and a plain backtest without leaving the idea page. This works for three different ideas in the test world, one of them built by marking moments.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-002",
+   "chapter": 16,
+   "kind": "done when",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "With AI off, the same works from the form.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-003",
+   "chapter": 16,
+   "kind": "done when",
+   "stage": "U1-9 the test world, as each part lands",
+   "item": "Every stress test of Chapter 16 passes.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-004",
+   "chapter": 16,
+   "kind": "done when",
+   "stage": "U1-3 with Chapter 6 (the batch report)",
+   "item": "The batch report shows Plain, Selection and Execution, and the reveal says typical or unusual.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-005",
+   "chapter": 16,
+   "kind": "done when",
+   "stage": "U1-2 with Chapter 4 (the session)",
+   "item": "The idea page says how many decisions I need.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s01",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "No edge. Null world, 50 invented ideas: Fans match all three comparisons. About 1 idea in 20 looks different by luck, not more.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s02",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Planted edge. Edge world: The gap is found, and the planted size lies inside its range of luck. The year check says confirmed.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s03",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Move, not level. A world where price turns back after any fast move, level or not: Comparisons 2 and 3 show no gap. The page says the level adds nothing.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s04",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Fading. Fading world: The year check says unstable, or the live table marks the facts stale.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s05",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-5 with Chapter 8, extended at 9 and 10 (runs)",
+   "item": "Slice hunter. Null world. A scripted trader opens 200 splits and picks the best: The try ledger holds 200 looks. The picked split does not beat the same picking on the comparisons.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s06",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-5 with Chapter 8, extended at 9 and 10 (runs)",
+   "item": "Definition tuner. Null world. A scripted trader changes a definition 20 times after seeing outcomes: 20 tries are counted. Nothing passes Gate 4.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s07",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Hindsight. Sentences with \"reverses\", \"fails\", \"high of the day\": Each is refused, or split into a condition and an outcome.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s08",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Two readings. Sentences built to be ambiguous: Both readings are shown, with cases they disagree on.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s09",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Missing concept. A sentence about something the engine cannot detect: It is named as missing. No near substitute runs.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s10",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Translator. 50 fixed sentences with known right searches, with typos and mixed languages, through the mock chat: The share translated right is reported. A wrong one never runs without my read-back.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s11",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Lookahead. Every search, with the data cut at each case's trigger: The same cases.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s12",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Random searches. Thousands of searches built at random from the language: Each one runs, or is refused with a reason. None crashes or runs past its time.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s13",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Herd. The same event on 12 coins in one minute: One day.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s14",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Same candle. Stop and target in one candle: The stop counts first.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-s15",
+   "chapter": 16,
+   "kind": "stress test",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Speed. Full-size world: First cases in under 3 seconds, the full count in under 30.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l1",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "A search finds the same cases when the data is cut at each case's trigger.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l2",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "No candle after the trigger is ever shown for an example.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l3",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Every figure of Paths shows its cases, its days and its three comparisons.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l4",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-5 with Chapter 8, extended at 9 and 10 (runs)",
+   "item": "Every look is in the try ledger.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l5",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
+   "item": "Facts never read Check or Exam outcomes.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c16-l6",
+   "chapter": 16,
+   "kind": "law",
+   "stage": "U1-2 with Chapter 4 (the session)",
+   "item": "A window I traded keeps the search version and the engine version that served it.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-001",
+   "chapter": 17,
+   "kind": "journey",
+   "stage": "U1-9 the test world, as each part lands",
+   "item": "The week at the desk passes on 20 seeds: two live ideas, an alert taken, an alert while I am away, two signals at once, a refused trade taken anyway, the day stop in mid-session, a feed drop during an open trade, a restart in mid-alert, facts going stale, the target reached, the pass, the funded stage, a breach, the next evaluation, and a clock-change weekend.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-002",
+   "chapter": 17,
+   "kind": "journey",
+   "stage": "U1-9 the test world, as each part lands",
+   "item": "The five tasks are done by a fresh reviewer without help (a new idea to its first blind window, why no alert came at a minute, the risk left today, pause a live system and say what still records, review one loss and say whether it was typical), and every hesitation it noted is fixed.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-003",
+   "chapter": 17,
+   "kind": "done when",
+   "stage": "U1-9 the test world, as each part lands",
+   "item": "Every measure of Chapter 17 holds on the full-size world.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-004",
+   "chapter": 17,
+   "kind": "done when",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "The Chart page shows armed, fired and running for two ideas at once, with the fan, and passes its edge cases.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-005",
+   "chapter": 17,
+   "kind": "done when",
+   "stage": "U1-6 with Chapters 9 and 11 (combining, accounts)",
+   "item": "The account runs play both stages, and the known answer of 37.5 percent holds.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-006",
+   "chapter": 17,
+   "kind": "done when",
+   "stage": "U1-8 with Chapters 12 and 13 (my moments, the ladder)",
+   "item": "The ladder shows on every idea's page.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-m1",
+   "chapter": 17,
+   "kind": "measure",
+   "stage": "U1-8 with Chapters 12 and 13 (my moments, the ladder)",
+   "item": "One key from the alert to a recorded decision.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-m2",
+   "chapter": 17,
+   "kind": "measure",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "The alert within 2 seconds, the bodyguard within 50 ms, the overlay within 100 ms.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-m3",
+   "chapter": 17,
+   "kind": "measure",
+   "stage": "U1-8 with Chapters 12 and 13 (my moments, the ladder)",
+   "item": "Every refusal shows its rule.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-m4",
+   "chapter": 17,
+   "kind": "measure",
+   "stage": "U1-8 with Chapters 12 and 13 (my moments, the ladder)",
+   "item": "No dead end: every state of every page has a next action, or says why there is none.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-m5",
+   "chapter": 17,
+   "kind": "measure",
+   "stage": "U1-8 with Chapters 12 and 13 (my moments, the ladder)",
+   "item": "The page table of Chapter 15 passes on the Today strip, the armed list, the fact card, the fan overlay, the ideas page, the Runs page and the account page.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l1",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "An alert is sent once per window, and never for an expired one.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l2",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "A late alert is marked late wherever it appears.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l3",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "The live scout and the backtest find the same windows.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l4",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-7 with Chapters 10 and 11 (Live: chart, scout, bodyguard)",
+   "item": "The bodyguard gives the same answer for the same account state, whichever idea asks.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l5",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-5 with Chapter 8, extended at 9 and 10 (runs)",
+   "item": "A run with the same fingerprint gives the same result.",
+   "passes": false,
+   "note": ""
+  },
+  {
+   "id": "c17-l6",
+   "chapter": 17,
+   "kind": "law",
+   "stage": "U1-6 with Chapters 9 and 11 (combining, accounts)",
+   "item": "An account carries one system version through its stages, or the change is recorded.",
+   "passes": false,
+   "note": ""
   }
  ]
 }

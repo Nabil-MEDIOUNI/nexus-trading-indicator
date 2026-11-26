@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. Update 1: its names matched to the ones built (one name per thing)
+- The update's "search" is the idea's condition (simulator_ideas, tools/condition-reader.js): its parts (Where, When,
+  Before, Trigger, Order, Size, Expiry, Repeat) map onto the condition's markets, bind windows, steps and checks, once
+  and its window. Its "version and fingerprint" are the condition's reading number and fingerprint.
+- Its "read-back" is the idea card and its reworded condition. Its "examples to confirm" are the idea's examples
+  (clear, near, edge) and verdicts. Its "count" is the idea's count.
+- Its "fact sheet" and "Paths" grow from the idea's facts (tools/search.js ideaFacts): the name Paths is the update's
+  for the full view, and the facts stay the facts.
+- Its "mark a moment, like this" is the idea from a drawing (A3) beside the shape search (A10).
+- Its "funnel" builds on the missed case's reasons (search.js whyNot).
+- Kept: my names in the code and on the pages. The update's words are used where it adds something not built yet.
+
 ### 2026-11-26. Claude switched off
 - The switch: Settings, a card of its own, "Ask Claude", one key added to settings.json (claude, on by default). Off, the
   one door every call goes through (claude_runner.ask_claude) refuses with claude-off, so the talk, the idea cards, the

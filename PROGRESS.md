@@ -202,3 +202,22 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - A flake to watch: e2e/simulator.spec.js failed 1 of 9 once (a 10 s wait), run right after simulator-day. Green 9 of 9
   twice after, alone. Then Chapter 3 with A1,
   A3 and A4.
+
+## Update 1 (2026-11-26): Chapters 16 and 17, in this order
+
+UPDATE-1.md beside PLAN.md wins where the two differ. 43 items added to PROGRESS.json, all failing, each with its stage:
+
+1. U1-1, next, before the rest of Chapter 4: the search and Paths. c16-001, c16-002, the stress tests c16-s01 to s04 and
+   s07 to s15, the laws c16-l1, l2, l3, l5.
+2. U1-2, with Chapter 4: c16-005 (how many decisions I need), c16-l6 (a window keeps the versions that served it).
+3. U1-3, with Chapter 6: c16-004 (Plain, Selection and Execution, typical or unusual).
+4. U1-4, with Chapter 7: reasons as searches (Chapter 16, Part 3, point 5). No item of its own: built with c7.
+5. U1-5, with Chapter 8, extended at 9 and 10: c16-s05, s06 (slice hunter, definition tuner), c16-l4 (every look in
+   the try ledger), c17-l5 (a run's fingerprint).
+6. U1-6, with Chapters 9 and 11: c17-005 (both stages, 37.5 percent), c17-l6.
+7. U1-7, with Chapters 10 and 11: c17-004 (the Chart page with two ideas), c17-m2, c17-l1 to l4.
+8. U1-8, with Chapters 12 and 13: c17-006 (the ladder), c17-m1, m3, m4, m5.
+9. U1-9, the test world as each part lands: c16-003 (every stress test), c17-001 (the week at the desk on 20 seeds),
+   c17-002 (five tasks by a fresh reviewer), c17-003 (every measure on the full-size world).
+
+Before U1-1: the Chapter 5 review, as every chapter ends.
