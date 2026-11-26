@@ -61,3 +61,30 @@ test("each window's path runs from its trigger in yardsticks, every case counted
     db.close();
   }
 });
+
+test("the comparisons: a normal moment and the same move without the idea, each on a day the idea did not fire", () => {
+  const db = S.openHistory(world.file);
+  try {
+    const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, from, to)]));
+    const fired = new Set(Object.entries(windows).flatMap(([m, ws]) => ws.map((w) => `${m}|${K.berlin(w.t).day}`)));
+    const got = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, seed: 3 });
+    assert.ok(got.normal.cases > 0 && got.move.cases > 0, `normal ${got.normal.cases}, move ${got.move.cases}`);
+    const mine = S.ideaPaths({ db, idea, markets: world.markets, windows, split: ALL_STUDY })._cases;
+    for (const x of got._normal) {
+      assert.ok(!fired.has(`${x.coin}|${x.day}`), "a normal moment is on a day the idea did not fire");
+      const like = mine.find((c) => c.coin === x.coin && Math.abs(c.t - x.t) <= 14 * DAY && K.kzOf(c.t) === K.kzOf(x.t)
+        && c.t - S.windowStart(c.t) === x.t - S.windowStart(x.t) && (K.berlin(c.t).weekday >= 6) === (K.berlin(x.t).weekday >= 6));
+      assert.ok(like, "the same market, window, minute of the window and kind of day, near in date");
+    }
+    for (const x of got._move) assert.ok(!fired.has(`${x.coin}|${x.day}`), "a move without the idea");
+    assert.strictEqual(got.cells.length, 16);
+    for (const cell of got.cells) {
+      assert.ok(cell.idea && cell.idea.days > 0, "each cell with its days");
+      assert.strictEqual(typeof cell.differs, "boolean");
+    }
+    const again = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, seed: 3 });
+    assert.deepStrictEqual(again.cells, got.cells, "the same seed, the same comparisons");
+  } finally {
+    db.close();
+  }
+});
