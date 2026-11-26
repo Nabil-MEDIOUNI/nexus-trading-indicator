@@ -1288,8 +1288,8 @@
    "kind": "done when",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "From a sentence I reach confirmed examples, a count, paths and a plain backtest without leaving the idea page. This works for three different ideas in the test world, one of them built by marking moments.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulator_ideas.py ThreeIdeasToTheirFacts, on the test world of Chapter 15 (planted edges, 90 days, 4 markets): an idea from a sentence (Claude's stand-in), one from the form and one from three marked moments each reach confirmed examples (8 of 8 through the verdicts route), a count, Paths with its comparisons and a plain backtest, on their own routes, nothing written by hand. The idea page shows each (e2e/simulator-life.spec.js)"
   },
   {
    "id": "c16-002",
@@ -1297,8 +1297,8 @@
    "kind": "done when",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "With AI off, the same works from the form.",
-   "passes": false,
-   "note": "Part built: an idea from the form with AI off (POST /ideas/form, the page's form) to its examples, count and a window. Open until Paths and the plain backtest exist (c16-001)"
+   "passes": true,
+   "note": "tests/test_simulator_ideas.py ThreeIdeasToTheirFacts.test_with_ai_off_the_same_works_from_the_form: Claude switched off, an idea from the form reaches the same confirmed examples, count, Paths and plain version; any Claude call would refuse. On the page: e2e/simulator-life.spec.js 'with Claude off an idea is built from the form'"
   },
   {
    "id": "c16-003",
