@@ -740,7 +740,9 @@ a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; bo
    1536 by 864 laptop) the detections' box is short, so its empty state fits the box: no icon under 220px, its title only
    under 130px, never cut in half */
 @media (min-width: 768px) {
-  #liveTab .views > .tbl-wrap { container-type: size; }
+  /* a size container has no height of its own: it fills what the column has left, or it would stand 0 high and every
+     empty state in it would take the shortest look (fix-001, e2e/empty-states.spec.js) */
+  #liveTab .views > .tbl-wrap { container-type: size; flex: 1 0 auto; }
   @container (max-height: 220px) {
     tr.empty-row .empty-state { padding: 12px 24px; gap: 4px; }
     tr.empty-row .empty-state-ic { display: none; }

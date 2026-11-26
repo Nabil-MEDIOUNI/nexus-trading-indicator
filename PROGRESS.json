@@ -1183,8 +1183,8 @@
    "chapter": 0,
    "kind": "found",
    "item": "e2e/empty-states.spec.js passes: on a system's Live page with no trade, the detections' box has its height and the empty state its full look (found failing 2026-11-26, on the commit before the Search page too).",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "Live's detections box (a size container since 2026-11-24) had flex none: 0 high, so every empty state in it took the shortest look. It now fills what its column leaves. e2e/empty-states.spec.js measures the shared look where the box has room (1440 by 1100) and holds the box to its height and the short look to a short box"
   },
   {
    "id": "a9-001",

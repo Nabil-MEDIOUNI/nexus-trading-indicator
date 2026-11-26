@@ -172,5 +172,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   simulation with its condition, fingerprint, examples, fixtures and confirmation (tests/test_simulator_ideas.py SearchPage).
 - a9-001 and a9-002 pass: the Search page in the rail (e2e/search.spec.js).
 - Found: e2e/empty-states.spec.js fails on Live's box of 0 height, on the commit before too (fix-001).
-- Next: fix-001, then A10 (the shape search). Then Chapter 3 with A1,
+- fix-001 passes: Live's detections box has its height again.
+- Next: A10 (the shape search). Then Chapter 3 with A1,
   A3 and A4.

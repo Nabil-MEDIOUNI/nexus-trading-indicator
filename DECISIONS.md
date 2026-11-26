@@ -6,6 +6,14 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. Live's empty detections box: its height, and the short look kept
+- Question: e2e/empty-states.spec.js failed since 2026-11-24. Live's detections box became a size container then, and
+  with flex none it stood 0 high, so its empty state always took the shortest look (no icon, no text).
+- Choice: the box fills what Live's column leaves under the account. The short look of a short box (2026-11-24, for a
+  laptop screen) stays: at 1440 by 900 the box is 129px and shows it. The test measures the shared look at 1440 by 1100,
+  where the box has room, and a new test holds the box to its height and the short look to a short box.
+- Undo: revert the commit.
+
 ### 2026-11-26. The Search page is a space of its own kind
 - Question: plan-additions A9 wants the search with no simulation open, and its ideas carried into a simulation.
 - Choice: one search space, a simulation of the kind "search" made the first time the page opens (its id from a fixed

@@ -45,7 +45,10 @@ async function oneEmptyState(page, [name, url, icon, title, text]) {
 }
 
 test.describe("the one empty state", () => {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
+  // Live's detections box fills what its column leaves under the account: at 1440 by 900 that is under 130px, where its
+  // empty state takes the short look on purpose (style-screens.css, a short laptop screen). The shared look is measured
+  // where the box has room (fix-001)
+  for (const [w, h] of [[1440, 1100], [390, 844]]) {
     test(`every page opens empty with its own one empty state at ${w}px, the same look on each`, async ({ page }) => {
       test.setTimeout(120000);
       await page.setViewportSize({ width: w, height: h });
@@ -76,6 +79,7 @@ test.describe("the one empty state", () => {
   });
 
   test("the notifications and Live's log say so in the same look", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 }); // Live's box with room: its full look (fix-001)
     await page.goto(`${SYS}/live?asof=${ASOF}`);
     const ref = await look(page); // Live's table
     await page.locator("#alertsBtn").click();
@@ -166,4 +170,14 @@ test.describe("no chart without a trade", () => {
     await expect(page.locator("#reviewChart")).toBeVisible();
     await expect(page.locator(".empty-state:visible")).toHaveCount(0);
   });
+});
+
+test("Live's detections box has its height: the empty state takes the short look only when the box is short (fix-001)", async ({ page }) => {
+  for (const [h, want] of [[1100, "48px"], [900, "8px"]]) {
+    await page.setViewportSize({ width: 1440, height: h });
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
+    const box = await page.locator("#liveTab .views > .tbl-wrap").evaluate((e) => e.getBoundingClientRect().height);
+    expect(box, `the box stands at ${h}`).toBeGreaterThan(100);
+    expect(await page.locator(".empty-state:visible").evaluate((e) => getComputedStyle(e).paddingTop), `${h} high`).toBe(want);
+  }
 });
