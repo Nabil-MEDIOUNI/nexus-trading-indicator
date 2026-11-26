@@ -187,6 +187,24 @@ test("a window of his idea from its card, blind at its open, played by the keys,
   expect(errors).toEqual([]);
 });
 
+test("a step into a quiet stretch stands at the day's latest candle, so the keys still take a trade", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page, "Quiet");
+  // ALGO had no trade from 09:00 to 11:00 Berlin on its day: the day moved to 09:30, inside that stretch
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: round.moment + 9.5 * 3600000 }, { "Idempotency-Key": "quiet-move" })).status).toBe(200);
+  await openDay(page, cid, rid);
+  await page.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {});
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => day(page, cid, rid).then((d) => d.moment)).toBe(round.moment + 9.5 * 3600000 + Q);
+  await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().atEnd)).toBe(true); // at its latest candle, not looking back
+  await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
+  await page.keyboard.press("l");
+  await expect(page.locator(".sd-pos.is-draft .sd-line")).toContainText(/^Buy/);
+});
+
 test("a day skipped by the keys: x is No trade today, its reason typed, Tab to its button, Enter", async ({ page, app }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });

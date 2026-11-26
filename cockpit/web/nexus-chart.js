@@ -562,8 +562,12 @@
       rp.ext = Promise.all([fetchCandles(state.coin, state.tf, from, to, false), fetchContext(state.coin, state.tf, from, false, to)]).then(([{ bars }, ctx]) => {
         if (seq !== state.seq || !rp.on) return;
         const add = bars.filter((b) => b.time > last.time);
-        if (!add.length) rp.noMore = true;
-        else rp.all = rp.all.concat(add);
+        if (!add.length) {
+          rp.noMore = true;
+          // a Simulator day's edge is final: no candle up to it means the market was quiet, and the clock moves on to it, so
+          // the day reads as at its latest candle, never as looking back (fix-002: ALGO had no trade 09:00 to 11:00 Berlin)
+          if (rp.limit != null && rp.i >= rp.all.length - 1) { const at = edge() - (edge() % MIN); if (at > rp.moment) rp.moment = at; }
+        } else rp.all = rp.all.concat(add);
         for (const [k, list] of Object.entries(ctx)) { const cur = (rp.ctxAll && rp.ctxAll[k]) || [], lt = cur.length ? cur[cur.length - 1].time : -Infinity; rp.ctxAll = Object.assign({}, rp.ctxAll, { [k]: cur.concat(list.filter((x) => x.time > lt)) }); }
         if (opts.onReplay) opts.onReplay(self.replay.state());
       }, () => {}).finally(() => { rp.ext = null; });

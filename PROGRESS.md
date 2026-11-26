@@ -185,7 +185,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - The Chapter 4 review (docs/simulator/reviews/chapter-4.md): 1 high, 7 medium, 6 low. Fixed: H1 (the facts read half of
   Study, the windows are served from the other half), M1 to M7, L1, L2, L3, L5, L6. L4 (the grade A+ or A) waits for
   Chapter 5's commit form, which rebuilds the grade. One window a calendar day stays (stricter than the plan's two).
-- Found while testing: fix-002, the replay parks behind a quiet stretch. Next.
+- fix-002 passes: a day stepped into a quiet stretch stands at its latest candle.
+- Next: Chapter 5, the chat that knows the chart.
 - A flake to watch: e2e/simulator.spec.js failed 1 of 9 once (a 10 s wait), run right after simulator-day. Green 9 of 9
   twice after, alone. Then Chapter 3 with A1,
   A3 and A4.
