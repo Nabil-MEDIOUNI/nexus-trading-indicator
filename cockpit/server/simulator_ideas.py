@@ -623,7 +623,95 @@ def _first_ref(steps, fact):
     return None
 
 
-def _condition(c, iid, key):
+def _form(c, key, body):
+    """POST /courses/<id>/ideas/form {window, name, how_often?, parts: [{part, condition}]}: an idea built from the form,
+    with no AI (PLAN.md Chapter 5, "With AI switched off I can still walk the whole cycle", Update 1 c16-002). Each
+    part's line is the reader's own (tools/condition-reader.js), checked and said back by it as Claude's are. The card is
+    written by code from the reader's words, with no open question: the form leaves no choice open. Then the same
+    assembly as an idea told in words. A part the engine cannot check refuses the form whole, with what it lacks."""
+    import simulator_conditions as K
+
+    window, name = body.get("window"), str(body.get("name") or "").strip()
+    parts = body.get("parts")
+    how = body.get("how_often") or "one a day"
+    errors = []
+    if window not in WINDOWS:
+        errors.append({"pointer": "/window", "detail": "one of the session windows"})
+    if not 1 <= len(name) <= 40:
+        errors.append({"pointer": "/name", "detail": "a name, 1 to 40 characters"})
+    if how not in OFTEN:
+        errors.append({"pointer": "/how_often", "detail": " or ".join(OFTEN)})
+    if (
+        not isinstance(parts, list)
+        or not parts
+        or len(parts) > 6
+        or any(
+            not isinstance(x, dict)
+            or x.get("part") not in PARTS
+            or not isinstance(x.get("condition"), dict)
+            for x in parts
+        )
+    ):
+        errors.append(
+            {
+                "pointer": "/parts",
+                "detail": f"1 to 6 parts, each one of {', '.join(PARTS)} with its condition",
+            }
+        )
+    if errors:
+        raise C.Problem(
+            422, "invalid", "A value is not allowed", errors[0]["detail"], errors
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 201, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    known, said = [], []
+    for x in parts:
+        cond, words, gap = K.proposal(x["part"], json.dumps(x["condition"]), known)
+        if gap:
+            raise C.Problem(
+                422,
+                "invalid",
+                "A value is not allowed",
+                f"{x['part']}: {gap}",
+                [{"pointer": "/parts", "detail": gap}],
+            )
+        said.append({"part": x["part"], "words": words, "condition": cond})
+        known += [k for st in cond.get("steps") or [] for k in (st.get("keep") or {})]
+    card = {
+        "name": name,
+        "condition": [{"part": x["part"], "words": x["words"]} for x in said],
+        "why": "",
+        "expect": "",
+        "drop_if": "",
+        "window": {"opens": "", "expires": ""},
+        "how_often": how,
+        "questions": [],
+    }
+    with C.LOG.hold(cid):
+        now = _blank(C.course(cid))
+        iid = f"i{len(now['ideas']) + 1}"
+        C._write(
+            cid,
+            key,
+            "idea.said",
+            {
+                "idea": iid,
+                "window": window,
+                "words": " ".join(x["words"] for x in said),
+                "form": True,
+            },
+        )
+        C._write(
+            cid, f"{C.SERVER_KEY}card|{key}", "idea.carded", {"idea": iid, "card": card}
+        )
+        _write_card(cid, _blank(C.course(cid))["ideas"][iid], card)
+    given = [x["condition"] for x in said]
+    _, headers, out = _condition(_blank(C.course(cid)), iid, f"{key}|cond", given=given)
+    return 201, headers, out  # a new idea
+
+
+def _condition(c, iid, key, given=None):
     """The card's parts read into one condition by the writer of lines (simulator_conditions ask and proposal), each
     checked and said back by the reader, then assembled as an idea in the reader's windows mode. A part the engine cannot
     check yet says what it lacks: the idea waits for it, nothing is approximated."""
@@ -648,10 +736,14 @@ def _condition(c, iid, key):
     if C.LOG.key_used(cid, key):
         return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
     parts, lines, known = [], [], []
-    for x in card["condition"]:
-        cond, said, gap = K.proposal(
-            x["part"], K.ask(x["part"], x["words"], known), known
+    for n, x in enumerate(card["condition"]):
+        # from the form, the reader's own line; told in words, the line Claude writes from them
+        text = (
+            json.dumps(given[n])
+            if given is not None
+            else K.ask(x["part"], x["words"], known)
         )
+        cond, said, gap = K.proposal(x["part"], text, known)
         parts.append(
             {
                 "part": x["part"],
@@ -1348,6 +1440,8 @@ def route(method, cid, rest, headers, read_body):
         return _new(c, key, body)
     if rest == ["ideas", "import"] and method == "POST":
         return _import(c, key, body)
+    if rest == ["ideas", "form"] and method == "POST":
+        return _form(c, key, body)
     if rest == ["ideas", "drawing"] and method == "POST":
         return _from_drawing(c, key, body)
     if (

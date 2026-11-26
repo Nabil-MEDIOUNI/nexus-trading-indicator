@@ -221,5 +221,5 @@ UPDATE-1.md beside PLAN.md wins where the two differ. 43 items added to PROGRESS
    c17-002 (five tasks by a fresh reviewer), c17-003 (every measure on the full-size world).
 
 The Chapter 5 review (docs/simulator/reviews/chapter-5.md, 3 high, 8 medium, 6 low) is closed: fixed but L1's
-snapshot, L2 and L4, logged. c5-003 is open again until c16-002. Next: U1-1, starting with c16-002 (an idea from the form
-with AI off), which also closes c5-003.
+snapshot, L2 and L4, logged. c5-003 is open again until c16-002. With an idea from the form (Claude off), c5-003 passes again.
+Next: U1-1, c16-001 (from a sentence to confirmed examples, a count, paths and a plain backtest).

@@ -3,6 +3,7 @@
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-life.spec.js
 const { test, expect, ASOF } = require("./fixtures");
 const { post, writeIdea, oneDay, exampleKinds } = require("./simulator-helpers");
+const { layoutProblems } = require("./layout-rules");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
 
@@ -342,4 +343,30 @@ test("one path: from his sentence to a confirmed condition and a count, by keys 
   await page.keyboard.press("Enter");
   await expect(card.locator(".sim-idea-count")).toBeVisible({ timeout: 90000 });
   await expect(card.locator(".sim-idea-count .sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days/);
+});
+
+test("with Claude off an idea is built from the form: checks picked from the engine's facts, read back in its words", async ({ page, app }) => {
+  test.setTimeout(120000);
+  const errors = [], claude = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  expect((await post(page, "/api/settings", { claude: false }, "no-ai")).status).toBe(200);
+  const made = await post(page, "/api/v1/courses", { name: "No AI ideas", style: "day", markets: ["ALGO"] }, "noai-new");
+  page.on("request", (r) => { if (/\/ideas$/.test(new URL(r.url()).pathname) && r.method() === "POST") claude.push(r.url()); });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await expect(page.locator("#simIdeaFormAI")).toBeVisible();
+  await expect(page.locator("#simIdeaForm")).toHaveCount(0); // no "In your words" while Claude is off
+  await page.locator("#simFName").fill("London, 1H up");
+  await page.locator("#simFAdd").click();
+  await expect(page.locator("#simFF-1")).toBeFocused();
+  await page.locator("#simFT-1").selectOption("4h");
+  await expect(page.locator("#simFName")).toHaveValue("London, 1H up"); // a repaint keeps his name
+  expect(await layoutProblems(page, "#simIdeaFormAI")).toEqual([]);
+  await page.locator("#simIdeaGo").click();
+  const card = page.locator(".sim-idea").first();
+  await expect(card.locator("h4")).toHaveText("London, 1H up");
+  await expect(card).toContainText(/London/);
+  expect(claude).toEqual([]); // the words route, which asks Claude, is never called
+  expect(errors).toEqual([]);
 });
