@@ -93,12 +93,9 @@ function count({ history, index, setup, markets, from, to, onProgress, stopped, 
   return answer;
 }
 
-function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, budgetMs = 5000, part, hold, split }) {
-  // examples are what he is shown: Study only, when the history is split (PLAN.md Chapter 2)
-  if (part != null && part !== "study") throw new Error("examples come from Study only");
-  const keepIn = partFilter(part, hold, split);
-  const t0 = performance.now(), db = openHistory(history);
-  // every month of every market, in an order the seed sets: a small generator, the same order on every machine
+// every month of every market, in an order the seed sets: a small generator, the same order on every machine. The one
+// walk of both kinds of examples, a setup's and an idea's
+function monthsOf(markets, from, to, seed) {
   const months = [];
   for (const coin of markets) {
     for (let a = from; a < to; ) {
@@ -110,6 +107,15 @@ function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, b
   let s = seed >>> 0 || 1;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   for (let i = months.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [months[i], months[j]] = [months[j], months[i]]; }
+  return months;
+}
+
+function examples({ history, index, setup, markets, from, to, n = 3, seed = 1, budgetMs = 5000, part, hold, split }) {
+  // examples are what he is shown: Study only, when the history is split (PLAN.md Chapter 2)
+  if (part != null && part !== "study") throw new Error("examples come from Study only");
+  const keepIn = partFilter(part, hold, split);
+  const t0 = performance.now(), db = openHistory(history);
+  const months = monthsOf(markets, from, to, seed);
   const out = [], seenDay = new Set(), seenMarket = new Set();
   try {
     for (const m of months) {
@@ -161,11 +167,7 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   // the edge of the session the window opens in, whatever the idea is bound to: an idea of any time of day has edges too
   // (the review of Chapter 3, H1: bound to all seven, no minute was ever at an edge)
   const atEdge = (t) => K.kzOf(t - EDGE) !== K.kzOf(t) || K.kzOf(t + EDGE) !== K.kzOf(t);
-  const months = [];
-  for (const coin of markets) for (let a = from; a < to; ) { const d = new Date(a), next = Math.min(to, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)); months.push({ coin, a, b: next }); a = next; }
-  let s = seed >>> 0 || 1;
-  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  for (let i = months.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [months[i], months[j]] = [months[j], months[i]]; }
+  const months = monthsOf(markets, from, to, seed); // the same walk as the setup's examples
   const out = { clear: [], near: [], edge: [] }, used = new Set(), failedSeen = new Set();
   const full = () => Object.keys(want).every((k) => out[k].length >= want[k]);
   const run = (c, sx, a, b) => R.run(K.handle(c, b), sx, { from: a, to: b, windowsOnly: true }).events;
@@ -284,6 +286,10 @@ function whyNot({ db, index, idea, coin, t, parts = [] }) {
   if (that) return { found: true, window: that.t };
   const kz = K.kzOf(at);
   if (!idea.bind.windows.includes(kz)) return { found: false, outside: { at: kz, reads: idea.bind.windows } };
+  // a window that opened later that day: said so (he looks back at a past Study day, the day is his to see whole)
+  const dayEnd = at - (at % DAY) + 2 * DAY, c2 = source(db, index, coin, from, dayEnd, from, dayEnd);
+  const later = R.run(K.handle(c2, dayEnd), idea, { from, to: dayEnd, windowsOnly: true }).events.find((e) => K.berlin(e.t).day === day && e.t > at);
+  if (later) return { found: false, later: later.t };
   const step = got.state.step, chart = K.at(K.handle(c, at), at), kept = got.state.kept, side = idea.side || "long";
   const failed = [];
   for (const check of idea.steps[step].checks) {
@@ -305,6 +311,8 @@ function whyNot({ db, index, idea, coin, t, parts = [] }) {
     } else if ("exists" in check) out.want = check.exists ? "to be there" : "to be absent";
     failed.push(out);
   }
+  // every check held: its window for this value opened before (once a leg, a gap)
+  if (!failed.length && idea.once) return { found: false, step, part: parts[step] ?? step, failed, once: R.value(idea.once, chart, kept, side) };
   return { found: false, step, part: parts[step] ?? step, failed };
 }
 

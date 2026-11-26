@@ -108,7 +108,8 @@ VERSIONS = {
     "idea.answered": 1,  # his answers to the card's questions
     "idea.reworded": 1,  # his words changed after a disagreement: a new card
     "idea.missed": 1,  # a case he says it missed, and why it did
-    "idea.count_asked": 1,  # he asked for its windows counted
+    "idea.count_asked": 1,
+    "idea.count_failed": 1,  # the count stopped: why  # he asked for its windows counted
     "idea.counted": 1,  # its windows counted by part, and the weeks an account takes on them
     "idea.judged": 1,  # his yes or no and why on each example, and whether they agree 8 of 8
     "idea.examples": 1,  # its examples from Study, each day marked seen

@@ -340,3 +340,11 @@ test("once a value: a value known before the reading began opens no window in it
   assert.ok(typeof at === "number" && at < FROM, "known before the span");
   assert.deepStrictEqual(R.run(h(), { ...daily, once: SINCE }, { from: FROM, to: TO, windowsOnly: true }).events, [], "once that value: no window in the span");
 });
+
+test("an idea inside a condition goes in a check only: in a keep or in once it is refused (review L1)", () => {
+  const inner = { bind: { windows: ["London"], weekdays: [1] }, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
+  const base = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5] } };
+  assert.deepStrictEqual(R.problems({ ...base, steps: [{ checks: [{ ref: { idea: inner, field: "at" }, within: 86400000 }] }] }, [], { windowsOnly: true }), []);
+  assert.match(R.problems({ ...base, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }], keep: { x: { idea: inner, field: "at" } } }] }, [], { windowsOnly: true }).join(" "), /goes in a check/);
+  assert.match(R.problems({ ...base, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }], once: { idea: inner, field: "at" } }, [], { windowsOnly: true }).join(" "), /goes in a check/);
+});

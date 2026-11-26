@@ -30,6 +30,7 @@ EVENTS = (
     "idea.counted",
     "idea.missed",
     "idea.reworded",
+    "idea.count_failed",
 )
 _jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
 _jobs_lock = threading.Lock()
@@ -98,10 +99,11 @@ def fold(c, e):
             "condition": None,
             "drawing": d.get("drawing"),
         }
-        if d.get("date"):
-            c.setdefault("seen", {})[str(d["date"])] = (
-                1  # the day of his drawing is seen (A3)
-            )
+        for day in [d.get("date")] + list(d.get("dates") or []):
+            if day:
+                c.setdefault("seen", {})[str(day)] = (
+                    1  # the days of his drawing are seen (A3)
+                )
     elif t == "idea.carded" and iid in c["ideas"]:
         c["ideas"][iid]["cards"].append({**(d.get("card") or {}), "at": e["berlin"]})
     elif t == "idea.conditioned" and iid in c["ideas"]:
@@ -160,6 +162,11 @@ def fold(c, e):
             "condition": d.get("condition"),
             "parts": d.get("parts") or {},
             "enough": d.get("enough") or {},
+            "at": e["berlin"],
+        }
+    elif t == "idea.count_failed" and iid in c["ideas"]:
+        c["ideas"][iid]["count_failed"] = {
+            "why": str(d.get("why") or ""),
             "at": e["berlin"],
         }
     elif t == "idea.missed" and iid in c["ideas"]:
@@ -359,6 +366,11 @@ def view(c):
                 "judged": i.get("judged"),
                 "count": i.get("count"),
                 "missed": i.get("missed"),
+                # a count that failed after the last one asked: its reason
+                "count_failed": i.get("count_failed")
+                if (i.get("count_failed") or {}).get("at", "")
+                > (i.get("count") or {}).get("at", "")
+                else None,
                 "counting": (c["id"], iid) in _jobs,
                 "fixtures": len(i.get("fixtures") or []),
                 # its condition, for the card it was read from: a newer card makes it out of date
@@ -715,9 +727,25 @@ def _count_job(cid, iid, key, q, card):
     import simulator_conditions as K
 
     try:
-        got = K.reader(q, timeout=6 * 3600)
+        try:
+            got = K.reader(q, timeout=6 * 3600)
+        except (
+            Exception
+        ) as e:  # said on the card, never a silent end (the review of Chapter 3, M8)
+            why = getattr(e, "detail", None) or str(e) or "The count stopped."
+            with C.LOG.hold(cid):
+                if _blank(C.course(cid))["status"] == "locked":
+                    C._write(
+                        cid,
+                        f"{C.SERVER_KEY}countfail|{key}",
+                        "idea.count_failed",
+                        {"idea": iid, "why": str(why)[:300]},
+                    )
+            return
         with C.LOG.hold(cid):
             c = _blank(C.course(cid))
+            if c["status"] != "locked":
+                return  # retired or made a system while it counted: kept as it was
             C._write(
                 cid,
                 f"{C.SERVER_KEY}count|{key}",
@@ -919,11 +947,15 @@ def _from_drawing(c, key, body):
     cid = c["id"]
     if C.LOG.key_used(cid, key):
         return 201, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
-    near = [
-        d
-        for d in chart_drawings.load_drawings(coin)
-        if any(t - 3 * 86400000 <= p.get("t", 0) <= t for p in d.get("points") or [])
-    ]
+    # his drawings with a point in the three days up to his moment, each cut to its points up to the moment: what he drew
+    # on to after it is never sent (the review of Chapter 3, M7)
+    near = []
+    for d in chart_drawings.load_drawings(coin):
+        pts = [
+            p for p in d.get("points") or [] if t - 3 * 86400000 <= p.get("t", 0) <= t
+        ]
+        if pts:
+            near.append({"tool": d.get("tool"), "points": pts})
     if not near:
         raise C.Problem(
             409,
@@ -946,10 +978,7 @@ def _from_drawing(c, key, body):
             "",
             f"THE MARKET: {coin}",
             f"THE MOMENT: {when.strftime('%Y-%m-%d %H:%M')} Berlin",
-            "HIS DRAWINGS: "
-            + json.dumps(
-                [{"tool": d.get("tool"), "points": d.get("points")} for d in near]
-            ),
+            "HIS DRAWINGS: " + json.dumps(near),
             "THE FACTS AT THAT MOMENT: " + json.dumps(chart["chart"]),
             "",
             "ANSWER: the JSON of the card",
@@ -985,6 +1014,19 @@ def _from_drawing(c, key, body):
                 "words": words,
                 "drawing": {"coin": coin, "t": t},
                 "date": when.date().isoformat(),
+                # every day a point he sent stands on is seen, not only the moment's
+                "dates": sorted(
+                    {
+                        datetime.datetime.fromtimestamp(
+                            p["t"] / 1000, datetime.timezone.utc
+                        )
+                        .astimezone(ZoneInfo("Europe/Berlin"))
+                        .date()
+                        .isoformat()
+                        for d in near
+                        for p in d["points"]
+                    }
+                ),
             },
         )
         C._write(

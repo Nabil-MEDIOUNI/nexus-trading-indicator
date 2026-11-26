@@ -101,7 +101,13 @@ function ideaCount(idea, markets, from, to) {
   const weeksOf = (list) => list.filter((w) => w >= monday(from) && w < iso(to)).length;
   const weeks = { study: weeksOf(split.weeks.study), check: weeksOf(split.weeks.check), exam: Math.max(0, Math.round((Math.min(to, Date.parse(split.exam.to)) - Math.max(from, Date.parse(split.exam.from))) / (7 * DAY))) };
   const days = (list) => new Set(list.map((w) => K.berlin(w.t).day)).size;
-  const by = (list, key) => { const out = {}; for (const w of list) { const k = key(w); out[k] = (out[k] || 0) + 1; } return out; };
+  // each figure with its windows and its days: the sample size and the number of days on every figure (c3-004)
+  const by = (list, key) => {
+    const out = {};
+    for (const w of list) { const k = key(w); (out[k] = out[k] || { windows: 0, days: new Set() }).windows += 1; out[k].days.add(`${w.coin}|${K.berlin(w.t).day}`); }
+    for (const k of Object.keys(out)) out[k].days = new Set([...out[k].days].map((x) => x.split("|")[1])).size;
+    return out;
+  };
   const WD = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const out = {};
   for (const [p, list] of Object.entries(parts)) {
@@ -145,7 +151,7 @@ function answer(q) {
   if (q.do === "chartAt") {
     const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
     try {
-      const at = Math.ceil(q.t / 300000) * 300000, from = at - 3 * DAY;
+      const at = Math.floor(q.t / 300000) * 300000, from = at - 3 * DAY; // the last close at or before his moment
       const X = require("./facts-index.js"), ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
       const cs = X.candles(db, q.coin, from, at + 300000);
       cs.minutes = (a, z) => ask.all(q.coin, a, Math.min(z, at));

@@ -399,15 +399,19 @@
   function countOf(i) {
     const n = i.count;
     if (i.counting) { clearTimeout(countTimer); countTimer = setTimeout(() => sim && ideasPart(token, sim.id), 3000); return `<p class="k" role="status">Counting its windows on every market and year.</p>`; }
-    if (!n) return `<p class="k">Before you trade one window, count them: how many, where and when, and whether they can carry an account.</p><div class="sim-actions"><button type="button" class="btn primary" data-count="${esc(i.id)}">Count its windows</button></div>`;
+    const failed = i.count_failed ? `<p class="sim-err">The count stopped: ${esc(i.count_failed.why)}</p>` : "";
+    if (!n) return failed + `<p class="k">Before you trade one window, count them: how many, where and when, and whether they can carry an account.</p><div class="sim-actions"><button type="button" class="btn primary" data-count="${esc(i.id)}">Count its windows</button></div>`;
     const p = n.parts, s = p.study, e = n.enough;
     const top = (o, k) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, k).map(([x, v]) => `${x} ${v}`).join(", ");
     const row = (label, v) => `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>`;
+    // a figure: its windows and its days (a count made before gives its windows only)
+    const num = (v) => (typeof v === "number" ? v : v.windows);
+    const fig = (v) => (typeof v === "number" ? `${v}` : `${v.windows} on ${plural(v.days, "day", "days")}`);
     const part = (x) => `${plural(x.windows, "window", "windows")} on ${plural(x.days, "day", "days")}${x.a_week != null ? `, about ${x.a_week} a week` : ""}`;
     return `<div class="sim-idea-count"><p><b>Its windows</b></p><dl class="sim-sum">${row("Study", part(s))}${row("Check", part(p.check))}${row("Exam", part(p.exam))}`
       // years in order, weekdays Monday to Sunday, markets by how many
-      + `${row("By year", Object.entries(s.by_year || {}).sort((a, b) => a[0] - b[0]).map(([y, v]) => `${y} ${v}`).join(", "))}${row("By market", top(s.by_market, 8))}`
-      + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${s.by_weekday[d]}`).join(", "))}`
+      + `${row("By year", Object.entries(s.by_year || {}).sort((a, b) => a[0] - b[0]).map(([y, v]) => `${y} ${fig(v)}`).join(", "))}${row("By market", Object.entries(s.by_market || {}).sort((a, b) => num(b[1]) - num(a[1])).slice(0, 8).map(([k, v]) => `${k} ${fig(v)}`).join(", "))}`
+      + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${fig(s.by_weekday[d])}`).join(", "))}`
       + `${s.a_day != null ? row("On a day with one", `${s.a_day} ${s.a_day === 1 ? "window" : "windows"} across your markets`) : ""}</dl>`
       + factsOf(p.facts)
       + (e.a_week ? `<p>About ${e.a_week} windows a week on your markets. Passing your account takes about ${e.trades_needed} trades at +0.20R a trade: ${e.weeks_every} weeks taking every window, ${e.weeks_four_in_ten} weeks taking 4 in 10.</p>` : `<p>No window on Study: it cannot carry an account.</p>`)
@@ -437,6 +441,8 @@
     if (a) {
       const head = `<p><b>${esc(m.coin)} on ${esc(berlinAt(m.t))}</b></p>`;
       if (a.found) said = head + `<p>It opened a window that day, at ${esc(berlinAt(a.window))}.</p>`;
+      else if (a.later) said = head + `<p>It opened a window later that day, at ${esc(berlinAt(a.later))}.</p>`;
+      else if (a.failed && !a.failed.length) said = head + `<p>Every check held there. It opens one window for each ${a.once != null ? `value it names, and that one had its window at ${esc(berlinAt(a.once))}` : "value it names, and that one had its window before"}.</p>`;
       else if (a.outside) said = head + `<p>That moment is in ${esc(a.outside.at)}. The idea reads ${esc(a.outside.reads.join(", "))} only.</p>`;
       else said = head + `<p>It waited on part ${a.part + 1} of the card. What failed:</p><ul class="sd-notes">${a.failed.map((f) => `<li>${esc(f.words.charAt(0).toUpperCase() + f.words.slice(1))}: it found ${esc(f.found == null ? "nothing" : typeof f.found === "number" ? +f.found.toFixed(4) : f.found)}${f.want != null ? `, it wanted ${esc(f.want)}` : ""}${f.by != null ? `, off by ${esc(f.by)}` : ""}.${f.offer ? ` To let this case in: ${esc("than" in f.offer ? `${f.offer.op} ${f.offer.than}` : "within" in f.offer ? `within ${f.offer.within / 60000} minutes` : `is ${f.offer.is}`)}.` : ""}</li>`).join("")}</ul><p class="k">Change your words on the card if this should be one.</p>`;
     }

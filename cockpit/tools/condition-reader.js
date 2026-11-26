@@ -132,7 +132,8 @@ function problems(s, known = [], { windowsOnly = false } = {}) {
     for (const c of st.checks) out.push(...checkProblems(c, where, kept));
     for (const [name, ref] of Object.entries(st.keep || {})) { out.push(...refProblems(ref, `${where}, what it keeps`, kept)); kept.add(name); }
   });
-  if (windowsOnly && s.once != null) out.push(...refProblems(s.once, "what names its window", kept));
+  if (windowsOnly && s.once != null) out.push(...("idea" in (s.once || {}) ? ["what names its window: an idea inside a condition goes in a check"] : refProblems(s.once, "what names its window", kept)));
+  for (const [i, st] of (s.steps || []).entries()) for (const ref of Object.values((st && st.keep) || {})) if (ref && "idea" in ref) out.push(`step ${i + 1}, what it keeps: an idea inside a condition goes in a check`);
   if (windowsOnly) return out; // an idea's windows: its steps, nothing after them
   out.push(...levelProblems(s.entry, "entry", kept), ...levelProblems(s.stop, "stop", kept), ...levelProblems(s.target, "target", kept, true));
   if (!Array.isArray(s.cancel)) out.push("what calls it off is a list, empty or not");
