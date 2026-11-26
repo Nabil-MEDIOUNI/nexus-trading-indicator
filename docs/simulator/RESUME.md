@@ -29,3 +29,5 @@ On the original Windows profile look in these locations (expand the variables on
 - %LOCALAPPDATA%/nexus-trading-indicator/simulator-desk/data/ holds settings.json, drawings/, reviews/, simulator/ and candle files. Also inspect simulator-desk-old and simulator-probe before deciding which desk contains the current records. Keep separate desk identities. The original desk start.ps1 and build-index.ps1 live beside data/.
 - %LOCALAPPDATA%/nexus-cockpit/ contains kraken-history.sqlite and backups/. %LOCALAPPDATA%/nexus-trading-indicator/search/ contains the facts index. Keep private records and large databases outside Git. For restoration use a consistent SQLite backup, including committed WAL contents, or rebuild derived indexes from restored history. Real coverage needs separate verification.
 
+
+For chart rebuild commands, private desk restoration and migration checks, see [MIGRATION.md](MIGRATION.md).
