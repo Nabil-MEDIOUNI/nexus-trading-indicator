@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The Search page is a space of its own kind
+- Question: plan-additions A9 wants the search with no simulation open, and its ideas carried into a simulation.
+- Choice: one search space, a simulation of the kind "search" made the first time the page opens (its id from a fixed
+  key), never on his list or in Settings. Every idea route works there unchanged: Study only, every day shown seen in
+  every simulation. "Make it an idea" (POST /courses/<id>/ideas/import) writes the card, the condition with its
+  fingerprint, the examples, the confirmation and every judged example into the simulation's own log.
+- Reason: nothing built twice (c1-003). The counts by part of Check, Exam and Forward are already counts only.
+- Not yet: the unseen windows each idea has left, and splits of the fact sheet counted in the try ledger (no splits
+  exist yet).
+- Undo: revert the commit.
+
 ### 2026-11-26. Live of an idea, and where it stops for now
 - Question: the review of Chapter 3 (H3) found Live opening windows the scout did not, for an idea of one window a leg,
   and found that no live detector reads an idea's windows yet.

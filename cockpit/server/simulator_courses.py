@@ -414,6 +414,9 @@ def _fold_one(cid, c, e):
             else None,
             "rules": d.get("rules") if isinstance(d.get("rules"), dict) else None,
             "gates": d.get("gates") if isinstance(d.get("gates"), dict) else None,
+            "kind": "search"
+            if d.get("kind") == "search"
+            else None,  # the Search page's space (A9)
             "copied_from": d.get("copied_from")
             if isinstance(d.get("copied_from"), str)
             else None,
@@ -958,7 +961,11 @@ def light_list(deleted=False):
                 os.replace(tmp, _summary_path())
             except OSError:
                 pass  # a summary that cannot be written is only a slower first list
-    rows = [x for x in got.values() if (x[1] == "deleted") == deleted]
+    rows = [
+        x
+        for x in got.values()
+        if (x[1] == "deleted") == deleted and x[0].get("kind") != "search"
+    ]  # the Search page's space is no simulation of his (A9)
     return [x[0] for x in sorted(rows, key=lambda x: (x[2], x[0]["id"]))]
 
 
@@ -1023,6 +1030,7 @@ def _light(c):
             "graduated_at",
             "deleted_at",
             "paused",
+            "kind",
         )
     }
     out.update(_counts(c))
@@ -1241,6 +1249,54 @@ def _create(headers, read_body):
             _name_free(goal["name"])
         replayed = _write(cid, key, "course.created", data)
     return _answer(201, course(cid), replayed, {"Location": f"/api/v1/courses/{cid}"})
+
+
+SEARCH_KEY = "search-space"  # the one search space: its id comes from this key, the same every time
+
+
+def _search(method, read_body):
+    """POST /api/v1/search: the Search page's space (plan-additions A9), made the first time, and how much of Study he has
+    seen. Its ideas take every idea route of a simulation: Study only, every day shown is seen everywhere."""
+    read_body()
+    if method != "POST":
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "The search space is asked for.",
+            headers={"Allow": "POST"},
+        )
+    import history_split
+
+    cid = _id_of(SEARCH_KEY)
+    with _CREATE, LOG.hold(cid):
+        if not course(cid):
+            data = first_course("Search")
+            data["markets"] = markets_all()
+            data["rules"] = _his_rules()
+            data["gates"] = json.loads(json.dumps(GATES))
+            data["kind"] = "search"
+            _write(cid, SEARCH_KEY, "course.created", data)
+    split = history_split._ready()
+    study = sum(1 for p in split["weeks"].values() if p == "study") * 7
+    seen = len(
+        [d for d in _seen_everywhere() if history_split.part_of(_ms_of(d)) == "study"]
+    )
+    return 200, {}, {"id": cid, "study_days": study, "seen_days": seen}
+
+
+def _ms_of(date):
+    import datetime
+
+    return (
+        int(
+            datetime.datetime.fromisoformat(date)
+            .replace(tzinfo=datetime.timezone.utc)
+            .timestamp()
+            * 1000
+        )
+        + 12 * 3600000
+    )  # midday: the day's own part
 
 
 def _copy(cid, headers, read_body):
@@ -2716,6 +2772,8 @@ def handle(method, path, headers, read_body, query=""):
         parts = [p for p in path.split("/") if p][2:]  # after /api/v1
         if parts[:1] == ["systems"]:
             return _systems(method, parts[1:], read_body)
+        if parts[:1] == ["search"]:
+            return _search(method, read_body)
         if parts[:1] != ["courses"]:
             raise Problem(404, "not-found", "Not found", "No such address in the API.")
         rest = parts[1:]
