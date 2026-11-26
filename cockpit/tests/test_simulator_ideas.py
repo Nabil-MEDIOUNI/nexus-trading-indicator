@@ -203,6 +203,16 @@ class IdeaCondition(Ideas):
             (gap["condition"], gap["said"]), (None, "The system cannot check this yet.")
         )
         self.assertIn("well tested", gap["gap"])
+        # c16-s09: named as missing on the list of missing concepts, with the idea that waits, and no near substitute runs
+        self.assertEqual(
+            [(m["words"], len(m["ideas"])) for m in got["missing"]],
+            [(["at a well tested level"], 1)],
+        )
+        self.assertIn("well tested", got["missing"][0]["missing"])
+        st, _, ex = self.req(
+            "POST", f"/api/v1/courses/{c['id']}/ideas/i1/examples", {}, key="k3"
+        )
+        self.assertEqual((st, ex["type"]), (409, "/api/v1/problems/condition-first"))
 
 
 SWEPT = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}

@@ -726,7 +726,7 @@
     const [r, st] = await Promise.all([API().ideas(cid), fetch("/api/settings", { cache: "no-store" }).then((x) => x.json()).catch(() => null)]);
     aiOn = !(st && st.settings && st.settings.claude === false);
     if (my !== token || !$("simIdeas")) return;
-    const ideas = r.ok ? r.data.ideas : [];
+    const ideas = r.ok ? r.data.ideas : [], missing = (r.ok && r.data.missing) || [];
     const cardOf = (i) => {
       const k = i.card, q = k.questions || [];
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
@@ -740,6 +740,8 @@
     };
     $("simIdeas").innerHTML = `<h3 id="simIdeasH">Ideas</h3>`
       + (ideas.length ? ideas.map(cardOf).join("") : `<p class="k">Pick a session window and say what you look for there. Claude writes it back as a card, and asks where your words leave a choice open.</p>`)
+      // the concepts the engine cannot check yet (UPDATE-1.md Chapter 16): named, never swapped for something close
+      + (missing.length ? `<section class="sim-missing" aria-labelledby="simMissingH"><p id="simMissingH"><b>What the engine cannot check yet</b></p><ul class="sd-notes">${missing.map((m) => `<li>${esc(m.words.join(". "))}: ${esc(m.missing)}${/[.!?]$/.test(m.missing) ? "" : "."} ${m.ideas.length === 1 ? "The idea" : "The ideas"} ${esc(m.ideas.join(" and "))} ${m.ideas.length === 1 ? "waits" : "wait"} for it.</li>`).join("")}</ul></section>` : "")
       + `<form class="sim-idea-new sim-idea-drawn" id="simDrawnForm" novalidate><p><b>From a drawing</b></p><p class="k">Draw the idea on a market's chart, on a day of Study, then say where: it is read with the engine's facts at that moment.</p>`
       + `<div class="sim-field"><label for="simDrawnCoin">Market</label><select id="simDrawnCoin">${(sim.markets || ALL()).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
       + `<div class="sim-field"><label for="simDrawnAt">When, Berlin time</label><input type="datetime-local" id="simDrawnAt"></div>`
