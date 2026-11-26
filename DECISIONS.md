@@ -6,6 +6,14 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The shape search
+- Question: plan-additions A10 asks for charts shaped like the one he picked, by the matrix profile's distance.
+- Choice: the shape is the last 24 1H closes closed by his cursor, each window scaled to the same size (mean out, divided
+  by its spread), the Euclidean distance between two. Every window of Study on his markets is measured (a plain scan:
+  five years of 73 markets in 1H is about three million windows), no two overlapping on a market, never the shape
+  itself, ties by market then time. On the Search page, proposals only, each day shown seen.
+- Undo: revert the commit.
+
 ### 2026-11-26. Live's empty detections box: its height, and the short look kept
 - Question: e2e/empty-states.spec.js failed since 2026-11-24. Live's detections box became a size container then, and
   with flex none it stood 0 high, so its empty state always took the shortest look (no icon, no text).

@@ -366,7 +366,11 @@
     searchTargets = l.ok ? l.data.courses.filter((x) => x.status === "locked") : [];
     const pct = sp.data.study_days ? Math.round((100 * sp.data.seen_days) / sp.data.study_days) : 0;
     body().innerHTML = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>Search</h2><p class="k" id="searchSeen">Ask the history a question, in words or with a drawing. It reads Study only. You have seen ${plural(sp.data.seen_days, "day", "days")} of Study, ${pct}%: each day it shows you is never served blind.</p></div></div>`
-      + `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>`;
+      + `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>`
+      + `<section class="rp-card sim-card" id="simShapes" aria-labelledby="simShapesH"><h3 id="simShapesH">Charts like this one</h3><p class="k">Pick a market and a moment of Study: the shape of the 1H candles closed before it is looked for across Study. They are only proposals, never a condition.</p>`
+      + `<form class="sim-idea-new" id="simShapeForm" novalidate><div class="sim-field"><label for="simShapeCoin">Market</label><select id="simShapeCoin">${ALL().map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
+      + `<div class="sim-field"><label for="simShapeAt">When, Berlin time</label><input type="datetime-local" id="simShapeAt"></div><p class="sim-err" id="simShapeErr" role="alert"></p>`
+      + `<div class="sim-actions"><button type="submit" class="btn" id="simShapeGo">Find charts like it</button></div></form><div id="simShapeList" role="status"></div></section>`;
     ideasPart(my, sp.data.id);
   }
   let searchTargets = [];
@@ -376,6 +380,18 @@
     if (!searchTargets.length) return `<p class="k">Make a simulation first: an idea from here is carried into one.</p>`;
     return `<form class="sim-idea-carry" data-carry="${esc(i.id)}" novalidate><div class="sim-field"><label for="simCarry-${esc(i.id)}">Make it an idea in</label><select id="simCarry-${esc(i.id)}">${searchTargets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></div>`
       + `<p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn">Make it an idea</button></div></form>`;
+  }
+  async function findShapes() {
+    const v = $("simShapeAt").value, err = $("simShapeErr"), btn = $("simShapeGo");
+    if (!v) { err.textContent = "Say when, in Berlin time."; $("simShapeAt").focus(); return; }
+    if (busy) return;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().searchShapes($("simShapeCoin").value, berlinMs(v));
+    busy = false; btn.removeAttribute("aria-disabled"); btn.classList.remove("busy");
+    if (!r.ok) { err.textContent = r.problem.detail || r.problem.title; return; }
+    err.textContent = "";
+    const m = r.data.matches;
+    $("simShapeList").innerHTML = m.length ? `<ul class="sd-notes">${m.map((x) => `<li>${esc(x.coin)}, ${esc(berlinAt(x.from))} to ${esc(berlinAt(x.to))} <a class="btn sm" href="/chart/${esc(x.coin)}/1h?at=${new Date(x.to).toISOString().slice(0, 16)}Z&cut=1">Open on the chart</a></li>`).join("")}</ul>` : `<p class="k">No chart of Study is shaped like it.</p>`;
   }
   async function carry(form) {
     if (busy || !sim) return;
@@ -817,6 +833,7 @@
     if (e.target.dataset.reword) { e.preventDefault(); return reword(e.target); }
     if (e.target.id === "simDrawnForm") { e.preventDefault(); return fromDrawing(e.target); }
     if (e.target.dataset.carry) { e.preventDefault(); return carry(e.target); }
+    if (e.target.id === "simShapeForm") { e.preventDefault(); return findShapes(); }
   });
 
   root.SimulatorView = {
