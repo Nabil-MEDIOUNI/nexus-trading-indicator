@@ -474,6 +474,8 @@
       + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${fig(s.by_weekday[d])}`).join(", "))}`
       + `${s.a_day != null ? row("On a day with one", `${s.a_day} ${s.a_day === 1 ? "window" : "windows"} across your markets`) : ""}</dl>`
       + factsOf(p.facts)
+      // his windows, served blind one at a time from the half of Study the facts never read (PLAN.md Chapter 4)
+      + (i.judged && i.judged.confirmed && sim && sim.status === "locked" && !searching ? `<p class="k">Trade its windows blind, one at a time: the market and the date stay hidden until you commit.</p><div class="sim-actions"><button type="button" class="btn primary" data-window="${esc(i.id)}">Trade a window</button></div>` : "")
       + (e.a_week ? `<p>About ${e.a_week} windows a week on your markets. Passing your account takes about ${e.trades_needed} trades at +0.20R a trade: ${e.weeks_every} weeks taking every window, ${e.weeks_four_in_ten} weeks taking 4 in 10.</p>` : `<p>No window on Study: it cannot carry an account.</p>`)
       + `</div>`;
   }
@@ -483,7 +485,7 @@
     if (!f || !f.windows.n) return "";
     const pct = (x) => `${x > 0 ? "+" : ""}${x.toFixed(2)}%`;
     const line = (label, a) => (a && a.n ? `<span class="sim-fact"><b>${label}</b>: higher in ${a.higher}% of ${plural(a.n, "case", "cases")} on ${plural(a.days, "day", "days")}, middle ${pct(a.ret.mid)} (half between ${pct(a.ret.low)} and ${pct(a.ret.high)}), ran up ${a.up.mid.toFixed(2)}% and down ${a.down.mid.toFixed(2)}%</span>` : `<span class="sim-fact"><b>${label}</b>: none</span>`);
-    return `<p><b>What price usually does</b></p><p class="k">Measured forward from the price at its open, on Study only. A fact matters only where it differs from a random minute of the same window.</p>`
+    return `<p><b>What price usually does</b></p><p class="k">Measured forward from the price at its open, on half its Study days. The other half is kept back for the windows you trade blind, so these facts never show how one of them ended. A fact matters only where it differs from a random minute of the same window.</p>`
       + `<dl class="sim-sum">${f.horizons.map((h) => `<div class="sim-sum-row"><dt>After ${esc(h)}</dt><dd>${line("Its windows", f.windows.at[h])}${line("A random minute", f.baseline.at[h])}</dd></div>`).join("")}</dl>`;
   }
   // a case he says it missed (plan-additions A4): a market and a Berlin moment of Study, and why it opened no window
@@ -709,10 +711,11 @@
   }
 
   // the next day, dealt once however often the button is pressed. A day left open is the one that opens
-  async function deal(cid, btn) {
+  // idea: a window of that idea (PLAN.md Chapter 4), else a blind day
+  async function deal(cid, btn, idea) {
     if (busy) return;
     busy = true; if (btn) btn.setAttribute("aria-disabled", "true");
-    const r = await API().deal(cid, API().newKey());
+    const r = idea ? await API().dealWindow(cid, idea, API().newKey()) : await API().deal(cid, API().newKey());
     busy = false; if (btn) btn.removeAttribute("aria-disabled");
     list = null; sim = null;
     if (r.ok) return go(`/simulator/${cid}/days/${r.data.id}`);
@@ -741,8 +744,9 @@
     root.SimulatorDay.show(sim, rid, {
       title: name, home: home(), homeName: sim.name, readOnly,
       changed: (x) => { const k = days.findIndex((y) => y.id === x.id); if (k >= 0) days[k] = x; list = null; },
-      next: () => deal(cid, null),
-      nextLabel: () => { const open = days.find((y) => !y.status || y.status === "open"); return open ? `Continue day ${open.n}` : `Trade day ${days.filter((y) => y.status !== "set aside").length + 1}`; },
+      // after a window, the next window of the same idea (the review of Chapter 4, M6)
+      next: () => deal(cid, null, d.kind === "window" ? d.idea : null),
+      nextLabel: () => { const open = days.find((y) => !y.status || y.status === "open"); return open ? `Continue day ${open.n}` : d.kind === "window" ? "Trade the next window" : `Trade day ${days.filter((y) => y.status !== "set aside").length + 1}`; },
     });
     if (root.setTitle) setTitle(name, sim.name);
   }
@@ -794,6 +798,7 @@
     if (t.dataset.cond) return readCondition(t);
     if (t.dataset.ex) return askExamples(t);
     if (t.dataset.count) return askCount(t);
+    if (t.dataset.window && sim) return deal(sim.id, t, t.dataset.window);
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });

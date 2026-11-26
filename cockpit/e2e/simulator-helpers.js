@@ -131,7 +131,8 @@ const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/$
 
 // an idea's events written into its simulation's log as the server writes them: a card read into a condition, and three
 // examples (the search's own tests find them, tests/idea-examples.test.js)
-function writeIdea(app, cid, { confirmed = false, condition } = {}) {
+// counted: the windows a session serves from, [[coin, t]], written as the count writes them (PLAN.md Chapter 4)
+function writeIdea(app, cid, { confirmed = false, condition, counted } = {}) {
   const fs = require("fs"), path = require("path");
   const file = path.join(app.dir, "simulator", cid, "events.jsonl");
   let n = fs.readFileSync(file, "utf8").trim().split("\n").length;
@@ -153,7 +154,10 @@ function writeIdea(app, cid, { confirmed = false, condition } = {}) {
       { coin: "BTC", t: t + 86400000, kind: "near", failed: 0, step: 0, check: 0, date: "2024-01-10" },
       { coin: "ETH", t: t + 2 * 86400000, kind: "edge", date: "2024-01-11" },
     ] })
-    + (confirmed ? ev("idea.judged", { idea: "i1", condition: 1, reading: 1, verdicts, agreed: 8, of: 8, confirmed: true }) : ""));
+    + (confirmed ? ev("idea.judged", { idea: "i1", condition: 1, reading: 1, verdicts, agreed: 8, of: 8, confirmed: true }) : "")
+    + (counted ? ev("idea.counted", { idea: "i1", condition: 1, enough: {}, parts: {
+      study: { windows: counted.length, days: counted.length, weeks: 1, a_week: counted.length, by_year: {}, by_market: {}, by_weekday: {}, a_day: 1, moments: counted },
+      check: { windows: 0, days: 0, weeks: 0, a_week: null }, exam: { windows: 0, days: 0, weeks: 0, a_week: null } } }) : ""));
 }
 
 // what the system says of each example shown now, read from the simulation's log: the page keeps it hidden until he

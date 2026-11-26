@@ -395,7 +395,11 @@ def window_choices(c, iid, seen):
             "Count it first",
             "Count its windows first: a session serves from them.",
         )
-    mine = set(c.get("markets") or C.markets_all())
+    # the days a blind day could be dealt from: the simulation's own rules (its markets, weekends, the share of readable
+    # minutes, the watched live date, no clock change day, Study, unseen), so a window keeps every one (the review of
+    # Chapter 4, M2)
+    dealable = set(S.candidates(c, "windows", seen)[0])
+    day_from = S.day_from(c)
     out = []
     for coin, t in windows:
         day = (
@@ -404,7 +408,9 @@ def window_choices(c, iid, seen):
             .date()
             .isoformat()
         )
-        if coin in mine and day not in seen and S.in_study(day):
+        start, end = S.day_bounds(day, day_from)
+        # inside the day as the simulation counts it: a window before its first hour is never opened late (M1)
+        if (coin, day) in dealable and start <= t < end:
             out.append((coin, day, t))
     return out
 

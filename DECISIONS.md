@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. After the Chapter 4 review
+- The facts and the served windows: Study's dates are split in two by a fixed hash of the date. The fact sheet reads
+  one half, the windows are served from the other, never the same day (H1). Half the facts' sample, kept honest.
+- A window keeps every day rule of a blind day, and the day's own hours (M1, M2). Its pick is a draw weighted towards
+  the years and markets served least, never the least served one itself, so the card's counts never name it (M7).
+- The grade stays A, B or C until Chapter 5's commit form: the plan's A+ or A changes his past grades' meaning, so it
+  goes with the form that asks it (L4).
+- One window a calendar day, where the plan allows two: a day once served is seen. Stricter, leaks nothing (L6).
+- Undo: revert the commit.
+
 ### 2026-11-26. What a complete record holds
 - Question: PLAN.md Chapter 4 asks that every record of a batch of 40 is complete. Complete against what?
 - Choice: against the plan's own lists. Commit: the minute, the side, entry, stop and target, the grade, the fill and

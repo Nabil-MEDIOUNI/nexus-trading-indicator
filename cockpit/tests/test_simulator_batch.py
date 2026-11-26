@@ -10,6 +10,7 @@ import time
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
+import test_simulator_plan as TP
 import test_simulator_rounds as TR
 
 import simulator_blind as B
@@ -161,7 +162,7 @@ class ScriptedBatch(TR.RoundsBase):
                 "minutes held": res.get("exit") == "open"
                 or isinstance(res.get("mins"), int),
                 "the worst in R": isinstance(res.get("worst_R"), (int, float))
-                and -1 <= res["worst_R"] <= 0,
+                and res["worst_R"] <= 0,
                 "the best in R": isinstance(res.get("best_R"), (int, float))
                 and res["best_R"] >= 0,
                 "the stop in percent": isinstance(res.get("stop_pct"), float)
@@ -175,7 +176,7 @@ class ScriptedBatch(TR.RoundsBase):
                     "a target reached is the best it did",
                 )
             if res.get("exit") == "stop":
-                self.assertEqual(res["worst_R"], -1.0, "a stop is its worst")
+                self.assertEqual(res["worst_R"], res["R"], "a stop is its worst")
         for rid in passes:
             r = rounds[rid]
             if not (r.get("status") == "done" and r.get("pass") and r.get("why")):
@@ -190,7 +191,7 @@ class ScriptedBatch(TR.RoundsBase):
 
 
 class Excursions(unittest.TestCase):
-    """The worst and the best point in R, by hand on four minutes: a long from 100, its stop at 99."""
+    """The worst and the best point in R, by hand: a long from 100, its stop at 99 (the review of Chapter 4, M3, M4, L1)."""
 
     rows = [
         [0, 100, 100.5, 99.6, 100.2, 1],
@@ -198,17 +199,58 @@ class Excursions(unittest.TestCase):
         [2 * M, 101.5, 102.2, 98.5, 99.0, 1],
     ]
 
-    def test_a_stop_counts_no_best_in_its_minute_and_its_worst_is_one_r(self):
-        got = C.excursions(self.rows, 1, 100.0, 0, 99.0, 2 * M, "stop")
+    def test_a_stop_counts_no_best_in_its_minute_and_its_worst_is_its_r(self):
+        got = C.excursions(self.rows, 1, 100.0, 0, 99.0, 2 * M, "stop", -1.0)
         self.assertEqual(got, {"worst_R": -1.0, "best_R": 1.8, "stop_pct": 1.0})
 
-    def test_a_target_counts_no_worst_in_its_minute(self):
-        got = C.excursions(self.rows, 1, 100.0, 0, 99.0, 2 * M, "target")
-        self.assertEqual(got, {"worst_R": -0.4, "best_R": 2.2, "stop_pct": 1.0})
+    def test_a_target_counts_its_minute_s_worst_and_its_best_is_its_r(self):
+        got = C.excursions(self.rows, 1, 100.0, 0, 99.0, M, "target", 1.5)
+        self.assertEqual(got, {"worst_R": -0.4, "best_R": 1.5, "stop_pct": 1.0})
 
     def test_a_short_reads_the_other_way(self):
         got = C.excursions(self.rows[:2], -1, 100.0, 0, 101.0, M, "open")
         self.assertEqual(got, {"worst_R": -1.8, "best_R": 0.4, "stop_pct": 1.0})
+
+    def test_a_limit_filled_inside_its_minute_counts_no_best_from_before_the_fill(self):
+        # the minute opens at 102.4 and trades down through the entry: its high came before he was in
+        rows = [[0, 102.4, 102.4, 99.9, 100.2, 1], [M, 100.2, 100.3, 98.9, 99.0, 1]]
+        got = C.excursions(rows, 1, 100.0, 0, 99.0, M, "stop", -1.0)
+        self.assertEqual(got, {"worst_R": -1.0, "best_R": 0.0, "stop_pct": 1.0})
+
+    def test_a_stop_through_a_gap_has_its_result_as_its_worst(self):
+        rows = [[0, 100, 100.4, 99.5, 99.6, 1], [M, 97.5, 97.6, 97.0, 97.2, 1]]
+        got = C.excursions(rows, 1, 100.0, 0, 99.0, M, "stop", -2.5)
+        self.assertEqual(got, {"worst_R": -2.5, "best_R": 0.4, "stop_pct": 1.0})
+
+
+class TheRealEntryState(TP.KnownDays):
+    """The entry state freeze through its real path (review 4, L2): tools/entry-state.js read on the planted history, its
+    arguments and its JSON, never a stand in."""
+
+    def test_the_tool_answers_every_timeframe_at_the_minute(self):
+        import os
+
+        import market_candles
+
+        row = self.known["days"][0]
+        at = row["berlinStart"] + 10 * HOUR
+        price_now = self.db.execute(
+            "SELECT c FROM m1 WHERE pair=? AND t<? ORDER BY t DESC LIMIT 1",
+            (row["coin"], at),
+        ).fetchone()[0]
+        saved = os.environ.get("NEXUS_KRAKEN_DB"), market_candles.has_history
+        os.environ["NEXUS_KRAKEN_DB"] = self.known["file"]
+        market_candles.has_history = lambda: True
+        try:
+            got = C._entry_state(row["coin"], at, price_now)
+        finally:
+            market_candles.has_history = saved[1]
+            if saved[0] is None:
+                os.environ.pop("NEXUS_KRAKEN_DB", None)
+            else:
+                os.environ["NEXUS_KRAKEN_DB"] = saved[0]
+        self.assertIsInstance(got, dict)
+        self.assertTrue({"5m", "15m", "1h"} <= set(got), sorted(got))
 
 
 if __name__ == "__main__":

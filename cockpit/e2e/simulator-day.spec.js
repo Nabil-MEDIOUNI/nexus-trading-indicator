@@ -7,7 +7,7 @@
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, openDay, day, createOnPage } = require("./simulator-helpers");
+const { api, oneDay, newCourse, openDay, day, createOnPage, writeIdea } = require("./simulator-helpers");
 const { layoutProblems } = require("./layout-rules");
 // the day's side held to the layout rules at a stage of the walk (the old plan (git 118643b9^), phase 10)
 const held = async (page, at) => expect(await layoutProblems(page, "#simDetail"), at).toEqual([]);
@@ -144,6 +144,46 @@ test("a whole window by the keys: step, a short then a long at the price now, a 
   await page.keyboard.press("Enter"); // Go
   await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Buy/);
   await expect.poll(() => day(page, cid, rid).then((d) => d.positions.map((x) => [x.side, x.grade]))).toEqual([["long", "B"]]);
+  expect(errors).toEqual([]);
+});
+
+test("a window of his idea from its card, blind at its open, played by the keys, and Next asks for the next window", async ({ page, app }) => {
+  test.setTimeout(150000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await api(page, "POST", "/api/v1/courses", { name: "Windows", style: "day", markets: ["ALGO"] }, { "Idempotency-Key": "windows-new" });
+  expect(made.status).toBe(201);
+  const cid = made.body.id, at = Date.UTC(2024, 0, 8, 7, 15); // 08:15 Berlin on the one readable day, a stretch ALGO traded in
+  writeIdea(app, cid, { confirmed: true, counted: [["ALGO", at]] });
+  await page.goto(`/simulator/${cid}?asof=${ASOF}`);
+  await page.locator("#simIdeas [data-window]").click();
+  await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/r[0-9]+`));
+  const rid = page.url().split("/days/")[1].split("?")[0];
+  await openDay(page, cid, rid); // the same day, on the test's clock
+  await expect(page.locator("#rpTime")).toHaveText(/08:15$/); // opened at the window, not at the day's start
+  const shown = await day(page, cid, rid);
+  expect([shown.kind, shown.idea]).toEqual(["window", "i1"]);
+  expect(JSON.stringify(shown)).not.toContain("ALGO"); // blind
+  await page.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {});
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(() => day(page, cid, rid).then((d) => d.moment)).toBe(shown.moment + Q);
+  await page.keyboard.press("s");
+  await expect(page.locator(".sd-pos.is-draft .sd-line")).toContainText(/^Sell/);
+  await page.keyboard.press("a");
+  await expect(page.locator(".sd-grade [data-grade=A]")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => day(page, cid, rid).then((d) => d.positions.map((x) => [x.side, x.grade]))).toEqual([["short", "A"]]);
+  // the day ended, Next asks for the next window of the idea: this one had one, so none is left, and it says so
+  const d0 = await day(page, cid, rid);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: d0.end }, { "Idempotency-Key": "windows-move" })).status).toBe(200);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/positions/${d0.positions[0].id}/submit`, {}, { "Idempotency-Key": "windows-submit" })).status).toBe(200);
+  const ended = await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/end`, {}, { "Idempotency-Key": "windows-end" });
+  expect(ended.status, JSON.stringify(ended.body)).toBe(200);
+  const next = await api(page, "POST", `/api/v1/courses/${cid}/rounds`, { kind: "window", idea: "i1" }, { "Idempotency-Key": "windows-next" });
+  expect([next.status, next.body.detail]).toEqual([409, "This idea has no window left on a day you have not seen. Trade a blind day, or count another idea."]);
   expect(errors).toEqual([]);
 });
 

@@ -179,6 +179,14 @@
    "note": "tests/test_simulator_batch.py ScriptedBatch: 40 blind days through the API, 20 takes and 20 passes, 40 different days, 10 stops and 10 targets. Each take holds its minute, prices, grade, fill, the engine's entry state frozen beside it, its exit, R, minutes held, worst and best in R and the stop in percent. Each pass holds its reason. Excursions checks the worst and best by hand. His own first batch is a step of HANDOFF.md"
   },
   {
+   "id": "fix-002",
+   "chapter": 4,
+   "kind": "fix",
+   "item": "A day stepped into a quiet stretch (no trade on the market, so no candle) keeps the replay on the last candle before it: the page reads as looking back, so the keys l and s and the Latest button act wrongly. Found 2026-11-26 on ALGO 2024-01-08, no trade from 09:00 to 11:00 Berlin. The replay must stand at the day's moment, quiet or not.",
+   "passes": false,
+   "note": ""
+  },
+  {
    "id": "c5-001",
    "chapter": 5,
    "kind": "done when",
