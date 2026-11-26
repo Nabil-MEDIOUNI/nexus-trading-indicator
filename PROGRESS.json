@@ -1432,8 +1432,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Random searches. Thousands of searches built at random from the language: Each one runs, or is refused with a reason. None crashes or runs past its time.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/random-searches.test.js: 2000 searches a seed built at random from the fact catalogue (a third with one wrong piece), on the test world. Each runs within 5 s (slowest 246 ms on seeds 7, 8, 9) or is refused with reasons in words. It found three defects in tools/condition-reader.js, each fixed with its test: steps not a list threw, an op of null broke the reading, and an is took any value (now checked by the kind each field gives). DECISIONS.md 2026-11-26. Server tests that read conditions: 49 OK"
   },
   {
    "id": "c16-s13",

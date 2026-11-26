@@ -239,7 +239,8 @@ test("a value a side reads as the setup's own: the sweep by side finds what the 
 });
 test("either one holds when one of its checks holds, never when none does", () => {
   const plain = sweep([]);
-  const never = { ref: { fact: "session" }, is: "Nowhere" };
+  // a check that never holds beside step 1's "the session is London" (a session the system has no name for is refused, c16-s12)
+  const never = { ref: { fact: "session" }, is: "Asia" };
   const either = { ...plain, steps: [{ ...plain.steps[0], checks: [plain.steps[0].checks[0], { any: [never, plain.steps[0].checks[1]] }] }, plain.steps[1]] };
   assert.deepStrictEqual(R.problems(either), []);
   assert.deepStrictEqual(runOf(either), runOf(plain));

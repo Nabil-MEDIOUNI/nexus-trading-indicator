@@ -520,6 +520,17 @@ later entry says otherwise.
 - Source: UPDATE-1.md Chapter 16, Part 2, the comparisons. Measured directly, so the reader needs no offset.
 - Undo: drop the `named` block and `level` in tools/search.js ideaComparisons, and its line on the idea page.
 
+### 2026-11-26. What random searches found in the language's checker
+- Question: c16-s12, "each one runs, or is refused with a reason".
+- Found: steps that were not a list threw inside the checker, and an "op" of null passed it and broke the reading. An
+  "is" took any value, so a session named "Tokyo", a word where a price belongs, or a whole record compared with a word
+  ran and never matched (or always did). An idea with a slip looked like an idea that never happens.
+- Choice: the checker refuses each with its reason in words, reading the kind each field gives from the fact catalogue.
+  A null field, timeframe or wait means the same as leaving it out and still reads. The reader's VERSION stays: what a
+  readable setup finds is unchanged, only setups that could never be read right are now refused.
+- Source: UPDATE-1.md Chapter 16, stress test Random searches. tests/random-searches.test.js, 2000 searches a seed.
+- Undo: drop valueProblems and the "op" key check in tools/condition-reader.js.
+
 ## Carried over from docs/simulator-design.md, the decision log (decisions 1 to 63)
 
 Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where PLAN.md replaces one, a dated entry under
