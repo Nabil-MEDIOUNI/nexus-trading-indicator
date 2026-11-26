@@ -344,6 +344,71 @@ def _write_card(cid, idea, card):
     os.replace(tmp, os.path.join(folder, "card.md"))
 
 
+def _count_view(n):
+    if not n:
+        return n
+    parts = {
+        k: (
+            {kk: vv for kk, vv in v.items() if kk != "moments"}
+            if isinstance(v, dict)
+            else v
+        )
+        for k, v in (n.get("parts") or {}).items()
+    }
+    return {**n, "parts": parts}
+
+
+def window_choices(c, iid, seen):
+    """The windows of his idea a session may serve (PLAN.md Chapter 4): from its count on the confirmed reading standing
+    now, Study only, on the simulation's markets, never on a day seen anywhere. [(coin, date, t)]"""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    import simulator_rounds as S
+
+    idea = _blank(c)["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    cond, j, n = (
+        idea.get("condition") or {},
+        idea.get("judged") or {},
+        idea.get("count") or {},
+    )
+    if not (
+        j.get("confirmed")
+        and j.get("reading") == cond.get("reading")
+        and cond.get("card") == len(idea["cards"])
+    ):
+        raise C.Problem(
+            409,
+            "confirm-first",
+            "Confirm it first",
+            "Its windows are served once its condition is confirmed.",
+        )
+    windows = ((n.get("parts") or {}).get("study") or {}).get("moments")
+    if windows is None or n.get("condition") != cond.get("card"):
+        raise C.Problem(
+            409,
+            "count-first",
+            "Count it first",
+            "Count its windows first: a session serves from them.",
+        )
+    mine = set(c.get("markets") or C.markets_all())
+    out = []
+    for coin, t in windows:
+        day = (
+            datetime.datetime.fromtimestamp(t / 1000, datetime.timezone.utc)
+            .astimezone(ZoneInfo("Europe/Berlin"))
+            .date()
+            .isoformat()
+        )
+        if coin in mine and day not in seen and S.in_study(day):
+            out.append((coin, day, t))
+    return out
+
+
 def _judged_set(i):
     """True when he judged the examples shown now: his verdicts name the same cases, in the same order."""
     ex = (i.get("examples") or {}).get("cases") or []
@@ -385,7 +450,7 @@ def view(c):
                     for n, x in enumerate((i.get("examples") or {}).get("cases") or [])
                 ],
                 "judged": i.get("judged"),
-                "count": i.get("count"),
+                "count": _count_view(i.get("count")),
                 "missed": i.get("missed"),
                 # a count that failed after the last one asked: its reason
                 "count_failed": i.get("count_failed")

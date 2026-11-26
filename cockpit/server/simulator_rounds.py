@@ -374,7 +374,10 @@ def shown_price(c, p, v):
     )
 
 
-KINDS = ("blind",)
+KINDS = (
+    "blind",
+    "window",
+)  # a random unseen day, or a window of his confirmed idea (PLAN.md Chapter 4)
 
 
 def INDEX():

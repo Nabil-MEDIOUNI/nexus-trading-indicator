@@ -151,8 +151,8 @@
    "chapter": 4,
    "kind": "done when",
    "item": "An automated test opens a blind window and calls every API route. None returns anything from after the cursor.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulator_leak.py: a window round of his idea, its cursor at the window's open inside the day, answers every route (the idea routes too) the same when every minute after the cursor is wild. tests/test_simulator_ideas.py WindowRounds: a window is served from the idea's Study windows, unseen, at its open"
   },
   {
    "id": "c4-002",

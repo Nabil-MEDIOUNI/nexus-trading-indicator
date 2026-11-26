@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. A window is served on the blind day's machinery
+- Question: PLAN.md Chapter 4 serves windows of an idea. The inventory says the serving of blind days exists: reuse it,
+  replace the source.
+- Choice: a round of the kind window: the deal picks one of the idea's Study windows (from its count on the confirmed
+  reading), on a day never seen, of the year and the market served least so far (a seeded draw between equals). The
+  round is the day it falls on, its cursor at the window's open: the hiding, the moves, the positions, the reveal and the
+  talk are the day's own. Not yet: the unmarked repeat of 1 window in 10 (Chapter 6 reads it), the secret price factor
+  beyond the shown percent, the session limit of 20 windows or 90 minutes.
+- Undo: revert the commit.
+
 ### 2026-11-26. The shape search
 - Question: plan-additions A10 asks for charts shaped like the one he picked, by the matrix profile's distance.
 - Choice: the shape is the last 24 1H closes closed by his cursor, each window scaled to the same size (mean out, divided
