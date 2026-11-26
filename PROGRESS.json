@@ -1477,8 +1477,8 @@
    "kind": "law",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "No candle after the trigger is ever shown for an example.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/idea-lookahead.test.js 'an example holds no price': a case sends only its market, moment, kind and the check a near miss failed, at a whole minute, and each the idea fired on is found from the data up to it. Its chart opens cut at that minute (cut=1: tests/test_candle_cut.py, e2e/simulator-life.spec.js checks the link). A near miss is chosen on a day the whole idea never fired, which steers the choice only, never what is shown"
   },
   {
    "id": "c16-l3",

@@ -22,6 +22,28 @@ const IDEAS = {
   "then the 1H swing is up": { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, steps: [{ checks: [TAKEN] }, { checks: [UP] }] },
 };
 
+// c16-l2, no candle after the trigger is ever shown for an example: a case sends the page its market, its moment, its kind
+// and the check a near miss failed, never a price. Its chart opens cut at that moment (simulator-view.js, `cut=1`, held by
+// tests/test_candle_cut.py and e2e/simulator-life.spec.js). Each one the idea fired on is found from the data up to it.
+test("an example holds no price, and is found again when the data ends at its trigger", () => {
+  const idea = IDEAS["London takes the Asia low"];
+  const got = S.ideaExamples({ history: world.file, idea, markets: world.markets, from: world.from + 3 * DAY, to: world.to, budgetMs: 60000 });
+  const cases = [...got.clear, ...got.near, ...got.edge];
+  assert.ok(got.clear.length + got.edge.length >= 3, `${cases.length} examples`);
+  const db = S.openHistory(world.file);
+  try {
+    for (const x of cases) {
+      for (const k of Object.keys(x)) assert.ok(["coin", "t", "kind", "date", "failed", "step", "check"].includes(k), `an example says only where and when: ${k}`);
+      assert.strictEqual(x.t % 60000, 0, "a whole minute: the chart's cut is the trigger itself");
+      if (x.kind === "near") continue;
+      const cut = S.ideaWindows(db, null, x.coin, idea, x.t - 10 * DAY, x.t + 1).map((w) => w.t);
+      assert.ok(cut.includes(x.t), `${x.coin} at ${new Date(x.t).toISOString()}: found from the data up to it`);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 for (const [name, idea] of Object.entries(IDEAS)) {
   test(`${name}: the same windows when the data ends at each trigger`, () => {
     const db = S.openHistory(world.file);
