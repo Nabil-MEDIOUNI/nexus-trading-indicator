@@ -38,6 +38,29 @@
   let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
   let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
   let why = ""; // his why not sent yet, kept through the repaints of every candle (PLAN.md Chapter 5)
+  // Claude switched off in Settings: no talk, and his claims picked from lists, each written as a sentence the claims
+  // reader knows, so the same route checks them (PLAN.md Chapter 5: "With AI switched off I can still walk the whole cycle")
+  let aiOn = true, picks = [], pickType = "bias";
+  const TFS_ = [["5m", "5m"], ["15m", "15m"], ["1H", "1H"], ["4H", "4H"], ["Daily", "Daily"]];
+  const LEVELS_ = ["previous day high", "previous day low", "Asia high", "Asia low", "London high", "London low", "previous week high", "previous week low"].map((x) => [x, x]);
+  const PICK = {
+    bias: { label: "A bias", fields: [["tf", "Timeframe", TFS_], ["kind", "Structure", [["swing", "swing"], ["internal", "internal"], ["EMA", "EMA"]]], ["dir", "Direction", [["bullish", "bullish"], ["bearish", "bearish"]]]], say: (v) => `${v.tf} ${v.kind} is ${v.dir}.` },
+    trigger: { label: "A break", fields: [["tf", "Timeframe", TFS_], ["event", "Break", [["CHoCH", "CHoCH"], ["BOS", "BOS"]]], ["dir", "Direction", [["up", "up"], ["down", "down"]]]], say: (v) => `${v.tf} ${v.event} ${v.dir}.` },
+    sweep: { label: "A sweep", fields: [["level", "Level", LEVELS_]], say: (v) => `${v.level[0].toUpperCase()}${v.level.slice(1)} swept.` },
+    level: { label: "A level", fields: [["level", "Level", LEVELS_]], say: (v) => `${v.level[0].toUpperCase()}${v.level.slice(1)} is close.` },
+    zone: { label: "A zone", fields: [["tf", "Timeframe", TFS_], ["zone", "Zone", [["FVG", "fair value gap"], ["order block", "order block"], ["supply zone", "supply zone"], ["demand zone", "demand zone"]]]], say: (v) => `Into the ${v.tf} ${v.zone}.` },
+    tool: { label: "A fib level", fields: [["ratio", "Ratio", [["0.5", "0.5"], ["0.62", "0.62"], ["0.705", "0.705"], ["0.79", "0.79"]]]], say: (v) => `Entry at the ${v.ratio}.` },
+    stop: { label: "Your stop", fields: [["side", "Side", [["above", "above"], ["below", "below"]]], ["level", "Level", LEVELS_]], say: (v) => `Stop ${v.side} the ${v.level}.` },
+    target: { label: "Your target", fields: [["R", "Reward", [["1R", "1R"], ["1.5R", "1.5R"], ["2R", "2R"], ["3R", "3R"]]]], say: (v) => `Target ${v.R}.` },
+  };
+  function pickerHtml() {
+    const t = PICK[pickType];
+    return `<fieldset class="sd-pick"><legend>Your claims</legend><p class="k">Claude is off. Pick what you see, one claim at a time.</p>`
+      + (picks.length ? `<ul class="sd-notes sd-claims">${picks.map((p, i) => `<li><div class="sd-claim"><p>${esc(p)}</p><div class="review-btns"><button type="button" class="btn" data-unpick="${i}">Remove</button></div></div></li>`).join("")}</ul>` : "")
+      + `<div class="sd-pick-row"><label>Claim<select id="sdPickType">${Object.entries(PICK).map(([k, x]) => `<option value="${k}"${k === pickType ? " selected" : ""}>${x.label}</option>`).join("")}</select></label>`
+      + t.fields.map(([n, label, opts]) => `<label>${label}<select data-pick="${n}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></label>`).join("")
+      + `<button type="button" class="btn" id="sdPickAdd">Add the claim</button></div></fieldset>`;
+  }
   const talks = new Map(); // a talk's key ("day" or a trade's id) -> { ctrl, call } while Claude answers
   const notes = {}, drafts = {}, folds = {}; // a talk's last refusal, his unsent words, the sections he folded
   let ask = null, grade = null, err = "", errAt = ""; // the small form open in the panel, his grade for the plan, the last refusal and the place it belongs to
@@ -163,6 +186,7 @@
     const conv = said.map((x) => `<div class="review-msg ${x.by === "claude" ? "claude" : "trader"}"><span class="who">${x.by === "claude" ? "Claude" : "You"}</span><div class="txt">${esc(x.words)}</div></div>`).join("")
       + (busyNow ? `<div class="review-msg claude thinking"><span class="who">Claude</span><div class="txt">${T.answering}</div>${talks.has(key) ? `<button type="button" class="btn ghost sm review-stop" data-talk-stop="${esc(key)}">Stop</button>` : ""}</div>` : "");
     if (on.readOnly) return said.length ? `<div class="review-conv">${conv}</div>` : ""; // read only: what was said, nothing to send
+    if (!aiOn) return (said.length ? `<div class="review-conv">${conv}</div>` : "") + `<p class="k">Claude is off in Settings.</p>`;
     return `<div class="review-conv" aria-live="polite">${conv}</div>${notes[key] ? `<p class="k sd-note" role="status">${esc(notes[key])}</p>` : ""}`
       + `<form class="sd-talk" data-talk="${esc(key)}" novalidate><label class="sr" for="sdTalk-${esc(key)}">Write to Claude</label><textarea id="sdTalk-${esc(key)}" rows="2" maxlength="8000" placeholder="${esc(said.length ? "Write to Claude" : hint)}"${busyNow ? " disabled" : ""}>${esc(drafts[key] || "")}</textarea>`
       + `<div class="review-compose">${!said.length && !busyNow ? `<button type="button" class="btn ghost" data-talk-start="${esc(key)}">Let Claude start</button>` : ""}<span class="sp"></span><button type="submit" class="btn"${busyNow ? " disabled" : ""}>Send</button></div></form>`;
@@ -225,7 +249,7 @@
     return `<div class="sd-pos is-draft" data-plan="${plan ? "1" : ""}">${head}`
       + (ok ? nums([["Entry", fmt(entry)], ["Stop", fmt(st)], ["Target", fmt(tg)], ["Reward", reward(entry, st, tg)]]) + `<p class="k">${esc(says)}</p>`
         + `<fieldset class="sd-grade" aria-describedby="sdGradeHint"><legend>Your grade</legend><p class="k" id="sdGradeHint">Given before the result, A, B or C.</p><div class="review-seg" role="group">${["A", "B", "C"].map((g) => `<button type="button" data-grade="${g}" aria-pressed="${grade === g}">${g}</button>`).join("")}</div></fieldset>`
-        + `<div class="sd-ask"><label for="sdWhy">Your why</label><textarea id="sdWhy" rows="3" maxlength="2000" placeholder="What you see, in your words. Each sentence is checked against the chart.">${esc(why)}</textarea></div>`
+        + (aiOn ? `<div class="sd-ask"><label for="sdWhy">Your why</label><textarea id="sdWhy" rows="3" maxlength="2000" placeholder="What you see, in your words. Each sentence is checked against the chart.">${esc(why)}</textarea></div>` : pickerHtml())
         + `<div class="review-btns"><button type="button" class="btn primary" id="sdGo">Go</button></div><p class="k">${esc(T.go)}</p>`
         : `<p class="k">${d.tool === "long" ? "A buy has its stop under the entry and its target above it." : "A sell has its stop above the entry and its target under it."} Drag them on the chart.</p>`)
       + `${errLine("draft")}</div>`;
@@ -321,7 +345,7 @@
     const box = $("sdDay"), hind = $("sdHind"); if (!box || !round) return;
     fixAsk();
     const any = ((ChartView.day && ChartView.day.drawings) || round.drawings || []).length || (round.positions || []).length || (round.talk && round.talk.said.length);
-    box.hidden = on.readOnly || ended() ? !(round.talk && round.talk.said.length) : !any; // the talk starts once he has drawn something. A day that is done shows it only when something was said
+    box.hidden = on.readOnly || ended() || !aiOn ? !(round.talk && round.talk.said.length) : !any; // the talk starts once he has drawn something. A day that is done shows it only when something was said
     if (!box.hidden) box.innerHTML = sec("day", "The talk", on.readOnly || ended() ? talkHtml("day", round.talk, "").replace(/<form[\s\S]*<\/form>/, "") : talkHtml("day", round.talk, "Tell Claude what you see on the day."));
     // trades he noticed afterwards: kept, never counted
     const ns = round.notes || [], can = !on.readOnly && !ended() && (round.positions || []).length > 0;
@@ -405,7 +429,7 @@
     const body = { side: d.tool, stop: d.points[1].p, target: d.points[2].p, at: round.moment };
     if (box.dataset.plan) body.entry = d.points[0].p;
     if (grade) body.grade = grade;
-    const words = why.trim();
+    const words = (aiOn ? why : picks.join(" ")).trim();
     act(async () => {
       if (words) {
         const draft = { side: body.side, stop: body.stop, target: body.target, ...(body.entry != null ? { entry: body.entry } : {}) };
@@ -414,13 +438,13 @@
       }
       return API().position(course.id, round.id, body, API().newKey());
     }, () => {
-      grade = null; why = "";
+      grade = null; why = ""; picks = [];
       const mine = (round.positions || [])[(round.positions || []).length - 1];
       // placed: it stays as placed, at the entry the server took (the price now when it was not a plan)
       const list = ((ChartView.day && ChartView.day.drawings) || []).map((x) => (x.id === d.id ? { ...x, locked: true, points: mine ? x.points.map((pt, i) => (i === 0 ? { ...pt, p: mine.entry } : pt)) : x.points } : x));
       if (ChartView.tools && ChartView.tools.setList) ChartView.tools.setList(list);
       saveDrawings(list);
-      if (mine) talk(mine.id, null, true); // Claude opens the trade's talk
+      if (mine && aiOn) talk(mine.id, null, true); // Claude opens the trade's talk, when he has Claude on
     }, "draft", "#sdPos .is-open [data-ask], #sdPos .is-open [data-talk-stop], #sdPos .is-open textarea:not([disabled]), #sdPos .review-fold");
   }
   async function submitTrade(pid) {
@@ -532,6 +556,11 @@
     const t = e.target.closest && e.target.closest("#simDetail button");
     if (!t || t.disabled || t.getAttribute("aria-disabled") === "true") return;
     if (t.id === "sdGo") return go();
+    if (t.id === "sdPickAdd") {
+      const v = Object.fromEntries([...document.querySelectorAll("#sdPos [data-pick]")].map((x) => [x.dataset.pick, x.value]));
+      picks.push(PICK[pickType].say(v)); paintPos(); const b = $("sdPickAdd"); if (b) b.focus(); return;
+    }
+    if (t.dataset.unpick) { picks.splice(Number(t.dataset.unpick), 1); paintPos(); const b = $("sdPickAdd"); if (b) b.focus(); return; }
     if (t.dataset.outcome) {
       const n = Number(t.dataset.why), i = Number(t.dataset.claim);
       if (t.dataset.outcome === "meaning") { ask = `meaning:${n}:${i}`; err = ""; errAt = ""; paintPos(); const f = $("sdAsk"); if (f) f.focus(); return; }
@@ -567,6 +596,10 @@
     const d = sm.parentElement;
     setTimeout(() => { if (d.open) opened.add(d.dataset.trade); else opened.delete(d.dataset.trade); }, 0);
   });
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "sdPickType" || !shown) return;
+    pickType = e.target.value; paintPos(); const f = $("sdPickType"); if (f) f.focus();
+  });
   document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of every candle
     const f = e.target.closest && e.target.closest("#simDetail .sd-talk");
     if (f) drafts[f.dataset.talk] = e.target.value;
@@ -596,7 +629,8 @@
       if (shown && course && course.id === c.id && round && round.id === rid) return;
       flush(false);
       const my = ++token;
-      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; why = ""; err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
+      shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; why = ""; picks = []; pickType = "bias";
+      fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => { const was = aiOn; aiOn = !(j.settings && j.settings.claude === false); if (was !== aiOn && round && my === token) paintAll(); }).catch(() => { /* Claude stays as it was */ }); err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
       for (const k of Object.keys(keptDraft)) delete keptDraft[k];
       for (const k of Object.keys(asked_)) delete asked_[k];
       talks.clear(); for (const o of [notes, drafts]) for (const k of Object.keys(o)) delete o[k];

@@ -2397,8 +2397,8 @@ def _talk(c, rid, headers, read_body):
         reply = claude_runner.ask_claude(ask)
     except HttpError as e:
         raise Problem(
-            409 if e.code == "stopped" else 502,
-            "stopped" if e.code == "stopped" else "claude-unavailable",
+            409 if e.code in ("stopped", "claude-off") else 502,
+            e.code if e.code in ("stopped", "claude-off") else "claude-unavailable",
             "Claude did not answer",
             f"{e.message} Your words are kept.",
         ) from None

@@ -28,6 +28,7 @@ log = logging.getLogger("nexus")
 SETTINGS_FILE = os.path.join(shared.JOURNAL_DIR, "settings.json")
 SETTINGS_DEFAULTS = {
     "sounds": True,
+    "claude": True,  # PLAN.md Chapter 5: off, nothing asks Claude, and every cycle still runs (claims picked from lists)
     "account": {
         "size": 5000,
         "passPct": 10,
@@ -74,6 +75,8 @@ def set_settings(body):
             cur["sounds"] = bool(body["sounds"])
         if "paused" in body:
             cur["paused"] = bool(body["paused"])
+        if "claude" in body:
+            cur["claude"] = bool(body["claude"])
         if "riskPct" in body:
             r = body["riskPct"]
             if not shared._is_number(r) or not 0.1 <= float(r) <= 5:

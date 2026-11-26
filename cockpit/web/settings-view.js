@@ -45,6 +45,10 @@
           <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only the account's trades speak: one setting up, entered and closed.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
           <label class="set-toggle" for="stPaused"><span><b>Pause the system</b><span class="k">The detector looks for nothing new until you resume. Open trades still close by themselves.</span></span><input type="checkbox" role="switch" class="set-switch" id="stPaused"${s.paused ? " checked" : ""}></label>
         </section>
+        <section class="set-card" aria-labelledby="stClaudeH">
+          <div class="set-card-h">${ic("i-zap")}<div><h3 id="stClaudeH">Claude</h3><p>Claude talks a trade through with you and reads your trades. Off, everything else works without it.</p></div></div>
+          <label class="set-toggle" for="stClaude"><span><b>Ask Claude</b><span class="k">Off: no talk, and you pick your claims from lists instead of writing your why.</span></span><input type="checkbox" role="switch" class="set-switch" id="stClaude"${s.claude !== false ? " checked" : ""}></label>
+        </section>
         <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
           <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
         </section>
@@ -245,7 +249,7 @@
     async function save() {
       const my = ++seq;
       const body = {
-        sounds: $("stSounds").checked, paused: $("stPaused").checked, riskPct: +$("stRisk").value,
+        sounds: $("stSounds").checked, paused: $("stPaused").checked, claude: $("stClaude").checked, riskPct: +$("stRisk").value,
         account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
       };

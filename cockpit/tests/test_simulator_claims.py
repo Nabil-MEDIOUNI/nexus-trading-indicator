@@ -49,6 +49,46 @@ class TheWhys(unittest.TestCase):
         self.assertEqual(wrong, [])
 
 
+class ThePicker(unittest.TestCase):
+    """With Claude off he picks his claims from lists (web/simulator-day.js PICK): every sentence a pick writes reads
+    back as the claim it was picked as (c5-003). The templates here are the picker's, option by option."""
+
+    TFS = ["5m", "15m", "1H", "4H", "Daily"]
+    LEVELS = [
+        "previous day high",
+        "previous day low",
+        "Asia high",
+        "Asia low",
+        "London high",
+        "London low",
+        "previous week high",
+        "previous week low",
+    ]
+
+    def test_every_pick_reads_back_as_its_claim(self):
+        cases = []
+        for tf in self.TFS:
+            for kind in ("swing", "internal", "EMA"):
+                for d in ("bullish", "bearish"):
+                    cases.append((f"{tf} {kind} is {d}.", ["bias"]))
+            for ev in ("CHoCH", "BOS"):
+                for d in ("up", "down"):
+                    cases.append((f"{tf} {ev} {d}.", ["trigger"]))
+            for z in ("fair value gap", "order block", "supply zone", "demand zone"):
+                cases.append((f"Into the {tf} {z}.", ["zone"]))
+        for lv in self.LEVELS:
+            cases.append((f"{lv[0].upper()}{lv[1:]} swept.", ["trigger", "level"]))
+            cases.append((f"{lv[0].upper()}{lv[1:]} is close.", ["level"]))
+            for side in ("above", "below"):
+                cases.append((f"Stop {side} the {lv}.", ["stop"]))
+        cases += [
+            (f"Entry at the {r}.", ["tool"]) for r in ("0.5", "0.62", "0.705", "0.79")
+        ]
+        cases += [(f"Target {r}.", ["target"]) for r in ("1R", "1.5R", "2R", "3R")]
+        wrong = [f"{s}: {K.types_of(s)}" for s, want in cases if K.types_of(s) != want]
+        self.assertEqual(wrong, [])
+
+
 class TheParameters(unittest.TestCase):
     def one(self, text, kind):
         got = [x for x in K.parse(text)["claims"] if x["type"] == kind]

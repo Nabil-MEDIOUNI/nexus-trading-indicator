@@ -6,6 +6,14 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. Claude switched off
+- The switch: Settings, a card of its own, "Ask Claude", one key added to settings.json (claude, on by default). Off, the
+  one door every call goes through (claude_runner.ask_claude) refuses with claude-off, so the talk, the idea cards, the
+  readings and the how page all say Claude is off, each the way it already says a failed call.
+- His why, with Claude off: picked from lists, one claim at a time. Each pick is written as a sentence the claims reader
+  knows ("5m swing is bullish.", "Target 1.5R."), so the same route reads and checks it. One way in, one record.
+- Undo: revert the commit. settings.json keeps the key, and an older build ignores it.
+
 ### 2026-11-26. His why on the day, and a disagreement settled before the day ends
 - Where: a "Your why" box beside the grade, sent with the draft when he presses Go, before the trade is placed (the
   plan: the why before commit). Each sentence is shown first, then how it was read and what the chart says. A sentence
