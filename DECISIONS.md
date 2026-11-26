@@ -564,6 +564,23 @@ later entry says otherwise.
 - Source: PLAN.md, no lookahead. UPDATE-1.md Chapter 16, stress test No edge.
 - Undo: put back the set of fired days in tools/search.js ideaComparisons.
 
+### 2026-11-26. Nothing from his words runs before its read-back
+- Question: UPDATE-1.md Part 1, "Nothing runs until I confirm the read-back".
+- Choice: a condition Claude wrote from his words holds its examples, and so the count and Paths, until he says "This
+  is what I mean" naming the reading he saw (an older number is refused as stale). One from the form, from marked
+  moments, or a reading he chose between two is his own lines and runs at once. A reading recorded before this rule
+  names no source and is not held, so nothing he already made is blocked.
+- Source: UPDATE-1.md Chapter 16, Part 1 and stress test Translator.
+- Undo: drop _needs_read_back in server/simulator_ideas.py _examples.
+
+### 2026-11-26. Hindsight words leave the search
+- Question: c16-s07, "reverses", "fails", "the high of the day".
+- Choice: the card's prompt asks Claude to split them, and the server enforces it on any answer: a condition part
+  holding such a word moves to the card's outcomes, said with its word on the idea page. A card with nothing known at
+  the moment is refused (hindsight-only). "The day's high so far" is the day fact, known at the moment, and stays.
+- Source: UPDATE-1.md Chapter 16, Part 1, "Hindsight words are refused".
+- Undo: drop HINDSIGHT and hindsight_only in server/simulator_ideas.py.
+
 ## Carried over from docs/simulator-design.md, the decision log (decisions 1 to 63)
 
 Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where PLAN.md replaces one, a dated entry under

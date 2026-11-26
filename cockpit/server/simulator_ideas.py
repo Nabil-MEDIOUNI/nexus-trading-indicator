@@ -14,6 +14,7 @@ Events: idea.said (his window and words), idea.carded (a card, its version), ide
 
 import json
 import os
+import re
 import threading
 
 import claude_runner
@@ -71,9 +72,15 @@ A trader says what he looks for in one session window of the day, in his words. 
 words and nothing else: never add a reason, a filter or a number he did not say. Where his words leave a choice open (which
 level, which leg, which timeframe, how long it may wait), do not pick: ask him, one short question each.
 
+HINDSIGHT: a word known only later ("reverses", "fails", "a failed break", "the high of the day") is never a condition.
+Split his sentence in two: the part known at the moment is a condition part, the part known later goes in "outcomes",
+where it is measured afterwards, never searched for. "The sweep that reverses" is the condition "the sweep" and the
+outcome "price reverses after it".
+
 THE FORMAT (JSON, nothing else)
 {"name": "a short name, 2 to 5 words",
  "condition": [{"part": "context" | "point of interest" | "invalidation", "words": "one part, in exact words"}],
+ "outcomes": ["a part of his words known only later, or none"],
  "why": "who is on the other side of the trade, and why they lose, as he said it, or empty",
  "expect": "what he expects to do with it, as far as he knows now, or empty",
  "drop_if": "what result would make him drop it, or empty",
@@ -232,6 +239,22 @@ def fingerprint(setup):
     return hashlib.sha256(json.dumps(setup, sort_keys=True).encode()).hexdigest()[:16]
 
 
+# words known only later (UPDATE-1.md Chapter 16, Part 1): never a condition, whatever Claude wrote. A part that holds one
+# is moved to the card's outcomes, measured afterwards by Paths. "The high of the day" is the day's final high, not today's
+# high so far (the day fact)
+HINDSIGHT = re.compile(
+    r"\b(revers(e|es|ed|al|ing)|fail(s|ed|ure|ing)?|(high|low|top|bottom) of the day|turns? out|ends? up|eventually"
+    r"|in the end|afterwards)\b",
+    re.I,
+)
+
+
+def hindsight_of(words):
+    """The hindsight word in a part's words, or None."""
+    m = HINDSIGHT.search(str(words or ""))
+    return m.group(0) if m else None
+
+
 def card_of(text):
     """The card from Claude's answer, every field checked: a card that cannot be read is refused, never kept half."""
     t = str(text).strip()
@@ -262,11 +285,20 @@ def card_of(text):
     ]
     if len(readings) >= 2 and not cond:
         cond = readings[0]["condition"]
-    if not name or not cond:
+    # hindsight: a part known only later leaves the condition for the outcomes, said with its word
+    outcomes = [str(x).strip() for x in got.get("outcomes") or [] if str(x).strip()]
+    later = [x for x in cond if hindsight_of(x["words"])]
+    outcomes += [x["words"] for x in later if x["words"] not in outcomes]
+    cond = [x for x in cond if x not in later]
+    if not name or (not cond and not later):
         return None
     return {
         "name": name,
         "condition": cond,
+        "outcomes": outcomes,
+        "hindsight": [
+            {"words": x["words"], "word": hindsight_of(x["words"])} for x in later
+        ],
         "why": str(got.get("why") or "").strip(),
         "expect": str(got.get("expect") or "").strip(),
         "drop_if": str(got.get("drop_if") or "").strip(),
@@ -313,7 +345,21 @@ def _ask(window, words, earlier=None):
             "The card could not be read",
             "Claude's answer was not a card. Nothing was written. Try again.",
         )
+    hindsight_only(card)
     return card
+
+
+def hindsight_only(card):
+    """Every part of his words is known only later: nothing is left to search for at the moment. Refused, said why."""
+    if not card["condition"]:
+        said = ", ".join(f'"{x["word"]}"' for x in card["hindsight"])
+        raise C.Problem(
+            422,
+            "hindsight-only",
+            "Known only later",
+            f"Every part of it is known only later ({said}). Say what you see at the moment, and what you expect after"
+            " it becomes an outcome to measure.",
+        )
 
 
 def card_md(idea, card):
@@ -1252,6 +1298,7 @@ def _from_drawing(c, key, body):
             "The card could not be read",
             "Claude's answer was not a card. Nothing was written. Try again.",
         )
+    hindsight_only(card)
     words = f"From your drawing on {coin}, {when.strftime('%a %d %b %Y, %H:%M')} Berlin"
     with C.LOG.hold(cid):
         now = _blank(C.course(cid))

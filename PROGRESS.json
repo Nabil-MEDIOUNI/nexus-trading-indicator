@@ -1387,8 +1387,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Hindsight. Sentences with \"reverses\", \"fails\", \"high of the day\": Each is refused, or split into a condition and an outcome.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "server/simulator_ideas.py: the card's prompt asks Claude to split hindsight, and the server enforces it on any answer (HINDSIGHT): a condition part with 'reverses', 'fails', 'the high of the day' and the like moves to the card's outcomes, said with its word; a card with nothing known at the moment is refused (hindsight-only). 'The day's high so far' stays. tests/test_simulator_ideas.py Hindsight, e2e/simulator-life.spec.js 'hindsight words leave the search' (the stand-in Claude keeps the hindsight in its condition, the page shows it moved). DECISIONS.md 2026-11-26"
   },
   {
    "id": "c16-s08",

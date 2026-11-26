@@ -208,6 +208,84 @@ class IdeaCondition(Ideas):
 SWEPT = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
 
 
+class Hindsight(TR.RoundsBase):
+    """UPDATE-1.md Chapter 16, stress test Hindsight (c16-s07): words known only later are never a condition. Each
+    sentence is split into a condition and an outcome, or refused when nothing is known at the moment, whatever Claude
+    wrote back."""
+
+    ideas = Ideas.ideas
+
+    def setUp(self):
+        super().setUp()
+        self.saved_cmd, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+
+    def tearDown(self):
+        claude_runner.CLAUDE_CMD = self.saved_cmd
+        super().tearDown()
+
+    def answer(self, parts, outcomes=None):
+        body = {
+            "name": "Hindsight",
+            "condition": [{"part": "context", "words": w} for w in parts],
+            "questions": [],
+        }
+        if outcomes is not None:
+            body["outcomes"] = outcomes
+        saved = claude_runner.ask_claude
+        claude_runner.ask_claude = lambda *a, **k: json.dumps(body)
+        self.addCleanup(setattr, claude_runner, "ask_claude", saved)
+
+    def test_reverses_fails_and_the_high_of_the_day_are_split_or_refused(self):
+        c = self.made()
+        cases = [
+            (
+                "The sweep of the Asia low that reverses",
+                ["London takes the Asia low", "the sweep reverses"],
+                "reverses",
+            ),
+            (
+                "A failed break of the Asia high",
+                ["London breaks the Asia high", "the break fails"],
+                "fails",
+            ),
+            (
+                "London makes the high of the day",
+                ["London takes the Asia high", "London makes the high of the day"],
+                "high of the day",
+            ),
+        ]
+        for n, (said, parts, word) in enumerate(cases):
+            self.answer(
+                parts
+            )  # Claude kept the hindsight in the condition: the code moves it out
+            st, _, got = self.ideas(
+                c["id"], {"window": "london", "words": said}, f"h{n}"
+            )
+            self.assertEqual(st, 201, got)
+            card = next(x for x in got["ideas"] if x["id"] == f"i{n + 1}")["card"]
+            self.assertEqual([x["words"] for x in card["condition"]], parts[:1], said)
+            self.assertIn(
+                parts[1], card["outcomes"], "the part known later is an outcome"
+            )
+            self.assertEqual(
+                card["hindsight"][0]["word"].lower(),
+                word.split()[-1] if word == "fails" else word,
+            )
+        # every part known only later: refused, with the word said
+        self.answer(["the sweep reverses"])
+        st, _, got = self.ideas(
+            c["id"], {"window": "london", "words": "The sweep that reverses"}, "h9"
+        )
+        self.assertEqual((st, got["type"]), (422, "/api/v1/problems/hindsight-only"))
+        self.assertIn('"reverses"', got["detail"])
+        # known at the moment stays: today's high so far is the day fact, not the high of the day
+        self.answer(["price is above the day's high so far"])
+        st, _, got = self.ideas(
+            c["id"], {"window": "london", "words": "Above today's high so far"}, "h10"
+        )
+        self.assertEqual(st, 201, got)
+
+
 class IdeaFromTheForm(TR.RoundsBase):
     """POST /ideas/form (Update 1, c16-002, and PLAN.md Chapter 5 c5-003): with Claude off, an idea is built from the
     form, each part's line checked and said back by the reader, its card written by code, its condition assembled as one

@@ -397,6 +397,21 @@ test("with Claude off an idea is built from the form: checks picked from the eng
   expect(errors).toEqual([]);
 });
 
+test("hindsight words leave the search: the part known only later is an outcome, said with its word (c16-s07)", async ({ page }) => {
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Hindsight", style: "day" }, "hs-new");
+  const said = await post(page, `/api/v1/courses/${made.body.id}/ideas`, { window: "london", words: "The sweep of the Asia low that reverses" }, "hs-idea");
+  expect(said.status).toBe(201);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const card = page.locator("article.sim-idea").first();
+  const rows = card.locator(".sim-sum-row");
+  await expect(rows.filter({ hasText: "Context" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Context" })).toContainText("London takes the Asia low");
+  await expect(rows.filter({ hasText: "Known only later" })).toContainText("the sweep reverses");
+  await expect(card).toContainText('"reverses" is known only later, so that part is an outcome to measure after the moment, never part of the search.');
+  expect(await layoutProblems(page, "article.sim-idea")).toEqual([]);
+});
+
 test("an idea from three marked moments: the facts they share read in words, ticked into an idea, no AI", async ({ page, app }) => {
   test.setTimeout(150000);
   const errors = [], claude = [];
