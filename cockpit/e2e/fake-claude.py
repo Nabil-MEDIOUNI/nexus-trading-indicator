@@ -103,6 +103,21 @@ if "WRITE THE IDEA CARD" in prompt:  # an idea card (server/simulator_ideas.py)
     import json
 
     answered = "HE ANSWERED:" in prompt
+    if "reverses" in prompt.split("HIS WORDS:")[-1].split("\n")[0]:
+        # hindsight left in the condition, as a careless answer would: the server moves it to the outcomes (c16-s07)
+        print(
+            json.dumps(
+                {
+                    "name": "The sweep that reverses",
+                    "condition": [
+                        {"part": "context", "words": "London takes the Asia low"},
+                        {"part": "context", "words": "the sweep reverses"},
+                    ],
+                    "questions": [],
+                }
+            )
+        )
+        sys.exit(0)
     print(
         json.dumps(
             {
