@@ -53,7 +53,8 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Create | Makes the simulation and opens its page. Day 1 is dealt from there, by Trade day N |
 | Settings, Change settings, Save | A simulation's windows, style and markets on its page, changed until day 1 is dealt, then frozen |
 | Ideas, Window, What you look for, Write the card | A simulation's ideas: a session window and his words, written back by Claude as a card (PLAN.md Chapter 3) |
-| Context, Point of interest, Invalidation, Why it should work, What you expect, You drop it if, Opens, Expires | The parts of an idea card |
+| Context, Point of interest, Invalidation, Why it should work, What you expect, You drop it if, Opens, Expires, How often | The parts of an idea card. How often: one a leg or one a gap (one a day goes unsaid) |
+| Any time of day | An idea's window when it is of the higher timeframes, bound to no session |
 | Read the condition, Read it again, What the system reads, From an earlier card, Not yet | An idea card's parts read into one condition: each said back as the system checks it, or what it cannot check yet |
 | Show its examples, Show a fresh set, Is each one what you mean?, Example N, Open on the chart, Yes, that is it, No, Why, Send | An idea's examples from Study, each judged yes or no with why |
 | Count its windows, Its windows, Study, Check, Exam, By year, By market, By weekday, On a day with one | A confirmed idea's windows counted by part of the history: Study in full, Check and the Exam their counts only |

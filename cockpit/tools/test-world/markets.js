@@ -125,12 +125,13 @@ function hardCases(rng, names, from, to) {
   return hard;
 }
 
-function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets }) {
+function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets, names: own }) {
   if (!SIZES[size]) throw new Error(`size is one of ${Object.keys(SIZES).join(", ")}`);
   if (!KINDS.includes(kind)) throw new Error(`kind is one of ${KINDS.join(", ")}`);
   // days and markets may be set for a test that needs a span between the sizes (tests/search.test.js)
   const S = { ...SIZES[size], ...(days ? { days } : {}), ...(markets ? { markets } : {}) }, from = S.from, to = from + S.days * DAY;
-  const names = NAMES.slice(0, S.markets);
+  // own names: a server test lays a world under markets of his list (BTC, ETH), the server knowing no TEST- market
+  const names = (own || NAMES).slice(0, S.markets);
   // the Exam year of this world: its last 12 full months, as PLAN.md Chapter 2 splits the trader's history
   const end = new Date(to), examFrom = Date.UTC(end.getUTCFullYear() - 1, end.getUTCMonth(), 1);
   const rng = random(seed);

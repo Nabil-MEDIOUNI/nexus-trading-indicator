@@ -1087,8 +1087,8 @@
    "chapter": "A1",
    "kind": "done when",
    "item": "A shape 2 idea is taken from his sentence to a confirmed condition and a count, as Chapter 3 does for shape 1.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulator_ideas.py ShapeTwo: on the shapes world laid under BTC and ETH, his sentence becomes a card (any time of day, one a leg), its condition (a 1H leg down of 4 percent, once a leg), its examples, and a count holding every planted leg of the span once. The judgment is written by hand: it is his"
   },
   {
    "id": "a2-001",

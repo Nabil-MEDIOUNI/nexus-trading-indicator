@@ -133,7 +133,7 @@ function answer(q) {
   }
   // an idea (PLAN.md Chapter 3): its read parts as one condition in the reader's windows mode, every weekday of its window
   if (q.do === "idea") {
-    const idea = R.assemble({ side: undefined, bind: { windows: [q.window], weekdays: [1, 2, 3, 4, 5, 6, 7] }, lines: q.lines || [] });
+    const idea = R.assemble({ side: undefined, bind: { windows: q.windows || [q.window], weekdays: [1, 2, 3, 4, 5, 6, 7] }, lines: q.lines || [] });
     delete idea.side;
     const p = R.problems(idea, [], { windowsOnly: true });
     return { idea, problems: p, words: p.length ? "" : R.say({ steps: idea.steps }) };

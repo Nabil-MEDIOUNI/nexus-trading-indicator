@@ -28,6 +28,32 @@ if (
         print("target: the next high")
         print("invalidation: not said")
     sys.exit(0)
+if "WRITE THE IDEA CARD" in prompt and "leg down" in prompt:  # a shape 2 idea (A1)
+    import json
+
+    print(
+        json.dumps(
+            {
+                "name": "A 1H leg down",
+                "condition": [
+                    {
+                        "part": "context",
+                        "words": "the 1H swing leg is down, 4 percent or more",
+                    }
+                ],
+                "why": "",
+                "expect": "",
+                "drop_if": "",
+                "window": {
+                    "opens": "the close of the hour that confirms the leg's low",
+                    "expires": "the next leg",
+                },
+                "how_often": "one a leg",
+                "questions": [],
+            }
+        )
+    )
+    sys.exit(0)
 if "WRITE THE IDEA CARD" in prompt:  # an idea card (server/simulator_ideas.py)
     import json
 
@@ -70,7 +96,27 @@ if (
     line = re.search(r"^LINE: (.*)$", prompt, re.M).group(1).lower()
     fixed = "HIS CORRECTION" in prompt
     SW = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
-    if "well tested" in line:
+    if "1h swing leg is down" in line:  # a shape 2 idea's leg (plan-additions A1)
+        LEG = {"tf": "1h", "fact": "leg", "kind": "swing", "pivot": 10}
+        print(
+            json.dumps(
+                {
+                    "steps": [
+                        {
+                            "checks": [
+                                {"ref": {**LEG, "field": "dir"}, "is": -1},
+                                {
+                                    "ref": {**LEG, "field": "size"},
+                                    "op": ">=",
+                                    "than": 4,
+                                },
+                            ]
+                        }
+                    ]
+                }
+            )
+        )
+    elif "well tested" in line:
         print("CANNOT: a well tested level is not a fact the engine gives")
     elif part == "context" and "london" in line:
         print(
