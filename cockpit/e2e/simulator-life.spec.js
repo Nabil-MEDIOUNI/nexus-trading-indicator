@@ -379,3 +379,30 @@ test("with Claude off an idea is built from the form: checks picked from the eng
   expect(claude).toEqual([]); // the words route, which asks Claude, is never called
   expect(errors).toEqual([]);
 });
+
+test("an idea from three marked moments: the facts they share read in words, ticked into an idea, no AI", async ({ page, app }) => {
+  test.setTimeout(150000);
+  const errors = [], claude = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Like these", style: "day", markets: ["ALGO"] }, "marked-new");
+  page.on("request", (r) => { if (/\/ideas$/.test(new URL(r.url()).pathname) && r.method() === "POST") claude.push(r.url()); });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const form = page.locator("#simMarkForm");
+  await form.locator("button[type=submit]").click(); // nothing marked: asked to mark
+  await expect(page.locator("#simMkErr")).toHaveText("Mark one moment at least, in Berlin time.");
+  await expect(page.locator("#simMkT-0")).toBeFocused();
+  for (const [n, day] of [[0, "2024-01-08"], [1, "2024-01-09"], [2, "2024-01-10"]]) await page.locator(`#simMkT-${n}`).fill(`${day}T09:30`);
+  await page.locator("#simMkGo").click();
+  const ticks = page.locator("#simMarkForm .sim-tick");
+  await expect(ticks.first()).toBeVisible({ timeout: 60000 });
+  await expect(ticks.first()).toHaveText("The session is London"); // three London mornings share London
+  await expect(page.locator("#simMkBuild")).toBeFocused();
+  expect(await layoutProblems(page, "#simMarkForm")).toEqual([]);
+  await page.locator("#simMkName").fill("Like these mornings");
+  await page.locator("#simMkBuild").click();
+  await expect(page.locator(".sim-idea h4").first()).toHaveText("Like these mornings");
+  expect(claude).toEqual([]);
+  expect(errors).toEqual([]);
+});

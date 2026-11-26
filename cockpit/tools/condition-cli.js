@@ -192,6 +192,20 @@ function answer(q) {
       return { at, chart: JSON.parse(JSON.stringify(chart)) };
     } finally { db.close(); }
   }
+  if (q.do === "moments") {
+    // marked moments (Update 1, Chapter 16 Part 1): the chart at each, as chartAt reads it, its checks, and those shared
+    const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
+    try {
+      const X = require("./facts-index.js"), ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+      const each = (q.moments || []).map((m) => {
+        const at = Math.floor(m.t / 300000) * 300000, from = at - 3 * DAY;
+        const cs = X.candles(db, m.coin, from, at + 300000);
+        cs.minutes = (a, z) => ask.all(m.coin, a, Math.min(z, at));
+        return { coin: m.coin, at, checks: Search.momentChecks(K.at(K.handle(cs, at), at)) };
+      });
+      return { each, shared: Search.sharedChecks(each.map((x) => x.checks)) };
+    } finally { db.close(); }
+  }
   if (q.do === "whyNot") {
     const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
     try { return Search.whyNot({ db, idea: q.idea, coin: q.coin, t: q.t, parts: q.parts || [] }); } finally { db.close(); }

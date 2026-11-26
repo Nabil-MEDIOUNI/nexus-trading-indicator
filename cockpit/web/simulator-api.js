@@ -43,6 +43,7 @@
     ideas: (id) => call("GET", `${c(id)}/ideas`), // his ideas, each with its newest card (PLAN.md Chapter 3)
     newIdea: (id, window, words, key) => call("POST", `${c(id)}/ideas`, { window, words }, { key }),
     formIdea: (id, body, key) => call("POST", `${c(id)}/ideas/form`, body, { key }), // an idea from the form, no AI (c16-002)
+    momentsIdea: (id, moments, key) => call("POST", `${c(id)}/ideas/moments`, { moments }, { key }), // marked moments, "like this"
     searchShapes: (coin, at) => call("POST", "/api/v1/search/shapes", { coin, at }, { key: `shapes-${coin}-${at}` }), // charts like this one (A10)
     searchSpace: () => call("POST", "/api/v1/search", {}, { key: "search-space" }), // the Search page's space (A9)
     importIdea: (id, from, idea, key) => call("POST", `${c(id)}/ideas/import`, { from, idea }, { key }), // an idea carried in

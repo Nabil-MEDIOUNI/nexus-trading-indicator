@@ -591,6 +591,57 @@
     if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); err.textContent = r.problem.detail || r.problem.title; return; }
     await ideasPart(token, cid);
   }
+  // ---- marked moments (Update 1, Chapter 16 Part 1, "like this"): up to three moments of Study that look like his idea,
+  // the engine's facts they share as tickboxes in words, his ticks into an idea from the form. No AI
+  let marked = null, markErr = "";
+  const checkWords = (c) => {
+    const r = c.ref, f = FACTS[r.field ? `${r.fact}.${r.field}` : r.fact];
+    if (!f) return null;
+    const v = (f.values.find(([x]) => String(x) === String(c.is)) || [null, String(c.is)])[1];
+    // a session keeps its name (London), a direction or a kind reads as a word (up, choch stays CHoCH)
+    const said = f.values === SESSIONS || /^[A-Z]{2,}/.test(v) ? v : v.toLowerCase();
+    return `${r.tf ? `${r.tf.toUpperCase().replace("1D", "Daily")} ` : "The "}${r.tf ? f.label.toLowerCase() : f.label.replace(/^The /, "").toLowerCase()} is ${said}`;
+  };
+  function markHtml() {
+    const rows = [0, 1, 2].map((n) => `<div class="sim-form-check"><div class="sim-field"><label for="simMkC-${n}">Market ${n + 1}</label><select id="simMkC-${n}">${(sim.markets || ALL()).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
+      + `<div class="sim-field"><label for="simMkT-${n}">When, Berlin time</label><input type="datetime-local" id="simMkT-${n}"></div></div>`).join("");
+    const picks = marked
+      ? (marked.length
+        ? `<fieldset class="sd-pick"><legend>What they share</legend>${marked.map((c, i) => { const w = checkWords(c); return w ? `<label class="sim-tick"><input type="checkbox" data-mark="${i}" checked><span>${esc(w)}</span></label>` : ""; }).join("")}</fieldset>`
+          + `<div class="sim-field"><label for="simMkName">Name</label><input type="text" id="simMkName" maxlength="40" autocomplete="off"></div>`
+          + `<div class="sim-field"><label for="simMkWin">Window</label><select id="simMkWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
+          + `<div class="sim-actions"><button type="button" class="btn primary" id="simMkBuild">Build the idea</button></div>`
+        : `<p class="k">These moments share none of the facts the form offers. Mark others, or build the idea from the form.</p>`)
+      : "";
+    return `<form class="sim-idea-new" id="simMarkForm" novalidate><p><b>From marked moments</b></p><p class="k">Mark up to three moments of Study that look like your idea. The engine lists the facts they share, and you tick what matters. Each day you mark is seen.</p>`
+      + rows + `<p class="sim-err" id="simMkErr" role="alert">${esc(markErr)}</p><div class="sim-actions"><button type="submit" class="btn" id="simMkGo">Read these moments</button></div>${picks}</form>`;
+  }
+  async function readMoments() {
+    if (busy || !sim) return;
+    const moments = [0, 1, 2].map((n) => ({ coin: $(`simMkC-${n}`).value, v: $(`simMkT-${n}`).value })).filter((m) => m.v).map((m) => ({ coin: m.coin, at: berlinMs(m.v) }));
+    if (!moments.length) { markErr = "Mark one moment at least, in Berlin time."; await ideasPart(token, sim.id); const f = $("simMkT-0"); if (f) f.focus(); return; }
+    const btn = $("simMkGo");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().momentsIdea(sim.id, moments, API().newKey());
+    busy = false;
+    markErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    marked = r.ok ? r.data.shared : null;
+    await ideasPart(token, sim.id);
+    const next = $("simMkBuild") || $("simMkGo"); if (next) next.focus();
+  }
+  async function buildMarked() {
+    if (busy || !sim || !marked) return;
+    const ticked = [...document.querySelectorAll("#simMarkForm [data-mark]:checked")].map((x) => marked[Number(x.dataset.mark)]);
+    const name = $("simMkName").value.trim();
+    if (!ticked.length || !name) { markErr = !ticked.length ? "Tick one fact at least." : "Give the idea a name."; $("simMkErr").textContent = markErr; ($("simMkName").value ? document.querySelector("#simMarkForm [data-mark]") : $("simMkName")).focus(); return; }
+    const btn = $("simMkBuild");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().formIdea(sim.id, { window: $("simMkWin").value, name, parts: [{ part: "context", condition: { steps: [{ checks: ticked }] } }] }, API().newKey());
+    busy = false;
+    if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); markErr = r.problem.detail || r.problem.title; $("simMkErr").textContent = markErr; return; }
+    marked = null; markErr = "";
+    await ideasPart(token, sim.id);
+  }
   async function fromDrawing(form) {
     if (busy || !sim) return;
     const v = $("simDrawnAt").value, err = $("simDrawnErr");
@@ -677,6 +728,7 @@
       + `<div class="sim-field"><label for="simDrawnCoin">Market</label><select id="simDrawnCoin">${(sim.markets || ALL()).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
       + `<div class="sim-field"><label for="simDrawnAt">When, Berlin time</label><input type="datetime-local" id="simDrawnAt"></div>`
       + `<p class="sim-err" id="simDrawnErr" role="alert"></p><div class="sim-actions"><button type="submit" class="btn" id="simDrawnGo">Read my drawing</button></div></form>`
+      + markHtml()
       + (!aiOn ? ideaFormHtml() : `<form class="sim-idea-new" id="simIdeaForm" novalidate><p><b>In your words</b></p><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
       + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
       + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`);
@@ -870,6 +922,7 @@
     const t = focus && document.querySelector(focus); if (t) t.focus();
   }
   document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("#simMkBuild")) return buildMarked();
     const t = e.target.closest && e.target.closest("#simIdeaFormAI button");
     if (!t) return;
     if (t.id === "simFAdd") { formChecks.push({ fact: "swingBias", tf: "1h", value: "1" }); return repaintForm(`#simFF-${formChecks.length - 1}`); }
@@ -932,6 +985,7 @@
     if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
     if (e.target.dataset.reword) { e.preventDefault(); return reword(e.target); }
     if (e.target.id === "simDrawnForm") { e.preventDefault(); return fromDrawing(e.target); }
+    if (e.target.id === "simMarkForm") { e.preventDefault(); return readMoments(); }
     if (e.target.dataset.carry) { e.preventDefault(); return carry(e.target); }
     if (e.target.id === "simShapeForm") { e.preventDefault(); return findShapes(); }
   });
