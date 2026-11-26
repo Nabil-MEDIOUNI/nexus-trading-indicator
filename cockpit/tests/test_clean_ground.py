@@ -73,7 +73,7 @@ NAMES = [
     r"setups_prompt",
     r"After graduation",
     r"NEXUS_SYSTEMS_DIR",
-    r"\bsd-why",
+    r"\bsd-why\b(?!s)",  # the removed sd-why, never sd-whys (his whys of a position, Update 1)
     r"\bsim-rule",
     r"\bsim-setup",
     r"rule module",
