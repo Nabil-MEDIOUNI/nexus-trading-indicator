@@ -269,6 +269,41 @@ function ideaFacts({ db, idea, markets, from, to, windows, seed = 1, part = "stu
   return { windows: sheet(mine), baseline: sheet(base), horizons: HORIZONS.map((h) => h[0]) };
 }
 
+// ---- a case he says it missed (plan-additions A4): at the 5m close he points to, why the idea opened no window there.
+// The step it waited on, each of its checks that fails with the value it found and what it wanted, by how much when it
+// is a number, and the change that would let the case in. -> { found, window?, outside?, step, failed: [...] }
+function whyNot({ db, index, idea, coin, t, parts = [] }) {
+  const at = Math.ceil(t / M5) * M5, from = at - LEAD, c = source(db, index, coin, from, at + M5, from, at + M5);
+  const h = K.handle(c, at), day = K.berlin(at).day;
+  const got = R.run(h, idea, { from, to: at, windowsOnly: true });
+  const that = got.events.find((e) => K.berlin(e.t).day === day && e.t <= at);
+  if (that) return { found: true, window: that.t };
+  const kz = K.kzOf(at);
+  if (!idea.bind.windows.includes(kz)) return { found: false, outside: { at: kz, reads: idea.bind.windows } };
+  const step = got.state.step, chart = K.at(K.handle(c, at), at), kept = got.state.kept, side = idea.side || "long";
+  const failed = [];
+  for (const check of idea.steps[step].checks) {
+    if (R.holds(check, chart, kept, side)) continue;
+    const words = R.say({ steps: [{ checks: [check] }] }).replace(/^First, /, "").replace(/\.$/, "");
+    const v = check.any ? null : R.value(check.ref, chart, kept, side);
+    const out = { words, found: v };
+    if (typeof v === "number" && typeof check.than === "number") {
+      out.want = `${check.op} ${check.than}`;
+      out.by = +Math.abs(v - check.than).toFixed(4);
+      out.offer = { ...check, than: +v.toFixed(4) };
+    } else if (typeof v === "number" && "within" in check) {
+      out.want = `within ${check.within / 60000} minutes`;
+      out.by = +((at - v - check.within) / 60000).toFixed(1);
+      out.offer = { ...check, within: Math.ceil((at - v) / 60000) * 60000 };
+    } else if ("is" in check) {
+      out.want = check.is;
+      if (v != null) out.offer = { ...check, is: v };
+    } else if ("exists" in check) out.want = check.exists ? "to be there" : "to be absent";
+    failed.push(out);
+  }
+  return { found: false, step, part: parts[step] ?? step, failed };
+}
+
 // his examples kept as fixtures (plan-additions A4): each { coin, t, want: "in" | "out" }. The idea must still open a
 // window on that market's Berlin day for each one he confirmed, and none for each he refused. -> the ones it breaks
 function checkFixtures({ history, index, idea, fixtures }) {
@@ -321,4 +356,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, ideaFacts, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

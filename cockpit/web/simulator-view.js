@@ -412,6 +412,41 @@
     return `<p><b>What price usually does</b></p><p class="k">Measured forward from the price at its open, on Study only. A fact matters only where it differs from a random minute of the same window.</p>`
       + `<dl class="sim-sum">${f.horizons.map((h) => `<div class="sim-sum-row"><dt>After ${esc(h)}</dt><dd>${line("Its windows", f.windows.at[h])}${line("A random minute", f.baseline.at[h])}</dd></div>`).join("")}</dl>`;
   }
+  // a case he says it missed (plan-additions A4): a market and a Berlin moment of Study, and why it opened no window
+  // there: the part that failed, what it found, by how much, and the change that lets it in, said, never made for him
+  const berlinMs = (local) => { // "2024-01-08T09:30" as Berlin wall time, to its moment
+    const guess = Date.parse(`${local}:00Z`);
+    const at = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`); };
+    return guess - (at(guess) - guess);
+  };
+  function missedOf(i) {
+    const k = i.condition;
+    if (!k || !k.setup || k.out_of_date) return "";
+    const m = i.missed, a = m && m.answer;
+    let said = "";
+    if (a) {
+      const head = `<p><b>${esc(m.coin)} on ${esc(berlinAt(m.t))}</b></p>`;
+      if (a.found) said = head + `<p>It opened a window that day, at ${esc(berlinAt(a.window))}.</p>`;
+      else if (a.outside) said = head + `<p>That moment is in ${esc(a.outside.at)}. The idea reads ${esc(a.outside.reads.join(", "))} only.</p>`;
+      else said = head + `<p>It waited on part ${a.part + 1} of the card. What failed:</p><ul class="sd-notes">${a.failed.map((f) => `<li>${esc(f.words.charAt(0).toUpperCase() + f.words.slice(1))}: it found ${esc(f.found == null ? "nothing" : typeof f.found === "number" ? +f.found.toFixed(4) : f.found)}${f.want != null ? `, it wanted ${esc(f.want)}` : ""}${f.by != null ? `, off by ${esc(f.by)}` : ""}.${f.offer ? ` To let this case in: ${esc("than" in f.offer ? `${f.offer.op} ${f.offer.than}` : "within" in f.offer ? `within ${f.offer.within / 60000} minutes` : `is ${f.offer.is}`)}.` : ""}</li>`).join("")}</ul><p class="k">Change your words on the card if this should be one.</p>`;
+    }
+    const mk = sim.markets || ALL();
+    return `<form class="sim-idea-missed" data-missed="${esc(i.id)}" novalidate><p><b>A case it missed</b></p><p class="k">A moment of Study you think should be one: it says which part failed.</p>`
+      + `<div class="sim-field"><label for="simMissCoin-${esc(i.id)}">Market</label><select id="simMissCoin-${esc(i.id)}">${mk.map((x) => `<option${m && m.coin === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`
+      + `<div class="sim-field"><label for="simMissAt-${esc(i.id)}">When, Berlin time</label><input type="datetime-local" id="simMissAt-${esc(i.id)}"></div>`
+      + `<p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn">Ask why</button></div><div class="sim-missed-said" role="status">${said}</div></form>`;
+  }
+  async function askMissed(form) {
+    if (busy || !sim) return;
+    const iid = form.dataset.missed, v = form.querySelector("input[type=datetime-local]").value, err = form.querySelector(".sim-err");
+    if (!v) { err.textContent = "Say when, in Berlin time."; form.querySelector("input[type=datetime-local]").focus(); return; }
+    const cid = sim.id, btn = form.querySelector("button[type=submit]");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().missedIdea(cid, iid, form.querySelector("select").value, berlinMs(v), API().newKey());
+    busy = false;
+    if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); err.textContent = r.problem.detail || r.problem.title; return; }
+    await ideasPart(token, cid);
+  }
   async function askCount(btn) {
     if (busy || !sim) return;
     const cid = sim.id;
@@ -452,7 +487,7 @@
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
       return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(i.window === "any" ? "Any time of day" : nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
         + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}${row("How often", k.how_often === "one a day" ? "" : k.how_often)}</dl>`
-        + (q.length ? "" : conditionOf(i) + examplesOf(i))
+        + (q.length ? "" : conditionOf(i) + examplesOf(i) + missedOf(i))
         + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
@@ -673,6 +708,7 @@
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSettings(); }
     if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
     if (e.target.dataset.judge) { e.preventDefault(); return sendVerdicts(e.target); }
+    if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
   });
 
   root.SimulatorView = {

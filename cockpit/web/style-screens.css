@@ -366,6 +366,11 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-ex > a.btn { justify-self: start; }
 .sim-idea-count { display: grid; gap: 8px; margin-top: 8px; }
 .sim-idea-count p { margin: 0; }
+.sim-idea-missed { display: grid; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sim-idea-missed p { margin: 0; }
+.sim-missed-said { display: grid; gap: 6px; }
+.sim-missed-said:empty { display: none; }
+.sim-idea-missed input[type="datetime-local"] { max-width: 260px; }
 .sim-fact { display: block; }
 .sim-fact + .sim-fact { margin-top: 4px; }
 .sim-idea-new textarea { width: 100%; box-sizing: border-box; }

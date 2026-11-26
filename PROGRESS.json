@@ -1111,8 +1111,8 @@
    "chapter": "A4",
    "kind": "done when",
    "item": "A missed case he points to gets an answer naming the failed part, in a browser test.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/simulator-life.spec.js: by keys, a market and a Berlin moment of Study he says it missed; the answer names the card part, the check that failed, what it found and wanted, by how much, and the change that lets it in; a moment outside its window is said so. tools/search.js whyNot, held to a real near miss in tests/idea-examples.test.js. The route refuses a moment outside Study (tests/test_simulator_ideas.py IdeaMissed)"
   },
   {
    "id": "a4-002",
