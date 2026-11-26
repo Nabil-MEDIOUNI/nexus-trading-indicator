@@ -347,6 +347,15 @@
   }
   // ---- its ideas (PLAN.md Chapter 3): a window and his words, the card Claude writes back, the card's questions
   let ideaErr = "";
+  // the readings of his drawing (plan-additions A3): each with its parts, and the chart at his drawing's moment. He picks
+  // one, the card takes it. The product asking him here is the product working
+  function readingsOf(i) {
+    const k = i.card, at = i.drawing ? i.drawing.t : null;
+    const chart = i.drawing ? `<a class="btn sm" href="/chart/${esc(i.drawing.coin)}/5m?at=${new Date(at).toISOString().slice(0, 16)}Z&cut=1">Open your drawing on the chart</a>` : "";
+    return `<form class="sim-idea-q sim-readings" data-idea="${esc(i.id)}" data-readings="1" novalidate><p><b>More than one reading fits your drawing. Which is yours?</b></p>${chart}`
+      + `<div class="sim-choices" role="radiogroup" aria-label="The readings">${k.readings.map((r, n) => choice(`reading-${esc(i.id)}`, String(n + 1), esc(r.name), r.condition.map((x) => esc(x.words.charAt(0).toUpperCase() + x.words.slice(1))).join(". "), "radio", false)).join("")}</div>`
+      + `<div class="sim-actions"><button type="submit" class="btn primary">This one is mine</button></div></form>`;
+  }
   // what the system reads of each part, or what it cannot check yet. A newer card asks to be read again
   function conditionOf(i) {
     const k = i.condition, again = !k || k.out_of_date;
@@ -447,6 +456,17 @@
     if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); err.textContent = r.problem.detail || r.problem.title; return; }
     await ideasPart(token, cid);
   }
+  async function fromDrawing(form) {
+    if (busy || !sim) return;
+    const v = $("simDrawnAt").value, err = $("simDrawnErr");
+    if (!v) { err.textContent = "Say when, in Berlin time."; $("simDrawnAt").focus(); return; }
+    const cid = sim.id, btn = $("simDrawnGo");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().drawnIdea(cid, $("simDrawnCoin").value, berlinMs(v), API().newKey());
+    busy = false;
+    if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); err.textContent = r.problem.detail || r.problem.title; return; }
+    await ideasPart(token, cid);
+  }
   async function askCount(btn) {
     if (busy || !sim) return;
     const cid = sim.id;
@@ -485,15 +505,19 @@
     const cardOf = (i) => {
       const k = i.card, q = k.questions || [];
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
-      return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(i.window === "any" ? "Any time of day" : nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
+      return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(i.window === "any" ? "Any time of day" : nameOf(WINDOWS, i.window))}. ${i.drawing ? esc(i.words) : `In your words: ${esc(i.words)}`}</p>`
         + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}${row("How often", k.how_often === "one a day" ? "" : k.how_often)}</dl>`
         + (q.length ? "" : conditionOf(i) + examplesOf(i) + missedOf(i))
-        + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
+        + (k.readings ? readingsOf(i) : q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
     $("simIdeas").innerHTML = `<h3 id="simIdeasH">Ideas</h3>`
       + (ideas.length ? ideas.map(cardOf).join("") : `<p class="k">Pick a session window and say what you look for there. Claude writes it back as a card, and asks where your words leave a choice open.</p>`)
-      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
+      + `<form class="sim-idea-new sim-idea-drawn" id="simDrawnForm" novalidate><p><b>From a drawing</b></p><p class="k">Draw the idea on a market's chart, on a day of Study, then say where: it is read with the engine's facts at that moment.</p>`
+      + `<div class="sim-field"><label for="simDrawnCoin">Market</label><select id="simDrawnCoin">${(sim.markets || ALL()).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
+      + `<div class="sim-field"><label for="simDrawnAt">When, Berlin time</label><input type="datetime-local" id="simDrawnAt"></div>`
+      + `<p class="sim-err" id="simDrawnErr" role="alert"></p><div class="sim-actions"><button type="submit" class="btn" id="simDrawnGo">Read my drawing</button></div></form>`
+      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><p><b>In your words</b></p><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
       + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
       + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`;
   }
@@ -516,7 +540,9 @@
       busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
       r = await API().newIdea(cid, $("simIdeaWin").value, words, API().newKey());
     } else {
-      const answers = [...form.querySelectorAll("input")].map((x) => x.value.trim());
+      const picked = form.dataset.readings ? form.querySelector("input[type=radio]:checked") : null;
+      if (form.dataset.readings && !picked) { form.querySelector("input[type=radio]").focus(); return; }
+      const answers = picked ? [picked.value] : [...form.querySelectorAll("input")].map((x) => x.value.trim());
       if (answers.some((a) => !a)) { const empty = [...form.querySelectorAll("input")].find((x) => !x.value.trim()); if (empty) empty.focus(); return; }
       busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
       r = await API().answerIdea(cid, form.dataset.idea, answers, API().newKey());
@@ -709,6 +735,7 @@
     if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
     if (e.target.dataset.judge) { e.preventDefault(); return sendVerdicts(e.target); }
     if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
+    if (e.target.id === "simDrawnForm") { e.preventDefault(); return fromDrawing(e.target); }
   });
 
   root.SimulatorView = {

@@ -294,3 +294,17 @@ test("a case it missed, its answer held to the layout rules at 1280 and 390", as
   await expect(page.locator(".sim-missed-said li")).toHaveCount(1);
   await heldAt(page, "#simulatorBody");
 });
+
+test("an idea from a drawing, its readings to pick, held to the layout rules at 1280 and 390", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Drawn laid out", style: "day", markets: ["ALGO"] }, "drawn-layout");
+  const at = Date.UTC(2024, 0, 9, 9, 0);
+  await page.evaluate((d) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }), { coin: "ALGO", drawings: [{ id: "l1", tool: "horzray", points: [{ t: at - 3600000, p: 0.07 }], style: {} }] });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await page.locator("#simDrawnAt").fill("2024-01-09T10:00");
+  await page.locator("#simDrawnGo").click();
+  await expect(page.locator(".sim-readings")).toBeVisible({ timeout: 30000 });
+  await heldAt(page, "#simulatorBody");
+});

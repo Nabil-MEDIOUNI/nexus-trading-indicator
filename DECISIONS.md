@@ -6,6 +6,15 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. An idea from a drawing: the readings as words, the chart one link away
+- Question: plan-additions A3 shows each reading of his drawing "on the chart side by side".
+- Choice: each reading is shown as its name and parts on the card, with one link that opens his drawing on the chart at
+  that moment, cut there. His drawings are read from the Chart page's store, in the three days up to the moment he
+  picks, with the engine's facts at that moment as data (never a picture). The day is marked seen.
+- Reason: a side by side chart of each reading needs the chart to draw a condition, which the chart cannot yet. The
+  reading he picks is still his, from his own drawing.
+- Undo: revert the commit.
+
 ### 2026-11-26. What the shapes needed
 - Question: A1's shapes 2 and 3 need a leg of 4 percent and a gap of 0.5 percent, and one window a leg. The grammar
   compares a field with a number but has no sizes, and the windows mode opened one window a day.

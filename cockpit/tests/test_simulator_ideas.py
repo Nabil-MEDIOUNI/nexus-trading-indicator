@@ -449,6 +449,59 @@ class IdeaCount(IdeaExamples):
             )
 
 
+class IdeaFromDrawing(IdeaExamples):
+    def setUp(self):
+        super().setUp()
+        self.saved_cmd, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+
+    def tearDown(self):
+        claude_runner.CLAUDE_CMD = self.saved_cmd
+        super().tearDown()
+
+    def test_his_drawing_read_with_the_facts_the_readings_asked_his_pick_the_card(self):
+        self.day("taken")
+        cid, at = self.c["id"], 1704790800000  # 9 January 2024, 10:00 Berlin
+        body = {"coin": "BTC", "at": at}
+        st, _, got = self.act("/ideas/drawing", body, "draw0")
+        self.assertEqual(
+            (st, self.kind(got)), (409, "no-drawing"), "nothing drawn there"
+        )
+        line = {
+            "id": "l1",
+            "tool": "horzray",
+            "points": [{"t": at - 3600000, "p": 100.0}],
+            "style": {},
+        }
+        st, _, got = self.req(
+            "POST", "/api/drawings", {"coin": "BTC", "drawings": [line]}
+        )
+        self.assertEqual(st, 200, got)
+        st, _, got = self.act("/ideas/drawing", body, "draw1")
+        self.assertEqual(st, 201, got)
+        idea = got["ideas"][0]
+        self.assertTrue(
+            idea["words"].startswith("From your drawing on BTC"), "no sentence typed"
+        )
+        self.assertEqual(idea["drawing"], {"coin": "BTC", "t": at})
+        card = idea["card"]
+        self.assertEqual(card["why"], "", "the drawing and the facts reached Claude")
+        self.assertEqual(card["questions"], ["Which reading is yours?"])
+        self.assertEqual(len(card["readings"]), 2)
+        self.assertIn("2024-01-09", C.course(cid)["seen"], "the day he drew on is seen")
+        # his pick: the card takes that reading, no question left
+        self.problem(
+            self.act("/ideas/i1/answers", {"answers": ["3"]}, "pick0"), 422, "invalid"
+        )
+        st, _, got = self.act("/ideas/i1/answers", {"answers": ["2"]}, "pick1")
+        self.assertEqual(st, 200, got)
+        card = got["ideas"][0]["card"]
+        self.assertEqual(card["name"], "London takes the Asia low, the swing down")
+        self.assertEqual(
+            [x["words"] for x in card["condition"]][1], "the 4H swing is down"
+        )
+        self.assertEqual((card["questions"], "readings" in card), ([], False))
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,
