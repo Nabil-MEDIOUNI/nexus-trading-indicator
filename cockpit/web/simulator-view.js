@@ -507,6 +507,7 @@
       + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${fig(s.by_weekday[d])}`).join(", "))}`
       + `${s.a_day != null ? row("On a day with one", `${s.a_day} ${s.a_day === 1 ? "window" : "windows"} across your markets`) : ""}</dl>`
       + factsOf(p.facts)
+      + pathsOf(p.paths)
       // his windows, served blind one at a time from the half of Study the facts never read (PLAN.md Chapter 4)
       + (i.judged && i.judged.confirmed && sim && sim.status === "locked" && !searching ? `<p class="k">Trade its windows blind, one at a time: the market and the date stay hidden until you commit.</p><div class="sim-actions"><button type="button" class="btn primary" data-window="${esc(i.id)}">Trade a window</button></div>` : "")
       + (e.a_week ? `<p>About ${e.a_week} windows a week on your markets. Passing your account takes about ${e.trades_needed} trades at +0.20R a trade: ${e.weeks_every} weeks taking every window, ${e.weeks_four_in_ten} weeks taking 4 in 10.</p>` : `<p>No window on Study: it cannot carry an account.</p>`)
@@ -520,6 +521,33 @@
     const line = (label, a) => (a && a.n ? `<span class="sim-fact"><b>${label}</b>: higher in ${a.higher}% of ${plural(a.n, "case", "cases")} on ${plural(a.days, "day", "days")}, middle ${pct(a.ret.mid)} (half between ${pct(a.ret.low)} and ${pct(a.ret.high)}), ran up ${a.up.mid.toFixed(2)}% and down ${a.down.mid.toFixed(2)}%</span>` : `<span class="sim-fact"><b>${label}</b>: none</span>`);
     return `<p><b>What price usually does</b></p><p class="k">Measured forward from the price at its open, on half its Study days. The other half is kept back for the windows you trade blind, so these facts never show how one of them ended. A fact matters only where it differs from a random minute of the same window.</p>`
       + `<dl class="sim-sum">${f.horizons.map((h) => `<div class="sim-sum-row"><dt>After ${esc(h)}</dt><dd>${line("Its windows", f.windows.at[h])}${line("A random minute", f.baseline.at[h])}</dd></div>`).join("")}</dl>`;
+  }
+  // Paths (UPDATE-1.md Chapter 16, Part 2): what price did next in the idea's yardstick, as bands where paths were
+  // common, never one average line, then which came first for each target and stop, beside its two comparisons
+  function pathsOf(x) {
+    if (!x || !x.cases) return "";
+    const unit = x.yardstick ? `the ${x.yardstick}` : "its yardstick";
+    const head = `<p><b>What price did next</b></p><p class="k">In ${esc(unit)}, from each window's open to its end, ${x.side === "short" ? "a fall drawn up" : "a rise drawn up"}. ${plural(x.cases, "case", "cases")} on ${plural(x.days, "day", "days")}${x.unclean ? `, ${x.unclean} unclean` : ""}, on the same half of Study as the facts.</p>`;
+    let fan = "";
+    if (x.fan && x.fan.length > 1) {
+      const W = 600, Hh = 160, last = x.fan[x.fan.length - 1].i || 1;
+      const lo = Math.min(0, ...x.fan.map((f) => f.p10)), hi = Math.max(0, ...x.fan.map((f) => f.p90)), span = hi - lo || 1;
+      const X = (i) => ((i / last) * W).toFixed(1), Y = (v) => (Hh - ((v - lo) / span) * Hh).toFixed(1);
+      const band = (a, b, cls) => `<polygon class="${cls}" points="${x.fan.map((f) => `${X(f.i)},${Y(f[a])}`).join(" ")} ${[...x.fan].reverse().map((f) => `${X(f.i)},${Y(f[b])}`).join(" ")}"/>`;
+      fan = `<figure class="sim-fan"><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="The middle 80 percent and the middle half of the paths, minute by minute, with the middle path">`
+        + band("p10", "p90", "sim-fan-80") + band("p25", "p75", "sim-fan-50")
+        + `<line class="sim-fan-zero" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>`
+        + `<polyline class="sim-fan-mid" points="${x.fan.map((f) => `${X(f.i)},${Y(f.p50)}`).join(" ")}"/></svg>`
+        + `<figcaption class="k">Light: where 80 in 100 paths were. Dark: the middle half. The line: the middle path. The thin line across: the price at the open. ${last} minutes, while 30 paths or more were left.</figcaption></figure>`;
+    } else fan = `<p class="k">Fewer than 30 paths: no fan yet.</p>`;
+    const pct = (r) => (r ? `${Math.round(r.value * 100)}% (${Math.round(r.low * 100)} to ${Math.round(r.high * 100)})` : "none");
+    const targets = [...new Set(x.cells.map((c) => c.target))], stops = [...new Set(x.cells.map((c) => c.stop))];
+    const cell = (t, s) => x.cells.find((c) => c.target === t && c.stop === s);
+    const table = `<table class="rp-table sim-first"><caption class="k">Which came first: how often the target was reached before the stop, with its range of luck from days. Beside it, a normal moment and the same move without the idea. A cell marked "differs" stands apart from both.</caption>`
+      + `<thead><tr><th scope="col">Target, stop</th>${stops.map((s) => `<th scope="col">Stop ${s}</th>`).join("")}</tr></thead><tbody>`
+      + targets.map((t) => `<tr><th scope="row">Target ${t}</th>${stops.map((s) => { const c = cell(t, s); return `<td>${pct(c.idea)}<br><span class="k">normal ${pct(c.normal)}, move ${pct(c.move)}</span>${c.differs ? `<br><b>differs</b>` : ""}</td>`; }).join("")}</tr>`).join("")
+      + `</tbody></table>`;
+    return `<div class="sim-paths">${head}${fan}${table}</div>`;
   }
   // a case he says it missed (plan-additions A4): a market and a Berlin moment of Study, and why it opened no window
   // there: the part that failed, what it found, by how much, and the change that lets it in, said, never made for him

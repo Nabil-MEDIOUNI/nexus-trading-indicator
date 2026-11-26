@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The plain version of an idea, the next item's design (U1-1, c16-001)
+- Question: UPDATE-1.md Chapter 16 Part 2, The plain version: the simplest trade of the idea, try number one of its
+  family, played by the strict player on Study days. How is it played, and against what?
+- Choice: in at the next 1m open after the trigger, in his card's direction (long when none), stop one yardstick away,
+  target one yardstick away, out at the window's end, on the facts' half of Study (never a day served blind). Played by
+  the engine's strict player (engine/position-play.js strict, held to server/position_result.py by the 20 shared strict
+  cases): it is given the minutes up to the expiry only, so a trade it leaves open is closed at the last close before
+  the expiry, in R. The result: R a case, its mean and win share, each with its range of luck from days. Beside it the
+  same plain trade at the normal moments of the comparisons, until Chapter 8's random baselines exist.
+- Named by him before the grid: when his card names where in and where out, those are used. Until then, the default.
+- Undo: revert the commit that builds it.
+
 ### 2026-11-26. Update 2: how we build (FROM-ME.md), applied from the item after Paths piece 3
 - His ten rules, kept as written in FROM-ME.md: light ticks, checks by risk at three moments only (a module while
   building, the change tier and the pages' browser files once an item ends, the full tier and the reviewer once a

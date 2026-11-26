@@ -1,6 +1,7 @@
 """A simulation's ideas (PLAN.md Chapter 3, step 1): his window and words, the card Claude writes back, its questions and his
 answers, the card's file in his data. Claude is the browser tests' stand-in (e2e/fake-claude.py). Run: npm run test:server"""
 
+import json
 import os
 import time
 import unittest
@@ -601,6 +602,19 @@ class IdeaCount(IdeaExamples):
             sum(x["windows"] for x in n["study"]["by_market"].values()),
             n["study"]["windows"],
         )
+        # Paths (Update 1, Chapter 16 Part 2): on the facts' half, in the Asia range, beside two comparisons, kept small
+        paths = n["paths"]
+        self.assertEqual((paths["half"], paths["yardstick"]), (True, "Asia range"))
+        self.assertEqual(
+            paths["cases"] + paths["unclean"] <= n["study"]["windows"], True
+        )
+        self.assertTrue(
+            all(x["i"] % 5 == 0 for x in paths["fan"]), "the fan every 5 minutes"
+        )
+        self.assertEqual(len(paths["cells"]), 16)
+        self.assertNotIn("_cases", json.dumps(paths), "never a case as it is")
+        self.assertIn("normal", paths)
+        self.assertIn("move", paths)
         self.assertEqual(
             sum(x["windows"] for x in n["study"]["by_weekday"].values()),
             n["study"]["windows"],

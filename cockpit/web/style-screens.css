@@ -374,6 +374,16 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-ex > a.btn { justify-self: start; }
 .sim-idea-count { display: grid; gap: 8px; margin-top: 8px; }
 .sim-idea-count p { margin: 0; }
+/* Paths (Update 1, Chapter 16): the fan as bands, darker where paths were common, then which came first */
+.sim-paths { display: grid; gap: 8px; min-width: 0; }
+.sim-fan { display: grid; gap: 4px; margin: 0; }
+.sim-fan svg { display: block; width: 100%; height: 160px; }
+.sim-fan-80 { fill: var(--accent); fill-opacity: 0.14; }
+.sim-fan-50 { fill: var(--accent); fill-opacity: 0.32; }
+.sim-fan-mid { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sim-fan-zero { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sim-first { font-size: var(--text-sm); }
+.sim-first caption { text-align: left; }
 .sim-idea-missed { display: grid; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sim-idea-missed p { margin: 0; }
 .sim-missed-said { display: grid; gap: 6px; }
