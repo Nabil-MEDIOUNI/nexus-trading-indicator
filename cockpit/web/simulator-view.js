@@ -456,6 +456,15 @@
       + `<div class="sim-choices" role="radiogroup" aria-label="The readings">${k.readings.map((r, n) => choice(`reading-${esc(i.id)}`, String(n + 1), esc(r.name), r.condition.map((x) => esc(x.words.charAt(0).toUpperCase() + x.words.slice(1))).join(". "), "radio", false)).join("")}</div>`
       + `<div class="sim-actions"><button type="submit" class="btn primary">This one is mine</button></div></form>`;
   }
+  // what the comparisons say, in words (UPDATE-1.md Chapter 16, stress test Move, not level): a level that adds nothing,
+  // or a move that explains it, said plainly (the count's verdict, tools/search.js comparisonVerdict)
+  function verdictOf(v) {
+    if (!v) return "";
+    const said = [];
+    if (v.moveExplains) said.push("The same move without the idea did the same: the move explains what price did, not the idea.");
+    if (v.levelAddsNothing) said.push("The level adds nothing: the same move at a level moved at random did the same.");
+    return said.length ? `<p class="k sim-verdict">${said.map(esc).join(" ")}</p>` : "";
+  }
   // what the system reads of each part, or what it cannot check yet. A newer card asks to be read again
   function conditionOf(i) {
     const k = i.condition, again = !k || k.out_of_date;
@@ -560,7 +569,8 @@
     const table = `<table class="rp-table sim-first"><caption class="k">Which came first: how often the target was reached before the stop, with its range of luck from days. Beside it, a normal moment and the same move without the idea${lv ? ", and the level it names moved at random" : ""}. A cell marked "differs" stands apart from ${lv ? "all three" : "both"}.</caption>`
       + `<thead><tr><th scope="col">Target, stop</th>${stops.map((s) => `<th scope="col">Stop ${s}</th>`).join("")}</tr></thead><tbody>`
       + targets.map((t) => `<tr><th scope="row">Target ${t}</th>${stops.map((s) => { const c = cell(t, s); return `<td>${pct(c.idea)}<br><span class="k">normal ${pct(c.normal)}, move ${pct(c.move)}${lv ? `, moved level ${pct(c.level)}` : ""}</span>${c.differs ? `<br><b>differs</b>` : ""}</td>`; }).join("")}</tr>`).join("")
-      + `</tbody></table>`;
+      + `</tbody></table>`
+      + verdictOf(x.verdict);
     // the plain version: the simplest trade of the idea, a benchmark, never a system (Chapter 16 Part 2)
     const p = x.plain, rR = (r) => (r ? `${r.value >= 0 ? "+" : ""}${r.value.toFixed(2)}R (${r.low.toFixed(2)} to ${r.high.toFixed(2)})` : "none");
     const plain = p && p.trades

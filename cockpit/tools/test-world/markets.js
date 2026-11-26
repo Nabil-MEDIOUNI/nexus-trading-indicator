@@ -128,7 +128,8 @@ function hardCases(rng, names, from, to) {
 // plant: "risk" (the fixed RISK of before, every answer key so far) or "yardstick" (the day's Asia range, for Paths)
 // trends: false walks with no drift. A trend of days is a real edge for an idea that reads the trend (UPDATE-1.md c16-s01
 // found it: on a world with trends, Paths rightly shows such ideas as different), so the "no edge" test needs none
-function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets, names: own, plant: unit = "risk", trends = true }) {
+// turnBack: after any fast move price turns back half of it, whatever the level: the world where the move is the edge
+function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets, names: own, plant: unit = "risk", trends = true, turnBack = false }) {
   if (!SIZES[size]) throw new Error(`size is one of ${Object.keys(SIZES).join(", ")}`);
   if (!KINDS.includes(kind)) throw new Error(`kind is one of ${KINDS.join(", ")}`);
   // days and markets may be set for a test that needs a span between the sizes (tests/search.test.js)
@@ -146,7 +147,7 @@ function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong
   const shapes = [];
 
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `test-world-${size}-${kind}-${seed}${days || markets ? `-${S.markets}x${S.days}` : ""}${unit === "yardstick" ? "-ys" : ""}${trends ? "" : "-flat"}.sqlite`);
+  const file = path.join(dir, `test-world-${size}-${kind}-${seed}${days || markets ? `-${S.markets}x${S.days}` : ""}${unit === "yardstick" ? "-ys" : ""}${trends ? "" : "-flat"}${turnBack ? "-turn" : ""}.sqlite`);
   if (fs.existsSync(file)) fs.rmSync(file);
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(file);
@@ -239,6 +240,19 @@ CREATE INDEX span_pair ON span (pair, t0);`);
         // holds its open and close
         l = Math.min(Math.max(l, guard.floor), o, c);
         h = Math.max(Math.min(h, guard.ceil), o, c);
+      }
+      // turnBack (UPDATE-1.md c16-s03, "move, not level"): after any fast move, level or not, price turns back half of it
+      // over the next 10 to 30 minutes. A fast move: the last 15 minutes moved more than 2.5 times their usual spread
+      if (turnBack) {
+        m.last = m.last || [];
+        m.last.push(c);
+        if (m.last.length > 16) m.last.shift();
+        const was = m.last[0], usual = shape.minuteVol * Math.sqrt(15) * was;
+        if (!m.plan && !m.segs.length && m.last.length === 16 && Math.abs(c - was) > 2.5 * usual) {
+          const back = c + 0.5 * (was - c);
+          m.plan = { to: back, other: c - 2 * (back - c), minutesLeft: 10 + Math.floor(rng.next() * 20) };
+          m.last = [];
+        }
       }
       let v = (0.5 + rng.next()) * 10 * (shape.session[session] || 1), n = 1 + Math.floor(v * 3);
       if (hard && hard.spikes.some((s) => s.pair === m.pair && s.t === t)) { h = Math.max(o, c) * 1.05; l = Math.min(o, c) * 0.95; }
