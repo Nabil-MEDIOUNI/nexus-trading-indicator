@@ -533,7 +533,31 @@ def view(c):
                 ),
             }
         )
-    return {"ideas": out}
+    return {"ideas": out, "missing": missing_of(c)}
+
+
+def missing_of(c):
+    """The concepts the engine cannot check yet (UPDATE-1.md Chapter 16, Part 1): each part of his words that waits on a
+    fact the engine lacks, named as missing, never swapped for something close. One entry a missing fact, with the ideas
+    that wait on it. A new detector comes with its own tests."""
+    got = {}
+    for iid in sorted(c["ideas"]):
+        i = c["ideas"][iid]
+        cond, name = (
+            i.get("condition") or {},
+            (i["cards"][-1]["name"] if i["cards"] else iid),
+        )
+        for x in cond.get("parts") or []:
+            if not x.get("gap"):
+                continue
+            e = got.setdefault(
+                x["gap"], {"missing": x["gap"], "words": [], "ideas": []}
+            )
+            if x["words"] not in e["words"]:
+                e["words"].append(x["words"])
+            if name not in e["ideas"]:
+                e["ideas"].append(name)
+    return list(got.values())
 
 
 WINDOWS = (

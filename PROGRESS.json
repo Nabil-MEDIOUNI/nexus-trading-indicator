@@ -1405,8 +1405,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Missing concept. A sentence about something the engine cannot detect: It is named as missing. No near substitute runs.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "A part the engine has no fact for comes back CANNOT (the conditions prompt: never approximate), leaves the idea with no setup, so no example, count or Paths runs on anything near it. Named on the list of missing concepts (server/simulator_ideas.py missing_of, the ideas view's 'missing'), each with the words that need it and the ideas waiting on it, shown under 'What the engine cannot check yet'. tests/test_simulator_ideas.py (the waiting idea, its list and the refused examples), e2e/simulator-life.spec.js 'named as missing'"
   },
   {
    "id": "c16-s10",

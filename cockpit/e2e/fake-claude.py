@@ -118,6 +118,21 @@ if "WRITE THE IDEA CARD" in prompt:  # an idea card (server/simulator_ideas.py)
             )
         )
         sys.exit(0)
+    if "well tested" in prompt.split("HIS WORDS:")[-1].split("\n")[0]:
+        # a part the engine has no fact for: its condition comes back CANNOT, named as missing (c16-s09)
+        print(
+            json.dumps(
+                {
+                    "name": "Asia low at a tested level",
+                    "condition": [
+                        {"part": "context", "words": "London takes the Asia low"},
+                        {"part": "context", "words": "at a well tested level"},
+                    ],
+                    "questions": [],
+                }
+            )
+        )
+        sys.exit(0)
     print(
         json.dumps(
             {
