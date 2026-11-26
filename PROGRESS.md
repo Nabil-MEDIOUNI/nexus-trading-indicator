@@ -5,6 +5,10 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 
 ## Must know
 
+- The [trader experience plan](docs/simulator/trader-experience.md) gives first-launch history status its own gate (H1). Keep the active item in place. Review the X1 to X6 journeys with the chapters that own them and track new evidence independently of older passes.
+
+- Search UX is planned in [Search starts on the chart](docs/simulator/search-experience.md). Finish the active item in its existing order. Use this plan before expanding Search. The speed benchmark and existing tracker results keep their status.
+
 - Each A section's whole text in docs/simulator/plan-additions.md is its spec, not only its Done when lines. The rules
   no item tests yet are listed in reviews/plan-additions.md (point 6). Before an A section is called done, its reviewer
   checks those rules too: the days shown while searching are marked seen, a fact sheet split counts as a try, a window
