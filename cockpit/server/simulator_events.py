@@ -119,6 +119,7 @@ VERSIONS = {
     "idea.judged": 1,  # his yes or no and why on each example, and whether they agree 8 of 8
     "idea.examples": 1,  # its examples from Study, each day marked seen
     "idea.conditioned": 1,  # the card's parts read into one condition, each said back or its gap
+    "idea.read_back": 1,  # he read a condition from his words back and says it is what he means
     "variants.asked": 1,  # each number of a locked setup moved a step, backtested (simulator_variants.py)
     "round.drawn": 1,  # his drawings on a day, the whole list as it stands
     "lesson.said": 1,  # his words or Claude's reply in the talk of a position or of the day

@@ -457,15 +457,20 @@
     // read whole: the idea said once, in order. Waiting: each part, the ones it cannot check yet said so
     const read = k.setup ? `<p class="sim-idea-said">${esc(k.words)}</p>`
       : `<ul class="sd-notes">${k.parts.map((x) => `<li>${x.gap ? `<b>Not yet:</b> ${esc(x.words)}. ${esc(x.gap)}` : esc(x.said)}</li>`).join("")}</ul><p class="k">The idea waits for the parts it cannot check yet. Change your words, or keep it for later.</p>`;
-    return `<div class="sim-idea-cond"><p><b>What the system reads</b>${k.out_of_date ? ' <span class="pill">From an earlier card</span>' : ""}</p>${read}</div>${button}`;
+    // read from his words by Claude: nothing runs until he says it is what he means (UPDATE-1.md Chapter 16, Part 1)
+    const back = needsReadBack(i)
+      ? `<p class="k">Read it back. Nothing runs until you say this is what you mean. If it is not, change your words.</p><div class="sim-actions"><button type="button" class="btn primary" data-readback="${esc(i.id)}" data-reading="${esc(String(k.reading))}">This is what I mean</button></div>`
+      : "";
+    return `<div class="sim-idea-cond"><p><b>What the system reads</b>${k.out_of_date ? ' <span class="pill">From an earlier card</span>' : ""}</p>${read}</div>${button}${back}`;
   }
+  const needsReadBack = (i) => Boolean(i.condition && i.condition.setup && !i.condition.out_of_date && i.condition.by === "words" && !i.condition.read_back);
   // its examples (PLAN.md Chapter 3 step 2): each a real case of Study, opened on the chart cut at its moment. What the
   // system says of each stays hidden until he answered, so his yes or no is his own
   const berlinAt = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
   const KIND = { clear: "one", edge: "one, at the edge of its window", near: "not one" };
   function examplesOf(i) {
     const k = i.condition;
-    if (!k || !k.setup || k.out_of_date) return "";
+    if (!k || !k.setup || k.out_of_date || needsReadBack(i)) return "";
     const ask = (label, primary) => `<div class="sim-actions"><button type="button" class="btn${primary ? " primary" : ""}" data-ex="${esc(i.id)}">${label}</button></div>`;
     const broken = (k.broken || []).length ? `<p class="sim-err">This reading loses ${plural(k.broken.length, "example you judged", "examples you judged")}: ${esc(k.broken.map((b) => `${b.coin} on ${berlinAt(b.t)}, you said ${b.want === "in" ? "yes" : "no"}`).join(". "))}.</p>` : "";
     if (!i.examples.length) return broken + `<p class="k">Before any count you see its examples from Study: clear cases, near misses and edge cases. Each day shown is seen and never served blind.</p>` + ask("Show its examples", true);
@@ -677,7 +682,7 @@
     await ideasPart(token, sim.id);
     const card = document.querySelector(`[aria-labelledby="simIdea-${CSS.escape(iid)}"]`);
     // its next action, in this order (a list of selectors in one query would give the first in the page: the heading)
-    const next = card && ["[data-count]", "[data-ex]", "[data-cond]", ".sim-idea-ex input", ".sim-idea-q input", ".sim-idea-reword textarea", "h4"].map((q) => card.querySelector(q)).find(Boolean);
+    const next = card && ["[data-count]", "[data-ex]", "[data-readback]", "[data-cond]", ".sim-idea-ex input", ".sim-idea-q input", ".sim-idea-reword textarea", "h4"].map((q) => card.querySelector(q)).find(Boolean);
     if (next) { if (next.tagName === "H4") next.setAttribute("tabindex", "-1"); next.focus(); }
   }
   async function reword(form) {
@@ -749,6 +754,14 @@
     const r = await API().conditionIdea(cid, btn.dataset.cond, API().newKey());
     busy = false;
     return settle(r, btn, btn.dataset.cond);
+  }
+  async function readBack(btn) {
+    if (busy || !sim) return;
+    const cid = sim.id;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().readBackIdea(cid, btn.dataset.readback, +btn.dataset.reading, API().newKey());
+    busy = false;
+    return settle(r, btn, btn.dataset.readback);
   }
   async function sendIdea(form) {
     if (busy || !sim) return;
@@ -953,6 +966,7 @@
     if (t.dataset.mkt) { body().querySelectorAll("input[name=simMkt]").forEach((x) => { x.checked = t.dataset.mkt === "all"; }); return; }
     if (t.dataset.resume) return life("resume", t.dataset.resume);
     if (t.dataset.cond) return readCondition(t);
+    if (t.dataset.readback) return readBack(t);
     if (t.dataset.ex) return askExamples(t);
     if (t.dataset.count) return askCount(t);
     if (t.dataset.window && sim) return deal(sim.id, t, t.dataset.window);

@@ -454,6 +454,19 @@ class IdeaVerdicts(IdeaExamples):
         )
 
 
+def read_back(t, cid, iid="i1", key="rb"):
+    """He reads a condition from his words back and says it is what he means (UPDATE-1.md Chapter 16): the reading he sees."""
+    reading = C.course(cid)["ideas"][iid]["condition"]["reading"]
+    st, _, got = t.req(
+        "POST",
+        f"/api/v1/courses/{cid}/ideas/{iid}/readback",
+        {"reading": reading},
+        key=f"{key}-{reading}",
+    )
+    t.assertEqual(st, 200, got)
+    return got
+
+
 class ConfirmationHeld(IdeaVerdicts):
     """The review of Chapter 3, H2: a confirmation belongs to the reading it confirmed."""
 
@@ -474,9 +487,12 @@ class ConfirmationHeld(IdeaVerdicts):
         K.ask = lambda part, words, known: "x"
         K.proposal = lambda part, text, known: (ny, "said", None)
         try:
-            return self.act("/ideas/i1/condition", {}, key)
+            got = self.act("/ideas/i1/condition", {}, key)
         finally:
             K.ask, K.proposal = saved
+        if got[0] == 200:
+            read_back(self, self.c["id"], key=f"{key}-rb")
+        return got
 
     def test_a_set_is_judged_once_and_a_new_reading_needs_its_own_confirmation(self):
         self.day("taken")
@@ -1284,6 +1300,12 @@ class ThreeIdeasToTheirFacts(TC.ConditionsBase):
             self.act("/ideas/i1/answers", {"answers": ["By a wick"]}, "s1-a")[0], 200
         )
         self.assertEqual(self.act("/ideas/i1/condition", {}, "s1-c")[0], 200)
+        # nothing runs before he reads it back (UPDATE-1.md Chapter 16, Part 1)
+        st, _, got = self.act("/ideas/i1/examples", {}, "s1-early")
+        self.assertEqual((st, got["type"]), (409, "/api/v1/problems/read-back-first"))
+        st, _, got = self.act("/ideas/i1/readback", {"reading": 0}, "s1-old")
+        self.assertEqual((st, got["type"]), (409, "/api/v1/problems/read-back-stale"))
+        read_back(self, cid)
         self.walk(cid, "i1", "sentence")
         # 2. from the form: the same London sweep, built from the engine's facts
         cond = {
@@ -1505,6 +1527,7 @@ class ShapeTwo(TR.RoundsBase):
         setup = got["ideas"][0]["condition"]["setup"]
         self.assertEqual(setup["once"]["fact"], "leg", "one window a leg")
         self.assertEqual(len(setup["bind"]["windows"]), 7, "any time of day")
+        read_back(self, cid)
         st, _, got = self.req("POST", f"{base}/i1/examples", {}, key="s3")
         self.assertEqual(st, 200, got)
         cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
