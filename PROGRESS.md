@@ -186,7 +186,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   Study, the windows are served from the other half), M1 to M7, L1, L2, L3, L5, L6. L4 (the grade A+ or A) waits for
   Chapter 5's commit form, which rebuilds the grade. One window a calendar day stays (stricter than the plan's two).
 - fix-002 passes: a day stepped into a quiet stretch stands at its latest candle.
-- Next: Chapter 5, the chat that knows the chart.
+- Chapter 5: c5-001 passes (Claude's context in a window: no name, no date, nothing past the cursor).
+- Next: c5-003 (AI off: claims picked from lists), then the claims (c5-004, c5-005) and the 30 questions (c5-002).
 - A flake to watch: e2e/simulator.spec.js failed 1 of 9 once (a 10 s wait), run right after simulator-day. Green 9 of 9
   twice after, alone. Then Chapter 3 with A1,
   A3 and A4.
