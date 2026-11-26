@@ -206,7 +206,11 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
   let lastDay = null; // windowsOnly: the Berlin day of its last window, one a day
   const form = (t, chart, again) => {
     if (windowsOnly) {
-      const day = s.once ? JSON.stringify(value(s.once, chart, state.kept, side)) : berlin(t).day;
+      const named = s.once ? value(s.once, chart, state.kept, side) : null;
+      const day = s.once ? JSON.stringify(named) : berlin(t).day;
+      // a value known before this reading began (a leg found before it) is an earlier reading's window, never this
+      // one's: a reading started mid leg opens none for it (the review of Chapter 3, H3: Live and the scout agree)
+      if (s.once && typeof named === "number" && named < from) { lastDay = day; reset(); return true; }
       if (day !== lastDay) { lastDay = day; events.push({ kind: "window", t, known: t, kept: JSON.parse(JSON.stringify(state.kept)) }); }
       reset();
       return true;

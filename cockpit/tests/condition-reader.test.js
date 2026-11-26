@@ -328,3 +328,15 @@ test("an idea that holds at every close of a session opens one window a Berlin d
   // a close is bound by its own time (kzOf(t)), as the reader binds it: the day's first close inside London
   for (const e of got) assert.deepStrictEqual([K.kzOf(e.t), K.kzOf(e.t - M5)].map((w) => w === "London"), [true, false], "its first London close");
 });
+
+test("once a value: a value known before the reading began opens no window in it (the review of Chapter 3, H3)", () => {
+  const coin = built.markets[0];
+  // the moment the daily swing direction last changed: before the span, and the same all through it
+  const SINCE = { tf: "1d", fact: "biasSince" };
+  const daily = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5] }, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
+  const h = () => K.handle(whole[coin], TO);
+  assert.ok(R.run(h(), daily, { from: FROM, to: TO, windowsOnly: true }).events.length > 5, "without once: a window each London day");
+  const at = R.value(SINCE, K.at(h(), FROM + 9 * H.HOUR), {}, "long");
+  assert.ok(typeof at === "number" && at < FROM, "known before the span");
+  assert.deepStrictEqual(R.run(h(), { ...daily, once: SINCE }, { from: FROM, to: TO, windowsOnly: true }).events, [], "once that value: no window in the span");
+});

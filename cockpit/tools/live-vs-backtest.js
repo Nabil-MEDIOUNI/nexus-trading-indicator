@@ -23,19 +23,22 @@ const a = process.argv.slice(2), arg = (k, d) => (a.includes(k) ? a[a.indexOf(k)
 //   same       in both, at the same close
 //   liveOnly   Live saw a window the scout has not
 //   scoutOnly  the scout has a window Live never saw
-//   early      a window Live saw before its candle closed (never allowed)
+//   late       a window Live first saw at a later replay than the first one after its close (it came in hindsight)
 //     node live-vs-backtest.js --ideas <ideas.json: [{ name, idea }]> --from <ms> --to <ms> [--coins BTC,SOL]
 function ideas({ db, list, coins, from, to }) {
   const CL = require("./condition-live.js"), S = require("./search.js");
-  const out = { same: 0, liveOnly: [], scoutOnly: [], early: [] };
+  const out = { same: 0, liveOnly: [], scoutOnly: [], late: [] };
   for (const { name, idea } of list) {
     for (const coin of coins) {
       const scout = new Set(S.ideaWindows(db, null, coin, idea, from, to).map((w) => w.t)), live = new Map();
       for (let now = from - (from % DAY) + DAY; ; now += DAY) {
         const at = Math.min(now, to);
         for (const w of CL.windows({ candles: D.candlesOf(db, coin, at), now: at, since: from, setup: { idea, since: from } })) {
-          if (w.known > at) out.early.push(`${name}|${coin}|${w.t}`);
-          if (!live.has(w.t)) live.set(w.t, at);
+          if (live.has(w.t)) continue;
+          live.set(w.t, at);
+          // the first replay at or after its close must see it: one seen only later appeared in hindsight
+          const first = Math.min(to, w.t - (w.t % DAY) + DAY);
+          if (at > first) out.late.push(`${name}|${coin}|${w.t}`);
         }
         if (at >= to) break;
       }
@@ -50,8 +53,8 @@ if (require.main === module && a.includes("--ideas")) {
   const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
   const got = ideas({ db, list: JSON.parse(fs.readFileSync(arg("--ideas"), "utf8")), coins: arg("--coins") ? arg("--coins").split(",") : T.COINS, from: +arg("--from"), to: +arg("--to") });
   db.close();
-  console.log(JSON.stringify({ same: got.same, liveOnly: got.liveOnly.length, scoutOnly: got.scoutOnly.length, early: got.early.length }));
-  process.exit(got.liveOnly.length || got.scoutOnly.length || got.early.length ? 1 : 0);
+  console.log(JSON.stringify({ same: got.same, liveOnly: got.liveOnly.length, scoutOnly: got.scoutOnly.length, late: got.late.length }));
+  process.exit(got.liveOnly.length || got.scoutOnly.length || got.late.length ? 1 : 0);
 }
 const SET = process.env.NEXUS_SETUPS_DIR || path.join(__dirname, "..", "setups"); // a test folder of setups and their trades
 const read = (name) => { try { return JSON.parse(fs.readFileSync(path.join(SET, name), "utf8")); } catch (e) { return null; } };
