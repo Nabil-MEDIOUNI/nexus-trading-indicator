@@ -82,6 +82,26 @@ function refProblems(ref, where, kept) {
   }
   return out;
 }
+// the value an "is" or "isnt" names: one the fact can give (c16-s12, random searches: a session named "Tokyo" or a
+// direction of "7m" ran and never matched, so an idea with a slip looked like an idea that never happens)
+const DIRECTION = [1, -1, 0];
+function valueProblems(ref, v, where) {
+  if (!ref || "idea" in ref || "kept" in ref) return [];
+  const f = FACT[ref.fact];
+  for (const one of isSide(v) ? [v.long, v.short] : [v]) {
+    if (!(typeof one === "string" || Number.isFinite(one) || typeof one === "boolean")) return [`${where}: "is" names one value`];
+    for (const fl of isSide(ref.field) ? [ref.field.long, ref.field.short] : [ref.field]) {
+      // the catalogue says what each field gives: a price, a moment, a percent, a direction or a word
+      const kind = fl != null ? f.fields && f.fields[fl] : f.gives, name = `${ref.fact}${fl != null ? ` ${fl}` : ""}`;
+      if (fl == null && !f.gives && f.fields) return [`${where}: ${ref.fact} has several values, "is" names one of them: ${Object.keys(f.fields).join(", ")}`];
+      const words = fl != null ? f.values && !Array.isArray(f.values) && f.values[fl] : Array.isArray(f.values) && f.values;
+      const can = kind === "direction" ? DIRECTION : words || null;
+      if (can && !can.includes(one)) return [`${where}: ${name} is one of ${can.map((x) => WINDOW_NAMES[x] || DIRS[x] || x).join(", ")}`];
+      if (["price", "moment", "percent"].includes(kind) && !Number.isFinite(one)) return [`${where}: ${name} is a number`];
+    }
+  }
+  return [];
+}
 function checkProblems(c, where, kept) {
   if (!c || typeof c !== "object") return [`${where}: a check is missing`];
   if ("any" in c) {
@@ -91,8 +111,9 @@ function checkProblems(c, where, kept) {
   const kinds = ["is", "isnt", "exists", "within", "op"].filter((k) => k in c);
   if (kinds.length !== 1) return [`${where}: a check says one thing: is, isnt, exists, within or a comparison`];
   const out = refProblems(c.ref, where, kept);
-  if (c.op != null) {
-    if (!OPS[c.op]) out.push(`${where}: "${c.op}" is not a comparison`);
+  for (const k of ["is", "isnt"]) if (k in c && !out.length) out.push(...valueProblems(c.ref, c[k], where));
+  if ("op" in c) { // the key, not its value: an "op" of null was let through and broke the reading (c16-s12)
+    if (!Object.hasOwn(OPS, c.op)) out.push(`${where}: "${c.op}" is not a comparison`);
     if (typeof c.than === "number") { if (!Number.isFinite(c.than)) out.push(`${where}: the number is not a number`); }
     else out.push(...refProblems(c.than, where, kept));
   }
@@ -125,7 +146,8 @@ function problems(s, known = [], { windowsOnly = false } = {}) {
   if (!Array.isArray(b.weekdays) || !b.weekdays.length || b.weekdays.some((d) => !(Number.isInteger(d) && d >= 1 && d <= 7))) out.push("its weekdays are not 1 to 7");
   if (!Array.isArray(s.steps) || !s.steps.length) out.push("a setup has at least one step");
   const kept = new Set(known);
-  (s.steps || []).forEach((st, i) => {
+  const steps = Array.isArray(s.steps) ? s.steps : []; // steps that are not a list are refused above, never walked (c16-s12)
+  steps.forEach((st, i) => {
     const where = `step ${i + 1}`;
     if (!st || !Array.isArray(st.checks) || !st.checks.length) { out.push(`${where}: a step has at least one check`); return; }
     if (st.wait != null && !(Number.isInteger(st.wait) && st.wait > 0)) out.push(`${where}: it waits a whole number of closes`);
@@ -133,7 +155,7 @@ function problems(s, known = [], { windowsOnly = false } = {}) {
     for (const [name, ref] of Object.entries(st.keep || {})) { out.push(...refProblems(ref, `${where}, what it keeps`, kept)); kept.add(name); }
   });
   if (windowsOnly && s.once != null) out.push(...("idea" in (s.once || {}) ? ["what names its window: an idea inside a condition goes in a check"] : refProblems(s.once, "what names its window", kept)));
-  for (const [i, st] of (s.steps || []).entries()) for (const ref of Object.values((st && st.keep) || {})) if (ref && "idea" in ref) out.push(`step ${i + 1}, what it keeps: an idea inside a condition goes in a check`);
+  for (const [i, st] of steps.entries()) for (const ref of Object.values((st && st.keep) || {})) if (ref && "idea" in ref) out.push(`step ${i + 1}, what it keeps: an idea inside a condition goes in a check`);
   if (windowsOnly) return out; // an idea's windows: its steps, nothing after them
   out.push(...levelProblems(s.entry, "entry", kept), ...levelProblems(s.stop, "stop", kept), ...levelProblems(s.target, "target", kept, true));
   if (!Array.isArray(s.cancel)) out.push("what calls it off is a list, empty or not");
