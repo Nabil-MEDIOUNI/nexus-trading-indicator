@@ -169,6 +169,9 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   const atEdge = (t) => K.kzOf(t - EDGE) !== K.kzOf(t) || K.kzOf(t + EDGE) !== K.kzOf(t);
   const months = monthsOf(markets, from, to, seed); // the same walk as the setup's examples
   const out = { clear: [], near: [], edge: [] }, used = new Set(), failedSeen = new Set();
+  // an idea of one check has no near miss (nothing to leave out): waiting for one walked every month to the budget, 9 s
+  // on the full world before the first cases came (c16-s15)
+  if (!loose.length) want = { ...want, near: 0 };
   const full = () => Object.keys(want).every((k) => out[k].length >= want[k]);
   const run = (c, sx, a, b) => R.run(K.handle(c, b), sx, { from: a, to: b, windowsOnly: true }).events;
   try {
@@ -453,16 +456,23 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
     // 3. a level that means nothing: where the idea names a session's high or low, that level moved by a seeded random 25
     // to 75 percent of the session's range, up or down. Its trigger: the first 5m close of the same session window that
     // trades through it the way a sweep does. If its paths look the same, the level adds nothing
-    if (named) {
+    // The crossing must come with a move like the idea's own (as comparison 2): crossing a random level by a slow drift
+    // compared a smaller move, not another level (c16-s03, a world where any fast move turns back). Up to twelve random
+    // levels are tried, and up to `per` crossed by such a move are kept, as many as the other comparisons keep
+    if (named && own) {
       const y = yardstick(ask.all(c.coin, c.t - 30 * 3600000, c.t), c.t, key);
       if (y && y.size > 0) {
-        const L = named.side === "low" ? y.lo : y.hi, u = (0.25 + 0.5 * rnd()) * (rnd() < 0.5 ? -1 : 1), F = L + u * y.size;
-        const ws = windowStart(c.t), kzc = K.kzOf(c.t);
-        const hit = ask.all(c.coin, ws - M5, ws + AHEAD).find((m) => K.kzOf(m.t + 60000) === kzc && (named.side === "low" ? m.l < F : m.h > F));
-        if (hit) {
-          const t = Math.ceil((hit.t + 60000) / M5) * M5;
+        const L = named.side === "low" ? y.lo : y.hi, ws = windowStart(c.t), kzc = K.kzOf(c.t), mins = ask.all(c.coin, ws - M5, ws + AHEAD);
+        const took = new Set();
+        for (let k = 0; k < 12 && took.size < per; k++) {
+          const u = (0.25 + 0.5 * rnd()) * (rnd() < 0.5 ? -1 : 1), F = L + u * y.size;
+          const hit = mins.find((m) => K.kzOf(m.t + 60000) === kzc && (named.side === "low" ? m.l < F : m.h > F));
+          if (!hit) continue;
+          const t = Math.ceil((hit.t + 60000) / M5) * M5, mv = moveAt(t);
+          if (!mv || Math.sign(mv) !== Math.sign(own) || Math.abs(mv) < 0.75 * Math.abs(own) || Math.abs(mv) > 1.25 * Math.abs(own)) continue;
+          if (took.has(t)) continue; // two levels crossed at the same close are one moment
           const x = K.kzOf(t) === kzc && inPart(t) ? caseAt(ask, c.coin, t, key, side, max) : null;
-          if (x) level.push(x);
+          if (x) { level.push(x); took.add(t); }
         }
       }
     }
@@ -482,7 +492,16 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
       cells.push({ target: tg, stop: st, idea: a, normal: b, move: c, level: d, differs: Boolean(apart(a, b) && apart(a, c) && (!named || apart(a, d))) });
     }
   }
-  return { normal: groupOf(normal), move: groupOf(move), level: named ? groupOf(level) : null, cells, _normal: normal, _move: move, _level: level };
+  return { normal: groupOf(normal), move: groupOf(move), level: named ? groupOf(level) : null, cells, verdict: comparisonVerdict(cells, Boolean(named)), _normal: normal, _move: move, _level: level };
+}
+
+// what the comparisons say (UPDATE-1.md c16-s03): the move explains it when the idea stands apart from normal moments in
+// some cell but from the same move in none, and the level adds nothing when it names a level and stands apart from the
+// moved level in no cell. A cell stands apart when its range of luck touches neither range
+function comparisonVerdict(cells, named) {
+  const apart = (a, b) => Boolean(a && b && (a.low > b.high || a.high < b.low));
+  const fromNormal = cells.some((c) => apart(c.idea, c.normal)), fromMove = cells.some((c) => apart(c.idea, c.move));
+  return { moveExplains: fromNormal && !fromMove, levelAddsNothing: named ? !cells.some((c) => apart(c.idea, c.level)) : null };
 }
 
 // ---- the plain version (UPDATE-1.md Chapter 16, Part 2, "The plain version"): the simplest trade of the idea, try one
@@ -634,4 +653,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, readingsDiffer, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, momentChecks, sharedChecks, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, readingsDiffer, comparisonVerdict, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, momentChecks, sharedChecks, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

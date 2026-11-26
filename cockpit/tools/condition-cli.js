@@ -115,6 +115,7 @@ function ideaCount(idea, markets, from, to) {
       normal: { cases: comp.normal.cases, days: comp.normal.days, fan: thin(comp.normal.fan, ["i", "p25", "p50", "p75"]) },
       move: { cases: comp.move.cases, days: comp.move.days, fan: thin(comp.move.fan, ["i", "p25", "p50", "p75"]) },
       level: comp.level ? { cases: comp.level.cases, days: comp.level.days } : null,
+      verdict: comp.verdict, // the move explains it, the level adds nothing (c16-s03)
       // the year check (UPDATE-1.md Chapter 16, frozen facts): the other years must predict each year left out. One word
       years: (({ word, years }) => ({ word, years: years.map((y) => ({ year: y.year, cases: y.cases, holds: y.holds })) }))(
         P.yearCheck(mine._cases, { yearOf: (c) => new Date(K.berlin(c.t).day * 86400000).getUTCFullYear() })),

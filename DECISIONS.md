@@ -581,6 +581,17 @@ later entry says otherwise.
 - Source: UPDATE-1.md Chapter 16, Part 1, "Hindsight words are refused".
 - Undo: drop HINDSIGHT and hindsight_only in server/simulator_ideas.py.
 
+### 2026-11-26. The third comparison is the same move at a level that means nothing
+- Question: c16-s03, a world where any fast move turns back, level or not.
+- Found: the moved level took its first crossing, mostly a slow drift. On that world the idea stood apart from it (27
+  against 11 percent) though the level means nothing there: it compared a smaller move, not another level.
+- Choice: a crossing counts only with a move like the idea's own (0.75 to 1.25 times, the same rule as comparison 2).
+  Up to twelve random levels are tried and up to three such crossings kept a case, as the other comparisons keep. On the
+  move world nothing differs and the page says the level adds nothing. On the planted edge world 4 cells still differ.
+  The count carries the verdict (search.js comparisonVerdict), the page says it in words.
+- Source: UPDATE-1.md Chapter 16, stress test Move, not level. tests/idea-paths.test.js.
+- Undo: drop the move rule in the level comparison of tools/search.js ideaComparisons.
+
 ## Carried over from docs/simulator-design.md, the decision log (decisions 1 to 63)
 
 Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where PLAN.md replaces one, a dated entry under

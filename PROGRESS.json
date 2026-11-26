@@ -1351,8 +1351,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Move, not level. A world where price turns back after any fast move, level or not: Comparisons 2 and 3 show no gap. The page says the level adds nothing.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/test-world/markets.js turnBack: after any fast move (15 minutes past 2.5 times their usual spread) price turns back half of it, at any level. tests/idea-paths.test.js 'move, not level': on it the Asia low idea stands apart from normal moments but from neither the same move nor the same move at a level moved at random; the verdict says the level adds nothing, and the idea page says it in words. On the planted edge world 4 cells still differ. The level comparison now needs a move like the idea's own (DECISIONS.md 2026-11-26)"
   },
   {
    "id": "c16-s04",
@@ -1460,7 +1460,7 @@
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Speed. Full-size world: First cases in under 3 seconds, the full count in under 30.",
    "passes": false,
-   "note": ""
+   "note": "2026-11-26, measured on the full world (12 markets, 5 years, every day Study, tools/test-world/stress-speed.js). First cases: 9 s through the reader, an idea of one check waiting for near misses that cannot exist; fixed (search.js ideaExamples), now 1.0 to 1.8 s in process for one and two checks. Full count: past the tool's 10 minute cap. One market over 5 years: windows 16 s, facts 3.5 s, Paths 4 s, comparisons 47 s, plain 6 s, plain at normal moments 17.5 s, about 94 s a market. Plan, each step proven byte for byte equal and under the memory floor: (1) comparisons and plain trades read each market's minutes once, not again for each case; (2) the windows from the facts index or a pool of markets in parallel. A run while another job holds memory is not a measure"
   },
   {
    "id": "c16-l1",

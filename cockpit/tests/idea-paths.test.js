@@ -121,6 +121,32 @@ test("the third comparison: the level the idea names, moved by a random part of 
   }
 });
 
+// c16-s03, move not level: on a world where any fast move turns back half of itself, level or not, an idea on the Asia
+// low taken stands apart from normal moments but from neither the same move nor the same move at a level moved at random:
+// the page says the level adds nothing. On the planted edge world (the push planted at the real level) it stands apart
+// from all three
+test("move, not level: where any fast move turns back, the level adds nothing; where the level is planted, it differs", () => {
+  const fresh = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, side: "long", steps: [{ checks: [{ ref: { tf: "5m", fact: "taken", field: "at", where: { key: "Asia", side: "low" } }, within: 300000 }] }] };
+  const read = (w) => {
+    const db = S.openHistory(w.file);
+    try {
+      const windows = Object.fromEntries(w.markets.map((m) => [m, S.ideaWindows(db, null, m, fresh, w.from + 10 * DAY, w.to)]));
+      const mine = S.ideaPaths({ db, idea: fresh, markets: w.markets, windows, split: ALL_STUDY });
+      return S.ideaComparisons({ db, idea: fresh, markets: w.markets, windows, split: ALL_STUDY, paths: mine });
+    } finally {
+      db.close();
+    }
+  };
+  const turn = read(W.build({ size: "tiny", kind: "null", seed: 1, dir, days: 120, markets: 4, trends: false, turnBack: true }));
+  assert.ok(turn._level.length >= 30, `${turn._level.length} cases at a moved level`);
+  assert.strictEqual(turn.cells.filter((c) => c.differs).length, 0, "nothing differs");
+  assert.strictEqual(turn.verdict.levelAddsNothing, true, "the page says the level adds nothing");
+  const edge = read(W.build({ size: "tiny", kind: "edge", seed: 1, dir, days: 180, markets: 4, plant: "yardstick" }));
+  assert.ok(edge.cells.some((c) => c.differs), "the planted level differs from all three");
+  assert.strictEqual(edge.verdict.levelAddsNothing, false);
+  assert.strictEqual(edge.verdict.moveExplains, false);
+});
+
 // c16-s01: comparisons are chosen by what was known at their moment. Leaving out every day the idea fired at any time
 // picked days by what came after: on a world with no edge a structure idea's normal moments then rose about 73 percent
 // of the time and fell 22 against the idea's own even split, and the idea "differed" by that alone
