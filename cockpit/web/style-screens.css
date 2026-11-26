@@ -459,7 +459,8 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 #simDetail .review-sec-h { display: flex; align-items: baseline; gap: 8px; } /* the section's count on its title's line */
 .sd-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .sd-grade { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.sd-grade legend { padding: 0; color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
+/* a legend sits outside its fieldset's grid: floated, it is a grid item like the others, so the gap spaces it too */
+.sd-grade legend { float: left; padding: 0; color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
 .sd-grade .review-seg { max-width: 180px; }
 .sd-trades { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sd-trades .sd-pos { margin-bottom: 0; }
@@ -469,6 +470,12 @@ body.sim-mode #rpEntry, body.sim-mode #rpResult, body.sim-mode #cvLayersBtn, bod
 .sd-sub { margin: 4px 0 0; color: var(--ink2); font-size: var(--text-xs); font-weight: 600; }
 /* his why as claims: the list spaces its claims, each claim its own lines and buttons (never a grid on the li) */
 .sd-claims { gap: 12px; }
+/* the claims picked from lists, when Claude is off: the fieldset spaces its parts, the row its selects */
+.sd-pick { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sd-pick > legend { float: left; padding: 0; font-weight: 600; }
+.sd-pick > p { margin: 0; }
+.sd-pick-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.sd-pick-row label { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--ink2); }
 .sd-claim { display: grid; gap: 8px; }
 .sd-claim > p { margin: 0; }
 .sd-notes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }

@@ -60,6 +60,12 @@ def stop_claude(body):
 def ask_claude(prompt, look_in=None, effort=None):
     """One answer from the local Claude (Claude Code's print mode). Returns the text, or raises HttpError. look_in: a folder
     with the picture of the chart the prompt names; Claude may read files there (and nothing else). The trader can stop it: then HttpError 409 "stopped"."""
+    import settings_store
+
+    if not settings_store.load_settings().get(
+        "claude", True
+    ):  # switched off in Settings (PLAN.md Chapter 5)
+        raise HttpError(409, "claude-off", "Claude is switched off in Settings.")
     call = getattr(_claude_call, "id", None)
     with _claude_lock:
         if call and call in _claude_stopped:

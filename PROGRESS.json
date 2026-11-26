@@ -207,6 +207,14 @@
    "chapter": 5,
    "kind": "done when",
    "item": "With AI switched off I can complete a window and a batch.",
+   "passes": true,
+   "note": "Settings has Ask Claude (settings.json key claude, added, default on). Off: claude_runner.ask_claude refuses with 409 claude-off, the day starts no talk, and his claims are picked from lists, each written as a sentence the claims reader knows (tests/test_simulator_claims.py ThePicker: every pick reads back as its claim). e2e/simulator-day.spec.js 'with Claude off a whole day is done'. tests/test_simulator_batch.py ScriptedBatch runs its 40 days with Claude off"
+  },
+  {
+   "id": "fix-003",
+   "chapter": 5,
+   "kind": "fix",
+   "item": "e2e/simulator.spec.js fails 1 of 9 now and then (a 10 s wait on a predicate), twice in a full run right after simulator-day, never alone in four runs. Find the test and the cause, and fix it so it passes every time.",
    "passes": false,
    "note": ""
   },

@@ -241,6 +241,46 @@ test("his why before Go is read as claims beside the chart's values, and a disag
   expect(errors).toEqual([]);
 });
 
+test("with Claude off a whole day is done: claims picked from lists, checked, no talk, the trade submitted, the day ended", async ({ page, app }) => {
+  test.setTimeout(150000);
+  const errors = [], talks = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (r) => { if (/\/talk$/.test(new URL(r.url()).pathname)) talks.push(r.url()); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  expect((await api(page, "POST", "/api/settings", { claude: false })).status).toBe(200);
+  const { cid, rid } = await newCourse(page, "No AI");
+  await openDay(page, cid, rid);
+  await drawLong(page);
+  await expect(page.locator("#sdWhy")).toHaveCount(0);
+  await expect(page.locator(".sd-pick legend")).toHaveText("Your claims");
+  await page.locator("#sdPickAdd").click(); // a bias, as the lists stand: 5m swing is bullish
+  await page.locator("#sdPickType").selectOption("target");
+  await page.locator(".sd-pick [data-pick=R]").selectOption("1.5R");
+  await page.locator("#sdPickAdd").click();
+  await expect(page.locator(".sd-pick .sd-claims > li p:first-child")).toHaveText(["5m swing is bullish.", "Target 1.5R."]);
+  await held(page, "the claims picked from lists");
+  await page.locator(".sd-grade [data-grade=B]").click();
+  await page.locator("#sdGo").click();
+  await expect(page.locator(".sd-pos.is-open")).toHaveCount(1);
+  const claims = page.locator("#sdPos .sd-whys .sd-claims > li");
+  await expect(claims).toHaveCount(2);
+  await expect(claims.nth(0)).toContainText("Read as a bias. The chart cannot check this."); // no history on a test server
+  await expect(claims.nth(1)).toContainText("Read as a target. The chart agrees: target 1.5R.");
+  await expect(page.locator(".sd-pos.is-open")).toContainText("Claude is off in Settings.");
+  expect(talks).toEqual([]); // the page asked Claude nothing
+  const off = await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/talk`, { start: true, id: (await day(page, cid, rid)).positions[0].id }, { "Idempotency-Key": "noai-talk" });
+  expect([off.status, off.body.type]).toEqual([409, "/api/v1/problems/claude-off"]);
+  // the rest of the day by the API, as a batch plays it: to its last minute, submitted, ended
+  const d = await day(page, cid, rid);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/moves`, { to: d.end }, { "Idempotency-Key": "noai-move" })).status).toBe(200);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/positions/${d.positions[0].id}/submit`, {}, { "Idempotency-Key": "noai-submit" })).status).toBe(200);
+  expect((await api(page, "POST", `/api/v1/courses/${cid}/rounds/${rid}/end`, {}, { "Idempotency-Key": "noai-end" })).status).toBe(200);
+  expect((await day(page, cid, rid)).status).toBe("done");
+  expect(errors).toEqual([]);
+});
+
 test("a day skipped by the keys: x is No trade today, its reason typed, Tab to its button, Enter", async ({ page, app }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });

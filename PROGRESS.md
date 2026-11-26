@@ -192,6 +192,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - The why route (POST /rounds/<id>/why) checks and saves his claims at the cursor, /outcome settles a disagreement one
   of three ways, and a day ends only once each has its outcome. Server only so far.
 - c5-005 passes: his why on the page before Go, each claim beside the chart's value, the three outcomes.
+- c5-003 passes: Claude switched off in Settings, a day and a batch still complete, claims picked from lists.
+- fix-003 logged: the flake in e2e/simulator.spec.js (1 of 9, now and then).
 - Speed to look at: a step in a quiet stretch costs a server move and an empty fetch (the plan: a step under 100 ms).
 - Next: then c5-005 (the three outcomes), c5-003 (AI off,
   claims from lists), c5-002 (30 questions).

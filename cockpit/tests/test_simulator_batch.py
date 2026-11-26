@@ -65,6 +65,12 @@ class ScriptedBatch(TR.RoundsBase):
         super().tearDown()
 
     def test_forty_windows_traded_and_passed_and_every_record_is_complete(self):
+        import settings_store
+
+        settings_store.set_settings(
+            {"claude": False}
+        )  # c5-003: the batch is done with Claude switched off
+        self.addCleanup(settings_store.set_settings, {"claude": True})
         self.days("BTC", weekdays("2023-06-05", 42))
         c = self.made(name="Batch", days={"sealed_months": 12})
         cid = c["id"]
