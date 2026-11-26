@@ -3,6 +3,7 @@
 //   shape 1  a session level event: London takes the Asia low, untouched since Asia (the edge world's markers)
 //   shape 2  a higher timeframe state: a 1H swing leg down of 4 percent or more, one window a leg (the shapes world)
 //   shape 3  a zone: a 5m gap up of 0.5 percent or more, one window a gap, open when the gap is known (the shapes world)
+//   shape 4  a combination: shape 3, only when a window of the shape 2 idea opened within a given time before it
 // The reader reads at 5m closes: a window opens at the close of the 5m candle the event falls in.
 // Run: node --test cockpit/tests/idea-shapes.test.js
 "use strict";
@@ -96,4 +97,49 @@ test("shape 3: a 5m gap up of 0.5 percent, one window a gap, open when its third
     }
   }
   assert.ok(n >= 8, `enough gaps to mean something: ${n}`);
+});
+
+// the shape 2 and shape 3 ideas of the tests above, as constants for the combination
+const LEG = { tf: "1h", fact: "leg", kind: "swing", pivot: 10 }, GAP = { tf: "5m", fact: "gaps", where: { dir: 1 } };
+const SHAPE2 = { bind: { windows: ALL, weekdays: EVERY_DAY }, steps: [{ checks: [{ ref: { ...LEG, field: "dir" }, is: -1 }, { ref: { ...LEG, field: "size" }, op: ">=", than: 4 }] }], once: { ...LEG, field: "at" } };
+const GAP_CHECKS = [{ ref: { ...GAP, field: "size" }, op: ">=", than: 0.5 }, { ref: { ...GAP, field: "at" }, within: MIN }];
+
+test("shape 4: a gap up only within a time after a leg down's window, the windows the two keys say, at 1 day and at 3 days", () => {
+  let kept = 0, left = 0;
+  for (const within of [DAY, 3 * DAY]) {
+    const idea = { bind: { windows: ALL, weekdays: EVERY_DAY }, steps: [{ checks: [...GAP_CHECKS, { ref: { idea: SHAPE2, field: "at" }, within }] }], once: { ...GAP, field: "at" } };
+    for (const w of shapes) {
+      const from = w.from + 2 * DAY, got = windowsOf(w, idea, from);
+      for (const coin of w.markets) {
+        // the leg windows the shape 2 key says (as the shape 2 test works them out), from two days before the span
+        const bars = candles(w.file, coin, "1h"), labels = MK.swingStructureSeries(bars, 10).labels;
+        const legs = w.shapes.filter((p) => p.shape === 2 && p.coin === coin && p.endAt).flatMap((p) => [p.low, ...(p.next ? [p.next.low] : [])]);
+        const legAt = legs.map((low) => { const lo = labels.find((x) => x.price === low); return lo ? bars[lo.confirmedAt].time + HOUR : null; }).filter((t) => t != null && t >= from - 2 * DAY);
+        const gaps = w.shapes.filter((p) => p.shape === 3 && p.coin === coin && p.endAt).map((p) => p.knownAt);
+        const want = gaps.filter((g) => legAt.some((l) => l <= g && g - l <= within));
+        assert.deepStrictEqual(got[coin], want, `${coin}, within ${within / DAY} days: the gaps the two keys say`);
+        kept += want.length; left += gaps.length - want.length;
+      }
+    }
+  }
+  assert.ok(kept >= 4 && left >= 1, `the combination keeps some gaps and leaves some out: kept ${kept}, left ${left}`);
+});
+
+test("shape 4 reads the idea inside it without looking ahead: the same windows when cut at each window's open", () => {
+  const idea = { bind: { windows: ALL, weekdays: EVERY_DAY }, steps: [{ checks: [...GAP_CHECKS, { ref: { idea: SHAPE2, field: "at" }, within: 3 * DAY }] }], once: { ...GAP, field: "at" } };
+  const w = shapes[0], from = w.from + 2 * DAY, db = new DatabaseSync(w.file, { readOnly: true });
+  try {
+    let n = 0;
+    for (const coin of w.markets) {
+      const full = S.ideaWindows(db, null, coin, idea, from, w.to);
+      for (const x of full) {
+        const cut = S.ideaWindows(db, null, coin, idea, from, x.t + 1);
+        assert.deepStrictEqual(cut.map((e) => e.t), full.filter((e) => e.t <= x.t).map((e) => e.t), `${coin} cut at ${new Date(x.t).toISOString()}`);
+        n++;
+      }
+    }
+    assert.ok(n >= 2, `windows to cut at: ${n}`);
+  } finally {
+    db.close();
+  }
 });

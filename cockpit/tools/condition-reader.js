@@ -55,6 +55,11 @@ const isSide = (x) => !!x && typeof x === "object" && !Array.isArray(x) && Objec
 const bySide = (x, side) => (isSide(x) ? x[side] : x);
 function refProblems(ref, where, kept) {
   if (!ref || typeof ref !== "object") return [`${where}: a reference is missing`];
+  // another idea (plan-additions A1, shape 4): its last window by the close read at, `at` its moment
+  if ("idea" in ref) {
+    if (ref.field !== "at") return [`${where}: an idea inside a condition gives "at", the moment of its last window`];
+    return problems(ref.idea, [], { windowsOnly: true }).map((x) => `${where}, the idea inside: ${x}`);
+  }
   if ("kept" in ref) return kept.has(ref.kept) ? [] : [`${where}: "${ref.kept}" is not kept by an earlier step`];
   const f = FACT[ref.fact];
   if (!f) return [`${where}: "${ref.fact}" is not a fact the system knows`];
@@ -138,6 +143,7 @@ function problems(s, known = [], { windowsOnly = false } = {}) {
 // ---------------------------------------------------------------- reading
 const matches = (item, where, side) => !where || Object.entries(where).every(([k, v]) => item[k] === bySide(v, side));
 function value(ref0, chart, kept, side) {
+  if ("idea" in ref0) { const w = chart.ideaAt ? chart.ideaAt(ref0.idea) : null; return w == null ? null : w; }
   const ref = isSide(ref0.field) ? { ...ref0, field: ref0.field[side] } : ref0;
   if ("kept" in ref) { const k = kept[ref.kept]; return k == null ? null : ref.field != null ? (k[ref.field] ?? null) : k; }
   if (TOP.includes(ref.fact)) {
@@ -190,6 +196,12 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
   const state = { step: 0, since: null, kept: {}, plan: null, n: 0 };
   const events = [];
   let prev = null, index = -1;
+  // the ideas named inside it (shape 4), each read once over the span on its own handle, two days warm. Its windows are
+  // the same cut at any close (tests/condition-reader.test.js), so the last one at or before a close is known there
+  const inner = new Map();
+  const walk = (x) => { if (!x || typeof x !== "object") return; if (x.ref && x.ref.idea) { const k = JSON.stringify(x.ref.idea); if (!inner.has(k)) inner.set(k, run(K.fork(h), x.ref.idea, { from: from - 2 * 86400000, to, windowsOnly: true }).events.map((e) => e.t)); } for (const v of Object.values(x)) if (typeof v === "object") walk(v); };
+  walk({ steps: s.steps, cancel: s.cancel || [] });
+  const ideaAt = (idea, t) => { const ts = inner.get(JSON.stringify(idea)) || []; let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m + 1; else hi = m; } return lo ? ts[lo - 1] : null; };
   const reset = () => { state.step = 0; state.since = null; state.kept = {}; };
   let lastDay = null; // windowsOnly: the Berlin day of its last window, one a day
   const form = (t, chart, again) => {
@@ -213,6 +225,7 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
     const b = berlin(t), bound = windows.has(K.kzOf(t)) && weekdays.has(b.weekday);
     if (!state.plan && !bound) { prev = t; continue; }
     const chart = K.at(h, t); // also moves the kit's cursor: the minutes up to this close may be read
+    if (inner.size) Object.defineProperty(chart, "ideaAt", { value: (idea) => ideaAt(idea, t), enumerable: false });
     if (state.plan) {
       const p = state.plan, a = Math.max(prev ?? p.at, p.at);
       // a 5m candle is its own minutes: its minutes are read only when the candle itself trades through the entry
