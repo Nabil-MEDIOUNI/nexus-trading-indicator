@@ -150,6 +150,8 @@ Done when
   confirmed examples.
 - The Search page never draws a chart of Check, Exam or Forward, in a browser test.
 
+The [chart-first Search update](search-experience.md) defines the updated A9 and A10 layout and acceptance checks.
+
 ## A10. Charts that look like this one
 
 He can ask for charts shaped like one he picked. The Keogh group's matrix profile is the standard way to find shapes
@@ -236,6 +238,8 @@ Done when
 Done when
 - A copy made by the daily backup is brought back into a fresh test world and every simulation opens with the same
   answers.
+
+The [trader experience and release checks](trader-experience.md) extend Chapters 12 to 17, including every screen's loading states, technical evidence and review gates.
 
 ## Order
 

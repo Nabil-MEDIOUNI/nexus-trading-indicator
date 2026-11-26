@@ -2,13 +2,24 @@
 
 Use this file as the opening prompt for Claude Code or Codex. Continue the simulator on the simulator branch. Work from this checkout even if its directory has a different name. A fresh machine can start with `git clone --branch simulator https://github.com/Nabil-MEDIOUNI/nexus-trading-indicator.git`. Check the branch and working tree before editing. Preserve any newer changes. No previous conversation is required.
 
+## Start a new agent session
+
+Open a terminal in a fresh clone of the simulator branch. Start Claude Code with `claude` once it is installed and signed in. Paste this as the first message.
+
+> Continue Nexus on the simulator branch. Read docs/simulator/RESUME.md and check the current commit and PROGRESS.json. Tell me the active item and the next acceptance check in a few lines, then continue that item. Use the existing test world if Claude, the desk records, or Kraken history are unavailable. Keep my real desk data separate. Apply the linked UX plans when their work is due.
+
+Read [FROM-ME.md](../../FROM-ME.md) for owner direction, then check recent commits and [PROGRESS.json](../../PROGRESS.json) for the active item. The checkpoint below is historical if later work has already passed it. Follow [Search starts on the chart](search-experience.md) and [Trader experience and release checks](trader-experience.md) for the newer UX requirements. Keep the active speed item in its existing order. Then address H1, the blank first-launch history experience, before extending Search. Use X1 to X6 as acceptance checks in their owning chapters. These are updates to the simulator work, not a separate platform rewrite.
+
+A fresh Claude session does not need the old conversation or its schedule. Use the work loop in PLAN.md if the original skill is unavailable. One agent owns edits to a checkout at a time. Check for a running worker before starting another. Without Claude network access, open the same checkout in Codex and use the same prompt.
+
+
 ## Where the build stopped
 
 The original conversation was “Studying trade ideas”, UUID 16714f60-2ccd-4b67-94a6-cd8ec38a6546. Its concepts-research label belongs to the parent checkout. The simulator is a linked worktree with its own branch. On the original machine the outer repository has no remote. The nested repository owns the GitHub remote and the separate sibling simulator directory. The desk served a detached build at 6d9f4444. Do not assume a running desk serves the files you are editing.
 
 Read FROM-ME.md first, then UPDATE-1.md, PLAN.md, DESIGN.md, DECISIONS.md, docs/simulator/plan-additions.md, and PROGRESS.json. Use current tracker notes ahead of older “next” lines in PROGRESS.md. At the recovery checkpoint 59 of 203 tracker items passed. c16-001 (three ideas through examples, count, Paths and plain backtest) and c16-s03 (the move explains the result without the level) passed. Commit 4e502ed2 contains the move comparison and fixes a single-condition idea waiting for impossible near misses.
 
-Resume c16-s15. Stage 1 was edited in cockpit/tools/search.js and cockpit/tests/idea-paths.test.js. It holds sorted minutes for up to two markets per connection. The previous session reported equal results with and without the cache and an improvement from about 94 to 56 seconds for ONE market over five years. It stopped while checking this change. The full count previously exceeded ten minutes. Neither the one-market profile nor the older 551 passing unit tests establish that stage 1 meets the full-world target. The two captured stress result JSON files were empty.
+If c16-s15 is still the active item, resume it. Stage 1 was edited in cockpit/tools/search.js and cockpit/tests/idea-paths.test.js. It holds sorted minutes for up to two markets per connection. The previous session reported equal results with and without the cache and an improvement from about 94 to 56 seconds for ONE market over five years. It stopped while checking this change. The full count previously exceeded ten minutes. Neither the one-market profile nor the older 551 passing unit tests establish that stage 1 meets the full-world target. The two captured stress result JSON files were empty.
 
 ## First run on either machine
 
