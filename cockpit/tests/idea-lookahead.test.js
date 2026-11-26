@@ -44,6 +44,38 @@ test("an example holds no price, and is found again when the data ends at its tr
   }
 });
 
+// c16-l5, facts never read Check or Exam outcomes: on a split of Study and Check weeks in turn and an Exam at the world's
+// end, every minute the count reads (Paths' cases to their last minute, the three comparisons, the plain trades and the
+// facts' windows) is a Study minute
+test("facts never read Check or Exam: every minute the count reads is Study", () => {
+  const H = require("../tools/history-split.js");
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  const first = world.from - ((new Date(world.from).getUTCDay() + 6) % 7) * DAY, examFrom = world.to - 28 * DAY - ((new Date(world.to - 28 * DAY).getUTCDay() + 6) % 7) * DAY;
+  const weeks = { study: [], check: [] };
+  for (let w = first, k = 0; w < examFrom; w += 7 * DAY, k++) weeks[k % 2 ? "check" : "study"].push(iso(w));
+  const split = { seed: 1, from: iso(first), exam: { from: iso(examFrom), to: iso(world.to + 7 * DAY) }, buildDay: iso(world.to + 7 * DAY), forwardFrom: iso(world.to + 8 * DAY), weeks };
+  const study = (t) => H.partOf(t, split) === "study";
+  const idea = { ...IDEAS["London takes the Asia low"], side: "long" };
+  const db = S.openHistory(world.file);
+  try {
+    const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, world.from + 3 * DAY, world.to)]));
+    assert.ok(Object.values(windows).flat().some((w) => !study(w.t)), "the idea fires in Check and Exam too: the guard has work to do");
+    const mine = S.ideaPaths({ db, idea, markets: world.markets, windows, split });
+    const comp = S.ideaComparisons({ db, idea, markets: world.markets, windows, split, paths: mine });
+    const plain = S.plainTrades({ db, idea, markets: world.markets, windows, split, paths: mine });
+    assert.ok(mine._cases.length > 10 && comp._normal.length > 10, `${mine._cases.length} cases, ${comp._normal.length} normal`);
+    for (const c of [...mine._cases, ...comp._normal, ...comp._move, ...(comp._level || [])]) {
+      assert.ok(study(c.t), `a case at ${new Date(c.t).toISOString()} is Study`);
+      assert.ok(study(c.path[c.path.length - 1].t), `its last minute ${new Date(c.path[c.path.length - 1].t).toISOString()} is Study`);
+    }
+    for (const x of plain.trades) assert.ok(study(x.entry && x.entry.t != null ? x.entry.t : x.t), "a plain trade is entered in Study");
+    const facts = S.ideaFacts({ db, idea, markets: world.markets, from: world.from + 3 * DAY, to: world.to, windows, split });
+    assert.ok(facts.windows && facts.baseline, "the facts are measured");
+  } finally {
+    db.close();
+  }
+});
+
 for (const [name, idea] of Object.entries(IDEAS)) {
   test(`${name}: the same windows when the data ends at each trigger`, () => {
     const db = S.openHistory(world.file);

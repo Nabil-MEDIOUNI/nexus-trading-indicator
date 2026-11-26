@@ -1361,7 +1361,7 @@
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Fading. Fading world: The year check says unstable, or the live table marks the facts stale.",
    "passes": false,
-   "note": ""
+   "note": "Waits on the live table (Chapter 16, frozen facts: the monthly table of what the facts said against what happened). The fading world plants its push before its Exam year only, and the year check reads Study alone (c16-l5), where every year has the push: it rightly says confirmed there. The fade shows only after Study, the live table's part. Decided 2026-11-26"
   },
   {
    "id": "c16-s05",
@@ -1504,8 +1504,8 @@
    "kind": "law",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Facts never read Check or Exam outcomes.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/idea-lookahead.test.js 'facts never read Check or Exam': on a split of Study and Check weeks in turn and an Exam at the world's end, where the idea fires in all three, every case of Paths to its last minute, every comparison (normal, move, moved level) and every plain trade is Study. The year check reads Paths' cases, so it is Study too"
   },
   {
    "id": "c16-l6",
