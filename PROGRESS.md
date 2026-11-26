@@ -210,7 +210,10 @@ change tier made to fit the change. Done: .until-done.json "reaches" maps each c
 whose top-level imports reach it, or that are named for it, a tool to the server modules that run it by name. A change
 the map does not cover, or to server.py or test_server.py, runs the whole list as before. Measured: before, 272 to 351 s
 whatever changed (today's logs). After, 94 s for docs and config, plus a module's own tests for a server change (the
-claims: test_simulator_claims, 8 s). The full tier still runs everything at each chapter's end. Then U1-1 goes on.
+claims: test_simulator_claims, 8 s). The full tier still runs everything at each chapter's end. Rule 10 done: rules 1 to
+9 copied into the until-done skill (SKILL.md, references/rounds.md, the reaches map in scripts/fast-tests.js) and noted in
+its decisions.md, left uncommitted in the skills folder, which holds other work of his. Then U1-1 goes on: Paths piece 4
+(the count stores Paths and the comparisons, the idea page shows them).
 
 ## Update 1 (2026-11-26): Chapters 16 and 17, in this order
 
