@@ -6,6 +6,8 @@
 //   const tools = DrawTools.attach(nexusChart, { toolbar, menu })
 //   tools.setCoin(coin)   load that coin's drawings
 //   tools.select(tool)    "cursor" | "horzray" | "path" | "rect" | "fib" | "long" | "short" | "measure"
+//   tools.place(tool, {t, p}, instead) a one point drawing placed as a click there would, by the keyboard; `instead`: the id
+//                         of a drawing it takes the place of, in the same undo step
 //   ui.risk() -> the price distance of 1R (the trade under review), or null: the ruler then reads in R too
 //   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Reviews
 //   trade's position and notes, reviews-view.js, which saves them with the trade); tools.setList(list) replaces them;
@@ -523,6 +525,14 @@ const DrawTools = (function () {
       }
       return d;
     }
+    function place(t, pt, instead) {
+      if (POINTS[t] !== 1 || !pt) return null;
+      const before = snapshot();
+      if (instead) list = list.filter((x) => x.id !== instead);
+      const d = newDrawing(t, pt);
+      list.push(d); selected = d; commit(before); select("cursor"); paintMenu();
+      return d;
+    }
     const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
@@ -854,7 +864,7 @@ const DrawTools = (function () {
     function setList(l) { list = dress(l); selected = null; draft = null; redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES };

@@ -470,6 +470,29 @@
     fetch("/api/reviews/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call: c.call }), cache: "no-store" }).catch(() => {});
   }
 
+  // a whole window by the keys (PLAN.md Chapter 4): l or s takes a long or a short at the price now, a b c grades it,
+  // Enter is Go, x is No trade today. Stepping is the replay's Shift and the arrows. Never while he types in a field,
+  // with Ctrl, Alt or the Meta key held, or while a dialog is open
+  document.addEventListener("keydown", (e) => {
+    if (!shown || !round || on.readOnly || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const f = e.target;
+    if (f && f.closest && f.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (document.querySelector("dialog[open]")) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const click = (sel) => { const b = document.querySelector(sel); if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return false; e.preventDefault(); b.click(); return true; };
+    if ((k === "l" || k === "s") && !e.shiftKey && document.querySelector("#sdPos [data-tool], #sdPos .sd-pos.is-draft")) { // nothing open, or a draft not placed yet
+      const bars = ChartView.chart && ChartView.chart.state.bars, last = bars && bars.length ? bars[bars.length - 1] : null;
+      if (!replay.atEnd || !last) return click("#sdNow");
+      e.preventDefault();
+      const was = drawn();
+      ChartView.tools.place(k === "l" ? "long" : "short", { t: last.time, p: last.close }, was && was.id);
+      return;
+    }
+    if (["a", "b", "c"].includes(k) && !e.shiftKey) return click(`#sdPos .sd-grade [data-grade="${k.toUpperCase()}"]`);
+    if (k === "Enter" && (!f || f === document.body || !f.closest || !f.closest("button, a, [role='button']"))) return click("#sdGo");
+    if (k === "x" && !e.shiftKey) return click('#sdPos [data-ask="pass"]');
+  });
+
   document.addEventListener("click", (e) => {
     if (!shown || !round) return;
     if (e.target.closest && e.target.closest("#cvTfs .tf")) setTimeout(looked, 0); // a timeframe he opened
