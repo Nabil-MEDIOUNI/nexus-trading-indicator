@@ -153,5 +153,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   on the page is what c3-001 still needs.
 - c3-001 passes: from his sentence to a confirmed condition and a count, all on the simulation's page.
 - c3-002 passes: the scout of an idea finds the same windows cut at each window's open.
-- Next: live-vs-backtest for an idea's windows (c3-003), then the facts sheet with its baseline (c3-004). Then Chapter 3 with A1,
+- c3-003 passes: Live finds an idea's windows one for one with the scout (live-vs-backtest.js --ideas).
+- Next: the facts sheet with its baseline (c3-004). Then Chapter 3 with A1,
   A3 and A4.

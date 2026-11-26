@@ -54,4 +54,17 @@ function scan({ candles, now, since, setup }) {
   return [...plans.values()];
 }
 
-module.exports = { scan };
+// an idea's windows as Live sees them (PLAN.md Chapter 3, c3-003): the reader's windows mode on the candles the detector
+// had closed by `now` (detect-live.js candlesOf), read from `setup.since` (when it went live) or the detector's own since.
+//   windows({ candles, now, since, setup: { idea, since } }) -> [{ t, known, kept }]
+function windows({ candles, now, since, setup }) {
+  const idea = setup && setup.idea;
+  if (!idea) return [];
+  const from = Number.isFinite(setup.since) ? setup.since : since, raw = candles.minutes;
+  const c = typeof raw === "function"
+    ? { ...candles, minutes: (a, z) => raw(a, z).map((m) => ("t" in m ? m : { t: m.time, o: m.open, h: m.high, l: m.low, c: m.close })) }
+    : candles;
+  return R.run(K.handle(c, now), idea, { from, to: now, windowsOnly: true }).events.map(({ t, known, kept }) => ({ t, known, kept }));
+}
+
+module.exports = { scan, windows };
