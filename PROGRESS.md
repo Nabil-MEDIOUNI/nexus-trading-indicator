@@ -159,5 +159,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   says `once` (a window a leg). The edge world's key now holds every London take.
 - a1-001 passes: all four shapes find exactly their planted windows. Shape 4: an idea inside a condition.
 - a1-002 passes: a shape 2 idea from his sentence to a count of every planted leg.
-- Next: a4-001 (a missed case he points to), then a3-001 (an idea from a drawing). Then Chapter 3 with A1,
+- a4-001 passes: a case he says it missed gets the failed part, by how much, and the change.
+- Next: a3-001 (an idea from a drawing), the last item of Chapter 3. Then Chapter 3 with A1,
   A3 and A4.

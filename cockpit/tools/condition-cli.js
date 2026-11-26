@@ -140,6 +140,10 @@ function answer(q) {
   }
   // an idea's examples from Study (PLAN.md Chapter 3 step 2): clear cases, near misses and edge cases
   if (q.do === "ideaCount") return ideaCount(q.idea, q.markets, q.from, q.to);
+  if (q.do === "whyNot") {
+    const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
+    try { return Search.whyNot({ db, idea: q.idea, coin: q.coin, t: q.t, parts: q.parts || [] }); } finally { db.close(); }
+  }
   if (q.do === "fixtures") {
     const Search = require("./search.js");
     return { broken: Search.checkFixtures({ history: process.env.NEXUS_KRAKEN_DB || T.HISTORY, idea: q.idea, fixtures: q.fixtures || [] }) };

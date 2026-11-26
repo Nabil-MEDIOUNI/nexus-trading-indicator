@@ -131,13 +131,13 @@ const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/$
 
 // an idea's events written into its simulation's log as the server writes them: a card read into a condition, and three
 // examples (the search's own tests find them, tests/idea-examples.test.js)
-function writeIdea(app, cid, { confirmed = false } = {}) {
+function writeIdea(app, cid, { confirmed = false, condition } = {}) {
   const fs = require("fs"), path = require("path");
   const file = path.join(app.dir, "simulator", cid, "events.jsonl");
   let n = fs.readFileSync(file, "utf8").trim().split("\n").length;
   const ev = (type, data) => JSON.stringify({ n: ++n, id: `x${n}`, type, v: 1, at: Date.now(), berlin: "2027-12-01 10:00", key: `hand-${n}`, data }) + "\n";
   const card = { name: "London takes Asia", condition: [{ part: "context", words: "London takes the Asia low" }], why: "", expect: "", drop_if: "", window: { opens: "", expires: "" }, questions: [] };
-  const cond = { steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
+  const cond = condition || { steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
   const t = Date.UTC(2024, 0, 9, 8, 5);
   const cases = [
     { coin: "ALGO", t, kind: "clear", date: "2024-01-09" },

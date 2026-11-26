@@ -28,6 +28,7 @@ EVENTS = (
     "idea.examples",
     "idea.judged",
     "idea.counted",
+    "idea.missed",
 )
 _jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
 _jobs_lock = threading.Lock()
@@ -145,6 +146,15 @@ def fold(c, e):
             "enough": d.get("enough") or {},
             "at": e["berlin"],
         }
+    elif t == "idea.missed" and iid in c["ideas"]:
+        c["ideas"][iid]["missed"] = {
+            "coin": d.get("coin"),
+            "t": d.get("t"),
+            "answer": d.get("answer") or {},
+            "at": e["berlin"],
+        }
+        if d.get("date"):
+            c.setdefault("seen", {})[str(d["date"])] = 1  # a day he opens is seen (A3)
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -283,6 +293,7 @@ def view(c):
                 ],
                 "judged": i.get("judged"),
                 "count": i.get("count"),
+                "missed": i.get("missed"),
                 "counting": (c["id"], iid) in _jobs,
                 "fixtures": len(i.get("fixtures") or []),
                 # its condition, for the card it was read from: a newer card makes it out of date
@@ -659,6 +670,72 @@ def _count(c, iid, key):
     return 202, {}, view(_blank(C.course(cid)))
 
 
+def _missed(c, iid, key, body):
+    """A case he says it missed (plan-additions A4): a market and a moment of Study. The answer names the part that
+    failed, what it found, by how much, and the change that lets the case in. The day is marked seen."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    import history_split
+    import simulator_conditions as K
+
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    cond = idea.get("condition") or {}
+    if not cond.get("setup"):
+        raise C.Problem(
+            409,
+            "condition-first",
+            "Its condition first",
+            "Read the card into a condition first.",
+        )
+    coin, t = body.get("coin"), body.get("at")
+    mine = c.get("markets") or C.markets_all()
+    errors = []
+    if coin not in mine:
+        errors.append({"pointer": "/coin", "detail": "a market of this simulation"})
+    if not isinstance(t, int) or isinstance(t, bool):
+        errors.append({"pointer": "/at", "detail": "a moment, in milliseconds"})
+    elif history_split.part_of(t) != "study":
+        errors.append(
+            {
+                "pointer": "/at",
+                "detail": "a moment of Study: other days are kept from you",
+            }
+        )
+    if errors:
+        raise C.Problem(
+            422, "invalid", "A value is not allowed", errors[0]["detail"], errors
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    parts = []
+    for n, x in enumerate(cond["parts"]):
+        parts += [n] * len((x.get("condition") or {}).get("steps") or [])
+    answer = K.reader(
+        {"do": "whyNot", "idea": cond["setup"], "coin": coin, "t": t, "parts": parts},
+        timeout=120,
+    )
+    date = (
+        datetime.datetime.fromtimestamp(t / 1000, datetime.timezone.utc)
+        .astimezone(ZoneInfo("Europe/Berlin"))
+        .date()
+        .isoformat()
+    )
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.missed",
+            {"idea": iid, "coin": coin, "t": t, "date": date, "answer": answer},
+        )
+    return 200, {}, view(_blank(C.course(cid)))
+
+
 def _examples(c, iid, key):
     """Its examples from Study: 3 clear cases, 3 near misses and 2 edge cases (PLAN.md Chapter 3 step 2), found by code
     from the simulation's markets, never a day seen in any simulation. Each near miss names the card part it fails."""
@@ -764,6 +841,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _verdicts(c, rest[1], key, body)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "missed"
+        and method == "POST"
+    ):
+        return _missed(c, rest[1], key, body)
     if (
         len(rest) == 3
         and rest[0] == "ideas"

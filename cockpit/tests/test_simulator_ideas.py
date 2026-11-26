@@ -449,6 +449,50 @@ class IdeaCount(IdeaExamples):
             )
 
 
+class IdeaMissed(IdeaExamples):
+    def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
+        self,
+    ):
+        import history_split
+        import test_split_routes as TS
+
+        self.day("taken")
+        cid = self.c["id"]
+        C._write(
+            cid, "said0", "idea.said", {"idea": "i9", "window": "london", "words": "w"}
+        )
+        st, _, got = self.act(
+            "/ideas/i9/missed", {"coin": "BTC", "at": 1704790800000}, "m0"
+        )
+        self.assertEqual((st, self.kind(got)), (409, "condition-first"))
+        self.idea_read()
+        st, _, got = self.act(
+            "/ideas/i1/missed", {"coin": "NOTACOIN", "at": 1704790800000}, "m1"
+        )
+        self.assertEqual((st, self.kind(got)), (422, "invalid"))
+        # a split of its own: the week of 15 January 2024 is Check, kept from him
+        saved = os.environ.get("NEXUS_SPLIT_FILE")
+        os.environ["NEXUS_SPLIT_FILE"] = TS.a_split(["2024-01-08"], ["2024-01-15"])
+        history_split.reset()
+        try:
+            st, _, got = self.act(
+                "/ideas/i1/missed", {"coin": "BTC", "at": 1705395600000}, "m2"
+            )
+            self.assertEqual((st, self.kind(got)), (422, "invalid"))
+            self.assertIn("Study", got["detail"])
+            st, _, got = self.act(
+                "/ideas/i1/missed", {"coin": "BTC", "at": 1704790800000}, "m3"
+            )
+            self.assertEqual(st, 200, got)
+            self.assertIn("answer", got["ideas"][0]["missed"])
+            self.assertIn(
+                "2024-01-09", C.course(cid)["seen"], "the day he opened is seen"
+            )
+        finally:
+            os.environ["NEXUS_SPLIT_FILE"] = saved
+            history_split.reset()
+
+
 WORLD_JS = r"""
 const W = require(process.argv[1] + "/tools/test-world/markets.js"), MK = require(process.argv[1] + "/engine/market.js");
 const { DatabaseSync } = require("node:sqlite");

@@ -281,3 +281,16 @@ test("a confirmed idea counted, held to the layout rules at 1280 and 390", async
   await expect(page.locator(".sim-idea-count")).toBeVisible({ timeout: 60000 });
   await heldAt(page, "#simulatorBody");
 });
+
+test("a case it missed, its answer held to the layout rules at 1280 and 390", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Missed laid out", style: "day", markets: ["ALGO"] }, "missed-layout");
+  writeIdea(app, made.body.id, { condition: { steps: [{ checks: [{ ref: { tf: "1h", fact: "leg", field: "size" }, op: ">=", than: 999 }] }] } });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await page.locator("form.sim-idea-missed input[type=datetime-local]").fill("2024-01-09T10:00");
+  await page.locator("form.sim-idea-missed button[type=submit]").click();
+  await expect(page.locator(".sim-missed-said li")).toHaveCount(1);
+  await heldAt(page, "#simulatorBody");
+});

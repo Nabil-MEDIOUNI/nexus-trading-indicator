@@ -141,3 +141,32 @@ test("the fact sheet: every Study window measured forward, each figure with its 
     db.close();
   }
 });
+
+test("a case he says it missed: the part that failed, what it found, by how much, and the change that lets it in (a4-001)", () => {
+  const db = S.openHistory(world.file);
+  try {
+    // a near miss is a day it missed in exactly one check: the answer names that check
+    const got = S.ideaExamples({ history: world.file, idea, parts, markets: world.markets, from, to, seed: 3, budgetMs: 60000 });
+    const near = got.near.find((e) => e.step === 1);
+    assert.ok(near, "a near miss on the 1H swing");
+    const why = S.whyNot({ db, idea, coin: near.coin, t: near.t, parts });
+    assert.strictEqual(why.found, false);
+    assert.strictEqual(why.part, 1, "the 1H swing's part");
+    assert.strictEqual(why.failed.length, 1);
+    assert.match(why.failed[0].words, /1h swing direction/);
+    assert.notStrictEqual(why.failed[0].found, 1);
+    // a window it did open: said so, when
+    const w = S.ideaWindows(db, null, near.coin, idea, from, to)[0];
+    assert.deepStrictEqual(S.whyNot({ db, idea, coin: near.coin, t: w.t, parts }), { found: true, window: w.t });
+    // a moment outside its window: said so, naming both
+    const asia = w.t - (w.t % DAY) + 60 * 60000; // 01:00 UTC: Asia
+    assert.deepStrictEqual(S.whyNot({ db, idea, coin: near.coin, t: asia, parts }).outside.reads, ["London"]);
+    // a number missed by how much, and the change that lets it in
+    const big = { ...idea, steps: [{ checks: [TAKEN] }, { checks: [{ ref: { tf: "1h", fact: "leg", field: "size" }, op: ">=", than: 999 }] }] };
+    const b = S.whyNot({ db, idea: big, coin: w ? near.coin : near.coin, t: w.t, parts });
+    assert.strictEqual(b.failed[0].want, ">= 999");
+    assert.ok(b.failed[0].by > 0 && b.failed[0].offer.than === +b.failed[0].found.toFixed(4));
+  } finally {
+    db.close();
+  }
+});

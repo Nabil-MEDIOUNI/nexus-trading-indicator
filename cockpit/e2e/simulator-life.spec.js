@@ -237,3 +237,30 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await expect(facts.locator("dd").first()).toContainText(/Its windows: higher in \d+% of \d+ cases on \d+ days/);
   await expect(facts.locator("dd").first()).toContainText(/A random minute: higher in \d+% of \d+ cases on \d+ days/);
 });
+
+test("a case it missed, asked by keys: the part that failed, what it found, by how much, the change; outside its window said so", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Missed ones", style: "day", markets: ["ALGO"] }, "missed-new");
+  writeIdea(app, made.body.id, { condition: { steps: [{ checks: [{ ref: { tf: "1h", fact: "leg", field: "size" }, op: ">=", than: 999 }] }] } });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const form = page.locator("form.sim-idea-missed");
+  await expect(form.locator("select")).toHaveValue("ALGO");
+  // nothing said: asked to say when
+  await tabTo(page, form.locator("button[type=submit]"));
+  await expect(form.locator(".sim-err")).toHaveText("Say when, in Berlin time.");
+  // 10:00 Berlin on 9 January 2024: London, where the idea reads
+  await tabTo(page, form.locator("input[type=datetime-local]"), null);
+  await form.locator("input[type=datetime-local]").fill("2024-01-09T10:00");
+  await tabTo(page, form.locator("button[type=submit]"));
+  const said = page.locator(".sim-missed-said");
+  await expect(said).toContainText("ALGO on Tue, 9 Jan 2024, 10:00");
+  await expect(said).toContainText("It waited on part 1 of the card. What failed:");
+  await expect(said.locator("li")).toHaveCount(1);
+  await expect(said.locator("li")).toContainText(/^The 1h last leg, its size is at or above 999: it found [0-9.]+, it wanted >= 999, off by [0-9.]+\. To let this case in: >= [0-9.]+\./);
+  // 03:00 Berlin: Asia, outside the window it reads
+  await page.locator("form.sim-idea-missed input[type=datetime-local]").fill("2024-01-09T03:00");
+  await page.locator("form.sim-idea-missed button[type=submit]").click();
+  await expect(page.locator(".sim-missed-said")).toContainText("That moment is in Asia. The idea reads London only.");
+});
