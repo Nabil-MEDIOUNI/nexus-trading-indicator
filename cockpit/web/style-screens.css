@@ -388,6 +388,9 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 @media (max-width: 520px) { .sim-sum-row { grid-template-columns: 1fr auto; } .sim-sum-row dd:first-of-type { grid-column: 1 / -1; grid-row: 2; } }
 .sim-choices-s { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } /* the short choices side by side, one column on a phone */
 .sim-field { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+/* an idea from the form, Claude off: a check is one row of its fields, the row spaces them (c16-002) */
+.sim-form-check { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.sim-form-check > .sim-field { flex: 1 1 140px; }
 .sim-field > label, .sim-field > legend { margin: 0 0 2px; padding: 0; font-size: 16px; font-weight: 600; }
 .sim-field input[type="text"] { max-width: 360px; }
 .sim-field [aria-invalid="true"] { border-color: var(--neg); }

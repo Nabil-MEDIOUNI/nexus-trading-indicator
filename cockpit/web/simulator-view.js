@@ -407,6 +407,39 @@
 
   // ---- its ideas (PLAN.md Chapter 3): a window and his words, the card Claude writes back, the card's questions
   let ideaErr = "";
+  // with Claude off (Settings), an idea is built from the form: each check picked from the engine's own facts, written as
+  // the reader's line (POST /ideas/form). A line it cannot check is refused whole (PLAN.md Chapter 5, Update 1 c16-002)
+  let aiOn = true, formChecks = [{ fact: "session", tf: "", value: "London" }], formName = "";
+  const DIRS = [["1", "Up"], ["-1", "Down"], ["0", "Neither"]];
+  const SESSIONS = [["Asia", "Asia"], ["London", "London"], ["Out1", "After London"], ["NYAM", "NY AM"], ["Out2", "NY midday"], ["NYPM", "NY PM"], ["Out3", "After NY PM"]];
+  const FACTS = {
+    session: { label: "The session", tf: false, values: SESSIONS },
+    swingBias: { label: "Swing direction", tf: true, values: DIRS },
+    internal: { label: "Last break's direction", tf: true, values: DIRS },
+    "lastBreak.kind": { label: "Last break's kind", tf: true, values: [["choch", "CHoCH"], ["bos", "BOS"]] },
+    ema: { label: "EMA state", tf: true, values: DIRS },
+  };
+  const TFS_ = ["5m", "15m", "1h", "4h", "1d"];
+  function formCheckOf(x) {
+    const [fact, field] = x.fact.split(".");
+    const v = FACTS[x.fact].values === DIRS ? Number(x.value) : x.value;
+    return { ref: { fact, ...(FACTS[x.fact].tf ? { tf: x.tf || "1h" } : {}), ...(field ? { field } : {}) }, is: v };
+  }
+  function ideaFormHtml() {
+    const row = (x, n) => {
+      const f = FACTS[x.fact];
+      return `<div class="sim-form-check"><div class="sim-field"><label for="simFF-${n}">Check ${n + 1}</label><select id="simFF-${n}" data-fc="${n}" data-k="fact">${Object.entries(FACTS).map(([k, v]) => `<option value="${k}"${k === x.fact ? " selected" : ""}>${esc(v.label)}</option>`).join("")}</select></div>`
+        + (f.tf ? `<div class="sim-field"><label for="simFT-${n}">Timeframe</label><select id="simFT-${n}" data-fc="${n}" data-k="tf">${TFS_.map((t) => `<option${t === (x.tf || "1h") ? " selected" : ""}>${t}</option>`).join("")}</select></div>` : "")
+        + `<div class="sim-field"><label for="simFV-${n}">Is</label><select id="simFV-${n}" data-fc="${n}" data-k="value">${f.values.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(x.value) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`
+        + (formChecks.length > 1 ? `<div class="sim-actions"><button type="button" class="btn" data-fc-off="${n}">Remove</button></div>` : "") + `</div>`;
+    };
+    return `<form class="sim-idea-new" id="simIdeaFormAI" novalidate><p><b>From the form</b></p><p class="k">Claude is off. Build the idea from the engine's facts: every check must hold at the window's close.</p>`
+      + `<div class="sim-field"><label for="simFName">Name</label><input type="text" id="simFName" maxlength="40" autocomplete="off" value="${esc(formName)}"></div>`
+      + `<div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
+      + formChecks.map(row).join("")
+      + `<div class="sim-actions"><button type="button" class="btn" id="simFAdd">Add a check</button></div>`
+      + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Build the idea</button></div></form>`;
+  }
   // the readings of his drawing (plan-additions A3): each with its parts, and the chart at his drawing's moment. He picks
   // one, the card takes it. The product asking him here is the product working
   function readingsOf(i) {
@@ -592,7 +625,8 @@
     return settle(r, btn, iid);
   }
   async function ideasPart(my, cid) {
-    const r = await API().ideas(cid);
+    const [r, st] = await Promise.all([API().ideas(cid), fetch("/api/settings", { cache: "no-store" }).then((x) => x.json()).catch(() => null)]);
+    aiOn = !(st && st.settings && st.settings.claude === false);
     if (my !== token || !$("simIdeas")) return;
     const ideas = r.ok ? r.data.ideas : [];
     const cardOf = (i) => {
@@ -610,9 +644,9 @@
       + `<div class="sim-field"><label for="simDrawnCoin">Market</label><select id="simDrawnCoin">${(sim.markets || ALL()).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>`
       + `<div class="sim-field"><label for="simDrawnAt">When, Berlin time</label><input type="datetime-local" id="simDrawnAt"></div>`
       + `<p class="sim-err" id="simDrawnErr" role="alert"></p><div class="sim-actions"><button type="submit" class="btn" id="simDrawnGo">Read my drawing</button></div></form>`
-      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><p><b>In your words</b></p><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
+      + (!aiOn ? ideaFormHtml() : `<form class="sim-idea-new" id="simIdeaForm" novalidate><p><b>In your words</b></p><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
       + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
-      + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`;
+      + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`);
   }
   async function readCondition(btn) {
     if (busy || !sim) return;
@@ -626,7 +660,14 @@
     if (busy || !sim) return;
     const cid = sim.id, btn = form.querySelector("button[type=submit]");
     let r;
-    if (form.id === "simIdeaForm") {
+    if (form.id === "simIdeaFormAI") {
+      const name = $("simFName").value.trim();
+      if (!name) { ideaErr = "Give the idea a name."; return ideasPart(token, cid).then(() => $("simFName") && $("simFName").focus()); }
+      busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+      const body = { window: $("simIdeaWin").value, name, parts: [{ part: "context", condition: { steps: [{ checks: formChecks.map(formCheckOf) }] } }] };
+      r = await API().formIdea(cid, body, API().newKey());
+      if (r.ok) { formChecks = [{ fact: "session", tf: "", value: "London" }]; formName = ""; }
+    } else if (form.id === "simIdeaForm") {
       const words = $("simIdeaWords").value.trim();
       if (!words) { ideaErr = "Say what you look for."; return ideasPart(token, cid).then(() => $("simIdeaWords") && $("simIdeaWords").focus()); }
       busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
@@ -787,6 +828,27 @@
   }
   function go(to) { history.pushState({ nx: 1 }, "", to); route(); }
 
+  // the form's checks: added, removed, changed. Only the form repaints, his name kept (Claude off, c16-002)
+  function repaintForm(focus) {
+    const f = $("simIdeaFormAI"); if (!f) return;
+    const win = $("simIdeaWin") ? $("simIdeaWin").value : null;
+    f.outerHTML = ideaFormHtml();
+    if (win && $("simIdeaWin")) $("simIdeaWin").value = win;
+    const t = focus && document.querySelector(focus); if (t) t.focus();
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("#simIdeaFormAI button");
+    if (!t) return;
+    if (t.id === "simFAdd") { formChecks.push({ fact: "swingBias", tf: "1h", value: "1" }); return repaintForm(`#simFF-${formChecks.length - 1}`); }
+    if (t.dataset.fcOff) { formChecks.splice(Number(t.dataset.fcOff), 1); return repaintForm("#simFAdd"); }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target; if (!t.dataset || t.dataset.fc == null) return;
+    const x = formChecks[Number(t.dataset.fc)]; if (!x) return;
+    x[t.dataset.k] = t.value;
+    if (t.dataset.k === "fact") { x.tf = FACTS[x.fact].tf ? "1h" : ""; x.value = String(FACTS[x.fact].values[0][0]); repaintForm(`#${t.id}`); }
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "simFName") formName = e.target.value; });
   document.addEventListener("click", (e) => {
     if (!shown) return;
     const t = e.target.closest && e.target.closest("#simulatorBody button"); // its links are the desk's own (main.js)
@@ -832,7 +894,7 @@
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simNewForm") { e.preventDefault(); return create(); }
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSettings(); }
-    if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
+    if (e.target.id === "simIdeaForm" || e.target.id === "simIdeaFormAI" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
     if (e.target.dataset.judge) { e.preventDefault(); return sendVerdicts(e.target); }
     if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
     if (e.target.dataset.reword) { e.preventDefault(); return reword(e.target); }

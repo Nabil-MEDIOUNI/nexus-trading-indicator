@@ -6,6 +6,15 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. An idea from the form, with Claude off
+- The form gives each part's line in the reader's own language, and the same check, said back words and assembly run as
+  for a line Claude writes (simulator_ideas._form, then _condition with the given lines). The card is written by code
+  with no open question.
+- The page offers the facts that give a direction or a word: the session, the swing direction, the last break's
+  direction and kind, the EMA state, each on a timeframe. A price comparison (under the Asia low) waits for the search
+  language of Update 1, Part 1, which builds the full form.
+- Undo: revert the commit.
+
 ### 2026-11-26. After the Chapter 5 review
 - A trade's talk looks up the day only to its order (H1). Every prompt forbids an opinion and a suggested level (H3).
 - Claims: two of one type in a sentence stay two when they differ (H2). Loose sentences read right: small letters,

@@ -207,6 +207,69 @@ class IdeaCondition(Ideas):
 SWEPT = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
 
 
+class IdeaFromTheForm(TR.RoundsBase):
+    """POST /ideas/form (Update 1, c16-002, and PLAN.md Chapter 5 c5-003): with Claude off, an idea is built from the
+    form, each part's line checked and said back by the reader, its card written by code, its condition assembled as one
+    told in words. A line the engine cannot check refuses the form whole."""
+
+    LONDON = {"steps": [{"checks": [{"ref": {"fact": "session"}, "is": "London"}]}]}
+
+    def setUp(self):
+        super().setUp()
+        import settings_store
+
+        settings_store.set_settings({"claude": False})
+        self.addCleanup(settings_store.set_settings, {"claude": True})
+
+    def form(self, cid, body, key):
+        return self.req("POST", f"/api/v1/courses/{cid}/ideas/form", body, key=key)
+
+    def test_an_idea_from_the_form_with_claude_off(self):
+        c = self.made()
+        body = {
+            "window": "london",
+            "name": "In London",
+            "parts": [{"part": "context", "condition": self.LONDON}],
+        }
+        st, _, got = self.form(c["id"], body, "f1")
+        self.assertEqual(st, 201, got)
+        idea = C.course(c["id"])["ideas"]["i1"]
+        self.assertEqual(idea["cards"][-1]["name"], "In London")
+        self.assertEqual(
+            idea["cards"][-1]["questions"], [], "the form leaves no choice open"
+        )
+        self.assertTrue(
+            idea["cards"][-1]["condition"][0]["words"], "the reader's words, said back"
+        )
+        self.assertEqual(idea["condition"]["problems"], [])
+        self.assertIsNotNone(
+            idea["condition"]["setup"], "a condition the reader can run, with no AI"
+        )
+        self.assertEqual(
+            self.form(c["id"], body, "f1")[0], 201, "a retry is the same idea"
+        )
+        self.assertEqual(len(C.course(c["id"])["ideas"]), 1)
+
+    def test_a_line_the_engine_cannot_check_refuses_the_form(self):
+        c = self.made()
+        bad = {"steps": [{"checks": [{"ref": {"fact": "moonPhase"}, "is": "full"}]}]}
+        st, _, got = self.form(
+            c["id"],
+            {
+                "window": "london",
+                "name": "Moon",
+                "parts": [{"part": "context", "condition": bad}],
+            },
+            "f2",
+        )
+        self.assertEqual((st, got["type"]), (422, "/api/v1/problems/invalid"))
+        self.assertEqual(C.course(c["id"]).get("ideas") or {}, {}, "nothing written")
+        st, _, got = self.form(
+            c["id"], {"window": "nowhere", "name": "", "parts": []}, "f3"
+        )
+        self.assertEqual(st, 422)
+
+
 class IdeaExamples(TC.ConditionsBase):
     """On the made up history of planted London sweeps: the idea's condition written as the read writes it, then its
     examples from the search."""
@@ -933,6 +996,95 @@ class WindowRounds(IdeaExamples):
             422,
             "invalid",
         )
+
+
+class AFormIdeaToAWindowWithClaudeOff(IdeaExamples):
+    """PLAN.md Chapter 5, c5-003, with Update 1 c16-002: Claude switched off, an idea from the form gets its examples,
+    its count and a window, every step plain code. Any call to Claude would refuse and stop it."""
+
+    def test_from_the_form_to_a_window_with_claude_off(self):
+        import settings_store
+
+        self.day("taken")
+        cid = self.c["id"]
+        for rid in list(C.course(cid)["rounds"]):
+            self.req(
+                "POST",
+                f"/api/v1/courses/{cid}/rounds/{rid}/end",
+                {"why": "the test"},
+                key=f"end-{rid}",
+            )
+        settings_store.set_settings({"claude": False})
+        self.addCleanup(settings_store.set_settings, {"claude": True})
+        cond = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "London"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/form",
+            {
+                "window": "london",
+                "name": "London takes Asia",
+                "parts": [{"part": "context", "condition": cond}],
+            },
+            key="form",
+        )
+        self.assertEqual(st, 201, got)
+        st, _, got = self.act("/ideas/i1/examples", {}, "x1")
+        self.assertEqual(st, 200, got)
+        self.assertTrue(
+            C.course(cid)["ideas"]["i1"]["examples"]["cases"], "examples, with no AI"
+        )
+        reading = C.course(cid)["ideas"]["i1"]["condition"]["reading"]
+        C._write(
+            cid,
+            "conf",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "reading": reading,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        self.act("/ideas/i1/count", {}, "n1")
+        t0 = time.time()
+        while time.time() - t0 < 120:
+            idea = self.act("/ideas", None, None, "GET")[2]["ideas"][0]
+            if idea["count"] and not idea["counting"]:
+                break
+            time.sleep(0.3)
+        self.assertTrue(idea["count"], "counted, with no AI")
+        windows = C.course(cid)["ideas"]["i1"]["count"]["parts"]["study"]["moments"]
+        import datetime
+        from zoneinfo import ZoneInfo
+
+        def berlin(t):
+            return (
+                datetime.datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin"))
+                .date()
+                .isoformat()
+            )
+
+        self.days("BTC", sorted({berlin(t) for coin, t in windows if coin == "BTC"}))
+        st, _, r = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds",
+            {"kind": "window", "idea": "i1"},
+            key="w1",
+        )
+        self.assertEqual(st, 201, r)
+        self.assertEqual(C.course(cid)["rounds"][r["id"]]["kind"], "window")
 
 
 class IdeaMissed(IdeaExamples):

@@ -207,8 +207,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "With AI switched off I can complete a window and a batch.",
-   "passes": false,
-   "note": "Reopened by the review of Chapter 5 (M7): with Claude off a blind day and a batch complete, but a window needs an idea, and only Claude writes an idea card. It passes again with c16-002 (an idea from the form with AI off, U1-1). Built so far: the switch, the claim picker, the batch proving the switch (talk refused with claude-off)"
+   "passes": true,
+   "note": "Settings has Ask Claude. Off: every Claude call refuses (claude-off), the talk at once, the day starts no talk, his claims are picked from lists, and an idea is built from the form (POST /ideas/form, each line the reader's own, checked and said back by it). tests/test_simulator_ideas.py AFormIdeaToAWindowWithClaudeOff: a form idea gets its examples, its count and a window with Claude off. e2e/simulator-day.spec.js 'with Claude off a whole day is done', e2e/simulator-life.spec.js 'with Claude off an idea is built from the form'. tests/test_simulator_batch.py runs its 40 days with Claude off and the talk refused"
   },
   {
    "id": "fix-003",
@@ -1298,7 +1298,7 @@
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "With AI off, the same works from the form.",
    "passes": false,
-   "note": ""
+   "note": "Part built: an idea from the form with AI off (POST /ideas/form, the page's form) to its examples, count and a window. Open until Paths and the plain backtest exist (c16-001)"
   },
   {
    "id": "c16-003",
