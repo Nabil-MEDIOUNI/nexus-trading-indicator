@@ -72,7 +72,11 @@ test("the replay: Back is free, Forward and Play past the day's moment move it o
   expect(await page.evaluate(() => ChartView.chart.replay.state().on)).toBe(true);
   expect((await shown(page)) - slow).toBeGreaterThanOrEqual(2 * Q);
   await page.locator("#rpPlay").click();
-  // Play at 10 a second for two seconds: the day keeps up, the pause lands on its edge
+  // Play at 10 a second for two seconds: the day keeps up, the pause lands on its edge. From New York AM: ALGO had no
+  // trade from 09:00 to 12:00 that day, and a quiet stretch has its own test (fix-002), so this one plays traded candles
+  await page.locator("#rpMoments").click();
+  await page.locator("#rpMomentsMenu .menu-item", { hasText: /^NY AM/ }).click();
+  await expect(page.locator("#rpTime")).toHaveText(/15:30$/);
   await page.locator("#rpSpeed").selectOption("10");
   const before = await shown(page);
   await page.locator("#rpPlay").click();
@@ -203,6 +207,38 @@ test("a step into a quiet stretch stands at the day's latest candle, so the keys
   await expect(page.locator("#sdWhen")).not.toHaveText(/looking back/);
   await page.keyboard.press("l");
   await expect(page.locator(".sd-pos.is-draft .sd-line")).toContainText(/^Buy/);
+});
+
+test("his why before Go is read as claims beside the chart's values, and a disagreement is settled one of three ways", async ({ page, app }) => {
+  test.setTimeout(120000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page, "Why");
+  await openDay(page, cid, rid);
+  await drawLong(page); // the tool's own long: its target 1.5R
+  await page.locator(".sd-grade [data-grade=A]").click();
+  await page.locator("#sdWhy").fill("Target 3R. I felt good about it.");
+  await page.locator("#sdGo").click();
+  const claims = page.locator("#sdPos .sd-claims > li");
+  await expect(claims).toHaveCount(2);
+  await expect(claims.nth(0)).toContainText("Read as a target.");
+  await expect(claims.nth(0)).toContainText("The chart differs: target 1.5R.");
+  await expect(claims.nth(1)).toContainText("Not read as a claim.");
+  await expect(page.locator("#sdPos .sd-claims [data-outcome]")).toHaveText(["I misread", "The engine is wrong", "We mean different things"]);
+  await held(page, "the claims with their outcome buttons");
+  if (process.env.SHOT) await page.locator("#simDetail").screenshot({ path: process.env.SHOT });
+  await page.locator("#sdPos [data-outcome=meaning]").click();
+  await expect(page.locator("#sdAsk")).toBeFocused();
+  await page.locator("#sdAsk").fill("a target past the next level, not an R");
+  await page.locator("#sdPos .sd-claims button[type=submit]").click();
+  await expect(claims.nth(0)).toContainText("You said: We mean different things, a target past the next level, not an R.");
+  await expect(page.locator("#sdPos .sd-claims [data-outcome]")).toHaveCount(0);
+  const d = await day(page, cid, rid);
+  expect([d.whys.length, d.whys[0].outcomes["0"].outcome, d.positions.length]).toEqual([1, "meaning", 1]);
+  expect(errors).toEqual([]);
 });
 
 test("a day skipped by the keys: x is No trade today, its reason typed, Tab to its button, Enter", async ({ page, app }) => {

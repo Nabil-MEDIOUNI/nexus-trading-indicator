@@ -65,6 +65,8 @@
     move: (id, rid, to, key) => call("POST", `${r(id, rid)}/moves`, { to }, { key }),
     drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
+    why: (id, rid, body, key) => call("POST", `${r(id, rid)}/why`, body, { key }), // his why as claims (PLAN.md Chapter 5)
+    outcome: (id, rid, body, key) => call("POST", `${r(id, rid)}/outcome`, body, { key }),
     submit: (id, rid, pid, key) => call("POST", `${r(id, rid)}/positions/${pid}/submit`, {}, { key }),
     // a plan changed or cancelled before its fill, a trade seen in hindsight, a timeframe he opened, the day ended
     // (a pass with its reason when no plan was made), a day he knows set aside, a saved day edited
