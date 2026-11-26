@@ -42,3 +42,5 @@ On the original Windows profile look in these locations (expand the variables on
 
 
 For chart rebuild commands, private desk restoration and migration checks, see [MIGRATION.md](MIGRATION.md).
+
+The branch bundles [until-done](../../.claude/skills/until-done/SKILL.md) and [studying-trade-ideas](../../.claude/skills/studying-trade-ideas/SKILL.md). Read [verification workflow](verification-workflow.md) for the smoke check and the full release checks.
