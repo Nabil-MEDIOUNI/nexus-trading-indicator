@@ -4,13 +4,13 @@ const spacingAudit = require("./spacing-audit"); // the spacing as the eye sees 
 const seeThroughAudit = require("./see-through-audit"); // nothing shows through a see-through fill
 
 test.describe("the desk", () => {
-  test("on a system's page the rail holds the Simulator and the Chart, then the system's seven pages; the tabs of before are gone", async ({ page }) => {
+  test("on a system's page the rail holds the Simulator, Search and the Chart, then the system's seven pages; the tabs of before are gone", async ({ page }) => {
     await page.goto(`${SYS}/live`);
     // 2026-11-18: the rail shows its icons only by default, so its words are read from each link's name
     const rail = await page.locator("#rail a").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     // 2026-11-21, docs/simulator.md: the Simulator and the Chart, then a system's own pages in its group, shown on
     // its pages: trade now (Live, Reviews), its trades (Backtest, Forward), the account and the numbers (Accounts, Statistics, Improve)
-    expect(rail).toEqual(["Simulator", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
+    expect(rail).toEqual(["Simulator", "Search", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
     await expect(page.locator("#rail .rail-group")).toHaveCount(2); // 2026-11-08: the groups each under its heading
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#liveTab")).toBeVisible();

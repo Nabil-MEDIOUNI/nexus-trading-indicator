@@ -345,6 +345,50 @@
     if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode: "summary", days: daysPart });
     if (sim.status === "locked") ideasPart(my, cid);
   }
+  // ---- /search: ask the history with no simulation open (plan-additions A9). The search space is a simulation of its
+  // own kind, kept off his list: its ideas take every idea route, Study only, every day shown seen. "Make it an idea"
+  // carries one into a simulation
+  let searching = false;
+  async function searchPage() {
+    frame(false);
+    const my = ++token;
+    searching = true;
+    if (root.setTitle) setTitle("Search");
+    body().innerHTML = waiting("Search");
+    const sp = await API().searchSpace();
+    if (my !== token) return;
+    if (!sp.ok) { body().innerHTML = `<div class="rp-head sim-head"><h2>Search</h2></div>` + emptyState(EMPTY.offline); return; }
+    const ok = await loadSim(sp.data.id, true);
+    if (my !== token) return;
+    if (!ok) { body().innerHTML = emptyState(EMPTY.offline); return; }
+    const l = await API().list();
+    if (my !== token) return;
+    searchTargets = l.ok ? l.data.courses.filter((x) => x.status === "locked") : [];
+    const pct = sp.data.study_days ? Math.round((100 * sp.data.seen_days) / sp.data.study_days) : 0;
+    body().innerHTML = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>Search</h2><p class="k" id="searchSeen">Ask the history a question, in words or with a drawing. It reads Study only. You have seen ${plural(sp.data.seen_days, "day", "days")} of Study, ${pct}%: each day it shows you is never served blind.</p></div></div>`
+      + `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>`;
+    ideasPart(my, sp.data.id);
+  }
+  let searchTargets = [];
+  // on the Search page: the way into a simulation of his, the idea as it stands carried whole
+  function carryOf(i) {
+    if (!searching || !i.condition || !i.condition.setup) return "";
+    if (!searchTargets.length) return `<p class="k">Make a simulation first: an idea from here is carried into one.</p>`;
+    return `<form class="sim-idea-carry" data-carry="${esc(i.id)}" novalidate><div class="sim-field"><label for="simCarry-${esc(i.id)}">Make it an idea in</label><select id="simCarry-${esc(i.id)}">${searchTargets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></div>`
+      + `<p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn">Make it an idea</button></div></form>`;
+  }
+  async function carry(form) {
+    if (busy || !sim) return;
+    const to = form.querySelector("select").value, btn = form.querySelector("button[type=submit]");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().importIdea(to, sim.id, form.dataset.carry, API().newKey());
+    busy = false;
+    if (!r.ok) return settle(r, btn, form.dataset.carry);
+    if (root.toast) toast("Carried: its condition, its examples and your answers.");
+    sim = null; list = null;
+    go(`/simulator/${to}`);
+  }
+
   // ---- its ideas (PLAN.md Chapter 3): a window and his words, the card Claude writes back, the card's questions
   let ideaErr = "";
   // the readings of his drawing (plan-additions A3): each with its parts, and the chart at his drawing's moment. He picks
@@ -538,7 +582,7 @@
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
       return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(i.window === "any" ? "Any time of day" : nameOf(WINDOWS, i.window))}. ${i.drawing ? esc(i.words) : `In your words: ${esc(i.words)}`}</p>`
         + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}${row("How often", k.how_often === "one a day" ? "" : k.how_often)}</dl>`
-        + (q.length ? "" : conditionOf(i) + examplesOf(i) + missedOf(i))
+        + (q.length ? "" : conditionOf(i) + examplesOf(i) + missedOf(i) + carryOf(i))
         + (k.readings ? readingsOf(i) : q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
@@ -690,7 +734,9 @@
   // ---- the addresses
   function route() {
     lastPath = location.pathname;
+    searching = false; // the Search page sets it again: a simulation's own ideas never offer to be carried
     root.SimulatorView.nowhere = false;
+    if (/^\/search\/?$/.test(location.pathname)) { root.SimulatorDay.hide(); return searchPage(); }
     // an address of nothing (the server answers it 404 with this page): it stays as typed, and says so with the way home
     if (location.pathname !== "/" && !/^\/simulator(\/|$)/.test(location.pathname)) {
       root.SimulatorDay.hide(); frame(false); token++;
@@ -770,6 +816,7 @@
     if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
     if (e.target.dataset.reword) { e.preventDefault(); return reword(e.target); }
     if (e.target.id === "simDrawnForm") { e.preventDefault(); return fromDrawing(e.target); }
+    if (e.target.dataset.carry) { e.preventDefault(); return carry(e.target); }
   });
 
   root.SimulatorView = {

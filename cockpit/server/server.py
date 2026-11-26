@@ -683,6 +683,7 @@ class AppHandler(
             in (
                 # the desk: the Simulator is home, the Chart, Settings, Help
                 "/simulator",
+                "/search",  # the Search page (plan-additions A9)
                 "/help",
                 "/chart",
                 "/settings",

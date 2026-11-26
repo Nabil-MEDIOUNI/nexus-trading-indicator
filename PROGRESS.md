@@ -170,5 +170,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   says why, the archive guard), L1, L3, and the copied month walk of the examples (c1-003). The review is closed.
 - A9 server: the search space (POST /api/v1/search, kept off his list), each reading's fingerprint, an idea carried into a
   simulation with its condition, fingerprint, examples, fixtures and confirmation (tests/test_simulator_ideas.py SearchPage).
-- Next: the Search page itself in the rail (a9-001's page, a9-002), then A10. Then Chapter 3 with A1,
+- a9-001 and a9-002 pass: the Search page in the rail (e2e/search.spec.js).
+- Found: e2e/empty-states.spec.js fails on Live's box of 0 height, on the commit before too (fix-001).
+- Next: fix-001, then A10 (the shape search). Then Chapter 3 with A1,
   A3 and A4.

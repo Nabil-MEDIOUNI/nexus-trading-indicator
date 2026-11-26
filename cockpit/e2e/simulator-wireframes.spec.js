@@ -308,3 +308,10 @@ test("an idea from a drawing, its readings to pick, held to the layout rules at 
   await expect(page.locator(".sim-readings")).toBeVisible({ timeout: 30000 });
   await heldAt(page, "#simulatorBody");
 });
+
+test("the Search page, held to the layout rules at 1280 and 390", async ({ page }) => {
+  await page.goto(`/search?asof=${ASOF}`);
+  await expect(page.locator("#searchSeen")).toBeVisible();
+  await expect(page.locator("#simIdeaForm")).toBeVisible();
+  await heldAt(page, "#simulatorBody");
+});

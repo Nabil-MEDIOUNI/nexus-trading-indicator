@@ -1179,20 +1179,28 @@
    "note": "tests/slow/one-condition.test.js, strengthened after the review (2d373890): two conditions, a session sweep and a short on the 1H swing leg's fib levels read through the facts index. The search's windows, the scout's plans (count equal) and the detector run every minute agree one for one, levels included, and every backtest trade is a filled trade in Live. It found and fixed a limit plan that could never fill live, and the scout counting a re-read plan twice"
   },
   {
+   "id": "fix-001",
+   "chapter": 0,
+   "kind": "found",
+   "item": "e2e/empty-states.spec.js passes: on a system's Live page with no trade, the detections' box has its height and the empty state its full look (found failing 2026-11-26, on the commit before the Search page too).",
+   "passes": false,
+   "note": ""
+  },
+  {
    "id": "a9-001",
    "chapter": "A9",
    "kind": "done when",
    "item": "A question asked on the Search page and carried to a simulation keeps its condition, its fingerprint and its confirmed examples.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/search.spec.js: an idea asked on the Search page and carried into a simulation keeps its condition, fingerprint and judged examples (also tests/test_simulator_ideas.py SearchPage)"
   },
   {
    "id": "a9-002",
    "chapter": "A9",
    "kind": "done when",
    "item": "The Search page never draws a chart of Check, Exam or Forward, in a browser test.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/search.spec.js, on a split with Check weeks: every chart the Search page draws is of a Study week, a missed case at a Check moment is refused and draws none"
   },
   {
    "id": "a10-001",
