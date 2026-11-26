@@ -381,7 +381,8 @@
       const off = j.verdicts.filter((v) => !v.agree);
       const head = `<p><b>You and the system agree on ${j.agreed} of ${j.of}</b></p>`;
       if (j.confirmed) return broken + `<div class="sim-idea-ex">${head}<p class="k">The condition is confirmed.</p></div>` + countOf(i);
-      const why = off.length ? `<ul class="sd-notes">${off.map((v) => `<li>${esc(v.coin)} on ${esc(berlinAt(v.t))}: the system says it is ${esc(KIND[v.kind])}${v.kind === "near" && v.failed != null ? `, it fails part ${v.failed + 1} of the card` : ""}. You said ${v.yes ? "yes" : "no"}: ${esc(v.why)}</li>`).join("")}</ul><p class="k">Change your words on the card where you disagree, then see a fresh set.</p>`
+      const why = off.length ? `<ul class="sd-notes">${off.map((v) => `<li>${esc(v.coin)} on ${esc(berlinAt(v.t))}: the system says it is ${esc(KIND[v.kind])}${v.kind === "near" && v.failed != null ? `, it fails part ${v.failed + 1} of the card` : ""}. You said ${v.yes ? "yes" : "no"}: ${esc(v.why)}</li>`).join("")}</ul><p class="k">Change your words where you disagree: a new card is written from them, then you see a fresh set.</p>`
+        + `<form class="sim-idea-reword" data-reword="${esc(i.id)}" novalidate><div class="sim-field"><label for="simReword-${esc(i.id)}">Your words, changed</label><textarea id="simReword-${esc(i.id)}" rows="3" maxlength="2000">${esc(i.words)}</textarea></div><p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn primary">Write the card again</button></div></form>`
         : `<p class="k">You agree on all of them, but 8 of 8 needs 8. Its markets gave ${j.of}: see a fresh set.</p>`;
       return broken + `<div class="sim-idea-ex">${head}${why}</div>` + ask("Show a fresh set", false);
     }
@@ -467,14 +468,40 @@
     if (!r.ok) { btn.removeAttribute("aria-disabled"); btn.classList.remove("busy"); err.textContent = r.problem.detail || r.problem.title; return; }
     await ideasPart(token, cid);
   }
+  // after an action on an idea: a refusal is said beside the button he pressed and nothing he typed or picked is lost,
+  // a success draws the card again with focus on that idea's next action (the review of Chapter 3, M6)
+  async function settle(r, btn, iid) {
+    if (!r.ok) {
+      btn.removeAttribute("aria-disabled"); btn.classList.remove("busy");
+      const row = btn.closest(".sim-actions") || btn.parentElement;
+      let err = row.previousElementSibling && row.previousElementSibling.classList.contains("sim-err") ? row.previousElementSibling : null;
+      if (!err) { err = document.createElement("p"); err.className = "sim-err"; err.setAttribute("role", "alert"); row.before(err); }
+      err.textContent = r.problem.detail || r.problem.title;
+      return;
+    }
+    ideaErr = "";
+    await ideasPart(token, sim.id);
+    const card = document.querySelector(`[aria-labelledby="simIdea-${CSS.escape(iid)}"]`);
+    // its next action, in this order (a list of selectors in one query would give the first in the page: the heading)
+    const next = card && ["[data-count]", "[data-ex]", "[data-cond]", ".sim-idea-ex input", ".sim-idea-q input", ".sim-idea-reword textarea", "h4"].map((q) => card.querySelector(q)).find(Boolean);
+    if (next) { if (next.tagName === "H4") next.setAttribute("tabindex", "-1"); next.focus(); }
+  }
+  async function reword(form) {
+    if (busy || !sim) return;
+    const words = form.querySelector("textarea").value.trim(), btn = form.querySelector("button[type=submit]");
+    if (!words) { form.querySelector(".sim-err").textContent = "Say what you look for."; form.querySelector("textarea").focus(); return; }
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().rewordIdea(sim.id, form.dataset.reword, words, API().newKey());
+    busy = false;
+    return settle(r, btn, form.dataset.reword);
+  }
   async function askCount(btn) {
     if (busy || !sim) return;
     const cid = sim.id;
     busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const r = await API().countIdea(cid, btn.dataset.count, API().newKey());
     busy = false;
-    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
-    await ideasPart(token, cid);
+    return settle(r, btn, btn.dataset.count);
   }
   async function askExamples(btn) {
     if (busy || !sim) return;
@@ -482,8 +509,7 @@
     busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const r = await API().ideaExamples(cid, btn.dataset.ex, API().newKey());
     busy = false;
-    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
-    await ideasPart(token, cid);
+    return settle(r, btn, btn.dataset.ex);
   }
   async function sendVerdicts(form) {
     if (busy || !sim) return;
@@ -495,8 +521,7 @@
     busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const r = await API().judgeIdea(cid, iid, verdicts.map(({ yes, why }) => ({ yes, why })), API().newKey());
     busy = false;
-    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
-    await ideasPart(token, cid);
+    return settle(r, btn, iid);
   }
   async function ideasPart(my, cid) {
     const r = await API().ideas(cid);
@@ -527,8 +552,7 @@
     busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
     const r = await API().conditionIdea(cid, btn.dataset.cond, API().newKey());
     busy = false;
-    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
-    await ideasPart(token, cid);
+    return settle(r, btn, btn.dataset.cond);
   }
   async function sendIdea(form) {
     if (busy || !sim) return;
@@ -546,6 +570,9 @@
       if (answers.some((a) => !a)) { const empty = [...form.querySelectorAll("input")].find((x) => !x.value.trim()); if (empty) empty.focus(); return; }
       busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
       r = await API().answerIdea(cid, form.dataset.idea, answers, API().newKey());
+      busy = false;
+      if (r.ok && root.toast) toast("The card is written.");
+      return settle(r, btn, form.dataset.idea); // focus on its next action, his answers kept on a refusal
     }
     busy = false;
     ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
@@ -735,6 +762,7 @@
     if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
     if (e.target.dataset.judge) { e.preventDefault(); return sendVerdicts(e.target); }
     if (e.target.dataset.missed) { e.preventDefault(); return askMissed(e.target); }
+    if (e.target.dataset.reword) { e.preventDefault(); return reword(e.target); }
     if (e.target.id === "simDrawnForm") { e.preventDefault(); return fromDrawing(e.target); }
   });
 

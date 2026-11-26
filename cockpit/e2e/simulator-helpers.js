@@ -148,12 +148,21 @@ function writeIdea(app, cid, { confirmed = false, condition } = {}) {
   fs.appendFileSync(file, ev("idea.said", { idea: "i1", window: "london", words: "London takes the Asia low" })
     + ev("idea.carded", { idea: "i1", card })
     + ev("idea.conditioned", { idea: "i1", card: 1, parts: [{ part: "context", words: "x", condition: cond, said: "x", gap: null }], setup: { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, steps: cond.steps }, problems: [], words: "First, the window is London.", broken: [] })
-    + ev("idea.examples", { idea: "i1", condition: 1, cases: [
+    + ev("idea.examples", { idea: "i1", condition: 1, reading: 1, cases: [
       { coin: "ALGO", t, kind: "clear", date: "2024-01-09" },
       { coin: "BTC", t: t + 86400000, kind: "near", failed: 0, step: 0, check: 0, date: "2024-01-10" },
       { coin: "ETH", t: t + 2 * 86400000, kind: "edge", date: "2024-01-11" },
     ] })
-    + (confirmed ? ev("idea.judged", { idea: "i1", condition: 1, verdicts, agreed: 8, of: 8, confirmed: true }) : ""));
+    + (confirmed ? ev("idea.judged", { idea: "i1", condition: 1, reading: 1, verdicts, agreed: 8, of: 8, confirmed: true }) : ""));
 }
 
-module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea };
+// what the system says of each example shown now, read from the simulation's log: the page keeps it hidden until he
+// judged them, so a test that answers as he would after looking reads it here
+function exampleKinds(app, cid, idea = "i1") {
+  const fs = require("fs"), path = require("path");
+  const lines = fs.readFileSync(path.join(app.dir, "simulator", cid, "events.jsonl"), "utf8").trim().split(/\r?\n/).map((l) => JSON.parse(l));
+  const last = lines.filter((e) => e.type === "idea.examples" && e.data.idea === idea).pop();
+  return last ? last.data.cases.map((x) => x.kind) : [];
+}
+
+module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
