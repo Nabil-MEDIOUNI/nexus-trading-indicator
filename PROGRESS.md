@@ -188,7 +188,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - fix-002 passes: a day stepped into a quiet stretch stands at its latest candle.
 - Chapter 5: c5-001 passes (Claude's context in a window: no name, no date, nothing past the cursor).
 - c5-004 passes: his why as claims, 94.2% of 103 sentences on a made up fixture. For HANDOFF.md: his own 40 whys.
-- Next: the claims checked against the engine and saved at commit, then c5-005 (the three outcomes), c5-003 (AI off,
+- The check of each claim against the engine (simulator_claims.check, levels_at) is built and unit tested.
+- Next: the why route that checks and saves his claims at commit, shown beside the engine's values, then c5-005 (the three outcomes), c5-003 (AI off,
   claims from lists), c5-002 (30 questions).
 - A flake to watch: e2e/simulator.spec.js failed 1 of 9 once (a 10 s wait), run right after simulator-day. Green 9 of 9
   twice after, alone. Then Chapter 3 with A1,

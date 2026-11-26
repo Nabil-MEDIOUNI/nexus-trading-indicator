@@ -243,3 +243,149 @@ def types_of(sentence):
     """The claim types one sentence maps to, in the list's order (for the tests)."""
     got = {x["type"] for x in _of_sentence(sentence)}
     return [t for t in TYPES if t in got]
+
+
+# ---- each claim against the engine at the cursor (PLAN.md Chapter 5, Claims: "What the engine checks")
+DAY = 86400000
+HOUR = 3600000
+_TF_STATE = {"htf": "4h"}  # "HTF" is read on the 4H
+
+
+def levels_at(rows, at):
+    """His named levels at the cursor, from the 1m candles before it: each {price, swept}. A session's high and low come
+    from its last box (reviews_clock.sessions), the previous Berlin day and week from their minutes. Swept: a minute after
+    the level was made, before the cursor, traded beyond it."""
+    import reviews_clock as RC
+
+    rows = [r for r in rows or [] if r[0] < at]
+    out = {}
+
+    def put(name, price, made, side):
+        if price is None:
+            return
+        after = [r for r in rows if r[0] > made]
+        swept = any((r[2] > price) if side == "high" else (r[3] < price) for r in after)
+        out[name] = {"price": price, "swept": swept}
+
+    for box in reversed(RC.sessions(rows, at, keep=40, raw=True)):
+        name = {"Asia": "Asia", "London": "London", "New York AM": "New York"}.get(
+            box["name"]
+        )
+        if name and f"{name} high" not in out:
+            put(f"{name} high", box["high"], box["_hiAt"], "high")
+            put(f"{name} low", box["low"], box["_loAt"], "low")
+
+    def day_of(t):
+        return (t + RC.berlin_offset_hours(t) * HOUR) // DAY
+
+    today = day_of(at)
+    for name, pick in (
+        ("previous day", lambda d: d == today - 1),
+        ("previous week", lambda d: (d + 3) // 7 == (today + 3) // 7 - 1),
+    ):
+        span = [r for r in rows if pick(day_of(r[0]))]
+        if span:
+            hi = max(span, key=lambda r: r[2])
+            lo = min(span, key=lambda r: r[3])
+            put(f"{name} high", hi[2], hi[0], "high")
+            put(f"{name} low", lo[3], lo[0], "low")
+    return out
+
+
+def _pct(a, b):
+    return round(100 * (a - b) / b, 2)
+
+
+def _away(level, price):
+    d = _pct(level, price)
+    return f"{abs(d):.2f}% {'above' if d > 0 else 'below'}"
+
+
+def check(claims, state, levels, price, pos=None):
+    """Each claim with the engine's value beside it and whether they agree: {**claim, "engine": words or None, "agree":
+    True, False or None}. None: the engine has no answer for it, said so. Never a price: directions, distances in
+    percent and R, so a blind window shows nothing it should not. state: the entry state at the cursor
+    (tools/entry-state.js), levels: levels_at(), price: the price now, pos: his position {side, entry, stop, target}."""
+    out = []
+    for c in claims:
+        p, t = c["params"], c["type"]
+        engine = agree = None
+        f = (state or {}).get(_TF_STATE.get(p.get("tf"), p.get("tf"))) or {}
+        if t == "bias" and f:
+            kind = p.get("kind") or "swing"
+            v = (
+                f["internal"]["state"]
+                if kind == "internal"
+                else f["ema"]["state"]
+                if kind == "ema"
+                else f["swing"]["bias"]
+            )
+            engine = f"{p['tf'].upper() if p['tf'] != '1d' else 'Daily'} {kind} {v}"
+            agree = v == p.get("dir")
+        elif t == "trigger" and p.get("event") in ("CHoCH", "BOS") and f:
+            lb = f["internal"].get("lastBreak")
+            engine = f"last break {lb['kind']} {lb['dir']}" if lb else "no break yet"
+            agree = bool(
+                lb
+                and lb["kind"] == p["event"]
+                and (p.get("dir") is None or lb["dir"] == p["dir"])
+            )
+        elif (
+            t == "trigger"
+            and p.get("event") == "sweep"
+            and p.get("level") in (levels or {})
+        ):
+            lv = levels[p["level"]]
+            engine = f"{p['level']} {'swept' if lv['swept'] else 'not swept'}"
+            agree = lv["swept"]
+        elif t == "level" and p.get("name") in (levels or {}) and price:
+            lv = levels[p["name"]]
+            engine = f"{p['name']} {_away(lv['price'], price)}, {'swept' if lv['swept'] else 'not swept'}"
+            agree = True
+        elif t == "zone" and p.get("kind") == "fair value gap":
+            g = (state or {}).get(p.get("tf") or "15m") or {}
+            fvg = g.get("fvg") or {}
+            if fvg.get("inside"):
+                engine, agree = (
+                    f"inside a {fvg['inside']['dir']} gap",
+                    p.get("dir")
+                    in (None, "up" if fvg["inside"]["dir"] == "bullish" else "down"),
+                )
+            elif g:
+                near = [z for z in (fvg.get("above"), fvg.get("below")) if z]
+                engine = (
+                    ", ".join(
+                        f"a {z['dir']} gap {_away((z['lo'] + z['hi']) / 2, price)}"
+                        for z in near
+                    )
+                    or "no gap drawn"
+                )
+                agree = False
+        elif t == "stop" and pos:
+            lv = (levels or {}).get(p.get("level"))
+            if lv:
+                beyond = (
+                    pos["stop"] > lv["price"]
+                    if pos["side"] == "short"
+                    else pos["stop"] < lv["price"]
+                )
+                engine = f"stop {abs(_pct(pos['stop'], lv['price'])):.2f}% {'beyond' if beyond else 'inside'} the {p['level']}"
+                agree = beyond
+            else:
+                engine = (
+                    f"stop {abs(_pct(pos['stop'], pos['entry'])):.2f}% from the entry"
+                )
+        elif t == "target" and pos:
+            r = abs(pos["target"] - pos["entry"]) / abs(pos["entry"] - pos["stop"])
+            lv = (levels or {}).get(p.get("level"))
+            engine = f"target {r:.1f}R" + (
+                f", {abs(_pct(pos['target'], lv['price'])):.2f}% from the {p['level']}"
+                if lv
+                else ""
+            )
+            if p.get("R") is not None:
+                agree = abs(r - p["R"]) <= 0.25
+            elif lv:
+                agree = abs(_pct(pos["target"], lv["price"])) <= 0.2
+        out.append({**c, "engine": engine, "agree": agree})
+    return out
