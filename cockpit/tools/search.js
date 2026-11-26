@@ -312,33 +312,114 @@ function yardstick(rows, t, key) {
   const ranges = [...hours.values()].map((x) => x.hi - x.lo);
   return ranges.length ? { kind: "1H range", size: ranges.reduce((a, b) => a + b, 0) / ranges.length } : null;
 }
-function ideaPaths({ db, idea, markets, windows, part = "study", split, max = 540 }) {
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
-  const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
-  const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, paths = [], cases = [];
-  let unclean = 0, kind = null;
-  for (const coin of markets) {
-    for (const w of (windows && windows[coin]) || []) {
-      if (!inPart(w.t)) continue;
-      const back = ask.all(coin, w.t - 30 * 3600000, w.t), p0 = back.length ? back[back.length - 1].c : null;
-      const y = yardstick(back, w.t, key);
-      if (y) kind = y.kind;
-      const rows = ask.all(coin, w.t, w.t + AHEAD);
-      const kz = K.kzOf(w.t), end = (rows.find((m) => K.kzOf(m.t) !== kz) || { t: Infinity }).t;
-      const p = y && y.size > 0 ? P.pathOf(rows, { t: w.t, p0, yard: y.size, side, until: end, max }) : null;
-      if (!p || !p.length) { unclean++; continue; } // a yardstick too small to be real, or no minute after: unclean, counted
-      paths.push(p);
-      cases.push({ coin, t: w.t, day: K.berlin(w.t).day, path: p });
-    }
-  }
-  const r3 = (x) => (x == null ? x : +x.toFixed(3));
+// one moment as a case: its path from t in the yardstick known at t, to its session window's end. null: unclean
+function caseAt(ask, coin, t, key, side, max) {
+  const back = ask.all(coin, t - 30 * 3600000, t), p0 = back.length ? back[back.length - 1].c : null;
+  const y = yardstick(back, t, key);
+  if (!y || !(y.size > 0)) return null; // a yardstick too small to be real
+  const rows = ask.all(coin, t, t + AHEAD);
+  const kz = K.kzOf(t), end = (rows.find((m) => K.kzOf(m.t) !== kz) || { t: Infinity }).t;
+  const p = P.pathOf(rows, { t, p0, yard: y.size, side, until: end, max });
+  return p && p.length ? { coin, t, day: K.berlin(t).day, path: p, yard: y } : null;
+}
+const r3 = (x) => (x == null ? x : +x.toFixed(3));
+// a group of cases as it is shown: its count, its days, its fan and which came first
+function groupOf(cases) {
+  const paths = cases.map((c) => c.path);
   return {
-    yardstick: kind, side: side === 1 ? "long" : "short", cases: paths.length, unclean,
+    cases: cases.length,
     days: new Set(cases.map((c) => c.day)).size,
     fan: P.fan(paths).map((x) => ({ i: x.i, n: x.n, p10: r3(x.p10), p25: r3(x.p25), p50: r3(x.p50), p75: r3(x.p75), p90: r3(x.p90) })),
     first: P.grid(paths, TARGETS, STOPS),
+  };
+}
+function ideaPaths({ db, idea, markets, windows, part = "study", split, max = 540 }) {
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
+  const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, cases = [];
+  let unclean = 0;
+  for (const coin of markets) {
+    for (const w of (windows && windows[coin]) || []) {
+      if (!inPart(w.t)) continue;
+      const c = caseAt(ask, coin, w.t, key, side, max);
+      if (c) cases.push(c);
+      else unclean++; // a yardstick too small to be real, or no minute after: unclean, counted
+    }
+  }
+  return {
+    yardstick: cases.length ? cases[0].yard.kind : null, side: side === 1 ? "long" : "short", unclean,
+    ...groupOf(cases),
     _cases: cases, // for the comparisons and the range of luck: never shown as they are
   };
+}
+
+// ---- the comparisons on every figure (UPDATE-1.md Chapter 16, Part 2, "Three comparisons"): a figure matters only where
+// it differs from them. For each case of the idea, up to `per` moments drawn from a seed:
+//   normal  the same market, session window and minute of that window, the same kind of day (weekday or weekend),
+//           within NEAR days, on a day the idea did not fire there
+//   move    the same market and session window within NEAR days, on a day the idea did not fire there, where price
+//           moved the same way over the last 30 minutes by a size within a quarter of the case's own (in percent)
+// The third, a level moved at random, re-runs the search: it comes with the search language (U1-1)
+const NEAR = 14, LOOK = 6 * M5;
+const weekend = (t) => K.berlin(t).weekday >= 6;
+function windowStart(t) {
+  const kz = K.kzOf(t);
+  let s = t;
+  while (K.kzOf(s - M5) === kz && t - s < 12 * 3600000) s -= M5;
+  return s;
+}
+function ideaComparisons({ db, idea, markets, windows, part = "study", split, seed = 1, per = 3, max = 540, paths }) {
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const five = db.prepare("SELECT t, c FROM agg WHERE pair=? AND tf='5m' AND t>=? AND t<? ORDER BY t");
+  const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
+  const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, rnd = P.rng(seed);
+  const mine = paths || ideaPaths({ db, idea, markets, windows, part, split: sp, max });
+  const fired = {};
+  for (const m of markets) fired[m] = new Set(((windows && windows[m]) || []).map((w) => K.berlin(w.t).day));
+  const pick = (list) => {
+    const out = [], left = [...list];
+    while (out.length < per && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
+    return out;
+  };
+  const normal = [], move = [];
+  for (const c of mine._cases) {
+    const kz = K.kzOf(c.t), off = c.t - windowStart(c.t), wk = weekend(c.t);
+    const free = (t) => K.kzOf(t) === kz && !fired[c.coin].has(K.berlin(t).day) && inPart(t);
+    // 1. a normal moment
+    const same = [];
+    for (let d = -NEAR; d <= NEAR; d++) {
+      const t = c.t + d * DAY;
+      if (d && free(t) && t - windowStart(t) === off && weekend(t) === wk) same.push(t);
+    }
+    for (const t of pick(same)) { const x = caseAt(ask, c.coin, t, key, side, max); if (x) normal.push(x); }
+    // 2. the same move without the idea: closes of 5m candles, a close at t is the candle that opened at t - 5m
+    const closes = new Map(five.all(c.coin, c.t - (NEAR + 1) * DAY, c.t + (NEAR + 1) * DAY).map((r) => [r.t + M5, r.c]));
+    const moveAt = (t) => { const a = closes.get(t - LOOK), b = closes.get(t); return a && b ? (b - a) / a : null; };
+    const own = moveAt(c.t), like = [];
+    if (own) {
+      for (const [t] of closes) {
+        if (Math.abs(t - c.t) > NEAR * DAY || !free(t)) continue;
+        const m = moveAt(t);
+        if (m && Math.sign(m) === Math.sign(own) && Math.abs(m) >= 0.75 * Math.abs(own) && Math.abs(m) <= 1.25 * Math.abs(own)) like.push(t);
+      }
+    }
+    for (const t of pick(like)) { const x = caseAt(ask, c.coin, t, key, side, max); if (x) move.push(x); }
+  }
+  // each cell of which came first: the idea's share of target first beside each comparison's, each with its range of
+  // luck from days. It differs only where its range touches neither comparison's
+  const hits = (cases) => cases.map((c) => ({ day: c.day, hit: Object.fromEntries(TARGETS.flatMap((tg) => STOPS.map((st) => [`${tg}|${st}`, P.firstHit(c.path, tg, st).first === "target" ? 1 : 0]))) }));
+  const H1 = hits(mine._cases), H2 = hits(normal), H3 = hits(move);
+  const share = (k) => (xs) => (xs.length ? xs.reduce((a, x) => a + x.hit[k], 0) / xs.length : null);
+  const cells = [];
+  for (const tg of TARGETS) {
+    for (const st of STOPS) {
+      const k = `${tg}|${st}`, one = (xs) => (xs.length ? P.luck(xs, share(k), { rounds: 200, seed }) : null);
+      const a = one(H1), b = one(H2), c = one(H3);
+      const apart = (x, y) => x && y && (x.low > y.high || x.high < y.low);
+      cells.push({ target: tg, stop: st, idea: a, normal: b, move: c, differs: Boolean(apart(a, b) && apart(a, c)) });
+    }
+  }
+  return { normal: groupOf(normal), move: groupOf(move), cells, _normal: normal, _move: move };
 }
 
 // ---- a case he says it missed (plan-additions A4): at the 5m close he points to, why the idea opened no window there.
@@ -434,4 +515,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
