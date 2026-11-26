@@ -129,6 +129,85 @@ class Leak(TD.DayBase):
         changed = sorted(p for p in before if before[p] != after[p])
         self.assertEqual(changed, [], "these answers read past the window's cursor")
 
+    def test_claude_s_context_in_a_window_holds_no_name_no_date_and_nothing_past_its_cursor(
+        self,
+    ):
+        """PLAN.md Chapter 5, c5-001: what Claude is given in a blind window, the day's talk and a position's talk after a
+        take at the window's cursor, names no market and no date, and reads the same when the future changes."""
+        import datetime
+
+        import simulator_talk as T
+
+        c, r, d = self.day("taken")
+        cid = self.c["id"]
+        self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds/{r['id']}/end",
+            {"why": "the test"},
+            key="ctx-end",
+        )
+        day = C.course(cid)["rounds"][r["id"]]
+        opens = day["start"] + 8 * 3600000
+        C._write(
+            cid,
+            "ctx-window",
+            "round.dealt",
+            {
+                "kind": "window",
+                "coin": day["coin"],
+                "date": day["date"],
+                "moment": opens,
+                "idea": "i1",
+            },
+        )
+        rid = f"r{C.LOG.event_of(cid, 'ctx-window')['n']}"
+        shown = self.req("GET", f"/api/v1/courses/{cid}/rounds/{rid}")[2]["moment"]
+        now = self.minutes(day["coin"], opens - 5 * B.M, opens - B.M)[-1][4]
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/rounds/{rid}/positions",
+            {
+                "side": "long",
+                "stop": self.price(now * 0.99),
+                "target": self.price(now * 1.02),
+                "at": shown,
+                "grade": "A",
+            },
+            key="ctx-take",
+        )
+        self.assertEqual(st, 201, got)
+
+        def prompts():
+            course = C.course(cid)
+            rd = course["rounds"][rid]
+            return {
+                "the day's talk": T.prompt(course, rd, None, start=True),
+                "the position's talk": T.prompt(
+                    course, rd, rd["positions"][0], start=True
+                ),
+            }
+
+        before = prompts()
+        when = datetime.date.fromisoformat(day["date"])
+        hidden = [
+            day["coin"],
+            day["date"],
+            str(when.year),
+            when.strftime("%B"),
+            when.strftime("%b "),
+        ]
+        for name, text in before.items():
+            for word in hidden:
+                self.assertNotRegex(
+                    text,
+                    rf"(?i)(?<![A-Za-z0-9]){re.escape(word.strip())}(?![A-Za-z0-9])",
+                    f"{name} names {word!r}",
+                )
+        self.cut = opens
+        self.assertEqual(
+            prompts(), before, "Claude's context reads past the window's cursor"
+        )
+
     def test_the_test_catches_a_leak(self):
         """Proof that the test can fail: a cut one hour before the moment changes what the day has already shown."""
         c, r, d = self.day("taken")

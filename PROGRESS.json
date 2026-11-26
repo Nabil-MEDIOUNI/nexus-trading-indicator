@@ -191,8 +191,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "A test proves the chat context of a blind window holds nothing from after the cursor and no name or date.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulator_leak.py test_claude_s_context_in_a_window_holds_no_name_no_date_and_nothing_past_its_cursor: in a window round, the day's talk and a position's talk after a take at the cursor (about 24,000 characters each) name no market, no date, no year and no month, and read the same when every minute after the cursor is wild"
   },
   {
    "id": "c5-002",
