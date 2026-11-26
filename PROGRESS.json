@@ -159,8 +159,8 @@
    "chapter": 4,
    "kind": "done when",
    "item": "One committed trade gives the same R in the simulator, on the Chart, in Backtest and in Accounts.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_chapter1_checks.py TheSameREverywhere: one committed trade reads the same R on the day, in the chart's player (engine/position-play.js), in the backtest's (tools/scout.js play) on the same minutes, and in an account (trader_book), whose move is R times its risk. The two players are held to the same cases by tests/position-play.test.js and test_position_play.py"
   },
   {
    "id": "c4-003",

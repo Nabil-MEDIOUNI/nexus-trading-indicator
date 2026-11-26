@@ -2,6 +2,8 @@
 These are the other four, each pinned to what the code does today, so a change shows. What each answer means for the
 later chapters is written in docs/simulator/answers.md. Run with: npm run test:server"""
 
+import json
+import os
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -160,6 +162,83 @@ class TheSameREverywhere(MadeUpCandles, TD.DayBase):
         self.assertEqual(day["positions"][0]["result"]["R"], on_the_day)
         self.assertEqual(one["R"], on_the_day, "the simulation's R")
         self.assertEqual(listed["R"], on_the_day, "the first page's R")
+
+    def test_one_committed_trade_gives_the_same_r_in_the_simulator_the_chart_backtest_and_accounts(
+        self,
+    ):
+        """PLAN.md Chapter 4, c4-002: the day's R, the chart's player (engine/position-play.js), the backtest's
+        (tools/scout.js play) on the same minutes, and the account's (trader_book) for that trade."""
+        import subprocess
+
+        import trader_book
+
+        c, r, d = self.day("near")
+        e = d["evening"]
+        self.to(1290, "m1")
+        st, _, got = self.plan(
+            "p1", "long", e["from"] - 0.05, e["from"] - 0.15, e["from"] + 0.3, 1290
+        )
+        self.assertEqual(st, 201, got)
+        got = self.to(1305, "m2")
+        pid = got["positions"][0]["id"]
+        self.assertEqual(self.submit(pid, "s1")[0], 200)
+        self.to(1379, "m3")
+        self.assertEqual(self.post("/end", {}, "end")[0], 200)
+        cid = self.c["id"]
+        on_the_day = self.req("GET", self.url(""))[2]["positions"][0]["result"]["R"]
+        rd = C.course(cid)["rounds"][r["id"]]
+        pos = rd["positions"][0]
+        rows = self.minutes(rd["coin"], rd["start"] - 86400000, rd["end"])
+        trade = {
+            "side": 1 if pos["side"] == "long" else -1,
+            "entryTime": pos.get("from", pos["at"]),
+            "entry": pos["entry"],
+            "stop": pos["stop"],
+            "target": pos["target"],
+            "market": not pos.get("plan"),
+        }
+        js = """
+const P = require(process.argv[1] + "/engine/position-play.js"), S = require(process.argv[1] + "/tools/scout.js");
+let raw = ""; process.stdin.on("data", (x) => { raw += x; }); process.stdin.on("end", () => {
+  const { rows, trade } = JSON.parse(raw), n = rows.length;
+  const M = { n, t: Float64Array.from(rows.map((r) => r[0])), o: Float64Array.from(rows.map((r) => r[1])), h: Float64Array.from(rows.map((r) => r[2])), l: Float64Array.from(rows.map((r) => r[3])), c: Float64Array.from(rows.map((r) => r[4])) };
+  const backtest = S.play(M, trade);
+  const from = rows.findIndex((r) => r[0] >= trade.entryTime);
+  const bars = rows.slice(from).map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] }));
+  const chart = P.play(bars, trade, [], { strict: true, tick: S.tickBefore(M, trade.entryTime, {}) });
+  console.log(JSON.stringify({ backtest: backtest.R, chart: chart.R }));
+});"""
+        cockpit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        out = subprocess.run(
+            ["node", "--no-warnings", "-e", js, cockpit],
+            input=json.dumps({"rows": [list(x[:5]) for x in rows], "trade": trade}),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        book = trader_book.book(
+            [
+                {
+                    "id": pid,
+                    "entry": True,
+                    "orderAt": pos["at"],
+                    "result": {"R": on_the_day, "at": rd["end"]},
+                }
+            ],
+            now=rd["end"] + 1,
+        )["accounts"][0]["trades"][0]
+        self.assertEqual(on_the_day, -1.0)
+        self.assertEqual(
+            {"chart": got["chart"], "backtest": got["backtest"], "accounts": book["R"]},
+            {"chart": on_the_day, "backtest": on_the_day, "accounts": on_the_day},
+            "one trade, one R",
+        )
+        self.assertEqual(
+            book["pnlPct"],
+            on_the_day * book["riskPct"],
+            "the account moves by R times its risk",
+        )
 
 
 class WhatTheChatReceives(MadeUpCandles, TP.KnownDays):
