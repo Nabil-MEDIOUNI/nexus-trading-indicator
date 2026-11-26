@@ -2,7 +2,7 @@
 // bring back, from its row's menu. Every step is a key: Tab and Enter to the menu, the arrows inside it, Enter to choose.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-life.spec.js
 const { test, expect, ASOF } = require("./fixtures");
-const { post, writeIdea, oneDay } = require("./simulator-helpers");
+const { post, writeIdea, oneDay, exampleKinds } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
 
@@ -293,15 +293,53 @@ test("an idea from his drawing to a confirmed condition, no sentence typed, by k
   const form = card.locator("form.sim-idea-ex");
   await expect(form).toBeVisible({ timeout: 60000 });
   // what the system says of each, read from its answer: he agrees with each, as he would after looking
-  const ideas = await page.evaluate((id) => fetch(`/api/v1/courses/${id}/ideas`).then((r) => r.json()), made.body.id);
-  const ex = ideas.ideas[0].examples;
-  expect(ex.length, "eight examples on four years of ALGO").toBe(8);
-  for (const x of ex) {
-    const f = form.locator("fieldset.sim-ex").nth(x.n);
-    await f.locator("label.sim-choice", { hasText: x.kind === "near" ? /^No$/ : "Yes, that is it" }).click();
-    await f.locator("input[type=text]").fill(x.kind === "near" ? "not what I drew" : "what I drew");
+  const kinds = exampleKinds(app, made.body.id);
+  expect(kinds.length, "eight examples on four years of ALGO").toBe(8);
+  for (const [n, kind] of kinds.entries()) {
+    const f = form.locator("fieldset.sim-ex").nth(n);
+    await f.locator("label.sim-choice", { hasText: kind === "near" ? /^No$/ : "Yes, that is it" }).click();
+    await f.locator("input[type=text]").fill(kind === "near" ? "not what I drew" : "what I drew");
   }
   await form.locator("button[type=submit]").click();
   await expect(card.locator(".sim-idea-ex")).toContainText("You and the system agree on 8 of 8");
   await expect(card).toContainText("The condition is confirmed.");
+});
+
+test("one path: from his sentence to a confirmed condition and a count, by keys (c3-001, the review's M5)", async ({ page, app }) => {
+  test.setTimeout(240000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "One path", style: "day", markets: ["ALGO"] }, "path-new");
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await tabTo(page, page.locator("#simIdeaWin"), null);
+  await page.keyboard.press("ArrowDown");
+  await tabTo(page, page.locator("#simIdeaWords"), null);
+  await page.keyboard.type("London takes the Asia high or low, untouched since Asia");
+  await tabTo(page, page.locator("#simIdeaGo"));
+  const card = page.locator(".sim-idea").first();
+  await tabTo(page, card.locator(".sim-idea-q input"), null);
+  await page.keyboard.type("By a 1m wick");
+  await page.keyboard.press("Enter");
+  // focus lands on the next action: read the condition
+  await expect(card.locator("[data-cond]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card.locator("[data-ex]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const form = card.locator("form.sim-idea-ex");
+  await expect(form).toBeVisible({ timeout: 60000 });
+  await expect(form).not.toContainText("near");
+  const kinds = exampleKinds(app, made.body.id);
+  expect(kinds.length).toBe(8);
+  for (const [n, kind] of kinds.entries()) {
+    const f = form.locator("fieldset.sim-ex").nth(n);
+    await tabTo(page, f.locator("input[type=radio]").first(), kind === "near" ? "ArrowDown" : "Space");
+    await tabTo(page, f.locator("input[type=text]"), null);
+    await page.keyboard.type(kind === "near" ? "not mine" : "mine");
+  }
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("You and the system agree on 8 of 8");
+  await expect(card.locator("[data-count]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card.locator(".sim-idea-count")).toBeVisible({ timeout: 90000 });
+  await expect(card.locator(".sim-idea-count .sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days/);
 });

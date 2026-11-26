@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The review of Chapter 3, first part
+- Question: a fresh review found 14 problems (docs/simulator/reviews/chapter-3.md).
+- Choice: an edge case is a window in the first or last 15 minutes of the session it opens in, whatever the idea is
+  bound to. Each reading of a condition has a number: examples, verdicts and the confirmation name it, a set is judged
+  once, and the count needs the reading he confirmed, standing now and losing none of his examples. His changed words
+  write a new card (POST /ideas/<id>/words). The examples are shuffled with their set's seed, and their kind is sent
+  only once he judged that set. The facts read each window in its own session and only when 9 hours after it stay in
+  Study.
+- Source: PLAN.md Chapter 3, the review. Undo: revert the commit.
+
 ### 2026-11-26. An idea from a drawing: the readings as words, the chart one link away
 - Question: plan-additions A3 shows each reading of his drawing "on the chart side by side".
 - Choice: each reading is shown as its name and parts on the card, with one link that opens his drawing on the chart at

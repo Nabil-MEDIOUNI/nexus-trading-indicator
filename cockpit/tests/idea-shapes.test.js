@@ -16,6 +16,7 @@ const { DatabaseSync } = require("node:sqlite");
 const W = require("../tools/test-world/markets.js");
 const S = require("../tools/search.js");
 const MK = require("../engine/market.js");
+const K = require("../tools/rule-kit.js");
 
 const MIN = 60000, M5 = 5 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-test-idea-shapes-"));
@@ -142,4 +143,14 @@ test("shape 4 reads the idea inside it without looking ahead: the same windows w
   } finally {
     db.close();
   }
+});
+
+test("an idea of any time of day gets edge cases: the edge of the session its window opens in (review H1)", () => {
+  let edge = 0;
+  for (const w of shapes) {
+    const got = S.ideaExamples({ history: w.file, idea: SHAPE2, markets: w.markets, from: w.from + 2 * DAY, to: w.to, seed: 1, budgetMs: 60000 });
+    for (const e of got.edge) assert.ok(K.kzOf(e.t - 15 * MIN) !== K.kzOf(e.t) || K.kzOf(e.t + 15 * MIN) !== K.kzOf(e.t));
+    edge += got.edge.length;
+  }
+  assert.ok(edge > 0, "an all day idea is no longer without edge cases");
 });

@@ -161,5 +161,9 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - a1-002 passes: a shape 2 idea from his sentence to a count of every planted leg.
 - a4-001 passes: a case he says it missed gets the failed part, by how much, and the change.
 - a3-001 passes: an idea from his drawing to a confirmed condition, no sentence typed. Chapter 3's items all pass.
-- Next: the fresh reviewer for Chapter 3 (with c1-003's question), then A9 and A10 (the Search page, the shape search). Then Chapter 3 with A1,
+- The fresh review of Chapter 3 (docs/simulator/reviews/chapter-3.md) found 14 problems. Fixed: H1 (edge cases of an
+  idea of any time of day), H2 (a confirmation tied to its reading, a set judged once, his changed words), M1, M2 (the
+  facts in their own session and inside Study), M3 (the answer hidden and shuffled), M5 (one path from a sentence to a
+  count), M6 (a refusal keeps his work, focus on the next action), L2 (a fresh seed).
+- Next: H3 (Live and the scout on one a leg), M4, M7, M8, L1, L3, and c1-003's copies. Then A9 and A10. Then Chapter 3 with A1,
   A3 and A4.

@@ -390,6 +390,103 @@ class IdeaVerdicts(IdeaExamples):
         )
 
 
+class ConfirmationHeld(IdeaVerdicts):
+    """The review of Chapter 3, H2: a confirmation belongs to the reading it confirmed."""
+
+    def ny_reading(self, key):
+        import simulator_conditions as K
+
+        saved = K.ask, K.proposal
+        ny = {
+            "steps": [
+                {
+                    "checks": [
+                        {"ref": {"fact": "session"}, "is": "NYAM"},
+                        {"ref": SWEPT, "exists": True},
+                    ]
+                }
+            ]
+        }
+        K.ask = lambda part, words, known: "x"
+        K.proposal = lambda part, text, known: (ny, "said", None)
+        try:
+            return self.act("/ideas/i1/condition", {}, key)
+        finally:
+            K.ask, K.proposal = saved
+
+    def test_a_set_is_judged_once_and_a_new_reading_needs_its_own_confirmation(self):
+        self.day("taken")
+        cid = self.idea_read()
+        self.act("/ideas/i1/examples", {}, "x1")
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        agree = [{"yes": x["kind"] in ("clear", "edge"), "why": "it is"} for x in cases]
+        self.assertEqual(self.judged(cid, agree, "v1")[0], 200)
+        self.problem(self.judged(cid, agree, "v2"), 409, "judged-already")
+        # one fixture an example, however often it is judged
+        self.assertEqual(len(C.course(cid)["ideas"]["i1"]["fixtures"]), len(cases))
+        # a confirmation stands for the reading it confirmed: here written as confirmed, then the condition read again
+        C._write(
+            cid,
+            "conf",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "reading": 1,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        st, _, got = self.ny_reading("c2")
+        self.assertEqual(st, 200, got)
+        self.problem(self.act("/ideas/i1/count", {}, "n1"), 409, "loses-examples")
+        # its old examples are of the reading before
+        C._write(
+            cid,
+            "un",
+            "idea.conditioned",
+            {
+                "idea": "i1",
+                "card": 1,
+                "parts": [],
+                "setup": {
+                    "bind": {"windows": ["London"], "weekdays": [1]},
+                    "steps": [
+                        {"checks": [{"ref": {"fact": "session"}, "is": "London"}]}
+                    ],
+                },
+                "problems": [],
+                "words": "x",
+                "broken": [],
+            },
+        )
+        self.problem(self.judged(cid, agree, "v3"), 409, "examples-out-of-date")
+        self.problem(self.act("/ideas/i1/count", {}, "n2"), 409, "confirm-first")
+
+    def test_his_changed_words_write_a_new_card_and_the_reading_is_out_of_date(self):
+        self.day("taken")
+        self.idea_read()
+        saved, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+        try:
+            st, _, got = self.act(
+                "/ideas/i1/words",
+                {"words": "London takes the Asia high or low, untouched since Asia"},
+                "w1",
+            )
+        finally:
+            claude_runner.CLAUDE_CMD = saved
+        self.assertEqual(st, 200, got)
+        idea = got["ideas"][0]
+        self.assertEqual(
+            (idea["version"], idea["words"]),
+            (2, "London takes the Asia high or low, untouched since Asia"),
+        )
+        self.assertTrue(idea["condition"]["out_of_date"])
+        self.problem(self.act("/ideas/i1/words", {"words": " "}, "w2"), 422, "invalid")
+
+
 class IdeaCount(IdeaExamples):
     def test_counted_once_confirmed_by_part_with_the_weeks_an_account_takes(self):
         self.day("taken")
@@ -407,6 +504,7 @@ class IdeaCount(IdeaExamples):
                 "agreed": 8,
                 "of": 8,
                 "confirmed": True,
+                "reading": 1,
             },
         )
         st, _, got = self.act("/ideas/i1/count", {}, "n1")
@@ -646,6 +744,7 @@ class ShapeTwo(TR.RoundsBase):
                 "agreed": 8,
                 "of": 8,
                 "confirmed": True,
+                "reading": 1,
             },
         )
         st, _, got = self.req("POST", f"{base}/i1/count", {}, key="s4")

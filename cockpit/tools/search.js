@@ -158,8 +158,9 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   // excludeDates: the Berlin dates seen on every market (a date he saw in any simulation is seen everywhere)
   const keepIn = partFilter(part, 0, split), skip = new Set(exclude), skipDate = new Set(excludeDates);
   const t0 = performance.now(), db = openHistory(history), loose = loosened(idea);
-  const win = idea.bind.windows, inWin = (t) => win.includes(K.kzOf(t));
-  const atEdge = (t) => !inWin(t - EDGE) || !inWin(t + EDGE);
+  // the edge of the session the window opens in, whatever the idea is bound to: an idea of any time of day has edges too
+  // (the review of Chapter 3, H1: bound to all seven, no minute was ever at an edge)
+  const atEdge = (t) => K.kzOf(t - EDGE) !== K.kzOf(t) || K.kzOf(t + EDGE) !== K.kzOf(t);
   const months = [];
   for (const coin of markets) for (let a = from; a < to; ) { const d = new Date(a), next = Math.min(to, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)); months.push({ coin, a, b: next }); a = next; }
   let s = seed >>> 0 || 1;
@@ -217,7 +218,8 @@ function ideaWindows(db, index, coin, idea, from, to) {
 // after a random minute of the same session window on the same market's days: a fact matters only where it differs.
 // Facts describe: no entry, no stop, no R.
 const HORIZONS = [["30 minutes", 30 * 60000], ["1 hour", 3600000], ["3 hours", 3 * 3600000], ["the window's end", null]];
-function measure(ask, coin, t, kz) {
+const AHEAD = 9 * 3600000; // the longest a fact reads after its open: 3 hours, or the window's end within 9
+function measure(ask, coin, t, kz = K.kzOf(t)) {
   // the minute that closed at t gives the price: its close
   const before = ask.all(coin, t - 60000, t)[0];
   if (!before) return null;
@@ -247,22 +249,24 @@ function sheet(rows) {
 // market with candles there (a seed sets which, the same each run)
 function ideaFacts({ db, idea, markets, from, to, windows, seed = 1, part = "study", split }) {
   const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
-  const inPart = (t) => H.partOf(t, split || H.load()) === part, kz = idea.bind.windows[0];
+  // a window or a random minute is measured only when all it reads stays in the part: facts never touch Check or the
+  // Exam (the review of Chapter 3, M2). Each is measured in its own session window (M1)
+  const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp), bound = new Set(idea.bind.windows);
   const mine = [], base = [];
   let s = seed >>> 0 || 1;
   const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   for (const coin of markets) {
     for (const w of (windows && windows[coin]) || []) {
       if (!inPart(w.t)) continue;
-      const m = measure(ask, coin, w.t, kz);
+      const m = measure(ask, coin, w.t);
       if (m) mine.push({ t: w.t, m });
     }
     // the session window's 5m closes on each day, one picked at random: the baseline's minute
     for (let d = from - (from % DAY); d < to; d += DAY) {
       const closes = [];
-      for (let t = d; t < d + DAY; t += M5) if (K.kzOf(t) === kz && inPart(t)) closes.push(t);
+      for (let t = d; t < d + DAY; t += M5) if (bound.has(K.kzOf(t)) && inPart(t)) closes.push(t);
       if (!closes.length) continue;
-      const t = closes[Math.floor(rnd() * closes.length)], m = measure(ask, coin, t, kz);
+      const t = closes[Math.floor(rnd() * closes.length)], m = measure(ask, coin, t);
       if (m) base.push({ t, m });
     }
   }

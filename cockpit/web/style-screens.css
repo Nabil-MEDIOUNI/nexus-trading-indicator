@@ -356,6 +356,8 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-idea .k { margin: 0; }
 .sim-idea-q, .sim-idea-new { display: grid; gap: 12px; }
 .sim-idea-q p { margin: 0; }
+.sim-idea-reword { display: grid; gap: 10px; }
+.sim-idea-reword textarea { width: 100%; box-sizing: border-box; }
 .sim-readings > a.btn { justify-self: start; }
 .sim-idea-drawn p { margin: 0; }
 .sim-idea-new > p { margin: 0; }

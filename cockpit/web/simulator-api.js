@@ -42,6 +42,7 @@
     settings: (id, body, key) => call("POST", `${c(id)}/settings`, body || {}, { key }), // windows, style, markets before day 1
     ideas: (id) => call("GET", `${c(id)}/ideas`), // his ideas, each with its newest card (PLAN.md Chapter 3)
     newIdea: (id, window, words, key) => call("POST", `${c(id)}/ideas`, { window, words }, { key }),
+    rewordIdea: (id, idea, words, key) => call("POST", `${c(id)}/ideas/${idea}/words`, { words }, { key }), // his words changed
     drawnIdea: (id, coin, at, key) => call("POST", `${c(id)}/ideas/drawing`, { coin, at }, { key }), // an idea from his drawing (A3)
     missedIdea: (id, idea, coin, at, key) => call("POST", `${c(id)}/ideas/${idea}/missed`, { coin, at }, { key }), // a case it missed
     countIdea: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/count`, {}, { key }), // its windows counted by part

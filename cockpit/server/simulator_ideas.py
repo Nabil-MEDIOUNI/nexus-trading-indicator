@@ -29,6 +29,7 @@ EVENTS = (
     "idea.judged",
     "idea.counted",
     "idea.missed",
+    "idea.reworded",
 )
 _jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
 _jobs_lock = threading.Lock()
@@ -104,7 +105,9 @@ def fold(c, e):
     elif t == "idea.carded" and iid in c["ideas"]:
         c["ideas"][iid]["cards"].append({**(d.get("card") or {}), "at": e["berlin"]})
     elif t == "idea.conditioned" and iid in c["ideas"]:
+        before = c["ideas"][iid].get("condition") or {}
         c["ideas"][iid]["condition"] = {
+            "reading": int(before.get("reading") or 0) + 1,
             "card": d.get("card"),
             "parts": d.get("parts") or [],
             "setup": d.get("setup"),
@@ -114,8 +117,12 @@ def fold(c, e):
             "at": e["berlin"],
         }
     elif t == "idea.examples" and iid in c["ideas"]:
+        c["ideas"][iid]["examples_runs"] = (
+            int(c["ideas"][iid].get("examples_runs") or 0) + 1
+        )
         c["ideas"][iid]["examples"] = {
             "condition": d.get("condition"),
+            "reading": d.get("reading"),
             "cases": d.get("cases") or [],
             "at": e["berlin"],
         }
@@ -127,6 +134,7 @@ def fold(c, e):
         i = c["ideas"][iid]
         i["judged"] = {
             "condition": d.get("condition"),
+            "reading": d.get("reading"),
             "verdicts": d.get("verdicts") or [],
             "agreed": d.get("agreed", 0),
             "of": d.get("of", 0),
@@ -136,6 +144,9 @@ def fold(c, e):
         # each example he judged is kept as a fixture: in for a yes, out for a no (plan-additions A4)
         fx = i.setdefault("fixtures", [])
         for v in d.get("verdicts") or []:
+            fx[:] = [
+                f for f in fx if (f["coin"], f["t"]) != (v.get("coin"), v.get("t"))
+            ]
             fx.append(
                 {
                     "coin": v.get("coin"),
@@ -160,6 +171,11 @@ def fold(c, e):
         }
         if d.get("date"):
             c.setdefault("seen", {})[str(d["date"])] = 1  # a day he opens is seen (A3)
+    elif t == "idea.reworded" and iid in c["ideas"]:
+        c["ideas"][iid]["words"] = str(d.get("words") or c["ideas"][iid]["words"])
+        c["ideas"][iid][
+            "answers"
+        ] = []  # the questions of the words before are not his answers to the new ones
     elif t == "idea.answered" and iid in c["ideas"]:
         c["ideas"][iid]["answers"].append(
             {"questions": d.get("questions") or [], "answers": d.get("answers") or []}
@@ -301,6 +317,15 @@ def _write_card(cid, idea, card):
     os.replace(tmp, os.path.join(folder, "card.md"))
 
 
+def _judged_set(i):
+    """True when he judged the examples shown now: his verdicts name the same cases, in the same order."""
+    ex = (i.get("examples") or {}).get("cases") or []
+    v = (i.get("judged") or {}).get("verdicts") or []
+    return bool(ex) and [(x["coin"], x["t"]) for x in ex] == [
+        (x.get("coin"), x.get("t")) for x in v
+    ]
+
+
 def view(c):
     _blank(c)
     out = []
@@ -316,13 +341,18 @@ def view(c):
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
                 # its examples: each a real case with its market and moment, shown cut there (its day is seen)
+                # its examples: each a real case with its market and moment. What the system says of each (its kind, the
+                # part a near miss fails) stays off the answer until he judged that set (the review of Chapter 3, M3)
                 "examples": [
                     {
                         "n": n,
-                        "kind": x["kind"],
-                        "failed": x.get("failed"),
                         "t": x["t"],
                         "coin": x["coin"],
+                        **(
+                            {"kind": x["kind"], "failed": x.get("failed")}
+                            if _judged_set(i)
+                            else {}
+                        ),
                     }
                     for n, x in enumerate((i.get("examples") or {}).get("cases") or [])
                 ],
@@ -583,6 +613,23 @@ def _verdicts(c, iid, key, body):
         raise C.Problem(
             409, "examples-first", "Its examples first", "Ask for its examples first."
         )
+    cond = idea.get("condition") or {}
+    if ex.get("reading") != cond.get("reading") or cond.get("card") != len(
+        idea["cards"]
+    ):
+        raise C.Problem(
+            409,
+            "examples-out-of-date",
+            "These examples are of an earlier reading",
+            "Your card or its condition changed since these were shown. See a fresh set.",
+        )
+    if _judged_set(idea):
+        raise C.Problem(
+            409,
+            "judged-already",
+            "You judged this set",
+            "To judge again, see a fresh set.",
+        )
     got = body.get("verdicts")
     cases = ex["cases"]
     ok = (
@@ -634,6 +681,7 @@ def _verdicts(c, iid, key, body):
             {
                 "idea": iid,
                 "condition": (idea.get("condition") or {}).get("card"),
+                "reading": (idea.get("condition") or {}).get("reading"),
                 "verdicts": verdicts,
                 "agreed": agreed,
                 "of": len(verdicts),
@@ -699,7 +747,26 @@ def _count(c, iid, key):
         raise C.Problem(
             404, "not-found", "Not found", "This simulation has no idea with this id."
         )
-    if not (idea.get("judged") or {}).get("confirmed"):
+    j, cond = idea.get("judged") or {}, idea.get("condition") or {}
+    if cond.get("broken"):
+        raise C.Problem(
+            409,
+            "loses-examples",
+            "It loses examples you judged",
+            "This reading of the condition loses examples you judged. Change your words, or read it again.",
+        )
+    if (
+        j.get("confirmed")
+        and cond.get("card") == len(idea["cards"])
+        and j.get("reading") != cond.get("reading")
+    ):
+        raise C.Problem(
+            409,
+            "confirm-first",
+            "Confirm it first",
+            "The condition was read again since you confirmed it: confirm this reading on a fresh set.",
+        )
+    if not j.get("confirmed") or cond.get("card") != len(idea["cards"]):
         raise C.Problem(
             409,
             "confirm-first",
@@ -973,18 +1040,58 @@ def _examples(c, iid, key):
             "from": readable_days.midnight(min(a for a, _ in sp.values())),
             "to": readable_days.midnight(max(z for _, z in sp.values())),
             "excludeDates": sorted(C._seen_everywhere()),
-            "seed": len(idea.get("examples_runs") or []) + 1,
+            "seed": int(idea.get("examples_runs") or 0)
+            + 1,  # a fresh set walks the months anew (L2)
         },
         timeout=300,
     )
+    # shuffled with the set's own seed: the order never says which is which (M3)
+    import random
+
     cases = got["clear"] + got["near"] + got["edge"]
+    random.Random(int(idea.get("examples_runs") or 0) + 1).shuffle(cases)
     with C.LOG.hold(cid):
         C._write(
             cid,
             key,
             "idea.examples",
-            {"idea": iid, "condition": cond["card"], "cases": cases},
+            {
+                "idea": iid,
+                "condition": cond["card"],
+                "reading": cond.get("reading"),
+                "cases": cases,
+            },
         )
+    return 200, {}, view(_blank(C.course(cid)))
+
+
+def _reword(c, iid, key, body):
+    """His words changed, after a disagreement (PLAN.md Chapter 3: a no changes the wording): a new card from them. The
+    condition read before is then out of date, and so are its examples and its confirmation."""
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    words = str(body.get("words") or "").strip()
+    if not words or len(words) > 2000:
+        raise C.Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "your words, 1 to 2000 characters",
+            [{"pointer": "/words", "detail": "your words, 1 to 2000 characters"}],
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    card = _ask(idea["window"], words)
+    with C.LOG.hold(cid):
+        C._write(cid, key, "idea.reworded", {"idea": iid, "words": words})
+        C._write(
+            cid, f"{C.SERVER_KEY}card|{key}", "idea.carded", {"idea": iid, "card": card}
+        )
+        _write_card(cid, _blank(C.course(cid))["ideas"][iid], card)
     return 200, {}, view(_blank(C.course(cid)))
 
 
@@ -1006,6 +1113,13 @@ def route(method, cid, rest, headers, read_body):
         return _new(c, key, body)
     if rest == ["ideas", "drawing"] and method == "POST":
         return _from_drawing(c, key, body)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "words"
+        and method == "POST"
+    ):
+        return _reword(c, rest[1], key, body)
     if (
         len(rest) == 3
         and rest[0] == "ideas"
