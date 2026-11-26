@@ -37,6 +37,12 @@ function handle(candles, cap = Infinity) {
   handles.set(h, { candles, cursor: -Infinity, cap });
   return h;
 }
+// a second handle on the same candles and cap, with its own cursor: an idea read inside another (plan-additions A1,
+// shape 4) runs on it, so the outer idea's cursor never moves past the close it is read at
+function fork(h) {
+  const x = src(h);
+  return handle(x.candles, x.cap);
+}
 // the candles behind a handle (a raw candles object, for the engine's own callers, is taken as it is)
 function src(h) {
   const x = handles.get(h);
@@ -310,4 +316,4 @@ function minutes(h, a, z) {
 // the latest moment a handle may be read at (Infinity for raw candles)
 const capOf = (h) => src(h).cap;
 
-module.exports = { closes, at, trade, minutes, kzOf, handle, capOf, berlin, TF_MS };
+module.exports = { closes, at, trade, minutes, kzOf, handle, fork, capOf, berlin, TF_MS };

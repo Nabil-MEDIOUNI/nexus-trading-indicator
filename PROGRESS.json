@@ -1079,8 +1079,8 @@
    "chapter": "A1",
    "kind": "done when",
    "item": "The four shapes each pass a known-answer test: the scout finds exactly the planted windows, opened at the right minute, never earlier.",
-   "passes": false,
-   "note": "Shapes 1 to 3 pass (tests/idea-shapes.test.js): each scout finds exactly its world's planted windows at the right close. Left: shape 4, an idea used as a condition of another"
+   "passes": true,
+   "note": "tests/idea-shapes.test.js: shapes 1 to 4 each find exactly the windows their known-answer worlds plant, at the close they open, never earlier. Shape 4 names an idea inside a condition ({ idea, field: at }), read on its own handle (rule-kit fork) and held to the cut-off test"
   },
   {
    "id": "a1-002",

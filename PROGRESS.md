@@ -157,5 +157,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c3-004 passes: the fact sheet with its baseline. Chapter 3's four items pass.
 - a1-001 three of four: shapes 1 to 3 find exactly their planted windows. The leg and the gap say their size, an idea
   says `once` (a window a leg). The edge world's key now holds every London take.
-- Next: shape 4 (an idea as a condition of another), then a1-002, a3-001, a4-001. Then Chapter 3 with A1,
+- a1-001 passes: all four shapes find exactly their planted windows. Shape 4: an idea inside a condition.
+- Next: a1-002 (a shape 2 idea from his sentence to a count), a3-001, a4-001. Then Chapter 3 with A1,
   A3 and A4.
