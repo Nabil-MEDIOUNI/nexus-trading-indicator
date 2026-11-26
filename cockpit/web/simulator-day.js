@@ -430,13 +430,14 @@
     if (box.dataset.plan) body.entry = d.points[0].p;
     if (grade) body.grade = grade;
     const words = (aiOn ? why : picks.join(" ")).trim();
+    // the trade first, then his why checked against it: a refused Go saves nothing, and a second Go never saves the why
+    // twice (the review of Chapter 5, M6). The trade never waits for the why's check of the chart either (L5)
     act(async () => {
-      if (words) {
-        const draft = { side: body.side, stop: body.stop, target: body.target, ...(body.entry != null ? { entry: body.entry } : {}) };
-        const w = await API().why(course.id, round.id, { words, draft }, API().newKey());
-        if (!w.ok) return w;
-      }
-      return API().position(course.id, round.id, body, API().newKey());
+      const placed = await API().position(course.id, round.id, body, API().newKey());
+      if (!placed.ok || !words) return placed;
+      const w = await API().why(course.id, round.id, { words }, API().newKey());
+      if (!w.ok && root.toast) toast(`The trade is placed. Your why was not saved: ${w.problem.detail || w.problem.title}`, true);
+      return w.ok ? w : placed;
     }, () => {
       grade = null; why = ""; picks = [];
       const mine = (round.positions || [])[(round.positions || []).length - 1];

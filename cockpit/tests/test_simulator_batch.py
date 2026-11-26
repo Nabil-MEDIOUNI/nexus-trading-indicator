@@ -54,6 +54,8 @@ class ScriptedBatch(TR.RoundsBase):
     def setUp(self):
         super().setUp()
         self.saved_minutes, B.minutes = B.minutes, minutes
+        # never the candle store: its file would stay open in the test folder and break every later test
+        self.saved_fetch, B.fetch = B.fetch, lambda coin, tf, frm, to: []
         self.saved_state = C.ENTRY_STATE
         C.ENTRY_STATE = lambda coin, at, entry: {
             "5m": {"at": at, "price": entry}
@@ -61,6 +63,7 @@ class ScriptedBatch(TR.RoundsBase):
 
     def tearDown(self):
         B.minutes = self.saved_minutes
+        B.fetch = self.saved_fetch
         C.ENTRY_STATE = self.saved_state
         super().tearDown()
 
@@ -112,6 +115,15 @@ class ScriptedBatch(TR.RoundsBase):
             st, _, got = self.req("POST", f"{base}/positions", body, key=f"take{i}")
             self.assertEqual(st, 201, got)
             pid = got["positions"][-1]["id"]
+            if (
+                i == 0
+            ):  # Claude is off: the talk says so, and the batch goes on without it (the review of Chapter 5, M7)
+                st, _, off = self.req(
+                    "POST", f"{base}/talk", {"words": "Why here?"}, key="talk-off"
+                )
+                self.assertEqual(
+                    (st, off.get("type")), (409, "/api/v1/problems/claude-off")
+                )
             st, _, got = self.req(
                 "POST",
                 f"{base}/moves",

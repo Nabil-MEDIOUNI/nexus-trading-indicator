@@ -289,8 +289,10 @@ def _ask(window, words, earlier=None):
         text = claude_runner.ask_claude("\n".join(lines))
     except HttpError as e:
         raise C.Problem(
-            409 if e.code == "stopped" else 502,
-            "stopped" if e.code == "stopped" else "claude-unavailable",
+            409
+            if e.code in ("stopped", "claude-off")
+            else 502,  # Claude switched off is said, never a failure (review 5, L3)
+            e.code if e.code in ("stopped", "claude-off") else "claude-unavailable",
             "Claude did not answer",
             f"{e.message} Nothing was written.",
         ) from None
@@ -1080,8 +1082,10 @@ def _from_drawing(c, key, body):
         card = card_of(claude_runner.ask_claude(prompt))
     except HttpError as e:
         raise C.Problem(
-            409 if e.code == "stopped" else 502,
-            "stopped" if e.code == "stopped" else "claude-unavailable",
+            409
+            if e.code in ("stopped", "claude-off")
+            else 502,  # Claude switched off is said, never a failure (review 5, L3)
+            e.code if e.code in ("stopped", "claude-off") else "claude-unavailable",
             "Claude did not answer",
             f"{e.message} Nothing was written.",
         ) from None

@@ -6,6 +6,23 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. After the Chapter 5 review
+- A trade's talk looks up the day only to its order (H1). Every prompt forbids an opinion and a suggested level (H3).
+- Claims: two of one type in a sentence stay two when they differ (H2). Loose sentences read right: small letters,
+  "not" and "no longer" (a bias of "not up" agrees with any state but up), the direction its structure names, spelled
+  timeframes, no skip from "passed through" or "news", no sweep from "took profit" (M1).
+- A trigger agrees only when its break is one of the last 12 candles of its timeframe, said with its age. A swing break
+  has no answer: the engine reads internal breaks only (M4). A level said "close" agrees within one Asia range, "far"
+  beyond it, and a level with neither has no verdict (M5). A stop's side is checked against its level (L6).
+- His levels are read from 15 days of minutes, the previous week whole from any cursor (M2). "crossed" looks only after
+  the level was made (M3).
+- Go places the trade first, then sends his why, checked against the trade (M6, L5).
+- c5-003 is open again: a window with Claude off needs an idea from the form, c16-002 (M7). The batch now proves the
+  switch.
+- Left for later: a bug kept with a snapshot of the chart (L1, the claim and its value are kept), the page learning the
+  switch only from its settings call (L2), a day set aside while a claim is open (L4: a set aside day counts nowhere).
+- Undo: revert the commit.
+
 ### 2026-11-26. Update 1: its names matched to the ones built (one name per thing)
 - The update's "search" is the idea's condition (simulator_ideas, tools/condition-reader.js): its parts (Where, When,
   Before, Trigger, Order, Size, Expiry, Repeat) map onto the condition's markets, bind windows, steps and checks, once

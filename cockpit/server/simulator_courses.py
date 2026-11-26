@@ -638,9 +638,11 @@ def _fold_one(cid, c, e):
             }
             if d.get("outcome") == "meaning" and d.get("words"):
                 # we mean different things: a new field, in the simulation's glossary (PLAN.md Chapter 5)
-                c.setdefault("glossary", []).append(
-                    {"term": whys[w]["claims"][i]["words"], "means": d["words"]}
-                )
+                entry = {"term": whys[w]["claims"][i]["words"], "means": d["words"]}
+                if entry not in c.setdefault(
+                    "glossary", []
+                ):  # one entry a word and meaning (the review of Chapter 5, L1)
+                    c["glossary"].append(entry)
             if d.get("outcome") == "engine":
                 # the engine is wrong: its snapshot kept as a bug, to check against the TradingView indicator
                 c.setdefault("bugs", []).append(
@@ -2273,11 +2275,18 @@ def _talk(c, rid, headers, read_body):
     {"start": true} for Claude to open it. Both are kept, never changed. Claude is asked outside the course's hold (a reply
     can take minutes). When Claude cannot answer, his words stay and the answer says why. A retry of the same request never
     asks Claude twice."""
+    import settings_store
     import simulator_talk as T
     from http_utils import HttpError
 
     key = _need_key(headers)
     body = _body(read_body)
+    if not settings_store.load_settings().get(
+        "claude", True
+    ):  # switched off: said at once, nothing built or read
+        raise Problem(
+            409, "claude-off", "Claude is off", "Claude is switched off in Settings."
+        )
     at, words = body.get("at"), body.get("words")
     pid, about = (
         body.get("id"),
@@ -2844,7 +2853,7 @@ def _why(c, rid, headers, read_body):
             "stop": draft["stop"] * k,
             "target": draft["target"] * k,
         }
-    rows = [x for x in B.minutes(r["coin"], at - 8 * B.DAY, at) if x[0] + B.M <= at]
+    rows = [x for x in B.minutes(r["coin"], at - K.LEVELS_SPAN, at) if x[0] + B.M <= at]
     state = ENTRY_STATE(
         r["coin"], at, now
     )  # the engine at the cursor: never a minute after it
