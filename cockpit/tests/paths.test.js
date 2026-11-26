@@ -53,3 +53,42 @@ test("the range of luck is built from days: twelve cases on one day are one day"
   assert.ok(l.low < 0.5 && l.high > 0.5 && l.days === 20, JSON.stringify(l));
   assert.deepStrictEqual(P.luck(spread, mean, { seed: 7 }), l, "the same seed, the same range");
 });
+
+// the year check: cases made by a seeded walk, 2 a day, 90 days a year. drift: the walk's pull a minute, per year
+function yearsOf(drifts, seed = 5) {
+  const r = P.rng(seed), out = [];
+  drifts.forEach((drift, y) => {
+    for (let d = 0; d < 90; d++) for (let k = 0; k < 2; k++) {
+      let p0 = 100, last = 100;
+      const minutes = [];
+      for (let i = 0; i < 120; i++) {
+        const z = (r() + r() + r() - 1.5) * 0.6; // about a tenth of a yardstick a minute
+        const c = last + drift + z, h = Math.max(last, c) + 0.05, l = Math.min(last, c) - 0.05;
+        minutes.push({ t: i * M, o: last, h, l, c });
+        last = c;
+      }
+      out.push({ t: Date.UTC(2023 + y, 0, 1) + d * 86400000, day: `${2023 + y}-${d}`, year: 2023 + y, path: P.pathOf(minutes, { t: 0, p0, yard: 10 }) });
+    }
+  });
+  return out;
+}
+const yearOf = (c) => c.year;
+
+test("the year check: the same walk every year is confirmed", () => {
+  const got = P.yearCheck(yearsOf([0, 0, 0]), { yearOf });
+  assert.strictEqual(got.word, "confirmed", JSON.stringify(got.years));
+  assert.strictEqual(got.years.length, 3);
+  for (const y of got.years) assert.ok(y.bands.length === 3 && y.cells > 0, JSON.stringify(y));
+});
+
+test("the year check: a year that pulls the other way is unstable", () => {
+  const got = P.yearCheck(yearsOf([0.02, 0.02, -0.04]), { yearOf });
+  assert.strictEqual(got.word, "unstable", JSON.stringify(got.years));
+  assert.ok(!got.years.find((y) => y.year === 2025).holds, "the year that changed is the one that fails");
+});
+
+test("the year check: one year, or years too small, is too few to say", () => {
+  assert.strictEqual(P.yearCheck(yearsOf([0]), { yearOf }).word, "too few to say");
+  const thin = yearsOf([0, 0]).filter((c, i) => c.year === 2023 || i % 20 === 0);
+  assert.strictEqual(P.yearCheck(thin, { yearOf }).word, "too few to say", "a year of 9 cases does not count");
+});

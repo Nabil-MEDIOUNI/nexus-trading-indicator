@@ -374,8 +374,16 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
   const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
   const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, rnd = P.rng(seed);
   const mine = paths || ideaPaths({ db, idea, markets, windows, part, split: sp, max });
+  // the first moment the idea fired on each of a market's days. A comparison moment is left out only when the idea had
+  // already fired at or before it that day: what was known then. Leaving out every day the idea fired at any time picked
+  // the comparisons by what came after them (c16-s01: on a world with no edge, a structure idea's "normal moments" were
+  // the days the structure never turned, so they rose 73 percent of the time against the idea's own 50)
   const fired = {};
-  for (const m of markets) fired[m] = new Set(((windows && windows[m]) || []).map((w) => K.berlin(w.t).day));
+  for (const m of markets) {
+    fired[m] = new Map();
+    for (const w of (windows && windows[m]) || []) { const d = K.berlin(w.t).day; if (!fired[m].has(d) || w.t < fired[m].get(d)) fired[m].set(d, w.t); }
+  }
+  const firedBy = (coin, t) => { const at = fired[coin].get(K.berlin(t).day); return at != null && at <= t; };
   const pick = (list) => {
     const out = [], left = [...list];
     while (out.length < per && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
@@ -388,7 +396,7 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
   walk(idea.steps);
   for (const c of mine._cases) {
     const kz = K.kzOf(c.t), off = c.t - windowStart(c.t), wk = weekend(c.t);
-    const free = (t) => K.kzOf(t) === kz && !fired[c.coin].has(K.berlin(t).day) && inPart(t);
+    const free = (t) => K.kzOf(t) === kz && !firedBy(c.coin, t) && inPart(t);
     // 1. a normal moment
     const same = [];
     for (let d = -NEAR; d <= NEAR; d++) {

@@ -554,7 +554,14 @@
     const plain = p && p.trades
       ? `<p><b>The plain version</b></p><p class="k">Its simplest trade, a benchmark and not a system: ${esc(p.rule)}. ${plural(p.trades, "trade", "trades")} on ${plural(p.days, "day", "days")}: a middle of ${rR(p.mean)} a trade, ${Math.round(p.won.value * 100)}% won. The same trade at normal moments: ${rR(p.normal.mean)} on ${plural(p.normal.trades, "trade", "trades")}.</p>`
       : "";
-    return `<div class="sim-paths">${head}${fan}${plain}${table}</div>`;
+    // the year check: one word, and the years it read (UPDATE-1.md Chapter 16, frozen facts)
+    const yc = x.years, YEAR_WORD = { confirmed: "Confirmed", unstable: "Unstable", "too few to say": "Too few to say" };
+    const years = yc
+      ? `<p><b>The year check</b>: ${esc(YEAR_WORD[yc.word] || yc.word)}</p><p class="k">${yc.word === "too few to say"
+        ? "Each year left out is predicted by the others. That needs two years with 30 cases on 15 days or more."
+        : `Each year left out, predicted by the others: ${yc.years.map((y) => `${y.year} ${y.holds ? "held" : "did not hold"} (${plural(y.cases, "case", "cases")})`).join(", ")}.${yc.word === "unstable" ? " Its facts are shown, and never used live." : ""}`}</p>`
+      : "";
+    return `<div class="sim-paths">${head}${fan}${years}${plain}${table}</div>`;
   }
   // a case he says it missed (plan-additions A4): a market and a Berlin moment of Study, and why it opened no window
   // there: the part that failed, what it found, by how much, and the change that lets it in, said, never made for him

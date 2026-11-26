@@ -118,6 +118,12 @@ function checkProblems(c, where, kept) {
     else out.push(...refProblems(c.than, where, kept));
   }
   if ("within" in c && !(Number.isFinite(c.within) && c.within > 0)) out.push(`${where}: within takes a time in ms`);
+  // within reads a moment: on a whole record or a price it never holds, so it is refused (c16-s02, the same hole as c16-s12)
+  if ("within" in c && !out.length && c.ref && !("kept" in c.ref) && !("idea" in c.ref)) {
+    const f = FACT[c.ref.fact], fl = isSide(c.ref.field) ? c.ref.field.long : c.ref.field;
+    const gives = fl != null ? f.fields && f.fields[fl] : f.gives;
+    if (gives !== "moment") out.push(`${where}: within reads a moment: ${c.ref.fact}${f.fields && Object.values(f.fields).includes("moment") ? `'s ${Object.keys(f.fields).find((k) => f.fields[k] === "moment")}` : " gives none"}`);
+  }
   return out;
 }
 function levelProblems(l, name, kept, isTarget) {

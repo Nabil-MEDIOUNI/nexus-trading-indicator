@@ -77,7 +77,8 @@ function rng(seed) {
   return () => { a = (a + 0x6d2b79f5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }
 
-function luck(items, value, { rounds = 400, seed = 1 } = {}) {
+// tail: the share cut off each end of the resampled values (0.1, the middle 80 percent, unless a caller asks wider)
+function luck(items, value, { rounds = 400, seed = 1, tail = 0.1 } = {}) {
   const byDay = new Map();
   for (const x of items) { if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(x); }
   const days = [...byDay.values()];
@@ -89,7 +90,50 @@ function luck(items, value, { rounds = 400, seed = 1 } = {}) {
     const v = value(pick);
     if (Number.isFinite(v)) got.push(v);
   }
-  return { value: value(items), low: quantile(got, 0.1), high: quantile(got, 0.9), days: days.length, cases: items.length };
+  return { value: value(items), low: quantile(got, tail), high: quantile(got, 1 - tail), days: days.length, cases: items.length };
 }
 
-module.exports = { pathOf, fan, firstHit, grid, luck, quantile, rng };
+// The year check (UPDATE-1.md Chapter 16, frozen facts): the facts of the other years must predict each year left out.
+// For each year with enough cases: (1) each cell's share of target first, from the other years, lies inside that year's
+// own range of luck (by day, the middle 90 percent), and (2) the band that held 80 percent of the other years' paths at
+// 30 minutes, 60 minutes and the path's end holds about 80 percent of that year's, within what its count allows. Most
+// cells must hold, every band must. One word: confirmed, unstable, or too few to say (fewer than two years with enough).
+// cases: { t, day, path } as ideaPaths gives them. yearOf: a case's year (its Berlin year).
+const YEAR_MIN_CASES = 30, YEAR_MIN_DAYS = 15, BAND_AT = [30, 60, "end"];
+function yearCheck(cases, { yearOf, targets = [0.5, 1, 1.5, 2], stops = [0.5, 1, 1.5, 2], seed = 1 } = {}) {
+  const byYear = new Map();
+  for (const c of cases) { const y = yearOf(c); if (!byYear.has(y)) byYear.set(y, []); byYear.get(y).push(c); }
+  const enough = [...byYear].filter(([, cs]) => cs.length >= YEAR_MIN_CASES && new Set(cs.map((c) => c.day)).size >= YEAR_MIN_DAYS).map(([y]) => y).sort();
+  if (enough.length < 2) return { word: "too few to say", years: [...byYear].map(([y, cs]) => ({ year: y, cases: cs.length })).sort((a, b) => (a.year > b.year ? 1 : -1)) };
+  const closeAt = (c, at) => { const p = c.path; if (!p.length) return null; const x = at === "end" ? p[p.length - 1] : p[at - 1]; return x ? x.close : null; };
+  const years = [];
+  for (const y of enough) {
+    const out = byYear.get(y), rest = cases.filter((c) => yearOf(c) !== y);
+    // (1) the cells
+    let held = 0, cells = 0;
+    for (const tg of targets) for (const st of stops) {
+      const share = (xs) => (xs.length ? xs.filter((c) => firstHit(c.path, tg, st).first === "target").length / xs.length : null);
+      // both sides have their luck: the other years' range and this year's (the middle 90 percent of each, by day) must
+      // meet. One number for the other years tested this year against a value as if it had no luck, and failed a steady
+      // walk 6 times in 20 (the cells of one target move together, so one unlucky row failed four at once)
+      const said = luck(rest, share, { rounds: 300, seed, tail: 0.05 }), r = luck(out, share, { rounds: 300, seed: seed + 1, tail: 0.05 });
+      if (!said || !r) continue;
+      cells++;
+      if (said.low <= r.high + 1e-9 && r.low <= said.high + 1e-9) held++;
+    }
+    // (2) the bands: what share of this year's paths falls inside the other years' middle 80 percent
+    const bands = BAND_AT.map((at) => {
+      const others = rest.map((c) => closeAt(c, at)).filter(Number.isFinite).sort((a, b) => a - b), mine = out.map((c) => closeAt(c, at)).filter(Number.isFinite);
+      if (others.length < YEAR_MIN_CASES || mine.length < YEAR_MIN_CASES) return null;
+      const lo = quantile(others, 0.1), hi = quantile(others, 0.9), inside = mine.filter((v) => v >= lo && v <= hi).length / mine.length;
+      // a count of n holds 80 percent give or take two of its standard errors, and a little more for the band's own luck
+      const slack = 2 * Math.sqrt((0.8 * 0.2) / mine.length) + 0.05;
+      return { at, inside: +inside.toFixed(3), holds: Math.abs(inside - 0.8) <= slack };
+    }).filter(Boolean);
+    const ok = cells > 0 && held / cells >= 0.75 && bands.every((b) => b.holds);
+    years.push({ year: y, cases: out.length, days: new Set(out.map((c) => c.day)).size, cellsHeld: held, cells, bands, holds: ok });
+  }
+  return { word: years.every((x) => x.holds) ? "confirmed" : "unstable", years };
+}
+
+module.exports = { pathOf, fan, firstHit, grid, luck, quantile, rng, yearCheck };

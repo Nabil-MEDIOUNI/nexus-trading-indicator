@@ -242,6 +242,9 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await expect(paths).toContainText("What price did next");
   await expect(paths).toContainText(/\d+ cases? on \d+ days?/);
   await expect(paths.locator(".sim-first tbody tr")).toHaveCount(4);
+  // the year check: one word, then each year left out and whether the others predicted it
+  await expect(paths).toContainText(/The year check: (Confirmed|Unstable|Too few to say)/);
+  await expect(paths).toContainText(/Each year left out/);
   // this idea names no level: two comparisons, no moved level (tests/idea-paths.test.js holds the third)
   await expect(paths.locator(".sim-first caption")).toContainText('stands apart from both.');
   await expect(paths.locator(".sim-first")).not.toContainText("moved level");

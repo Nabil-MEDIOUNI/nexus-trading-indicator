@@ -42,7 +42,12 @@ function maker(rnd) {
     if (depth < 2 && rnd() < 0.1) return { any: Array.from({ length: spoil(2 + Math.floor(rnd() * 2), 0.03) === 2 ? 2 : 3 }, () => check(depth + 1)) };
     const { r, f } = ref(), kind = pick(["is", "isnt", "exists", "op", "within"]);
     if (kind === "exists") return { ref: r, exists: true };
-    if (kind === "within") return { ref: r, within: spoil(pick([5, 15, 60, 240]) * 60000) };
+    if (kind === "within") {
+      // within reads a moment: the fact's own, or its field that gives one
+      const at = f.fields && Object.keys(f.fields).find((k) => f.fields[k] === "moment");
+      if (at && r.field == null) r.field = at;
+      return { ref: r, within: spoil(pick([5, 15, 60, 240]) * 60000) };
+    }
     if (kind === "op") return { ref: r, op: spoil(pick([">", "<", ">=", "<="])), than: rnd() < 0.7 ? spoil(Math.round(rnd() * 200) / 10) : ref().r };
     // "is" names one value: a field of a fact with several, and a value of the kind the catalogue says it gives
     if (!f.gives && f.fields && r.field == null) r.field = pick(Object.keys(f.fields));
@@ -75,6 +80,10 @@ test("the holes the random searches found: steps that are not a list, and a valu
   assert.deepStrictEqual(one({ ref: { tf: "5m", fact: "lastBreak", field: "kind" }, isnt: [] }), ['step 1: "is" names one value']);
   assert.deepStrictEqual(one({ ref: { tf: "5m", fact: "candle", field: "close" }, isnt: "Tokyo" }), ["step 1: candle close is a number"]);
   assert.deepStrictEqual(one({ ref: { tf: "5m", fact: "lastBreak" }, isnt: "Tokyo" }), ['step 1: lastBreak has several values, "is" names one of them: kind, dir, level, at']);
+  assert.deepStrictEqual(one({ ref: { tf: "5m", fact: "taken", where: { key: "Asia", side: "low" } }, within: 300000 }), ["step 1: within reads a moment: taken's at"]);
+  assert.deepStrictEqual(one({ ref: { tf: "1h", fact: "swingBias" }, within: 300000 }), ["step 1: within reads a moment: swingBias gives none"]);
+  assert.deepStrictEqual(one({ ref: { tf: "5m", fact: "taken", field: "at", where: { key: "Asia", side: "low" } }, within: 300000 }), []);
+  assert.deepStrictEqual(one({ ref: { tf: "1h", fact: "biasSince" }, within: 300000 }), []);
   assert.deepStrictEqual(one({ ref: { tf: "1d", fact: "swingBias" }, op: null, than: 5 }), ['step 1: "null" is not a comparison'], "refused, never read");
   assert.deepStrictEqual(one({ ref: { tf: "1d", fact: "swingBias" }, op: "toString", than: 5 }), ['step 1: "toString" is not a comparison']);
   // what the language does give still reads

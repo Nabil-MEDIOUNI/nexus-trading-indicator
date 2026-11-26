@@ -125,7 +125,10 @@ function hardCases(rng, names, from, to) {
   return hard;
 }
 
-function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets, names: own }) {
+// plant: "risk" (the fixed RISK of before, every answer key so far) or "yardstick" (the day's Asia range, for Paths)
+// trends: false walks with no drift. A trend of days is a real edge for an idea that reads the trend (UPDATE-1.md c16-s01
+// found it: on a world with trends, Paths rightly shows such ideas as different), so the "no edge" test needs none
+function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong", shape = SHAPE, days, markets, names: own, plant: unit = "risk", trends = true }) {
   if (!SIZES[size]) throw new Error(`size is one of ${Object.keys(SIZES).join(", ")}`);
   if (!KINDS.includes(kind)) throw new Error(`kind is one of ${KINDS.join(", ")}`);
   // days and markets may be set for a test that needs a span between the sizes (tests/search.test.js)
@@ -143,7 +146,7 @@ function build({ size = "tiny", kind = "null", seed = 1, dir, strength = "strong
   const shapes = [];
 
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `test-world-${size}-${kind}-${seed}${days || markets ? `-${S.markets}x${S.days}` : ""}.sqlite`);
+  const file = path.join(dir, `test-world-${size}-${kind}-${seed}${days || markets ? `-${S.markets}x${S.days}` : ""}${unit === "yardstick" ? "-ys" : ""}${trends ? "" : "-flat"}.sqlite`);
   if (fs.existsSync(file)) fs.rmSync(file);
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(file);
@@ -190,7 +193,7 @@ CREATE INDEX span_pair ON span (pair, t0);`);
         m.trendLeft = Math.floor((2 + 6 * rng.next()) * DAY / MIN);
       }
       m.trendLeft--;
-      if (calm) m.trend = 0; // no drift: no natural leg grows to an idea's size
+      if (calm || !trends) m.trend = 0; // no drift: no natural leg grows to an idea's size, nothing an idea can predict
       const o = m.price;
       let c, guard = null;
       if (m.segs.length) {
@@ -247,7 +250,7 @@ CREATE INDEX span_pair ON span (pair, t0);`);
         putM1.run(m.pair, ...row);
         m.rows.push(row);
       }
-      watchMarker(m, t, session, { o, h, l, c }, plant(t), strength, rng, markers);
+      watchMarker(m, t, session, { o, h, l, c }, plant(t), strength, rng, markers, unit);
     }
   }
   // the spans: the whole stretch of each market, cut at its holes (a hole is not known, a quiet hour is)
@@ -344,26 +347,36 @@ function readShapes(shapes, mk) {
 
 
 // the marker event, watched minute by minute in the order the candles close, never ahead of them
-function watchMarker(m, t, session, b, planting, strength, rng, markers) {
+function watchMarker(m, t, session, b, planting, strength, rng, markers, unit) {
   const day = berlinDay(t);
-  if (!m.day || m.day.date !== day) m.day = { date: day, asiaLow: Infinity, asiaDone: false, touched: false, taken: false };
+  if (!m.day || m.day.date !== day) m.day = { date: day, asiaLow: Infinity, asiaHigh: -Infinity, asiaDone: false, touched: false, taken: false };
   const d = m.day;
-  if (session === "Asia") { d.asiaLow = Math.min(d.asiaLow, b.l); return; }
+  if (session === "Asia") { d.asiaLow = Math.min(d.asiaLow, b.l); d.asiaHigh = Math.max(d.asiaHigh, b.h); return; }
   if (d.asiaLow === Infinity) return;
+  // a yardstick plant starts at the 5m close that ends the take's candle: the window's own price, as the engine reads it
+  if (d.due && t + MIN === d.due) { d.due = null; mark(t, b.c); return; }
   if (session !== "London") { if (!d.asiaDone) d.asiaDone = true; if (b.l <= d.asiaLow && !d.taken) d.touched = true; return; }
   if (d.touched || d.taken) return;
   if (b.l < d.asiaLow) {
+    d.taken = true;
+    if (unit === "yardstick") { d.due = Math.ceil((t + MIN) / (5 * MIN)) * 5 * MIN; if (d.due === t + MIN) { d.due = null; mark(t, b.c); } return; }
+    mark(t, b.c);
+  }
+  function mark(t, close) {
     // every take is in the key: one while a planted trade or structure still runs is kept unplanted, its prices left as
     // they were (no random number drawn, no plan started), so the key holds every window a scout should find (A1)
     const busy = !!(m.plan || (m.segs && m.segs.length));
-    d.taken = true;
-    const entry = b.c, stop = entry * (1 - RISK), target = entry * (1 + 2 * RISK);
+    // sized by the day's Asia range (plant "yardstick", for Paths, UPDATE-1.md c16-s02): the stop half a range below, the
+    // target one range above, the cell "target 1, stop 0.5" of Paths. Otherwise the fixed RISK of before
+    const ys = unit === "yardstick" ? d.asiaHigh - d.asiaLow : null;
+    const entry = close, stop = ys ? entry - 0.5 * ys : entry * (1 - RISK), target = ys ? entry + ys : entry * (1 + 2 * RISK);
     const marker = { coin: m.pair, t: t + MIN, entry: round(entry), stop: round(stop), target: round(target), planted: null };
     if (planting && !busy) {
       const win = rng.next() < (WIN[strength] || WIN.strong);
       marker.planted = win ? "win" : "loss";
       const to = win ? target : stop, other = win ? stop : target;
-      m.plan = { to, other, minutesLeft: 20 + Math.floor(rng.next() * 70) };
+      // a yardstick plant lands in 10 to 30 minutes, inside the window Paths follows a case through (to the window's end)
+      m.plan = { to, other, minutesLeft: ys ? 10 + Math.floor(rng.next() * 20) : 20 + Math.floor(rng.next() * 70) };
     }
     markers.push(marker);
   }
