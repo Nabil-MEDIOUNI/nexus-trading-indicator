@@ -1423,8 +1423,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Lookahead. Every search, with the data cut at each case's trigger: The same cases.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/idea-lookahead.test.js: on the test world, for 12 windows each of two ideas, the same search on the data that ends at the trigger finds the same windows up to it, its own too"
   },
   {
    "id": "c16-s12",
@@ -1441,8 +1441,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Herd. The same event on 12 coins in one minute: One day.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/paths.test.js 'the range of luck is built from days': twelve cases on one day count as one day (range of one day)"
   },
   {
    "id": "c16-s14",
@@ -1450,8 +1450,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Same candle. Stop and target in one candle: The stop counts first.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/paths.test.js 'the stop counts first inside one minute': firstHit gives the stop when one minute touches both; the plain version is played by the strict player (stop first)"
   },
   {
    "id": "c16-s15",
@@ -1468,8 +1468,8 @@
    "kind": "law",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "A search finds the same cases when the data is cut at each case's trigger.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/idea-lookahead.test.js (as c16-s11): a search finds the same cases when the data is cut at each case's trigger"
   },
   {
    "id": "c16-l2",
