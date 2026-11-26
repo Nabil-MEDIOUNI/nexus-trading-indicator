@@ -9,6 +9,8 @@ import unittest
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
 
 import simulator_claims as K
+import simulator_courses as C
+import test_simulator_day as TD
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -200,6 +202,119 @@ class TheLevels(unittest.TestCase):
         got = K.levels_at(rows, day + 3 * H)
         self.assertEqual(got["previous day high"], {"price": 100.5, "swept": True})
         self.assertEqual(got["previous day low"]["price"], 99.9)
+
+
+class TheWhyOnADay(TD.DayBase):
+    """POST /rounds/<id>/why and /outcome (PLAN.md Chapter 5): his why at the cursor as claims checked against the
+    engine, each disagreement settled one of three ways, once. The engine's state is a stand in here (its tool is tested
+    in test_simulator_batch.TheRealEntryState)."""
+
+    def setUp(self):
+        super().setUp()
+        self.saved_state = C.ENTRY_STATE
+        C.ENTRY_STATE = lambda coin, at, price: state(swing="down")
+
+    def tearDown(self):
+        C.ENTRY_STATE = self.saved_state
+        super().tearDown()
+
+    def test_a_why_is_checked_at_the_cursor_and_each_disagreement_settled_once(self):
+        c, r, d = self.day("taken")
+        self.to(420, "m1")
+        draft = {
+            "side": "long",
+            "stop": 99.0,
+            "target": 102.0,
+        }  # the page's prices: 100 is the day's base
+        st, _, got = self.post(
+            "/why",
+            {"words": "1H swing is bullish. 5m CHoCH down. Target 2R.", "draft": draft},
+            "w1",
+        )
+        self.assertEqual(st, 201, got)
+        why = got["whys"][0]
+        self.assertEqual(
+            [(x["type"], x["agree"]) for x in why["claims"]],
+            [("bias", False), ("trigger", True), ("target", True)],
+        )
+        self.assertEqual(why["claims"][0]["engine"], "1H swing down")
+        self.assertEqual(why["at"], got["moment"], "at the cursor")
+        self.assertNotIn(
+            '"price"', __import__("json").dumps(got["whys"]), "never a price"
+        )
+        # the bias he got wrong: one of three outcomes, once
+        st, _, got = self.post(
+            "/outcome", {"why": 0, "claim": 0, "outcome": "misread"}, "o1"
+        )
+        self.assertEqual(st, 200, got)
+        self.assertEqual(got["whys"][0]["outcomes"]["0"]["outcome"], "misread")
+        self.assertEqual(
+            self.post("/outcome", {"why": 0, "claim": 0, "outcome": "engine"}, "o2")[0],
+            409,
+        )
+        self.assertEqual(
+            self.post("/outcome", {"why": 0, "claim": 0, "outcome": "misread"}, "o1")[
+                0
+            ],
+            200,
+            "a retry",
+        )
+        # the day ends only once every disagreement has its outcome
+        self.to(1379, "m-end")
+        st, _, got = self.post("/end", {"why": "Nothing taken."}, "e1")
+        self.assertEqual(st, 200, got)
+        # a claim the engine agrees with has nothing to settle, and a meaning needs its words
+        self.assertEqual(
+            self.post("/outcome", {"why": 0, "claim": 1, "outcome": "misread"}, "o3")[
+                0
+            ],
+            409,
+        )
+        self.assertEqual(
+            self.post("/outcome", {"why": 0, "claim": 0, "outcome": "meaning"}, "o4")[
+                0
+            ],
+            422,
+        )
+
+    def test_a_different_meaning_goes_to_the_glossary_and_an_engine_fault_is_kept_as_a_bug(
+        self,
+    ):
+        c, r, d = self.day("taken")
+        self.to(420, "m1")
+        self.post("/why", {"words": "1H swing is bullish. Daily is bullish."}, "w1")
+        self.to(1379, "m-end")
+        st, _, got = self.post("/end", {"why": "Nothing taken."}, "e0")
+        self.assertEqual((st, self.kind(got)), (409, "claims-open"))
+        self.assertEqual(
+            got["claims"], [{"why": 0, "claim": 0}, {"why": 0, "claim": 1}]
+        )
+        st, _, got = self.post(
+            "/outcome",
+            {
+                "why": 0,
+                "claim": 0,
+                "outcome": "meaning",
+                "words": "the last leg up, not the swing label",
+            },
+            "o1",
+        )
+        self.assertEqual(st, 200, got)
+        self.assertEqual(
+            self.post("/outcome", {"why": 0, "claim": 1, "outcome": "engine"}, "o2")[0],
+            200,
+        )
+        course = C.course(self.c["id"])
+        self.assertEqual(
+            course["glossary"],
+            [
+                {
+                    "term": "1H swing is bullish.",
+                    "means": "the last leg up, not the swing label",
+                }
+            ],
+        )
+        self.assertEqual(course["bugs"][0]["claim"]["engine"], "Daily swing down")
 
 
 if __name__ == "__main__":

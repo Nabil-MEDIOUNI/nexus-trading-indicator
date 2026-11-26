@@ -609,6 +609,47 @@ def _fold_one(cid, c, e):
         ):
             return c  # a trade with no outcome yet, or submitted before: passed over
         pos["submitted"] = e["berlin"]
+    elif t == "round.why":
+        r = c["rounds"].get(d.get("round"))
+        if r and not S.closed_day(r) and isinstance(d.get("claims"), list):
+            r.setdefault("whys", []).append(
+                {
+                    "at": d.get("at"),
+                    "words": d.get("words"),
+                    "claims": d["claims"],
+                    "candidates": d.get("candidates") or [],
+                    "outcomes": {},
+                }
+            )
+    elif t == "round.claim_outcome":
+        r = c["rounds"].get(d.get("round"))
+        whys = (r or {}).get("whys") or []
+        w, i = d.get("why"), d.get("claim")
+        if (
+            _is_int(w)
+            and 0 <= w < len(whys)
+            and _is_int(i)
+            and 0 <= i < len(whys[w]["claims"])
+        ):
+            whys[w]["outcomes"][str(i)] = {
+                "outcome": d.get("outcome"),
+                "words": d.get("words"),
+                "at": e["berlin"],
+            }
+            if d.get("outcome") == "meaning" and d.get("words"):
+                # we mean different things: a new field, in the simulation's glossary (PLAN.md Chapter 5)
+                c.setdefault("glossary", []).append(
+                    {"term": whys[w]["claims"][i]["words"], "means": d["words"]}
+                )
+            if d.get("outcome") == "engine":
+                # the engine is wrong: its snapshot kept as a bug, to check against the TradingView indicator
+                c.setdefault("bugs", []).append(
+                    {
+                        "round": d.get("round"),
+                        "claim": whys[w]["claims"][i],
+                        "at": e["berlin"],
+                    }
+                )
     elif t == "round.noted":
         r = c["rounds"].get(d.get("round"))
         words = d.get("words")
@@ -1682,6 +1723,10 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
             return _drawn(c, rest[0], headers, read_body)
         if rest[1] == "talk" and method == "POST":
             return _talk(c, rest[0], headers, read_body)
+        if rest[1] == "why" and method == "POST":
+            return _why(c, rest[0], headers, read_body)
+        if rest[1] == "outcome" and method == "POST":
+            return _outcome(c, rest[0], headers, read_body)
         if rest[1] in ("notes", "looks", "end", "known", "edit") and method == "POST":
             return _day_write(c, rest[0], rest[1], None, headers, read_body)
     if (
@@ -2691,6 +2736,21 @@ def _day_write(c, rid, what, pid, headers, read_body):
                         "A trade is not submitted",
                         "Submit each trade of the day, then end the day.",
                     )
+                # every disagreement has its outcome before the day ends (PLAN.md Chapter 5)
+                open_ = [
+                    (n, i)
+                    for n, w in enumerate(r.get("whys") or [])
+                    for i, x in enumerate(w["claims"])
+                    if x.get("agree") is False and str(i) not in w["outcomes"]
+                ]
+                if open_:
+                    raise Problem(
+                        409,
+                        "claims-open",
+                        "A claim is not settled",
+                        "The engine disagrees with a claim of yours. Say whether you misread, the engine is wrong, or you mean something else, then end the day.",
+                        more={"claims": [{"why": n, "claim": i} for n, i in open_]},
+                    )
                 if not ps and not data["why"]:
                     d = "Say why you made no plan this day."
                     raise Problem(
@@ -2710,6 +2770,120 @@ def _day_write(c, rid, what, pid, headers, read_body):
         _write(cid, key, type_, data)
         c = course(cid)
     return (201 if what in ("notes", "looks") else 200), {}, _one(c, rid)
+
+
+OUTCOMES = (
+    "misread",
+    "engine",
+    "meaning",
+)  # PLAN.md Chapter 5: I misread, the engine is wrong, we mean different things
+
+
+def _why(c, rid, headers, read_body):
+    """POST /rounds/<id>/why {words, draft?}: his why at the cursor read as claims (simulator_claims, plain code) and each
+    checked against the engine there: the state of every timeframe, his named levels from the minutes, and his position
+    or the draft he is about to place {side, entry?, stop, target} on the page's prices. Written once a key."""
+    import simulator_blind as B
+    import simulator_claims as K
+
+    key = _need_key(headers)
+    body = _body(read_body)
+    words = _words(body, "words")
+    draft = body.get("draft")
+    cid = c["id"]
+    r = c["rounds"].get(rid)
+    if not r:
+        raise Problem(404, "not-found", "Not found", "This simulation has no such day.")
+    if S.closed_day(r):
+        raise _day_closed(r)
+    at = r["moment"]
+    _, now, _, k = _prices_now(c, r, at)
+    pos = next((p for p in r.get("positions") or [] if not p.get("closed")), None)
+    if pos:
+        pos = {x: pos[x] for x in ("side", "entry", "stop", "target")}
+    elif (
+        isinstance(draft, dict)
+        and draft.get("side") in ("long", "short")
+        and all(S._num(draft.get(x)) for x in ("stop", "target"))
+    ):
+        pos = {
+            "side": draft["side"],
+            "entry": draft["entry"] * k if S._num(draft.get("entry")) else now,
+            "stop": draft["stop"] * k,
+            "target": draft["target"] * k,
+        }
+    rows = [x for x in B.minutes(r["coin"], at - 8 * B.DAY, at) if x[0] + B.M <= at]
+    state = ENTRY_STATE(
+        r["coin"], at, now
+    )  # the engine at the cursor: never a minute after it
+    got = K.parse(words)
+    claims = K.check(got["claims"], state, K.levels_at(rows, at), now, pos)
+    with LOG.hold(cid):
+        if S.closed_day(course(cid)["rounds"][rid]):
+            raise _day_closed(r)
+        _write(
+            cid,
+            key,
+            "round.why",
+            {
+                "round": rid,
+                "at": at,
+                "words": words,
+                "claims": claims,
+                "candidates": got["candidates"],
+            },
+        )
+    return 201, {}, _one(course(cid), rid)
+
+
+def _outcome(c, rid, headers, read_body):
+    """POST /rounds/<id>/outcome {why, claim, outcome, words?}: what a claim the engine disagrees with comes to, one of the
+    three (PLAN.md Chapter 5): misread, the engine is wrong (kept as a bug with its snapshot), or we mean different things
+    (words: the new field, put in the glossary)."""
+    key = _need_key(headers)
+    body = _body(read_body)
+    w, i, outcome = body.get("why"), body.get("claim"), body.get("outcome")
+    words = _words(body, "words", 0)
+    if outcome not in OUTCOMES or not _is_int(w) or not _is_int(i):
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "outcome: misread, engine or meaning, with why and claim",
+            [{"pointer": "/outcome", "detail": " or ".join(OUTCOMES)}],
+        )
+    if outcome == "meaning" and not words:
+        raise Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            "Say what the word means to you.",
+            [{"pointer": "/words", "detail": "what it means"}],
+        )
+    cid = c["id"]
+    with LOG.hold(cid):
+        r = course(cid)["rounds"].get(rid) or {}
+        whys = r.get("whys") or []
+        if not (0 <= w < len(whys) and 0 <= i < len(whys[w]["claims"])):
+            raise Problem(404, "not-found", "Not found", "This day has no such claim.")
+        if whys[w]["claims"][i].get("agree") is not False:
+            raise Problem(
+                409,
+                "no-disagreement",
+                "Nothing to settle",
+                "The engine agrees with this claim, or has no answer for it.",
+            )
+        if not LOG.key_used(cid, key) and str(i) in whys[w]["outcomes"]:
+            raise Problem(
+                409, "settled", "Settled", "This claim has its outcome already."
+            )
+        _write(
+            cid,
+            key,
+            "round.claim_outcome",
+            {"round": rid, "why": w, "claim": i, "outcome": outcome, "words": words},
+        )
+    return 200, {}, _one(course(cid), rid)
 
 
 def _prices_now(c, r, at):
