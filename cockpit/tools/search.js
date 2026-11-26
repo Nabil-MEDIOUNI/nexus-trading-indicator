@@ -275,6 +275,72 @@ function ideaFacts({ db, idea, markets, from, to, windows, seed = 1, part = "stu
   return { windows: sheet(mine), baseline: sheet(base), horizons: HORIZONS.map((h) => h[0]) };
 }
 
+// ---- Paths: what price did next after the idea's windows (UPDATE-1.md Chapter 16, Part 2), in yardsticks known at the
+// trigger: the range of the last whole session the idea names (an idea on the Asia low: the Asia range), or the average
+// range of the last 24 1H candles when it names none. Each path runs from the trigger to the window's end (the first
+// minute out of its session window), 9 hours at most. Flipped so his direction points up (idea.side, long when none).
+const P = require("./paths.js");
+const TARGETS = [0.5, 1, 1.5, 2], STOPS = [0.5, 1, 1.5, 2];
+// the session an idea names: the first `key` its checks look up (Asia, London, NYAM...), or none
+function sessionOf(idea) {
+  const keys = [];
+  const walk = (x) => { if (x && typeof x === "object") { if (typeof x.key === "string") keys.push(x.key); for (const v of Object.values(x)) walk(v); } };
+  walk(idea.steps);
+  return keys[0] || null;
+}
+function yardstick(rows, t, key) {
+  const before = rows.filter((r) => r.t < t);
+  if (key) {
+    // walking back from the trigger: a run of the session's minutes still running at t is skipped, the one before is whole.
+    // A run ends where the session changes or the minutes jump by more than an hour (a gap between two days' sessions)
+    const same = (j) => j > 0 && K.kzOf(before[j - 1].t) === key && before[j].t - before[j - 1].t <= 3600000;
+    let i = before.length - 1;
+    if (i >= 0 && K.kzOf(before[i].t) === key && t - before[i].t <= 3600000) { while (same(i)) i--; i--; }
+    while (i >= 0 && K.kzOf(before[i].t) !== key) i--;
+    let hi = -Infinity, lo = Infinity, n = 0;
+    for (; i >= 0; i--) {
+      hi = Math.max(hi, before[i].h); lo = Math.min(lo, before[i].l); n++;
+      if (!same(i)) break;
+    }
+    return n ? { kind: `${key} range`, size: hi - lo } : null;
+  }
+  const hours = new Map();
+  for (const r of before.filter((r) => r.t >= t - 24 * 3600000)) {
+    const h = r.t - (r.t % 3600000), x = hours.get(h) || { hi: -Infinity, lo: Infinity };
+    x.hi = Math.max(x.hi, r.h); x.lo = Math.min(x.lo, r.l); hours.set(h, x);
+  }
+  const ranges = [...hours.values()].map((x) => x.hi - x.lo);
+  return ranges.length ? { kind: "1H range", size: ranges.reduce((a, b) => a + b, 0) / ranges.length } : null;
+}
+function ideaPaths({ db, idea, markets, windows, part = "study", split, max = 540 }) {
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
+  const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, paths = [], cases = [];
+  let unclean = 0, kind = null;
+  for (const coin of markets) {
+    for (const w of (windows && windows[coin]) || []) {
+      if (!inPart(w.t)) continue;
+      const back = ask.all(coin, w.t - 30 * 3600000, w.t), p0 = back.length ? back[back.length - 1].c : null;
+      const y = yardstick(back, w.t, key);
+      if (y) kind = y.kind;
+      const rows = ask.all(coin, w.t, w.t + AHEAD);
+      const kz = K.kzOf(w.t), end = (rows.find((m) => K.kzOf(m.t) !== kz) || { t: Infinity }).t;
+      const p = y && y.size > 0 ? P.pathOf(rows, { t: w.t, p0, yard: y.size, side, until: end, max }) : null;
+      if (!p || !p.length) { unclean++; continue; } // a yardstick too small to be real, or no minute after: unclean, counted
+      paths.push(p);
+      cases.push({ coin, t: w.t, day: K.berlin(w.t).day, path: p });
+    }
+  }
+  const r3 = (x) => (x == null ? x : +x.toFixed(3));
+  return {
+    yardstick: kind, side: side === 1 ? "long" : "short", cases: paths.length, unclean,
+    days: new Set(cases.map((c) => c.day)).size,
+    fan: P.fan(paths).map((x) => ({ i: x.i, n: x.n, p10: r3(x.p10), p25: r3(x.p25), p50: r3(x.p50), p75: r3(x.p75), p90: r3(x.p90) })),
+    first: P.grid(paths, TARGETS, STOPS),
+    _cases: cases, // for the comparisons and the range of luck: never shown as they are
+  };
+}
+
 // ---- a case he says it missed (plan-additions A4): at the 5m close he points to, why the idea opened no window there.
 // The step it waited on, each of its checks that fails with the value it found and what it wanted, by how much when it
 // is a number, and the change that would let the case in. -> { found, window?, outside?, step, failed: [...] }
@@ -368,4 +434,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

@@ -224,5 +224,6 @@ The Chapter 5 review (docs/simulator/reviews/chapter-5.md, 3 high, 8 medium, 6 l
 snapshot, L2 and L4, logged. c5-003 is open again until c16-002. With an idea from the form (Claude off), c5-003 passes again.
 Next: U1-1, c16-001 (from a sentence to confirmed examples, a count, paths and a plain backtest).
 Paths, piece 1 of 4: tools/paths.js, the pure part (a path in yardsticks, the fan, which came first with the stop first
-inside a minute, the range of luck from days). Next: the yardstick and the paths of an idea's windows, then the three
-comparisons, then the page.
+inside a minute, the range of luck from days). Piece 2: the yardstick (the last whole range of the session
+the idea names, else the 1H range) and the paths of an idea's windows (search.js ideaPaths). Next: the three
+comparisons and the range of luck, then the count and the page.
