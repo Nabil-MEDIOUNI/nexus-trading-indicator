@@ -10,8 +10,8 @@ later entry says otherwise.
 - Question: PLAN.md Chapter 4 asks for a whole window from the keyboard: step, take long, take short, skip, commit.
 - Choice: Shift and the right arrow step (the replay's key, kept). l and s place a long or a short at the last candle's
   close with the tool's own stop and target, exactly as a click there does, and replace a draft not placed yet. a, b and c
-  grade, Enter is Go, x is No trade today. None fires in a field, in a dialog or with Ctrl, Alt or Meta. Letters over
-  arrows: b and s are the words Buy and Sell's neighbours on the panel, and the arrows already move the chart.
+  grade, Enter is Go, x is No trade today. None fires in a field, in a dialog or with Ctrl, Alt or Meta. Letters, not
+  arrows: l for long and s for short, and the arrows already move the chart.
 - Undo: revert the commit.
 
 ### 2026-11-26. A window is served on the blind day's machinery
