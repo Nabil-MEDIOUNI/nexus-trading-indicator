@@ -183,8 +183,8 @@
    "chapter": 4,
    "kind": "fix",
    "item": "A day stepped into a quiet stretch (no trade on the market, so no candle) keeps the replay on the last candle before it: the page reads as looking back, so the keys l and s and the Latest button act wrongly. Found 2026-11-26 on ALGO 2024-01-08, no trade from 09:00 to 11:00 Berlin. The replay must stand at the day's moment, quiet or not.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "web/nexus-chart.js extendReplay: on a day with an edge, a fetch that brings no candle moves the replay's moment to the edge (the market was quiet). e2e/simulator-day.spec.js 'a step into a quiet stretch' steps inside ALGO's quiet morning and takes a long by key. It fails with the fix switched off"
   },
   {
    "id": "c5-001",
