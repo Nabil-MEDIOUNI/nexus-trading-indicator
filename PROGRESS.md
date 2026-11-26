@@ -168,5 +168,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - H3 fixed: a value known before a reading began opens no window, and Live warms as the scout does.
 - The rest of the review fixed: M4 (days on every figure), M7 (his drawing up to his moment), M8 (a failed count
   says why, the archive guard), L1, L3, and the copied month walk of the examples (c1-003). The review is closed.
-- Next: A9 and A10 (the Search page, the shape search). Then Chapter 3 with A1,
+- A9 server: the search space (POST /api/v1/search, kept off his list), each reading's fingerprint, an idea carried into a
+  simulation with its condition, fingerprint, examples, fixtures and confirmation (tests/test_simulator_ideas.py SearchPage).
+- Next: the Search page itself in the rail (a9-001's page, a9-002), then A10. Then Chapter 3 with A1,
   A3 and A4.

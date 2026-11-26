@@ -695,6 +695,82 @@ class AfterTheReview(IdeaExamples):
         self.assertIsNone(idea["count"])
 
 
+class SearchPage(IdeaExamples):
+    """plan-additions A9: the Search page's space, an idea asked and confirmed there, carried into a simulation."""
+
+    def test_an_idea_carried_from_the_search_keeps_its_condition_fingerprint_and_examples(
+        self,
+    ):
+        st, _, sp = self.req("POST", "/api/v1/search", {})
+        self.assertEqual(st, 200, sp)
+        self.assertEqual(
+            self.req("POST", "/api/v1/search", {})[2]["id"],
+            sp["id"],
+            "one search space",
+        )
+        self.assertNotIn(
+            sp["id"],
+            [x["id"] for x in self.req("GET", "/api/v1/courses")[2]["courses"]],
+            "never on his list",
+        )
+        self.assertGreater(sp["study_days"], 0)
+        # an idea there, read and judged as anywhere
+        self.day("taken")
+        target = self.c["id"]
+        self.c = C.course(sp["id"])
+        self.idea_read()
+        self.act("/ideas/i1/examples", {}, "sx1")
+        src = C.course(sp["id"])["ideas"]["i1"]
+        cases = src["examples"]["cases"]
+        self.act(
+            "/ideas/i1/verdicts",
+            {
+                "verdicts": [
+                    {"yes": x["kind"] in ("clear", "edge"), "why": "as I mean"}
+                    for x in cases
+                ]
+            },
+            "sv1",
+        )
+        src = C.course(sp["id"])["ideas"]["i1"]
+        self.assertTrue(
+            set(x["date"] for x in cases) <= set(C.course(sp["id"])["seen"]),
+            "the days it showed are seen",
+        )
+        # carried into his simulation
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{target}/ideas/import",
+            {"from": sp["id"], "idea": "i1"},
+            key="imp1",
+        )
+        self.assertEqual(st, 201, got)
+        dst = C.course(target)["ideas"]["i1"]
+        self.assertEqual(dst["condition"]["setup"], src["condition"]["setup"])
+        self.assertEqual(
+            dst["condition"]["fingerprint"], src["condition"]["fingerprint"]
+        )
+        self.assertTrue(dst["condition"]["fingerprint"])
+        self.assertEqual(dst["fixtures"], src["fixtures"], "every example he judged")
+        self.assertEqual(
+            [(x["coin"], x["t"]) for x in dst["examples"]["cases"]],
+            [(x["coin"], x["t"]) for x in cases],
+        )
+        self.assertEqual(dst["judged"]["confirmed"], src["judged"]["confirmed"])
+        self.assertEqual(dst["from"], {"course": sp["id"], "idea": "i1"})
+        # an idea that is not there, or has no condition, is not carried
+        self.problem(
+            self.req(
+                "POST",
+                f"/api/v1/courses/{target}/ideas/import",
+                {"from": sp["id"], "idea": "i9"},
+                key="imp2",
+            ),
+            404,
+            "not-found",
+        )
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,

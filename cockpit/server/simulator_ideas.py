@@ -31,6 +31,7 @@ EVENTS = (
     "idea.missed",
     "idea.reworded",
     "idea.count_failed",
+    "idea.imported",
 )
 _jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
 _jobs_lock = threading.Lock()
@@ -116,6 +117,7 @@ def fold(c, e):
             "problems": d.get("problems") or [],
             "words": d.get("words") or "",
             "broken": d.get("broken") or [],
+            "fingerprint": d.get("fingerprint") or fingerprint(d.get("setup")),
             "at": e["berlin"],
         }
     elif t == "idea.examples" and iid in c["ideas"]:
@@ -164,6 +166,10 @@ def fold(c, e):
             "enough": d.get("enough") or {},
             "at": e["berlin"],
         }
+    elif t == "idea.imported" and iid in c["ideas"]:
+        # carried from the Search page (A9): every example he judged there, kept as a fixture here too
+        c["ideas"][iid]["from"] = d.get("from")
+        c["ideas"][iid]["fixtures"] = list(d.get("fixtures") or [])
     elif t == "idea.count_failed" and iid in c["ideas"]:
         c["ideas"][iid]["count_failed"] = {
             "why": str(d.get("why") or ""),
@@ -201,6 +207,15 @@ def _parts_of(raw):
 
 
 READING_Q = "Which reading is yours?"
+
+
+def fingerprint(setup):
+    """The condition's own fingerprint: the same condition, the same print, in the Search page or a simulation."""
+    import hashlib
+
+    if not setup:
+        return None
+    return hashlib.sha256(json.dumps(setup, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def card_of(text):
@@ -344,6 +359,7 @@ def view(c):
                 "window": i["window"],
                 "words": i["words"],
                 "drawing": i.get("drawing"),
+                "from": i.get("from"),
                 "said_at": i["said_at"],
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
@@ -1107,6 +1123,103 @@ def _examples(c, iid, key):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+def _import(c, key, body):
+    """POST /courses/<id>/ideas/import {from, idea}: an idea of the Search page carried into this simulation (A9): its
+    card, its condition and fingerprint, its examples, every example he judged as a fixture, and its confirmation. Nothing
+    is done twice."""
+    src_id, src_idea = body.get("from"), body.get("idea")
+    src = C.course(src_id) if isinstance(src_id, str) else None
+    idea = _blank(src)["ideas"].get(src_idea) if src else None
+    if not idea or not idea.get("cards"):
+        raise C.Problem(
+            404, "not-found", "Not found", "There is no such idea to carry."
+        )
+    cond = idea.get("condition") or {}
+    if not cond.get("setup"):
+        raise C.Problem(
+            409,
+            "condition-first",
+            "Its condition first",
+            "Read the card into a condition first.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 201, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    j = idea.get("judged") or {}
+    confirmed = (
+        bool(j.get("confirmed"))
+        and j.get("reading") == cond.get("reading")
+        and cond.get("card") == len(idea["cards"])
+    )
+    with C.LOG.hold(cid):
+        now = _blank(C.course(cid))
+        iid = f"i{len(now['ideas']) + 1}"
+
+        def say(k, t, d):  # one event of the carried idea, each under its own key
+            C._write(cid, f"{key}|{k}" if k else key, t, {"idea": iid, **d})
+
+        say(
+            None,
+            "idea.said",
+            {
+                "window": idea["window"],
+                "words": idea["words"],
+                "drawing": idea.get("drawing"),
+            },
+        )
+        say(
+            "card",
+            "idea.carded",
+            {"card": {k: v for k, v in idea["cards"][-1].items() if k != "at"}},
+        )
+        say(
+            "cond",
+            "idea.conditioned",
+            {
+                k: cond.get(k)
+                for k in (
+                    "parts",
+                    "setup",
+                    "problems",
+                    "words",
+                    "broken",
+                    "fingerprint",
+                )
+            }
+            | {"card": 1},
+        )
+        ex = idea.get("examples") or {}
+        if ex.get("cases"):
+            say(
+                "ex",
+                "idea.examples",
+                {"condition": 1, "reading": 1, "cases": ex["cases"]},
+            )
+        if j.get("verdicts") is not None and j:
+            say(
+                "judged",
+                "idea.judged",
+                {
+                    "condition": 1,
+                    "reading": 1,
+                    "verdicts": j.get("verdicts") or [],
+                    "agreed": j.get("agreed", 0),
+                    "of": j.get("of", 0),
+                    "confirmed": confirmed,
+                },
+            )
+        say(
+            "fixtures",
+            "idea.imported",
+            {
+                "from": {"course": src_id, "idea": src_idea},
+                "fixtures": idea.get("fixtures") or [],
+            },
+        )
+        _write_card(cid, _blank(C.course(cid))["ideas"][iid], idea["cards"][-1])
+    return 201, {}, view(_blank(C.course(cid)))
+
+
 def _reword(c, iid, key, body):
     """His words changed, after a disagreement (PLAN.md Chapter 3: a no changes the wording): a new card from them. The
     condition read before is then out of date, and so are its examples and its confirmation."""
@@ -1153,6 +1266,8 @@ def route(method, cid, rest, headers, read_body):
         raise C._not_playing("takes a new idea")
     if rest == ["ideas"] and method == "POST":
         return _new(c, key, body)
+    if rest == ["ideas", "import"] and method == "POST":
+        return _import(c, key, body)
     if rest == ["ideas", "drawing"] and method == "POST":
         return _from_drawing(c, key, body)
     if (
