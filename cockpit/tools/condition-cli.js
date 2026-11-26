@@ -13,6 +13,8 @@
 //   { "do": "catalogue" }                                                     -> the facts a condition may name
 "use strict";
 const crypto = require("crypto");
+// a Berlin date of Study is in the half a session serves from, or in the half the facts read: fixed, the same every count
+const servedHalf = (day) => crypto.createHash("sha256").update(`serve|${day}`).digest()[0] % 2 === 0;
 const R = require("./condition-reader.js");
 const F = require("./fact-catalogue.js");
 const K = require("./rule-kit.js");
@@ -94,7 +96,12 @@ function ideaCount(idea, markets, from, to) {
         if (parts[p]) parts[p].push({ coin, t: e.t });
       }
     }
-    out_facts = Search.ideaFacts({ db, idea, markets, from, to, windows: byCoin });
+    // the facts are measured on half his Study days and the windows he trades blind are served from the other half, never
+    // the same day: a fact sheet never tells him how a window he is served ended (the review of Chapter 4, H1)
+    const factDays = {};
+    for (const coin of markets) factDays[coin] = byCoin[coin].filter((e) => !servedHalf(K.berlin(e.t).day));
+    out_facts = Search.ideaFacts({ db, idea, markets, from, to, windows: factDays });
+    if (out_facts) out_facts.half = true;
   } finally { db.close(); }
   // the weeks of each part inside the span: a part's windows a week are over its own weeks
   const split = H.load(), iso = (t) => new Date(t).toISOString().slice(0, 10), monday = (t) => iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY);
@@ -120,7 +127,8 @@ function ideaCount(idea, markets, from, to) {
   // the clustering: on a day with a window, how many it holds across his markets
   out.study.a_day = out.study.days ? Math.round((s.length / out.study.days) * 10) / 10 : null;
   out.facts = out_facts; // what price usually does after its Study windows, beside a random minute (Study only)
-  out.study.moments = s.map((w) => [w.coin, w.t]); // the windows a session serves from (PLAN.md Chapter 4): its count stays `windows`
+  // the windows a session serves from (PLAN.md Chapter 4), the half of Study the facts never read: its count stays `windows`
+  out.study.moments = s.filter((w) => servedHalf(K.berlin(w.t).day)).map((w) => [w.coin, w.t]);
   return out;
 }
 

@@ -879,6 +879,18 @@ class WindowRounds(IdeaExamples):
         cid = self.counted()
         windows = C.course(cid)["ideas"]["i1"]["count"]["parts"]["study"]["moments"]
         self.assertTrue(windows)
+        # their days readable, as the real history's are: a window keeps the simulation's day rules (review 4, M2)
+        import datetime
+        from zoneinfo import ZoneInfo
+
+        def berlin(t):
+            return (
+                datetime.datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin"))
+                .date()
+                .isoformat()
+            )
+
+        self.days("BTC", sorted({berlin(t) for coin, t in windows if coin == "BTC"}))
         st, _, r = self.req(
             "POST",
             f"/api/v1/courses/{cid}/rounds",

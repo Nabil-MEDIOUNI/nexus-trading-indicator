@@ -166,8 +166,13 @@ class TheSameREverywhere(MadeUpCandles, TD.DayBase):
     def test_one_committed_trade_gives_the_same_r_in_the_simulator_the_chart_backtest_and_accounts(
         self,
     ):
-        """PLAN.md Chapter 4, c4-002: the day's R, the chart's player (engine/position-play.js), the backtest's
-        (tools/scout.js play) on the same minutes, and the account's (trader_book) for that trade."""
+        """PLAN.md Chapter 4, c4-002: the day's R (the server's play_strict), the chart's player (engine/position-play.js) and
+        the backtest's (tools/scout.js play) on the same minutes, and the account's row for that trade. What it proves: the
+        three players agree on this trade. Their agreement on gaps, limits filled inside a minute, expiry and a target
+        reached before the fill is the 20 shared strict cases (fixtures/position-play-strict-cases.json, held by
+        test_position_play.py StrictCases and position-play.test.js). The account plays no trade: it reads the R the scout
+        gives it (trader_book, by design), so its line checks that the R arrives whole and moves the account by R times
+        its risk (the review of Chapter 4, M5)."""
         import subprocess
 
         import trader_book

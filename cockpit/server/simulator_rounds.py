@@ -484,6 +484,9 @@ def view(c, rid, r):
         ),  # the simulation's last event: the page keeps the newest answer of two that cross
         "n": r.get("n"),  # Day N
         "kind": r["kind"],
+        "idea": r.get(
+            "idea"
+        ),  # a window round: the idea it is a window of (PLAN.md Chapter 4)
         "status": r.get("status", "open"),
         "dealt_at": r[
             "at"

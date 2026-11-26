@@ -1402,12 +1402,19 @@ def _pick_window(c, iid, key):
     for r in served:
         by_year[r["date"][:4]] = by_year.get(r["date"][:4], 0) + 1
         by_coin[r["coin"]] = by_coin.get(r["coin"], 0) + 1
-    least = min((by_year.get(d[:4], 0), by_coin.get(coin, 0)) for coin, d, _ in choices)
-    pool = [
-        x for x in choices if (by_year.get(x[1][:4], 0), by_coin.get(x[0], 0)) == least
+    # a draw weighted towards the years and markets served least: spread over them, never the one a count would name
+    # (the review of Chapter 4, M7). Seeded by the key: a retry deals the same
+    weights = [
+        1.0 / ((1 + by_year.get(d[:4], 0)) * (1 + by_coin.get(coin, 0))) ** 2
+        for coin, d, _ in choices
     ]
     seed = int(hashlib.sha256(f"{c['id']}|{key}".encode()).hexdigest(), 16)
-    return pool[seed % len(pool)]
+    pick = (seed % 10**12) / 10**12 * sum(weights)
+    for x, w in zip(choices, weights):
+        pick -= w
+        if pick < 0:
+            return x
+    return choices[-1]
 
 
 def _copy(cid, headers, read_body):
@@ -1811,7 +1818,10 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                 409,
                 "no-day-left",
                 "No day left",
-                "You have seen every past day there is. The newest 12 months are kept back.",
+                # a window round: this idea is out of windows, not the history of days (the review of Chapter 4, L5)
+                "This idea has no window left on a day you have not seen. Trade a blind day, or count another idea."
+                if kind == "window"
+                else "You have seen every past day there is. The newest 12 months are kept back.",
             )
         _write(
             cid,
@@ -2054,17 +2064,40 @@ def _settle(cid, rid):
     now = S.position_of(course(cid)["rounds"][rid], pos) or pos
     if res["exit"] in ("stop", "target", "open") and S._num(now.get("fill")):
         data |= excursions(
-            rows, side, now["fill"], now["filled_at"], pos["stop"], ran_to, res["exit"]
+            rows,
+            side,
+            now["fill"],
+            now["filled_at"],
+            pos["stop"],
+            ran_to,
+            res["exit"],
+            res.get("R"),
+        )
+    elif S._num(pos.get("entry")) and pos["entry"]:
+        # a plan that never filled keeps its stop distance too, from its entry (the review of Chapter 4, L6)
+        data["stop_pct"] = round(
+            100 * abs(pos["entry"] - pos["stop"]) / pos["entry"], 3
         )
     _write(cid, f"{SERVER_KEY}close|{rid}|{pos['id']}", "round.closed", data)
+    if (
+        "state" not in now
+    ):  # its state never came (a restart, a failed call): asked once more (review 4, L2)
+        threading.Thread(
+            target=_freeze_state,
+            args=(cid, rid, pos["id"], r["coin"], pos["at"], pos["entry"]),
+            daemon=True,
+        ).start()
     return course(cid)
 
 
-def excursions(rows, side, fill, filled_at, stop, until, exit_):
+def excursions(rows, side, fill, filled_at, stop, until, exit_, R=None):
     """What PLAN.md Chapter 4 saves with a result beside its R: the worst point against him and the best point for him, in R,
-    and the stop's distance in percent of the fill. From the fill's minute to the minute it ended in. That last minute
-    counts only up to the exit: a stop's minute never adds a best (the stop came first, the strict player's rule), a target's
-    never a worst."""
+    and the stop's distance in percent of the fill. From the fill's minute to the minute it ended in, never a point that
+    may not have been his (the review of Chapter 4, M3, M4, L1):
+      the fill's minute adds no best when the fill was not its open (a limit filled inside it: its high may have come first)
+      the last minute of a stop or a target adds no best past the exit: the best of a target is its own R at least
+      a stop's worst is its own R: at the stop, or past it through a gap
+    """
     risk = abs(fill - stop)
     if not risk:
         return {}
@@ -2073,13 +2106,16 @@ def excursions(rows, side, fill, filled_at, stop, until, exit_):
         if x[0] < filled_at or x[0] > until:
             continue
         hi, lo = (x[2], x[3]) if side == 1 else (-x[3], -x[2])
-        last = x[0] == until
-        if not (last and exit_ == "target"):
-            worst = min(worst, (lo - side * fill) / risk)
-        if not (last and exit_ == "stop"):
+        inside = x[0] == filled_at and abs(x[1] - fill) > 1e-12
+        ended = x[0] == until and exit_ in ("stop", "target")
+        worst = min(worst, (lo - side * fill) / risk)
+        if not (inside or ended):
             best = max(best, (hi - side * fill) / risk)
-    if exit_ == "stop":
-        worst = max(worst, -1.0)  # it ended at the stop: nothing past it was his
+    if exit_ == "stop" and isinstance(R, (int, float)):
+        worst = R
+    if exit_ == "target" and isinstance(R, (int, float)):
+        best = max(best, R)
+        worst = max(worst, -1.0)  # a target reached: the stop was never touched
     return {
         "worst_R": round(worst, 2),
         "best_R": round(best, 2),

@@ -489,7 +489,8 @@
       return;
     }
     if (["a", "b", "c"].includes(k) && !e.shiftKey) return click(`#sdPos .sd-grade [data-grade="${k.toUpperCase()}"]`);
-    if (k === "Enter" && (!f || f === document.body || !f.closest || !f.closest("button, a, [role='button']"))) return click("#sdGo");
+    // Enter is Go only while nothing holds the focus, or the chart does: never from a summary, a row or a grip (review 4, L3)
+    if (k === "Enter" && (!f || f === document.body || (f.closest && f.closest("#cvChart")))) return click("#sdGo");
     if (k === "x" && !e.shiftKey) return click('#sdPos [data-ask="pass"]');
   });
 
