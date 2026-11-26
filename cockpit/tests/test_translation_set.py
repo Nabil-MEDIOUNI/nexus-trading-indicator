@@ -66,5 +66,30 @@ class TranslationSet(unittest.TestCase):
         self.assertNotIn("t1", misses, "a CANNOT where the engine has no fact is right")
 
 
+class StressSet(unittest.TestCase):
+    """UPDATE-1.md c16-s10: 50 variants of his statements with typos and French or Arabic words mixed in, each with its
+    base's right condition. A wrong translation never runs without his read-back (test_simulator_ideas, read-back-first)."""
+
+    def test_fifty_variants_each_with_its_bases_right_condition(self):
+        tw = os.path.join(HERE, "..", "tools", "test-world")
+        with open(os.path.join(tw, "translation-set.json"), encoding="utf-8") as f:
+            base = {x["id"]: x for x in json.load(f)["items"]}
+        with open(os.path.join(tw, "translation-stress.json"), encoding="utf-8") as f:
+            items = json.load(f)["items"]
+        self.assertEqual(len(items), 50)
+        self.assertEqual(
+            len({x["words"] for x in items}), 50, "each variant its own words"
+        )
+        self.assertEqual({x["kind"] for x in items}, {"typo", "french", "arabic"})
+        for x in items:
+            b = base[x["base"]]
+            self.assertEqual(
+                (x["part"], x["expected"]), (b["part"], b["expected"]), x["id"]
+            )
+            self.assertNotEqual(
+                x["words"], b["words"], f"{x['id']} differs from his words"
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
