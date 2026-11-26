@@ -81,18 +81,12 @@ function count(setup, markets, from, to, part) {
 function ideaCount(idea, markets, from, to) {
   const { DatabaseSync } = require("node:sqlite");
   const H = require("./history-split.js");
+  const Search = require("./search.js");
   const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
   const parts = { study: [], check: [], exam: [] };
   try {
     for (const coin of markets) {
-      const load = (tf, back) => T.load(db, coin, tf, from - back, to);
-      const c = {
-        b5: load("5m", 10 * DAY), b15: load("15m", 20 * DAY), b1h: load("1h", 60 * DAY),
-        htf: { "4h": load("4h", 240 * DAY), "1d": load("1d", 700 * DAY), "1w": load("1w", 1400 * DAY) },
-        minutes: (a, z) => ask.all(coin, a, z),
-      };
-      for (const e of R.run(K.handle(c, to), idea, { from, to, windowsOnly: true }).events) {
+      for (const e of Search.ideaWindows(db, null, coin, idea, from, to)) {
         const p = H.partOf(e.t);
         if (parts[p]) parts[p].push({ coin, t: e.t });
       }
