@@ -1635,3 +1635,5 @@ All opened on 24 November 2026.
 | TraderLion, The PlayBook summary | Book summary | Review by process, grade A+ and A |
 
 The papers and the official pages are the solid ones. The studies on judging before the machine, on near misses and on imitation learning come from other fields, and I apply them here by analogy. The blogs and guides are practitioner write-ups and are used for method, not as proof. Two figures from an earlier conversation, a 96 to 97 percent Asia range return rate and a 0.8 altcoin correlation, could not be found again and are not used here.
+
+Update 1: see UPDATE-1.md. It wins where the two differ.
