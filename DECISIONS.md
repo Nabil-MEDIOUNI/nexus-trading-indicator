@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. Update 2: how we build (FROM-ME.md), applied from the item after Paths piece 3
+- His ten rules, kept as written in FROM-ME.md: light ticks, checks by risk at three moments only (a module while
+  building, the change tier and the pages' browser files once an item ends, the full tier and the reviewer once a
+  chapter ends), never idle while a run goes and never edit cockpit/server, cockpit/web or an existing test while a run
+  is live, small things grouped, the Edit tool only, reviews at a chapter's end, one rerun under load, a checkpoint for
+  him at each chapter's end, the pace measured, the rules copied into the until-done skill.
+- First item under it, its own: the change tier made to fit the change (.until-done.json maps each file to its test
+  modules), measured before and after in PROGRESS.md.
+- Undo: his next note in FROM-ME.md.
+
 ### 2026-11-26. An idea from the form, with Claude off
 - The form gives each part's line in the reader's own language, and the same check, said back words and assembly run as
   for a line Claude writes (simulator_ideas._form, then _condition with the given lines). The card is written by code

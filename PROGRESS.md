@@ -203,6 +203,15 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   twice after, alone. Then Chapter 3 with A1,
   A3 and A4.
 
+## Update 2 (2026-11-26): how we build
+
+FROM-ME.md holds his ten rules, applied from the item after Paths piece 3 (67b3886b). The first item under them: the
+change tier made to fit the change. Done: .until-done.json "reaches" maps each changed server file to the test modules
+whose top-level imports reach it, or that are named for it, a tool to the server modules that run it by name. A change
+the map does not cover, or to server.py or test_server.py, runs the whole list as before. Measured: before, 272 to 351 s
+whatever changed (today's logs). After, 94 s for docs and config, plus a module's own tests for a server change (the
+claims: test_simulator_claims, 8 s). The full tier still runs everything at each chapter's end. Then U1-1 goes on.
+
 ## Update 1 (2026-11-26): Chapters 16 and 17, in this order
 
 UPDATE-1.md beside PLAN.md wins where the two differ. 43 items added to PROGRESS.json, all failing, each with its stage:
