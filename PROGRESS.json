@@ -135,8 +135,8 @@
    "chapter": 3,
    "kind": "done when",
    "item": "tools/live-vs-backtest.js shows the live detector finds the scout's windows one for one.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/live-vs-backtest.js --ideas replays Live (condition-live.js windows, on the detector's candles as they stood) at each day's end against the scout (search.js ideaWindows): tests/idea-live.test.js finds them the same one for one, none early, and Live sees each window at its close and never a minute sooner"
   },
   {
    "id": "c3-004",
