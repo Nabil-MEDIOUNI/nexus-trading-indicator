@@ -567,6 +567,12 @@ def _fold_one(cid, c, e):
                 "grade": d.get("grade") if d.get("grade") in GRADES else None,
             }
         )
+    elif t == "round.state":
+        pos = S.position_of(c["rounds"].get(d.get("round")) or {}, d)
+        if pos and "state" not in pos and isinstance(d.get("state"), dict):
+            pos["state"] = d[
+                "state"
+            ]  # the engine's entry state at its minute, frozen once
     elif t == "round.cancelled":
         r = c["rounds"].get(d.get("round"))
         pos = S.position_of(r or {}, d)
@@ -778,6 +784,13 @@ def _fold_one(cid, c, e):
             "gap": bool(d.get("gap")),
             "why": d.get("why"),
         }
+        for k in (
+            "worst_R",
+            "best_R",
+            "stop_pct",
+        ):  # saved with the result (PLAN.md Chapter 4)
+            if S._num(d.get(k)):
+                pos["closed"][k] = d[k]
         if d["exit"] == "not triggered":
             # the price came to the entry and did not trade through it: said, never counted as a trade
             pos["closed"]["touched"] = d.get("touched") is True
@@ -2038,8 +2051,40 @@ def _settle(cid, rid):
     }
     if res["exit"] == "not triggered":
         data["touched"] = info.get("touched") is True
+    now = S.position_of(course(cid)["rounds"][rid], pos) or pos
+    if res["exit"] in ("stop", "target", "open") and S._num(now.get("fill")):
+        data |= excursions(
+            rows, side, now["fill"], now["filled_at"], pos["stop"], ran_to, res["exit"]
+        )
     _write(cid, f"{SERVER_KEY}close|{rid}|{pos['id']}", "round.closed", data)
     return course(cid)
+
+
+def excursions(rows, side, fill, filled_at, stop, until, exit_):
+    """What PLAN.md Chapter 4 saves with a result beside its R: the worst point against him and the best point for him, in R,
+    and the stop's distance in percent of the fill. From the fill's minute to the minute it ended in. That last minute
+    counts only up to the exit: a stop's minute never adds a best (the stop came first, the strict player's rule), a target's
+    never a worst."""
+    risk = abs(fill - stop)
+    if not risk:
+        return {}
+    worst = best = 0.0
+    for x in rows:
+        if x[0] < filled_at or x[0] > until:
+            continue
+        hi, lo = (x[2], x[3]) if side == 1 else (-x[3], -x[2])
+        last = x[0] == until
+        if not (last and exit_ == "target"):
+            worst = min(worst, (lo - side * fill) / risk)
+        if not (last and exit_ == "stop"):
+            best = max(best, (hi - side * fill) / risk)
+    if exit_ == "stop":
+        worst = max(worst, -1.0)  # it ended at the stop: nothing past it was his
+    return {
+        "worst_R": round(worst, 2),
+        "best_R": round(best, 2),
+        "stop_pct": round(100 * risk / fill, 3),
+    }
 
 
 def _day_closed(r):
@@ -2377,7 +2422,62 @@ def _position(c, rid, headers, read_body):
             )
         _write(cid, key, "round.placed", data)
         c = course(cid)
+        ev = LOG.event_of(cid, key)
+        if ev:  # the engine's entry state at that minute, frozen beside the take (PLAN.md Chapter 4, Commit)
+            threading.Thread(
+                target=_freeze_state,
+                args=(
+                    cid,
+                    rid,
+                    f"p{ev['n']}",
+                    c["rounds"][rid]["coin"],
+                    at,
+                    data["entry"],
+                ),
+                daemon=True,
+            ).start()
     return 201, {}, _one(c, rid)
+
+
+def _entry_state(coin, at, entry):
+    """Every indicator on every timeframe at the minute, from the history (tools/entry-state.js). None without one."""
+    import subprocess
+
+    import market_candles
+
+    if not market_candles.has_history():
+        return None
+    tool = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "tools", "entry-state.js"
+    )
+    try:
+        r = subprocess.run(
+            ["node", "--no-warnings", tool, coin, str(int(at)), repr(float(entry))],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+ENTRY_STATE = _entry_state  # a test puts its own here
+
+
+def _freeze_state(cid, rid, pid, coin, at, entry):
+    """Written once, beside the take: the engine of today may read the minute otherwise tomorrow. Kept on the server: it
+    holds the true prices, so the page never sees it while the day is blind."""
+    state = ENTRY_STATE(coin, at, entry)
+    if not state:
+        return
+    with LOG.hold(cid):
+        _write(
+            cid,
+            f"{SERVER_KEY}state|{rid}|{pid}",
+            "round.state",
+            {"round": rid, "id": pid, "at": at, "state": state},
+        )
 
 
 def _words(body, name, least=1):

@@ -179,5 +179,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c4-002 passes: one trade, one R in the simulator, the chart, the backtest and the account.
 - c4-003 passes: a window by the keys, l and s take a long or a short at the price now, a b c grade, Enter is Go,
   x is No trade today. The ? list names them.
-- Next: c4-004 (a scripted batch of 40). Then Chapter 3 with A1,
+- c4-004 passes: a scripted batch of 40 with every record complete. A result now saves the worst and the best
+  point in R and the stop in percent, and a take freezes the engine's entry state beside it (server only).
+- For HANDOFF.md: his own first batch of windows is a step there.
+- Next: the Chapter 4 review, then Chapter 5. Then Chapter 3 with A1,
   A3 and A4.

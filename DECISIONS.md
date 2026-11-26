@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. What a complete record holds
+- Question: PLAN.md Chapter 4 asks that every record of a batch of 40 is complete. Complete against what?
+- Choice: against the plan's own lists. Commit: the minute, the side, entry, stop and target, the grade, the fill and
+  the engine's entry state at that minute. Reveal: the exit, R, minutes held, the worst and the best point in R and the
+  stop's distance in percent. A pass: its reason. The worst and the best count the exit's minute only up to the exit
+  (a stop's minute adds no best, the strict player's rule). The entry state is frozen in the background after the take
+  (tools/entry-state.js takes seconds) and kept on the server only: it holds true prices. The why as his first chat
+  message is Chapter 5's.
+- Undo: revert the commit. Records written before keep no worst, best or state.
+
 ### 2026-11-26. The keys of a window
 - Question: PLAN.md Chapter 4 asks for a whole window from the keyboard: step, take long, take short, skip, commit.
 - Choice: Shift and the right arrow step (the replay's key, kept). l and s place a long or a short at the last candle's
