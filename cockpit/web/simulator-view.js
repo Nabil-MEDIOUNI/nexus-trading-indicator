@@ -450,15 +450,15 @@
     const cardOf = (i) => {
       const k = i.card, q = k.questions || [];
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
-      return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
-        + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}</dl>`
+      return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(i.window === "any" ? "Any time of day" : nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
+        + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}${row("How often", k.how_often === "one a day" ? "" : k.how_often)}</dl>`
         + (q.length ? "" : conditionOf(i) + examplesOf(i))
         + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
     $("simIdeas").innerHTML = `<h3 id="simIdeasH">Ideas</h3>`
       + (ideas.length ? ideas.map(cardOf).join("") : `<p class="k">Pick a session window and say what you look for there. Claude writes it back as a card, and asks where your words leave a choice open.</p>`)
-      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></div>`
+      + `<form class="sim-idea-new" id="simIdeaForm" novalidate><div class="sim-field"><label for="simIdeaWin">Window</label><select id="simIdeaWin">${WINDOWS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}<option value="any">Any time of day</option></select></div>`
       + `<div class="sim-field"><label for="simIdeaWords">What you look for</label><textarea id="simIdeaWords" rows="3" maxlength="2000" aria-describedby="simIdeaErr"></textarea></div>`
       + `<p class="sim-err" id="simIdeaErr" role="alert">${esc(ideaErr)}</p><div class="sim-actions"><button type="submit" class="btn primary" id="simIdeaGo">Write the card</button></div></form>`;
   }

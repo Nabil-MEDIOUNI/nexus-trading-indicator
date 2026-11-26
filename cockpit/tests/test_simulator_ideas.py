@@ -449,5 +449,128 @@ class IdeaCount(IdeaExamples):
             )
 
 
+WORLD_JS = r"""
+const W = require(process.argv[1] + "/tools/test-world/markets.js"), MK = require(process.argv[1] + "/engine/market.js");
+const { DatabaseSync } = require("node:sqlite");
+const w = W.build({ size: "tiny", kind: "shapes", seed: 5, dir: process.argv[2], names: ["BTC", "ETH"] });
+const db = new DatabaseSync(w.file, { readOnly: true }), HOUR = 3600000, legs = {};
+for (const coin of w.markets) {
+  const bars = db.prepare("SELECT t, o, h, l, c FROM agg WHERE pair=? AND tf='1h' ORDER BY t").all(coin).map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c }));
+  const labels = MK.swingStructureSeries(bars, 10).labels;
+  legs[coin] = w.shapes.filter((p) => p.shape === 2 && p.coin === coin && p.endAt).flatMap((p) => [p.low, ...(p.next ? [p.next.low] : [])])
+    .map((low) => { const lo = labels.find((x) => x.price === low); return lo ? bars[lo.confirmedAt].time + HOUR : null; }).filter((t) => t != null && t < w.to);
+}
+db.close();
+console.log(JSON.stringify({ file: w.file, from: w.from, to: w.to, legs }));
+"""
+
+
+class ShapeTwo(TR.RoundsBase):
+    """plan-additions A1, a1-002: a shape 2 idea from his sentence to a confirmed condition and a count, on the shapes
+    world laid under BTC and ETH, its count held to the legs the world planted."""
+
+    def setUp(self):
+        super().setUp()
+        import json
+        import subprocess
+        import tempfile
+
+        import readable_days
+
+        self.wdir = tempfile.mkdtemp()
+        cockpit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        got = subprocess.run(
+            ["node", "--no-warnings", "-e", WORLD_JS, cockpit, self.wdir],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.world = json.loads(got.stdout.strip().splitlines()[-1])
+        self.saved_db = os.environ.get("NEXUS_KRAKEN_DB")
+        os.environ["NEXUS_KRAKEN_DB"] = self.world["file"]
+        readable_days.build(self.world["file"], self.index, ["BTC", "ETH"])
+        self.saved_cmd, claude_runner.CLAUDE_CMD = claude_runner.CLAUDE_CMD, FAKE
+
+    def tearDown(self):
+        claude_runner.CLAUDE_CMD = self.saved_cmd
+        if self.saved_db is None:
+            os.environ.pop("NEXUS_KRAKEN_DB", None)
+        else:
+            os.environ["NEXUS_KRAKEN_DB"] = self.saved_db
+        import shutil
+
+        shutil.rmtree(self.wdir, ignore_errors=True)
+        super().tearDown()
+
+    def test_from_his_sentence_to_a_confirmed_condition_and_a_count_of_every_planted_leg(
+        self,
+    ):
+        import simulator_rounds as S
+
+        S.TODAY = lambda: "2027-12-01"
+        st, _, c = self.req(
+            "POST",
+            "/api/v1/courses",
+            {"name": "Legs", "style": "swing", "markets": ["BTC", "ETH"]},
+            key="legs",
+        )
+        self.assertEqual(st, 201, c)
+        cid, base = c["id"], f"/api/v1/courses/{c['id']}/ideas"
+        st, _, got = self.req(
+            "POST",
+            base,
+            {"window": "any", "words": "a 1H swing leg down of 4 percent"},
+            key="s1",
+        )
+        self.assertEqual(st, 201, got)
+        card = got["ideas"][0]["card"]
+        self.assertEqual((card["how_often"], card["questions"]), ("one a leg", []))
+        st, _, got = self.req("POST", f"{base}/i1/condition", {}, key="s2")
+        self.assertEqual(st, 200, got)
+        setup = got["ideas"][0]["condition"]["setup"]
+        self.assertEqual(setup["once"]["fact"], "leg", "one window a leg")
+        self.assertEqual(len(setup["bind"]["windows"]), 7, "any time of day")
+        st, _, got = self.req("POST", f"{base}/i1/examples", {}, key="s3")
+        self.assertEqual(st, 200, got)
+        cases = C.course(cid)["ideas"]["i1"]["examples"]["cases"]
+        self.assertTrue(
+            any(x["kind"] in ("clear", "edge") for x in cases),
+            "the planted legs give examples",
+        )
+        # his judgment is his: written as the page writes it, all agreeing
+        C._write(
+            cid,
+            "judge",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        st, _, got = self.req("POST", f"{base}/i1/count", {}, key="s4")
+        self.assertEqual(st, 202, got)
+        t0 = time.time()
+        while time.time() - t0 < 180:
+            idea = self.req("GET", base)[2]["ideas"][0]
+            if idea["count"] and not idea["counting"]:
+                break
+            time.sleep(0.3)
+        n = idea["count"]["parts"]["study"]
+        import simulator_conditions as K
+        import readable_days
+
+        sp = K.span(C.course(cid))
+        want = 0
+        for coin, legs in self.world["legs"].items():
+            a = readable_days.midnight(sp[coin][0])
+            want += len([t for t in legs if t >= a])
+        self.assertGreater(want, 0)
+        self.assertEqual(n["windows"], want, "every planted leg in the span, once each")
+
+
 if __name__ == "__main__":
     unittest.main()

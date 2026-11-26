@@ -45,6 +45,17 @@ KZ = {
     "ny_pm": "NYPM",
     "after_ny_pm": "Out3",
 }
+ALL_DAY = [
+    "Asia",
+    "London",
+    "Out1",
+    "NYAM",
+    "Out2",
+    "NYPM",
+    "Out3",
+]  # "any": an idea of the higher timeframes
+# how often a window opens (plan-additions A1): one a day, or one a value the condition names (a leg, a gap)
+OFTEN = {"one a day": None, "one a leg": "leg", "one a gap": "gaps"}
 
 # the parts a card's condition may have, the grammar's own (simulator_conditions.ASK)
 PARTS = ("context", "point of interest", "invalidation")
@@ -61,6 +72,7 @@ THE FORMAT (JSON, nothing else)
  "expect": "what he expects to do with it, as far as he knows now, or empty",
  "drop_if": "what result would make him drop it, or empty",
  "window": {"opens": "the moment a window opens, at a candle's close", "expires": "when it expires"},
+ "how_often": "one a day" | "one a leg" | "one a gap",
  "questions": ["a question for each choice his words leave open"]}"""
 
 
@@ -171,6 +183,9 @@ def card_of(text):
             "opens": str(win.get("opens") or "").strip(),
             "expires": str(win.get("expires") or "").strip(),
         },
+        "how_often": got.get("how_often")
+        if got.get("how_often") in OFTEN
+        else "one a day",
         "questions": [
             str(q).strip() for q in got.get("questions") or [] if str(q).strip()
         ][:8],
@@ -292,6 +307,7 @@ WINDOWS = (
     "ny_midday",
     "ny_pm",
     "after_ny_pm",
+    "any",
 )
 
 
@@ -376,6 +392,16 @@ def _answers(c, iid, key, body):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+def _first_ref(steps, fact):
+    for st in steps:
+        for ch in st.get("checks") or []:
+            for c in ch.get("any") or [ch]:
+                r = c.get("ref") or {}
+                if r.get("fact") == fact:
+                    return {k: v for k, v in r.items() if k != "field"}
+    return None
+
+
 def _condition(c, iid, key):
     """The card's parts read into one condition by the writer of lines (simulator_conditions ask and proposal), each
     checked and said back by the reader, then assembled as an idea in the reader's windows mode. A part the engine cannot
@@ -421,7 +447,18 @@ def _condition(c, iid, key):
             ]
     got = {"idea": None, "problems": [], "words": ""}
     if not any(x["gap"] for x in parts):
-        got = K.reader({"do": "idea", "window": KZ[idea["window"]], "lines": lines})
+        bind = ALL_DAY if idea["window"] == "any" else [KZ[idea["window"]]]
+        got = K.reader({"do": "idea", "windows": bind, "lines": lines})
+        # one a leg or one a gap: the first leg or gap its condition names gives the window's name, its moment
+        fact = OFTEN.get(card.get("how_often") or "one a day")
+        if fact and got["idea"]:
+            ref = _first_ref(got["idea"]["steps"], fact)
+            if ref:
+                got["idea"]["once"] = {**ref, "field": "at"}
+            else:
+                got["problems"] = got["problems"] + [
+                    f"it opens {card['how_often']}, but names no {fact}"
+                ]
     # his examples kept as fixtures: the new reading must still open on each he confirmed and on none he refused
     broken = []
     if got["idea"] and not got["problems"] and idea.get("fixtures"):
