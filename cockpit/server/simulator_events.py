@@ -52,6 +52,7 @@ VERSIONS = {
     "round.placed": 1,  # a position: side, entry, stop, target, at the price of the moment or as a plan that waits
     "round.replanned": 1,  # a plan changed before it filled: its new entry, stop and target, from the day's moment
     "round.filled": 1,  # where a position filled (the open of its first minute), written once that minute has closed
+    "round.state": 1,  # the engine's entry state at a take's minute, frozen once beside it
     "round.closed": 1,  # a position's result, written once the day has passed its exit
     "round.cancelled": 1,  # a plan he withdrew before it filled, with what broke it
     "round.submitted": 1,  # a trade finished: it has its outcome and he submitted it

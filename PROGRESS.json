@@ -175,8 +175,8 @@
    "chapter": 4,
    "kind": "done when",
    "item": "A scripted user trades a batch of 40 and every record is complete. My own first batch is a step in the handoff.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tests/test_simulator_batch.py ScriptedBatch: 40 blind days through the API, 20 takes and 20 passes, 40 different days, 10 stops and 10 targets. Each take holds its minute, prices, grade, fill, the engine's entry state frozen beside it, its exit, R, minutes held, worst and best in R and the stop in percent. Each pass holds its reason. Excursions checks the worst and best by hand. His own first batch is a step of HANDOFF.md"
   },
   {
    "id": "c5-001",
