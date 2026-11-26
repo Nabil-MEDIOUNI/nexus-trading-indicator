@@ -176,5 +176,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - a10-001 passes: charts like this one, Study only, never past the cursor, the same list twice.
 - Chapter 4: a window of his confirmed idea is served as a blind round at its open (kind window, spread over years and
   markets, never a seen day). c4-001 passes.
-- Next: c4-002 (one R everywhere), c4-003 (a window by keys), c4-004 (a scripted batch of 40). Then Chapter 3 with A1,
+- c4-002 passes: one trade, one R in the simulator, the chart, the backtest and the account.
+- Next: c4-003 (a window by keys), c4-004 (a scripted batch of 40). Then Chapter 3 with A1,
   A3 and A4.
