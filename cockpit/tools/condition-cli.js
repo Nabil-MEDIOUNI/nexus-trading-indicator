@@ -113,7 +113,8 @@ function ideaCount(idea, markets, from, to) {
       fan: thin(mine.fan, ["i", "n", "p10", "p25", "p50", "p75", "p90"]), first: mine.first,
       normal: { cases: comp.normal.cases, days: comp.normal.days, fan: thin(comp.normal.fan, ["i", "p25", "p50", "p75"]) },
       move: { cases: comp.move.cases, days: comp.move.days, fan: thin(comp.move.fan, ["i", "p25", "p50", "p75"]) },
-      cells: comp.cells.map((c) => ({ target: c.target, stop: c.stop, idea: range(c.idea), normal: range(c.normal), move: range(c.move), differs: c.differs })),
+      level: comp.level ? { cases: comp.level.cases, days: comp.level.days } : null,
+      cells: comp.cells.map((c) => ({ target: c.target, stop: c.stop, idea: range(c.idea), normal: range(c.normal), move: range(c.move), level: range(c.level), differs: c.differs })),
     };
     // the plain version (Chapter 16 Part 2): the idea's windows and the normal moments traded the same simplest way, in R
     const plain = Search.plainTrades({ db, idea, markets, windows: factDays, paths: mine });

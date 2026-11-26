@@ -511,6 +511,15 @@ later entry says otherwise.
 - Source: PLAN.md, How to work, Git. The session's standing rule: never merge or push.
 - Undo: none needed.
 
+### 2026-11-26. The third comparison of Paths
+- Question: "a level that means nothing" for an idea, and how a cell "differs".
+- Choice: the level the idea names (the first session high or low in its checks) moved by a seeded random 25 to 75
+  percent of that session's range, up or down. Its trigger is the first 1m that trades through it inside the same window,
+  read from the next 5m close like any case. A cell differs only apart from all three. An idea that names no level
+  has no third comparison, and its cells say "apart from both".
+- Source: UPDATE-1.md Chapter 16, Part 2, the comparisons. Measured directly, so the reader needs no offset.
+- Undo: drop the `named` block and `level` in tools/search.js ideaComparisons, and its line on the idea page.
+
 ## Carried over from docs/simulator-design.md, the decision log (decisions 1 to 63)
 
 Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where PLAN.md replaces one, a dated entry under
