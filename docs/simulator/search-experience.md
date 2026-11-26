@@ -27,3 +27,5 @@ Show whether Search is waiting for a definition, finding candidates, counting, o
 5. Before claiming the experience works on the desk, walk one real Study idea from its chart or words through the rule read-back and cases. Use synthetic tests to prove behavior and record the live walkthrough separately. The speed result is reported on its existing benchmark.
 
 Use this review method at later chapter checkpoints too. Start from a task the trader actually wants to finish, walk it on the running desk, and check that the next action and its result are clear without an explanation. Log specific gaps with a reproduction and an acceptance check. Route each gap to the relevant feature without reopening unrelated work.
+
+Use the [trader research register](trader-research-ideas.md) for new ideas, agent-assisted statistics and the unseen-idea acceptance check.
