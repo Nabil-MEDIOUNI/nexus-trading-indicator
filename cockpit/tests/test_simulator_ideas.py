@@ -615,6 +615,13 @@ class IdeaCount(IdeaExamples):
         self.assertNotIn("_cases", json.dumps(paths), "never a case as it is")
         self.assertIn("normal", paths)
         self.assertIn("move", paths)
+        # the plain version: the windows and the normal moments traded the simplest way, in R, with luck from days
+        plain = paths["plain"]
+        self.assertGreater(plain["trades"], 0)
+        self.assertTrue(
+            plain["mean"]["low"] <= plain["mean"]["value"] <= plain["mean"]["high"]
+        )
+        self.assertIn("trades", plain["normal"])
         self.assertEqual(
             sum(x["windows"] for x in n["study"]["by_weekday"].values()),
             n["study"]["windows"],

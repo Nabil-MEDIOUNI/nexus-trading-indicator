@@ -547,7 +547,12 @@
       + `<thead><tr><th scope="col">Target, stop</th>${stops.map((s) => `<th scope="col">Stop ${s}</th>`).join("")}</tr></thead><tbody>`
       + targets.map((t) => `<tr><th scope="row">Target ${t}</th>${stops.map((s) => { const c = cell(t, s); return `<td>${pct(c.idea)}<br><span class="k">normal ${pct(c.normal)}, move ${pct(c.move)}</span>${c.differs ? `<br><b>differs</b>` : ""}</td>`; }).join("")}</tr>`).join("")
       + `</tbody></table>`;
-    return `<div class="sim-paths">${head}${fan}${table}</div>`;
+    // the plain version: the simplest trade of the idea, a benchmark, never a system (Chapter 16 Part 2)
+    const p = x.plain, rR = (r) => (r ? `${r.value >= 0 ? "+" : ""}${r.value.toFixed(2)}R (${r.low.toFixed(2)} to ${r.high.toFixed(2)})` : "none");
+    const plain = p && p.trades
+      ? `<p><b>The plain version</b></p><p class="k">Its simplest trade, a benchmark and not a system: ${esc(p.rule)}. ${plural(p.trades, "trade", "trades")} on ${plural(p.days, "day", "days")}: a middle of ${rR(p.mean)} a trade, ${Math.round(p.won.value * 100)}% won. The same trade at normal moments: ${rR(p.normal.mean)} on ${plural(p.normal.trades, "trade", "trades")}.</p>`
+      : "";
+    return `<div class="sim-paths">${head}${fan}${plain}${table}</div>`;
   }
   // a case he says it missed (plan-additions A4): a market and a Berlin moment of Study, and why it opened no window
   // there: the part that failed, what it found, by how much, and the change that lets it in, said, never made for him

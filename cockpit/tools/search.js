@@ -422,6 +422,39 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
   return { normal: groupOf(normal), move: groupOf(move), cells, _normal: normal, _move: move };
 }
 
+// ---- the plain version (UPDATE-1.md Chapter 16, Part 2, "The plain version"): the simplest trade of the idea, try one
+// of its family. In at the next 1m open after the trigger in his card's direction (long when none), stop and target one
+// yardstick away, out at the window's end. Played by the engine's strict player (held to server/position_result.py by
+// the shared strict cases), given the minutes to the expiry only: a trade it leaves open is closed at the last close
+// before the expiry. The tick: the smallest price step of the 30 hours before the trigger. Each R with its day, the mean
+// and the share won each with its range of luck from days
+function plainTrades({ db, idea, markets, windows, part = "study", split, paths, max = 540, seed = 1 }) {
+  const PP = require("../engine/position-play.js"), Sc = require("./scout.js");
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const mine = paths || ideaPaths({ db, idea, markets, windows, part, split, max });
+  const side = idea.side === "short" ? -1 : 1, trades = [];
+  for (const c of mine._cases) {
+    const expiry = c.path[c.path.length - 1].t + 60000, yard = c.yard.size;
+    const bars = ask.all(c.coin, c.t, expiry).map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c }));
+    if (!bars.length) continue;
+    const back = ask.all(c.coin, c.t - 30 * 3600000, c.t).map((r) => ({ open: r.o, high: r.h, low: r.l, close: r.c }));
+    const tick = Sc.tickOf(back), entry = bars[0].open;
+    if (!(tick > 0)) continue;
+    const got = PP.play(bars, { side, entryTime: c.t, entry, stop: entry - side * yard, target: entry + side * yard, market: true }, [], { strict: true, tick });
+    if (got.exit === "no trade" || got.exit === "unknown") continue;
+    const R = got.exit === "open" ? (side * (bars[bars.length - 1].close - entry)) / yard : got.R;
+    trades.push({ coin: c.coin, t: c.t, day: c.day, R, exit: got.exit === "open" ? "expiry" : got.exit, expiry, yard, tick });
+  }
+  const mean = (xs) => (xs.length ? xs.reduce((a, x) => a + x.R, 0) / xs.length : null);
+  const won = (xs) => (xs.length ? xs.filter((x) => x.R > 0).length / xs.length : null);
+  return {
+    side: side === 1 ? "long" : "short", trades,
+    days: new Set(trades.map((x) => x.day)).size,
+    mean: trades.length ? P.luck(trades, mean, { seed }) : null,
+    won: trades.length ? P.luck(trades, won, { seed }) : null,
+  };
+}
+
 // ---- a case he says it missed (plan-additions A4): at the 5m close he points to, why the idea opened no window there.
 // The step it waited on, each of its checks that fails with the value it found and what it wanted, by how much when it
 // is a number, and the change that would let the case in. -> { found, window?, outside?, step, failed: [...] }
@@ -515,4 +548,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
