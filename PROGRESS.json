@@ -215,8 +215,8 @@
    "chapter": 5,
    "kind": "done when",
    "item": "On a fixture of 40 whys written the way I talk, at least 90 percent of the sentences map to a claim. The rest are listed as candidates for a new type.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "server/simulator_claims.py parse: plain code, no AI. tests/test_simulator_claims.py on tests/fixtures/claims-whys.json: 97 of 103 sentences (94.2%) map to a claim, each sentence to the types it should, and the 6 others come back as candidates. The fixture is written the way he talks but made up: 40 of his own whys are a step of HANDOFF.md"
   },
   {
    "id": "c5-005",

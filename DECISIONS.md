@@ -6,6 +6,18 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. His why read as claims in plain code
+- Question: PLAN.md Chapter 5 maps each sentence of his why to claims of a fixed list. By Claude or by code?
+- Choice: by plain code (server/simulator_claims.py), so it works with AI switched off, gives the same claims every
+  time, and costs nothing. A sentence is cut into clauses, and each clause is read once in a fixed order: a stop, a
+  target or a skip takes it whole, a fib or ratio is a tool, else bias, trigger, level and zone side by side. A sentence
+  no type covers is a candidate for a new type. Claude may later restate or ask about a missing field, never decide the
+  claims.
+- The fixture of 40 whys is made up in his way of talking (his reviews stay in his data, never in git), and was written
+  beside the parser: it measures the parser on my picture of his words. His own 40 whys are the real measure: a step of
+  HANDOFF.md.
+- Undo: revert the commit.
+
 ### 2026-11-26. After the Chapter 4 review
 - The facts and the served windows: Study's dates are split in two by a fixed hash of the date. The fact sheet reads
   one half, the windows are served from the other, never the same day (H1). Half the facts' sample, kept honest.
