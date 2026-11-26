@@ -64,7 +64,8 @@ function windows({ candles, now, since, setup }) {
   const c = typeof raw === "function"
     ? { ...candles, minutes: (a, z) => raw(a, z).map((m) => ("t" in m ? m : { t: m.time, o: m.open, h: m.high, l: m.low, c: m.close })) }
     : candles;
-  return R.run(K.handle(c, now), idea, { from, to: now, windowsOnly: true }).events.map(({ t, known, kept }) => ({ t, known, kept }));
+  // warm two days, as the scout reads (search.js ideaWindows): the same windows from `from` on
+  return R.run(K.handle(c, now), idea, { from: from - 2 * 86400000, to: now, windowsOnly: true }).events.filter((e) => e.t >= from).map(({ t, known, kept }) => ({ t, known, kept }));
 }
 
 module.exports = { scan, windows };

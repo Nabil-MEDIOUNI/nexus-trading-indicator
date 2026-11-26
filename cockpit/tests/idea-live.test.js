@@ -29,7 +29,7 @@ test("live-vs-backtest --ideas: Live's windows are the scout's, one for one", ()
   const out = execFileSync(process.execPath, [path.join(__dirname, "..", "tools", "live-vs-backtest.js"), "--ideas", file, "--from", String(from), "--to", String(to), "--coins", world.markets.join(",")], { env: { ...process.env, NEXUS_KRAKEN_DB: world.file }, encoding: "utf8" });
   const got = JSON.parse(out.trim().split("\n").pop());
   assert.ok(got.same > 0, "windows to compare");
-  assert.deepStrictEqual({ liveOnly: got.liveOnly, scoutOnly: got.scoutOnly, early: got.early }, { liveOnly: 0, scoutOnly: 0, early: 0 });
+  assert.deepStrictEqual({ liveOnly: got.liveOnly, scoutOnly: got.scoutOnly, late: got.late }, { liveOnly: 0, scoutOnly: 0, late: 0 });
 });
 
 test("Live sees a window at its close, never a minute sooner", () => {
@@ -45,4 +45,35 @@ test("Live sees a window at its close, never a minute sooner", () => {
   } finally {
     db.close();
   }
+});
+
+// the review of Chapter 3, H3: an idea that opens one window a leg, Live started in the middle of a leg
+test("one window a leg: Live started mid leg opens none for it, and agrees with the scout from there", () => {
+  const shapes = W.build({ size: "tiny", kind: "shapes", seed: 5, dir });
+  const LEG = { tf: "1h", fact: "leg", kind: "swing", pivot: 10 };
+  const legIdea = { bind: { windows: ["Asia", "London", "Out1", "NYAM", "Out2", "NYPM", "Out3"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, steps: [{ checks: [{ ref: { ...LEG, field: "dir" }, is: -1 }, { ref: { ...LEG, field: "size" }, op: ">=", than: 4 }] }], once: { ...LEG, field: "at" } };
+  const db = new DatabaseSync(shapes.file, { readOnly: true });
+  try {
+    const coin = shapes.markets[0], scout = S.ideaWindows(db, null, coin, legIdea, shapes.from + 2 * DAY, shapes.to);
+    assert.ok(scout.length >= 2);
+    let checked = 0;
+    for (const w of scout) {
+      const since = w.t + 3600000, now = Math.min(shapes.to, since + 6 * 3600000); // an hour after a window opened
+      const live = CL.windows({ candles: D.candlesOf(db, coin, now), now, since, setup: { idea: legIdea, since } });
+      const fromScout = S.ideaWindows(db, null, coin, legIdea, since, now);
+      assert.deepStrictEqual(live.map((x) => x.t), fromScout.map((x) => x.t), `Live and the scout from ${new Date(since).toISOString()}`);
+      assert.ok(!live.some((x) => x.t < w.t + 6 * 3600000 && x.t >= since && x.t <= since + 3600000), "no window for the leg it started in");
+      checked++;
+    }
+    assert.ok(checked >= 2);
+  } finally {
+    db.close();
+  }
+  // and the tool on the leg idea, from the middle of the span
+  const file = path.join(dir, "leg-idea.json");
+  fs.writeFileSync(file, JSON.stringify([{ name: "a 1H leg down of 4 percent", idea: legIdea }]));
+  const mid = shapes.from + Math.floor((shapes.to - shapes.from) / 2 / 3600000) * 3600000 + 1800000;
+  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "tools", "live-vs-backtest.js"), "--ideas", file, "--from", String(mid), "--to", String(shapes.to), "--coins", shapes.markets.join(",")], { env: { ...process.env, NEXUS_KRAKEN_DB: shapes.file }, encoding: "utf8" });
+  const got = JSON.parse(out.trim().split("\n").pop());
+  assert.deepStrictEqual({ liveOnly: got.liveOnly, scoutOnly: got.scoutOnly, late: got.late }, { liveOnly: 0, scoutOnly: 0, late: 0 });
 });

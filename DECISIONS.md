@@ -6,6 +6,16 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. Live of an idea, and where it stops for now
+- Question: the review of Chapter 3 (H3) found Live opening windows the scout did not, for an idea of one window a leg,
+  and found that no live detector reads an idea's windows yet.
+- Choice: a value its window is named by (once) that was known before the reading began opens no window: the leg was
+  found by an earlier reading. Live reads warm two days, as the scout does. live-vs-backtest.js --ideas now checks that
+  each window is seen by the first replay after its close (late), the check it had could never fail. Live reading an
+  idea's windows from the detector and telling him in time is plan-additions A13 (the live end): condition-live.js
+  windows is the function it will call.
+- Undo: revert the commit.
+
 ### 2026-11-26. The review of Chapter 3, first part
 - Question: a fresh review found 14 problems (docs/simulator/reviews/chapter-3.md).
 - Choice: an edge case is a window in the first or last 15 minutes of the session it opens in, whatever the idea is
