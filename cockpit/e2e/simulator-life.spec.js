@@ -178,6 +178,13 @@ test("an idea from a window and his words: the card, its question asked, his ans
   await tabTo(page, card.locator("[data-cond]"));
   await expect(card.locator(".sim-idea-said")).toContainText(/First, the window is London.*Then/);
   await expect(card.locator("[data-cond]")).toHaveCount(0);
+  // read back (UPDATE-1.md Chapter 16, Part 1): nothing runs until he says it is what he means
+  await expect(card).toContainText("Nothing runs until you say this is what you mean");
+  await expect(card.locator("[data-ex]")).toHaveCount(0);
+  await expect(card.locator("[data-readback]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card.locator("[data-readback]")).toHaveCount(0);
+  await expect(card.locator("[data-ex]")).toBeFocused();
 });
 
 test("its examples judged by keys: each opens on the chart cut at its moment, the agreement and each disagreement said", async ({ page, app }) => {
@@ -305,6 +312,7 @@ test("an idea from his drawing to a confirmed condition, no sentence typed, by k
   await expect(card.locator("h4")).toHaveText("London takes the Asia low, the swing up");
   await tabTo(page, card.locator("[data-cond]"));
   await expect(card.locator(".sim-idea-said")).toBeVisible();
+  await tabTo(page, card.locator("[data-readback]")); // read back, then it may run
   await tabTo(page, card.locator("[data-ex]"));
   const form = card.locator("form.sim-idea-ex");
   await expect(form).toBeVisible({ timeout: 60000 });
@@ -338,6 +346,9 @@ test("one path: from his sentence to a confirmed condition and a count, by keys 
   await page.keyboard.press("Enter");
   // focus lands on the next action: read the condition
   await expect(card.locator("[data-cond]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  // then its read-back: nothing runs until he says it is what he means
+  await expect(card.locator("[data-readback]")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(card.locator("[data-ex]")).toBeFocused();
   await page.keyboard.press("Enter");

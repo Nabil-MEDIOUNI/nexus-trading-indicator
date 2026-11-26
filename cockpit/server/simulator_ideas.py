@@ -25,6 +25,7 @@ EVENTS = (
     "idea.carded",
     "idea.answered",
     "idea.conditioned",
+    "idea.read_back",
     "idea.examples",
     "idea.judged",
     "idea.counted",
@@ -123,8 +124,16 @@ def fold(c, e):
             "words": d.get("words") or "",
             "broken": d.get("broken") or [],
             "fingerprint": d.get("fingerprint") or fingerprint(d.get("setup")),
+            "by": d.get("by"),  # "words" (Claude wrote it) or "form" (his own lines)
+            "read_back": bool(
+                d.get("read_back")
+            ),  # carried by an import of an idea read back
             "at": e["berlin"],
         }
+    elif t == "idea.read_back" and iid in c["ideas"]:
+        cond = c["ideas"][iid].get("condition")
+        if cond and cond.get("reading") == d.get("reading"):
+            cond["read_back"] = True
     elif t == "idea.examples" and iid in c["ideas"]:
         c["ideas"][iid]["examples_runs"] = (
             int(c["ideas"][iid].get("examples_runs") or 0) + 1
@@ -792,6 +801,7 @@ def _condition(c, iid, key, given=None):
                 "problems": got["problems"],
                 "words": got["words"],
                 "broken": broken,
+                "by": "form" if given is not None else "words",
             },
         )
     return 200, {}, view(_blank(C.course(cid)))
@@ -1278,6 +1288,43 @@ def _from_drawing(c, key, body):
     return 201, {}, view(_blank(C.course(cid)))
 
 
+def _needs_read_back(cond):
+    """UPDATE-1.md Chapter 16, Part 1: a condition Claude wrote from his words runs nothing until he confirms its
+    read-back. One from the form is his own lines. A reading from before this rule names no source and is not held."""
+    return bool(cond) and cond.get("by") == "words" and not cond.get("read_back")
+
+
+def _read_back(c, iid, key, body):
+    """He read the condition back in plain sentences and says it is what he means: this reading may now run. He names
+    the reading he saw, so a newer reading he has not seen is never confirmed by it."""
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    cond = idea.get("condition")
+    if not cond or not cond.get("setup"):
+        raise C.Problem(
+            409,
+            "condition-first",
+            "Its condition first",
+            "Read the card into a condition first: there is nothing to read back yet.",
+        )
+    if (body or {}).get("reading") != cond.get("reading"):
+        raise C.Problem(
+            409,
+            "read-back-stale",
+            "A newer reading",
+            "The condition was read again since you looked. Read the new one back first.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    with C.LOG.hold(cid):
+        C._write(cid, key, "idea.read_back", {"idea": iid, "reading": cond["reading"]})
+    return 200, {}, view(_blank(C.course(cid)))
+
+
 def _examples(c, iid, key):
     """Its examples from Study: 3 clear cases, 3 near misses and 2 edge cases (PLAN.md Chapter 3 step 2), found by code
     from the simulation's markets, never a day seen in any simulation. Each near miss names the card part it fails."""
@@ -1295,6 +1342,13 @@ def _examples(c, iid, key):
             "condition-first",
             "Its condition first",
             "Read the card into a condition first: the examples are its windows.",
+        )
+    if _needs_read_back(cond):
+        raise C.Problem(
+            409,
+            "read-back-first",
+            "Its read-back first",
+            "Read the condition back and confirm it is what you mean. Nothing runs before that.",
         )
     cid = c["id"]
     if C.LOG.key_used(cid, key):
@@ -1410,6 +1464,8 @@ def _import(c, key, body):
                     "words",
                     "broken",
                     "fingerprint",
+                    "by",
+                    "read_back",
                 )
             }
             | {"card": 1},
@@ -1521,6 +1577,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _condition(c, rest[1], key)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "readback"
+        and method == "POST"
+    ):
+        return _read_back(c, rest[1], key, body)
     if (
         len(rest) == 3
         and rest[0] == "ideas"
