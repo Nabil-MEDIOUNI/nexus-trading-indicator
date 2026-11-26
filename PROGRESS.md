@@ -160,5 +160,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - a1-001 passes: all four shapes find exactly their planted windows. Shape 4: an idea inside a condition.
 - a1-002 passes: a shape 2 idea from his sentence to a count of every planted leg.
 - a4-001 passes: a case he says it missed gets the failed part, by how much, and the change.
-- Next: a3-001 (an idea from a drawing), the last item of Chapter 3. Then Chapter 3 with A1,
+- a3-001 passes: an idea from his drawing to a confirmed condition, no sentence typed. Chapter 3's items all pass.
+- Next: the fresh reviewer for Chapter 3 (with c1-003's question), then A9 and A10 (the Search page, the shape search). Then Chapter 3 with A1,
   A3 and A4.

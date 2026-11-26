@@ -54,7 +54,10 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Settings, Change settings, Save | A simulation's windows, style and markets on its page, changed until day 1 is dealt, then frozen |
 | Ideas, Window, What you look for, Write the card | A simulation's ideas: a session window and his words, written back by Claude as a card (PLAN.md Chapter 3) |
 | Context, Point of interest, Invalidation, Why it should work, What you expect, You drop it if, Opens, Expires, How often | The parts of an idea card. How often: one a leg or one a gap (one a day goes unsaid) |
-| A case it missed, Market, When, Berlin time, Ask why | A moment of Study he says should be one: the part that failed, what it found, by how much, the change that lets it in |
+| When, Berlin time | The moment of a case it missed or of his drawing, in Berlin time |
+| A case it missed, Market, Ask why | A moment of Study he says should be one: the part that failed, what it found, by how much, the change that lets it in |
+| From a drawing, In your words, Read my drawing, Open your drawing on the chart, This one is mine | An idea from his drawing on a chart of Study, read with the engine's facts at that moment, no sentence typed |
+| More than one reading fits your drawing. Which is yours? | The card asks him to pick a reading of his drawing: the product asking him is the product working |
 | Any time of day | An idea's window when it is of the higher timeframes, bound to no session |
 | Read the condition, Read it again, What the system reads, From an earlier card, Not yet | An idea card's parts read into one condition: each said back as the system checks it, or what it cannot check yet |
 | Show its examples, Show a fresh set, Is each one what you mean?, Example N, Open on the chart, Yes, that is it, No, Why, Send | An idea's examples from Study, each judged yes or no with why |

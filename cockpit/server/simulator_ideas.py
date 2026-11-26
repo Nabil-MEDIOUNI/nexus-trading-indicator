@@ -95,7 +95,12 @@ def fold(c, e):
             "cards": [],
             "answers": [],
             "condition": None,
+            "drawing": d.get("drawing"),
         }
+        if d.get("date"):
+            c.setdefault("seen", {})[str(d["date"])] = (
+                1  # the day of his drawing is seen (A3)
+            )
     elif t == "idea.carded" and iid in c["ideas"]:
         c["ideas"][iid]["cards"].append({**(d.get("card") or {}), "at": e["berlin"]})
     elif t == "idea.conditioned" and iid in c["ideas"]:
@@ -162,6 +167,19 @@ def fold(c, e):
     return c
 
 
+def _parts_of(raw):
+    return [
+        {"part": x.get("part"), "words": str(x.get("words") or "").strip()}
+        for x in raw or []
+        if isinstance(x, dict)
+        and x.get("part") in PARTS
+        and str(x.get("words") or "").strip()
+    ]
+
+
+READING_Q = "Which reading is yours?"
+
+
 def card_of(text):
     """The card from Claude's answer, every field checked: a card that cannot be read is refused, never kept half."""
     t = str(text).strip()
@@ -181,6 +199,17 @@ def card_of(text):
     ]
     name = str(got.get("name") or "").strip()[:40]
     win = got.get("window") if isinstance(got.get("window"), dict) else {}
+    # readings of a drawing (plan-additions A3): where more than one fits, each with its own parts, and he picks one
+    readings = [
+        {
+            "name": str(r.get("name") or "").strip()[:60],
+            "condition": _parts_of(r.get("condition")),
+        }
+        for r in got.get("readings") or []
+        if isinstance(r, dict) and _parts_of(r.get("condition"))
+    ]
+    if len(readings) >= 2 and not cond:
+        cond = readings[0]["condition"]
     if not name or not cond:
         return None
     return {
@@ -196,9 +225,14 @@ def card_of(text):
         "how_often": got.get("how_often")
         if got.get("how_often") in OFTEN
         else "one a day",
-        "questions": [
-            str(q).strip() for q in got.get("questions") or [] if str(q).strip()
-        ][:8],
+        "questions": (
+            [READING_Q]
+            if len(readings) >= 2
+            else [str(q).strip() for q in got.get("questions") or [] if str(q).strip()][
+                :8
+            ]
+        ),
+        **({"readings": readings} if len(readings) >= 2 else {}),
     }
 
 
@@ -277,6 +311,7 @@ def view(c):
                 "id": iid,
                 "window": i["window"],
                 "words": i["words"],
+                "drawing": i.get("drawing"),
                 "said_at": i["said_at"],
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
@@ -385,6 +420,45 @@ def _answers(c, iid, key, body):
     cid = c["id"]
     if C.LOG.key_used(cid, key):
         return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    last = idea["cards"][-1]
+    if last.get("readings") and asked == [READING_Q]:
+        pick = str(got[0]).strip()
+        n = int(pick) - 1 if pick.isdigit() else -1
+        if not 0 <= n < len(last["readings"]):
+            raise C.Problem(
+                422,
+                "invalid",
+                "A value is not allowed",
+                f"a reading from 1 to {len(last['readings'])}",
+                [
+                    {
+                        "pointer": "/answers/0",
+                        "detail": f"a reading from 1 to {len(last['readings'])}",
+                    }
+                ],
+            )
+        r = last["readings"][n]
+        card = {
+            **{k: v for k, v in last.items() if k not in ("readings", "at")},
+            "condition": r["condition"],
+            "name": r["name"] or last["name"],
+            "questions": [],
+        }
+        with C.LOG.hold(cid):
+            C._write(
+                cid,
+                key,
+                "idea.answered",
+                {"idea": iid, "questions": asked, "answers": [pick]},
+            )
+            C._write(
+                cid,
+                f"{C.SERVER_KEY}card|{key}",
+                "idea.carded",
+                {"idea": iid, "card": card},
+            )
+            _write_card(cid, _blank(C.course(cid))["ideas"][iid], card)
+        return 200, {}, view(_blank(C.course(cid)))
     earlier = idea["answers"] + [
         {"questions": asked, "answers": [str(a).strip() for a in got]}
     ]
@@ -736,6 +810,123 @@ def _missed(c, iid, key, body):
     return 200, {}, view(_blank(C.course(cid)))
 
 
+DRAWING = """READ HIS DRAWING
+A trader drew on a chart of one market, at a moment he picked. Read what he drew with the engine's facts at that moment
+(both below, as data: there is no picture) and write the idea as a card. Map each thing he drew to an engine fact: a line
+at a price is a level the facts name (a session's high or low, a swing, a gap), a box is a zone the facts name, a fib
+names a leg and a ratio. Never add a reason he did not draw. Where more than one reading fits (a swing leg or an internal
+leg, a pivot length of 8 or 10, which session's level), give each reading with its own parts in "readings": he picks one.
+
+THE FORMAT: the card's JSON as below, and "readings": [{"name": "...", "condition": [parts as in "condition"]}] when more
+than one fits"""
+
+
+def _from_drawing(c, key, body):
+    """An idea from a drawing on a chart he picked (plan-additions A3): his drawings on that market in the three days up to
+    the moment, and the engine's facts at that moment, read by Claude into a card. No sentence typed. The day is seen."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    import chart_drawings
+    import history_split
+    import simulator_conditions as K
+
+    coin, t = body.get("coin"), body.get("at")
+    mine = c.get("markets") or C.markets_all()
+    errors = []
+    if coin not in mine:
+        errors.append({"pointer": "/coin", "detail": "a market of this simulation"})
+    if not isinstance(t, int) or isinstance(t, bool):
+        errors.append({"pointer": "/at", "detail": "a moment, in milliseconds"})
+    elif history_split.part_of(t) != "study":
+        errors.append(
+            {
+                "pointer": "/at",
+                "detail": "a moment of Study: other days are kept from you",
+            }
+        )
+    if errors:
+        raise C.Problem(
+            422, "invalid", "A value is not allowed", errors[0]["detail"], errors
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 201, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    near = [
+        d
+        for d in chart_drawings.load_drawings(coin)
+        if any(t - 3 * 86400000 <= p.get("t", 0) <= t for p in d.get("points") or [])
+    ]
+    if not near:
+        raise C.Problem(
+            409,
+            "no-drawing",
+            "Nothing drawn there",
+            f"Draw the idea on {coin}'s chart near that moment first.",
+        )
+    chart = K.reader({"do": "chartAt", "coin": coin, "t": t}, timeout=120)
+    when = datetime.datetime.fromtimestamp(t / 1000, datetime.timezone.utc).astimezone(
+        ZoneInfo("Europe/Berlin")
+    )
+    window = next(
+        (k for k, v in KZ.items() if v == chart["chart"].get("session")), "any"
+    )
+    prompt = "\n".join(
+        [
+            DRAWING,
+            "",
+            CARD,
+            "",
+            f"THE MARKET: {coin}",
+            f"THE MOMENT: {when.strftime('%Y-%m-%d %H:%M')} Berlin",
+            "HIS DRAWINGS: "
+            + json.dumps(
+                [{"tool": d.get("tool"), "points": d.get("points")} for d in near]
+            ),
+            "THE FACTS AT THAT MOMENT: " + json.dumps(chart["chart"]),
+            "",
+            "ANSWER: the JSON of the card",
+        ]
+    )
+    try:
+        card = card_of(claude_runner.ask_claude(prompt))
+    except HttpError as e:
+        raise C.Problem(
+            409 if e.code == "stopped" else 502,
+            "stopped" if e.code == "stopped" else "claude-unavailable",
+            "Claude did not answer",
+            f"{e.message} Nothing was written.",
+        ) from None
+    if card is None:
+        raise C.Problem(
+            502,
+            "card-unreadable",
+            "The card could not be read",
+            "Claude's answer was not a card. Nothing was written. Try again.",
+        )
+    words = f"From your drawing on {coin}, {when.strftime('%a %d %b %Y, %H:%M')} Berlin"
+    with C.LOG.hold(cid):
+        now = _blank(C.course(cid))
+        iid = f"i{len(now['ideas']) + 1}"
+        C._write(
+            cid,
+            key,
+            "idea.said",
+            {
+                "idea": iid,
+                "window": window,
+                "words": words,
+                "drawing": {"coin": coin, "t": t},
+                "date": when.date().isoformat(),
+            },
+        )
+        C._write(
+            cid, f"{C.SERVER_KEY}card|{key}", "idea.carded", {"idea": iid, "card": card}
+        )
+        _write_card(cid, _blank(C.course(cid))["ideas"][iid], card)
+    return 201, {}, view(_blank(C.course(cid)))
+
+
 def _examples(c, iid, key):
     """Its examples from Study: 3 clear cases, 3 near misses and 2 edge cases (PLAN.md Chapter 3 step 2), found by code
     from the simulation's markets, never a day seen in any simulation. Each near miss names the card part it fails."""
@@ -813,6 +1004,8 @@ def route(method, cid, rest, headers, read_body):
         raise C._not_playing("takes a new idea")
     if rest == ["ideas"] and method == "POST":
         return _new(c, key, body)
+    if rest == ["ideas", "drawing"] and method == "POST":
+        return _from_drawing(c, key, body)
     if (
         len(rest) == 3
         and rest[0] == "ideas"

@@ -355,6 +355,11 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-idea .k { margin: 0; }
 .sim-idea-q, .sim-idea-new { display: grid; gap: 12px; }
 .sim-idea-q p { margin: 0; }
+.sim-readings > a.btn { justify-self: start; }
+.sim-idea-drawn p { margin: 0; }
+.sim-idea-new > p { margin: 0; }
+.sim-idea-drawn + .sim-idea-new { padding-top: 16px; border-top: 1px solid var(--line); } /* the two ways to start an idea, apart */
+.sim-idea-drawn input[type="datetime-local"] { max-width: 260px; }
 .sim-idea-cond { display: grid; gap: 8px; }
 .sim-idea-cond p { margin: 0; }
 .sim-idea-cond ul { margin: 0; }

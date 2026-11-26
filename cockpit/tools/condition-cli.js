@@ -140,6 +140,19 @@ function answer(q) {
   }
   // an idea's examples from Study (PLAN.md Chapter 3 step 2): clear cases, near misses and edge cases
   if (q.do === "ideaCount") return ideaCount(q.idea, q.markets, q.from, q.to);
+  // the engine's facts at a moment, as a condition reads them at the 5m close it falls in (plan-additions A3: what Claude
+  // reads beside his drawings, never a picture)
+  if (q.do === "chartAt") {
+    const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
+    try {
+      const at = Math.ceil(q.t / 300000) * 300000, from = at - 3 * DAY;
+      const X = require("./facts-index.js"), ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+      const cs = X.candles(db, q.coin, from, at + 300000);
+      cs.minutes = (a, z) => ask.all(q.coin, a, Math.min(z, at));
+      const chart = K.at(K.handle(cs, at), at);
+      return { at, chart: JSON.parse(JSON.stringify(chart)) };
+    } finally { db.close(); }
+  }
   if (q.do === "whyNot") {
     const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
     try { return Search.whyNot({ db, idea: q.idea, coin: q.coin, t: q.t, parts: q.parts || [] }); } finally { db.close(); }

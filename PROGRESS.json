@@ -1103,8 +1103,8 @@
    "chapter": "A3",
    "kind": "done when",
    "item": "He can go from a drawing on a chart he picked to a confirmed condition, with no sentence typed.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/simulator-life.spec.js: by keys, his line on ALGO's chart read with the engine's facts at the moment he picked (no picture, no sentence), two readings asked on the card, his pick, the condition, eight examples judged 8 of 8: confirmed. tests/test_simulator_ideas.py IdeaFromDrawing: nothing drawn is refused, the drawing and the facts reach Claude, the day is seen, a reading out of range is refused"
   },
   {
    "id": "a4-001",

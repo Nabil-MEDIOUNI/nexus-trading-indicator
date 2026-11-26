@@ -28,6 +28,51 @@ if (
         print("target: the next high")
         print("invalidation: not said")
     sys.exit(0)
+if (
+    "READ HIS DRAWING" in prompt
+):  # an idea from his drawing (plan-additions A3): two readings fit
+    import json
+
+    seen = (
+        "HIS DRAWINGS: [" in prompt
+        and '"tool": "horzray"' in prompt
+        and "THE FACTS AT THAT MOMENT: {" in prompt
+    )
+    print(
+        json.dumps(
+            {
+                "name": "His line at the Asia low",
+                "condition": [],
+                "readings": [
+                    {
+                        "name": "London takes the Asia low, the swing up",
+                        "condition": [
+                            {"part": "context", "words": "London takes the Asia low"},
+                            {"part": "context", "words": "the 4H swing is up"},
+                        ],
+                    },
+                    {
+                        "name": "London takes the Asia low, the swing down",
+                        "condition": [
+                            {"part": "context", "words": "London takes the Asia low"},
+                            {"part": "context", "words": "the 4H swing is down"},
+                        ],
+                    },
+                ],
+                "why": ""
+                if seen
+                else "the drawing or the facts were not in the prompt",
+                "expect": "",
+                "drop_if": "",
+                "window": {
+                    "opens": "the close that takes his line",
+                    "expires": "London close",
+                },
+                "questions": [],
+            }
+        )
+    )
+    sys.exit(0)
 if "WRITE THE IDEA CARD" in prompt and "leg down" in prompt:  # a shape 2 idea (A1)
     import json
 

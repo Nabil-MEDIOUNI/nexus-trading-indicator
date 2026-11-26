@@ -264,3 +264,44 @@ test("a case it missed, asked by keys: the part that failed, what it found, by h
   await page.locator("form.sim-idea-missed button[type=submit]").click();
   await expect(page.locator(".sim-missed-said")).toContainText("That moment is in Asia. The idea reads London only.");
 });
+
+test("an idea from his drawing to a confirmed condition, no sentence typed, by keys (a3-001)", async ({ page, app }) => {
+  test.setTimeout(240000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Drawn", style: "day", markets: ["ALGO"] }, "drawn-new");
+  // his line on ALGO's chart, an hour before the moment he picks: 10:00 Berlin on 9 January 2024 (09:00 UTC)
+  const at = Date.UTC(2024, 0, 9, 9, 0);
+  const saved = await page.evaluate((d) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).then((r) => r.status), { coin: "ALGO", drawings: [{ id: "l1", tool: "horzray", points: [{ t: at - 3600000, p: 0.07 }], style: {} }] });
+  expect(saved).toBe(200);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await tabTo(page, page.locator("#simDrawnAt"), null);
+  await page.locator("#simDrawnAt").fill("2024-01-09T10:00");
+  await tabTo(page, page.locator("#simDrawnGo"));
+  const card = page.locator(".sim-idea").first();
+  await expect(card.locator(".sim-readings")).toBeVisible({ timeout: 30000 });
+  await expect(card).toContainText("From your drawing on ALGO");
+  await expect(card.locator(".sim-readings a")).toHaveAttribute("href", "/chart/ALGO/5m?at=2024-01-09T09:00Z&cut=1");
+  await expect(card.locator(".sim-readings label.sim-choice")).toHaveCount(2);
+  // the first reading, by keys
+  await tabTo(page, card.locator(".sim-readings input[type=radio]").first(), "Space");
+  await tabTo(page, card.locator(".sim-readings button[type=submit]"));
+  await expect(card.locator("h4")).toHaveText("London takes the Asia low, the swing up");
+  await tabTo(page, card.locator("[data-cond]"));
+  await expect(card.locator(".sim-idea-said")).toBeVisible();
+  await tabTo(page, card.locator("[data-ex]"));
+  const form = card.locator("form.sim-idea-ex");
+  await expect(form).toBeVisible({ timeout: 60000 });
+  // what the system says of each, read from its answer: he agrees with each, as he would after looking
+  const ideas = await page.evaluate((id) => fetch(`/api/v1/courses/${id}/ideas`).then((r) => r.json()), made.body.id);
+  const ex = ideas.ideas[0].examples;
+  expect(ex.length, "eight examples on four years of ALGO").toBe(8);
+  for (const x of ex) {
+    const f = form.locator("fieldset.sim-ex").nth(x.n);
+    await f.locator("label.sim-choice", { hasText: x.kind === "near" ? /^No$/ : "Yes, that is it" }).click();
+    await f.locator("input[type=text]").fill(x.kind === "near" ? "not what I drew" : "what I drew");
+  }
+  await form.locator("button[type=submit]").click();
+  await expect(card.locator(".sim-idea-ex")).toContainText("You and the system agree on 8 of 8");
+  await expect(card).toContainText("The condition is confirmed.");
+});
