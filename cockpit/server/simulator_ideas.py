@@ -32,6 +32,7 @@ EVENTS = (
     "idea.reworded",
     "idea.count_failed",
     "idea.imported",
+    "search.shown",
 )
 _jobs = {}  # (simulation, idea) -> {"state": "running"} while its count runs
 _jobs_lock = threading.Lock()
@@ -89,6 +90,10 @@ def fold(c, e):
     _blank(c)
     t, d = e["type"], e["data"]
     iid = str(d.get("idea") or "")
+    if t == "search.shown":  # the days a shape search showed him are seen (A10)
+        for day in d.get("dates") or []:
+            c.setdefault("seen", {})[str(day)] = 1
+        return c
     if t == "idea.said":
         c["ideas"][iid] = {
             "id": iid,

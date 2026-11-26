@@ -76,3 +76,23 @@ test("the Search page: an idea asked with no simulation, its examples of Study o
   expect(after.fixtures).toBe(before.fixtures);
   expect(after.from.course).toBe(sp);
 });
+
+test("charts like this one, on the Search page: each of a Study week, a Check moment refused (A10)", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/search?asof=${ASOF}`);
+  const study0 = Date.parse(`${split.weeks.study[3]}T00:00:00Z`) + 2 * DAY + 9 * 3600000; // a Wednesday 10:00 Berlin of a Study week
+  await page.locator("#simShapeCoin").selectOption("ALGO");
+  await page.locator("#simShapeAt").fill(new Date(study0 + 3600000).toISOString().slice(0, 16));
+  await page.locator("#simShapeGo").click();
+  const links = page.locator("#simShapeList a");
+  await expect(links.first()).toBeVisible({ timeout: 60000 });
+  for (const href of await links.evaluateAll((l) => l.map((a) => a.getAttribute("href")))) {
+    const t = Date.parse(new URL(href, "http://x").searchParams.get("at")) - 1;
+    expect(study.has(weekOf(t)), `${href}: a Study week`).toBe(true);
+  }
+  const check = Date.parse(`${split.weeks.check[3]}T00:00:00Z`) + 2 * DAY + 9 * 3600000;
+  await page.locator("#simShapeAt").fill(new Date(check + 3600000).toISOString().slice(0, 16));
+  await page.locator("#simShapeGo").click();
+  await expect(page.locator("#simShapeErr")).toContainText("a moment of Study");
+});

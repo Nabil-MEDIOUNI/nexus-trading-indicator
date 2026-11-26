@@ -771,6 +771,50 @@ class SearchPage(IdeaExamples):
         )
 
 
+class ShapeSearch(IdeaExamples):
+    """plan-additions A10 on the server: charts like the one before his cursor, Study only, their days seen."""
+
+    def test_charts_like_this_one_their_days_seen_a_check_moment_refused(self):
+        import history_split
+        import test_split_routes as TS
+
+        self.day("taken")
+        at = 1704790800000  # 9 January 2024, 10:00 Berlin
+        st, _, got = self.req(
+            "POST", "/api/v1/search/shapes", {"coin": "BTC", "at": at}
+        )
+        self.assertEqual(st, 200, got)
+        self.assertTrue(got["matches"], "shapes like it on the made up history")
+        self.assertLessEqual(got["query"]["to"], at, "the shape ends by the cursor")
+        import datetime
+        from zoneinfo import ZoneInfo
+
+        seen = C.course(C._id_of(C.SEARCH_KEY))["seen"]
+        for m in got["matches"]:
+            day = (
+                datetime.datetime.fromtimestamp(m["from"] / 1000, datetime.timezone.utc)
+                .astimezone(ZoneInfo("Europe/Berlin"))
+                .date()
+                .isoformat()
+            )
+            self.assertIn(day, seen, "the day a match stands on is seen")
+        saved = os.environ.get("NEXUS_SPLIT_FILE")
+        os.environ["NEXUS_SPLIT_FILE"] = TS.a_split(["2024-01-08"], ["2024-01-15"])
+        history_split.reset()
+        try:
+            st, _, got = self.req(
+                "POST", "/api/v1/search/shapes", {"coin": "BTC", "at": 1705395600000}
+            )
+            self.assertEqual(
+                (st, self.kind(got)),
+                (422, "invalid"),
+                "a moment of Check is kept from him",
+            )
+        finally:
+            os.environ["NEXUS_SPLIT_FILE"] = saved
+            history_split.reset()
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,

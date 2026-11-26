@@ -1207,8 +1207,8 @@
    "chapter": "A10",
    "kind": "done when",
    "item": "A shape search returns charts from Study only, never uses a candle after the cursor, and gives the same list twice.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/shape-search.js, tests/shape-search.test.js: the same list twice, windows of Study only, never the shape itself, and with every candle after the cursor moved the shape and its matches are the same (fails when the shape reads past the cursor). On the Search page as Charts like this one (e2e/search.spec.js), each day shown seen"
   },
   {
    "id": "a11-001",

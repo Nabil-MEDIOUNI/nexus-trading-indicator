@@ -148,6 +148,11 @@ function answer(q) {
   if (q.do === "ideaCount") return ideaCount(q.idea, q.markets, q.from, q.to);
   // the engine's facts at a moment, as a condition reads them at the 5m close it falls in (plan-additions A3: what Claude
   // reads beside his drawings, never a picture)
+  // charts shaped like the one before his cursor (plan-additions A10): Study only, proposals, never a condition
+  if (q.do === "shapes") {
+    const SS = require("./shape-search.js"), Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
+    try { return SS.shapes({ db, coin: q.coin, at: q.at, tf: q.tf || "1h", markets: q.markets, from: q.from, to: q.to, k: q.k || 10 }); } finally { db.close(); }
+  }
   if (q.do === "chartAt") {
     const Search = require("./search.js"), db = Search.openHistory(process.env.NEXUS_KRAKEN_DB || T.HISTORY);
     try {

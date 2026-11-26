@@ -1285,6 +1285,77 @@ def _search(method, read_body):
     return 200, {}, {"id": cid, "study_days": study, "seen_days": seen}
 
 
+def _shapes(method, headers, read_body):
+    """POST /api/v1/search/shapes {coin, at}: charts of Study shaped like the candles closed before his cursor (A10).
+    Proposals only. The days each match stands on are seen, in the search space."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    import history_split
+    import readable_days
+    import simulator_conditions as K
+
+    if method != "POST":
+        read_body()
+        raise Problem(
+            405,
+            "method-not-allowed",
+            "Not allowed",
+            "A shape is asked for.",
+            headers={"Allow": "POST"},
+        )
+    body = _body(read_body)
+    coin, at = body.get("coin"), body.get("at")
+    errors = []
+    if coin not in markets_all():
+        errors.append({"pointer": "/coin", "detail": "a market of his list"})
+    if not isinstance(at, int) or isinstance(at, bool):
+        errors.append({"pointer": "/at", "detail": "a moment, in milliseconds"})
+    elif history_split.part_of(at) != "study":
+        errors.append(
+            {
+                "pointer": "/at",
+                "detail": "a moment of Study: other days are kept from you",
+            }
+        )
+    if errors:
+        raise _invalid(errors)
+    cid = _id_of(SEARCH_KEY)
+    if not course(cid):
+        _search("POST", lambda: b"")
+    c = course(cid)
+    sp = K.span(c)
+    got = K.reader(
+        {
+            "do": "shapes",
+            "coin": coin,
+            "at": at,
+            "markets": sorted(sp),
+            "from": readable_days.midnight(min(a for a, _ in sp.values()))
+            if sp
+            else at,
+            "to": readable_days.midnight(max(z for _, z in sp.values())) if sp else at,
+        },
+        timeout=300,
+    )
+
+    def berlin(t):  # the Berlin date of a moment
+        return (
+            datetime.datetime.fromtimestamp(t / 1000, datetime.timezone.utc)
+            .astimezone(ZoneInfo("Europe/Berlin"))
+            .date()
+            .isoformat()
+        )
+
+    dates = sorted(
+        {berlin(m["from"]) for m in got["matches"]}
+        | {berlin(m["to"] - 1) for m in got["matches"]}
+    )
+    with LOG.hold(cid):
+        _write(cid, None, "search.shown", {"dates": dates})
+    return 200, {}, got
+
+
 def _ms_of(date):
     import datetime
 
@@ -2772,6 +2843,8 @@ def handle(method, path, headers, read_body, query=""):
         parts = [p for p in path.split("/") if p][2:]  # after /api/v1
         if parts[:1] == ["systems"]:
             return _systems(method, parts[1:], read_body)
+        if parts[:2] == ["search", "shapes"]:
+            return _shapes(method, headers, read_body)
         if parts[:1] == ["search"]:
             return _search(method, read_body)
         if parts[:1] != ["courses"]:

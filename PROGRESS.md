@@ -173,5 +173,6 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - a9-001 and a9-002 pass: the Search page in the rail (e2e/search.spec.js).
 - Found: e2e/empty-states.spec.js fails on Live's box of 0 height, on the commit before too (fix-001).
 - fix-001 passes: Live's detections box has its height again.
-- Next: A10 (the shape search). Then Chapter 3 with A1,
+- a10-001 passes: charts like this one, Study only, never past the cursor, the same list twice.
+- Next: the build order in PROGRESS.md from Chapter 4, with A6 inside Chapters 7 and 8. Then Chapter 3 with A1,
   A3 and A4.
