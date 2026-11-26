@@ -6,6 +6,17 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. What the shapes needed
+- Question: A1's shapes 2 and 3 need a leg of 4 percent and a gap of 0.5 percent, and one window a leg. The grammar
+  compares a field with a number but has no sizes, and the windows mode opened one window a day.
+- Choice: the leg and the gap give `size`, in percent of where the leg started (its high for a fall, its low for a
+  rise) and of the gap's bottom: a plain field of a fact the engine has, not a new fact. An idea may say `once`, a ref
+  whose value names its window (the leg's moment: one a leg). Windows open at 5m closes, the reader's grain: an event at
+  minute m opens at the close of its 5m candle.
+- Found on the way: the edge world's key left out London takes made while a planted trade still ran. Every take is now
+  in it, unplanted, its prices as they were (no random number drawn).
+- Source: plan-additions A1. Tests: tests/idea-shapes.test.js. Undo: revert the commit.
+
 ### 2026-11-26. The fact sheet in percent until the shapes come
 - Question: PLAN.md Chapter 3's facts are in Asia ranges (back inside the range, how far in ranges). That needs the
   range the idea keeps, which A1's shape 1 scout gives.

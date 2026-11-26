@@ -10,6 +10,8 @@
 //   R.run(handle, idea, { from, to, windowsOnly: true }) -> { events: [{ kind: "window", t, known, kept }], state }
 //     an idea's windows (PLAN.md Chapter 3): its steps only, no entry, stop or target, no side needed. A window opens at
 //     the close its last step holds, one a market a Berlin day. The backtest and Live never pass it
+//     An idea may say `once`: a ref whose value names its window, one window a value (one a leg: the leg's moment),
+//     instead of one a day (plan-additions A1, how often)
 //     events  in order: { kind: "forming", t, known, plan, entry, stop, target }
 //                       { kind: "entry", t (the fill minute), known, plan, price }
 //                       { kind: "cancel", t, known, plan, why: "cancel" | "day" }
@@ -125,6 +127,7 @@ function problems(s, known = [], { windowsOnly = false } = {}) {
     for (const c of st.checks) out.push(...checkProblems(c, where, kept));
     for (const [name, ref] of Object.entries(st.keep || {})) { out.push(...refProblems(ref, `${where}, what it keeps`, kept)); kept.add(name); }
   });
+  if (windowsOnly && s.once != null) out.push(...refProblems(s.once, "what names its window", kept));
   if (windowsOnly) return out; // an idea's windows: its steps, nothing after them
   out.push(...levelProblems(s.entry, "entry", kept), ...levelProblems(s.stop, "stop", kept), ...levelProblems(s.target, "target", kept, true));
   if (!Array.isArray(s.cancel)) out.push("what calls it off is a list, empty or not");
@@ -191,7 +194,7 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
   let lastDay = null; // windowsOnly: the Berlin day of its last window, one a day
   const form = (t, chart, again) => {
     if (windowsOnly) {
-      const day = berlin(t).day;
+      const day = s.once ? JSON.stringify(value(s.once, chart, state.kept, side)) : berlin(t).day;
       if (day !== lastDay) { lastDay = day; events.push({ kind: "window", t, known: t, kept: JSON.parse(JSON.stringify(state.kept)) }); }
       reset();
       return true;

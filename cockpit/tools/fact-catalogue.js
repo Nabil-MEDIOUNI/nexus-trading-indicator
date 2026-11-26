@@ -34,7 +34,7 @@ const FACTS = [
   { name: "lastBreak", each: true, orNull: true, says: "The last CHoCH or BOS", fields: { kind: "word", dir: "direction", level: "price", at: "moment" }, values: { kind: ["choch", "bos"] } },
   { name: "swings", each: true, list: 4, says: "The last confirmed swing points", fields: { label: "word", side: "word", price: "price", at: "moment" }, values: { label: ["HH", "HL", "LH", "LL", "High", "Low"], side: SIDES } },
   {
-    name: "gaps", each: true, list: 6, fields: { dir: "direction", lo: "price", hi: "price", at: "moment", touched: "word" }, values: { touched: ["yes", "no"] },
+    name: "gaps", each: true, list: 6, fields: { dir: "direction", lo: "price", hi: "price", at: "moment", touched: "word", size: "percent" }, values: { touched: ["yes", "no"] },
     says: "The fair value gaps not closed through, among the last 300 of the timeframe, and whether the price traded into each since. The one whose nearer edge is closest to that timeframe's own last close comes first",
   },
   {
@@ -52,7 +52,7 @@ const FACTS = [
   { name: "equal", each: true, list: 2, says: "The last equal highs or lows", fields: { side: "word", price: "price", at: "moment" }, values: { side: SIDES } },
   { name: "candle", each: true, orNull: true, fields: { open: "price", high: "price", low: "price", close: "price", at: "moment" }, says: "The last closed candle of the timeframe and when it closed. On 4H it is the previous 4H candle" },
   {
-    name: "leg", each: true, orNull: true, fields: { high: "price", low: "price", half: "price", dir: "direction", at: "moment" },
+    name: "leg", each: true, orNull: true, fields: { high: "price", low: "price", half: "price", dir: "direction", at: "moment", size: "percent" },
     // plan-additions A2: a ref may name the kind (the swing leg or the internal leg) and the pivot length, and a level may
     // take any fib ratio of it (condition-reader.js)
     options: { kind: ["swing", "internal"], pivot: "a whole number of candles, 2 to 50" },
