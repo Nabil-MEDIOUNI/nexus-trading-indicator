@@ -28,6 +28,10 @@ async function createOnPage(page, name, { trade = true } = {}) {
     if ((await page.locator("#simNewErr").textContent()) !== "") return; // a step refused: the caller reads why
     await expect(page.locator("#simStepH")).not.toHaveText(was);
   }
+  // fix-003: the create request's own time and answer, to tell a slow server from a slow page
+  const t0 = Date.now();
+  const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/courses" && r.request().method() === "POST", { timeout: 90000 })
+    .then((r) => ({ status: r.status(), ms: Date.now() - t0 })).catch(() => ({ status: "none", ms: Date.now() - t0 }));
   await go.click();
   // its page opens, or the form says why it was refused
   const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : page.locator("#simNewErr").textContent().then((t) => (t ? "refused" : "")).catch(() => ""));
@@ -42,6 +46,7 @@ async function createOnPage(page, name, { trade = true } = {}) {
       goState: document.querySelector("#simNewGo") && document.querySelector("#simNewGo").getAttribute("aria-disabled"), err: (document.querySelector("#simNewErr") || {}).textContent,
       name: (document.querySelector("#simNewName") || {}).value,
     })).catch((x) => ({ error: String(x) }));
+    state.create = await answered;
     throw new Error(`${e.message}\ncreateOnPage(${name}) left the page as: ${JSON.stringify(state)}`);
   }
   if ((await where()) === "refused") return;

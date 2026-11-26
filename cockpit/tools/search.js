@@ -455,6 +455,29 @@ function plainTrades({ db, idea, markets, windows, part = "study", split, paths,
   };
 }
 
+// ---- marking moments (UPDATE-1.md Chapter 16, Part 1, "I can also show it"): the engine's facts present at a moment he
+// marks, as the checks the form offers with their values then; three marked moments give the checks they share, which
+// he ticks into an idea (POST /ideas/form). Only facts that give a word or a direction: the session, and on each of
+// 15m, 1h, 4h and 1d the swing direction, the last break's direction (internal), the EMA state and the last break's kind
+const MOMENT_TFS = ["15m", "1h", "4h", "1d"];
+function momentChecks(chart) {
+  const out = [];
+  if (chart && chart.session) out.push({ ref: { fact: "session" }, is: chart.session });
+  for (const tf of MOMENT_TFS) {
+    const f = chart && chart.tf && chart.tf[tf];
+    if (!f) continue;
+    for (const fact of ["swingBias", "internal", "ema"]) if (Number.isFinite(f[fact])) out.push({ ref: { tf, fact }, is: f[fact] });
+    if (f.lastBreak && f.lastBreak.kind) out.push({ ref: { tf, fact: "lastBreak", field: "kind" }, is: f.lastBreak.kind });
+  }
+  return out;
+}
+// the checks every moment shares: the same fact with the same value at each, in the first moment's order
+function sharedChecks(lists) {
+  if (!lists.length) return [];
+  const key = (c) => JSON.stringify(c.ref);
+  return lists[0].filter((c) => lists.every((l) => l.some((x) => key(x) === key(c) && x.is === c.is)));
+}
+
 // ---- a case he says it missed (plan-additions A4): at the 5m close he points to, why the idea opened no window there.
 // The step it waited on, each of its checks that fails with the value it found and what it wanted, by how much when it
 // is a number, and the change that would let the case in. -> { found, window?, outside?, step, failed: [...] }
@@ -548,4 +571,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, momentChecks, sharedChecks, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

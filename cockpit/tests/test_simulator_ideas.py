@@ -1108,6 +1108,70 @@ class AFormIdeaToAWindowWithClaudeOff(IdeaExamples):
         self.assertEqual(C.course(cid)["rounds"][r["id"]]["kind"], "window")
 
 
+class MarkedMoments(IdeaExamples):
+    """POST /ideas/moments (Update 1, Chapter 16 Part 1, "like this"): three moments he marks on Study charts, the engine's
+    facts at each as the form's checks, the ones they share, his ticks into an idea from the form. No AI. Each day seen."""
+
+    def test_three_marked_moments_give_their_shared_checks_and_an_idea(self):
+        import datetime
+
+        import settings_store
+
+        self.day("taken")
+        cid = self.c["id"]
+        settings_store.set_settings({"claude": False})
+        self.addCleanup(settings_store.set_settings, {"claude": True})
+        taken = [
+            d for d in self.known["days"] if d["coin"] == "BTC" and d["kind"] == "taken"
+        ][1:4]
+        moments = [{"coin": "BTC", "at": d["takenAt"]} for d in taken]
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/moments",
+            {"moments": moments},
+            key="mk",
+        )
+        self.assertEqual(st, 200, got)
+        self.assertEqual(len(got["each"]), 3)
+        self.assertIn(
+            {"ref": {"fact": "session"}, "is": "London"},
+            got["shared"],
+            "three London sweeps share London",
+        )
+        seen = C.course(cid)["seen"]
+        for d in taken:
+            day = datetime.datetime.fromtimestamp(
+                d["berlinStart"] / 1000, datetime.timezone.utc
+            ).date()
+            self.assertTrue(
+                any(
+                    k in seen for k in (str(day), str(day + datetime.timedelta(days=1)))
+                ),
+                "a marked day is seen",
+            )
+        # his ticks: the shared checks, into an idea from the form
+        body = {
+            "window": "london",
+            "name": "Like these",
+            "parts": [
+                {"part": "context", "condition": {"steps": [{"checks": got["shared"]}]}}
+            ],
+        }
+        st, _, made = self.req(
+            "POST", f"/api/v1/courses/{cid}/ideas/form", body, key="mk-idea"
+        )
+        self.assertEqual(st, 201, made)
+        self.assertIsNotNone(C.course(cid)["ideas"]["i1"]["condition"]["setup"])
+        # a moment outside Study, or on a market not of this simulation, is refused
+        st, _, bad = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas/moments",
+            {"moments": [{"coin": "NOPE", "at": moments[0]["at"]}]},
+            key="mk-bad",
+        )
+        self.assertEqual(st, 422)
+
+
 class IdeaMissed(IdeaExamples):
     def test_a_missed_case_needs_its_condition_a_market_of_it_and_a_moment_of_study(
         self,

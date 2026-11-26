@@ -1102,6 +1102,60 @@ THE FORMAT: the card's JSON as below, and "readings": [{"name": "...", "conditio
 than one fits"""
 
 
+def _moments(c, key, body):
+    """POST /courses/<id>/ideas/moments {moments: [{coin, at}]}: moments he marks on charts of Study, "like this" (Update 1,
+    Chapter 16 Part 1). The engine's facts at each as the form's checks, and the checks they share, which he ticks into
+    an idea from the form. No AI. Each marked day is seen, as a shape search's days are: never served blind."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    import history_split
+    import simulator_conditions as K
+
+    ms, mine = body.get("moments"), c.get("markets") or C.markets_all()
+    ok = (
+        isinstance(ms, list)
+        and 1 <= len(ms) <= 5
+        and all(
+            isinstance(m, dict)
+            and m.get("coin") in mine
+            and isinstance(m.get("at"), int)
+            and not isinstance(m.get("at"), bool)
+            and history_split.part_of(m["at"]) == "study"
+            for m in ms
+        )
+    )
+    if not ok:
+        d = "1 to 5 moments, each a market of this simulation and a moment of Study in milliseconds"
+        raise C.Problem(
+            422,
+            "invalid",
+            "A value is not allowed",
+            d,
+            [{"pointer": "/moments", "detail": d}],
+        )
+    got = K.reader(
+        {"do": "moments", "moments": [{"coin": m["coin"], "t": m["at"]} for m in ms]},
+        timeout=180,
+    )
+    days = sorted(
+        {
+            datetime.datetime.fromtimestamp(m["at"] / 1000, datetime.timezone.utc)
+            .astimezone(ZoneInfo("Europe/Berlin"))
+            .date()
+            .isoformat()
+            for m in ms
+        }
+    )
+    cid = c["id"]
+    with C.LOG.hold(cid):
+        if not C.LOG.key_used(cid, key):
+            C._write(
+                cid, key, "search.shown", {"dates": days}
+            )  # the days he marked are seen
+    return 200, {}, {"each": got["each"], "shared": got["shared"]}
+
+
 def _from_drawing(c, key, body):
     """An idea from a drawing on a chart he picked (plan-additions A3): his drawings on that market in the three days up to
     the moment, and the engine's facts at that moment, read by Claude into a card. No sentence typed. The day is seen."""
@@ -1440,6 +1494,8 @@ def route(method, cid, rest, headers, read_body):
         return _new(c, key, body)
     if rest == ["ideas", "import"] and method == "POST":
         return _import(c, key, body)
+    if rest == ["ideas", "moments"] and method == "POST":
+        return _moments(c, key, body)
     if rest == ["ideas", "form"] and method == "POST":
         return _form(c, key, body)
     if rest == ["ideas", "drawing"] and method == "POST":
