@@ -49,8 +49,40 @@ function openHistory(history) {
   return new DatabaseSync(history, { readOnly: true });
 }
 // one market's candles over [a, b) with its minutes and, when the index holds them, its facts
+// Every minute of a market read once (UPDATE-1.md c16-s15, the count's speed): Paths, its comparisons, the plain trades
+// and the facts ask the same minutes again and again, a case's 30 hours back and its window ahead. Held as typed arrays,
+// two markets at most, and served in the query's own shape, the same rows in the same order: the answer never changes
+// (tests/idea-paths.test.js, with and without). MINUTE_CACHE false asks the history each time.
+const held = new WeakMap();
+function minutesOf(db) {
+  if (module.exports.MINUTE_CACHE === false) return db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  if (held.has(db)) return held.get(db);
+  const count = db.prepare("SELECT COUNT(*) n FROM m1 WHERE pair=?"), every = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? ORDER BY t");
+  const coins = new Map(); // coin -> { t, o, h, l, c } typed arrays, the newest last
+  const of = (coin) => {
+    if (coins.has(coin)) { const m = coins.get(coin); coins.delete(coin); coins.set(coin, m); return m; }
+    const n = count.get(coin).n, m = { n, t: new Float64Array(n), o: new Float64Array(n), h: new Float64Array(n), l: new Float64Array(n), c: new Float64Array(n) };
+    let i = 0;
+    for (const r of every.iterate(coin)) { m.t[i] = r.t; m.o[i] = r.o; m.h[i] = r.h; m.l[i] = r.l; m.c[i] = r.c; i++; }
+    coins.set(coin, m);
+    if (coins.size > 2) coins.delete(coins.keys().next().value); // two markets at most: the memory floor
+    return m;
+  };
+  const first = (arr, n, x) => { let a = 0, b = n; while (a < b) { const k = (a + b) >> 1; if (arr[k] < x) a = k + 1; else b = k; } return a; };
+  const cache = {
+    all(coin, a, b) {
+      const m = of(coin), out = [];
+      for (let i = first(m.t, m.n, a), z = first(m.t, m.n, b); i < z; i++) out.push({ t: m.t[i], o: m.o[i], h: m.h[i], l: m.l[i], c: m.c[i] });
+      return out;
+    },
+  };
+  held.set(db, cache);
+  return cache;
+}
+
 function source(db, index, coin, a, b, from, to) {
   const c = X.candles(db, coin, a, b);
+  // the history's own query: the examples walk months across markets in a shuffled order, a cache of two would reload
   const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
   c.minutes = (x, z) => ask.all(coin, x, Math.min(z, b));
   const facts = index ? X.load(index, coin, from, to) : null;
@@ -287,7 +319,7 @@ function sheet(rows) {
 // the fact sheet of an idea: its Study windows, and one random minute of its session window on each Study day of each
 // market with candles there (a seed sets which, the same each run)
 function ideaFacts({ db, idea, markets, from, to, windows, seed = 1, part = "study", split }) {
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const ask = minutesOf(db);
   // a window or a random minute is measured only when all it reads stays in the part: facts never touch Check or the
   // Exam (the review of Chapter 3, M2). Each is measured in its own session window (M1)
   const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp), bound = new Set(idea.bind.windows);
@@ -371,7 +403,7 @@ function groupOf(cases) {
   };
 }
 function ideaPaths({ db, idea, markets, windows, part = "study", split, max = 540 }) {
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const ask = minutesOf(db);
   const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
   const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, cases = [];
   let unclean = 0;
@@ -406,7 +438,7 @@ function windowStart(t) {
   return s;
 }
 function ideaComparisons({ db, idea, markets, windows, part = "study", split, seed = 1, per = 3, max = 540, paths }) {
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const ask = minutesOf(db);
   const five = db.prepare("SELECT t, c FROM agg WHERE pair=? AND tf='5m' AND t>=? AND t<? ORDER BY t");
   const sp = split || H.load(), inPart = (t) => H.inPart(part, t, AHEAD, sp);
   const key = sessionOf(idea), side = idea.side === "short" ? -1 : 1, rnd = P.rng(seed);
@@ -512,7 +544,7 @@ function comparisonVerdict(cells, named) {
 // and the share won each with its range of luck from days
 function plainTrades({ db, idea, markets, windows, part = "study", split, paths, max = 540, seed = 1 }) {
   const PP = require("../engine/position-play.js"), Sc = require("./scout.js");
-  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const ask = minutesOf(db);
   const mine = paths || ideaPaths({ db, idea, markets, windows, part, split, max });
   const side = idea.side === "short" ? -1 : 1, trades = [];
   for (const c of mine._cases) {

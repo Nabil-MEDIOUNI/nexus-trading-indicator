@@ -121,6 +121,29 @@ test("the third comparison: the level the idea names, moved by a random part of 
   }
 });
 
+// c16-s15, the count's speed: every minute of a market read once gives the same answer, case for case and figure for
+// figure, as asking the history each time
+test("the minutes read once give the same Paths, comparisons, plain trades and facts as asked each time", () => {
+  const db = S.openHistory(world.file);
+  const all = () => {
+    const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, from, to)]));
+    const mine = S.ideaPaths({ db, idea, markets: world.markets, windows, split: ALL_STUDY });
+    const comp = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, paths: mine, seed: 3 });
+    const plain = S.plainTrades({ db, idea, markets: world.markets, windows, split: ALL_STUDY, paths: mine });
+    const facts = S.ideaFacts({ db, idea, markets: world.markets, from, to, windows, split: ALL_STUDY });
+    return JSON.stringify({ mine, comp, plain, facts });
+  };
+  try {
+    S.MINUTE_CACHE = false;
+    const asked = all();
+    S.MINUTE_CACHE = true;
+    assert.strictEqual(all(), asked);
+  } finally {
+    S.MINUTE_CACHE = true;
+    db.close();
+  }
+});
+
 // c16-s03, move not level: on a world where any fast move turns back half of itself, level or not, an idea on the Asia
 // low taken stands apart from normal moments but from neither the same move nor the same move at a level moved at random:
 // the page says the level adds nothing. On the planted edge world (the push planted at the real level) it stands apart
