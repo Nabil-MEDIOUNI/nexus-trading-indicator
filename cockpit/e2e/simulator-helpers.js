@@ -33,7 +33,17 @@ async function createOnPage(page, name, { trade = true } = {}) {
   const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : page.locator("#simNewErr").textContent().then((t) => (t ? "refused" : "")).catch(() => ""));
   // the server's answer under the load of three workers: as long as the other server-bound waits (openDay), never the
   // default 10 s, which failed now and then right after a heavy browser file (fix-003)
-  await expect.poll(where, { timeout: 30000 }).not.toBe("");
+  try {
+    await expect.poll(where, { timeout: 30000 }).not.toBe("");
+  } catch (e) {
+    // fix-003: a Create that led nowhere now and then. Say what the page held, so the cause names itself
+    const state = await page.evaluate(() => ({
+      url: location.pathname, step: (document.querySelector("#simStepH") || {}).textContent, go: (document.querySelector("#simNewGo") || {}).textContent,
+      goState: document.querySelector("#simNewGo") && document.querySelector("#simNewGo").getAttribute("aria-disabled"), err: (document.querySelector("#simNewErr") || {}).textContent,
+      name: (document.querySelector("#simNewName") || {}).value,
+    })).catch((x) => ({ error: String(x) }));
+    throw new Error(`${e.message}\ncreateOnPage(${name}) left the page as: ${JSON.stringify(state)}`);
+  }
   if ((await where()) === "refused") return;
   if (trade) await page.locator("#simulatorBody .sim-head [data-deal]").click();
 }
