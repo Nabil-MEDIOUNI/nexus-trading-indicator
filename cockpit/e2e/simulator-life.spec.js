@@ -223,11 +223,17 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await tabTo(page, page.locator("[data-count]"));
   const n = page.locator(".sim-idea-count");
   await expect(n).toBeVisible({ timeout: 60000 });
-  await expect(n.locator("dt")).toHaveText(["Study", "Check", "Exam", "By year", "By market", "By weekday", "On a day with one"]);
-  await expect(n.locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days, about [0-9.]+ a week$/); // every London day of its history
+  await expect(n.locator(".sim-sum").first().locator("dt")).toHaveText(["Study", "Check", "Exam", "By year", "By market", "By weekday", "On a day with one"]);
+  await expect(n.locator(".sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days, about [0-9.]+ a week$/); // every London day of its history
   await expect(n).toContainText("Passing your account takes about 50 trades at +0.20R a trade");
   // years in order, weekdays Monday first, one window said as one
-  await expect(n.locator("dd").nth(3)).toHaveText(/^2024 \d+, 2025 \d+/);
-  await expect(n.locator("dd").nth(5)).toHaveText(/^Monday \d+, Tuesday \d+/);
-  await expect(n.locator("dd").nth(6)).toHaveText("1 window across your markets");
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(3)).toHaveText(/^2024 \d+, 2025 \d+/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(5)).toHaveText(/^Monday \d+, Tuesday \d+/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(6)).toHaveText("1 window across your markets");
+  // what price usually does: each time with its windows and a random minute beside, each with its count and days
+  const facts = n.locator(".sim-sum").nth(1);
+  await expect(facts.locator("dt")).toHaveText(["After 30 minutes", "After 1 hour", "After 3 hours", "After the window's end"]);
+  await expect(facts.locator("dd").first().locator(".sim-fact")).toHaveCount(2);
+  await expect(facts.locator("dd").first()).toContainText(/Its windows: higher in \d+% of \d+ cases on \d+ days/);
+  await expect(facts.locator("dd").first()).toContainText(/A random minute: higher in \d+% of \d+ cases on \d+ days/);
 });

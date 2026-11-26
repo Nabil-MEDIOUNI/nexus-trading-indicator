@@ -212,6 +212,63 @@ function ideaWindows(db, index, coin, idea, from, to) {
   return R.run(K.handle(c, to), idea, { from: a, to, windowsOnly: true }).events.filter((e) => e.t >= from);
 }
 
+// ---- what price usually does after a window (PLAN.md Chapter 3 step 4, the fact sheet): measured forward from the
+// window's price (the close it opened at) at fixed times, never labelled at the day's end. Beside each, the same measure
+// after a random minute of the same session window on the same market's days: a fact matters only where it differs.
+// Facts describe: no entry, no stop, no R.
+const HORIZONS = [["30 minutes", 30 * 60000], ["1 hour", 3600000], ["3 hours", 3 * 3600000], ["the window's end", null]];
+function measure(ask, coin, t, kz) {
+  // the minute that closed at t gives the price: its close
+  const before = ask.all(coin, t - 60000, t)[0];
+  if (!before) return null;
+  const p = before.c, rows = ask.all(coin, t, t + 3 * 3600000 + 6 * 3600000), out = {};
+  let end = rows.findIndex((m) => K.kzOf(m.t) !== kz); // the window's end: the first minute outside its session window
+  if (end < 0) end = rows.length;
+  for (const [name, h] of HORIZONS) {
+    const upto = h == null ? rows.slice(0, end) : rows.filter((m) => m.t < t + h);
+    if (!upto.length) { out[name] = null; continue; }
+    let hi = -Infinity, lo = Infinity;
+    for (const m of upto) { if (m.h > hi) hi = m.h; if (m.l < lo) lo = m.l; }
+    out[name] = { ret: (upto[upto.length - 1].c / p - 1) * 100, up: (hi / p - 1) * 100, down: (1 - lo / p) * 100 };
+  }
+  return out;
+}
+const quart = (xs) => { const s = [...xs].sort((a, b) => a - b), q = (f) => s[Math.min(s.length - 1, Math.floor(f * (s.length - 1)))]; return s.length ? { mid: +q(0.5).toFixed(3), low: +q(0.25).toFixed(3), high: +q(0.75).toFixed(3) } : null; };
+// one side of the sheet: n windows on n days, and at each time the share that is higher, the middle return, and how far it ran each way
+function sheet(rows) {
+  const out = { n: rows.length, days: new Set(rows.map((r) => `${K.berlin(r.t).day}`)).size, at: {} };
+  for (const [name] of HORIZONS) {
+    const xs = rows.map((r) => r.m[name]).filter(Boolean);
+    out.at[name] = { n: xs.length, days: new Set(rows.filter((r) => r.m[name]).map((r) => K.berlin(r.t).day)).size, higher: xs.length ? Math.round((100 * xs.filter((x) => x.ret > 0).length) / xs.length) : null, ret: quart(xs.map((x) => x.ret)), up: quart(xs.map((x) => x.up)), down: quart(xs.map((x) => x.down)) };
+  }
+  return out;
+}
+// the fact sheet of an idea: its Study windows, and one random minute of its session window on each Study day of each
+// market with candles there (a seed sets which, the same each run)
+function ideaFacts({ db, idea, markets, from, to, windows, seed = 1, part = "study", split }) {
+  const ask = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+  const inPart = (t) => H.partOf(t, split || H.load()) === part, kz = idea.bind.windows[0];
+  const mine = [], base = [];
+  let s = seed >>> 0 || 1;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  for (const coin of markets) {
+    for (const w of (windows && windows[coin]) || []) {
+      if (!inPart(w.t)) continue;
+      const m = measure(ask, coin, w.t, kz);
+      if (m) mine.push({ t: w.t, m });
+    }
+    // the session window's 5m closes on each day, one picked at random: the baseline's minute
+    for (let d = from - (from % DAY); d < to; d += DAY) {
+      const closes = [];
+      for (let t = d; t < d + DAY; t += M5) if (K.kzOf(t) === kz && inPart(t)) closes.push(t);
+      if (!closes.length) continue;
+      const t = closes[Math.floor(rnd() * closes.length)], m = measure(ask, coin, t, kz);
+      if (m) base.push({ t, m });
+    }
+  }
+  return { windows: sheet(mine), baseline: sheet(base), horizons: HORIZONS.map((h) => h[0]) };
+}
+
 // his examples kept as fixtures (plan-additions A4): each { coin, t, want: "in" | "out" }. The idea must still open a
 // window on that market's Berlin day for each one he confirmed, and none for each he refused. -> the ones it breaks
 function checkFixtures({ history, index, idea, fixtures }) {
@@ -264,4 +321,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, ideaWindows, ideaFacts, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

@@ -84,13 +84,17 @@ function ideaCount(idea, markets, from, to) {
   const Search = require("./search.js");
   const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || T.HISTORY, { readOnly: true });
   const parts = { study: [], check: [], exam: [] };
+  let out_facts = null;
+  const byCoin = {};
   try {
     for (const coin of markets) {
-      for (const e of Search.ideaWindows(db, null, coin, idea, from, to)) {
+      byCoin[coin] = Search.ideaWindows(db, null, coin, idea, from, to);
+      for (const e of byCoin[coin]) {
         const p = H.partOf(e.t);
         if (parts[p]) parts[p].push({ coin, t: e.t });
       }
     }
+    out_facts = Search.ideaFacts({ db, idea, markets, from, to, windows: byCoin });
   } finally { db.close(); }
   // the weeks of each part inside the span: a part's windows a week are over its own weeks
   const split = H.load(), iso = (t) => new Date(t).toISOString().slice(0, 10), monday = (t) => iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY);
@@ -109,6 +113,7 @@ function ideaCount(idea, markets, from, to) {
   out.study.by_weekday = by(s, (w) => WD[K.berlin(w.t).weekday]);
   // the clustering: on a day with a window, how many it holds across his markets
   out.study.a_day = out.study.days ? Math.round((s.length / out.study.days) * 10) / 10 : null;
+  out.facts = out_facts; // what price usually does after its Study windows, beside a random minute (Study only)
   return out;
 }
 
