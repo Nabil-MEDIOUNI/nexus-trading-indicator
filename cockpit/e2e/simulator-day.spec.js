@@ -121,6 +121,51 @@ test("a long drawn at the price now is placed in one click, Claude opens its tal
   expect(errors).toEqual([]);
 });
 
+test("a whole window by the keys: step, a short then a long at the price now, a grade, and Go", async ({ page, app }) => {
+  test.setTimeout(150000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid, round } = await newCourse(page);
+  await openDay(page, cid, rid);
+  await page.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {}); // the keys from the page, no field holding them
+  await page.keyboard.press("Shift+ArrowRight"); // step
+  await expect.poll(() => day(page, cid, rid).then((d) => d.moment)).toBe(round.moment + Q);
+  await page.keyboard.press("s");
+  await expect(page.locator(".sd-pos.is-draft .sd-line")).toContainText(/^Sell/);
+  await page.keyboard.press("l"); // takes the short's place: one draft, a long
+  await expect(page.locator(".sd-pos.is-draft .sd-line")).toContainText(/^Buy/);
+  await expect(page.locator(".sd-pos.is-draft")).toHaveCount(1);
+  await expect(page.locator(".sd-pos.is-draft")).toContainText("It enters at the price now");
+  await page.keyboard.press("b");
+  await expect(page.locator(".sd-grade [data-grade=B]")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter"); // Go
+  await expect(page.locator(".sd-pos.is-open .sd-line")).toContainText(/^Buy/);
+  await expect.poll(() => day(page, cid, rid).then((d) => d.positions.map((x) => [x.side, x.grade]))).toEqual([["long", "B"]]);
+  expect(errors).toEqual([]);
+});
+
+test("a day skipped by the keys: x is No trade today, its reason typed, Tab to its button, Enter", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page, "Keys");
+  await openDay(page, cid, rid);
+  await page.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {});
+  await page.keyboard.press("x");
+  await expect(page.locator("#sdAsk")).toBeFocused();
+  await page.keyboard.press("l"); // typed into his reason, never a long
+  await expect(page.locator(".sd-pos.is-draft")).toHaveCount(0);
+  await page.keyboard.type("othing clean");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => day(page, cid, rid).then((d) => [d.status, d.pass])).toEqual(["done", true]);
+  await expect(page.locator(".sd-done-h")).toHaveText("No trade today");
+});
+
 test("looking back, a drawn long waits for Now, the day's talk opens with Claude, unsent words stay through a candle", async ({ page, app }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 900 });

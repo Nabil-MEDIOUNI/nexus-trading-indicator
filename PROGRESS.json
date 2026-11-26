@@ -167,8 +167,8 @@
    "chapter": 4,
    "kind": "done when",
    "item": "I can do a whole window from the keyboard: step, take long, take short, skip, commit.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "e2e/simulator-day.spec.js 'a whole window by the keys' (Shift+Right steps, s then l takes a short then a long at the price now in one draft, b grades, Enter is Go: the server holds one long graded B) and 'a day skipped by the keys' (x opens No trade today with its reason focused, a typed l stays in the field, Tab and Enter end the day as a pass). The keys are in the ? list"
   },
   {
    "id": "c4-004",
