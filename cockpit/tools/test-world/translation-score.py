@@ -45,7 +45,10 @@ def translate(part, words):
 def main():
     out = sys.argv[1]
     only = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None
-    with open(os.path.join(HERE, "translation-set.json"), encoding="utf-8") as f:
+    # NEXUS_TRANSLATION_SET names another set beside this one: translation-stress.json, the 50 variants with typos and
+    # mixed languages of UPDATE-1.md c16-s10. His own statements by default
+    which = os.environ.get("NEXUS_TRANSLATION_SET") or "translation-set.json"
+    with open(os.path.join(HERE, os.path.basename(which)), encoding="utf-8") as f:
         items = [x for x in json.load(f)["items"] if not only or x["id"] in only]
     rows = []
     for x in items:

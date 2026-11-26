@@ -1,0 +1,1208 @@
+{
+ "about": "The translator's stress set of UPDATE-1.md Chapter 16 (c16-s10): 50 variants of the translation set's statements (translation-set.json), with typos and with French or Arabic words mixed in, each with its base's right condition (null: the right answer is CANNOT). Judged by what each finds (translation-judge.js). Test data: no trade, no result.",
+ "items": [
+  {
+   "id": "c1-typo",
+   "base": "c1",
+   "kind": "typo",
+   "part": "context",
+   "words": "The swing structre of the daily, the 4h and the 1h set the directoin",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "1d",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "4h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "1h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c1-french",
+   "base": "c1",
+   "kind": "french",
+   "part": "context",
+   "words": "La structure swing du daily, du 4H et du 1H sets the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "1d",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "4h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "1h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c1-arabic",
+   "base": "c1",
+   "kind": "arabic",
+   "part": "context",
+   "words": "The swing structure ta3 the daily, the 4H w the 1H sets the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "1d",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "4h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "1h",
+         "fact": "swingBias"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c2-typo",
+   "base": "c2",
+   "kind": "typo",
+   "part": "context",
+   "words": "I trade in the kilzones: Londn, NY AM and NY PM",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "London"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYAM"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYPM"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c2-french",
+   "base": "c2",
+   "kind": "french",
+   "part": "context",
+   "words": "Je trade dans les killzones: London, NY AM et NY PM",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "London"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYAM"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYPM"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c2-arabic",
+   "base": "c2",
+   "kind": "arabic",
+   "part": "context",
+   "words": "I trade fi the killzones: London, NY AM w NY PM",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "London"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYAM"
+         },
+         {
+          "ref": {
+           "fact": "session"
+          },
+          "is": "NYPM"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c3-typo",
+   "base": "c3",
+   "kind": "typo",
+   "part": "context",
+   "words": "A sesion's high or low was taken, the liquidty is taken",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "taken"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c3-french",
+   "base": "c3",
+   "kind": "french",
+   "part": "context",
+   "words": "Le high ou le low d'une session a été pris, the liquidity is taken",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "taken"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c3-arabic",
+   "base": "c3",
+   "kind": "arabic",
+   "part": "context",
+   "words": "A session's high wala low was taken, the liquidity khlass taken",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "taken"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c4-typo",
+   "base": "c4",
+   "kind": "typo",
+   "part": "context",
+   "words": "Equal higs or lows are liquidity",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "equal"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c4-french",
+   "base": "c4",
+   "kind": "french",
+   "part": "context",
+   "words": "Les equal highs ou lows sont de la liquidité",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "equal"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c4-arabic",
+   "base": "c4",
+   "kind": "arabic",
+   "part": "context",
+   "words": "Equal highs wala lows homa liquidity",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "equal"
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c5-typo",
+   "base": "c5",
+   "kind": "typo",
+   "part": "context",
+   "words": "The EMA's confrim the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "ema"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c5-french",
+   "base": "c5",
+   "kind": "french",
+   "part": "context",
+   "words": "Les EMAs confirment la direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "ema"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "c5-arabic",
+   "base": "c5",
+   "kind": "arabic",
+   "part": "context",
+   "words": "The EMAs y2akdo the direction",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "ema"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p1-typo",
+   "base": "p1",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "An untouched Asia levle, a level that was not taken yet",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "open",
+         "where": {
+          "key": "Asia"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p1-french",
+   "base": "p1",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Un niveau Asia pas encore touché, a level not taken yet",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "open",
+         "where": {
+          "key": "Asia"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p1-arabic",
+   "base": "p1",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "An Asia level ma tmassch, a level that was not taken ba3d",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "open",
+         "where": {
+          "key": "Asia"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p2-typo",
+   "base": "p2",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "The previos day's high or low",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "day",
+           "field": "high"
+          },
+          "op": ">",
+          "than": {
+           "fact": "day",
+           "field": "prevHigh"
+          }
+         },
+         {
+          "ref": {
+           "fact": "day",
+           "field": "low"
+          },
+          "op": "<",
+          "than": {
+           "fact": "day",
+           "field": "prevLow"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p2-french",
+   "base": "p2",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Le high ou le low de la veille",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "day",
+           "field": "high"
+          },
+          "op": ">",
+          "than": {
+           "fact": "day",
+           "field": "prevHigh"
+          }
+         },
+         {
+          "ref": {
+           "fact": "day",
+           "field": "low"
+          },
+          "op": "<",
+          "than": {
+           "fact": "day",
+           "field": "prevLow"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p2-arabic",
+   "base": "p2",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "The high wala low ta3 lbare7",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "day",
+           "field": "high"
+          },
+          "op": ">",
+          "than": {
+           "fact": "day",
+           "field": "prevHigh"
+          }
+         },
+         {
+          "ref": {
+           "fact": "day",
+           "field": "low"
+          },
+          "op": "<",
+          "than": {
+           "fact": "day",
+           "field": "prevLow"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p3-typo",
+   "base": "p3",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "The previous 4h hihg or low",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": ">",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "high"
+          }
+         },
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": "<",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "low"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p3-french",
+   "base": "p3",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Le high ou low du 4H précédent",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": ">",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "high"
+          }
+         },
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": "<",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "low"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p3-arabic",
+   "base": "p3",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "The high wala low ta3 the 4H li fat",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "any": [
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": ">",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "high"
+          }
+         },
+         {
+          "ref": {
+           "fact": "price"
+          },
+          "op": "<",
+          "than": {
+           "tf": "4h",
+           "fact": "candle",
+           "field": "low"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p4-typo",
+   "base": "p4",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "A fair value gap the price has not filed",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "gaps",
+         "where": {
+          "touched": "no"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p4-french",
+   "base": "p4",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Un fair value gap que le prix n'a pas rempli",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "gaps",
+         "where": {
+          "touched": "no"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p4-arabic",
+   "base": "p4",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "A fair value gap li the price ma 3ammrouch",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "gaps",
+         "where": {
+          "touched": "no"
+         }
+        },
+        "exists": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "p5-typo",
+   "base": "p5",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "The fib 0.5 of the 1h or 4h internal leg",
+   "expected": null
+  },
+  {
+   "id": "p5-french",
+   "base": "p5",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Le fib 0.5 du leg interne en 1H ou 4H",
+   "expected": null
+  },
+  {
+   "id": "p5-arabic",
+   "base": "p5",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "The fib 0.5 ta3 the 1H wala 4H internal leg",
+   "expected": null
+  },
+  {
+   "id": "p6-typo",
+   "base": "p6",
+   "kind": "typo",
+   "part": "point of interest",
+   "words": "A well testd level",
+   "expected": null
+  },
+  {
+   "id": "p6-french",
+   "base": "p6",
+   "kind": "french",
+   "part": "point of interest",
+   "words": "Un niveau bien testé",
+   "expected": null
+  },
+  {
+   "id": "p6-arabic",
+   "base": "p6",
+   "kind": "arabic",
+   "part": "point of interest",
+   "words": "A level mjarreb barcha",
+   "expected": null
+  },
+  {
+   "id": "e1-typo",
+   "base": "e1",
+   "kind": "typo",
+   "part": "entry",
+   "words": "A closed 5m choch or BOS in the direction is the triger",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "dir"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "at"
+        },
+        "within": 300000
+       }
+      ]
+     }
+    ],
+    "level": {
+     "at": "close"
+    }
+   }
+  },
+  {
+   "id": "e1-french",
+   "base": "e1",
+   "kind": "french",
+   "part": "entry",
+   "words": "Un CHoCH ou BOS 5m clôturé dans la direction est le trigger",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "dir"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "at"
+        },
+        "within": 300000
+       }
+      ]
+     }
+    ],
+    "level": {
+     "at": "close"
+    }
+   }
+  },
+  {
+   "id": "e1-arabic",
+   "base": "e1",
+   "kind": "arabic",
+   "part": "entry",
+   "words": "A closed 5m CHoCH wala BOS fi the direction howa the trigger",
+   "expected": {
+    "steps": [
+     {
+      "checks": [
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "dir"
+        },
+        "is": {
+         "long": 1,
+         "short": -1
+        }
+       },
+       {
+        "ref": {
+         "tf": "5m",
+         "fact": "lastBreak",
+         "field": "at"
+        },
+        "within": 300000
+       }
+      ]
+     }
+    ],
+    "level": {
+     "at": "close"
+    }
+   }
+  },
+  {
+   "id": "e2-typo",
+   "base": "e2",
+   "kind": "typo",
+   "part": "entry",
+   "words": "The 15m closd back above the level",
+   "expected": null
+  },
+  {
+   "id": "e2-french",
+   "base": "e2",
+   "kind": "french",
+   "part": "entry",
+   "words": "Le 15m a clôturé au dessus du niveau",
+   "expected": null
+  },
+  {
+   "id": "e2-arabic",
+   "base": "e2",
+   "kind": "arabic",
+   "part": "entry",
+   "words": "The 15m sakker fou9 the level",
+   "expected": null
+  },
+  {
+   "id": "s1-typo",
+   "base": "s1",
+   "kind": "typo",
+   "part": "stop",
+   "words": "The stop goes beyond the swing that startd the leg",
+   "expected": {
+    "level": {
+     "ref": {
+      "tf": "5m",
+      "fact": "leg",
+      "field": {
+       "long": "low",
+       "short": "high"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "s1-french",
+   "base": "s1",
+   "kind": "french",
+   "part": "stop",
+   "words": "Le stop va au delà du swing qui a lancé le leg",
+   "expected": {
+    "level": {
+     "ref": {
+      "tf": "5m",
+      "fact": "leg",
+      "field": {
+       "long": "low",
+       "short": "high"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "s1-arabic",
+   "base": "s1",
+   "kind": "arabic",
+   "part": "stop",
+   "words": "The stop yemchi wara the swing li bda the leg",
+   "expected": {
+    "level": {
+     "ref": {
+      "tf": "5m",
+      "fact": "leg",
+      "field": {
+       "long": "low",
+       "short": "high"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "t1-typo",
+   "base": "t1",
+   "kind": "typo",
+   "part": "target",
+   "words": "The target is the next well tested levle, between 1R and 3R",
+   "expected": null
+  },
+  {
+   "id": "t1-french",
+   "base": "t1",
+   "kind": "french",
+   "part": "target",
+   "words": "Le target est le prochain niveau bien testé, entre 1R et 3R",
+   "expected": null
+  },
+  {
+   "id": "t1-arabic",
+   "base": "t1",
+   "kind": "arabic",
+   "part": "target",
+   "words": "The target howa the next well tested level, bin 1R w 3R",
+   "expected": null
+  },
+  {
+   "id": "t2-typo",
+   "base": "t2",
+   "kind": "typo",
+   "part": "target",
+   "words": "The target is the oposite session's high or low",
+   "expected": null
+  },
+  {
+   "id": "t2-french",
+   "base": "t2",
+   "kind": "french",
+   "part": "target",
+   "words": "Le target est le high ou low de la session opposée",
+   "expected": null
+  },
+  {
+   "id": "t2-arabic",
+   "base": "t2",
+   "kind": "arabic",
+   "part": "target",
+   "words": "The target howa the high wala low ta3 the session lo5ra",
+   "expected": null
+  },
+  {
+   "id": "i1-typo",
+   "base": "i1",
+   "kind": "typo",
+   "part": "invalidation",
+   "words": "The trade is off once the killzone is ovr",
+   "expected": {
+    "checks": [
+     {
+      "any": [
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out1"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out2"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out3"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "i1-french",
+   "base": "i1",
+   "kind": "french",
+   "part": "invalidation",
+   "words": "Le trade est annulé une fois la killzone finie",
+   "expected": {
+    "checks": [
+     {
+      "any": [
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out1"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out2"
+       },
+       {
+        "ref": {
+         "fact": "session"
+        },
+        "is": "Out3"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

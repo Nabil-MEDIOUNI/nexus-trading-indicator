@@ -1414,8 +1414,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Translator. 50 fixed sentences with known right searches, with typos and mixed languages, through the mock chat: The share translated right is reported. A wrong one never runs without my read-back.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/test-world/translation-stress.json: 50 variants of his 17 statements with typos and French or Arabic words mixed in, each with its base's right condition (tests/test_translation_set.py StressSet). Through the mock chat (NEXUS_TRANSLATION_SET=translation-stress.json translation-score.py) the share reported 2026-11-26: 11 of 50, each miss with its reason (the mock's canned answers: CANNOT for most points of interest, one condition for most context lines). A wrong one never runs without his read-back: a condition from his words holds its examples and the count until he confirms the reading he saw (test_simulator_ideas, read-back-first and read-back-stale; e2e/simulator-life.spec.js). The real Claude's share is the Chapter 16 review's run"
   },
   {
    "id": "c16-s11",
