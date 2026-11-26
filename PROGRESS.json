@@ -216,7 +216,7 @@
    "kind": "fix",
    "item": "e2e/simulator.spec.js fails 1 of 9 now and then (a 10 s wait on a predicate), twice in a full run right after simulator-day, never alone in four runs. Find the test and the cause, and fix it so it passes every time.",
    "passes": false,
-   "note": ""
+   "note": "Located 2026-11-26: e2e/simulator.spec.js:139, the second createOnPage ('Again', after a refused 'Days'): a Create click that leads to no page and no error, even at 30 s, so not load. Not reproduced in 4 rounds since. createOnPage now says what the page held when it fails (the probe). Watch also: simulator-life.spec.js:259 (the missed-case form's market list) failed once, passed on its one rerun"
   },
   {
    "id": "c5-004",
