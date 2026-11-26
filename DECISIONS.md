@@ -531,6 +531,39 @@ later entry says otherwise.
 - Source: UPDATE-1.md Chapter 16, stress test Random searches. tests/random-searches.test.js, 2000 searches a seed.
 - Undo: drop valueProblems and the "op" key check in tools/condition-reader.js.
 
+### 2026-11-26. "within" reads a moment
+- Question: an idea "taken within the last 5 minutes" found nothing (c16-s02).
+- Found: within on a whole record or a price never holds. The same silent never-match as c16-s12.
+- Choice: the checker refuses it and names the field that gives the moment ("within reads a moment: taken's at").
+- Source: UPDATE-1.md Chapter 16, stress tests. tests/random-searches.test.js holds it.
+- Undo: drop the within block in tools/condition-reader.js checkProblems.
+
+### 2026-11-26. The worlds Paths is stress tested on
+- Question: c16-s01 (no edge) and c16-s02 (planted edge) on the Chapter 15 worlds.
+- Found: (1) the edge world planted a push of 0.6 percent while the day's Asia range, Paths' unit, was 1.75 percent: Paths
+  could not see it by construction. (2) The null world walks in trends of 2 to 8 days: a real edge for an idea that reads
+  the trend. On it 16 of 44 invented ideas differed even at ranges of 99 percent, nearly all trend following. Paths was
+  right: the world is not without an edge.
+- Choice: two options on tools/test-world/markets.js, their defaults unchanged so every answer key stays the same.
+  plant "yardstick" sizes the marker trade by the day's Asia range (stop half, target one) from the 5m close that ends
+  the take's candle, landing in 10 to 30 minutes, inside the window Paths follows. trends false walks with no drift: the
+  "no edge" world. The stress tool keeps both (null is flat, trend keeps the trends).
+- Result so far: the edge world's gap is found at every width on seeds 1, 2 and 3, and the planted win share lies inside
+  the cell's range of luck each time. The year check (c16-s02, c16-s04) is not built yet.
+- Source: UPDATE-1.md Chapter 16, the stress table. tools/test-world/stress-ideas.js.
+- Undo: drop the plant and trends options in tools/test-world/markets.js.
+
+### 2026-11-26. Comparisons chosen by what was known at their moment
+- Question: on the flat world (no drift) 4 of the first 5 invented ideas still differed, 2 at ranges of 99.5 percent.
+- Found: a lookahead in how Paths picked its comparisons. A normal moment, and the same move without the idea, were left
+  out on any day the idea fired at any time of the window. For a structure idea that picked the days its structure never
+  turned, so they rose 73 percent of the time against the idea's own even split, and the idea "differed" by that alone.
+- Choice: a comparison moment is left out only when the idea had already fired at or before it that day. On the same
+  idea the comparisons now rise and fall evenly (48 and 53 percent) and no cell differs.
+  tests/idea-paths.test.js holds it: before the fix the tilt is -0.43, after it under 0.15.
+- Source: PLAN.md, no lookahead. UPDATE-1.md Chapter 16, stress test No edge.
+- Undo: put back the set of fired days in tools/search.js ideaComparisons.
+
 ## Carried over from docs/simulator-design.md, the decision log (decisions 1 to 63)
 
 Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where PLAN.md replaces one, a dated entry under

@@ -18,6 +18,7 @@ const servedHalf = (day) => crypto.createHash("sha256").update(`serve|${day}`).d
 const R = require("./condition-reader.js");
 const F = require("./fact-catalogue.js");
 const K = require("./rule-kit.js");
+const P = require("./paths.js"); // the year check of Paths' cases
 const T = require("./history-candles.js");
 
 const DAY = 86400000;
@@ -114,6 +115,9 @@ function ideaCount(idea, markets, from, to) {
       normal: { cases: comp.normal.cases, days: comp.normal.days, fan: thin(comp.normal.fan, ["i", "p25", "p50", "p75"]) },
       move: { cases: comp.move.cases, days: comp.move.days, fan: thin(comp.move.fan, ["i", "p25", "p50", "p75"]) },
       level: comp.level ? { cases: comp.level.cases, days: comp.level.days } : null,
+      // the year check (UPDATE-1.md Chapter 16, frozen facts): the other years must predict each year left out. One word
+      years: (({ word, years }) => ({ word, years: years.map((y) => ({ year: y.year, cases: y.cases, holds: y.holds })) }))(
+        P.yearCheck(mine._cases, { yearOf: (c) => new Date(K.berlin(c.t).day * 86400000).getUTCFullYear() })),
       cells: comp.cells.map((c) => ({ target: c.target, stop: c.stop, idea: range(c.idea), normal: range(c.normal), move: range(c.move), level: range(c.level), differs: c.differs })),
     };
     // the plain version (Chapter 16 Part 2): the idea's windows and the normal moments traded the same simplest way, in R

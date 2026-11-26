@@ -1333,8 +1333,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "No edge. Null world, 50 invented ideas: Fans match all three comparisons. About 1 idea in 20 looks different by luck, not more.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/test-world/stress-ideas.js null: 50 invented ideas on a world with no drift (180 days, 4 markets), run as the count runs them. 2 of 45 counted differ (4.4 percent), 6 of 720 cells, none at any range wider than 80 percent. It found a lookahead in how Paths chose its comparisons, fixed (tools/search.js, tests/idea-paths.test.js: tilt -0.43 before, under 0.15 after), and that the old null world's trends of days are a real edge for trend ideas (trends false option). DECISIONS.md 2026-11-26"
   },
   {
    "id": "c16-s02",
@@ -1342,8 +1342,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Planted edge. Edge world: The gap is found, and the planted size lies inside its range of luck. The year check says confirmed.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/test-world/stress-ideas.js edge with plant 'yardstick' (the marker trade sized by the day's Asia range, from the 5m close): the gap is found at every width on seeds 1 to 3, the planted win share inside the cell's range of luck each time. On a two year world (size small) the year check says confirmed: 2025 and 2026 each held 16 of 16 cells and every band (tools/paths.js yearCheck, tests/paths.test.js: a steady walk called unstable 1 time in 40, a clear change caught 40 of 40)"
   },
   {
    "id": "c16-s03",

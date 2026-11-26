@@ -66,17 +66,21 @@ test("the comparisons: a normal moment and the same move without the idea, each 
   const db = S.openHistory(world.file);
   try {
     const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, from, to)]));
-    const fired = new Set(Object.entries(windows).flatMap(([m, ws]) => ws.map((w) => `${m}|${K.berlin(w.t).day}`)));
+    // the first moment the idea fired on each market's day: a comparison is never at or after it (what was known then,
+    // never the whole day's outcome: c16-s01)
+    const firstAt = new Map();
+    for (const [m, ws] of Object.entries(windows)) for (const w of ws) { const k = `${m}|${K.berlin(w.t).day}`; if (!firstAt.has(k) || w.t < firstAt.get(k)) firstAt.set(k, w.t); }
+    const fired = { before: (x) => { const at = firstAt.get(`${x.coin}|${x.day}`); return at != null && at <= x.t; } };
     const got = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, seed: 3 });
     assert.ok(got.normal.cases > 0 && got.move.cases > 0, `normal ${got.normal.cases}, move ${got.move.cases}`);
     const mine = S.ideaPaths({ db, idea, markets: world.markets, windows, split: ALL_STUDY })._cases;
     for (const x of got._normal) {
-      assert.ok(!fired.has(`${x.coin}|${x.day}`), "a normal moment is on a day the idea did not fire");
+      assert.ok(!fired.before(x), "a normal moment is never at or after the idea fired that day");
       const like = mine.find((c) => c.coin === x.coin && Math.abs(c.t - x.t) <= 14 * DAY && K.kzOf(c.t) === K.kzOf(x.t)
         && c.t - S.windowStart(c.t) === x.t - S.windowStart(x.t) && (K.berlin(c.t).weekday >= 6) === (K.berlin(x.t).weekday >= 6));
       assert.ok(like, "the same market, window, minute of the window and kind of day, near in date");
     }
-    for (const x of got._move) assert.ok(!fired.has(`${x.coin}|${x.day}`), "a move without the idea");
+    for (const x of got._move) assert.ok(!fired.before(x), "a move without the idea: it had not fired yet");
     assert.strictEqual(got.cells.length, 16);
     for (const cell of got.cells) {
       assert.ok(cell.idea && cell.idea.days > 0, "each cell with its days");
@@ -112,6 +116,26 @@ test("the third comparison: the level the idea names, moved by a random part of 
     const none = S.ideaComparisons({ db, idea: plain, markets: world.markets, windows: pw, split: ALL_STUDY, seed: 3 });
     assert.strictEqual(none.level, null);
     assert.ok(none.cells.every((c) => c.level === null));
+  } finally {
+    db.close();
+  }
+});
+
+// c16-s01: comparisons are chosen by what was known at their moment. Leaving out every day the idea fired at any time
+// picked days by what came after: on a world with no edge a structure idea's normal moments then rose about 73 percent
+// of the time and fell 22 against the idea's own even split, and the idea "differed" by that alone
+test("on a world with no edge, a structure idea's comparisons rise and fall about evenly, as its own cases do", () => {
+  const flat = W.build({ size: "tiny", kind: "null", seed: 1, dir, days: 90, markets: 4, trends: false });
+  const db = S.openHistory(flat.file);
+  try {
+    const short = { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, side: "short", steps: [{ checks: [{ ref: { tf: "15m", fact: "internal" }, is: -1 }] }] };
+    const windows = Object.fromEntries(flat.markets.map((m) => [m, S.ideaWindows(db, null, m, short, flat.from + 10 * DAY, flat.to)]));
+    const got = S.ideaComparisons({ db, idea: short, markets: flat.markets, windows, split: ALL_STUDY, seed: 3 });
+    const P = require("../tools/paths.js");
+    const tilt = (cs) => (cs.filter((c) => P.firstHit(c.path, 0.5, 0.5).first === "target").length - cs.filter((c) => P.firstHit(c.path, 0.5, 0.5).first === "stop").length) / cs.length;
+    assert.ok(got._normal.length >= 100 && got._move.length >= 100, `${got._normal.length} normal, ${got._move.length} moves`);
+    assert.ok(Math.abs(tilt(got._normal)) < 0.15, `normal moments: half a range first, up minus down ${tilt(got._normal).toFixed(2)}`);
+    assert.ok(Math.abs(tilt(got._move)) < 0.15, `the same move: up minus down ${tilt(got._move).toFixed(2)}`);
   } finally {
     db.close();
   }
