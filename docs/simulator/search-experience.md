@@ -29,3 +29,5 @@ Show whether Search is waiting for a definition, finding candidates, counting, o
 Use this review method at later chapter checkpoints too. Start from a task the trader actually wants to finish, walk it on the running desk, and check that the next action and its result are clear without an explanation. Log specific gaps with a reproduction and an acceptance check. Route each gap to the relevant feature without reopening unrelated work.
 
 Use the [trader research register](trader-research-ideas.md) for new ideas, agent-assisted statistics and the unseen-idea acceptance check.
+
+[Search evidence and Monte Carlo chart acceptance checks](search-evidence.md).
