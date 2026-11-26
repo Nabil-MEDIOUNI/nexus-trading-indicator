@@ -2,7 +2,7 @@
 // bring back, from its row's menu. Every step is a key: Tab and Enter to the menu, the arrows inside it, Enter to choose.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-life.spec.js
 const { test, expect, ASOF } = require("./fixtures");
-const { post } = require("./simulator-helpers");
+const { post, writeIdea } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
 
@@ -177,4 +177,37 @@ test("an idea from a window and his words: the card, its question asked, his ans
   await tabTo(page, card.locator("[data-cond]"));
   await expect(card.locator(".sim-idea-said")).toContainText(/First, the window is London.*Then/);
   await expect(card.locator("[data-cond]")).toHaveCount(0);
+});
+
+test("its examples judged by keys: each opens on the chart cut at its moment, the agreement and each disagreement said", async ({ page, app }) => {
+  test.setTimeout(90000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Judge them", style: "day" }, "judge-new");
+  writeIdea(app, made.body.id);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const form = page.locator("form.sim-idea-ex");
+  await expect(form.locator("fieldset.sim-ex")).toHaveCount(3);
+  await expect(form).toContainText("Only 3 examples found on its markets. 8 of 8 needs 8.");
+  await expect(form.locator("fieldset.sim-ex").first().locator("a")).toHaveAttribute("href", "/chart/ALGO/5m?at=2024-01-09T08:05Z&cut=1");
+  await expect(form).not.toContainText("near"); // what the system says stays hidden until he answered
+  // a gap is said at its example: nothing sent
+  await tabTo(page, form.locator("button[type=submit]"));
+  await expect(form.locator(".sim-err")).toHaveText("Example 1: say yes or no, and why.");
+  // by keys: yes on the first, no on the second (the near miss), yes on the third, each with why
+  const answer = async (k, key, why) => {
+    const f = form.locator("fieldset.sim-ex").nth(k);
+    await tabTo(page, f.locator("input[type=radio]").first(), key === "yes" ? "Space" : "ArrowDown");
+    await tabTo(page, f.locator("input[type=text]"), null);
+    await page.keyboard.type(why);
+  };
+  await answer(0, "yes", "London took it");
+  await answer(1, "no", "the low held");
+  await answer(2, "no", "too late in London");
+  await page.keyboard.press("Enter");
+  const box = page.locator("#simIdeas .sim-idea-ex");
+  await expect(box).toContainText("You and the system agree on 2 of 3");
+  await expect(box.locator("li")).toHaveCount(1);
+  await expect(box.locator("li")).toContainText("ETH");
+  await expect(box.locator("li")).toContainText("the system says it is one, at the edge of its window. You said no: too late in London");
+  await expect(page.locator("#simIdeas [data-ex]")).toHaveText("Show a fresh set");
 });

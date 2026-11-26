@@ -148,6 +148,8 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   5. A1's four shapes with their known-answer worlds, A3 (from a drawing), A4's missed case.
 - Slice 3 in part: the examples are found (tools/search.js ideaExamples, POST /ideas/<id>/examples, each day marked
   seen). His yes or no with why, 8 of 8, each kept as a fixture a new reading is held to (a4-002 passes).
-  Left: the examples and the verdicts on the page.
-- Next: the rest of slice 3. Then Chapter 3 with A1,
+  On the page: each example opens on the chart cut at its moment, judged by keys, the agreement and each
+  disagreement said (e2e/simulator-life.spec.js). Slice 3 done but the count: the count of an idea's windows by part
+  on the page is what c3-001 still needs.
+- Next: the count of a confirmed idea's windows, by part, on its card (c3-001), then slice 4. Then Chapter 3 with A1,
   A3 and A4.
