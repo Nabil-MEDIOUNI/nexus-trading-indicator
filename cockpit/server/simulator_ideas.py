@@ -27,6 +27,7 @@ EVENTS = (
     "idea.answered",
     "idea.conditioned",
     "idea.read_back",
+    "idea.differed",
     "idea.examples",
     "idea.judged",
     "idea.counted",
@@ -76,6 +77,10 @@ HINDSIGHT: a word known only later ("reverses", "fails", "a failed break", "the 
 Split his sentence in two: the part known at the moment is a condition part, the part known later goes in "outcomes",
 where it is measured afterwards, never searched for. "The sweep that reverses" is the condition "the sweep" and the
 outcome "price reverses after it".
+
+TWO READINGS: when his words fit two different searches (which session's low, a wick or a close), do not pick and do not
+blend: give both in "readings", [{"name": "a short name", "condition": [the parts of that reading]}], and leave
+"condition" empty. He chooses, after seeing the days they disagree on.
 
 THE FORMAT (JSON, nothing else)
 {"name": "a short name, 2 to 5 words",
@@ -136,6 +141,11 @@ def fold(c, e):
                 d.get("read_back")
             ),  # carried by an import of an idea read back
             "at": e["berlin"],
+        }
+    elif t == "idea.differed" and iid in c["ideas"]:
+        c["ideas"][iid]["differ"] = {
+            "card": d.get("card"),
+            "cases": d.get("cases") or [],
         }
     elif t == "idea.read_back" and iid in c["ideas"]:
         cond = c["ideas"][iid].get("condition")
@@ -496,6 +506,10 @@ def view(c):
                 "said_at": i["said_at"],
                 "card": i["cards"][-1] if i["cards"] else None,
                 "version": len(i["cards"]),
+                # where its two readings disagree, for the card they belong to only
+                "differ": (i.get("differ") or {}).get("cases")
+                if (i.get("differ") or {}).get("card") == len(i["cards"])
+                else None,
                 # its examples: each a real case with its market and moment, shown cut there (its day is seen)
                 # its examples: each a real case with its market and moment. What the system says of each (its kind, the
                 # part a near miss fails) stays off the answer until he judged that set (the review of Chapter 3, M3)
@@ -1359,6 +1373,100 @@ def _from_drawing(c, key, body):
     return 201, {}, view(_blank(C.course(cid)))
 
 
+def _differ(c, iid, key):
+    """Two readings of his words, and the cases they disagree on (UPDATE-1.md Chapter 16, stress test Two readings):
+    each reading read into an idea the way a card is, then days of Study where one opens a window and the other opens
+    none, a few each way. A reading with a part the engine cannot check is refused, named, never compared with something
+    close. The days shown are seen."""
+    import simulator_conditions as K
+    import readable_days
+
+    idea = c["ideas"].get(iid)
+    if not idea:
+        raise C.Problem(
+            404, "not-found", "Not found", "This simulation has no idea with this id."
+        )
+    card = idea["cards"][-1] if idea["cards"] else {}
+    rs = card.get("readings") or []
+    if len(rs) < 2:
+        raise C.Problem(
+            409,
+            "one-reading",
+            "One reading",
+            "Your words fit one reading: there is nothing to compare.",
+        )
+    cid = c["id"]
+    if C.LOG.key_used(cid, key):
+        return 200, {"Idempotent-Replayed": "true"}, view(_blank(C.course(cid)))
+    bind = ALL_DAY if idea["window"] == "any" else [KZ[idea["window"]]]
+    setups = []
+    for n, r in enumerate(rs[:2]):
+        lines, known = [], []
+        for x in r["condition"]:
+            text = (
+                json.dumps(x["condition"])
+                if x.get("condition")
+                else K.ask(x["part"], x["words"], known)
+            )
+            cond, _, gap = K.proposal(x["part"], text, known)
+            if gap or not cond:
+                raise C.Problem(
+                    409,
+                    "reading-missing",
+                    "A reading the engine cannot check",
+                    f"Reading {n + 1}, {x['words']}: {gap or 'the system cannot check this yet.'}",
+                )
+            lines.append({"part": x["part"], "condition": cond})
+            known += [
+                k for st in cond.get("steps") or [] for k in (st.get("keep") or {})
+            ]
+        got = K.reader({"do": "idea", "windows": bind, "lines": lines})
+        if not got["idea"]:
+            raise C.Problem(
+                409,
+                "reading-missing",
+                "A reading the engine cannot check",
+                f"Reading {n + 1}: {'. '.join(got['problems'])}",
+            )
+        setups.append(got["idea"])
+    sp = K.span(c)
+    mine = set(c.get("markets") or sp)
+    sp = {k: v for k, v in sp.items() if k in mine}
+    if not sp:
+        raise C.Problem(
+            409,
+            "no-history",
+            "No history",
+            "No market of this simulation has readable days.",
+        )
+    got = K.reader(
+        {
+            "do": "readingsDiffer",
+            "ideas": setups,
+            "markets": sorted(sp),
+            "from": readable_days.midnight(min(a for a, _ in sp.values())),
+            "to": readable_days.midnight(max(z for _, z in sp.values())),
+            "excludeDates": sorted(C._seen_everywhere()),
+            "seed": len(idea["cards"]),
+        },
+        timeout=300,
+    )
+    with C.LOG.hold(cid):
+        C._write(
+            cid,
+            key,
+            "idea.differed",
+            {"idea": iid, "card": len(idea["cards"]), "cases": got["cases"]},
+        )
+        C._write(
+            cid,
+            f"{C.SERVER_KEY}differ|{key}",
+            "search.shown",
+            {"dates": sorted({x["date"] for x in got["cases"]})},
+        )  # each day shown is seen
+    return 200, {}, view(_blank(C.course(cid)))
+
+
 def _needs_read_back(cond):
     """UPDATE-1.md Chapter 16, Part 1: a condition Claude wrote from his words runs nothing until he confirms its
     read-back. One from the form is his own lines. A reading from before this rule names no source and is not held."""
@@ -1648,6 +1756,13 @@ def route(method, cid, rest, headers, read_body):
         and method == "POST"
     ):
         return _condition(c, rest[1], key)
+    if (
+        len(rest) == 3
+        and rest[0] == "ideas"
+        and rest[2] == "differ"
+        and method == "POST"
+    ):
+        return _differ(c, rest[1], key)
     if (
         len(rest) == 3
         and rest[0] == "ideas"

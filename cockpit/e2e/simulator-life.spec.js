@@ -412,6 +412,24 @@ test("hindsight words leave the search: the part known only later is an outcome,
   expect(await layoutProblems(page, "article.sim-idea")).toEqual([]);
 });
 
+test("two readings of his words: the days they disagree on, each opening on the chart cut there (c16-s08)", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Readings", style: "day", markets: ["ALGO"] }, "rd-new");
+  expect((await post(page, `/api/v1/courses/${made.body.id}/ideas`, { window: "london", words: "London takes either side of Asia" }, "rd-idea")).status).toBe(201);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  const form = page.locator("form.sim-readings");
+  await expect(form).toContainText("More than one reading fits your words. Which is yours?");
+  await tabTo(page, form.locator("[data-differ]"));
+  const list = form.locator(".sim-differ li");
+  await expect(list.first()).toBeVisible({ timeout: 60000 });
+  await expect(list.first()).toHaveText(/^ALGO, .+: The Asia (low|high) opens, The Asia (high|low) does not\. Open on the chart$/);
+  await expect(list.first().locator("a")).toHaveAttribute("href", /^\/chart\/ALGO\/5m\?at=.+Z&cut=1$/);
+  await expect(form.locator("[data-differ]")).toHaveCount(0);
+  expect(await layoutProblems(page, "form.sim-readings")).toEqual([]);
+});
+
 test("a concept the engine cannot check is named as missing, on a list, and nothing near it runs (c16-s09)", async ({ page }) => {
   await page.goto(`/simulator?asof=${ASOF}`);
   const made = await post(page, "/api/v1/courses", { name: "Missing", style: "day" }, "ms-new");

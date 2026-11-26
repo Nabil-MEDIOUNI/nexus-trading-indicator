@@ -1449,6 +1449,99 @@ class ThreeIdeasToTheirFacts(TC.ConditionsBase):
         self.assertEqual(st, 201, got)
         self.walk(cid, "i3", "moments")
 
+    def test_two_readings_show_the_days_they_disagree_on_and_those_days_are_seen(self):
+        """c16-s08: an ambiguous sentence gets two readings, and the days of Study where one opens a window and the other
+        opens none, a few each way. A reading with a part the engine cannot check is refused, named."""
+        import datetime
+
+        import simulator_conditions as K
+
+        first = datetime.date.fromtimestamp(
+            self.known["from"] / 1000
+        ) + datetime.timedelta(days=4)
+        dates = [(first + datetime.timedelta(days=k)).isoformat() for k in range(80)]
+        for coin in self.known["markets"]:
+            self.days(coin, dates)
+        self.c, _ = self.create("Readings", markets=self.known["markets"])
+        cid = self.c["id"]
+
+        def swept(side):
+            asia = {**SWEPT, "where": {"key": "Asia", "side": side}}
+            return {
+                "steps": [
+                    {
+                        "checks": [
+                            {"ref": {"fact": "session"}, "is": "London"},
+                            {"ref": asia, "exists": True},
+                        ]
+                    }
+                ]
+            }
+
+        readings = [
+            {
+                "name": "The Asia low",
+                "condition": [
+                    {"part": "context", "words": "London takes the Asia low"}
+                ],
+            },
+            {
+                "name": "The Asia high",
+                "condition": [
+                    {"part": "context", "words": "London takes the Asia high"}
+                ],
+            },
+        ]
+        saved = claude_runner.ask_claude, K.ask, K.proposal
+        self.addCleanup(
+            lambda: (
+                setattr(claude_runner, "ask_claude", saved[0]),
+                setattr(K, "ask", saved[1]),
+                setattr(K, "proposal", saved[2]),
+            )
+        )
+        claude_runner.ask_claude = lambda *a, **k: json.dumps(
+            {
+                "name": "London takes Asia",
+                "condition": [],
+                "readings": readings,
+                "questions": [],
+            }
+        )
+        K.ask = lambda part, words, known: words
+        K.proposal = lambda part, text, known: (
+            swept("high" if "high" in text else "low"),
+            "said",
+            None,
+        )
+        st, _, got = self.req(
+            "POST",
+            f"/api/v1/courses/{cid}/ideas",
+            {"window": "london", "words": "London takes Asia"},
+            key="r1",
+        )
+        self.assertEqual(st, 201, got)
+        self.assertEqual(
+            got["ideas"][0]["card"]["questions"],
+            [I.READING_Q],
+            "he chooses, nothing is picked for him",
+        )
+        st, _, got = self.act("/ideas/i1/differ", {}, "r2")
+        self.assertEqual(st, 200, got)
+        cases = got["ideas"][0]["differ"]
+        self.assertEqual(sorted(x["opens"] for x in cases), [0, 0, 0, 1, 1, 1], cases)
+        seen = C._seen_everywhere()
+        self.assertTrue(all(x["date"] in seen for x in cases), "each day shown is seen")
+        # a reading the engine cannot check: refused, named, nothing compared
+        K.proposal = lambda part, text, known: (
+            (None, "", "a well tested level is not a fact the engine gives")
+            if "high" in text
+            else (swept("low"), "said", None)
+        )
+        st, _, got = self.act("/ideas/i1/differ", {}, "r3")
+        self.assertEqual((st, got["type"]), (409, "/api/v1/problems/reading-missing"))
+        self.assertIn("Reading 2", got["detail"])
+
     def test_with_ai_off_the_same_works_from_the_form(self):
         """Update 1, c16-002: Claude switched off, an idea from the form reaches the same confirmed examples, count, Paths
         and plain version. Any call to Claude would refuse and stop the walk."""

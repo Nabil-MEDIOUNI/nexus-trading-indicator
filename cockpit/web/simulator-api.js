@@ -54,6 +54,7 @@
     ideaExamples: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/examples`, {}, { key }), // its examples from Study
     judgeIdea: (id, idea, verdicts, key) => call("POST", `${c(id)}/ideas/${idea}/verdicts`, { verdicts }, { key }), // his yes or no, with why
     conditionIdea: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/condition`, {}, { key }), // its parts read into one condition
+    differIdea: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/differ`, {}, { key }), // where its two readings disagree
     readBackIdea: (id, idea, reading, key) => call("POST", `${c(id)}/ideas/${idea}/readback`, { reading }, { key }), // he says the reading is what he means
     answerIdea: (id, idea, answers, key) => call("POST", `${c(id)}/ideas/${idea}/answers`, { answers }, { key }),
     addMarkets: (id, markets, key) => call("POST", `${c(id)}/markets/add`, { markets }, { key }), // after the freeze, marked added later

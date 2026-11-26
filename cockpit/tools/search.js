@@ -207,6 +207,40 @@ function ideaExamples({ history, index, idea, parts = [], markets, from, to, wan
   return out;
 }
 
+// where two readings of his words disagree (UPDATE-1.md Chapter 16, stress test Two readings): days of Study on a market
+// where one reading opens a window and the other opens none, a few each way, from the same walk of months as the
+// examples. Each case says which reading opens, at the moment of its window. Never a day he saw (excludeDates)
+function readingsDiffer({ history, index, ideas, markets, from, to, want = 3, seed = 1, budgetMs = 8000, part, split, excludeDates = [] }) {
+  if (part != null && part !== "study") throw new Error("cases come from Study only");
+  const keepIn = partFilter(part, 0, split), skipDate = new Set(excludeDates);
+  const t0 = performance.now(), db = openHistory(history);
+  const out = ideas.map(() => []); // out[k]: days reading k opens and the other does not
+  const run = (c, sx, a, b) => R.run(K.handle(c, b), sx, { from: a, to: b, windowsOnly: true }).events;
+  try {
+    for (const m of monthsOf(markets, from, to, seed)) {
+      if (out.every((x) => x.length >= want) || performance.now() - t0 > budgetMs) break;
+      const start = Math.max(from, m.a - LEAD), c = source(db, index, m.coin, start, m.b, from, to);
+      const dateOf = (t) => new Date(K.berlin(t).day * DAY).toISOString().slice(0, 10);
+      const byDay = ideas.map((sx) => {
+        const days = new Map();
+        for (const e of run(c, sx, start, m.b)) if (e.t >= m.a && keepIn(e.t) && !skipDate.has(dateOf(e.t)) && !days.has(dateOf(e.t))) days.set(dateOf(e.t), e.t);
+        return days;
+      });
+      byDay.forEach((days, k) => {
+        for (const [date, t] of days) {
+          if (out[k].length >= want) break;
+          if (byDay.some((o, j) => j !== k && o.has(date))) continue;
+          out[k].push({ coin: m.coin, t, date, opens: k });
+          break; // one a market a month: the next comes from elsewhere
+        }
+      });
+    }
+  } finally {
+    db.close();
+  }
+  return { cases: out.flat() };
+}
+
 // an idea's windows on one market over [from, to): the scout of an idea (PLAN.md Chapter 3 step 3), the reader's windows
 // mode on the candles as they stood, read from LEAD before `from` so what it carries is warm. The count reads every market
 // through it. A run cut at a window's open finds the same windows up to there (tests/idea-examples.test.js)
@@ -600,4 +634,4 @@ if (require.main === module) {
   if (what === "count") say(count({ ...q, onProgress: (p) => say({ progress: p }) }));
   else say({ examples: examples(q) });
 }
-module.exports = { count, examples, ideaExamples, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, momentChecks, sharedChecks, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };
+module.exports = { count, examples, ideaExamples, readingsDiffer, ideaWindows, whyNot, ideaFacts, ideaPaths, ideaComparisons, plainTrades, momentChecks, sharedChecks, windowStart, yardstick, sessionOf, HORIZONS, openHistory, checkFixtures, loosened, fingerprint, codeHash, CODE_FILES, EDGE };

@@ -1396,8 +1396,8 @@
    "kind": "stress test",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Two readings. Sentences built to be ambiguous: Both readings are shown, with cases they disagree on.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "Where his words fit two searches, Claude gives two readings and picks none (the card's prompt). 'Show where they differ' (POST ideas/<id>/differ) reads each into an idea and finds days of Study where one opens a window and the other opens none, three each way (tools/search.js readingsDiffer), each with its chart cut at the moment, each day marked seen. A reading the engine cannot check is refused, named. tests/readings-differ.test.js, tests/test_simulator_ideas.py two readings, e2e/simulator-life.spec.js 'two readings'"
   },
   {
    "id": "c16-s09",
