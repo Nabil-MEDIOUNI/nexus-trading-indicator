@@ -31,7 +31,9 @@ async function createOnPage(page, name, { trade = true } = {}) {
   await go.click();
   // its page opens, or the form says why it was refused
   const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : page.locator("#simNewErr").textContent().then((t) => (t ? "refused" : "")).catch(() => ""));
-  await expect.poll(where).not.toBe("");
+  // the server's answer under the load of three workers: as long as the other server-bound waits (openDay), never the
+  // default 10 s, which failed now and then right after a heavy browser file (fix-003)
+  await expect.poll(where, { timeout: 30000 }).not.toBe("");
   if ((await where()) === "refused") return;
   if (trade) await page.locator("#simulatorBody .sim-head [data-deal]").click();
 }
