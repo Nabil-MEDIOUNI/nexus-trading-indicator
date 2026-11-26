@@ -242,6 +242,9 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   await expect(paths).toContainText("What price did next");
   await expect(paths).toContainText(/\d+ cases? on \d+ days?/);
   await expect(paths.locator(".sim-first tbody tr")).toHaveCount(4);
+  // this idea names no level: two comparisons, no moved level (tests/idea-paths.test.js holds the third)
+  await expect(paths.locator(".sim-first caption")).toContainText('stands apart from both.');
+  await expect(paths.locator(".sim-first")).not.toContainText("moved level");
   await expect(paths).toContainText(/The plain version.*in at the next 1m open, stop and target one yardstick away, out at the window's end\. \d+ trades? on \d+ days?: a middle of [+-]\d\.\d\dR/);
   await expect(paths.locator(".sim-first thead th")).toHaveText(["Target, stop", "Stop 0.5", "Stop 1", "Stop 1.5", "Stop 2"]);
   expect(await layoutProblems(page, ".sim-paths")).toEqual([]);

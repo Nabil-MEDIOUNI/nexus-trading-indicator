@@ -543,9 +543,11 @@
     const pct = (r) => (r ? `${Math.round(r.value * 100)}% (${Math.round(r.low * 100)} to ${Math.round(r.high * 100)})` : "none");
     const targets = [...new Set(x.cells.map((c) => c.target))], stops = [...new Set(x.cells.map((c) => c.stop))];
     const cell = (t, s) => x.cells.find((c) => c.target === t && c.stop === s);
-    const table = `<table class="rp-table sim-first"><caption class="k">Which came first: how often the target was reached before the stop, with its range of luck from days. Beside it, a normal moment and the same move without the idea. A cell marked "differs" stands apart from both.</caption>`
+    // the third comparison only when the idea names a level (a session's high or low): that level moved at random
+    const lv = Boolean(x.level);
+    const table = `<table class="rp-table sim-first"><caption class="k">Which came first: how often the target was reached before the stop, with its range of luck from days. Beside it, a normal moment and the same move without the idea${lv ? ", and the level it names moved at random" : ""}. A cell marked "differs" stands apart from ${lv ? "all three" : "both"}.</caption>`
       + `<thead><tr><th scope="col">Target, stop</th>${stops.map((s) => `<th scope="col">Stop ${s}</th>`).join("")}</tr></thead><tbody>`
-      + targets.map((t) => `<tr><th scope="row">Target ${t}</th>${stops.map((s) => { const c = cell(t, s); return `<td>${pct(c.idea)}<br><span class="k">normal ${pct(c.normal)}, move ${pct(c.move)}</span>${c.differs ? `<br><b>differs</b>` : ""}</td>`; }).join("")}</tr>`).join("")
+      + targets.map((t) => `<tr><th scope="row">Target ${t}</th>${stops.map((s) => { const c = cell(t, s); return `<td>${pct(c.idea)}<br><span class="k">normal ${pct(c.normal)}, move ${pct(c.move)}${lv ? `, moved level ${pct(c.level)}` : ""}</span>${c.differs ? `<br><b>differs</b>` : ""}</td>`; }).join("")}</tr>`).join("")
       + `</tbody></table>`;
     // the plain version: the simplest trade of the idea, a benchmark, never a system (Chapter 16 Part 2)
     const p = x.plain, rR = (r) => (r ? `${r.value >= 0 ? "+" : ""}${r.value.toFixed(2)}R (${r.low.toFixed(2)} to ${r.high.toFixed(2)})` : "none");

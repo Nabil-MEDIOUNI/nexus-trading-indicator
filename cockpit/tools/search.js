@@ -302,7 +302,7 @@ function yardstick(rows, t, key) {
       hi = Math.max(hi, before[i].h); lo = Math.min(lo, before[i].l); n++;
       if (!same(i)) break;
     }
-    return n ? { kind: `${key} range`, size: hi - lo } : null;
+    return n ? { kind: `${key} range`, size: hi - lo, lo, hi } : null; // its low and high: the level a comparison moves
   }
   const hours = new Map();
   for (const r of before.filter((r) => r.t >= t - 24 * 3600000)) {
@@ -381,7 +381,11 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
     while (out.length < per && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
     return out;
   };
-  const normal = [], move = [];
+  const normal = [], move = [], level = [];
+  // the level the idea names: the first `where` with a side its checks look up (the Asia low), or none
+  let named = null;
+  const walk = (x) => { if (x && typeof x === "object") { if (!named && x.where && typeof x.where.key === "string" && /^(low|high)$/.test(x.where.side)) named = x.where; for (const v of Object.values(x)) walk(v); } };
+  walk(idea.steps);
   for (const c of mine._cases) {
     const kz = K.kzOf(c.t), off = c.t - windowStart(c.t), wk = weekend(c.t);
     const free = (t) => K.kzOf(t) === kz && !fired[c.coin].has(K.berlin(t).day) && inPart(t);
@@ -404,22 +408,39 @@ function ideaComparisons({ db, idea, markets, windows, part = "study", split, se
       }
     }
     for (const t of pick(like)) { const x = caseAt(ask, c.coin, t, key, side, max); if (x) move.push(x); }
+    // 3. a level that means nothing: where the idea names a session's high or low, that level moved by a seeded random 25
+    // to 75 percent of the session's range, up or down. Its trigger: the first 5m close of the same session window that
+    // trades through it the way a sweep does. If its paths look the same, the level adds nothing
+    if (named) {
+      const y = yardstick(ask.all(c.coin, c.t - 30 * 3600000, c.t), c.t, key);
+      if (y && y.size > 0) {
+        const L = named.side === "low" ? y.lo : y.hi, u = (0.25 + 0.5 * rnd()) * (rnd() < 0.5 ? -1 : 1), F = L + u * y.size;
+        const ws = windowStart(c.t), kzc = K.kzOf(c.t);
+        const hit = ask.all(c.coin, ws - M5, ws + AHEAD).find((m) => K.kzOf(m.t + 60000) === kzc && (named.side === "low" ? m.l < F : m.h > F));
+        if (hit) {
+          const t = Math.ceil((hit.t + 60000) / M5) * M5;
+          const x = K.kzOf(t) === kzc && inPart(t) ? caseAt(ask, c.coin, t, key, side, max) : null;
+          if (x) level.push(x);
+        }
+      }
+    }
   }
   // each cell of which came first: the idea's share of target first beside each comparison's, each with its range of
   // luck from days. It differs only where its range touches neither comparison's
   const hits = (cases) => cases.map((c) => ({ day: c.day, hit: Object.fromEntries(TARGETS.flatMap((tg) => STOPS.map((st) => [`${tg}|${st}`, P.firstHit(c.path, tg, st).first === "target" ? 1 : 0]))) }));
-  const H1 = hits(mine._cases), H2 = hits(normal), H3 = hits(move);
+  const H1 = hits(mine._cases), H2 = hits(normal), H3 = hits(move), H4 = hits(level);
   const share = (k) => (xs) => (xs.length ? xs.reduce((a, x) => a + x.hit[k], 0) / xs.length : null);
   const cells = [];
   for (const tg of TARGETS) {
     for (const st of STOPS) {
       const k = `${tg}|${st}`, one = (xs) => (xs.length ? P.luck(xs, share(k), { rounds: 200, seed }) : null);
-      const a = one(H1), b = one(H2), c = one(H3);
+      const a = one(H1), b = one(H2), c = one(H3), d = named ? one(H4) : null;
       const apart = (x, y) => x && y && (x.low > y.high || x.high < y.low);
-      cells.push({ target: tg, stop: st, idea: a, normal: b, move: c, differs: Boolean(apart(a, b) && apart(a, c)) });
+      // it differs only where it stands apart from every comparison the idea has: the level's too when it names one
+      cells.push({ target: tg, stop: st, idea: a, normal: b, move: c, level: d, differs: Boolean(apart(a, b) && apart(a, c) && (!named || apart(a, d))) });
     }
   }
-  return { normal: groupOf(normal), move: groupOf(move), cells, _normal: normal, _move: move };
+  return { normal: groupOf(normal), move: groupOf(move), level: named ? groupOf(level) : null, cells, _normal: normal, _move: move, _level: level };
 }
 
 // ---- the plain version (UPDATE-1.md Chapter 16, Part 2, "The plain version"): the simplest trade of the idea, try one

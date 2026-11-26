@@ -32,7 +32,7 @@ test("the yardstick is the range of the session the idea names, the last whole o
   for (let i = 0; i < 60; i++) rows.push({ t: mon + i * M, o: 100, h: 101, l: 99, c: 100 });
   for (let i = 0; i < 30; i++) rows.push({ t: tue + i * M, o: 100, h: 105, l: 95, c: 100 });
   assert.strictEqual(K.kzOf(mon), "Asia");
-  assert.deepStrictEqual(S.yardstick(rows, tue + 31 * M, "Asia"), { kind: "Asia range", size: 2 });
+  assert.deepStrictEqual(S.yardstick(rows, tue + 31 * M, "Asia"), { kind: "Asia range", size: 2, lo: 99, hi: 101 });
   // no session named: the average range of the last 24 1H candles
   const hour = Date.UTC(2024, 0, 8, 6), flat = []; // two whole clock hours: ranges 1 and 3
   for (let i = 0; i < 120; i++) flat.push({ t: hour + i * M, o: 100, h: 100 + (i < 60 ? 1 : 3), l: 100, c: 100 });
@@ -84,6 +84,34 @@ test("the comparisons: a normal moment and the same move without the idea, each 
     }
     const again = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, seed: 3 });
     assert.deepStrictEqual(again.cells, got.cells, "the same seed, the same comparisons");
+  } finally {
+    db.close();
+  }
+});
+
+test("the third comparison: the level the idea names, moved by a random part of its range, read the same way", () => {
+  const db = S.openHistory(world.file);
+  try {
+    const windows = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, idea, from, to)]));
+    const got = S.ideaComparisons({ db, idea, markets: world.markets, windows, split: ALL_STUDY, seed: 3 });
+    assert.ok(got.level && got.level.cases > 0, `cases at a moved Asia low: ${got.level && got.level.cases}`);
+    const q = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
+    for (const x of got._level) {
+      const y = S.yardstick(q.all(x.coin, x.t - 30 * 3600000, x.t), x.t, "Asia");
+      assert.ok(y && y.lo <= y.hi && y.size === y.hi - y.lo, "the session's low and high beside its range");
+      assert.strictEqual(K.kzOf(x.t), "London", "the moved level is crossed inside the idea's window");
+    }
+    for (const cell of got.cells) {
+      assert.ok(cell.level, "each cell has the level's comparison");
+      const apart = (a, b) => a && b && (a.low > b.high || a.high < b.low);
+      if (cell.differs) assert.ok(apart(cell.idea, cell.level), "a cell differs only apart from the moved level too");
+    }
+    // an idea that names no level has no third comparison, and its verdict reads the other two only
+    const plain = { bind: idea.bind, steps: [{ checks: [UP] }] };
+    const pw = Object.fromEntries(world.markets.map((m) => [m, S.ideaWindows(db, null, m, plain, from, to)]));
+    const none = S.ideaComparisons({ db, idea: plain, markets: world.markets, windows: pw, split: ALL_STUDY, seed: 3 });
+    assert.strictEqual(none.level, null);
+    assert.ok(none.cells.every((c) => c.level === null));
   } finally {
     db.close();
   }

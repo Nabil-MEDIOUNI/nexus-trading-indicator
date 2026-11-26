@@ -1486,8 +1486,8 @@
    "kind": "law",
    "stage": "U1-1 search and Paths, next, before the rest of Chapter 4",
    "item": "Every figure of Paths shows its cases, its days and its three comparisons.",
-   "passes": false,
-   "note": ""
+   "passes": true,
+   "note": "tools/search.js ideaComparisons: a normal moment, the same move without the idea, and the level the idea names moved by a seeded random 25 to 75 percent of its session's range (tests/idea-paths.test.js 'the third comparison'). The fan says its cases and days, each cell of which came first its range of luck from days beside each comparison, 'differs' only apart from all of them. Decided 2026-11-26: an idea that names no session high or low has no level to move, so its cells show two comparisons and say 'apart from both' (e2e/simulator-life.spec.js)"
   },
   {
    "id": "c16-l4",
