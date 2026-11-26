@@ -118,6 +118,38 @@ if "WRITE THE IDEA CARD" in prompt:  # an idea card (server/simulator_ideas.py)
             )
         )
         sys.exit(0)
+    if "either" in prompt.split("HIS WORDS:")[-1].split("\n")[0]:
+        # words that fit two searches: two readings, none picked (c16-s08)
+        print(
+            json.dumps(
+                {
+                    "name": "London takes Asia",
+                    "condition": [],
+                    "readings": [
+                        {
+                            "name": "The Asia low",
+                            "condition": [
+                                {
+                                    "part": "context",
+                                    "words": "London takes the Asia low only",
+                                }
+                            ],
+                        },
+                        {
+                            "name": "The Asia high",
+                            "condition": [
+                                {
+                                    "part": "context",
+                                    "words": "London takes the Asia high only",
+                                }
+                            ],
+                        },
+                    ],
+                    "questions": [],
+                }
+            )
+        )
+        sys.exit(0)
     if "well tested" in prompt.split("HIS WORDS:")[-1].split("\n")[0]:
         # a part the engine has no fact for: its condition comes back CANNOT, named as missing (c16-s09)
         print(
@@ -170,7 +202,9 @@ if (
     part = re.search(r"^PART: (.*)$", prompt, re.M).group(1)
     line = re.search(r"^LINE: (.*)$", prompt, re.M).group(1).lower()
     fixed = "HIS CORRECTION" in prompt
-    SW = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": "low"}}
+    # "the asia high only": the second of two readings (c16-s08) reads the Asia high, every other line the Asia low
+    side = "high" if "the asia high only" in line else "low"
+    SW = {"tf": "5m", "fact": "taken", "where": {"key": "Asia", "side": side}}
     if "1h swing leg is down" in line:  # a shape 2 idea's leg (plan-additions A1)
         LEG = {"tf": "1h", "fact": "leg", "kind": "swing", "pivot": 10}
         print(

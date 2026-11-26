@@ -445,7 +445,14 @@
   function readingsOf(i) {
     const k = i.card, at = i.drawing ? i.drawing.t : null;
     const chart = i.drawing ? `<a class="btn sm" href="/chart/${esc(i.drawing.coin)}/5m?at=${new Date(at).toISOString().slice(0, 16)}Z&cut=1">Open your drawing on the chart</a>` : "";
-    return `<form class="sim-idea-q sim-readings" data-idea="${esc(i.id)}" data-readings="1" novalidate><p><b>More than one reading fits your drawing. Which is yours?</b></p>${chart}`
+    // where they disagree (UPDATE-1.md Chapter 16, Two readings): days one opens a window and the other opens none
+    const names = k.readings.map((r, n) => r.name || `Reading ${n + 1}`);
+    const differ = i.differ
+      ? (i.differ.length
+        ? `<p class="k">Where they disagree, on days of Study you had not seen:</p><ul class="sd-notes sim-differ">${i.differ.map((x) => `<li>${esc(x.coin)}, ${esc(berlinAt(x.t))}: ${esc(names[x.opens])} opens, ${esc(names[1 - x.opens])} does not. <a href="/chart/${esc(x.coin)}/5m?at=${new Date(x.t).toISOString().slice(0, 16)}Z&cut=1">Open on the chart</a></li>`).join("")}</ul>`
+        : `<p class="k">They opened on the same days in every month read: no day to show.</p>`)
+      : `<div class="sim-actions"><button type="button" class="btn" data-differ="${esc(i.id)}">Show where they differ</button></div>`;
+    return `<form class="sim-idea-q sim-readings" data-idea="${esc(i.id)}" data-readings="1" novalidate><p><b>More than one reading fits your ${i.drawing ? "drawing" : "words"}. Which is yours?</b></p>${chart}${differ}`
       + `<div class="sim-choices" role="radiogroup" aria-label="The readings">${k.readings.map((r, n) => choice(`reading-${esc(i.id)}`, String(n + 1), esc(r.name), r.condition.map((x) => esc(x.words.charAt(0).toUpperCase() + x.words.slice(1))).join(". "), "radio", false)).join("")}</div>`
       + `<div class="sim-actions"><button type="submit" class="btn primary">This one is mine</button></div></form>`;
   }
@@ -759,6 +766,14 @@
     busy = false;
     return settle(r, btn, btn.dataset.cond);
   }
+  async function showDiffer(btn) {
+    if (busy || !sim) return;
+    const cid = sim.id;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().differIdea(cid, btn.dataset.differ, API().newKey());
+    busy = false;
+    return settle(r, btn, btn.dataset.differ);
+  }
   async function readBack(btn) {
     if (busy || !sim) return;
     const cid = sim.id;
@@ -971,6 +986,7 @@
     if (t.dataset.resume) return life("resume", t.dataset.resume);
     if (t.dataset.cond) return readCondition(t);
     if (t.dataset.readback) return readBack(t);
+    if (t.dataset.differ) return showDiffer(t);
     if (t.dataset.ex) return askExamples(t);
     if (t.dataset.count) return askCount(t);
     if (t.dataset.window && sim) return deal(sim.id, t, t.dataset.window);
