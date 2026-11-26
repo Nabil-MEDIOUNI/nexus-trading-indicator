@@ -153,7 +153,7 @@ function frameOf(one, t, ms) {
   const lastN = (list, n, after = -Infinity) => { const out = []; for (let i = cutAt(list, t) - 1; i >= 0 && out.length < n && list[i].knownAt > after; i--) out.push(list[i]); return out; };
   const bias = last(by.bias), brk = last(by.brk);
   const gaps = [];
-  for (let i = cutAt(by.fvg, t) - 1, k = 0; i >= 0 && k < GAPS_BACK; i--, k++) { const e = by.fvg[i]; if (e.endAt > t) gaps.push({ dir: e.dir, lo: e.lo, hi: e.hi, at: e.knownAt, touched: e.touchAt <= t ? "yes" : "no" }); }
+  for (let i = cutAt(by.fvg, t) - 1, k = 0; i >= 0 && k < GAPS_BACK; i--, k++) { const e = by.fvg[i]; if (e.endAt > t) gaps.push({ dir: e.dir, lo: e.lo, hi: e.hi, at: e.knownAt, touched: e.touchAt <= t ? "yes" : "no", size: ((e.hi - e.lo) / e.lo) * 100 }); }
   const ema = one.ser.ema, emaNow = last(ema);
   const lastBar = lastClosed(one.bars, ms, t), price = lastBar ? lastBar.close : null; // the last close of this timeframe known at t
   if (price != null) gaps.sort((a, b) => Math.min(Math.abs(price - a.lo), Math.abs(price - a.hi)) - Math.min(Math.abs(price - b.lo), Math.abs(price - b.hi)));
@@ -201,7 +201,9 @@ const SESSION_TF = new Set([TF_MS["5m"], TF_MS["15m"]]);
 // the last leg: the two newest swings, its high, its low, its half, its direction (up when it ends on the high)
 function legOf(a, b) {
   const high = Math.max(a.price, b.price), low = Math.min(a.price, b.price);
-  return { high, low, half: (high + low) / 2, dir: b.price >= a.price ? 1 : -1, at: b.at };
+  const dir = b.price >= a.price ? 1 : -1;
+  // its size in percent of where it started: of the high for a fall, of the low for a rise (plan-additions A1)
+  return { high, low, half: (high + low) / 2, dir, at: b.at, size: ((high - low) / (dir < 0 ? high : low)) * 100 };
 }
 
 // A leg at a chosen pivot length (docs/simulator/plan-additions.md A2): the swing leg of the engine's swing structure

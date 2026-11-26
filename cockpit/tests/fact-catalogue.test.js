@@ -30,6 +30,7 @@ const top = C.FACTS.filter((f) => !f.each), each = C.FACTS.filter((f) => f.each)
 function holds(value, gives, t, values) {
   if (gives === "price") return Number.isFinite(value) && value > 0;
   if (gives === "moment") return Number.isFinite(value) && value <= t;
+  if (gives === "percent") return Number.isFinite(value) && value >= 0; // a size: a leg's or a gap's, never below zero
   if (gives === "direction") return value === 1 || value === -1 || value === 0;
   return typeof value === "string" && Array.isArray(values) && values.includes(value);
 }

@@ -73,9 +73,9 @@ test("an internal pivot follows the engine's rule: an equal value on the left st
   // highs with two candles each side: 13 at index 3, 12 at 8, 13 at 16. Lows (each high minus 1): 9 at 6, 7 at 12, 8 at 20
   const at = (n, t) => K.at({ ...c, b1h: bars.slice(0, n) }, t).legAt("1h", "internal", 2);
   // after index 19 closed: the low at 20 is not known yet, the leg runs up from the 7 at 12 to the 13 at 16 (known at 18)
-  assert.deepStrictEqual(at(20, H0 + 20 * HOUR), { high: 13, low: 7, half: 10, dir: 1, at: H0 + 19 * HOUR });
+  assert.deepStrictEqual(at(20, H0 + 20 * HOUR), { high: 13, low: 7, half: 10, dir: 1, at: H0 + 19 * HOUR, size: ((13 - 7) / 7) * 100 }); // a rise: of its low
   // after the last close: the 8 at index 20 is known (at 22), the leg runs down from the 13 to it
-  assert.deepStrictEqual(at(bars.length, H0 + bars.length * HOUR), { high: 13, low: 8, half: 10.5, dir: -1, at: H0 + 23 * HOUR });
+  assert.deepStrictEqual(at(bars.length, H0 + bars.length * HOUR), { high: 13, low: 8, half: 10.5, dir: -1, at: H0 + 23 * HOUR, size: ((13 - 8) / 13) * 100 });
   // an equal high on the right of a high is not a pivot: 12, 12 at the top
   const flat = [10, 11, 12, 12, 11, 10, 9].map((h, i) => ({ time: H0 + i * HOUR, open: h, high: h, low: h - 1, close: h }));
   const l2 = K.at({ b5: [], b15: [], b1h: flat, htf: {} }, H0 + 7 * HOUR).legAt("1h", "internal", 2);

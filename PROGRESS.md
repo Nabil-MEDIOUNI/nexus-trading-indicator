@@ -155,5 +155,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c3-002 passes: the scout of an idea finds the same windows cut at each window's open.
 - c3-003 passes: Live finds an idea's windows one for one with the scout (live-vs-backtest.js --ideas).
 - c3-004 passes: the fact sheet with its baseline. Chapter 3's four items pass.
-- Next: A1's four shapes with their known-answer worlds (a1-001, a1-002), A3 (a3-001), A4's missed case (a4-001). Then Chapter 3 with A1,
+- a1-001 three of four: shapes 1 to 3 find exactly their planted windows. The leg and the gap say their size, an idea
+  says `once` (a window a leg). The edge world's key now holds every London take.
+- Next: shape 4 (an idea as a condition of another), then a1-002, a3-001, a4-001. Then Chapter 3 with A1,
   A3 and A4.

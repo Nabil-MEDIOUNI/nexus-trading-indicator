@@ -350,12 +350,15 @@ function watchMarker(m, t, session, b, planting, strength, rng, markers) {
   if (session === "Asia") { d.asiaLow = Math.min(d.asiaLow, b.l); return; }
   if (d.asiaLow === Infinity) return;
   if (session !== "London") { if (!d.asiaDone) d.asiaDone = true; if (b.l <= d.asiaLow && !d.taken) d.touched = true; return; }
-  if (d.touched || d.taken || m.plan || (m.segs && m.segs.length)) return;
+  if (d.touched || d.taken) return;
   if (b.l < d.asiaLow) {
+    // every take is in the key: one while a planted trade or structure still runs is kept unplanted, its prices left as
+    // they were (no random number drawn, no plan started), so the key holds every window a scout should find (A1)
+    const busy = !!(m.plan || (m.segs && m.segs.length));
     d.taken = true;
     const entry = b.c, stop = entry * (1 - RISK), target = entry * (1 + 2 * RISK);
     const marker = { coin: m.pair, t: t + MIN, entry: round(entry), stop: round(stop), target: round(target), planted: null };
-    if (planting) {
+    if (planting && !busy) {
       const win = rng.next() < (WIN[strength] || WIN.strong);
       marker.planted = win ? "win" : "loss";
       const to = win ? target : stop, other = win ? stop : target;
