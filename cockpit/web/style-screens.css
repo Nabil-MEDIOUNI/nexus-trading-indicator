@@ -359,6 +359,12 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-idea-cond { display: grid; gap: 8px; }
 .sim-idea-cond p { margin: 0; }
 .sim-idea-cond ul { margin: 0; }
+/* its examples: one fieldset each, his yes or no and why under the way to its chart */
+.sim-idea-ex { display: grid; gap: 12px; margin-top: 8px; } /* its own block under the reading, never a line of it */
+.sim-idea-ex > p { margin: 0; }
+.sim-ex { display: grid; gap: 10px; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.sim-ex legend { float: left; width: 100%; padding: 0; font-weight: 600; font-size: var(--text-sm); }
+.sim-ex > a.btn { justify-self: start; }
 .sim-idea-new textarea { width: 100%; box-sizing: border-box; }
 .sim-sum-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
 .sim-sum-row + .sim-sum-row { border-top: 1px solid var(--line); }

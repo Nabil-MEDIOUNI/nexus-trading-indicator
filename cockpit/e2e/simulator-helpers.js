@@ -129,4 +129,24 @@ async function lockedSetup(page) {
 
 const day = async (page, cid, rid) => (await api(page, "GET", `/api/v1/courses/${cid}/rounds/${rid}`)).body;
 
-module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage };
+// an idea's events written into its simulation's log as the server writes them: a card read into a condition, and three
+// examples (the search's own tests find them, tests/idea-examples.test.js)
+function writeIdea(app, cid) {
+  const fs = require("fs"), path = require("path");
+  const file = path.join(app.dir, "simulator", cid, "events.jsonl");
+  let n = fs.readFileSync(file, "utf8").trim().split("\n").length;
+  const ev = (type, data) => JSON.stringify({ n: ++n, id: `x${n}`, type, v: 1, at: Date.now(), berlin: "2027-12-01 10:00", key: `hand-${n}`, data }) + "\n";
+  const card = { name: "London takes Asia", condition: [{ part: "context", words: "London takes the Asia low" }], why: "", expect: "", drop_if: "", window: { opens: "", expires: "" }, questions: [] };
+  const cond = { steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }] };
+  const t = Date.UTC(2024, 0, 9, 8, 5);
+  fs.appendFileSync(file, ev("idea.said", { idea: "i1", window: "london", words: "London takes the Asia low" })
+    + ev("idea.carded", { idea: "i1", card })
+    + ev("idea.conditioned", { idea: "i1", card: 1, parts: [{ part: "context", words: "x", condition: cond, said: "x", gap: null }], setup: { bind: { windows: ["London"], weekdays: [1, 2, 3, 4, 5, 6, 7] }, steps: cond.steps }, problems: [], words: "First, the window is London.", broken: [] })
+    + ev("idea.examples", { idea: "i1", condition: 1, cases: [
+      { coin: "ALGO", t, kind: "clear", date: "2024-01-09" },
+      { coin: "BTC", t: t + 86400000, kind: "near", failed: 0, step: 0, check: 0, date: "2024-01-10" },
+      { coin: "ETH", t: t + 2 * 86400000, kind: "edge", date: "2024-01-11" },
+    ] }));
+}
+
+module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea };

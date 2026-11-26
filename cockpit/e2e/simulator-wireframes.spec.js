@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { test, expect, ASOF } = require("./fixtures");
 const { layoutProblems } = require("./layout-rules");
-const { api, post, oneDay, newCourse, openDay, endedDay, lockedSetup } = require("./simulator-helpers");
+const { api, post, oneDay, newCourse, openDay, endedDay, lockedSetup, writeIdea } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -249,5 +249,23 @@ test("a new simulation: each of its five steps held to the layout rules at 1280 
   await page.locator(".sim-idea-q button").click();
   await page.locator("[data-cond]").click();
   await expect(page.locator(".sim-idea-said")).toBeVisible();
+  await heldAt(page, "#simulatorBody");
+});
+
+test("an idea's examples to judge, and the agreement after, held to the layout rules at 1280 and 390", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Examples laid out", style: "day" }, "ex-layout");
+  writeIdea(app, made.body.id);
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await expect(page.locator("fieldset.sim-ex")).toHaveCount(3);
+  await heldAt(page, "#simulatorBody");
+  for (const [k, v] of [[0, "yes"], [1, "no"], [2, "no"]]) {
+    const f = page.locator("fieldset.sim-ex").nth(k);
+    await f.locator("label.sim-choice", { hasText: v === "yes" ? "Yes, that is it" : /^No$/ }).click(); // his click lands on the card
+    await f.locator("input[type=text]").fill("because");
+  }
+  await page.locator("form.sim-idea-ex button[type=submit]").click();
+  await expect(page.locator("#simIdeas .sim-idea-ex")).toContainText("agree on 2 of 3");
   await heldAt(page, "#simulatorBody");
 });

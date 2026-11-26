@@ -42,6 +42,8 @@
     settings: (id, body, key) => call("POST", `${c(id)}/settings`, body || {}, { key }), // windows, style, markets before day 1
     ideas: (id) => call("GET", `${c(id)}/ideas`), // his ideas, each with its newest card (PLAN.md Chapter 3)
     newIdea: (id, window, words, key) => call("POST", `${c(id)}/ideas`, { window, words }, { key }),
+    ideaExamples: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/examples`, {}, { key }), // its examples from Study
+    judgeIdea: (id, idea, verdicts, key) => call("POST", `${c(id)}/ideas/${idea}/verdicts`, { verdicts }, { key }), // his yes or no, with why
     conditionIdea: (id, idea, key) => call("POST", `${c(id)}/ideas/${idea}/condition`, {}, { key }), // its parts read into one condition
     answerIdea: (id, idea, answers, key) => call("POST", `${c(id)}/ideas/${idea}/answers`, { answers }, { key }),
     addMarkets: (id, markets, key) => call("POST", `${c(id)}/markets/add`, { markets }, { key }), // after the freeze, marked added later

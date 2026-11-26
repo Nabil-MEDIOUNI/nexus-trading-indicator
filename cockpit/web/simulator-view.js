@@ -357,6 +357,54 @@
       : `<ul class="sd-notes">${k.parts.map((x) => `<li>${x.gap ? `<b>Not yet:</b> ${esc(x.words)}. ${esc(x.gap)}` : esc(x.said)}</li>`).join("")}</ul><p class="k">The idea waits for the parts it cannot check yet. Change your words, or keep it for later.</p>`;
     return `<div class="sim-idea-cond"><p><b>What the system reads</b>${k.out_of_date ? ' <span class="pill">From an earlier card</span>' : ""}</p>${read}</div>${button}`;
   }
+  // its examples (PLAN.md Chapter 3 step 2): each a real case of Study, opened on the chart cut at its moment. What the
+  // system says of each stays hidden until he answered, so his yes or no is his own
+  const berlinAt = (t) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+  const KIND = { clear: "one", edge: "one, at the edge of its window", near: "not one" };
+  function examplesOf(i) {
+    const k = i.condition;
+    if (!k || !k.setup || k.out_of_date) return "";
+    const ask = (label, primary) => `<div class="sim-actions"><button type="button" class="btn${primary ? " primary" : ""}" data-ex="${esc(i.id)}">${label}</button></div>`;
+    const broken = (k.broken || []).length ? `<p class="sim-err">This reading loses ${plural(k.broken.length, "example you judged", "examples you judged")}: ${esc(k.broken.map((b) => `${b.coin} on ${berlinAt(b.t)}, you said ${b.want === "in" ? "yes" : "no"}`).join(". "))}.</p>` : "";
+    if (!i.examples.length) return broken + `<p class="k">Before any count you see its examples from Study: clear cases, near misses and edge cases. Each day shown is seen and never served blind.</p>` + ask("Show its examples", true);
+    const j = i.judged, done = j && j.verdicts.length === i.examples.length && j.verdicts[0].t === i.examples[0].t;
+    if (done) {
+      const off = j.verdicts.filter((v) => !v.agree);
+      const head = `<p><b>You and the system agree on ${j.agreed} of ${j.of}</b></p>`;
+      if (j.confirmed) return broken + `<div class="sim-idea-ex">${head}<p class="k">The condition is confirmed.</p></div>`;
+      const why = off.length ? `<ul class="sd-notes">${off.map((v) => `<li>${esc(v.coin)} on ${esc(berlinAt(v.t))}: the system says it is ${esc(KIND[v.kind])}${v.kind === "near" && v.failed != null ? `, it fails part ${v.failed + 1} of the card` : ""}. You said ${v.yes ? "yes" : "no"}: ${esc(v.why)}</li>`).join("")}</ul><p class="k">Change your words on the card where you disagree, then see a fresh set.</p>`
+        : `<p class="k">You agree on all of them, but 8 of 8 needs 8. Its markets gave ${j.of}: see a fresh set.</p>`;
+      return broken + `<div class="sim-idea-ex">${head}${why}</div>` + ask("Show a fresh set", false);
+    }
+    const few = i.examples.length < 8 ? `<p class="k">Only ${plural(i.examples.length, "example", "examples")} found on its markets. 8 of 8 needs 8.</p>` : "";
+    return broken + `<form class="sim-idea-ex" data-judge="${esc(i.id)}" novalidate><p><b>Is each one what you mean?</b></p>${few}`
+      + i.examples.map((x) => `<fieldset class="sim-ex"><legend>Example ${x.n + 1}: ${esc(x.coin)}, ${esc(berlinAt(x.t))}</legend><a class="btn sm" href="/chart/${esc(x.coin)}/5m?at=${new Date(x.t).toISOString().slice(0, 16)}Z&cut=1">Open on the chart</a>`
+        + `<div class="sim-choices sim-choices-s" role="radiogroup" aria-label="Example ${x.n + 1}">${choice(`ex-${esc(i.id)}-${x.n}`, "yes", "Yes, that is it", "", "radio", false)}${choice(`ex-${esc(i.id)}-${x.n}`, "no", "No", "", "radio", false)}</div>`
+        + `<div class="sim-field"><label for="exWhy-${esc(i.id)}-${x.n}">Why</label><input type="text" id="exWhy-${esc(i.id)}-${x.n}" maxlength="500" autocomplete="off"></div></fieldset>`).join("")
+      + `<p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn primary">Send</button></div></form>`;
+  }
+  async function askExamples(btn) {
+    if (busy || !sim) return;
+    const cid = sim.id;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().ideaExamples(cid, btn.dataset.ex, API().newKey());
+    busy = false;
+    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    await ideasPart(token, cid);
+  }
+  async function sendVerdicts(form) {
+    if (busy || !sim) return;
+    const iid = form.dataset.judge, sets = [...form.querySelectorAll("fieldset.sim-ex")], err = form.querySelector(".sim-err");
+    const verdicts = sets.map((f) => ({ yes: (f.querySelector("input[type=radio]:checked") || {}).value === "yes", picked: !!f.querySelector("input[type=radio]:checked"), why: f.querySelector("input[type=text]").value.trim() }));
+    const gap = verdicts.findIndex((v) => !v.picked || !v.why);
+    if (gap >= 0) { err.textContent = `Example ${gap + 1}: say yes or no, and why.`; const f = sets[gap]; (f.querySelector("input[type=radio]:checked") ? f.querySelector("input[type=text]") : f.querySelector("input[type=radio]")).focus(); return; }
+    const cid = sim.id, btn = form.querySelector("button[type=submit]");
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().judgeIdea(cid, iid, verdicts.map(({ yes, why }) => ({ yes, why })), API().newKey());
+    busy = false;
+    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    await ideasPart(token, cid);
+  }
   async function ideasPart(my, cid) {
     const r = await API().ideas(cid);
     if (my !== token || !$("simIdeas")) return;
@@ -366,7 +414,7 @@
       const row = (label, v) => (v ? `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
       return `<article class="sim-idea" aria-labelledby="simIdea-${esc(i.id)}"><h4 id="simIdea-${esc(i.id)}">${esc(k.name)}</h4><p class="k">${esc(nameOf(WINDOWS, i.window))}. In your words: ${esc(i.words)}</p>`
         + `<dl class="sim-sum">${k.condition.map((x) => row(x.part.charAt(0).toUpperCase() + x.part.slice(1), x.words)).join("")}${row("Why it should work", k.why)}${row("What you expect", k.expect)}${row("You drop it if", k.drop_if)}${row("Opens", k.window.opens)}${row("Expires", k.window.expires)}</dl>`
-        + (q.length ? "" : conditionOf(i))
+        + (q.length ? "" : conditionOf(i) + examplesOf(i))
         + (q.length ? `<form class="sim-idea-q" data-idea="${esc(i.id)}" novalidate><p><b>Your words leave ${q.length === 1 ? "a choice" : "choices"} open</b></p>${q.map((x, n) => `<div class="sim-field"><label for="simQ-${esc(i.id)}-${n}">${esc(x)}</label><input type="text" id="simQ-${esc(i.id)}-${n}" maxlength="300" autocomplete="off"></div>`).join("")}<div class="sim-actions"><button type="submit" class="btn primary">Answer</button></div></form>` : "")
         + `</article>`;
     };
@@ -550,6 +598,7 @@
     if (t.dataset.mkt) { body().querySelectorAll("input[name=simMkt]").forEach((x) => { x.checked = t.dataset.mkt === "all"; }); return; }
     if (t.dataset.resume) return life("resume", t.dataset.resume);
     if (t.dataset.cond) return readCondition(t);
+    if (t.dataset.ex) return askExamples(t);
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });
@@ -584,6 +633,7 @@
     if (e.target.id === "simNewForm") { e.preventDefault(); return create(); }
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSettings(); }
     if (e.target.id === "simIdeaForm" || e.target.classList.contains("sim-idea-q")) { e.preventDefault(); return sendIdea(e.target); }
+    if (e.target.dataset.judge) { e.preventDefault(); return sendVerdicts(e.target); }
   });
 
   root.SimulatorView = {
