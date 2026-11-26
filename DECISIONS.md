@@ -6,6 +6,15 @@ later entry says otherwise.
 
 ## Log
 
+### 2026-11-26. The count says weeks, not a verdict
+- Question: PLAN.md Chapter 3 compares the windows a week with the trades passing his account "in my target time"
+  needs. His target time is not in his settings.
+- Choice: the card says the trades passing needs at +0.20R a trade (pass percent over risk percent over 0.20, from the
+  simulation's copy of his rules: 50 today) and the weeks that takes taking every window and taking 4 in 10. It passes
+  no verdict until he writes a target time.
+- Reason: the repo holds no limits of his own (CLAUDE.md). The weeks let him judge at a glance.
+- Undo: revert the commit.
+
 ### 2026-11-26. How the examples are found
 - Question: PLAN.md Chapter 3 asks for 3 clear cases, 3 near misses that fail in exactly one way, and 2 edge cases
   "where the wording is stretched", found by code.

@@ -269,3 +269,15 @@ test("an idea's examples to judge, and the agreement after, held to the layout r
   await expect(page.locator("#simIdeas .sim-idea-ex")).toContainText("agree on 2 of 3");
   await heldAt(page, "#simulatorBody");
 });
+
+test("a confirmed idea counted, held to the layout rules at 1280 and 390", async ({ page, app }) => {
+  test.setTimeout(120000);
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const made = await post(page, "/api/v1/courses", { name: "Counted laid out", style: "day", markets: ["ALGO"] }, "count-layout");
+  writeIdea(app, made.body.id, { confirmed: true });
+  await page.goto(`/simulator/${made.body.id}?asof=${ASOF}`);
+  await page.locator("[data-count]").click();
+  await expect(page.locator(".sim-idea-count")).toBeVisible({ timeout: 60000 });
+  await heldAt(page, "#simulatorBody");
+});

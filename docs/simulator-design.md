@@ -56,6 +56,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Context, Point of interest, Invalidation, Why it should work, What you expect, You drop it if, Opens, Expires | The parts of an idea card |
 | Read the condition, Read it again, What the system reads, From an earlier card, Not yet | An idea card's parts read into one condition: each said back as the system checks it, or what it cannot check yet |
 | Show its examples, Show a fresh set, Is each one what you mean?, Example N, Open on the chart, Yes, that is it, No, Why, Send | An idea's examples from Study, each judged yes or no with why |
+| Count its windows, Its windows, Study, Check, Exam, By year, By market, By weekday, On a day with one | A confirmed idea's windows counted by part of the history: Study in full, Check and the Exam their counts only |
 | You and the system agree on N of N | The agreement after he judged a set: confirmed at 8 of 8 |
 | Your words leave a choice open, Your words leave choices open, Answer | The card's questions: a choice his words leave open is asked, never picked |
 | Add markets, Add, Added later | After day 1 a market can still be added. Its days are marked Added later once they are done |

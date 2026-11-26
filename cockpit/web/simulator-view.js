@@ -371,7 +371,7 @@
     if (done) {
       const off = j.verdicts.filter((v) => !v.agree);
       const head = `<p><b>You and the system agree on ${j.agreed} of ${j.of}</b></p>`;
-      if (j.confirmed) return broken + `<div class="sim-idea-ex">${head}<p class="k">The condition is confirmed.</p></div>`;
+      if (j.confirmed) return broken + `<div class="sim-idea-ex">${head}<p class="k">The condition is confirmed.</p></div>` + countOf(i);
       const why = off.length ? `<ul class="sd-notes">${off.map((v) => `<li>${esc(v.coin)} on ${esc(berlinAt(v.t))}: the system says it is ${esc(KIND[v.kind])}${v.kind === "near" && v.failed != null ? `, it fails part ${v.failed + 1} of the card` : ""}. You said ${v.yes ? "yes" : "no"}: ${esc(v.why)}</li>`).join("")}</ul><p class="k">Change your words on the card where you disagree, then see a fresh set.</p>`
         : `<p class="k">You agree on all of them, but 8 of 8 needs 8. Its markets gave ${j.of}: see a fresh set.</p>`;
       return broken + `<div class="sim-idea-ex">${head}${why}</div>` + ask("Show a fresh set", false);
@@ -382,6 +382,34 @@
         + `<div class="sim-choices sim-choices-s" role="radiogroup" aria-label="Example ${x.n + 1}">${choice(`ex-${esc(i.id)}-${x.n}`, "yes", "Yes, that is it", "", "radio", false)}${choice(`ex-${esc(i.id)}-${x.n}`, "no", "No", "", "radio", false)}</div>`
         + `<div class="sim-field"><label for="exWhy-${esc(i.id)}-${x.n}">Why</label><input type="text" id="exWhy-${esc(i.id)}-${x.n}" maxlength="500" autocomplete="off"></div></fieldset>`).join("")
       + `<p class="sim-err" role="alert"></p><div class="sim-actions"><button type="submit" class="btn primary">Send</button></div></form>`;
+  }
+  // its windows counted (PLAN.md Chapter 3 step 4): Study in full, Check and the Exam their counts only, and the weeks
+  // an account takes on them. While it counts, the card asks again every few seconds
+  let countTimer = null;
+  function countOf(i) {
+    const n = i.count;
+    if (i.counting) { clearTimeout(countTimer); countTimer = setTimeout(() => sim && ideasPart(token, sim.id), 3000); return `<p class="k" role="status">Counting its windows on every market and year.</p>`; }
+    if (!n) return `<p class="k">Before you trade one window, count them: how many, where and when, and whether they can carry an account.</p><div class="sim-actions"><button type="button" class="btn primary" data-count="${esc(i.id)}">Count its windows</button></div>`;
+    const p = n.parts, s = p.study, e = n.enough;
+    const top = (o, k) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, k).map(([x, v]) => `${x} ${v}`).join(", ");
+    const row = (label, v) => `<div class="sim-sum-row"><dt>${label}</dt><dd>${esc(v)}</dd></div>`;
+    const part = (x) => `${plural(x.windows, "window", "windows")} on ${plural(x.days, "day", "days")}${x.a_week != null ? `, about ${x.a_week} a week` : ""}`;
+    return `<div class="sim-idea-count"><p><b>Its windows</b></p><dl class="sim-sum">${row("Study", part(s))}${row("Check", part(p.check))}${row("Exam", part(p.exam))}`
+      // years in order, weekdays Monday to Sunday, markets by how many
+      + `${row("By year", Object.entries(s.by_year || {}).sort((a, b) => a[0] - b[0]).map(([y, v]) => `${y} ${v}`).join(", "))}${row("By market", top(s.by_market, 8))}`
+      + `${row("By weekday", ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].filter((d) => (s.by_weekday || {})[d]).map((d) => `${d} ${s.by_weekday[d]}`).join(", "))}`
+      + `${s.a_day != null ? row("On a day with one", `${s.a_day} ${s.a_day === 1 ? "window" : "windows"} across your markets`) : ""}</dl>`
+      + (e.a_week ? `<p>About ${e.a_week} windows a week on your markets. Passing your account takes about ${e.trades_needed} trades at +0.20R a trade: ${e.weeks_every} weeks taking every window, ${e.weeks_four_in_ten} weeks taking 4 in 10.</p>` : `<p>No window on Study: it cannot carry an account.</p>`)
+      + `</div>`;
+  }
+  async function askCount(btn) {
+    if (busy || !sim) return;
+    const cid = sim.id;
+    busy = true; btn.setAttribute("aria-disabled", "true"); btn.classList.add("busy");
+    const r = await API().countIdea(cid, btn.dataset.count, API().newKey());
+    busy = false;
+    ideaErr = r.ok ? "" : r.problem.detail || r.problem.title;
+    await ideasPart(token, cid);
   }
   async function askExamples(btn) {
     if (busy || !sim) return;
@@ -599,6 +627,7 @@
     if (t.dataset.resume) return life("resume", t.dataset.resume);
     if (t.dataset.cond) return readCondition(t);
     if (t.dataset.ex) return askExamples(t);
+    if (t.dataset.count) return askCount(t);
     if (t.dataset.deal) return deal(t.dataset.deal, t);
     if (t.dataset.more) { e.stopPropagation(); const m = $("simRowMenu"); return m && m.dataset.for === t.dataset.more && t.getAttribute("aria-expanded") === "true" ? closeMenu() : menuOf(t); }
   });

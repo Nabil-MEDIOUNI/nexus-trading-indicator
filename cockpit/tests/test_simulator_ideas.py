@@ -2,6 +2,7 @@
 answers, the card's file in his data. Claude is the browser tests' stand-in (e2e/fake-claude.py). Run: npm run test:server"""
 
 import os
+import time
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -387,6 +388,65 @@ class IdeaVerdicts(IdeaExamples):
             sorted((b["coin"], b["t"]) for b in broken if b["want"] == "in"),
             sorted((x["coin"], x["t"]) for x in confirmed),
         )
+
+
+class IdeaCount(IdeaExamples):
+    def test_counted_once_confirmed_by_part_with_the_weeks_an_account_takes(self):
+        self.day("taken")
+        cid = self.idea_read()
+        st, _, got = self.act("/ideas/i1/count", {}, "n0")
+        self.assertEqual((st, self.kind(got)), (409, "confirm-first"))
+        C._write(
+            cid,
+            "judge",
+            "idea.judged",
+            {
+                "idea": "i1",
+                "condition": 1,
+                "verdicts": [],
+                "agreed": 8,
+                "of": 8,
+                "confirmed": True,
+            },
+        )
+        st, _, got = self.act("/ideas/i1/count", {}, "n1")
+        self.assertEqual(st, 202, got)
+        t0 = time.time()
+        while time.time() - t0 < 120:
+            idea = self.act("/ideas", None, None, "GET")[2]["ideas"][0]
+            if idea["count"] and not idea["counting"]:
+                break
+            time.sleep(0.3)
+        n = idea["count"]["parts"]
+        # the planted sweeps the span reads: each market with readable days, from its first one (the count's own span)
+        import simulator_conditions as K
+
+        sp = K.span(C.course(cid))
+        taken = [
+            d
+            for d in self.known["days"]
+            if d["kind"] == "taken"
+            and d["coin"] in sp
+            and TC.TH.TD.TP.date_of(d) >= sp[d["coin"]][0]
+        ]
+        self.assertGreater(len(taken), 0)
+        self.assertEqual(
+            n["study"]["windows"],
+            len(taken),
+            "one window a planted sweep: the test split is all Study",
+        )
+        self.assertEqual((n["check"]["windows"], n["exam"]["windows"]), (0, 0))
+        self.assertEqual(sum(n["study"]["by_market"].values()), n["study"]["windows"])
+        self.assertEqual(sum(n["study"]["by_weekday"].values()), n["study"]["windows"])
+        e = idea["count"]["enough"]
+        rules = C.course(cid).get("rules") or {"passPct": 10, "riskPct": 1}
+        self.assertEqual(
+            e["trades_needed"], round(rules["passPct"] / rules["riskPct"] / 0.2)
+        )
+        if e["a_week"]:
+            self.assertEqual(
+                e["weeks_every"], round(e["trades_needed"] / e["a_week"], 1)
+            )
 
 
 if __name__ == "__main__":
