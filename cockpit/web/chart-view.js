@@ -501,6 +501,8 @@ const ChartView = (function () {
     const res = review && review.resume; if (review) review.resume = null;
     const s0 = sim && chartObj.replay.state();
     const o = sim ? { keepView: !fresh, fresh: !!fresh, centre: true, until: sim.edge, replayAt: s0 && s0.on && Number.isFinite(s0.moment) ? Math.min(s0.moment, sim.edge) : sim.edge } : review ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(review.end, review.until || 0), replayAt: res ? res.moment : review.placed && !fresh ? undefined : Number.isFinite(review.t.openAt) ? Math.min(review.t.openAt, review.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    // A deep link must fetch its historical window before onReady starts the replay.
+    if (!sim && !review && pendingAt != null) o.until = cut == null ? Math.min(Date.now(), pendingAt + 100 * CandleClient.TF_MS[view.tf]) : cut;
     if (res) review.placed = true; // found again where it was left: its chart at the entry is stored already
     const liveTable = !review && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
     chartObj.load(view.coin, view.tf, o);
