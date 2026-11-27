@@ -29,3 +29,19 @@ Use this register for actual questions the trader brings. Keep the trader's orig
 Start with the trader's words or drawing and a new ID. Capture the question even if the entry, stop and target are undecided. When confirmed, save the rule version, eligible history, report location and next open question. A new idea goes into this register and the journal. Generic Search screens keep their action labels and layout across ideas.
 
 [Open the shared idea workspace and R001 mock cases](../../research/ideas/README.md).
+
+## Agree the clocks before measuring an idea
+
+Ask for timing only when the answer changes which observations count. Start with the trader's words and the chart's displayed timezone. Read back the local start and end, the markets, the reference session that supplies the levels, the interval in which a trigger may fire, and how long to follow it. These can be four different windows. Keep drafts available while a choice is open. A missing bar before the trigger leaves eligibility unknown.
+
+For R001 the trader wants to see 08:00 until 15:30 before NY AM. Ask whether the end follows a fixed local clock or the named New York open. Show both local end times on a date when they differ. Use the market's named session calendar for an exchange open, including holidays and shortened sessions where applicable. Keep the trader's display zone separately. Store IANA zones, calendar version, boundary convention and resolved UTC instants per date. Treat a nonexistent or repeated local time explicitly. Test an overnight range, a mismatch week, a holiday, a bar ending at the cutoff and a trigger with only one minute left. Changing display zone preserves the cases. Changing the rule creates a new version.
+
+## Evidence that travels with a report
+
+Save the confirmed question, rule version, data cutoff, Study coverage, markets, exclusions and baseline with each run. Save images beside the report using relative links. For each case record market, timeframe, zone, UTC cursor, replay address, price levels, active overlays and data or code version. Label the trigger image and the later outcome separately. Review both after reopening the report offline. Show loading, missing history or an unsupported overlay explicitly. Reject a blank, stale or wrong-market capture.
+
+At the trigger preserve each requested Nexus reading, liquidity level, volume measure and its baseline, EMA period and value, and structure on each requested timeframe. Record when a reading became knowable, distinguish confirmed and developing candles, and identify unavailable values. Show the uncluttered price and session chart first, with detail panels or figures for the other readings. Mark the two Asia levels, midpoint, first touch and expiry for R001. Later mark excursions, their timestamps and named levels reached. A feature noticed after the outcome starts a new hypothesis if it becomes a filter.
+
+Use the last completed bar before the exclusive end. For each horizon report how many cases remained under observation. Keep no trigger, neither level reached, incomplete coverage and unknown intrabar order distinct. If the execution player assigns stop first, label the assignment and count affected trades. Display gross and cost-adjusted results before interpreting account passes, with fill, spread, slippage and fee assumptions. Distinguish overlapping account start dates from independent trials. Reserve Monte Carlo for an explicitly labeled scenario. Save the observed path separately.
+
+A reviewer should reconstruct a case from the report on another machine, verify the time conversion, read the marked prices and match the result to the same candles. Test that changing future bars cannot change the trigger image or its readings. Include a text-only idea unrelated to London in acceptance testing.
