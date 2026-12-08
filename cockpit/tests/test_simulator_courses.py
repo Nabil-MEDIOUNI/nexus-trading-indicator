@@ -795,7 +795,13 @@ class HistoryStatus(base.ServerCase):
     def test_without_the_history_it_says_so(self):
         self.M.has_history = lambda: False
         with urllib.request.urlopen(self.api.base + "/api/history/status") as r:
-            self.assertEqual(json.loads(r.read()), {"available": False})
+            got = json.loads(r.read())
+        # the fields of before keep their meaning, beside the line's own of master (history_state.answer, block E)
+        self.assertEqual(
+            {k: got[k] for k in ("available", "until", "behind")},
+            {"available": False, "until": None, "behind": []},
+        )
+        self.assertTrue(got["text"])
 
     def test_the_slowest_market_bounds_it_and_the_ones_behind_are_named(self):
         import kraken_history
