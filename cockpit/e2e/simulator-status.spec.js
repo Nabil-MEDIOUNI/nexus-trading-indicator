@@ -23,7 +23,7 @@ async function sees(page, locator, text) {
 }
 // the Simulator asks at once whether a day can be dealt (by itself every 5 seconds) until its card says what is expected
 async function waits(page, text) {
-  await expect.poll(async () => { await page.evaluate(() => SimulatorView.checkDays()); return (await page.locator("#simDaysWaitText").textContent().catch(() => "")) || ""; }, { timeout: 20000 }).toBe(text);
+  await expect.poll(async () => { await page.evaluate(() => SimulatorView.checkDays()); return page.evaluate(() => { const e = document.getElementById("simDaysWaitText"); return e ? e.textContent : ""; }); }, { timeout: 20000 }).toBe(text);
 }
 // a request to the probe as the page would send it
 async function call(url, method, p, body, key) {
