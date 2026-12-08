@@ -19,6 +19,21 @@ last 5 years lack: the 2017 boom, the 2018 crash, the 2020 crash. A longer test 
 version tried raises the chance the best one is luck (Bailey and Lopez de Prado). The last 5 years still decide on their own,
 so a rule that has faded cannot hide behind its old years.
 
+**When no day can be dealt yet.** The days are counted in a small index (`server/readable_days.py`), from the history, once
+it is in: never while the first load still loads it (`live_runner.HistoryWork.days`). Until every market is counted, the
+Simulator offers no day. Its home and a simulation's page show one card, "No day to deal yet", with what is true
+(`simulator_rounds.days_state`, `GET /api/v1/days`, decided 2026-12-08):
+
+- the history is not on this computer yet, and how the first load starts (`npm run first-load`)
+- the first load runs: its step, the markets done of 73, the market in work, and a time left only from a measured pace
+  (the status panel's history row, `server/history_state.py`)
+- the first load stopped, with its reason
+- the history is in and its days are being counted: how many markets are counted of 73
+
+The card asks again every 5 seconds and the page offers the next day as soon as the count ends. A deal asked meanwhile
+answers the same sentence. It never says "try again in a minute": with no history a minute changes nothing. A test server
+that reads no history (`NEXUS_HISTORY=0`) deals from the index it was given and shows no card.
+
 **The markets.** A day is dealt from every market of the list. The newest 12 months of every market are sealed and never
 dealt. Weekends are not dealt by default.
 
@@ -65,7 +80,9 @@ from 121 days before it to 57 days after, so the weekday, the Berlin clock and e
   into become seen.
 - **Edge cases:** a stop and a target touched in the same minute count as the stop. A data gap while a position is open
   plays on the candles that exist and marks the trade "played over a gap". A reload or a crash resumes exactly where he
-  was, the position and its talk intact, nothing doubled.
+  was, the position and its talk intact, nothing doubled. So does a closed lid, a sleep or a stopped server: everything
+  of a simulation is in its log in `cockpit/data`, so a new server on the same data shows the day left open at the
+  moment he left it, with "Continue day N" (`e2e/simulator-status.spec.js` stops the server by its pid and starts another).
 
 ## The platform around it
 
@@ -73,7 +90,9 @@ from 121 days before it to 57 days after, so the weekday, the Berlin clock and e
   no trading), Settings and Help. The Simulator reuses the Reviews page's frame and the Chart page's chart.
 - **A graduated system's pages live under its id:** `/systems/<id>/live`, `/backtest`, `/forward`, `/accounts`,
   `/statistics`, `/improve`.
-- **The footer:** prices from Kraken, how current the history is, his data stays on this computer, the version.
+- **The footer:** the desk's one status line, the same as on `master` (`web/status-view.js`, `GET /api/status`): a click
+  opens the status panel, and after a break of 15 minutes or more the welcome-back strip shows at the top. The same on the
+  Simulator's home, its days and a system's pages (`e2e/simulator-status.spec.js`).
 - **Settings:** his data (export, delete, start fresh), the comfort settings, the history keeper's status, his
   simulations with what he answered when each started, a new one, and Archive (never deleted).
 
