@@ -17,7 +17,7 @@
     none: { icon: "wallet", title: "No account yet", text: "The account the detector's trades play against shows here." },
     trades: { icon: "list", title: "No trade in this account yet", text: "Each trade the detector enters plays in the running account and shows here." },
   };
-  let data = null, open = new Set(), shown = false, timer = 0, failed = "";
+  let data = null, open = new Set(), shown = false, timer = 0, failed = "", first = true;
 
   const days = (a) => ((a.end || Date.now()) - a.start) / 86400000;
   const mine = (a) => a.trades || [];
@@ -82,7 +82,8 @@
       const r = await fetch("/api/accounts", { cache: "no-store" });
       if (!r.ok) throw new Error(`the server answered ${r.status}`);
       data = await r.json(); failed = "";
-      if (!open.size && data.accounts && data.accounts[0]) open.add(String(data.accounts[0].n)); // the running account open
+      // the running account opens on the first answer only: a later answer never opens a row he folded (2026-12-08)
+      if (first && data.accounts && data.accounts[0]) { first = false; if (!open.size) open.add(String(data.accounts[0].n)); }
     } catch (e) { failed = `Could not load the accounts: ${e.message}. Trying again in 30 seconds.`; } // the last data stays
     paint();
   }
@@ -96,7 +97,7 @@
   });
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#accountsBody tr.ac-row, #accountsBody tr.ac-trade")) { e.preventDefault(); e.target.click(); } });
   addEventListener("resize", () => { if (shown && data) paint(); });
-  document.addEventListener("nexus-fresh", () => { data = null; open.clear(); if (shown) load(); });
+  document.addEventListener("nexus-fresh", () => { data = null; open.clear(); first = true; if (shown) load(); });
   function show() { shown = true; paint(); load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 30000); }
   function hide() { shown = false; clearInterval(timer); }
   root.AccountsView = { show, hide, load };

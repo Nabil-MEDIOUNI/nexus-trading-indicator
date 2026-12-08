@@ -273,9 +273,32 @@ test.describe("the desk", () => {
     await page.goBack();
     await expect.poll(() => path(page)).toBe("/accounts");
     await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "true");
-    // the whole row folds, at its far end too (the trader's rule for fold rows)
+    // the whole row folds, at its far end too (the trader's rule for fold rows). In view first: the way back restores the
+    // scroll, which may leave the row below the window, where a mouse click lands on nothing
+    await row.scrollIntoViewIfNeeded();
     const box = await row.boundingBox();
     await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
+    await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#accountsBody .ac-trades")).toHaveCount(0);
+  });
+
+  // 2026-12-08: a late answer of the accounts opened the running account again just after the trader folded it (one run
+  // in eight of the test above failed so). The running account opens on the page's first answer only
+  test("the Accounts page: a running account folded before the next answer stays folded", async ({ page }) => {
+    await home(page); await seed(page);
+    expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    await home(page);
+    await page.locator("#railAccounts").click();
+    const row = page.locator("#accountsBody tr.ac-row").first();
+    await expect(row).toHaveAttribute("aria-expanded", "true"); // the running account opens
+    let release, asked; const held = new Promise((r) => { release = r; }), seen = new Promise((r) => { asked = r; });
+    await page.route(/\/api\/accounts$/, async (route) => { asked(); await held; await route.continue(); });
+    await page.evaluate(() => { window.__acDone = false; AccountsView.load().then(() => { window.__acDone = true; }); }); // the next answer
+    await seen; // on its way, held back
+    await row.click(); // he folds it while the answer is on its way
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    release();
+    await expect.poll(() => page.evaluate(() => window.__acDone)).toBe(true); // the answer is painted
     await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("#accountsBody .ac-trades")).toHaveCount(0);
   });
