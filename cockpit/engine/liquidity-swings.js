@@ -80,14 +80,16 @@
         // set_level
         const value = S.high ? S.top : S.btm;
         if (isPivot) {
-          if (S.level && S.prevCrossed !== true) S.level.x2 = n - L; // the previous level ends at the new pivot (na counts as not crossed)
-          S.level = { x1: n - L, x2: n, y: value, color: null, dashed: false, high: S.high };
+          if (S.level && S.prevCrossed !== true) { S.level.x2 = n - L; S.level.endN = n; } // the previous level ends at the new pivot (na counts as not crossed)
+          // knownN: the bar whose close confirmed the pivot. shownN, crossN, endN: the bars whose close showed it, closed
+          // through it, or replaced it (what a reader at a close may know of it: tools/rule-kit.js)
+          S.level = { x1: n - L, x2: n, y: value, color: null, dashed: false, high: S.high, knownN: n, shownN: null, crossN: null, endN: null };
           levels.push(S.level);
         }
         if (S.level) {
           if (S.prevCrossed !== true) S.level.x2 = n + 3;
-          if (S.crossed && S.prevCrossed !== true) { S.level.x2 = n; S.level.dashed = true; }
-          if (target > st.filterValue) S.level.color = S.color;
+          if (S.crossed && S.prevCrossed !== true) { S.level.x2 = n; S.level.dashed = true; S.level.crossN = n; }
+          if (target > st.filterValue) { if (S.level.color == null) S.level.shownN = n; S.level.color = S.color; }
         }
         // set_label
         if (crossover) { S.label = { x: S.x1, y: S.high ? S.top : S.btm, text: volText(S.vol), color: S.color, above: S.high }; labels.push(S.label); }
@@ -97,10 +99,12 @@
     }
     // TradingView keeps the newest 500 of each kind (two boxes are the areas)
     const keep = (arr, k) => arr.slice(Math.max(0, arr.length - k));
+    const closeAt = (x) => (x == null ? null : timeAt(x) + step); // the close of a bar
     const T = (o) => Object.assign({}, o, { t1: timeAt(o.x1), t2: timeAt(o.x2) });
+    const life = (l) => ({ knownAt: closeAt(l.knownN), shownAt: closeAt(l.shownN), crossAt: closeAt(l.crossN), endAt: closeAt(l.endN) });
     return {
       zones: keep(zones, st.limit - 2).map(T),
-      levels: keep(levels, st.limit).filter((l) => l.color).map((l) => Object.assign(T(l), { live: l.x2 >= c.length && !l.dashed })),
+      levels: keep(levels, st.limit).filter((l) => l.color).map((l) => Object.assign(T(l), life(l), { live: l.x2 >= c.length && !l.dashed })),
       labels: keep(labels, st.limit).map((l) => ({ t: timeAt(l.x), y: l.y, text: l.text, color: l.color, above: l.above })),
       areas: sides.filter((S) => S.area).map((S) => Object.assign(T(S.area), { color: S.high ? st.topZone : st.btmZone })), // color.new(area, 80)
     };
