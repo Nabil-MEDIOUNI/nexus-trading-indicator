@@ -51,6 +51,19 @@ function candles(hist, coin, tf, from) {
   let covered = null;
   for (const s of spans) covered = covered === null ? s.t1 : Math.max(covered, s.t1); // spans are contiguous from the archive on
   if (covered === null) return [];
+  // covered means the higher candles are built (PLATFORM-READY.md blocks D and G): minutes stored by a slice that a stop
+  // cut before their higher candles were built (kraken_history.py, the pending mark) are not read yet, so the map never
+  // passes a hole. The keeper builds them at its next start, and the next run reads them.
+  if (tf !== "1m") {
+    let pending = null;
+    try {
+      const r = hist.prepare("SELECT v FROM meta WHERE k=?").get("agg_pending:" + coin);
+      pending = r ? JSON.parse(r.v) : null;
+    } catch (e) {
+      pending = null; // a history with no meta table: nothing is pending
+    }
+    if (pending && Number.isFinite(pending[tf])) covered = Math.min(covered, pending[tf]);
+  }
   const ms = C.TF_MS[tf];
   const q = tf === "1m"
     ? hist.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t")
@@ -59,20 +72,33 @@ function candles(hist, coin, tf, from) {
   return rows.filter((r) => r.t + ms <= covered).map((r) => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c }));
 }
 
+// The open time of the candle n candles before `to` (to's own candle counted as 0), or 0 when there are fewer.
+function candlesBack(hist, coin, tf, to, n) {
+  const r = tf === "1m"
+    ? hist.prepare("SELECT t FROM m1 WHERE pair=? AND t<=? ORDER BY t DESC LIMIT 1 OFFSET ?").get(coin, to, n)
+    : hist.prepare("SELECT t FROM agg WHERE pair=? AND tf=? AND t<=? ORDER BY t DESC LIMIT 1 OFFSET ?").get(coin, tf, to, n);
+  return r ? r.t : 0;
+}
+
 function buildOne(hist, map, coin, tf, full, log) {
   const ms = C.TF_MS[tf];
   const prev = map.prepare("SELECT version, to_t FROM built WHERE coin=? AND tf=?").get(coin, tf);
   const fresh = full || !prev || prev.version !== VERSION;
   const floor = tf === "1m" ? Date.now() - ONE_M_DAYS * 86400000 : 0;
   const warm = Math.max(...C.LAYERS.map((c) => C.warmupBars(c, tf)), C.WARMUP.ema);
-  // continue: start the run a warm-up before where the last one ended; only what follows the warm-up is written
-  const from = fresh ? floor : Math.max(floor, prev.to_t - (warm + 5) * ms);
+  // continue: start the run a warm-up before where the last one ended; only what follows the warm-up is written.
+  // 2026-12-08 (PLATFORM-READY.md block G): the warm-up counted in time, prev.to_t - (warm + 5) candle lengths, held fewer
+  // than `warm` candles where a market had quiet candles (no trade, no candle), so the first written candle fell after
+  // where the last run ended and the candles between were never written. It is counted in candles now.
+  const from = fresh ? floor : Math.max(floor, candlesBack(hist, coin, tf, prev.to_t, warm + 5));
   const bars = candles(hist, coin, tf, from);
   if (bars.length < 3) return 0;
-  const keepFrom = fresh ? -Infinity : bars[Math.min(bars.length - 1, warm)].time;
+  const keepFrom = fresh ? -Infinity : Math.min(bars[Math.min(bars.length - 1, warm)].time, prev.to_t - 5 * ms);
   // FVG ends are not taken from the window: a gap can stay open for months, longer than any window. The gaps still open are
   // carried in the map itself (an fvg event without its |end), and each run checks its new candles for a close through them.
-  const evts = C.events(bars, tf).filter((e) => e.drawnAt >= keepFrom && e.kind !== "fvg-end");
+  // An event drawn before the window's written part and known inside it (a session box known at the session's end) is
+  // written too: a run that ended inside the session could not know it, and the next one left it out.
+  const evts = C.events(bars, tf).filter((e) => (e.drawnAt >= keepFrom || e.knownAt > keepFrom) && e.kind !== "fvg-end");
   const ser = C.series(bars, tf);
   map.exec("BEGIN");
   try {
