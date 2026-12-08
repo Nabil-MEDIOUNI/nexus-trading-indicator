@@ -351,6 +351,7 @@ class KeeperRounds(unittest.TestCase):
                 ohlc=ohlc,
                 pause=0,
                 pause_between=0,
+                workers=1,  # one slice a worker and a round (block G): eight side by side on the server
             )
             k.audit = None
             real = time.time

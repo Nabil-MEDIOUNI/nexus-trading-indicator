@@ -427,6 +427,7 @@ class History:
         log=print,
         max_calls=None,
         start_ms=None,
+        sleep=None,
     ):
         """Aggregate Kraken's public trades into 1m candles from the end of coverage up to the last closed minute. A futures
         market fills from Kraken's futures candles instead (fill_futures). start_ms: where a coin that is in no archive starts
@@ -439,8 +440,10 @@ class History:
                 pause=pause,
                 log=log,
                 max_calls=max_calls,
+                sleep=sleep,
             )
         fetch = fetch or fetch_trades
+        sleep = sleep or time.sleep
         start = self.covered_until(coin)
         if start is None:
             start = start_ms
@@ -505,16 +508,24 @@ class History:
                 )
             if max_calls and calls >= max_calls:
                 break
-            time.sleep(pause)
+            sleep(pause)
         return calls
 
     def fill_futures(
-        self, coin, now_ms=None, fetch=None, pause=1.1, log=print, max_calls=None
+        self,
+        coin,
+        now_ms=None,
+        fetch=None,
+        pause=1.1,
+        log=print,
+        max_calls=None,
+        sleep=None,
     ):
         """A futures market's 1m candles from Kraken's futures candles, from the end of coverage (or the day Kraken listed it)
         up to the last closed minute, FUTURES_PAGE minutes a call. A minute with no trade (volume 0) is covered and not stored.
         Returns the number of calls."""
         fetch = fetch or fetch_futures
+        sleep = sleep or time.sleep
         now_ms = now_ms or int(time.time() * 1000)
         stop = (now_ms // MIN) * MIN  # the open minute is never written
         start = self.covered_until(coin)
@@ -558,7 +569,7 @@ class History:
                 )
             if max_calls and calls >= max_calls:
                 break
-            time.sleep(pause)
+            sleep(pause)
         return calls
 
     # ---- the higher timeframes
@@ -979,24 +990,29 @@ def bucket_start(tf, t):
     raise ValueError(tf)
 
 
-def fetch_trades(pair, since_ns, timeout=30):
+def fetch_trades(pair, since_ns, timeout=30, tries=8, sleep=None):
     """One page of Kraken's public trades: ([(price, volume, time s, trade id)], last ns). Waits and retries on the rate limit.
-    A page starts with the last trade of the page before (the cursor is inclusive), so the caller skips ids it has seen."""
+    A page starts with the last trade of the page before (the cursor is inclusive), so the caller skips ids it has seen.
+    After `tries` failed reads the last failure stays the cause, so the keeper can tell a dead line from a silent Kraken."""
+    sleep = sleep or time.sleep
     url = f"{API}/Trades?pair={pair}&since={int(since_ns)}&count=1000"
-    for attempt in range(8):
+    last, limited = None, False
+    for attempt in range(tries):
         try:
             with urllib.request.urlopen(
                 urllib.request.Request(url, headers=HEADERS), timeout=timeout
             ) as r:
                 data = json.loads(r.read())
-        except (urllib.error.URLError, OSError, TimeoutError, ValueError):
-            time.sleep(3 * (attempt + 1))
+        except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
+            last, limited = e, False
+            sleep(3 * (attempt + 1))
             continue
         if data.get("error"):
             if any(
                 "Too many requests" in e or "Rate limit" in e for e in data["error"]
             ):
-                time.sleep(5 * (attempt + 1))
+                limited = True
+                sleep(5 * (attempt + 1))
                 continue
             raise RuntimeError("Kraken: " + ", ".join(data["error"]))
         res = data["result"]
@@ -1005,7 +1021,33 @@ def fetch_trades(pair, since_ns, timeout=30):
             (float(x[0]), float(x[1]), float(x[2]), int(x[6]) if len(x) > 6 else None)
             for x in res[key]
         ], res["last"]
-    raise RuntimeError("Kraken trades could not be read after 8 tries")
+    if limited:  # Kraken's rate limit to the end: the keeper slows down (Keeper.failed), it is no dead line
+        raise RateLimited(
+            f"Kraken trades could not be read after {tries} tries: Too many requests"
+        )
+    raise RuntimeError(f"Kraken trades could not be read after {tries} tries") from last
+
+
+def _public(name, timeout):
+    """One answer of Kraken's public REST API (the same host as the candles and the trades), its result or an error."""
+    with urllib.request.urlopen(
+        urllib.request.Request(f"{API}/{name}", headers=HEADERS), timeout=timeout
+    ) as r:
+        data = json.loads(r.read())
+    if data.get("error"):
+        raise RuntimeError("Kraken: " + ", ".join(data["error"]))
+    return data["result"]
+
+
+def fetch_time(timeout=10):
+    """Kraken's clock in ms (its public Time call), in whole seconds as Kraken gives them: never ahead of Kraken's."""
+    return int(_public("Time", timeout)["unixtime"]) * 1000
+
+
+def fetch_status(timeout=10):
+    """Kraken's own word on its state (its public SystemStatus call): "online", "maintenance", "cancel_only" or
+    "post_only". It tells a maintenance from an error."""
+    return str(_public("SystemStatus", timeout)["status"])
 
 
 class RateLimited(RuntimeError):
@@ -1086,4 +1128,4 @@ def fetch_futures(
             sleep(3 * 2**attempt)
     if isinstance(last, urllib.error.HTTPError) and last.code == 429:
         raise RateLimited("Kraken futures: too many requests")
-    raise RuntimeError(f"Kraken futures could not be read: {str(last)[:120]}")
+    raise RuntimeError(f"Kraken futures could not be read: {str(last)[:120]}") from last

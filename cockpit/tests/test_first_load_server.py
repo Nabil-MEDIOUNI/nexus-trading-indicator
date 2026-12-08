@@ -9,6 +9,7 @@ import time
 import unittest
 
 import test_server  # noqa: F401  (first: the temporary data folder)
+import clock
 import first_load_state as S
 import history_keeper
 import kraken_history as K
@@ -23,9 +24,11 @@ class TheServerWhileTheJobRuns(Case):
                 self.asked = []
 
             def covered_until(self, coin):
-                return 1
+                return (
+                    clock.now_ms() // 60000 * 60000
+                )  # current: one call of Kraken's candles
 
-            def top_up(self, coin, fetch=None):
+            def top_up(self, coin, fetch=None, **kw):
                 self.asked.append(coin)
                 return 0
 
