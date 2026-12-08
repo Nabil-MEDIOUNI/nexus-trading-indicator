@@ -85,7 +85,10 @@ def read_json(headers, rfile, limit=MAX_BODY):
     body = read_body(headers, rfile, limit)
     try:
         data = json.loads(body or b"{}")
-    except ValueError:
+    except (
+        ValueError,
+        RecursionError,
+    ):  # 2026-11-20: 100,000 nested brackets were a 500
         raise HttpError(
             400, "bad_request", "The request body is not valid JSON."
         ) from None
