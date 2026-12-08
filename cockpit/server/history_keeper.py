@@ -51,8 +51,11 @@ class Keeper(threading.Thread):
         ohlc=None,
         audit=None,
         pause_between=1.1,
+        skip=None,
     ):
         super().__init__(daemon=True, name="kraken-history-keeper")
+        # a market another writer loads (the first load, tools/first_load.py): left alone, one writer for each market
+        self.skip = skip or (lambda coin: False)
         self.pause_between = (
             pause_between  # seconds between two spot coins (Kraken's public limit)
         )
@@ -136,6 +139,8 @@ class Keeper(threading.Thread):
         # they are short (a hole the chart would show as complete)
         now = int(time.time() * 1000)
         for c in self.coins:
+            if self.skip(c):
+                continue
             try:
                 tfs = ("5m", "15m", "1h", "4h", "1d") + (
                     ("1w", "1M") if self.rounds % 10 == 0 else ()
@@ -152,6 +157,8 @@ class Keeper(threading.Thread):
         if self.behind or self.cool or self.rounds % 4 or not self.audit:
             return
         coin = self.coins[(self.rounds // 4) % len(self.coins)]
+        if self.skip(coin):
+            return
         try:
             self.audit(coin, log=self.log, pause=self.pause)
         except Exception as e:  # noqa: BLE001 - a check that fails is tried again at the coin's next turn
@@ -177,6 +184,9 @@ class Keeper(threading.Thread):
         for coin in order:
             if self._halt.is_set():
                 break
+            if self.skip(coin):
+                out.append((coin, "left"))  # the first load's: no call, no pause
+                continue
             try:
                 did = self.step(coin, fill=fills < self.fills_per_round)
                 if did == "filled":

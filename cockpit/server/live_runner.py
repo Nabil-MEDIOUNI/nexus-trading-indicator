@@ -27,6 +27,7 @@ import price_alerts
 import setup_trades
 import accounts_api
 import tray
+import first_load_state
 
 log = logging.getLogger("nexus")
 
@@ -349,6 +350,97 @@ def after_detection(rows):
     t.update(runs=0, since=now, states={}, first=False)
 
 
+class HistoryWork(threading.Thread):
+    """What starts once the history is here: the keeper and the detector, and the map refresher once the map is here.
+    2026-12-08 (PLATFORM-READY.md block D): the server looked once, at its start, so a history made while it ran was
+    never kept current until a restart. Now it looks again every `every` seconds, and starts the first load by itself
+    when the history is missing or a load began and did not end (first_load_state.ensure_started, every `load_every`)."""
+
+    def __init__(self, every=30.0, load_every=600.0):
+        super().__init__(daemon=True, name="history-work")
+        self.every, self.load_every = every, load_every
+        self.keeper = self.refresher = None
+        self.loaded_at = -1e18
+        self._halt = threading.Event()
+
+    def stop(self):
+        self._halt.set()
+
+    def history(self):
+        """The keeper, once: it leaves a market the first load has not finished."""
+        local = market_candles.candles().local
+        if self.keeper is None and local is not None:
+            self.keeper = history_keeper.Keeper(
+                local, log=console_log.job("history"), skip=first_load_state.not_loaded
+            )
+            self.keeper.start()
+        return self.keeper
+
+    def map(self):
+        """The map refresher, once the map exists. It waits while the first load runs: the first build is the job's."""
+        if self.refresher is None and shared.MAP.available():
+            self.refresher = market_map.Refresher(
+                shared.COCKPIT_DIR,
+                log=console_log.job("map"),
+                hold=first_load_state.in_progress,
+            )
+            self.refresher.start()
+        return self.refresher
+
+    def detector(self):
+        """Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest
+        trades, once the history is here."""
+        if (
+            shared.DETECTOR is None
+            and market_candles.candles().local is not None
+            and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0"
+        ):
+            shared.NOTIFIER = notify.Notifier(
+                shared.REVIEWS_DIR,
+                ready=market_candles.coin_ready,  # no alert from old candles
+                alerts=price_alerts.load_alerts,  # the price alerts a break touched, in its summary
+            )
+            shared.DETECTOR = live_detect.Detector(
+                shared.COCKPIT_DIR,
+                shared.REVIEWS_DIR,
+                log=console_log.job("detector"),
+                settle=settle_live,
+                fresh=market_candles.history_fresh,
+                progress=market_candles.history_progress,
+                keep=setup_trades.live_keep,
+                after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
+                paused=lambda: bool(settings_store.load_settings().get("paused")),
+                ready=market_candles.history_ready,
+            )
+            shared.DETECTOR.start()
+            FastSettle(
+                log=console_log.job("settle")
+            ).start()  # the trader's own trade ends the moment a wick touches
+        return shared.DETECTOR
+
+    def first_load(self):
+        """The first load, started by itself when it is wanted and not running (at most every load_every seconds)."""
+        if clock.now_s() - self.loaded_at < self.load_every:
+            return None
+        self.loaded_at = clock.now_s()
+        return first_load_state.ensure_started(
+            market_candles.candles().local, log=console_log.job("first-load")
+        )
+
+    def once(self):
+        for step in (self.first_load, self.history, self.map, self.detector):
+            try:
+                step()
+            except Exception as e:  # noqa: BLE001 - the next look tries again
+                log.warning("the history work could not start a part: %s", e)
+
+    def run(self):
+        while True:
+            self.once()
+            if self._halt.wait(self.every):
+                return
+
+
 def background_work(retry=60.0, started=None):
     """The work one server does for the whole computer: the candle warmer, the history keeper and the map builder. A
     second server on the same computer (another port, a test, an assistant's copy) must not do it too: two wrote the same
@@ -373,42 +465,17 @@ def background_work(retry=60.0, started=None):
             "the other server stopped: this one keeps the candles and the market map current now"
         )
     # Keeps the 5m, 15m and 1H candles of every watchlist coin in the store, so no candle ever slips out of Kraken's window.
-    candle_store.Warmer(market_candles.candles()).start()
-    # Keeps the Kraken history (every 1m candle since each market started) current, once its gap is filled.
-    if market_candles.candles().local is not None:
-        history_keeper.Keeper(
-            market_candles.candles().local, log=console_log.job("history")
-        ).start()
-    # Keeps the market map current (once it exists: npm run map builds it the first time).
-    if shared.MAP.available():
-        market_map.Refresher(shared.COCKPIT_DIR, log=console_log.job("map")).start()
+    # While the first load runs, a market it has not loaded yet is left to it.
+    candle_store.Warmer(
+        market_candles.candles(), quiet=first_load_state.not_loaded
+    ).start()
+    work = HistoryWork()
+    work.history()  # the keeper, then (below) the detector, when the history is here
+    work.map()  # keeps the market map current, once it exists (the first load builds it the first time)
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     tray.start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
-    # Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest trades.
-    if (
-        market_candles.candles().local is not None
-        and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0"
-    ):
-        shared.NOTIFIER = notify.Notifier(
-            shared.REVIEWS_DIR,
-            ready=market_candles.coin_ready,  # no alert from old candles
-            alerts=price_alerts.load_alerts,  # the price alerts a break touched, in its summary
-        )
-        shared.DETECTOR = live_detect.Detector(
-            shared.COCKPIT_DIR,
-            shared.REVIEWS_DIR,
-            log=console_log.job("detector"),
-            settle=settle_live,
-            fresh=market_candles.history_fresh,
-            progress=market_candles.history_progress,
-            keep=setup_trades.live_keep,
-            after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
-            paused=lambda: bool(settings_store.load_settings().get("paused")),
-            ready=market_candles.history_ready,
-        )
-        shared.DETECTOR.start()
-        FastSettle(
-            log=console_log.job("settle")
-        ).start()  # the trader's own trade ends the moment a wick touches
+    work.detector()
+    # the history or the map that appear later (the first load makes them), and the first load started by itself
+    work.start()
     if started:
         started()

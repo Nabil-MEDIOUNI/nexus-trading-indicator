@@ -28,6 +28,7 @@ ASKED_ONLY = (
     "fvg",
 )  # answered only when asked for: the Review reads them, the default answer stays as it was
 MAX_EVENTS = 20000
+CUT_S = 600  # a run of the refresher is cut after 10 minutes: the first build belongs to the first load, with no cut
 
 
 def default_db():
@@ -165,8 +166,11 @@ class MarketMap:
 class Refresher(threading.Thread):
     """Runs the map builder once a minute (it continues from where it stopped), one run at a time."""
 
-    def __init__(self, cockpit_dir, cycle=60.0, log=None):
+    def __init__(self, cockpit_dir, cycle=60.0, log=None, hold=None, cmd=None):
         super().__init__(daemon=True, name="market-map-refresher")
+        # while the first load runs (first_load_state.in_progress) its map step builds the map: no run of this one
+        self.hold = hold or (lambda: False)
+        self.cmd = cmd
         self.script = os.path.join(cockpit_dir, "tools", "build-map.js")
         self.cycle = cycle
         self.log = log or (lambda m: None)
@@ -178,18 +182,27 @@ class Refresher(threading.Thread):
     def run(self):
         while not self._halt.is_set():
             started = time.monotonic()
-            try:
-                r = subprocess.run(
-                    ["node", "--no-warnings", self.script, "--quiet"],
-                    capture_output=True,
-                    text=True,
-                    timeout=600,
-                )
-                if r.returncode != 0:
-                    self.log(
-                        "market map update failed: "
-                        + (r.stderr or r.stdout or "")[-300:]
-                    )
-            except (OSError, subprocess.SubprocessError) as e:
-                self.log(f"market map update failed: {e}")
+            self.run_once()
             self._halt.wait(max(5.0, self.cycle - (time.monotonic() - started)))
+
+    def run_once(self):
+        """One run of the builder, cut after CUT_S. Returns whether it ran."""
+        try:
+            if self.hold():
+                return False
+        except Exception:  # noqa: BLE001 - a state that cannot be read: the refresher runs as before
+            pass
+        try:
+            r = subprocess.run(
+                self.cmd or ["node", "--no-warnings", self.script, "--quiet"],
+                capture_output=True,
+                text=True,
+                timeout=CUT_S,
+            )
+            if r.returncode != 0:
+                self.log(
+                    "market map update failed: " + (r.stderr or r.stdout or "")[-300:]
+                )
+        except (OSError, subprocess.SubprocessError) as e:
+            self.log(f"market map update failed: {e}")
+        return True

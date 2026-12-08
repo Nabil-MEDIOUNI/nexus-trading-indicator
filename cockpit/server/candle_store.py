@@ -646,8 +646,12 @@ class Warmer(threading.Thread):
     local history already holds to now is left alone (2026-11-15, 73 markets: warming every series asked Kraken about 95 times a
     minute, over its public limit, for candles the chart reads from the local history anyway)."""
 
-    def __init__(self, store, coins=None, tfs=WARM_TFS, cycle=60.0, on_cycle=None):
+    def __init__(
+        self, store, coins=None, tfs=WARM_TFS, cycle=60.0, on_cycle=None, quiet=None
+    ):
         super().__init__(daemon=True, name="candle-warmer")
+        # a market the first load has not loaded yet (first_load_state.not_loaded): no call for it until it has
+        self.quiet = quiet or (lambda coin: False)
         self.store = store
         self.coins = list(coins or PAIRS)
         self.tfs = tfs
@@ -662,6 +666,11 @@ class Warmer(threading.Thread):
         while not self._halt.is_set():
             started = time.monotonic()
             for coin in self.coins:
+                try:
+                    if self.quiet(coin):
+                        continue
+                except Exception:  # noqa: BLE001 - a state that cannot be read never stops the warmer
+                    pass
                 for tf in self.tfs:
                     if self._halt.is_set():
                         return

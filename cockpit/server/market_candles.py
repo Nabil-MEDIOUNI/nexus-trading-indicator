@@ -14,24 +14,40 @@ from http_utils import HttpError
 
 # Every closed Kraken candle is kept in cockpit/data/candles.sqlite (see candle_store.py), so a trade's chart never depends on
 # Kraken's short window, and a chart only ever asks for the range it needs. Created on first use; tests replace it.
-_candles = {"store": None}
+_candles = {"store": None, "looked": -1e18}
 _candles_lock = threading.Lock()
+LOOK_AGAIN_S = 10.0  # a store with no history looks for it again at most this often
+
+
+def _open_history():
+    """The local Kraken history (tools/kraken_history.py and the first load build it), when it exists. NEXUS_HISTORY=0
+    turns it off (the tests do). Kraken only: no Binance candles."""
+    if os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
+        kraken_history.default_db()
+    ):
+        return kraken_history.History()
+    return None
 
 
 def candles():
     with _candles_lock:
-        if _candles["store"] is None:
-            # Older ranges Kraken's API no longer has come from the local Kraken history (tools/kraken_history.py builds it),
-            # when it exists. NEXUS_HISTORY=0 turns it off (the tests do). Kraken only: no Binance candles.
-            local = None
-            if os.environ.get("NEXUS_HISTORY") != "0" and os.path.exists(
-                kraken_history.default_db()
-            ):
-                local = kraken_history.History()
-            _candles["store"] = candle_store.CandleStore(
-                os.path.join(shared.JOURNAL_DIR, "candles.sqlite"), local=local
+        store = _candles["store"]
+        if store is None:
+            # Older ranges Kraken's API no longer has come from the local Kraken history, when it exists.
+            store = _candles["store"] = candle_store.CandleStore(
+                os.path.join(shared.JOURNAL_DIR, "candles.sqlite"),
+                local=_open_history(),
             )
-        return _candles["store"]
+            _candles["looked"] = time.monotonic()
+        elif (
+            store.local is None
+            and time.monotonic() - _candles["looked"] >= LOOK_AGAIN_S
+        ):
+            # 2026-12-08 (PLATFORM-READY.md block D): the first load makes the history while the server runs. It was
+            # looked for once, at the first request: a running server now sees it when it appears, with no restart
+            _candles["looked"] = time.monotonic()
+            store.local = _open_history()
+        return store
 
 
 _status = {"at": 0.0, "answer": None}
