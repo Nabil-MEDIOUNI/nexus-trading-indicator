@@ -254,6 +254,18 @@ class StampAndPickUp(unittest.TestCase):
             }
             with open(os.path.join(out, "BTC.json"), "w", encoding="utf-8") as f:
                 json.dump(done, f)
+            # its own small history: the run never opens the machine's
+            db = os.path.join(d, "h.sqlite")
+            con = sqlite3.connect(db)
+            con.execute(
+                "CREATE TABLE m1 (pair TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL)"
+            )
+            con.executemany(
+                "INSERT INTO m1 VALUES (?, ?, 1, 1, 1, 1, 1)",
+                [(k, t * 60000) for k in ("BTC", "ETH") for t in range(10)],
+            )
+            con.commit()
+            con.close()
             job = {
                 "setup": {"side": "long"},
                 "markets": [
@@ -274,6 +286,7 @@ class StampAndPickUp(unittest.TestCase):
                     os.path.join(HERE, "..", "tools", "scout-run.js"),
                 ],
                 input=json.dumps(job),
+                env={**os.environ, "NEXUS_KRAKEN_DB": db},
                 capture_output=True,
                 text=True,
                 timeout=120,
