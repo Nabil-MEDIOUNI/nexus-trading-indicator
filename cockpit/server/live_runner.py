@@ -386,7 +386,11 @@ class HistoryWork(threading.Thread):
         """The Simulator's count of the readable days of every market (readable_days.py), then kept current. It starts once
         the history is in: never while the first load still loads it, so no count is made of half a history."""
         local = market_candles.candles().local
-        if self.counter is None and local is not None and not first_load_state.in_progress():
+        if (
+            self.counter is None
+            and local is not None
+            and not first_load_state.in_progress()
+        ):
             self.counter = readable_days.Counter(
                 kraken_history.default_db(),
                 simulator_rounds.INDEX(),
