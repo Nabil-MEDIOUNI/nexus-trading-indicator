@@ -26,6 +26,9 @@ os.environ.setdefault(
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
 )
+os.environ["NEXUS_FIRST_LOAD"] = (
+    "0"  # and a test never starts the first load of the history
+)
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
 )

@@ -1,0 +1,772 @@
+"""The first load of the history as one job (tools/first_load.py, PLATFORM-READY.md blocks D and F), against a made-up
+Kraken on a local port (fake_kraken.py), into temporary files. Never the real Kraken, never the real history.
+
+The proof of block D: the job loads three markets from zero. It is killed for real (the process ends at once, nothing is
+committed after) at each of the four points of the load, and once inside the map, then run again. Each time the minutes,
+the higher candles and the map equal a run with no stop. The proof of block F: the job and the commands of today
+(`kraken_history.py import` then `fill`) store the same candles, and the job's time and the old time are printed."""
+
+import contextlib
+import importlib.util
+import io
+import json
+import logging
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+import test_server  # noqa: F401  (first: the temporary data folder)
+import desk_status
+import fake_kraken
+import first_load_state as S
+import history_keeper
+import kraken_history as K
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SERVER = os.path.normpath(os.path.join(HERE, "..", "server"))
+TOOLS = os.path.normpath(os.path.join(HERE, "..", "tools"))
+COINS = ",".join(fake_kraken.COINS)
+
+
+def load_tool(name, file):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(TOOLS, file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+FL = load_tool("first_load_tool", "first_load.py")
+
+# The job in a process of its own, turned to the fake Kraken. DIE_AT names where the process ends at once (os._exit: no
+# finally, no commit, as a closed lid or a killed process).
+RUNNER = r"""
+import os, sys
+sys.path.insert(0, os.environ["SERVER_DIR"])
+import importlib.util
+spec = importlib.util.spec_from_file_location("first_load_job", os.environ["TOOL"])
+fl = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fl)
+import kraken_history as K
+base = os.environ["FAKE_KRAKEN"]
+K.ARCHIVE_BASE, K.API, K.FUTURES_API = base + "/archive", base + "/0/public", base + "/futures"
+fl.PAUSE, fl.SLICE_CALLS = 0, 2
+fl.WHOLE_BYTES = 0  # the free space has tests of its own
+die = os.environ.get("DIE_AT", "")
+
+def dead():
+    os._exit(9)
+
+if die == "after-minutes":  # ETH's minutes from the full archive are stored and covered, its higher candles are not
+    orig = K.History.import_archive_member
+    def f(self, coin, *a, **k):
+        r = orig(self, coin, *a, **k)
+        if coin == "ETH":
+            dead()
+        return r
+    K.History.import_archive_member = f
+elif die == "inside-higher":  # ETH's 5m, 15m and 1h are built, its 4h to 1M are not
+    orig = K.History.rebuild_agg
+    def f(self, coin, frm=None, tfs=K.AGG_TFS):
+        if coin == "ETH" and frm is None and tuple(tfs) == K.AGG_TFS:
+            orig(self, coin, frm=frm, tfs=tfs[:3])
+            dead()
+        return orig(self, coin, frm=frm, tfs=tfs)
+    K.History.rebuild_agg = f
+elif die == "after-quarter":  # BTC's quarter is stored, its higher candles are not
+    orig = K.History.import_archive_member
+    def f(self, coin, *a, **k):
+        r = orig(self, coin, *a, **k)
+        if coin == "BTC" and k.get("start_ms"):
+            dead()
+        return r
+    K.History.import_archive_member = f
+elif die == "inside-slice":  # ETH's second slice: one page stored, the slice's higher candles not built
+    orig = K.fetch_trades
+    n = [0]
+    def f(pair, since_ns, timeout=30):
+        r = orig(pair, since_ns, timeout)
+        if pair == "ETHUSD":
+            n[0] += 1
+            if n[0] == 4:
+                dead()
+        return r
+    K.fetch_trades = f
+elif die == "inside-map":  # BTC's map is built, ETH's build is under way
+    orig = fl.map_command
+    def f(coin):
+        if coin == "ETH":
+            dead()
+        return orig(coin)
+    fl.map_command = f
+sys.exit(fl.main(["run", os.environ["COINS"]]))
+"""
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def read_text(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def table(path, q):
+    c = sqlite3.connect(path)
+    try:
+        return c.execute(q).fetchall()
+    finally:
+        c.close()
+
+
+def candles(path):
+    return (
+        table(path, "SELECT * FROM m1 ORDER BY pair, t"),
+        table(path, "SELECT * FROM agg ORDER BY pair, tf, t"),
+    )
+
+
+def the_map(path):
+    return (
+        table(
+            path,
+            "SELECT coin, tf, id, layer, kind, drawn_at, known_at, data FROM events ORDER BY coin, tf, id",
+        ),
+        table(path, "SELECT * FROM series ORDER BY coin, tf, t"),
+        table(path, "SELECT coin, tf, version, to_t FROM built ORDER BY coin, tf"),
+    )
+
+
+class Case(unittest.TestCase):
+    def folder(self):
+        d = tempfile.mkdtemp(prefix="nexus-first-load-")
+        self.addCleanup(shutil.rmtree, d, True)
+        return d
+
+    def env(self, d, **more):
+        """A process's world: every file in its own temporary folder."""
+        return {
+            **os.environ,
+            "NEXUS_KRAKEN_DB": os.path.join(d, "history.sqlite"),
+            "NEXUS_MAP_DB": os.path.join(d, "map.sqlite"),
+            "NEXUS_JOBS_DIR": os.path.join(d, "jobs"),
+            "NEXUS_LOG_DIR": os.path.join(d, "logs"),
+            "NEXUS_KEEP_AWAKE": "0",
+            "NO_PROXY": "127.0.0.1,localhost",
+            **more,
+        }
+
+    @contextlib.contextmanager
+    def world(self, d):
+        """The same, in this process."""
+        keys = (
+            "NEXUS_KRAKEN_DB",
+            "NEXUS_MAP_DB",
+            "NEXUS_JOBS_DIR",
+            "NEXUS_LOG_DIR",
+            "NEXUS_KEEP_AWAKE",
+        )
+        old = {k: os.environ.get(k) for k in keys}
+        os.environ.update({k: v for k, v in self.env(d).items() if k in keys})
+        S._cache.update(at=-1e18)
+        try:
+            yield
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            S._cache.update(at=-1e18)
+
+
+class StoppedAnywhereEqualsNoStop(Case):
+    """Killed at each of the four points of the load, and inside the map, then run again: the same candles and map."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fake = fake_kraken.FakeKraken()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fake.close()
+
+    def run_job(self, d, die=""):
+        env = self.env(
+            d,
+            SERVER_DIR=SERVER,
+            TOOL=os.path.join(TOOLS, "first_load.py"),
+            FAKE_KRAKEN=self.fake.base,
+            COINS=COINS,
+            DIE_AT=die,
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", RUNNER],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        return r
+
+    def finished(self, d):
+        r = self.run_job(d)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        return d
+
+    def test_each_stop_then_a_run_again_equals_a_run_with_no_stop(self):
+        t0 = time.time()
+        ref = self.finished(self.folder())
+        took_ref = time.time() - t0
+        want = candles(os.path.join(ref, "history.sqlite"))
+        want_map = the_map(os.path.join(ref, "map.sqlite"))
+        self.assertEqual(
+            {r[0] for r in want[0]}, set(fake_kraken.COINS), "three markets loaded"
+        )
+        self.assertEqual(
+            {r[0] for r in want[1]}, set(fake_kraken.COINS), "with their higher candles"
+        )
+        self.assertTrue(want_map[0], "a map with events")
+        self.assertEqual({r[0] for r in want_map[2]}, set(fake_kraken.COINS))
+        points = (
+            "after-minutes",
+            "inside-higher",
+            "after-quarter",
+            "inside-slice",
+            "inside-map",
+        )
+
+        def one(point):
+            d = self.folder()
+            t = time.time()
+            killed = self.run_job(d, point)
+            again = self.run_job(d)
+            return point, d, killed, again, time.time() - t
+
+        with ThreadPoolExecutor(len(points)) as ex:
+            results = list(ex.map(one, points))
+        for point, d, killed, again, took in results:
+            with self.subTest(point=point):
+                self.assertEqual(
+                    killed.returncode,
+                    9,
+                    f"{point}: killed there\n{killed.stderr[-1500:]}",
+                )
+                self.assertEqual(again.returncode, 0, again.stderr[-2000:])
+                path = os.path.join(d, "history.sqlite")
+                got = candles(path)
+                self.assertEqual(len(got[0]), len(want[0]), f"{point}: the minutes")
+                self.assertEqual(got[0], want[0], f"{point}: the minutes")
+                self.assertEqual(got[1], want[1], f"{point}: the higher candles")
+                self.assertEqual(
+                    the_map(os.path.join(d, "map.sqlite")),
+                    want_map,
+                    f"{point}: the map",
+                )
+                h = K.History(path)
+                self.assertEqual(h.pending(), {}, f"{point}: nothing left to build")
+                h.close()
+                state = read_json(os.path.join(d, "jobs", "first-load.json"))
+                self.assertEqual(state["state"], "done")
+                self.assertTrue(all(m["done"] for m in state["markets"].values()))
+                self.assertTrue(
+                    os.path.exists(os.path.join(d, "logs", "first-load.log")),
+                    "its own log",
+                )
+        print(
+            f"\nfirst load, three made-up markets: a run with no stop {took_ref:.1f} s, "
+            + ", ".join(
+                f"{p} {t:.1f} s (killed and run again)" for p, _, _, _, t in results
+            ),
+            file=sys.stderr,
+        )
+
+    def test_a_map_stopped_inside_goes_on_with_the_markets_left(self):
+        d = self.folder()
+        self.assertEqual(self.run_job(d, "inside-map").returncode, 9)
+        state = read_json(os.path.join(d, "jobs", "first-load.json"))
+        self.assertEqual(
+            state["state"], "running", "killed: the file still says running"
+        )
+        log_before = read_text(os.path.join(d, "logs", "first-load.log"))
+        self.assertIn("BTC: map built", log_before)
+        again = self.run_job(d)
+        self.assertEqual(again.returncode, 0, again.stderr[-2000:])
+        log = read_text(os.path.join(d, "logs", "first-load.log"))[len(log_before) :]
+        self.assertNotIn("BTC: map built", log, "a market built stays built")
+        self.assertIn("ETH: map built", log)
+        self.assertIn("GOLD: map built", log)
+        state = read_json(os.path.join(d, "jobs", "first-load.json"))
+        self.assertEqual(state["mapped"], ["BTC", "ETH", "GOLD"])
+
+
+class TheSameCandlesAsTheCommandsOfToday(Case):
+    """Block F: the job (markets side by side) and `import` then `fill` (one after the other) store the same candles."""
+
+    def test_the_job_and_import_then_fill_store_the_same_candles(self):
+        fake = fake_kraken.FakeKraken()
+        self.addCleanup(fake.close)
+        tool = load_tool("kraken_history_tool_f", "kraken_history.py")
+        old_base, old_api, old_fut = K.ARCHIVE_BASE, K.API, K.FUTURES_API
+        old_defaults = K.RemoteParts.__init__.__defaults__
+        fake.point()
+        K.RemoteParts.__init__.__defaults__ = (K.ARCHIVE_BASE,) + old_defaults[1:]
+        try:
+            old_dir, new_dir = self.folder(), self.folder()
+            h = K.History(os.path.join(old_dir, "history.sqlite"))
+            t = time.time()
+            with contextlib.redirect_stdout(io.StringIO()):
+                tool.cmd_import(h, list(fake_kraken.COINS))
+                tool.cmd_fill(h, list(fake_kraken.COINS))
+            took_old = time.time() - t
+            h.close()
+            with self.world(new_dir):
+                said = []
+                t = time.time()
+                job = FL.Job(
+                    list(fake_kraken.COINS),
+                    log=lambda m, level=None: said.append(m),
+                    map_cmd=lambda c: [sys.executable, "-c", ""],
+                    disk=lambda p: shutil._ntuple_diskusage(10**12, 0, 10**12),
+                )
+                self.assertEqual(job.run(), 0, said)
+                took_new = time.time() - t
+            self.assertEqual(
+                candles(os.path.join(new_dir, "history.sqlite")),
+                candles(os.path.join(old_dir, "history.sqlite")),
+            )
+            print(
+                f"\nthree made-up markets, one call a second each: import then fill {took_old:.1f} s, "
+                f"the job {took_new:.1f} s",
+                file=sys.stderr,
+            )
+        finally:
+            K.ARCHIVE_BASE, K.API, K.FUTURES_API = old_base, old_api, old_fut
+            K.RemoteParts.__init__.__defaults__ = old_defaults
+
+
+class Space(Case):
+    """The free space before it begins and before each market: it stops with one clear line, and deletes nothing."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fake = fake_kraken.FakeKraken()
+        cls.saved = (K.ARCHIVE_BASE, K.API, K.FUTURES_API, FL.PAUSE)
+        cls.fake.point()
+        FL.PAUSE = 0
+
+    @classmethod
+    def tearDownClass(cls):
+        K.ARCHIVE_BASE, K.API, K.FUTURES_API, FL.PAUSE = cls.saved
+        cls.fake.close()
+
+    def job(self, disk, said):
+        return FL.Job(
+            list(fake_kraken.COINS),
+            log=lambda m, level=None: said.append(m),
+            disk=disk,
+            map_cmd=lambda c: [sys.executable, "-c", ""],
+        )
+
+    def test_too_little_room_stops_before_it_begins(self):
+        d = self.folder()
+        said = []
+        with self.world(d):
+
+            def small(p):
+                return shutil._ntuple_diskusage(100 * 10**9, 99 * 10**9, 3 * 10**9)
+
+            self.assertEqual(self.job(small, said).run(), 1)
+            state = S.read(fresh=True)
+        self.assertEqual(state["state"], "stopped")
+        self.assertIn("disk", state["reason"])
+        self.assertTrue(any("stopped" in s and "disk" in s for s in said), said)
+        self.assertEqual(
+            table(os.path.join(d, "history.sqlite"), "SELECT COUNT(*) FROM m1"), [(0,)]
+        )
+
+    def test_the_disk_filling_stops_it_before_the_next_market(self):
+        d = self.folder()
+        said, asked = [], [0]
+
+        def disk(p):
+            asked[0] += 1  # plenty at the start and for BTC, then nearly full
+            free = 50 * 10**9 if asked[0] <= 2 else 1 * 10**9
+            return shutil._ntuple_diskusage(100 * 10**9, 100 * 10**9 - free, free)
+
+        with self.world(d):
+            self.assertEqual(self.job(disk, said).run(), 1)
+            state = S.read(fresh=True)
+        self.assertEqual(state["state"], "stopped")
+        self.assertIn("before ETH", state["reason"])
+        pairs = {
+            r[0]
+            for r in table(
+                os.path.join(d, "history.sqlite"), "SELECT DISTINCT pair FROM m1"
+            )
+        }
+        self.assertEqual(pairs, {"BTC"})
+
+
+class TheJobItself(Case):
+    def test_it_keeps_windows_awake_while_it_runs_and_lets_go_at_the_end(self):
+        calls = []
+        real = FL.power.keep_awake
+        FL.power.keep_awake = lambda on=True: calls.append(on) or on
+        self.addCleanup(setattr, FL.power, "keep_awake", real)
+        d = self.folder()
+        with self.world(d):
+            job = FL.Job(
+                ["GOLD"],
+                log=lambda m, level=None: None,
+                disk=lambda p: shutil._ntuple_diskusage(10**12, 0, 10**12),
+            )
+            job.until_done = lambda step, fn: calls.append(
+                step
+            )  # no step runs: the wake and its end only
+            self.assertEqual(job.run(), 0)
+        self.assertEqual(calls[0], True)
+        self.assertEqual(calls[-1], False)
+
+    def test_one_job_at_a_time(self):
+        d = self.folder()
+        with self.world(d):
+            held = history_keeper.take_lock(S.lock_path())
+            self.addCleanup(held.close)
+            self.assertTrue(S.running())
+            said = []
+            real = FL.LOCK_WAIT_S
+            FL.LOCK_WAIT_S = 0.3
+            try:
+                self.assertEqual(
+                    FL.Job(["GOLD"], log=lambda m, level=None: said.append(m)).run(), 2
+                )
+            finally:
+                FL.LOCK_WAIT_S = real
+        self.assertTrue(any("already runs" in s for s in said), said)
+        held.close()
+        with self.world(d):
+            self.assertFalse(S.running())
+
+    def test_its_state_file_has_the_shape_of_the_desk_status(self):
+        d = self.folder()
+        with self.world(d):
+            job = FL.Job(["BTC", "GOLD"], log=lambda m, level=None: None)
+            job.set_step("trades")
+            job.markets["BTC"].update(step="trades", reach=123)
+            job.working("BTC")
+            job.units["BTC"] = 0.5
+            job.write()
+            jobs = desk_status.read_jobs(os.path.join(d, "jobs"))
+        self.assertEqual(len(jobs), 1)
+        j = jobs[0]
+        for k in (
+            "job",
+            "pid",
+            "state",
+            "step",
+            "reason",
+            "startedAt",
+            "updatedAt",
+            "done",
+            "total",
+            "current",
+            "markets",
+            "pace",
+            "eta",
+        ):
+            self.assertIn(k, j)
+        self.assertEqual(
+            (j["job"], j["state"], j["step"], j["current"]),
+            ("first-load", "running", "trades", "BTC"),
+        )
+        self.assertEqual(
+            j["markets"]["BTC"], {"step": "trades", "reach": 123, "done": False}
+        )
+        self.assertEqual((j["done"], j["total"]), (0, 2))
+        self.assertIsNone(j["pace"], "no pace before one is measured")
+        self.assertIsNone(j["eta"], "no time left without a measured pace")
+
+    def test_the_pace_comes_from_the_last_ten_minutes_and_the_time_left_only_from_it(
+        self,
+    ):
+        now = [1_000_000.0]
+        d = self.folder()
+        with self.world(d):
+            job = FL.Job(
+                ["BTC", "ETH", "GOLD"],
+                log=lambda m, level=None: None,
+                clock=lambda: now[0],
+            )
+            job.set_step("trades")
+            self.assertIsNone(job.write()["eta"])
+            now[0] += 30 * 60  # half an hour with nothing done: still no pace
+            self.assertIsNone(job.write()["pace"])
+            job.units["BTC"] = 1
+            now[0] += 5 * 60
+            snap = job.write()  # one market in the last ten minutes' window
+            self.assertIsNotNone(snap["pace"])
+            self.assertEqual(snap["pace"]["over"], "the last ten minutes")
+            per = snap["pace"]["perHour"]
+            self.assertAlmostEqual(per, 1 / (10 * 60) * 3600, delta=1.0)
+            left_h = (snap["eta"] / 1000 - now[0]) / 3600
+            self.assertAlmostEqual(left_h, 2 / per, places=2)
+
+    def test_the_pace_is_logged_once_an_hour(self):
+        now = [1_000_000.0]
+        said = []
+        d = self.folder()
+        with self.world(d):
+            job = FL.Job(
+                ["BTC", "GOLD"],
+                log=lambda m, level=None: said.append(m),
+                clock=lambda: now[0],
+            )
+            job.set_step("trades")
+            job.tick()
+            now[0] += 30 * 60
+            job.tick()
+            self.assertEqual([s for s in said if s.startswith("pace:")], [])
+            now[0] += 31 * 60
+            job.tick()
+            job.tick()
+        lines = [s for s in said if s.startswith("pace:")]
+        self.assertEqual(len(lines), 1, said)
+        self.assertIn("0 of 2 markets", lines[0])
+
+    def test_a_run_again_keeps_the_markets_and_maps_a_run_before_finished(self):
+        d = self.folder()
+        with self.world(d):
+            h = K.History(os.path.join(d, "history.sqlite"))
+            h.add_span("GOLD", "futures", 0, 60000)
+            desk_status.write_job(
+                {
+                    "job": "first-load",
+                    "state": "running",
+                    "step": "map",
+                    "markets": {
+                        "GOLD": {"step": "map", "reach": 60000, "done": True},
+                        "BTC": {"step": "trades", "reach": None, "done": True},
+                    },  # done, but its history is gone
+                    "mapped": ["GOLD", "BTC"],
+                }
+            )
+            job = FL.Job(["BTC", "GOLD"], log=lambda m, level=None: None)
+            job.carry_over(h)
+            h.close()
+        self.assertTrue(job.markets["GOLD"]["done"])
+        self.assertFalse(
+            job.markets["BTC"]["done"], "a market with no candle is loaded again"
+        )
+        self.assertEqual(job.mapped, ["GOLD"])
+
+    def test_npm_run_first_load_says_the_state_and_starts_the_job_when_it_does_not_run(
+        self,
+    ):
+        d = self.folder()
+        started = []
+        real = S.start
+        S.start = lambda *a, **k: started.append(1) or type("P", (), {"pid": 4242})()
+        self.addCleanup(setattr, S, "start", real)
+        with self.world(d):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(FL.main([]), 0)
+            self.assertIn("has not started", out.getvalue())
+            self.assertIn("Started in the background", out.getvalue())
+            self.assertEqual(started, [1])
+            desk_status.write_job(
+                {
+                    "job": "first-load",
+                    "state": "running",
+                    "step": "trades",
+                    "done": 3,
+                    "total": 73,
+                    "inWork": ["BTC"],
+                    "markets": {},
+                }
+            )
+            held = history_keeper.take_lock(S.lock_path())
+            try:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    FL.main([])
+            finally:
+                held.close()
+        self.assertIn("3 of 73 markets", out.getvalue())
+        self.assertIn("runs already", out.getvalue())
+        self.assertEqual(started, [1], "never a second job")
+
+
+class TheServerAndTheJob(Case):
+    def test_the_server_wants_the_job_without_a_history_a_market_with_no_candle_or_a_load_not_ended(
+        self,
+    ):
+        d = self.folder()
+        with self.world(d):
+            self.assertIn("no history", S.wanted(None, state=None))
+            h = K.History(os.path.join(d, "history.sqlite"))
+            self.addCleanup(h.close)
+            for c in K.PAIRS:
+                h.add_span(c, "trades", 0, 60000)
+            self.assertIsNone(S.wanted(h, state=None), "a whole history: no job")
+            self.assertIn(
+                "began", S.wanted(h, state={"state": "stopped", "markets": {}})
+            )
+            self.assertIsNone(
+                S.wanted(h, state={"state": "paused"}), "paused by the trader"
+            )
+            self.assertIsNone(S.wanted(h, state={"state": "done", "markets": {}}))
+            h2 = K.History(os.path.join(d, "h2.sqlite"))
+            self.addCleanup(h2.close)
+            h2.add_span("BTC", "trades", 0, 60000)
+            self.assertIn("no candle yet", S.wanted(h2, state=None))
+            done_all = {
+                "state": "done",
+                "markets": {c: {"done": True} for c in K.PAIRS},
+            }
+            self.assertIsNone(
+                S.wanted(h2, state=done_all),
+                "a market the job went through stays as it is",
+            )
+
+    def test_it_never_starts_in_a_test_or_on_a_probe(self):
+        started = []
+        for k in ("NEXUS_FIRST_LOAD", "NEXUS_WARM", "NEXUS_HISTORY"):
+            with self.subTest(switch=k):
+                old = os.environ.get(k)
+                os.environ[k] = "0"
+                try:
+                    self.assertIsNone(
+                        S.ensure_started(None, starter=lambda: started.append(k))
+                    )
+                finally:
+                    if old is None:
+                        os.environ.pop(k)
+                    else:
+                        os.environ[k] = old
+        self.assertEqual(started, [])
+        self.assertEqual(
+            os.environ.get("NEXUS_FIRST_LOAD"),
+            "0",
+            "test_server.py turns it off for every test",
+        )
+
+    def test_it_starts_when_wanted_and_not_running(self):
+        d = self.folder()
+        said, started = [], []
+        old = os.environ.pop("NEXUS_FIRST_LOAD")
+        hist = os.environ.pop("NEXUS_HISTORY")
+        try:
+            with self.world(d):
+                self.assertIn(
+                    "no history",
+                    S.ensure_started(
+                        None, log=said.append, starter=lambda: started.append(1)
+                    ),
+                )
+                held = history_keeper.take_lock(S.lock_path())
+                try:
+                    self.assertIsNone(
+                        S.ensure_started(None, starter=lambda: started.append(2))
+                    )
+                finally:
+                    held.close()
+        finally:
+            os.environ["NEXUS_FIRST_LOAD"], os.environ["NEXUS_HISTORY"] = old, hist
+        self.assertEqual(started, [1])
+        self.assertTrue(any("starts by itself" in s for s in said))
+
+    def test_it_is_started_detached_and_outlives_what_started_it(self):
+        d = self.folder()
+        alive = os.path.join(d, "alive.txt")
+        child = os.path.join(d, "child.py")
+        with open(child, "w", encoding="utf-8") as f:
+            f.write(
+                "import os, sys, time\n"
+                "time.sleep(2)\n"
+                f"open({alive!r}, 'w').write(str(os.getpid()))\n"
+            )
+        parent = (
+            "import os, sys\n"
+            f"sys.path.insert(0, {SERVER!r})\n"
+            "import first_load_state as S\n"
+            f"p = S.start(cmd=[sys.executable, {child!r}])\n"
+            "print(p.pid)\n"
+        )
+        t = time.time()
+        r = subprocess.run(
+            [sys.executable, "-c", parent],
+            env=self.env(d),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertLess(time.time() - t, 2, "the starter never waits for the job")
+        self.assertFalse(os.path.exists(alive), "the starter ended first")
+        for _ in range(100):
+            if os.path.exists(alive):
+                break
+            time.sleep(0.1)
+        self.assertTrue(
+            os.path.exists(alive), "the job lived on after its starter ended"
+        )
+        with open(alive, encoding="utf-8") as f:
+            self.assertEqual(f.read(), r.stdout.strip())
+
+    def test_on_windows_it_is_detached_from_the_servers_console(self):
+        seen = {}
+
+        def popen(cmd, **kw):
+            seen.update(kw, cmd=cmd)
+            return type("P", (), {"pid": 1})()
+
+        d = self.folder()
+        with self.world(d):
+            S.start(popen=popen)
+        self.assertEqual(seen["cmd"][1:], [S.TOOL, "run"])
+        self.assertEqual(seen["stdin"], subprocess.DEVNULL)
+        if os.name == "nt":
+            self.assertTrue(seen["creationflags"] & subprocess.DETACHED_PROCESS)
+            self.assertTrue(seen["creationflags"] & subprocess.CREATE_NEW_PROCESS_GROUP)
+        else:
+            self.assertTrue(seen["start_new_session"])
+
+    def test_while_the_job_runs_its_markets_not_finished_are_its_own(self):
+        d = self.folder()
+        with self.world(d):
+            self.assertTrue(
+                S.loaded("ETH"), "no job: every market is the keeper's, as before"
+            )
+            desk_status.write_job(
+                {
+                    "job": "first-load",
+                    "state": "running",
+                    "step": "trades",
+                    "markets": {"BTC": {"done": True}, "ETH": {"done": False}},
+                }
+            )
+            S._cache.update(at=-1e18)
+            self.assertTrue(S.loaded("BTC"))
+            self.assertFalse(S.loaded("ETH"))
+            self.assertFalse(S.loaded("SOL"))
+            self.assertTrue(S.in_progress())
+            desk_status.write_job(
+                {"job": "first-load", "state": "done", "step": "map", "markets": {}}
+            )
+            S._cache.update(at=-1e18)
+            self.assertTrue(S.loaded("ETH"))
+            self.assertFalse(S.in_progress())
+
+
+if __name__ == "__main__":
+    logging.disable(logging.CRITICAL)
+    unittest.main()

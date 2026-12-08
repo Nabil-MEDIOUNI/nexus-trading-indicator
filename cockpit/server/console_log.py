@@ -222,23 +222,25 @@ def job(name):
     return say
 
 
-def log_file():
+def log_file(name="server.log"):
     """The trader's server logs to the platform's home. A server with a data folder of its own (a test, a probe with
-    NEXUS_JOURNAL_DIR) logs inside that folder, so it never writes into the trader's log. NEXUS_LOG_DIR moves it."""
+    NEXUS_JOURNAL_DIR) logs inside that folder, so it never writes into the trader's log. NEXUS_LOG_DIR moves it. A job
+    that runs as a process of its own (tools/first_load.py) writes a file of its own name beside it."""
     where = os.environ.get("NEXUS_LOG_DIR") or (
         os.path.join(os.environ["NEXUS_JOURNAL_DIR"], "logs")
         if os.environ.get("NEXUS_JOURNAL_DIR")
         else data_home.data_home("logs")
     )
-    return os.path.join(where, "server.log")
+    return os.path.join(where, name)
 
 
 _listener = None
 
 
-def setup(level=logging.INFO, stream=None, to_file=True):
+def setup(level=logging.INFO, stream=None, to_file=True, file_name="server.log"):
     """The terminal (level and up, info by default) and the day's file (everything). Safe to call again. Returns whether the
-    terminal shows colours, for the banner."""
+    terminal shows colours, for the banner. file_name: a job's own file beside the server's (two processes never share
+    one file, its daily rename would fail on Windows)."""
     global _listener
     root = logging.getLogger("nexus")
     stream = stream or sys.stdout
@@ -258,9 +260,9 @@ def setup(level=logging.INFO, stream=None, to_file=True):
         root.addHandler(term)
     if to_file:
         try:
-            os.makedirs(os.path.dirname(log_file()), exist_ok=True)
+            os.makedirs(os.path.dirname(log_file(file_name)), exist_ok=True)
             fh = logging.handlers.TimedRotatingFileHandler(
-                log_file(), when="midnight", backupCount=14, encoding="utf-8"
+                log_file(file_name), when="midnight", backupCount=14, encoding="utf-8"
             )
             fh.setFormatter(JsonFormatter())
             q = queue.SimpleQueue()

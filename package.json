@@ -20,7 +20,8 @@
     "build": "node cockpit/tools/build.js",
     "start": "node cockpit/tools/build.js && python cockpit/server/server.py 1111 --prod",
     "map": "node --no-warnings cockpit/tools/build-map.js",
-    "history": "python cockpit/tools/kraken_history.py"
+    "history": "python cockpit/tools/kraken_history.py",
+    "first-load": "python cockpit/tools/first_load.py"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

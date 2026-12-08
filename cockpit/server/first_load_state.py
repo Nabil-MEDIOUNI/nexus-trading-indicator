@@ -1,0 +1,150 @@
+"""What the server knows of the first load of the history (tools/first_load.py, PLATFORM-READY.md block D): the job's state
+file, whether the job runs, which markets it has finished, and starting it, detached, when the history is missing.
+
+The job is a process of its own. It holds a lock file beside the history while it runs, so "it runs" is a question to that
+lock, never to a process id. Until the job says done, a market it has not finished is the job's alone: the history
+keeper does not fill it, the candle warmer leaves it, and the map refresher waits (one writer for each market)."""
+
+import os
+import subprocess
+import sys
+import time
+
+import console_log
+import desk_status
+import history_keeper
+import kraken_history
+
+JOB = "first-load"
+TOOL = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "tools",
+    "first_load.py",
+)
+READ_EVERY_S = 5.0  # the keeper and the warmer ask for every market: the file is read again at most this often
+_cache = {"at": -1e18, "path": None, "state": None}
+
+
+def state_path():
+    return os.path.join(desk_status.jobs_dir(), f"{JOB}.json")
+
+
+def lock_path():
+    """Beside the history: one job at a time for one history file."""
+    return kraken_history.default_db() + ".first-load.lock"
+
+
+def enabled():
+    """The server starts the job by itself unless NEXUS_FIRST_LOAD=0, NEXUS_WARM=0 (no background work) or NEXUS_HISTORY=0
+    (no history at all, the tests). The test fixtures set NEXUS_FIRST_LOAD=0, a probe server runs with NEXUS_WARM=0."""
+    return not any(
+        os.environ.get(k) == "0"
+        for k in ("NEXUS_FIRST_LOAD", "NEXUS_WARM", "NEXUS_HISTORY")
+    )
+
+
+def read(fresh=False):
+    """The job's state file, or None. Read again at most every READ_EVERY_S seconds unless fresh."""
+    path = state_path()
+    now = time.monotonic()
+    if not fresh and _cache["path"] == path and now - _cache["at"] < READ_EVERY_S:
+        return _cache["state"]
+    got = None
+    for j in desk_status.read_jobs(os.path.dirname(path)):
+        if j.get("job") == JOB:
+            got = j
+    _cache.update(at=now, path=path, state=got)
+    return got
+
+
+def running():
+    """True while a job holds the lock. The lock is let go by the system when the job ends, however it ends."""
+    f = history_keeper.take_lock(lock_path())
+    if f is None:
+        return True
+    f.close()
+    return False
+
+
+def in_progress(state=None):
+    """The job has begun and not said done: its markets not finished are its own."""
+    s = read() if state is None else state
+    return bool(s) and s.get("state") != "done"
+
+
+def loaded(coin, state=None):
+    """False for a market the first load has not finished while it is in progress: the keeper and the warmer leave it."""
+    s = read() if state is None else state
+    if not in_progress(s):
+        return True
+    return bool(((s.get("markets") or {}).get(coin) or {}).get("done"))
+
+
+def not_loaded(coin):
+    return not loaded(coin)
+
+
+def wanted(local, state=None, coins=None):
+    """Why the job should run, in one plain sentence, or None. No history file, a market with no candle at all that the
+    job has not already been through, or a job that began and did not end (killed, a break, a full disk)."""
+    s = read(fresh=True) if state is None else state
+    if s and s.get("state") == "paused":
+        return None  # the trader paused it: only his word starts it again
+    if local is None:
+        return "there is no history on this computer yet"
+    if s and s.get("state") != "done":
+        return "the first load began and has not ended"
+    seen = (s or {}).get("markets") or {}
+    empty = [
+        c
+        for c in (coins or kraken_history.PAIRS)
+        if c not in seen and local.covered_until(c) is None
+    ]
+    if empty:
+        return f"{len(empty)} markets have no candle yet ({', '.join(empty[:5])})"
+    return None
+
+
+def command(args=("run",)):
+    return [sys.executable, TOOL, *args]
+
+
+def start(cmd=None, popen=subprocess.Popen):
+    """The job, detached: it outlives the server, the terminal and the browser. Its own log is its file
+    (console_log.log_file("first-load.log")), and what it cannot log (a crash at its start) goes to a file beside it."""
+    cmd = cmd or command()
+    err_path = console_log.log_file("first-load.stderr.log")
+    os.makedirs(os.path.dirname(err_path), exist_ok=True)
+    err = open(err_path, "ab")
+    kw = dict(
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=err,
+        close_fds=True,
+        cwd=os.path.dirname(os.path.dirname(TOOL)),
+    )
+    try:
+        if os.name == "nt":
+            base = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            try:  # out of the server's job object too, where Windows allows it
+                return popen(
+                    cmd, creationflags=base | subprocess.CREATE_BREAKAWAY_FROM_JOB, **kw
+                )
+            except OSError:
+                return popen(cmd, creationflags=base, **kw)
+        return popen(cmd, start_new_session=True, **kw)
+    finally:
+        err.close()
+
+
+def ensure_started(local, log=None, starter=None):
+    """Starts the job when it is wanted and not running. Returns the reason it was started, or None."""
+    if not enabled():
+        return None
+    why = wanted(local)
+    if not why or running():
+        return None
+    (starter or start)()
+    if log:
+        log(f"the first load of the history starts by itself: {why}")
+    return why
