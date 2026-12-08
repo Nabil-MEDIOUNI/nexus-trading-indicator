@@ -280,6 +280,9 @@ class AppHandler(
             self._json(
                 200, {"coin": coin, "drawings": chart_drawings.load_drawings(coin)}
             )
+        elif parsed.path == "/api/history/status":
+            # how current the Kraken history is: the footer's line
+            self._json(200, market_candles.history_status())
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":

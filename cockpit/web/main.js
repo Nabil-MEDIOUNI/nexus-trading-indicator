@@ -95,6 +95,24 @@ $("rail").addEventListener("keydown", (e) => {
   tick(); setInterval(tick, 15000);
 })();
 
+// the footer: how current the Kraken history is (docs/simulator.md), read once a minute. Hidden when this computer
+// has no history (a test server, a first start before the import)
+(function () {
+  const li = $("footHistory"), out = $("footHistoryText"); if (!li || !out) return;
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  async function read() {
+    let s = null;
+    try { const r = await fetch("/api/history/status", { cache: "no-store" }); if (r.ok) s = await r.json(); } catch (e) { /* no answer: the line keeps what it said */ return; }
+    if (!s || !s.available || !s.until) { li.hidden = true; return; }
+    const until = new Date(s.until), today = day.format(new Date()) === day.format(until);
+    const behind = (s.behind || []).length;
+    out.textContent = `up to ${today ? "" : day.format(until) + ", "}${clock.format(until)}` + (behind ? `, ${behind} ${behind === 1 ? "market" : "markets"} catching up` : "");
+    li.hidden = false;
+  }
+  read(); setInterval(read, 60000);
+})();
+
 // ---------------------------------------------------------------- page state in the address bar
 // the page is in the path. Back and Forward come back to the same screen. Anything invalid falls back to its default.
 let lastState = null, applying = false;
