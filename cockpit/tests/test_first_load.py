@@ -318,6 +318,8 @@ class TheSameCandlesAsTheCommandsOfToday(Case):
         old_defaults = K.RemoteParts.__init__.__defaults__
         fake.point()
         K.RemoteParts.__init__.__defaults__ = (K.ARCHIVE_BASE,) + old_defaults[1:]
+        for url in (K.ARCHIVE_BASE, K.API, K.FUTURES_API):
+            self.assertTrue(url.startswith("http://127.0.0.1:"), url)
         try:
             old_dir, new_dir = self.folder(), self.folder()
             h = K.History(os.path.join(old_dir, "history.sqlite"))
@@ -366,6 +368,11 @@ class Space(Case):
     def tearDownClass(cls):
         K.ARCHIVE_BASE, K.API, K.FUTURES_API, FL.PAUSE = cls.saved
         cls.fake.close()
+
+    def setUp(self):
+        # never the real Kraken: the class turned the addresses to the fake one
+        for url in (K.ARCHIVE_BASE, K.API, K.FUTURES_API):
+            self.assertTrue(url.startswith("http://127.0.0.1:"), url)
 
     def job(self, disk, said):
         return FL.Job(
