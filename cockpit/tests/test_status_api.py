@@ -196,6 +196,22 @@ class Headlines(base.ServerCase):
         self.hist = answer_of(job=job(), jobRunning=False, autoStart=False)
         self.assertEqual(self.said()["short"], "Stopped: the first load ended early")
 
+    def test_node_not_found_stops_the_desk_with_its_fix(self):
+        saved = status_api.node_path.look
+        status_api.node_path.look = lambda: None
+        try:
+            got = self.said()
+            tools = [r for r in status_api.build(NOW)["rows"] if r["key"] == "tools"][0]
+        finally:
+            status_api.node_path.look = saved
+        self.assertEqual(got["level"], "stopped")
+        self.assertTrue(
+            got["short"].startswith("Stopped: node is not found"), got["short"]
+        )
+        self.assertLessEqual(len(got["short"]), 48)
+        self.assertEqual(tools["level"], "stopped")
+        self.assertIn("Install Node 22.13 or newer", tools["text"])
+
     def test_the_test_world_facts_file(self):
         self.detector()
         p = os.path.join(base.TMP, "facts.json")

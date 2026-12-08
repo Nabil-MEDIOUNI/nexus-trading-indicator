@@ -220,7 +220,7 @@ function Set-Menu([bool]$askServer) {
     $pause.Enabled = -not $down
     $open.Enabled = -not $down
     $testItem.Enabled = -not $down
-    $missedItem.Visible = (-not $down) -and ($null -ne $script:status.lastBreak)
+    $missedItem.Visible = (-not $down) -and ($null -ne $script:status.lastBreak) -and ($null -ne $script:status.lastBreak.strip)  # only while catching up
     $startItem.Visible = $down
     $restartItem.Visible = $bg
     $stopItem.Visible = $bg

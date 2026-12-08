@@ -151,7 +151,8 @@ class Texts(unittest.TestCase):
         self.assertEqual(texts()["test"], "Send a test alert")
         self.assertIn('"$base/api/alerts/test" -Method Post', s)
         self.assertIn(
-            "$missedItem.Visible = (-not $down) -and ($null -ne $script:status.lastBreak)",
+            "$missedItem.Visible = (-not $down) -and ($null -ne $script:status.lastBreak)"
+            " -and ($null -ne $script:status.lastBreak.strip)",
             s,
         )
 
@@ -395,11 +396,31 @@ class OnWindows(unittest.TestCase):
             fake.set(
                 level,
                 short,
-                last_break={"from": 1, "to": 2, "readBack": "x", "notRead": None},
+                last_break={
+                    "from": 1,
+                    "to": 2,
+                    "readBack": "x",
+                    "notRead": None,
+                    "strip": "Away 1 day.",
+                },
             )
             s = self.wait_for(state, lambda s, lv=level: s["shown"] == lv)
             self.assertEqual(s["tooltip"], "Nexus Cockpit: " + short)
             self.assertIn("What I missed", s["menu"])
+        # current again: the break stays in the panel, its strip is gone, and so is "What I missed"
+        fake.set(
+            "current",
+            "Current. 73 markets",
+            last_break={
+                "from": 1,
+                "to": 2,
+                "readBack": "x",
+                "notRead": None,
+                "strip": None,
+            },
+        )
+        s = self.wait_for(state, lambda s: s["shown"] == "current")
+        self.assertNotIn("What I missed", s["menu"])
 
         # no /api/status (404): one missed check is not enough, two say the server does not answer, and since when
         fake.status = None

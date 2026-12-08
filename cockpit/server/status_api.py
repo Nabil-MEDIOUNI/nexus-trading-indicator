@@ -14,8 +14,6 @@ set."""
 import json
 import os
 import shutil
-import subprocess
-import threading
 
 import clock
 import console_log
@@ -28,13 +26,12 @@ import market_candles
 import notify
 import power
 import settings_store
+import node_path
 import shared
 from http_utils import HttpError
 
 DISK_FULL_BYTES = 300 * 10**6  # less free space than this: stopped, the disk is full
 LOG_LINES = 200
-_tools = {"node": None}
-_tools_lock = threading.Lock()
 
 
 def refuse_other_site(headers):
@@ -59,25 +56,9 @@ def refuse_other_site(headers):
 
 
 def node_tool():
-    """Where node was found and its version, read once a run."""
-    with _tools_lock:
-        if _tools["node"] is None:
-            where = shutil.which("node")
-            version = None
-            if where:
-                try:
-                    r = subprocess.run(
-                        [where, "--version"],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                    )
-                    version = (r.stdout or "").strip() or None
-                except (OSError, subprocess.SubprocessError):
-                    version = None
-            _tools["node"] = {"path": where, "version": version}
-        return dict(_tools["node"])
+    """Where node was found and its version: node_path looks it up once, the same node the detector and the map run."""
+    st = node_path.status()
+    return {"path": st["path"], "version": st["version"]}
 
 
 def pause_facts():
@@ -93,7 +74,7 @@ def tools_row(now):
     text = (
         f"node {node['version'] or 'of an unknown version'} at {node['path']}."
         if node["path"]
-        else "node was not found. Install Node 22.13 or newer."
+        else node_path.FIX[0].upper() + node_path.FIX[1:] + "."
     )
     return _row("tools", "current" if node["path"] else "stopped", text, now)
 
@@ -335,6 +316,10 @@ def build(now_ms=None):
         free = None
     if free is not None and free < DISK_FULL_BYTES and not facts.get("stopped"):
         facts.update(stopped="the disk is full", stoppedSince=now)
+    if (
+        not facts.get("stopped") and node_path.stopped()
+    ):  # nothing of the detector or the map runs without node
+        facts.update(stopped="node is not found", stoppedSince=now)
     for k in ("map", "stopped", "stoppedSince"):
         if k in fake:
             facts[k] = fake[k]
