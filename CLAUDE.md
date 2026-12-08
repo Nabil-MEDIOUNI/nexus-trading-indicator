@@ -93,7 +93,8 @@ percent of the balance that day started with. Live starts paused.
   writes it. Everything else opens it read only. A new spot market comes in with
   `python cockpit/tools/kraken_history.py import <COIN>` then `fill`. After any break the keeper fills the gap by itself.
   `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy while the server runs (default beside the
-  history, the 2 newest kept). What was measured and decided about the data is in `docs/simulator.md`, The market data.
+  history, the 2 newest kept). `python cockpit/tools/kraken_history.py restore FILE` puts a checked backup back with the desk
+  stopped, moves the old files aside (asking first when they hold candles) and leaves the gap to the keeper. What was measured and decided about the data is in `docs/simulator.md`, The market data.
 - The firm's account numbers (`size`, `passPct`, `floorPct`, `dayLossPct`) and the risk a trade (`riskPct`) are in
   `cockpit/data/settings.json`. Never delete it. A key the file still has from before is ignored.
 - The trader's own data (reviews, accounts, the chart's candle cache) lives in `cockpit/data/`, never in git. No

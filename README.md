@@ -171,6 +171,12 @@ minutes, and the server says once an hour how far the history reaches. Everythin
 - The raw Kraken 1m history: `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (the folder keeps its old name). This repo's
   server keeps it current through its history keeper, and the keeper's lock stops two servers from
   keeping it at once.
+- `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy of it while the server runs (default: a
+  `backups` folder beside the history, the 2 newest kept). An outside drive keeps it safe from a lost laptop.
+- `python cockpit/tools/kraken_history.py restore FILE` puts a backup back, with the desk stopped. It checks the backup with
+  SQLite's integrity check and that it holds candles. It moves the old files aside with the Berlin date and time in their
+  name, never over them and never deleted, and asks first when they hold candles (`--yes` answers for a script). Start the
+  desk again and its keeper fills the gap from the backup's last minute to now by itself.
 - Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs and the market map. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
 - The firm's account numbers (`cockpit/data/settings.json`), the trader's reviewed trades and the candle cache of the chart
   are in `cockpit/data`, which is never in git.
