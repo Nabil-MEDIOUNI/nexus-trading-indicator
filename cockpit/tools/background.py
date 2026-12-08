@@ -28,6 +28,11 @@ import console_log  # noqa: E402
 import notify  # noqa: E402
 
 TASK = "Nexus Cockpit"
+# Block K: the task's priority. Without one Windows gives a task 7 (below normal, with low priority for the disk and for
+# memory), and every program it starts inherits that class: the keeper, the first load and the map builds. 4 is normal.
+# Measured on 8 December with one market's import from a local fake Kraken: the times are in the README, under What this
+# laptop does. The detector's run keeps its own lower class (server/live_detect.py).
+TASK_PRIORITY = 4
 PORT = int(os.environ.get("NEXUS_PORT", "1111"))
 LOG = console_log.log_file()
 
@@ -56,7 +61,7 @@ def register_script(exe=None, server=SERVER, port=PORT, repo=REPO, task=TASK):
             '$t = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\\$env:USERNAME"',
             "$t.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)).Repetition",
             "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -AllowStartIfOnBatteries "
-            "-DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew",
+            f"-DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -Priority {TASK_PRIORITY}",
             f"Register-ScheduledTask -TaskName {ps_quote(task)} -Action $a -Trigger $t -Settings $s "
             "-Description 'The Nexus Cockpit server, in the background (cockpit/tools/background.py)' -Force | Out-Null",
         ]

@@ -66,23 +66,89 @@ npm run background:off      stop it and no longer start it at logon
 ```
 
 It is a Task Scheduler task of your own user. It runs `pythonw server.py 1111 --background`, checks every 5 minutes and
-starts the server again if it stopped. While the server runs, Windows does not go to sleep by itself
+starts the server again if it stopped. The task runs at priority 4, normal (see What this laptop does). The server looks
+`node` up once when it starts, and runs every tool by that full path. The start banner's Node line shows it. If node is
+not found the desk says it is stopped, and names the fix. While the server runs, Windows does not go to sleep by itself
 (`NEXUS_KEEP_AWAKE=0` turns that off). Closing the lid still sleeps the laptop, and the detector catches up when it wakes.
 
 ## The icon beside the clock
 
-While the server runs, an **N** icon sits next to the Windows clock. Its colour is the detector's state: green when it runs,
-grey when you paused it, amber when it is late or catching up, red when the server does not answer (a message says so when it
-stops). Hover it for the last check's time. Double click opens the Cockpit. Right click for Pause or Resume, Open the log, and
-Start, Restart or Stop for the background server (a server in a terminal is stopped in its terminal). `NEXUS_TRAY=0` turns it
-off. If Windows puts it under the arrow next to the clock, switch it on in Settings, Personalisation, Taskbar, Other system
-tray icons.
+While the server runs, an icon sits next to the Windows clock. It shows the server's own status, the same words as the
+page, and decides nothing itself. Each level has a colour and a shape:
+
+| Level | Colour | Shape | Means |
+|---|---|---|---|
+| Current | green | a plain N | everything is as fresh as it can be |
+| Working | amber | a clock | it will be current again by itself |
+| Paused | grey | two bars | you paused it, or it was never started ("Not started yet") |
+| Stopped | red | an exclamation mark | it needs you |
+
+Hover it for the short headline, for example "Nexus Cockpit: Current. Last check 14:05". When the server does not answer
+two checks in a row, the icon turns red and says since when, and a message says the server stopped. That is its only
+message. It never flashes.
+
+A left click opens its menu, a double click opens the Cockpit. The menu starts with three lines that only inform: the
+history, the detector and the alerts. Then Open the Cockpit, What I missed (after a break), Pause or Resume, Send a test
+alert, Open the log, and Start, Restart or Stop for the background server (a server in a terminal is stopped in its
+terminal). If the icon dies, the server starts it again within a minute. Close this icon keeps it closed until the server
+next starts. `NEXUS_TRAY=0` turns it off.
+
+**Put it beside the clock, once.** Windows shows a new icon in the hidden corner, under the arrow next to the clock, and no
+program can move itself out of it. Drag the icon from there onto the taskbar beside the clock. Or open Settings,
+Personalisation, Taskbar, Other system tray icons, and switch on **Windows PowerShell**. PowerShell hosts the icon, so
+Windows lists it under PowerShell's name. Read on this laptop: Windows records the icon for `powershell.exe`, whose file
+description is "Windows PowerShell 5.1", with the tooltip "Nexus Cockpit: ...".
 
 ## Alerts
 
 With no page open, every alert is a Windows notification. Click it, or its Open button, to open the Cockpit. Each alert is
 also a `note` line in the server's log. To get them on your phone too, install the free ntfy app, subscribe to a long random
 topic name, and start the server with `NEXUS_NTFY_TOPIC=<that name>`.
+
+## What this laptop does
+
+Read on 8 December on this laptop: Windows 11 Home 26H2. Its sleep is S3 standby, not modern standby. Closing the lid
+sleeps it, plugged in and on battery. The Cockpit never changes a Windows setting. Each one below is yours to set.
+
+**The task's priority.** Without one, Windows starts a task at priority 7, below normal, with low priority for the disk
+and for memory, and every program the task starts inherits it: the history keeper, the first load and the map builds. The
+task now runs at priority 4, normal. The detector's run keeps its own lower class, so the page and the server still answer first.
+Measured with one market's import (a made up year of BTC minutes, 423,411 rows) from a local fake Kraken, three runs each:
+
+| The laptop | Priority 7 | Priority 4 |
+|---|---|---|
+| idle | 6.1 s | 5.6 s |
+| half the cores busy | 5.5 s | 5.0 s |
+| every core busy | not done after 4 minutes | not run |
+
+The laptop was also running the first load while it was measured. Run `npm run background:on` again to give an existing
+task the new priority.
+
+**After a restart for an update.** Windows can sign you in again by itself and lock the screen, so the desk starts with
+nobody there. The switch is in Settings, Accounts, Sign-in options: "Use my sign-in info to automatically finish setting
+up after an update". Advice: on. If it is off, the desk waits for your sign-in after each update.
+
+**Active hours.** Windows restarts for an update outside them when it can. They are in Settings, Windows Update, Advanced
+options, Active hours. They span 18 hours at most. Advice: set them by hand to your trading hours.
+
+**Lock, never sign out.** Signing out ends the desk. Lock the laptop instead (Windows key and L). After a shutdown or a
+restart, the desk is back at the next sign-in.
+
+**Keep awake.** While the server runs, Windows does not go to sleep by itself, because the desk keeps the candles current
+and that work never ends. On battery with the lid open this drains the battery. `NEXUS_KEEP_AWAKE=0` turns it off. You can
+see the desk's request with `powercfg /requests` while it runs.
+
+**The desk never fights the lid.** Closing the lid or pressing the power button still sleeps the laptop. A closed laptop
+detects nothing and sends nothing, and when it wakes the desk catches up by itself. The lid's setting is in Control Panel,
+Hardware and Sound, Power Options, "Choose what closing the lid does". Change it only for plugged in, and only if the lid
+test says the desk stops with the lid closed. Never for battery: a closed laptop in a bag must sleep.
+
+**The lid test.** Four answers, measured in block L with you:
+
+1. Plugged in, the lid closed for 10 minutes: measured in block L with Nabil.
+2. On battery, the lid closed for 10 minutes: measured in block L with Nabil.
+3. Plugged in, the lid open, nobody touches it for 30 minutes: measured in block L with Nabil.
+4. The lid closed for one hour: measured in block L with Nabil.
 
 ## The server's log
 
