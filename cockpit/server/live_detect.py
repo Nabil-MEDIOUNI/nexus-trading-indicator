@@ -84,6 +84,10 @@ class Detector(threading.Thread):
         )
         # the wall clock (ms) of the gap still being caught up (a start after a gap, a wake), else None
         self.woke_at = int(self.clock() * 1000) if self.needs_catch_up() else None
+        # block J: the last wake (ms), kept after the catch up ends, so a step from before it never rings as news; and
+        # the break a run is reading back ({from, to, final}, None outside a catch up), for the one summary after it
+        self.last_wake = self.woke_at
+        self.run_break = None
         # what a catch up is doing (the trader: "it takes so long, I don't know why"): "candles" while the keeper brings the
         # minutes up to date (seconds: the page waits), "detecting" while the run back reads them (the page shows its rows, which
         # the server already ended from the fresh minutes)
@@ -225,6 +229,7 @@ class Detector(threading.Thread):
         complete = self.fresh()
         self.phase = "detecting"
         self._settle()  # the open trades ended from the fresh minutes, before the run back
+        self.run_break = {"from": self.gap_from, "to": self.woke_at, "final": complete}
         try:
             self.once(since=self.gap_from)
         except Exception as e:  # noqa: BLE001 (the next tick tries again)
@@ -233,6 +238,8 @@ class Detector(threading.Thread):
             self.record(ok=False, error=self.last_error)
             self.retry_at = self.clock() + 60
             return False
+        finally:
+            self.run_break = None
         if not complete:
             # the minutes of the gap are still coming: looked back over again at the next check, until they are all here
             self.phase = "candles"
@@ -289,7 +296,7 @@ class Detector(threading.Thread):
                 continue
             # a wall clock that jumped well past the tick: the computer slept (or the process was stopped)
             if now - before > self.tick + 60:
-                self.woke_at = int(now * 1000)
+                self.woke_at = self.last_wake = int(now * 1000)
                 self.log(
                     f"the computer was away {round((now - before) / 60)} minutes: catching up"
                 )

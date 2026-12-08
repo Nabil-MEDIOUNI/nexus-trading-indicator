@@ -414,16 +414,115 @@ def _family(setup):
     return str(setup or "").replace(" (forming)", "").split(", ")[0]
 
 
+def _who(f):
+    return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
+
+
+def _said(f, k):
+    if k == "next":
+        return f"{_who(f)}: setting up"
+    if k == "enter":
+        st = (f.get("live") or {}).get("state")
+        return f"{_who(f)}: {'a limit order stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
+    if k == "closed":
+        r = f["result"]["R"]
+        return f"{_who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
+    return _who(f)
+
+
+# the trader: "improve the alerts content": each says what happened, with its prices and minute
+def _detail(f, k, acct=None):
+    fam = _family(f.get("setup"))
+    if k == "enter":
+        return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. {fam}"
+    if k == "closed":
+        res, r = f["result"], f["result"]["R"]
+        lvl = f.get("target") if r > 0 else f.get("stop")
+        at = _hm(res.get("at"))
+        tail = f" Account {acct:+.2f}%." if isinstance(acct, (int, float)) else ""
+        return f"{'The target' if r > 0 else 'The stop'} {_px(lvl)} was touched{f' at {at} Berlin' if at else ''}.{tail}"
+    return fam
+
+
+STEP_OLD_MS = (
+    15 * 60000
+)  # three runs of the detector: one failed run never silences a true alert
+RUN_MS = 300000  # the detector's run, on the 5m close
+
+
+def step_time(f, k, now_ms):
+    """When the step happened: the close's minute, the entry's, the start of the forming state (else when its row
+    first showed). Unknown: now."""
+    if k == "closed":
+        t = (f.get("result") or {}).get("at")
+    elif k == "enter":
+        t = f.get("orderAt")
+    else:
+        t = (f.get("live") or {}).get("since") or f.get("touchAt") or f.get("foundAt")
+    return int(t) if isinstance(t, (int, float)) else now_ms
+
+
+def wake_state():
+    """The detector's last wake (ms, None before any) and the break it is reading back (its run's {from, to, final})."""
+    import shared
+
+    d = shared.DETECTOR
+    return {
+        "lastWake": getattr(d, "last_wake", None),
+        "run": getattr(d, "run_break", None),
+    }
+
+
+def away_text(ended, touched, now_items):
+    """The one summary after a break: what ended during it, the price alerts it touched, and what stands now."""
+    first = [
+        f"{_who(f)} ended at {f['result']['R']:+.2f}R, at {_hm(f['result'].get('at'))}"
+        for f in ended
+    ] + [
+        f"{a['coin']} reached {a['price']:g} at {_hm(a.get('firedAt'))}"
+        for a in touched
+    ]
+    now = []
+    for f in now_items:
+        b = (f.get("book") or {}).get("book")
+        st = (f.get("live") or {}).get("state")
+        if b == "next":
+            now.append(f"{_who(f)} is setting up")
+        elif st == "entry":
+            now.append(
+                f"{_who(f)} has a limit order at {_px(f.get('entry'))} since {_hm(f.get('orderAt'))}"
+            )
+        else:
+            now.append(f"{_who(f)} is open since {_hm(f.get('orderAt'))}")
+    if not first and not now:
+        return None
+    text = ". ".join(first) + "." if first else "Nothing of yours ended."
+    text += (" Now: " + ". ".join(now) + ".") if now else " Now: nothing is open."
+    return text
+
+
 class Notifier:
     """After each detector run: the forming rows not told yet, one per take, told in one notification (the phone always,
-    the computer unless a visible page rings it)."""
+    the computer unless a visible page rings it). Block J: a step rings only while it is news. A step from before the
+    last wake, or older than 15 minutes, does not ring. A setting up or an entry rings only once its market's candles
+    reach the 5m close of the run. After a break, one summary. Every step that does not ring is written down with why."""
 
-    def __init__(self, reviews_dir, send=None, clock=None):
+    def __init__(
+        self, reviews_dir, send=None, clock=None, ready=None, wake=None, alerts=None
+    ):
         self.path = os.path.join(reviews_dir, "notified.json")
         self.send = send or deliver
         self.clock = clock or time.time
+        self.ready = ready or (lambda coin, at_ms: True)  # its candles reach at_ms
+        self.wake = wake or wake_state
+        self.alerts = alerts or (
+            lambda: []
+        )  # the price alerts (price_alerts.load_alerts)
+        self.skip = not_rung
         self._lock = threading.Lock()
         self.sent = []  # what was told, for the tests and the log
+        self.away = {}  # the trades that ended during the break, for its summary (by id)
+        self._why = {}  # the reason last written for a step that waits, so it is written once
 
     def _read(self):
         try:
@@ -437,6 +536,21 @@ class Notifier:
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(sorted(ids)[-5000:], fh)
         reviews_files.replace_file(tmp, self.path)
+
+    def _held(self, f, k, now, last_wake):
+        """Why the step does not ring now, and whether it may ring later (its candles behind), else (None, False)."""
+        t = step_time(f, k, now)
+        if last_wake and t < last_wake:
+            return "It happened during a break. The summary names it.", False
+        if now - t > STEP_OLD_MS:
+            return "It is older than 15 minutes.", False
+        close = now - now % RUN_MS
+        if k in ("next", "enter") and not self.ready(f.get("coin"), close):
+            return (
+                f"Its market's candles do not reach the 5m close of {hm(close)} yet.",
+                True,
+            )
+        return None, False
 
     def after_book(self, items, bk=None):
         """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
@@ -457,72 +571,111 @@ class Notifier:
                 steps.append((f, "enter"))
             elif b is True and closed:
                 steps.append((f, "closed"))
+        acct = ((bk or {}).get("state") or {}).get("equityPct")
+        now = int(self.clock() * 1000)
+        w = self.wake() or {}
+        last_wake, run = w.get("lastWake"), w.get("run")
         with self._lock:
             seen = self._read()
             first = seen is None
             seen = seen or set()
-            new = [(f, k) for f, k in steps if f"{f['id']}|{k}" not in seen]
-            seen.update(f"{f['id']}|{k}" for f, k in steps)
-            self._write(seen)
-            if first or not new:
-                return None
-            # the phone gets every alert; the computer stays quiet only for a visible page that rings it itself
-            now = int(self.clock() * 1000)
-            computer = not page_open(now)
-
-            def who(f):
-                return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
-
-            def said(f, k):
-                if k == "next":
-                    return f"{who(f)}: setting up"
-                if k == "enter":
-                    st = (f.get("live") or {}).get("state")
-                    return f"{who(f)}: {'a limit order stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
-                if k == "closed":
-                    r = f["result"]["R"]
-                    return f"{who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
-                return who(f)
-
-            # the trader: "improve the alerts content": each says what happened, with its prices and minute
-            acct = ((bk or {}).get("state") or {}).get("equityPct")
-
-            def detail(f, k):
-                fam = _family(f.get("setup"))
-                if k == "enter":
-                    return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. {fam}"
-                if k == "closed":
-                    res, r = f["result"], f["result"]["R"]
-                    lvl = f.get("target") if r > 0 else f.get("stop")
-                    at = _hm(res.get("at"))
-                    tail = (
-                        f" Account {acct:+.2f}%."
-                        if isinstance(acct, (int, float))
-                        else ""
+            new = []
+            for f, k in steps:
+                key = f"{f['id']}|{k}"
+                if key in seen:
+                    continue
+                if first:  # what is there at the very start is not news
+                    seen.add(key)
+                    continue
+                why, later = self._held(f, k, now, last_wake)
+                if why is None:
+                    seen.add(key)
+                    self._why.pop(key, None)
+                    new.append((f, k))
+                    continue
+                if not later:
+                    seen.add(key)
+                if k == "closed" and last_wake and step_time(f, k, now) < last_wake:
+                    self.away[f["id"]] = f
+                if self._why.get(key) != why:
+                    self._why[key] = why
+                    self.skip(
+                        _said(f, k),
+                        _detail(f, k, acct),
+                        kind="trade",
+                        due=step_time(f, k, now),
+                        why=why,
                     )
-                    return f"{'The target' if r > 0 else 'The stop'} {_px(lvl)} was touched{f' at {at} Berlin' if at else ''}.{tail}"
-                return fam
+            self._write(seen)
+            told = None
+            if new:
+                told = self._tell(new, acct, now)
+            if run and run.get("final"):
+                self._summary(items, run, now)
+            return told
 
-            if len(new) == 1:
-                f, k = new[0]
-                title = said(f, k)
-                body = detail(f, k)
-            else:
-                title = (
-                    f"{len(new)} trades to take"
-                    if all(k == "next" for _, k in new)
-                    else f"{len(new)} updates on your trades"
-                )
-                body = ", ".join(said(f, k) for f, k in new[:4]) + (
-                    f" and {len(new) - 4} more" if len(new) > 4 else ""
-                )
-            self.send(
-                title,
-                body,
-                kind="trade",
-                due=now,
-                computer=computer,
-                quiet_why=None if computer else QUIET_WHY,
+    def _tell(self, new, acct, now):
+        # the phone gets every alert; the computer stays quiet only for a visible page that rings it itself
+        computer = not page_open(now)
+        if len(new) == 1:
+            f, k = new[0]
+            title = _said(f, k)
+            body = _detail(f, k, acct)
+        else:
+            title = (
+                f"{len(new)} trades to take"
+                if all(k == "next" for _, k in new)
+                else f"{len(new)} updates on your trades"
             )
-            self.sent.append((title, body))
-            return title, body
+            body = ", ".join(_said(f, k) for f, k in new[:4]) + (
+                f" and {len(new) - 4} more" if len(new) > 4 else ""
+            )
+        self.send(
+            title,
+            body,
+            kind="trade",
+            due=now,
+            computer=computer,
+            quiet_why=None if computer else QUIET_WHY,
+        )
+        self.sent.append((title, body))
+        return title, body
+
+    def _summary(self, items, run, now):
+        """After a break, once, on the phone and the computer: what ended during it, the price alerts it touched with
+        their minute, and what stands now (a setup that is forming now is in "now"). Nothing of it rings as new."""
+        to = run.get("to") or now
+        frm = run.get("from") or to - 14 * 86400000
+        ended = sorted(
+            self.away.values(), key=lambda f: (f.get("result") or {}).get("at") or 0
+        )
+        self.away = {}
+        touched = sorted(
+            (
+                a
+                for a in self.alerts() or []
+                if isinstance(a.get("firedAt"), (int, float))
+                and frm <= a["firedAt"] < to
+            ),
+            key=lambda a: a["firedAt"],
+        )
+        standing = [
+            f
+            for f in items or []
+            if (
+                (f.get("book") or {}).get("book") == "next"
+                and (f.get("live") or {}).get("state") == "forming"
+            )
+            or (
+                (f.get("book") or {}).get("book") is True
+                and f.get("entry")
+                and not isinstance((f.get("result") or {}).get("R"), (int, float))
+                and (f.get("live") or {}).get("state") in ("active", "entry")
+            )
+        ]
+        text = away_text(ended, touched, standing)
+        if text is None:
+            return None
+        self.send("While you were away", text, kind="summary", due=now, computer=True)
+        self.sent.append(("While you were away", text))
+        return text

@@ -389,7 +389,11 @@ def background_work(retry=60.0, started=None):
         market_candles.candles().local is not None
         and os.environ.get("NEXUS_LIVE_DETECT", "1") != "0"
     ):
-        shared.NOTIFIER = notify.Notifier(shared.REVIEWS_DIR)
+        shared.NOTIFIER = notify.Notifier(
+            shared.REVIEWS_DIR,
+            ready=market_candles.coin_ready,  # no alert from old candles
+            alerts=price_alerts.load_alerts,  # the price alerts a break touched, in its summary
+        )
         shared.DETECTOR = live_detect.Detector(
             shared.COCKPIT_DIR,
             shared.REVIEWS_DIR,

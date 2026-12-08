@@ -144,7 +144,7 @@ class AlertWords(unittest.TestCase):
         self.n = notify.Notifier(
             tempfile.mkdtemp(),
             send=lambda t, b, **k: self.told.append((t, b)),
-            clock=lambda: T0 / 1000 + 3600,
+            clock=lambda: T0 / 1000 + 600,  # ten minutes after the entry: news
         )
         notify.pages_reset()
         self.n.after_book([], {"state": {}})  # the first run marks what is there

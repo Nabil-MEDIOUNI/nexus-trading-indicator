@@ -163,6 +163,18 @@ def history_ready(at_ms):
     return True
 
 
+def coin_ready(coin, at_ms):
+    """True when the coin's stored minutes reach `at_ms` (block J: a setting up or an entry rings only then)."""
+    local = candles().local
+    if local is None:
+        return True
+    try:
+        end = local.covered_until(coin)
+    except Exception:  # noqa: BLE001 - a coin that cannot be read is not ready
+        return False
+    return end is not None and end >= at_ms
+
+
 def history_fresh():
     """True when every coin's minutes reach the last few minutes (the keeper caught up after a wake)."""
     local = candles().local

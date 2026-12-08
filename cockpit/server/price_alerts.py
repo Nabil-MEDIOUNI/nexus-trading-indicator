@@ -160,6 +160,21 @@ def check_alerts(minutes=None, now=None, toast=None):
                 fired.append(a)
         if fired:
             _write_alerts(items)
+    last_wake = notify.wake_state().get("lastWake")
     for a in fired:
-        ring(a, a["firedAt"], toast=toast, now=now)
+        t = a["firedAt"]
+        if last_wake and t < last_wake:
+            why = "It was touched during a break. The summary names it."
+        elif now - t > notify.STEP_OLD_MS:
+            why = "It was touched more than 15 minutes ago."
+        else:
+            ring(a, t, toast=toast, now=now)
+            continue
+        notify.not_rung(
+            f"{a['coin']} reached {a['price']:g}",
+            a.get("name") or "Price alert",
+            kind="price",
+            due=t,
+            why=why,
+        )
     return fired
