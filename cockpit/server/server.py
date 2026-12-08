@@ -41,6 +41,14 @@ import subprocess
 import sys
 import threading
 import time
+import zoneinfo
+
+try:  # Windows has no time zone database of its own: the package tzdata brings it (requirements.txt)
+    zoneinfo.ZoneInfo("Europe/Berlin")
+except zoneinfo.ZoneInfoNotFoundError:
+    sys.exit(
+        "The Berlin time zone is missing on this computer. Install it with: python -m pip install -r requirements.txt"
+    )
 
 import clock
 import urllib.parse
