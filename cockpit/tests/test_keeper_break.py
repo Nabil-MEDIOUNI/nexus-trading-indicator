@@ -385,11 +385,14 @@ class EachMarketHasItsOwnState(Case):
     def test_the_running_keepers_facts_are_read_by_the_status(self):
         clock.set(at=T, speed=0)
         k = self.keeper(["BTC"])
+        seen = []
+        k.history.finish_pending = lambda log=None: seen.append(
+            (history_keeper.KEEPER is k, history_keeper.facts()["line"])
+        )  # read while it runs
         k._halt.set()
         k.run()  # one start, no round
-        self.assertIs(history_keeper.KEEPER, k)
-        self.assertEqual(history_keeper.facts()["line"], "ok")
-        history_keeper.KEEPER = None
+        self.assertEqual(seen, [(True, "ok")])
+        self.assertIsNone(history_keeper.KEEPER, "a keeper that ended lets go")
         self.assertIsNone(history_keeper.facts())
 
 

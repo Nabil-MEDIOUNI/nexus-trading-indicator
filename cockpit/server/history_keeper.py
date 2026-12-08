@@ -642,8 +642,17 @@ class Keeper(threading.Thread):
 
     # ---- the thread
     def run(self):
+        """The keeper's thread. It is the server's keeper (facts) while it runs, and lets go when it ends (2026-12-08: a
+        keeper that had ended stayed the one the status asked, with its history closed)."""
         global KEEPER
         KEEPER = self
+        try:
+            self._run()
+        finally:
+            if KEEPER is self:
+                KEEPER = None
+
+    def _run(self):
         try:  # a stop between a market's minutes and its higher candles: built first, from the minutes
             self.history.finish_pending(log=self.log)
         except Exception as e:  # noqa: BLE001 - the keeper still runs, and the next start tries again

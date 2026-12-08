@@ -153,9 +153,12 @@ def build(now_ms=None):
     # the line to Kraken, as the keeper last met it
     ln = line_state.read()
     line, line_since, word = ln["line"], ln["since"], None
-    kept = (
-        history_keeper.facts()
-    )  # the keeper's own word, block G: it waits for the line and asks Kraken's status
+    # the keeper's own word, block G: it waits for the line and asks Kraken's status. The status never fails for one
+    # part: a keeper that cannot answer says nothing
+    try:
+        kept = history_keeper.facts()
+    except Exception:  # noqa: BLE001
+        kept = None
     if kept and kept.get("line") in ("offline", "kraken"):
         line, line_since = kept["line"], kept.get("lineSince") or line_since
         word = (kept.get("kraken") or {}).get("status")
