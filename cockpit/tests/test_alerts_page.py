@@ -126,6 +126,26 @@ class Routes(base.ServerCase):
         self.assertEqual(self.api.call("POST", "/api/alerts/page", {})[0], 400)
 
 
+class StartLine(unittest.TestCase):
+    def alerts(self, env):
+        with mock.patch.dict(os.environ, env):
+            for k in ("NEXUS_NOTIFY", "NEXUS_NTFY_TOPIC"):
+                if k not in env:
+                    os.environ.pop(k, None)
+            return dict(server.start_rows(1111, "source files", False, False))["Alerts"]
+
+    def test_the_start_line_says_where_the_alerts_go(self):
+        self.assertEqual(
+            self.alerts({"NEXUS_NTFY_TOPIC": "secret-topic"}),
+            "Windows notifications when no visible page rings them, and every alert to the phone by ntfy",
+        )
+        self.assertIn("no phone topic set so the phone gets nothing", self.alerts({}))
+        self.assertEqual(self.alerts({"NEXUS_NOTIFY": "0"}), "off (NEXUS_NOTIFY=0)")
+        self.assertNotIn(
+            "secret-topic", str(server.start_rows(1111, "x", False, False))
+        )
+
+
 class AlertsOff(unittest.TestCase):
     def test_nexus_notify_0_sends_nothing_and_says_why(self):
         toasts = []

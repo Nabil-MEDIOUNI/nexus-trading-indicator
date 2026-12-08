@@ -916,10 +916,14 @@ def start_rows(port, mode, warm, color, awake=False):
     alerts = (
         "off (NEXUS_NOTIFY=0)"
         if os.environ.get("NEXUS_NOTIFY") == "0"
-        else "Windows notifications when no page is open"
+        else "Windows notifications when no visible page rings them"
     )
-    if os.environ.get("NEXUS_NTFY_TOPIC"):
-        alerts += ", and ntfy to the phone"
+    if os.environ.get("NEXUS_NOTIFY") != "0":
+        alerts += (
+            ", and every alert to the phone by ntfy"
+            if os.environ.get("NEXUS_NTFY_TOPIC")
+            else ", no phone topic set so the phone gets nothing"
+        )
     return [
         ("Local", f"http://localhost:{port}"),
         ("Mode", f"{mode}, {restarts}"),
