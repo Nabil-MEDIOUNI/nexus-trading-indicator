@@ -9,7 +9,9 @@ import unittest
 
 import test_server  # noqa: F401  (first: the temporary data folder)
 
-SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "server.py")
+SERVER = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "server", "server.py"
+)
 
 
 class TimeZoneMissing(unittest.TestCase):
