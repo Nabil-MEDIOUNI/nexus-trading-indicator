@@ -79,6 +79,7 @@ class Detector(threading.Thread):
         self._mark = os.path.join(reviews_dir, "detector.json")
         self.last_ok = self._read_mark()
         self.last_error = None  # the last failure in words, for the page (None once a run went through)
+        self.last_error_at = None  # and when it happened (ms)
         self.retry_at = (
             0  # a catch up that failed tries again after a minute, not every tick
         )
@@ -235,6 +236,7 @@ class Detector(threading.Thread):
         except Exception as e:  # noqa: BLE001 (the next tick tries again)
             self.log(f"live detection after the wake failed: {str(e)[-300:]}")
             self.last_error = str(e)[-300:]
+            self.last_error_at = int(self.clock() * 1000)  # the status: when it failed
             self.record(ok=False, error=self.last_error)
             self.retry_at = self.clock() + 60
             return False
@@ -312,6 +314,7 @@ class Detector(threading.Thread):
                 except Exception as e:  # noqa: BLE001 (the next cycle tries again)
                     self.log(f"live detection failed: {str(e)[-300:]}")
                     self.last_error = str(e)[-300:]
+                    self.last_error_at = int(self.clock() * 1000)
                     self.record(ok=False, error=self.last_error)
             if now - settled >= 60:
                 settled = now

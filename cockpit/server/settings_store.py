@@ -40,6 +40,10 @@ SETTINGS_DEFAULTS = {
     "coins": [],  # empty: every coin
     "retired": [],  # the setup families the trader retired: no new trade, no alert, their record kept
     "paused": True,  # CLAUDE.md: a fresh start is paused, the trader starts it. the trader paused the system: the detector looks for nothing new until resumed
+    # block H: since when it is paused (ms), and whether the trader ever resumed it (a fresh desk is "not started yet",
+    # never "paused by you"). Written by set_settings when "paused" changes, never sent by the page
+    "pausedAt": None,
+    "resumedOnce": False,
 }
 _settings_lock = threading.Lock()
 
@@ -73,7 +77,12 @@ def set_settings(body):
         if "sounds" in body:
             cur["sounds"] = bool(body["sounds"])
         if "paused" in body:
+            was = bool(cur["paused"])
             cur["paused"] = bool(body["paused"])
+            if cur["paused"] != was:
+                cur["pausedAt"] = clock.now_ms() if cur["paused"] else None
+            if not cur["paused"] or not was:  # it runs now, or it ran until now
+                cur["resumedOnce"] = True
         if "riskPct" in body:
             r = body["riskPct"]
             if not shared._is_number(r) or not 0.1 <= float(r) <= 5:

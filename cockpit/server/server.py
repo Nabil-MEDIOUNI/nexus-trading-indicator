@@ -76,6 +76,7 @@ import setup_trades
 import statistics_api
 import accounts_api
 import live_runner
+import status_api
 from http_utils import HttpError
 from power import keep_awake
 
@@ -294,6 +295,17 @@ class AppHandler(
         elif parsed.path == "/api/history/status":
             # how current the Kraken history is: the footer's line
             self._json(200, market_candles.history_status())
+        elif parsed.path in (
+            "/api/status",
+            "/api/status/log",
+        ):  # the desk's one status (block H)
+            status_api.refuse_other_site(self.headers)
+            self._json(
+                200,
+                status_api.build()
+                if parsed.path == "/api/status"
+                else status_api.log_tail(),
+            )
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
@@ -1016,6 +1028,7 @@ def main(argv=None):
         threading.Thread(
             target=live_runner.background_work, daemon=True, name="background-work"
         ).start()
+    status_api.start_watch()  # the last break: from when to when, for the status and the welcome-back strip
     rows = start_rows(args.port, mode, warm, color, awake)
     log.debug(
         "started: " + ", ".join(f"{k} {v}" for k, v in rows)

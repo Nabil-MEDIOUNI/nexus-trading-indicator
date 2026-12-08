@@ -5,6 +5,7 @@ import os
 import threading
 import time
 
+import line_state
 import markets
 
 from kraken_history import PAIRS, RateLimited
@@ -120,6 +121,9 @@ class Keeper(threading.Thread):
         """What a failed step means: the seconds to wait before the next round. Kraken's rate limit is not a coin's failure:
         the round stops and the keeper waits, longer each time (30 s to 10 minutes), and says so once. Nothing is lost: the
         next top-up asks for every minute since the coin's coverage ends."""
+        line_state.failed(
+            e
+        )  # the status's line to Kraken: no internet, or Kraken silent (block H)
         if isinstance(e, RateLimited):
             if not self.cool:
                 self.log(
@@ -191,6 +195,8 @@ class Keeper(threading.Thread):
                 did = self.step(coin, fill=fills < self.fills_per_round)
                 if did == "filled":
                     fills += 1
+                if did in ("topped-up", "filled"):
+                    line_state.ok()  # Kraken answered
                 self.worked()
             except Exception as e:  # noqa: BLE001 - one coin never stops the others
                 did = None

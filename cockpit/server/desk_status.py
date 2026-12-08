@@ -81,10 +81,13 @@ def when(ms, now_ms):
 
 
 def fit(text):
-    """The short form cut at a word, to fit the icon."""
+    """The short form cut at a word, to fit the icon. A first sentence that fits is the short form whole."""
     if len(text) <= SHORT_MAX:
         return text
-    return text[: SHORT_MAX + 1].rsplit(" ", 1)[0].rstrip(",:")
+    head = text[: SHORT_MAX + 1]
+    if ". " in head:
+        return head.split(". ", 1)[0]
+    return head.rsplit(" ", 1)[0].rstrip(",:")
 
 
 def _say(level, headline, short, since=None):
