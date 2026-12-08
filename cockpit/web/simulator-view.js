@@ -64,13 +64,40 @@
     if (x.open) return `Day ${x.open.n} is open${x.open.placed ? ", its position placed" : ""}`;
     return "Learning how you trade";
   }
-  // the one action of a simulation: its open day, or the next one
-  function action(x, cls) {
+  // ---- whether a day can be dealt (GET /api/v1/days). While the history is not here, loads, or its days are first
+  // counted, the Simulator says where it stands instead of offering a day it cannot deal (PLATFORM-READY.md Part 9).
+  // A test server that reads no history ("off") deals from the index it was given: its days are offered as before
+  let daysNow = null, daysTimer = 0;
+  const DAYS_EVERY_MS = 5000;
+  const dealable = () => !daysNow || daysNow.ready || daysNow.state === "off";
+  async function loadDays() { const r = await API().days(); daysNow = r.ok ? r.data : null; }
+  const daysWait = () => (dealable() ? "" : `<section class="rp-card sim-card sim-days-wait" id="simDaysWait" aria-labelledby="simDaysWaitH"><h3 id="simDaysWaitH">No day to deal yet</h3><p class="k" id="simDaysWaitText" role="status" data-state="${esc(daysNow.state)}">${esc(daysNow.text)}</p></section>`);
+  // asked again while it waits: the sentence follows, and the page is drawn again with its days once they can be dealt
+  function watchDays() {
+    clearTimeout(daysTimer);
+    if (dealable()) return;
+    daysTimer = setTimeout(checkDays, DAYS_EVERY_MS);
+  }
+  async function checkDays() {
+    clearTimeout(daysTimer);
+    const was = location.pathname;
+    if (!shown || !$("simDaysWait")) return;
+    await loadDays();
+    if (!shown || location.pathname !== was || !$("simDaysWait")) return;
+    if (dealable()) return route();
+    const t = $("simDaysWaitText");
+    const text = window.NexusText ? NexusText.plainText(daysNow.text) : String(daysNow.text);
+    if (t.textContent !== text) t.textContent = text;
+    t.dataset.state = daysNow.state;
+    watchDays();
+  }
+  // the one action of a simulation: its open day, or the next one. `here`: on its own page, where Open would lead nowhere
+  function action(x, cls, here) {
     if (x.status !== "locked") return `<a class="btn ${cls}" href="/simulator/${esc(x.id)}">Open</a>`;
     if (x.paused) return `<button type="button" class="btn primary ${cls}" data-resume="${esc(x.id)}">Resume</button>`; // a paused one deals no day
-    return x.open
-      ? `<a class="btn primary ${cls}" href="/simulator/${esc(x.id)}/days/${esc(x.open.id)}">Continue day ${x.open.n}</a>`
-      : `<button type="button" class="btn primary ${cls}" data-deal="${esc(x.id)}">Trade day ${x.next}</button>`;
+    if (x.open) return `<a class="btn primary ${cls}" href="/simulator/${esc(x.id)}/days/${esc(x.open.id)}">Continue day ${x.open.n}</a>`;
+    if (!dealable()) return here ? "" : `<a class="btn ${cls}" href="/simulator/${esc(x.id)}">Open</a>`; // no day to offer yet
+    return `<button type="button" class="btn primary ${cls}" data-deal="${esc(x.id)}">Trade day ${x.next}</button>`;
   }
   const count = (x) => `${plural(x.days || 0, "day", "days")} traded: ${plural(x.trades || 0, "trade", "trades")}, ${plural(x.passes || 0, "pass", "passes")}${x.R == null ? "" : `, ${fmtR(x.R)}`}`;
 
@@ -80,11 +107,12 @@
     frame(false);
     const my = ++token;
     if (!list) body().innerHTML = waiting("Simulator");
-    const ok = await loadList();
+    const [ok] = await Promise.all([loadList(), loadDays()]);
     if (my !== token) return;
     if (root.setTitle) setTitle("Simulator");
     if (!ok) { body().innerHTML = emptyState(EMPTY.offline); return; }
-    if (!list.length) { body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2></div>` + emptyState(EMPTY.none); return; }
+    watchDays();
+    if (!list.length) { body().innerHTML = `<div class="rp-head sim-head"><h2>Simulator</h2></div>` + daysWait() + emptyState(EMPTY.none); return; }
     // each cell names its column for a phone, where a row is a card (style-screens.css). A row opens its simulation wherever
     // it is clicked, its action and its menu are its own
     const row = (x) => `<tr class="sim-row" data-open="/simulator/${esc(x.id)}"><th scope="row"><a class="sim-name" href="/simulator/${esc(x.id)}">${esc(x.name)}</a></th><td class="sim-style">${esc(STYLE_NAME[x.style] || "")}</td><td class="num" data-label="Days">${x.days || 0}</td><td class="num" data-label="Trades">${x.trades || 0}</td><td class="num" data-label="Passes">${x.passes || 0}</td>`
@@ -93,8 +121,8 @@
       + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
     const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
     const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Retired</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Retired")}</details>` : "";
-    if (!list.length) { body().innerHTML = head + emptyState(EMPTY.none) + old; return; }
-    body().innerHTML = head + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
+    if (!list.length) { body().innerHTML = head + daysWait() + emptyState(EMPTY.none) + old; return; }
+    body().innerHTML = head + daysWait() + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
   }
   // ---- a simulation's menu: rename, archive or take it out of the archive, delete (asked first, Settings restores it)
   const byId = (id) => (list || []).concat(archived).find((x) => x.id === id);
@@ -319,9 +347,11 @@
     frame(false);
     const my = ++token;
     if (!sim || sim.id !== cid) body().innerHTML = waiting("Simulator");
-    if (!(await ready(my, cid))) return;
+    const [here] = await Promise.all([ready(my, cid), loadDays()]);
+    if (!here || my !== token) return;
     if (root.setTitle) setTitle(sim.name, "Simulator");
     if (sim.status === "archived") { body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + emptyState(EMPTY.archived); return; }
+    if (sim.status === "locked") watchDays();
     const mine = days.filter((d) => d.status !== "set aside").slice().reverse();
     // its settings: changed here until its first day is dealt, then frozen (PLAN.md Chapter 2)
     const cfg = sim.config || {}, open = sim.status === "locked" && !days.length;
@@ -333,7 +363,7 @@
         : sim.status === "locked" ? `<p class="k">Frozen since day 1 was dealt. To change one, copy the simulation from its menu on the Simulator page. A market can still be added: its days are marked added later.</p><div class="review-btns"><a class="btn" href="${home()}/settings">Add markets</a></div>` : "")
       + (sim.added_later && Object.keys(sim.added_later).length ? `<p class="k">Added later: ${esc(Object.entries(sim.added_later).map(([k, d]) => `${k} on ${d}`).join(", "))}.</p>` : "")
       + `</section>`;
-    const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k" id="simCount">${esc(STYLE_NAME[sim.style] || "")}. ${esc(count(sim))}</p></div>${sim.status === "locked" ? action(sim, "") : ""}</div>`;
+    const head = `<div class="rp-head sim-head"><div class="sim-head-t"><h2>${esc(sim.name)}</h2><p class="k" id="simCount">${esc(STYLE_NAME[sim.style] || "")}. ${esc(count(sim))}</p></div>${sim.status === "locked" ? action(sim, "", true) : ""}</div>`;
     const note = sim.status === "before" ? `<section class="rp-card sim-card" aria-labelledby="simBeforeH"><h3 id="simBeforeH">From an earlier build</h3><p class="k">An earlier build of the Simulator made this one. Its days are kept as they were and no new day is dealt in it. Rename, archive or delete it from its menu on the Simulator page, or start a new simulation.</p><div class="review-btns"><a class="btn primary" href="/simulator/new">New simulation</a><a class="btn" href="/simulator">Simulator</a></div></section>` : "";
     const system = sim.status === "graduated" ? `<section class="rp-card sim-card" aria-labelledby="simSysH"><h3 id="simSysH">Live</h3><p class="k">This simulation is a system. Its days are kept as they were.</p><div class="review-btns">${AFTER.map(([k, name]) => `<a class="btn" href="/systems/${esc(sim.id)}/${k}">${name}</a>`).join("")}</div></section>` : "";
     // your days, as the wireframe's right column: a row opens its day
@@ -341,7 +371,7 @@
       + (mine.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Each day, what you did and its result"><table class="rp-table" id="simDays"><caption class="sr">Your days</caption><thead><tr><th scope="col">Day</th><th scope="col">What</th><th scope="col" class="num">Result</th></tr></thead>`
         + `<tbody>${mine.map((d) => `<tr class="sim-row" data-open="${home()}/days/${esc(d.id)}"><th scope="row"><a href="${home()}/days/${esc(d.id)}">Day ${d.n}</a>${d.added_later ? ' <span class="pill">Added later</span>' : ""}</th><td>${esc(dayWhat(d))}</td><td class="num">${esc(dayResult(d))}</td></tr>`).join("")}</tbody></table></div>`
         : sim.status === "locked" ? emptyState(EMPTY.noDays) : `<p class="k">No day was ended in it.</p>`);
-    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + note + system + set + (sim.status === "locked" ? `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>` : "") + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
+    body().innerHTML = crumbs([["Simulator", "/simulator"], [sim.name]]) + head + (sim.status === "locked" && !sim.open && !sim.paused ? daysWait() : "") + note + system + set + (sim.status === "locked" ? `<section class="rp-card sim-card sim-ideas" id="simIdeas" aria-labelledby="simIdeasH"><h3 id="simIdeasH">Ideas</h3>${sk("70%")}</section>` : "") + `<div id="simHowBox" class="sim-how"><div class="rp-card sim-surface"><section class="sim-sec">${sk("60%")}</section><section class="sim-sec"><div class="sim-cols"><div class="sim-col">${sk("80%")}</div><div class="sim-col">${daysPart}</div></div></section></div></div>`;
     if (root.SimulatorHow) root.SimulatorHow.show(sim, $("simHowBox"), { mode: "summary", days: daysPart });
     if (sim.status === "locked") ideasPart(my, cid);
   }
@@ -1047,6 +1077,7 @@
     route,
     askName, // the name dialog, for Settings' Rename
     show() { if (shown && lastPath === location.pathname) return; shown = true; route(); },
-    hide() { shown = false; lastPath = ""; token++; frame(false); root.SimulatorDay.hide(); if (root.SimulatorHow) root.SimulatorHow.hide(); },
+    checkDays, // asks at once whether a day can be dealt now (the tests, instead of waiting for the next ask)
+    hide() { shown = false; lastPath = ""; token++; clearTimeout(daysTimer); frame(false); root.SimulatorDay.hide(); if (root.SimulatorHow) root.SimulatorHow.hide(); },
   };
 })(window);

@@ -68,6 +68,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Your words leave a choice open, Your words leave choices open, Answer | The card's questions: a choice his words leave open is asked, never picked |
 | Add markets, Add, Added later | After day 1 a market can still be added. Its days are marked Added later once they are done |
 | Trade day N | The one action of a simulation: open its next blind day |
+| No day to deal yet | While the history is not on this computer, loads, or its days are counted the first time: one card says where it stands, with no Trade day N |
 | Continue day N | A day left open. No other day opens beside it |
 | The system is | Where a simulation stands, in words |
 | From an earlier build | A simulation an earlier build made. Its days are kept as they were and no new day is dealt in it. He can rename, retire or delete it |

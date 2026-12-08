@@ -425,6 +425,10 @@ html:not(.in-system) #shortcutsDialog .keys-sys { display: none; }
 .sim-err:empty { display: none; }
 .sim-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .sim-card { display: grid; gap: 10px; }
+/* while no day can be dealt: where the history and the count stand, one card above the list (simulator-view.js daysWait) */
+.sim-days-wait { margin-bottom: 16px; }
+.sim-days-wait + .sim-card { margin-top: 0; }
+.sim-days-wait .k { margin: 0; }
 .sim-card h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .sim-kicker { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--text-sm); font-weight: 600; opacity: .85; } /* the wireframe's plain line, never small capitals */
 .sim-kicker .ic { width: 13px; height: 13px; }

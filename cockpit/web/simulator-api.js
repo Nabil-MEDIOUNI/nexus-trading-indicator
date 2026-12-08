@@ -35,6 +35,7 @@
     newKey,
     kind,
     list: () => call("GET", "/api/v1/courses"),
+    days: () => call("GET", "/api/v1/days"), // whether a day can be dealt, and if not why (simulator_rounds.days_state)
     get: (id) => call("GET", c(id)),
     // a simulation made ready to play in one request: { name, style, sessions }
     create: (o, key) => call("POST", "/api/v1/courses", { name: o.name, style: o.style || "day", ...(o.sessions ? { sessions: o.sessions } : {}), ...(o.indicators ? { indicators: o.indicators } : {}), ...(o.markets ? { markets: o.markets } : {}) }, { key }),
