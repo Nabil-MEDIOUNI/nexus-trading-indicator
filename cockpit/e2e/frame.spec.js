@@ -1,7 +1,8 @@
 // The frame of the platform since the Simulator is home (docs/simulator.md): the rail holds the Simulator, the
 // Chart, Settings and Help. A graduated system's pages answer under /systems/<id>/ and only there show the system's own
-// controls (its rail group, Pause, the account). Their old addresses lead to the Simulator. The footer says how current the
-// Kraken history is.
+// controls (its rail group, Pause, the account). Their old addresses lead to the Simulator. The footer's status line, its
+// panel and the welcome-back strip in this frame are in simulator-status.spec.js (the footer line of before became the
+// history row of the status, history-status.spec.js).
 const { test, expect, SYS, ASOF } = require("./fixtures");
 
 const visibleRail = (page) => page.locator("#rail .rail-btn:not(.rail-fold):visible").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
@@ -105,18 +106,6 @@ test.describe("the frame", () => {
       await page.goto(`${p}?asof=${ASOF}`);
       await expect(page, p).toHaveURL(new RegExp(`/simulator\\?asof=${ASOF}$`));
     }
-  });
-
-  test("the footer says how current the history is, the markets catching up, and nothing without a history", async ({ page }) => {
-    await page.goto(`/simulator?asof=${ASOF}`);
-    await expect(page.locator("#footHistory")).toBeHidden(); // a test server has no history
-    const until = Date.UTC(2026, 8, 19, 6, 0); // 08:00 in Berlin, the day the page replays
-    await page.route("**/api/history/status", (r) => r.fulfill({ json: { available: true, until, behind: ["ALGO", "SUI"], markets: 73 } }));
-    await page.reload();
-    await expect(page.locator("#footHistoryText")).toHaveText("up to 08:00, 2 markets catching up");
-    await page.route("**/api/history/status", (r) => r.fulfill({ json: { available: true, until: until - 86400000, behind: [], markets: 73 } }));
-    await page.reload();
-    await expect(page.locator("#footHistoryText")).toHaveText("up to 18 Sept, 08:00");
   });
 });
 

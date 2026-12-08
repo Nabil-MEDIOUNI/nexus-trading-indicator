@@ -71,6 +71,10 @@ async function startProbe(w, at, env = {}) {
       NEXUS_STATUS_FACTS: w.facts, NEXUS_CLOCK: `${at},${Date.now()},0`, NEXUS_POWER: "ac",
       NEXUS_WARM: "0", NEXUS_FIRST_LOAD: "0", NEXUS_TRAY: "0", NEXUS_KEEP_AWAKE: "0", NEXUS_NOTIFY: "0", NEXUS_NTFY_TOPIC: "",
       NEXUS_DEV_RELOAD: "0", NEXUS_SUPERVISE: "0", NEXUS_SETUPS_FILE: path.join(w.journal, "setups.json"),
+      // the Simulator's index of the readable days in the world too (fixtures.seedReadable({ dir: w.journal }) writes it),
+      // never the computer's own, and the test split where every week is Study, as the other test servers have it
+      NEXUS_READABLE_INDEX: path.join(w.journal, "readable-days.sqlite"),
+      NEXUS_SPLIT_FILE: path.join(COCKPIT, "tests", "fixtures", "split-all-study.json"), NEXUS_BACKTEST_PART: "",
       ...env,
     },
   });
