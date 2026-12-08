@@ -143,10 +143,10 @@ class AlertWords(unittest.TestCase):
         self.told = []
         self.n = notify.Notifier(
             tempfile.mkdtemp(),
-            send=lambda t, b: self.told.append((t, b)),
+            send=lambda t, b, **k: self.told.append((t, b)),
             clock=lambda: T0 / 1000 + 3600,
         )
-        notify._page["t"] = 0
+        notify.pages_reset()
         self.n.after_book([], {"state": {}})  # the first run marks what is there
 
     def test_entered_and_closed_say_their_prices_minute_and_account(self):

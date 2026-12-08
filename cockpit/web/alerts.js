@@ -63,6 +63,7 @@ const NexusAlerts = (function () {
     const text = `${a.coin} reached ${fmtPrice(a.price)}${a.name ? ": " + a.name : ""}`;
     if (typeof toast === "function") toast("Alert: " + text, false);
     pushInbox("alert", `${a.coin} reached ${fmtPrice(a.price)}`, `/chart#coin=${a.coin}`, a.name || "Price alert");
+    if (document.hidden) return; // the server rings the computer for a hidden page
     if (window.Notification && Notification.permission === "granted") new Notification("Price alert", { body: text });
     beep(880, 0.25);
   }
@@ -203,6 +204,17 @@ const NexusAlerts = (function () {
   // ---- the setups the detector sees live: every 30 seconds the live trades; a new forming or entry state says so
   // with a toast and the beep (an entry with a notification too)
   const seenLive = new Set();
+  // block J: the server's computer notification stays quiet only for a page that is visible and rings. This page says so
+  // with each request of the live list (its id in ring), never on its first one (what is there at the start is not rung),
+  // and says at once when it becomes hidden or closes. A hidden page rings no sound and no desktop notification: the server
+  // rings the computer then. The phone gets every alert from the server, page or no page.
+  const PAGE_ID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const canRing = () => !document.hidden && !liveFirst;
+  function tellHidden() {
+    const body = JSON.stringify({ page: PAGE_ID, visible: false });
+    try { if (navigator.sendBeacon && navigator.sendBeacon("/api/alerts/page", body)) return; } catch (e) { /* the fetch below */ }
+    try { fetch("/api/alerts/page", { method: "POST", body, keepalive: true }).catch(() => {}); } catch (e) { /* the server forgets the page in 90 seconds */ }
+  }
   let famRank = null; // the families' ranks, to say each take once by its best reading
   let liveFirst = true;
   // ---- the trader's settings: sounds, the coins watched and the setups retired decide what is said out loud;
@@ -218,7 +230,7 @@ const NexusAlerts = (function () {
   }
   async function pollLive() {
     try {
-      const j = await api("GET", "/api/backtest/trades?live=1&brief=1"), list = j.trades || [];
+      const j = await api("GET", "/api/backtest/trades?live=1&brief=1" + (canRing() ? "&ring=" + PAGE_ID : "")), list = j.trades || [];
       const fresh = []; // the trades that formed since the last check, said together
       // one alert per take (one coin, one level at one moment): its best ranked reading; the others are said in the centre's row
       if (!famRank) { try { famRank = new Map(((await api("GET", "/api/setups/records")).families || []).map((x) => [x.family, x.rank])); } catch (e) { famRank = new Map(); } }
@@ -281,12 +293,13 @@ const NexusAlerts = (function () {
   function announce(fresh) {
     // a close or an entry of your own trade is its own desktop notification (its tag is the trade), with its own sound
     const own = fresh.filter((x) => x.step === "closed" || x.step === "enter");
-    if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
-      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(x.href); }; } catch (e) { /* not allowed here */ }
-    }
     const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // only the trader's own trades speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
+    if (document.hidden) return; // the server rings the computer for a hidden page
+    if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
+      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(x.href); }; } catch (e) { /* not allowed here */ }
+    }
     if (!own.length && window.Notification && Notification.permission === "granted") {
       try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(fresh[0].href); else openInbox(); }; } catch (e) { /* not allowed here */ }
     }
@@ -326,8 +339,9 @@ const NexusAlerts = (function () {
   let pollTimer = 0;
   function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(pollLive, ms); }
   schedule(30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLive(); }); // back to the tab, fresh at once
-  return { EMPTY, get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) tellHidden(); else pollLive(); }); // back to the tab, fresh at once (and ringing again)
+  window.addEventListener("pagehide", tellHidden);
+  return { EMPTY, get list() { return list; }, get loaded() { return loaded; }, get settings() { return settings; }, watched, armed, add, update, remove, openDialog, openInbox, pushInbox, get inbox() { return inbox; }, load, loadSettings, fmtPrice, pollLive, setSounds, get sounded() { return sounded; }, _onPrice: onPrice, pageId: PAGE_ID };
 })();
 
 // a window property too: a top level const is a global binding but not a property, and the pages test for window.NexusAlerts

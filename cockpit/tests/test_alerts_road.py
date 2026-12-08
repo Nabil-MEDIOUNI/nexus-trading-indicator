@@ -59,6 +59,7 @@ class Road(unittest.TestCase):
         self.patches = [
             mock.patch.object(notify, "_sleep", self.sleeps.append),
             mock.patch.object(notify, "_run_toast", return_value=(True, None)),
+            mock.patch.object(notify, "_ntfy_post", base.REAL_NTFY_POST),
             mock.patch.object(notify.os, "name", "nt"),
         ]
         for p in self.patches:
@@ -189,6 +190,7 @@ class TestAlertRoute(base.ServerCase):
         self.p = [
             mock.patch.object(notify, "_sleep", lambda s: None),
             mock.patch.object(notify, "_run_toast", return_value=(True, None)),
+            mock.patch.object(notify, "_ntfy_post", base.REAL_NTFY_POST),
             mock.patch.object(notify.os, "name", "nt"),
         ]
         for p in self.p:

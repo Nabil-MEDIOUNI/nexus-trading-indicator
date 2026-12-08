@@ -1,8 +1,9 @@
 """The trader (2026-10-21): "Do I need the browser to get notifications ... Since I have the server running, so
 why not?". The page's bell (web/alerts.js) rings only while a page is open; the server keeps detecting with no page, so it says
 the news itself: a Windows notification for the setups that started forming (the trader: "I only want the forming trades to
-alert"), one per take, all of one detector run in one notification. While a page is open (it polled the live list in the last
-90 seconds) the page rings and the server stays quiet. The first run marks what is already forming as seen: no flood at start.
+alert"), one per take, all of one detector run in one notification. Block J (December): the phone gets every alert, page or no
+page. The computer stays quiet only while a visible page that rings asked for the live list in the last 90 seconds. The first
+run marks what is already forming as seen: no flood at start.
 NEXUS_NOTIFY=0 turns it off."""
 
 import json
@@ -17,16 +18,41 @@ import clock
 import reviews_files
 
 PAGE_QUIET_MS = 90000
-_page = {"t": 0}
+# Block J: the computer stays quiet only for a page that is visible and can ring. Each such page sends its id with its
+# request of the live list (alerts.js, ?ring=<id>), and says at once when it becomes hidden (POST /api/alerts/page). A
+# hidden tab counts as no page. The phone gets every alert, page or no page.
+_pages = {}  # page id -> the last time (ms) it said it is visible and rings
+_pages_lock = threading.Lock()
 
 
-def page_seen(now_ms=None):
-    """The page polled the live list (alerts.js, every 30 seconds while a page is open)."""
-    _page["t"] = clock.now_ms() if now_ms is None else now_ms
+def page_seen(page="page", now_ms=None):
+    """A visible page that rings asked for the live list (alerts.js, every 30 seconds, 10 with an open trade)."""
+    with _pages_lock:
+        _pages[str(page)[:64]] = clock.now_ms() if now_ms is None else now_ms
 
 
-def page_open(now_ms):
-    return now_ms - _page["t"] < PAGE_QUIET_MS
+def page_hidden(page="page"):
+    """The page became hidden or closed: it no longer rings, the server rings the computer."""
+    with _pages_lock:
+        _pages.pop(str(page)[:64], None)
+
+
+def pages_reset():
+    with _pages_lock:
+        _pages.clear()
+
+
+def page_open(now_ms=None):
+    """True while a visible page that rings asked in the last 90 seconds."""
+    now_ms = clock.now_ms() if now_ms is None else now_ms
+    with _pages_lock:
+        for k, t in list(_pages.items()):
+            if now_ms - t >= PAGE_QUIET_MS:
+                _pages.pop(k, None)
+        return bool(_pages)
+
+
+QUIET_WHY = "A visible page rang it."
 
 
 # a Windows toast, the text passed in the environment (never quoted into the script). Since 2026-11-06 it is a ToastGeneric
@@ -286,6 +312,23 @@ def deliver(
 
     def go():
         ways = []
+        if os.environ.get("NEXUS_NOTIFY") == "0":
+            off = "Alerts are turned off on this server (NEXUS_NOTIFY=0)."
+            ways = [
+                {"way": w, "state": "off", "at": None, "why": off}
+                for w in ("computer", "phone")
+            ]
+            return write_down(
+                {
+                    "due": due,
+                    "kind": kind,
+                    "title": title,
+                    "body": body,
+                    "rung": False,
+                    "why": off,
+                    "ways": ways,
+                }
+            )
         if computer:
             ok, why = windows_toast(title, body, url)
             ways.append(
@@ -372,7 +415,8 @@ def _family(setup):
 
 
 class Notifier:
-    """After each detector run: the forming rows not told yet, one per take, told in one notification (unless a page is open)."""
+    """After each detector run: the forming rows not told yet, one per take, told in one notification (the phone always,
+    the computer unless a visible page rings it)."""
 
     def __init__(self, reviews_dir, send=None, clock=None):
         self.path = os.path.join(reviews_dir, "notified.json")
@@ -397,7 +441,7 @@ class Notifier:
     def after_book(self, items, bk=None):
         """The trader: "to have 30 notifications in a minute, there has to be some kind of filtering": after each
         detector run, only the trades with a position, each once a stage (it is setting up, it enters), in one
-        notification, unless a page is open (it rings itself). The first run marks what is there as told."""
+        notification. The first run marks what is there as told."""
         if os.environ.get("NEXUS_NOTIFY") == "0":
             return None
         # the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
@@ -422,8 +466,9 @@ class Notifier:
             self._write(seen)
             if first or not new:
                 return None
-            if page_open(int(self.clock() * 1000)):
-                return None
+            # the phone gets every alert; the computer stays quiet only for a visible page that rings it itself
+            now = int(self.clock() * 1000)
+            computer = not page_open(now)
 
             def who(f):
                 return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
@@ -471,6 +516,13 @@ class Notifier:
                 body = ", ".join(said(f, k) for f, k in new[:4]) + (
                     f" and {len(new) - 4} more" if len(new) > 4 else ""
                 )
-            self.send(title, body)
+            self.send(
+                title,
+                body,
+                kind="trade",
+                due=now,
+                computer=computer,
+                quiet_why=None if computer else QUIET_WHY,
+            )
             self.sent.append((title, body))
             return title, body

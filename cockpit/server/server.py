@@ -321,8 +321,11 @@ class AppHandler(
             self._json(200, {"trade": got})
         elif parsed.path == "/api/backtest/trades":  # the Backtest list
             live = (urllib.parse.parse_qs(parsed.query).get("live") or [""])[0] == "1"
-            if live and "brief=1" in (parsed.query or ""):
-                notify.page_seen()  # a page is open, it rings itself (alerts.js), the server stays quiet
+            ring = (urllib.parse.parse_qs(parsed.query).get("ring") or [""])[0]
+            if live and ring:
+                notify.page_seen(
+                    ring
+                )  # a visible page that rings (alerts.js): the computer stays quiet
             if (
                 live
                 and shared.DETECTOR is not None
@@ -487,6 +490,18 @@ class AppHandler(
             self._json(200, {"alert": price_alerts.alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
             self._json(200, price_alerts.delete_alert(self.read_json_body()))
+        elif (
+            parsed.path == "/api/alerts/page"
+        ):  # a page became hidden (or visible again)
+            body = self.read_json_body() or {}
+            page = body.get("page")
+            if not isinstance(page, str) or not page:
+                raise HttpError(400, "bad_request", "Send the page's id.")
+            if body.get("visible") is True:
+                notify.page_seen(page)
+            else:
+                notify.page_hidden(page)
+            self._json(200, {"ok": True, "pageRings": notify.page_open()})
         elif (
             parsed.path == "/api/alerts/test"
         ):  # the test alert: every way, each answered sent or failed

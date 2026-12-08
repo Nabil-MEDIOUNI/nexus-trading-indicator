@@ -294,6 +294,9 @@ def live_status():
         else dict(shared.DETECTOR.status(), detector=True)
     )
     out["paused"] = bool(settings_store.load_settings().get("paused"))
+    out["pageRings"] = (
+        notify.page_open()
+    )  # a visible page rings the computer itself (block J)
     try:
         out["account"] = account_brief()
     except Exception as e:  # noqa: BLE001 (the status always answers: the chip must never go blank)

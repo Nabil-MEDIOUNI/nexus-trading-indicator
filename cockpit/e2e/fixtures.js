@@ -39,7 +39,8 @@ function launchServer(env) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-e2e-"));
     proc = spawn(process.env.PYTHON || "python", [path.join(COCKPIT, "server", "server.py"), String(port)], {
       // No candle warmer: a test server never reaches the real Kraken and never holds a database file open in its temp folder.
-      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), ...env }, stdio: "ignore", windowsHide: true,
+      // No alert leaves it: no Windows notification and no phone push (NEXUS_NOTIFY=0, no topic).
+      cwd: COCKPIT, env: { ...process.env, NEXUS_JOURNAL_DIR: dir, NEXUS_DEV_RELOAD: "0", NEXUS_WARM: "0", NEXUS_HISTORY: "0", NEXUS_SETUPS_FILE: path.join(dir, "setups.json"), NEXUS_NOTIFY: "0", NEXUS_NTFY_TOPIC: "", ...env }, stdio: "ignore", windowsHide: true,
     });
     // written down, so the next run stops it if this run is stopped before its clean up (global-setup.js)
     try { fs.mkdirSync(path.join(__dirname, ".tmp"), { recursive: true }); fs.appendFileSync(path.join(__dirname, ".tmp", "servers.txt"), `${proc.pid} ${port}\n`); } catch (e) { /* the list is a help, never a failure */ }

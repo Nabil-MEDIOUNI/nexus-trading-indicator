@@ -30,6 +30,14 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
 )
 import server  # noqa: E402  (must load after the environment variable is set)
+import notify  # noqa: E402
+
+# no test shows a real Windows notification or sends a real phone push: a test that needs ntfy's road posts to a fake ntfy
+# server on this computer with REAL_NTFY_POST
+os.environ.pop("NEXUS_NTFY_TOPIC", None)
+REAL_NTFY_POST = notify._ntfy_post
+notify._run_toast = lambda env: (True, None)
+notify._ntfy_post = lambda *a: None
 
 # If another test module imported server.py before this one, it kept the real cockpit/data: stop before any test writes there.
 assert os.path.realpath(server.shared.JOURNAL_DIR) == os.path.realpath(TMP), (

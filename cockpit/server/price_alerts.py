@@ -80,6 +80,7 @@ def alert_fired(body):
         a = next((x for x in items if x.get("id") == body.get("id")), None)
         if a is None:
             raise HttpError(404, "not_found", "Unknown alert.")
+        first = not a.get("firedAt")
         a["firedAt"] = (
             body.get("at") if shared._is_number(body.get("at")) else clock.now_ms()
         )
@@ -87,7 +88,24 @@ def alert_fired(body):
             float(body["price"]) if shared._is_number(body.get("price")) else None
         )
         _write_alerts(items)
+    if first:
+        # block J: a page fired it from the live price. The phone gets it too, and the computer when no visible page
+        # rang it (a hidden tab's ticker still fires)
+        ring(a, a["firedAt"])
     return a
+
+
+def ring(a, at, toast=None, now=None):
+    """A fired price alert on its ways: the phone always, the computer unless a visible page rings it."""
+    computer = not notify.page_open(now)
+    (toast or notify.deliver)(
+        f"{a['coin']} reached {a['price']:g}",
+        a.get("name") or "Price alert",
+        kind="price",
+        due=int(at),
+        computer=computer,
+        quiet_why=None if computer else notify.QUIET_WHY,
+    )
 
 
 def delete_alert(body):
@@ -104,8 +122,8 @@ def delete_alert(body):
 def check_alerts(minutes=None, now=None, toast=None):
     """The trader: "the application should be able to function fully without the browser": the price alerts are checked
     by the server too, every 10 seconds on each coin's newest minutes (the one forming included): the first minute after the
-    alert was set whose range reaches its price fires it (a wick touch, as a trade's close). With no page open, a Windows
-    notification says it; the page reads it fired and never fires it again. Returns the alerts fired."""
+    alert was set whose range reaches its price fires it (a wick touch, as a trade's close). The phone hears it, and the
+    computer unless a visible page rings it; the page reads it fired and never fires it again. Returns the alerts fired."""
     now = clock.now_ms() if now is None else now
     armed = [
         a
@@ -142,9 +160,6 @@ def check_alerts(minutes=None, now=None, toast=None):
                 fired.append(a)
         if fired:
             _write_alerts(items)
-    if fired and not notify.page_open(now):
-        for a in fired:
-            (toast or notify.deliver)(
-                f"{a['coin']} reached {a['price']:g}", a.get("name") or "Price alert"
-            )
+    for a in fired:
+        ring(a, a["firedAt"], toast=toast, now=now)
     return fired
