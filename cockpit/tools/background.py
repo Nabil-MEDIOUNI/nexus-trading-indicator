@@ -6,6 +6,7 @@ history, runs the detector and sends the alerts by itself, and Windows starts it
     python cockpit/tools/background.py off      stop it and no longer start it at logon (npm run background:off)
     python cockpit/tools/background.py status   whether it runs, its task, and the log's last lines (npm run background:status)
     python cockpit/tools/background.py log      follow the log file as it grows (npm run background:log)
+    python cockpit/tools/background.py open     start the server if it is down, then open the Cockpit (the shortcut)
 
 How: a Task Scheduler task of the trader's own user (no admin rights needed) runs `pythonw.exe server.py 1111 --background`,
 which opens no window. The task fires at logon and then every 5 minutes: while the server runs, the next start is skipped
@@ -24,6 +25,7 @@ REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 SERVER = os.path.join(REPO, "cockpit", "server", "server.py")
 sys.path.insert(0, os.path.join(REPO, "cockpit", "server"))
 import console_log  # noqa: E402
+import notify  # noqa: E402
 
 TASK = "Nexus Cockpit"
 PORT = int(os.environ.get("NEXUS_PORT", "1111"))
@@ -59,6 +61,80 @@ def register_script(exe=None, server=SERVER, port=PORT, repo=REPO, task=TASK):
             "-Description 'The Nexus Cockpit server, in the background (cockpit/tools/background.py)' -Force | Out-Null",
         ]
     )
+
+
+# Block J: alerts signed "Nexus Cockpit". Microsoft: a desktop program raises a toast under its own name only through a
+# Start menu shortcut that carries its AppUserModelID. `on` makes it (notify.shortcut_path, notify.APP_ID). The id is
+# written with the shell's property store (System.AppUserModel.ID, {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3} 5). If any of
+# it fails the shortcut is removed, and the toast keeps Windows PowerShell's name, as before (notify.toast_app_id).
+_SET_APP_ID = r"""
+using System;
+using System.Runtime.InteropServices;
+namespace NexusLnk {
+  [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IPropertyStore {
+    int GetCount(out uint c); int GetAt(uint i, out PropertyKey k); int GetValue(ref PropertyKey k, out PropVariant v);
+    int SetValue(ref PropertyKey k, ref PropVariant v); int Commit();
+  }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PropertyKey { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)] public struct PropVariant { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; }
+  public static class Lnk {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHGetPropertyStoreFromParsingName(string path, IntPtr bc, int flags, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore ps);
+    public static void SetAppId(string path, string id) {
+      Guid iid = typeof(IPropertyStore).GUID; IPropertyStore ps;
+      SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref iid, out ps);
+      PropertyKey key = new PropertyKey { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+      PropVariant v = new PropVariant { vt = 31, p = Marshal.StringToCoTaskMemUni(id) };
+      try { Marshal.ThrowExceptionForHR(ps.SetValue(ref key, ref v)); Marshal.ThrowExceptionForHR(ps.Commit()); }
+      finally { Marshal.FreeCoTaskMem(v.p); Marshal.ReleaseComObject(ps); }
+    }
+  }
+}
+"""
+
+
+def shortcut_script(lnk=None, exe=None, here=HERE, repo=REPO, app_id=None):
+    """The PowerShell that makes the Start menu shortcut "Nexus Cockpit": it opens the Cockpit (and starts the server
+    first if it is down), and carries the Cockpit's own app id. On any failure it leaves no shortcut behind."""
+    lnk = lnk or notify.shortcut_path()
+    exe = exe or pythonw()
+    args = f'"{os.path.join(here, "background.py")}" open'
+    return "\n".join(
+        [
+            "$ErrorActionPreference = 'Stop'",
+            f"$lnk = {ps_quote(lnk)}",
+            "try {",
+            "  New-Item -ItemType Directory -Force -Path (Split-Path $lnk) | Out-Null",
+            "  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)",
+            f"  $s.TargetPath = {ps_quote(exe)}",
+            f"  $s.Arguments = {ps_quote(args)}",
+            f"  $s.WorkingDirectory = {ps_quote(repo)}",
+            "  $s.Description = 'Open the Nexus Cockpit'",
+            "  $s.Save()",
+            "  Add-Type -TypeDefinition @'",
+            _SET_APP_ID.strip(),
+            "'@",
+            f"  [NexusLnk.Lnk]::SetAppId($lnk, {ps_quote(app_id or notify.APP_ID)})",
+            "} catch {",
+            "  Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue",
+            "  throw",
+            "}",
+        ]
+    )
+
+
+def make_shortcut(lnk=None):
+    """True when the shortcut stands. Else it says why, and the alerts keep PowerShell's name."""
+    try:
+        ps(shortcut_script(lnk))
+        return True
+    except Exception as e:  # noqa: BLE001 - the alerts still go out, in PowerShell's name
+        why = (str(e).strip().splitlines() or ["no reason given"])[-1][:200]
+        print(
+            f"The Start menu shortcut could not be made, so the alerts keep PowerShell's name: {why}"
+        )
+        return False
 
 
 def ps(script, check=True):
@@ -120,15 +196,38 @@ def on():
             if answers():
                 break
     ok = answers()
+    signed = make_shortcut()
     print(
         f"The Cockpit runs in the background{' now' if ok else ''} and starts at every logon: http://localhost:{PORT}\n"
-        f"  the log:  {LOG}\n"
+        + ("  alerts:   signed Nexus Cockpit (Start menu shortcut)\n" if signed else "")
+        + f"  the log:  {LOG}\n"
         "  stop it:  npm run background:off"
     )
     if not ok:
         print(
             "It has not answered yet. npm run background:status shows the log's last lines."
         )
+    return 0
+
+
+def open_cockpit():
+    """The shortcut's click: the server started first if it is down (by its task, else at once), then the Cockpit."""
+    import webbrowser
+
+    if not answers():
+        if os.name == "nt" and task_state():
+            ps(f"Start-ScheduledTask -TaskName {ps_quote(TASK)}", check=False)
+        else:
+            subprocess.Popen(
+                [pythonw(), SERVER, str(PORT), "--background"],
+                cwd=REPO,
+                creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+            )
+        for _ in range(40):
+            if answers():
+                break
+            time.sleep(0.5)
+    webbrowser.open(f"http://localhost:{PORT}")
     return 0
 
 
@@ -240,7 +339,7 @@ def follow():
 
 def main(argv=None):
     cmd = (argv or sys.argv[1:] or ["status"])[0]
-    acts = {"on": on, "off": off, "status": status, "log": follow}
+    acts = {"on": on, "off": off, "status": status, "log": follow, "open": open_cockpit}
     if cmd not in acts:
         print(__doc__)
         return 2
