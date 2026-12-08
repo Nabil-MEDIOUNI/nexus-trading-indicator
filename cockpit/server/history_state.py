@@ -231,7 +231,9 @@ def read_facts(local=None, off=False, coins=None):
             ends[c] = local.covered_until(c) if local is not None else None
         except Exception:  # noqa: BLE001 - a market that cannot be read counts as not in
             ends[c] = None
-    job = first_load_state.read()
+    # read fresh: this runs only when the answer is built again, on a change of the files or once a minute (2026-12-08:
+    # a job written after the last answer was not seen for the 5 seconds first_load_state keeps its read)
+    job = first_load_state.read(fresh=True)
     running = (
         first_load_state.running() if job and job.get("state") != "done" else False
     )

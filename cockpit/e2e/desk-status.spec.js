@@ -171,6 +171,13 @@ test("a page that comes back asks at once: visibilitychange, pageshow and online
 test("the bell says the sound waits for a click, and the status line is polite and never takes the focus", async ({ page }) => {
   const { w, probe } = await currentDesk();
   try {
+    // Chrome under test counts a page as clicked as soon as it loads (navigator.userActivation.hasBeenActive is true at
+    // once), so the browser of a real first visit is stood in for: not clicked until the first pointerdown or key
+    await page.addInitScript(() => {
+      const ua = { hasBeenActive: false, isActive: false };
+      Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ua, configurable: true });
+      for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { ua.hasBeenActive = true; }, { capture: true });
+    });
     await page.goto(probe.url + "/");
     const bell = page.locator("#alertsBtn");
     await expect(bell).toHaveClass(/sound-locked/);

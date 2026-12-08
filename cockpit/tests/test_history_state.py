@@ -195,6 +195,61 @@ class TheHistoryFile(unittest.TestCase):
             h.close()
 
 
+class AJobThatAppears(unittest.TestCase):
+    """2026-12-08, the browser walk of the five states: the first load's state file written after a first answer was not
+    seen for 5 seconds (first_load_state keeps its read that long), so the page said "not on this computer" while the
+    load ran. The answer read again on a change reads the job again too."""
+
+    def test_the_route_sees_a_job_written_after_its_last_answer(self):
+        import desk_status
+        import first_load_state
+
+        d = tempfile.mkdtemp(prefix="nexus-hist-job-")
+        saved = {
+            k: os.environ.get(k)
+            for k in ("NEXUS_JOBS_DIR", "NEXUS_KRAKEN_DB", "NEXUS_HISTORY")
+        }
+        os.environ.update(NEXUS_JOBS_DIR=d, NEXUS_KRAKEN_DB=os.path.join(d, "h.sqlite"))
+        os.environ.pop("NEXUS_HISTORY", None)
+        market_candles._status.update(answer=None, at=0, key=None)
+        first_load_state._cache.update(at=0, path=None, state=None)
+        try:
+            self.assertEqual(market_candles.history_status()["state"], "absent")
+            desk_status.write_job(
+                {
+                    "job": "first-load",
+                    "pid": 1,
+                    "state": "running",
+                    "step": "archives",
+                    "reason": None,
+                    "startedAt": 0,
+                    "updatedAt": 0,
+                    "done": 12,
+                    "total": len(COINS),
+                    "current": "BTC",
+                    "markets": {},
+                    "pace": None,
+                    "eta": None,
+                },
+                d,
+            )
+            held = first_load_state.history_keeper.take_lock(
+                first_load_state.lock_path()
+            )
+            try:
+                got = market_candles.history_status()
+            finally:
+                held.close()
+            self.assertEqual(
+                (got["state"], got["step"], got["done"]), ("loading", "archives", 12)
+            )
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+            market_candles._status.update(answer=None, at=0, key=None)
+            first_load_state._cache.update(at=0, path=None, state=None)
+
+
 def answer_of(**kw):
     return H.answer(facts(**kw), NOW)
 
