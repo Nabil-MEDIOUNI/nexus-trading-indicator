@@ -523,3 +523,51 @@ class AYear(unittest.TestCase):
             )
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+
+class OwnGroup(unittest.TestCase):
+    """On macOS and Linux a stopped run's group is killed: the server must never be in it."""
+
+    def test_a_run_starts_in_its_own_session(self):
+        got = {}
+
+        class Started(Exception):
+            pass
+
+        def fake(args, **kw):
+            got.update(kw)
+            raise Started
+
+        saved = B.subprocess.Popen
+        B.subprocess.Popen = fake
+        rid = "abcdef0123456789"
+        try:
+            with self.assertRaises(Started):
+                B._start(rid, {"side": "long"}, {"BTC": (0, 1)})
+        finally:
+            B.subprocess.Popen = saved
+            shutil.rmtree(os.path.join(B.home(), rid), ignore_errors=True)
+        self.assertIs(got.get("start_new_session"), True, got)
+
+    def test_a_process_in_the_servers_group_is_killed_alone_never_the_group(self):
+        calls = []
+        own = 4242
+        fakes = {
+            "getpgrp": lambda: own,
+            "getpgid": lambda pid: own if pid == 7 else 900,
+            "killpg": lambda g, s: calls.append(("group", g)),
+            "kill": lambda pid, s: calls.append(("one", pid)),
+        }
+        saved = {k: getattr(B.os, k, None) for k in fakes}
+        for k, f in fakes.items():
+            setattr(B.os, k, f)
+        try:
+            B.kill_group(7)  # started in the server's group
+            B.kill_group(8)  # started in its own
+        finally:
+            for k, f in saved.items():
+                if f is None:
+                    delattr(B.os, k)
+                else:
+                    setattr(B.os, k, f)
+        self.assertEqual(calls, [("one", 7), ("group", 900)])

@@ -190,6 +190,9 @@ def _start(rid, setup, sp, hold=None):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        # its own session: on macOS and Linux kill_tree kills the run's group, and the server must never be in it.
+        # Windows ignores it
+        start_new_session=True,
     )
     with _lock:
         _jobs[rid] = {
@@ -269,10 +272,19 @@ def kill_tree(pid):
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
     else:
-        try:
-            os.killpg(os.getpgid(pid), 9)
-        except OSError:
-            pass
+        kill_group(pid)
+
+
+def kill_group(pid):
+    """macOS and Linux: the run's own group. A process in the server's group is killed alone, never the group."""
+    try:
+        g = os.getpgid(pid)
+        if g == os.getpgrp():
+            os.kill(pid, 9)
+        else:
+            os.killpg(g, 9)
+    except OSError:
+        pass
 
 
 def alive(pid):
