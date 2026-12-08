@@ -330,6 +330,11 @@ def cmd_status(h, coins):
         s = h.status(coin)
         print(
             f"{coin}: {s['candles']} candles, {fmt(s['first'])} to {fmt(s['last'])} UTC, covered {[(fmt(a), fmt(b)) for a, b in s['spans']]}"
+            + (
+                f", higher candles still to build from {fmt(min(s['pending'].values()))} UTC (any writing command builds them)"
+                if s.get("pending")
+                else ""
+            )
         )
 
 
@@ -354,6 +359,9 @@ def main(argv):
         return 2
     h = K.History()
     print(f"database: {h.path}")
+    if argv[0] in ("import", "fill", "agg", "repair", "purge-fill", "check-archive"):
+        # a stop between a market's minutes and its higher candles: built first, from the minutes (blocks D and G)
+        h.finish_pending(log=lambda m: print(m, flush=True))
     cmd = {
         "import": cmd_import,
         "fill": cmd_fill,

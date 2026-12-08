@@ -196,6 +196,12 @@ class Keeper(threading.Thread):
         return out
 
     def run(self):
+        try:  # a stop between a market's minutes and its higher candles: built first, from the minutes
+            self.history.finish_pending(log=self.log)
+        except Exception as e:  # noqa: BLE001 - the keeper still runs, and the next start tries again
+            self.log(
+                f"the higher candles a stop left out could not be built: {str(e)[:160]}"
+            )
         while not self._halt.is_set():
             started = time.monotonic()
             try:

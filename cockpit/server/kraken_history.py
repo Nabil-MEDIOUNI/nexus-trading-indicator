@@ -60,6 +60,7 @@ PAIRS = dict(markets.PAIRS)  # coin -> Kraken's name, every market of engine/mar
 PAIRS_REV = {v: k for k, v in PAIRS.items()}  # Kraken's name -> coin
 MIN = 60000
 AGG_TFS = ("5m", "15m", "1h", "4h", "1d", "1w", "1M")
+PENDING = "agg_pending:"  # meta key of a market's higher candles still to build
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
 # Kraken's file server refuses the default Python user agent.
 HEADERS = {"User-Agent": "Mozilla/5.0 (nexus-cockpit history import)"}
@@ -361,7 +362,9 @@ class History:
 
     # ---- writing 1m candles
     def insert_m1(self, coin, rows):
-        """rows: (t ms, o, h, l, c, v, n). Existing minutes are kept (a candle is never changed once stored)."""
+        """rows: (t ms, o, h, l, c, v, n). Existing minutes are kept (a candle is never changed once stored). The same
+        transaction records that the higher timeframes from the first of them are still to build (pending)."""
+        rows = list(rows)
         with self.lock:
             self.db.execute("BEGIN")
             try:
@@ -369,6 +372,8 @@ class History:
                     "INSERT OR IGNORE INTO m1 VALUES (?,?,?,?,?,?,?,?)",
                     ((coin, *r) for r in rows),
                 )
+                if rows:
+                    self._mark_pending(coin, min(r[0] for r in rows))
                 self.db.execute("COMMIT")
             except Exception:
                 self.db.execute("ROLLBACK")
@@ -557,6 +562,57 @@ class History:
         return calls
 
     # ---- the higher timeframes
+    # 2026-12-08 (PLATFORM-READY.md, blocks D and G): a stop between a market's minutes and their higher timeframes left
+    # minutes stored and covered with no 5m to 1M candles above them, and no later run saw it. Now the transaction that
+    # stores minutes records, per timeframe, the first minute whose higher candles are still to build. A rebuild that covers
+    # it clears it, in its own transaction. Whatever stops in between, finish_pending builds the rest from the minutes.
+    def _pending_row(self, coin):
+        r = self.db.execute(
+            "SELECT v FROM meta WHERE k=?", (PENDING + coin,)
+        ).fetchone()
+        return json.loads(r[0]) if r else {}
+
+    def _put_pending(self, coin, cur):
+        if cur:
+            self.db.execute(
+                "INSERT OR REPLACE INTO meta VALUES (?,?)",
+                (PENDING + coin, json.dumps(cur)),
+            )
+        else:
+            self.db.execute("DELETE FROM meta WHERE k=?", (PENDING + coin,))
+
+    def _mark_pending(self, coin, t):
+        """Inside the caller's transaction: the higher candles from minute t on are still to build, in every timeframe."""
+        cur = self._pending_row(coin)
+        new = {tf: min(cur.get(tf, t), int(t)) for tf in AGG_TFS}
+        if new != cur:
+            self._put_pending(coin, new)
+
+    def pending(self, coin=None):
+        """{coin: {tf: first minute ms}} of the higher candles still to build (a stop came between the minutes and them)."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT k, v FROM meta WHERE k LIKE ?", (PENDING + "%",)
+            ).fetchall()
+        out = {k[len(PENDING) :]: json.loads(v) for k, v in rows}
+        return {coin: out[coin]} if coin and coin in out else ({} if coin else out)
+
+    def finish_pending(self, log=None):
+        """Build the higher candles a stop left out, from the minutes, market by market. Returns the markets built."""
+        done = []
+        for coin, tfs in sorted(self.pending().items()):
+            t0 = time.time()
+            for tf, frm in sorted(tfs.items(), key=lambda x: AGG_TFS.index(x[0])):
+                self.rebuild_agg(coin, frm=frm, tfs=(tf,))
+            done.append(coin)
+            if log:
+                log(
+                    f"{coin}: the higher candles a stop left out are built, from "
+                    f"{time.strftime('%Y-%m-%d %H:%M', time.gmtime(min(tfs.values()) / 1000))} UTC, "
+                    f"{time.time() - t0:.0f} s"
+                )
+        return done
+
     def rebuild_agg(self, coin, frm=None, tfs=AGG_TFS):
         """(Re)build the higher timeframes from 1m, from the bucket that contains frm (all when None)."""
         with self.lock:
@@ -597,6 +653,12 @@ class History:
                         "INSERT INTO agg VALUES (?,?,?,?,?,?,?,?,?)",
                         ((coin, tf, *r) for r in out),
                     )
+                    cur = self._pending_row(coin)
+                    if (
+                        tf in cur and cur[tf] >= start
+                    ):  # every pending minute of this timeframe is built now
+                        del cur[tf]
+                        self._put_pending(coin, cur)
                     self.db.execute("COMMIT")
                 except Exception:
                     self.db.execute("ROLLBACK")
@@ -899,6 +961,7 @@ class History:
             "first": a,
             "last": b,
             "spans": self.spans(coin),
+            "pending": self.pending(coin).get(coin),
         }
 
 
