@@ -223,7 +223,7 @@ class Refresher(threading.Thread):
     def run_full(self, coins):
         """After a break of months: each market's map continued to now in one run with no cut, market by market and timed.
         A cut run saves nothing of its market, so the small steps would start the same market again and again."""
-        base = self.cmd or ["node", "--no-warnings", self.script, "--quiet"]
+        base = self.cmd or [node_path.node(), "--no-warnings", self.script, "--quiet"]
         for coin in coins:
             if self._halt.is_set():
                 return

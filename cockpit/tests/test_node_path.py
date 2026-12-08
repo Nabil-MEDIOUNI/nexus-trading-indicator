@@ -104,6 +104,14 @@ class Found(unittest.TestCase):
         ) as run:
             ref.run_once()
         self.assertEqual(run.call_args[0][0][0], NODE)
+        # the map's build with no cut after a break of months (block G came beside this block, 2026-12-08)
+        with mock.patch.object(
+            market_map.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess([], 0, "", ""),
+        ) as run:
+            ref.run_full(["BTC"])
+        self.assertEqual(run.call_args[0][0][0], NODE)
         # the first load's map builds
         self.assertEqual(load_first_load().map_command("BTC")[0], NODE)
 
