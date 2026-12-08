@@ -174,6 +174,19 @@ def ready(index_path, coins):
     return set(coins) <= got
 
 
+def progress(index_path, coins):
+    """How many of these markets have been counted at least once: the first count writes a market's row of `upto` when
+    it ends that market, so this is how far the first count is (the Simulator says it while it waits)."""
+    if not os.path.isfile(index_path):
+        return 0
+    idx = _open_index(index_path)
+    try:
+        got = {r[0] for r in idx.execute("SELECT coin FROM upto")}
+    finally:
+        idx.close()
+    return len(set(coins) & got)
+
+
 def count(index_path, coin, date):
     """(candles counted, candles the date can hold) of a market's Berlin date."""
     idx = _open_index(index_path)

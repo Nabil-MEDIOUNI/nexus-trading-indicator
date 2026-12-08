@@ -202,6 +202,106 @@ class Rounds(RoundsBase):
         course = self.made()
         self.problem(self.deal(course["id"], "nr1"), 503, "days-not-ready")
 
+    def history_is(self, state, text):
+        """The history's state, as market_candles.history_status says it (history_state.py)."""
+        import market_candles
+
+        saved = market_candles.history_status
+        market_candles.history_status = lambda now_ms=None: {
+            "state": state,
+            "text": text,
+        }
+        self.addCleanup(setattr, market_candles, "history_status", saved)
+
+    def test_with_no_history_the_deal_says_so_and_how_to_load_it_never_try_again_in_a_minute(
+        self,
+    ):
+        # PLATFORM-READY.md Part 9: "try again in a minute" is not true when the history is not on this computer
+        course = self.made()
+        self.history_is(
+            "absent",
+            "The history is not on this computer yet. Start the first load with npm run first-load.",
+        )
+        body = self.problem(self.deal(course["id"], "na1"), 503, "days-not-ready")
+        self.assertEqual(
+            body["detail"],
+            "The history is not on this computer yet. Start the first load with npm run first-load."
+            " The days are counted once the history is in.",
+        )
+        self.assertEqual(body["title"], "No day can be dealt yet")
+        self.assertEqual(body["state"], "absent")
+        self.assertNotIn("minute", body["detail"])
+        got = self.req("GET", "/api/v1/days")
+        self.assertEqual(got[0], 200)
+        self.assertEqual(
+            {k: got[2][k] for k in ("ready", "state", "counted", "total")},
+            {
+                "ready": False,
+                "state": "absent",
+                "counted": 0,
+                "total": len(markets.COINS),
+            },
+        )
+
+    def test_while_the_first_load_runs_the_deal_says_where_it_stands(self):
+        course = self.made()
+        line = "Loading the history: the archives, 12 of 73 markets, BTC in work, about 3 hours left."
+        self.history_is("loading", line)
+        body = self.problem(self.deal(course["id"], "nl1"), 503, "days-not-ready")
+        self.assertEqual(
+            body["detail"], line + " The days are counted once the history is in."
+        )
+        self.history_is("stopped", "Stopped: the disk is nearly full.")
+        body = self.problem(self.deal(course["id"], "ns1"), 503, "days-not-ready")
+        self.assertEqual(
+            body["detail"],
+            "Stopped: the disk is nearly full. The days are counted once the history is in.",
+        )
+
+    def test_while_the_first_count_runs_the_days_say_how_far_it_is(self):
+        # PLATFORM-READY.md Part 9: the first count runs once the history is in, and until it ends the Simulator says so
+        self.history_is("current", "Current: every market has its candles to 21:09.")
+        self.h.candles("BTC", utc(2024, 1, 8, 23), 288)
+        R.build(self.h.path, self.index, ("BTC", "ETH", "SOL"))
+        n = len(markets.COINS)
+        got = self.req("GET", "/api/v1/days")[2]
+        self.assertEqual(
+            got,
+            {
+                "ready": False,
+                "state": "counting",
+                "text": f"Counting the past days: 3 of {n} markets. A day can be dealt when the count ends.",
+                "counted": 3,
+                "total": n,
+            },
+        )
+        course = self.made()
+        body = self.problem(self.deal(course["id"], "nc1"), 503, "days-not-ready")
+        self.assertEqual(body["title"], "The days are being counted")
+        self.assertEqual(body["detail"], got["text"])
+        # the count ends: the days are ready, a day is dealt
+        self.days("BTC", ["2024-01-09"])
+        self.assertEqual(
+            self.req("GET", "/api/v1/days")[2],
+            {"ready": True, "state": "ready", "text": "", "counted": n, "total": n},
+        )
+        self.assertEqual(self.deal(course["id"], "nc2")[0], 201)
+        # the state of the days is only read
+        st, h, _ = self.req("POST", "/api/v1/days", {}, key="nd1")
+        self.assertEqual(st, 405)
+        self.assertEqual(h.get("Allow"), "GET")
+        # the server's own guard: only this computer (a read needs no more: no other site can read its answer)
+        import urllib.error
+        import urllib.request
+
+        r = urllib.request.Request(
+            self.api.base + "/api/v1/days", headers={"Host": "evil.example"}
+        )
+        with self.assertRaises(urllib.error.HTTPError) as got:
+            urllib.request.urlopen(r, timeout=15)
+        got.exception.close()
+        self.assertEqual(got.exception.code, 403)
+
     def test_a_date_dealt_in_one_course_is_never_dealt_blind_in_another(self):
         # the trader is one person: what he saw in one course he has seen (docs/simulator.md, Seen)
         self.days("BTC", ["2024-01-09", "2024-01-10"])

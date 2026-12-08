@@ -1854,11 +1854,16 @@ def _rounds(method, cid, rest, headers, read_body, query=""):
                     choices[seed % len(choices)] if choices else None
                 )  # a random unseen day
         except S.NotReady as err:
+            # what stands in the way, from the history's state: never "try again in a minute" when a minute changes nothing
+            why = S.days_state(c.get("markets") or None)
             raise Problem(
                 503,
                 "days-not-ready",
-                "The days are being counted",
-                "The past days are still being counted. Try again in a minute. A Cockpit without the Kraken history on this computer has no days to show.",
+                "The days are being counted"
+                if why["state"] == "counting"
+                else "No day can be dealt yet",
+                why["text"] or "The past days are still being counted.",
+                more={"state": why["state"]},
             ) from err
         if not got:
             raise Problem(
@@ -3240,6 +3245,18 @@ def handle(method, path, headers, read_body, query=""):
             return _shapes(method, headers, read_body)
         if parts[:1] == ["search"]:
             return _search(method, read_body)
+        if parts == [
+            "days"
+        ]:  # whether a day can be dealt, and if not why (simulator_rounds.days_state)
+            if method != "GET":
+                raise Problem(
+                    405,
+                    "method-not-allowed",
+                    "Not allowed",
+                    "The state of the days is only read.",
+                    headers={"Allow": "GET"},
+                )
+            return 200, {}, S.days_state()
         if parts[:1] != ["courses"]:
             raise Problem(404, "not-found", "Not found", "No such address in the API.")
         rest = parts[1:]

@@ -173,6 +173,9 @@ class TheServerWhileTheJobRuns(Case):
         try:
             w = live_runner.HistoryWork()
             w.first_load = lambda: None
+            w.days = (
+                lambda: None
+            )  # the count of the days has its own test below, and never counts this computer's history
             w.once()
             self.assertEqual(started, [])
             store.local = object()  # the history appears
@@ -191,6 +194,53 @@ class TheServerWhileTheJobRuns(Case):
                 os.environ.pop("NEXUS_LIVE_DETECT", None)
             else:
                 os.environ["NEXUS_LIVE_DETECT"] = saved[2]
+
+    def test_the_first_count_of_the_days_starts_once_the_history_is_in_and_no_first_load_runs(
+        self,
+    ):
+        # PLATFORM-READY.md Part 9: the first count of the readable days runs when the history is in, never over half a
+        # history while the first load still loads it
+        import live_runner
+        import market_candles
+
+        started = []
+
+        class Counter:
+            def __init__(self, history, index, coins, log=None):
+                self.args = (history, index, coins)
+
+            def start(self):
+                started.append(self.args)
+
+        class Store:
+            local = None
+
+        store, loading = Store(), [True]
+        saved = (
+            market_candles.candles,
+            live_runner.readable_days.Counter,
+            live_runner.first_load_state.in_progress,
+        )
+        market_candles.candles = lambda: store
+        live_runner.readable_days.Counter = Counter
+        live_runner.first_load_state.in_progress = lambda state=None: loading[0]
+        try:
+            w = live_runner.HistoryWork()
+            self.assertIsNone(w.days(), "no history: nothing to count")
+            store.local = object()  # the first load made the history, and still runs
+            self.assertIsNone(w.days(), "never while the first load runs")
+            loading[0] = False  # the first load is done
+            w.days()
+            w.days()
+            self.assertEqual(len(started), 1, "started once")
+            self.assertEqual(started[0][1], live_runner.simulator_rounds.INDEX())
+            self.assertEqual(len(started[0][2]), len(K.PAIRS), "every market")
+        finally:
+            (
+                market_candles.candles,
+                live_runner.readable_days.Counter,
+                live_runner.first_load_state.in_progress,
+            ) = saved
 
     def test_the_server_looks_for_the_first_load_every_ten_minutes(self):
         import live_runner

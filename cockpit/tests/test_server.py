@@ -41,6 +41,8 @@ os.environ.setdefault(
 os.environ.setdefault("NEXUS_MAP_DB", os.path.join(TMP, "history", "market-map.sqlite"))
 # and never the real state files of the long jobs (the first load writes one in the data home)
 os.environ.setdefault("NEXUS_JOBS_DIR", os.path.join(TMP, "jobs"))
+# and never the computer's own index of the readable days (a test that deals names its own)
+os.environ.setdefault("NEXUS_READABLE_INDEX", os.path.join(TMP, "readable-days.sqlite"))
 os.environ["NEXUS_FIRST_LOAD"] = (
     "0"  # and a test never starts the first load of the history
 )

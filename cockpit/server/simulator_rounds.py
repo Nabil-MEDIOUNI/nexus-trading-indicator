@@ -416,6 +416,51 @@ class NotReady(Exception):
     """The readable days' index is not there yet."""
 
 
+AFTER_HISTORY = "The days are counted once the history is in."
+
+
+def days_state(coins=None):
+    """Whether a day can be dealt from these markets (every market by default), and when not, why, in one true sentence
+    from where the history stands (history_state.py, the status panel's history row):
+      ready      every market is counted: a day can be dealt
+      absent     the history is not on this computer yet (it says how the first load starts)
+      loading    the first load runs: its step, the markets done, the market in work, a time left from a measured pace
+      stopped    the first load stopped, with its reason
+      counting   the history is in and the first count of the readable days runs: how many markets it counted
+      off        a test server that reads no history (NEXUS_HISTORY=0): its days come from the index it was given
+    2026-12-08 (PLATFORM-READY.md Part 9): the deal said "Try again in a minute" whatever stood in the way, and with no
+    history a minute changes nothing."""
+    coins = list(coins or markets.COINS)
+    path, total = INDEX(), len(coins)
+    if readable_days.ready(path, coins):
+        return {
+            "ready": True,
+            "state": "ready",
+            "text": "",
+            "counted": total,
+            "total": total,
+        }
+    counted = readable_days.progress(path, coins)
+    import market_candles
+
+    h = market_candles.history_status()
+    st = h.get("state")
+    if st in ("absent", "loading", "stopped"):
+        text = f"{h['text']} {AFTER_HISTORY}"
+    elif st == "off":
+        text = h["text"]
+    else:  # behind or current: the candles are in, the count runs (live_runner.HistoryWork.days)
+        st = "counting"
+        text = f"Counting the past days: {counted} of {total} markets. A day can be dealt when the count ends."
+    return {
+        "ready": False,
+        "state": st,
+        "text": text,
+        "counted": counted,
+        "total": total,
+    }
+
+
 def draw(c, key, seen=()):
     """The (market, date) a deal with this key gives the course, or None when no day is left. A day is dealt from every
     market of the list. `seen`: the dates seen in every course (the trader is one person)."""
