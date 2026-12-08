@@ -1,0 +1,4 @@
+interface:
+  display_name: "Until Done"
+  short_description: "Carry any task to its end in measured rounds, a goal sheet, a ledger and a fresh review"
+  default_prompt: "Use $until-done. Read the task's state first (the project's own, else the until-done task folder), then run rounds until every check on the goal sheet passes."
