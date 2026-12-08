@@ -55,6 +55,15 @@ SETUP = {
 }
 
 
+def started_alone(args):
+    """A child in its own session, as the scout starts a run: on macOS and Linux stop kills its group, never the runner's."""
+    p = subprocess.Popen(args, start_new_session=True)
+    if os.name != "nt" and os.getpgid(p.pid) == os.getpgrp():
+        p.kill()
+        raise AssertionError("the child shares the test runner's group")
+    return p
+
+
 class ScoutBase(TK.CheckBase):
     def setUp(self):
         super().setUp()
@@ -365,7 +374,7 @@ class Stress(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_a_run_stopped_half_way_says_so_and_its_process_ends(self):
-        p = subprocess.Popen(["python", "-c", "import time; time.sleep(60)"])
+        p = started_alone(["python", "-c", "import time; time.sleep(60)"])
         with B._lock:
             B._jobs["r-stop"] = {"state": "running", "done": 2, "of": 5, "proc": p}
         try:
@@ -442,7 +451,7 @@ class ReviewOne(ScoutBase):
         try:
             child = os.path.join(d, "child.pid")
             code = f"import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); open(r'{child}', 'w').write(str(p.pid)); time.sleep(60)"
-            p = subprocess.Popen(["python", "-c", code])
+            p = started_alone(["python", "-c", code])
             t0 = time.time()
             while not os.path.exists(child) and time.time() - t0 < 20:
                 time.sleep(0.1)
@@ -571,3 +580,31 @@ class OwnGroup(unittest.TestCase):
                 else:
                     setattr(B.os, k, f)
         self.assertEqual(calls, [("one", 7), ("group", 900)])
+
+    def test_the_stop_tests_start_their_child_in_its_own_session(self):
+        got = {}
+
+        class Started:
+            pid = 1
+
+        def fake(args, **kw):
+            got.update(kw)
+            return Started()
+
+        saved = (
+            subprocess.Popen,
+            getattr(os, "getpgid", None),
+            getattr(os, "getpgrp", None),
+        )
+        subprocess.Popen = fake
+        os.getpgid, os.getpgrp = (lambda pid: 2), (lambda: 3)
+        try:
+            started_alone(["python", "-c", "pass"])
+        finally:
+            subprocess.Popen = saved[0]
+            for k, f in (("getpgid", saved[1]), ("getpgrp", saved[2])):
+                if f is None:
+                    delattr(os, k)
+                else:
+                    setattr(os, k, f)
+        self.assertIs(got.get("start_new_session"), True, got)
