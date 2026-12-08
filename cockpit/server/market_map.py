@@ -19,6 +19,7 @@ import time
 
 import data_home
 import markets
+import node_path
 from http_utils import HttpError
 
 TFS = ("1m", "5m", "15m", "1h", "4h", "1d", "1w")
@@ -194,7 +195,7 @@ class Refresher(threading.Thread):
             pass
         try:
             r = subprocess.run(
-                self.cmd or ["node", "--no-warnings", self.script, "--quiet"],
+                self.cmd or [node_path.node(), "--no-warnings", self.script, "--quiet"],
                 capture_output=True,
                 text=True,
                 timeout=CUT_S,

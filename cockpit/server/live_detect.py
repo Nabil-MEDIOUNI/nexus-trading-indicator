@@ -16,6 +16,7 @@ import time
 import clock
 
 import backtest_store
+import node_path
 import reviews_files
 
 
@@ -98,7 +99,7 @@ class Detector(threading.Thread):
         self._halt.set()
 
     def _node(self, since=None):
-        args = ["node", "--no-warnings", self.script]
+        args = [node_path.node(), "--no-warnings", self.script]
         if since:
             args += ["--since", str(int(since))]
         r = subprocess.run(

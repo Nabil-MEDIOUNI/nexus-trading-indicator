@@ -79,6 +79,7 @@ import live_runner
 import status_api
 from http_utils import HttpError
 from power import keep_awake
+import node_path
 
 log = logging.getLogger("nexus")
 SECURITY_HEADERS = {
@@ -883,6 +884,14 @@ def port_holder(port):
     )
 
 
+def node_line():
+    """Block K: where node was found when the server started, or the fix (node_path.status)."""
+    s = node_path.status()
+    if not s["path"]:
+        return "not found: " + s["fix"]
+    return s["path"] + (f", {s['version']}" if s["version"] else "")
+
+
 def start_rows(port, mode, warm, color, awake=False):
     """The banner's rows: where to open it, what runs, where the data and the log are."""
     restarts = (
@@ -928,6 +937,7 @@ def start_rows(port, mode, warm, color, awake=False):
         ("Alerts", alerts),
         ("Data", short_path(shared.JOURNAL_DIR)),
         ("History", short_path(history) + size),
+        ("Node", node_line()),
         ("Log file", short_path(console_log.log_file()) + ", one a day, 14 days kept"),
         (
             "Sleep",
@@ -1013,6 +1023,9 @@ def main(argv=None):
     # after the port is ours: a start that cannot run (another server holds the port) never moves the data under it
     move_old_data()
     awake = keep_awake()
+    # node looked up once, at the start: every tool runs it by this full path
+    if not node_path.look():
+        log.error("the desk is stopped: %s", node_path.FIX)
     serve_ipv6_loopback(args.port, AppHandler)
     mode = (
         "production bundle"

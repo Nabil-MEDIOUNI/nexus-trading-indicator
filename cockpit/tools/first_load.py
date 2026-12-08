@@ -37,6 +37,7 @@ import first_load_state as S  # noqa: E402
 import history_keeper  # noqa: E402
 import kraken_history as K  # noqa: E402
 import markets  # noqa: E402
+import node_path  # noqa: E402
 import power  # noqa: E402
 
 MIN = K.MIN
@@ -89,7 +90,7 @@ def ordered(coins):
 
 def map_command(coin):
     """The builder of the market map for one market, from its start (tools/build-map.js, unchanged)."""
-    return ["node", "--no-warnings", MAP_SCRIPT, "--coins", coin, "--full"]
+    return [node_path.node(), "--no-warnings", MAP_SCRIPT, "--coins", coin, "--full"]
 
 
 def berlin(ms, now_ms=None):

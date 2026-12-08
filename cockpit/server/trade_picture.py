@@ -17,6 +17,7 @@ import reviews_clock
 import reviews_moments
 import reviews_store
 import market_map
+import node_path
 import shared
 import market_candles
 from http_utils import HttpError
@@ -188,7 +189,7 @@ def entry_state(trade):
     try:
         r = subprocess.run(
             [
-                "node",
+                node_path.node(),
                 "--no-warnings",
                 ENTRY_STATE,
                 trade["coin"],
