@@ -16,21 +16,31 @@
   python cockpit/tools/kraken_history.py backup [FOLDER]        a checked copy of the whole history, made while the server runs
                                                                 (default: a backups folder beside the history file, the 2 newest
                                                                 kept). An outside drive keeps it safe from a lost laptop.
+  python cockpit/tools/kraken_history.py restore FILE [--yes]   put a backup back in the history's place, with the desk stopped.
+                                                                The backup is checked first. The old files are moved aside
+                                                                with the Berlin date and time in their name, never deleted. Old
+                                                                files with candles are moved only on a "y" (--yes gives it).
+                                                                The keeper fills the rest from Kraken once the desk runs.
 COINS: comma separated (default every market of engine/markets.js). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
 """
 
 import csv
+import datetime
 import io
 import os
+import pathlib
+import sqlite3
 import sys
 import time
 import zipfile
+import zoneinfo
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
 )
 import kraken_history as K  # noqa: E402
+import history_keeper  # noqa: E402
 
 MIN = K.MIN
 ARCHIVE_TF = {"5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
@@ -338,7 +348,225 @@ def cmd_status(h, coins):
         )
 
 
+# ---------------------------------------------------------------- restore (PLATFORM-READY.md block M)
+BERLIN = zoneinfo.ZoneInfo("Europe/Berlin")
+# the writers of a history: the keeper of a running server and the first load. Each holds its lock beside the history.
+WRITER_LOCKS = (".keeper.lock", ".first-load.lock")
+# what SQLite keeps beside a history: the write ahead log, its index and a rollback journal. They move with the main file.
+SIDE_FILES = ("", "-wal", "-shm", "-journal")
+
+
+class Refused(Exception):
+    """A restore that does nothing. Its text is the one line the command says."""
+
+
+def berlin(ms, fmt="%d %B %Y %H:%M"):
+    return datetime.datetime.fromtimestamp(ms / 1000, BERLIN).strftime(fmt)
+
+
+def _open_ro(path):
+    """Read only, and writing nothing beside the file: a read only open of a file in WAL mode leaves an empty -wal and -shm
+    beside it. With no -wal there is nothing in one to read, so the file is opened as immutable. With a -wal, SQLite reads
+    it (its candles count). as_uri escapes the path, as the backup's check does: a "#" or a "%" in a folder name."""
+    path = os.path.abspath(path)
+    mode = "?mode=ro" if os.path.exists(path + "-wal") else "?mode=ro&immutable=1"
+    return sqlite3.connect(pathlib.Path(path).as_uri() + mode, uri=True)
+
+
+def check_history_file(path):
+    """SQLite's full integrity check of a history file, then its candles. Returns (problem, last ms): problem is None when the
+    file is a whole history with candles, else one plain sentence. last: the end of its latest covered range."""
+    try:
+        c = _open_ro(path)
+    except sqlite3.Error as e:
+        return f"{path} cannot be opened ({e})", None
+    try:
+        try:
+            got = c.execute("PRAGMA integrity_check").fetchall()
+        except (
+            sqlite3.DatabaseError
+        ) as e:  # a page too broken to walk, or no SQLite file at all
+            return f"{path} failed SQLite's check ({e})", None
+        if [r[0] for r in got] != ["ok"]:
+            return f"{path} failed SQLite's check: {got[0][0]}", None
+        if not c.execute("SELECT 1 FROM m1 LIMIT 1").fetchone():
+            return f"{path} holds no candles", None
+        last = c.execute("SELECT max(t1) FROM span").fetchone()[0]
+        if last is None:
+            return f"{path} holds candles but no covered range", None
+        return None, int(last)
+    except sqlite3.Error as e:
+        return f"{path} is not a candle history ({e})", None
+    finally:
+        c.close()
+
+
+def holds_candles(path):
+    """True when the history at path holds candles. A file that cannot be read counts as holding them: it is asked about."""
+    try:
+        c = _open_ro(path)
+        try:
+            return bool(c.execute("SELECT 1 FROM m1 LIMIT 1").fetchone())
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return True
+
+
+def aside_name(dest, stamp):
+    """The name beside the history its old files move to: kraken-history.before-restore-<Berlin date and time>.sqlite, its
+    -wal and -shm keeping SQLite's names so the three still open together."""
+    root, ext = os.path.splitext(dest)
+    base, n = f"{root}.before-restore-{stamp}", 1
+    while any(
+        os.path.exists(f"{base}{'' if n == 1 else f'-{n}'}{ext}{s}") for s in SIDE_FILES
+    ):
+        n += 1
+    return f"{base}{'' if n == 1 else f'-{n}'}{ext}"
+
+
+def move_aside(dest, stamp):
+    """Moves the history's files that exist to the name aside, all or none. Returns [(from, to)]. Never writes over a file."""
+    target, moved = aside_name(dest, stamp), []
+    try:
+        for s in SIDE_FILES:
+            if os.path.exists(dest + s):
+                os.rename(dest + s, target + s)
+                moved.append((dest + s, target + s))
+    except OSError as e:
+        for a, b in reversed(moved):
+            os.rename(b, a)
+        raise Refused(
+            f"the old history could not be moved aside ({e}): stop the desk first (npm run background:off), then run restore again"
+        ) from e
+    return moved
+
+
+def restore(src, dest=None, ask=None, log=print, now_ms=None):
+    """Puts the backup `src` in the history's place `dest` (NEXUS_KRAKEN_DB or the default). In this order, so a stop at any
+    point leaves either the old files where they were, or the old place empty with the old files aside, or the whole new
+    file, never half of one:
+      1. refuses while a writer holds the history (the keeper of a running desk, the first load)
+      2. checks the backup with SQLite's integrity check, and that it holds candles and their covered range
+      3. asks before it moves old files that hold candles (ask() answers True for "y"), and does nothing without a yes
+      4. copies the backup beside the history as a .part file, and checks the copy again
+      5. moves the old files aside (the main file, its -wal, -shm and -journal), then renames the copy into place
+    Nothing is ever deleted, only the copy of its own when a step fails. Raises Refused with the one line to say.
+    Returns {"path", "aside", "last"}: last is the end of the backup's latest covered range."""
+    src = os.path.abspath(src)
+    dest = os.path.abspath(dest or K.default_db())
+    if not os.path.isfile(src):
+        raise Refused(f"no restore: {src} is not a file")
+    if os.path.normcase(src) == os.path.normcase(dest):
+        raise Refused(f"no restore: {src} is the history itself")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    locks = []
+    try:
+        for suffix in WRITER_LOCKS:
+            f = history_keeper.take_lock(dest + suffix)
+            if f is None:
+                raise Refused(
+                    "no restore: the desk or the first load is writing the history. Stop the desk first "
+                    "(npm run background:off, or close the server's window), then run restore again"
+                )
+            locks.append(f)
+        log(f"restore: checking {src}")
+        t0 = time.time()
+        problem, last = check_history_file(src)
+        if problem:
+            raise Refused(f"no restore: {problem}. Nothing was moved")
+        log(f"restore: the backup is whole ({time.time() - t0:.0f} s)")
+        old = [dest + s for s in SIDE_FILES if os.path.exists(dest + s)]
+        if old and holds_candles(dest):
+            if not (
+                ask
+                and ask(
+                    f"{dest} holds candles. Move it aside and put the backup in its place?"
+                )
+            ):
+                raise Refused(
+                    "no restore: the history holds candles and the answer was not y. Nothing was moved"
+                )
+        now_ms = now_ms or int(time.time() * 1000)
+        stamp = berlin(now_ms, "%Y%m%d-%H%M%S")
+        part = f"{dest}.restore-{stamp}.part"
+        try:
+            log("restore: copying")
+            s = _open_ro(src)
+            try:
+                d = sqlite3.connect(part)
+                try:
+                    s.backup(d)
+                    # a plain file like the backup: the server's History puts it in WAL mode when it opens it
+                    d.execute("PRAGMA journal_mode=DELETE")
+                finally:
+                    d.close()
+            finally:
+                s.close()
+            with open(part, "rb+") as f:
+                os.fsync(f.fileno())
+            problem, _ = check_history_file(part)
+            if problem:
+                raise Refused(f"no restore: the copy {problem}. Nothing was moved")
+            moved = move_aside(dest, stamp)
+            try:
+                os.rename(part, dest)
+            except OSError as e:  # the old files go back where they were
+                for a, b in reversed(moved):
+                    os.rename(b, a)
+                raise Refused(
+                    f"no restore: the copy could not take the history's place ({e}). Nothing was moved"
+                ) from e
+            for a, b in moved:
+                log(f"restore: moved {a} to {b}")
+        except BaseException:
+            if os.path.exists(part):
+                os.remove(
+                    part
+                )  # only the copy of its own, never a file of the trader's
+            raise
+    finally:
+        for f in locks:
+            f.close()
+    return {"path": dest, "aside": [b for _, b in moved], "last": last}
+
+
+def ask_terminal(question):
+    """y or n on the terminal. No terminal, or anything but y, is a no."""
+    try:
+        return input(f"{question} (y or n) ").strip().lower() == "y"
+    except EOFError:
+        return False
+
+
+def cmd_restore(args):
+    yes = "--yes" in args
+    files = [a for a in args if a != "--yes"]
+    if len(files) != 1:
+        print(
+            "restore: name one backup file, for example: python cockpit/tools/kraken_history.py restore D:\\backup.sqlite"
+        )
+        return 2
+    try:
+        got = restore(
+            files[0],
+            ask=(lambda q: True) if yes else ask_terminal,
+            log=lambda m: print(m, flush=True),
+        )
+    except Refused as e:
+        print(e, flush=True)
+        return 1
+    print(f"restore done: {got['path']}")
+    print(
+        f"The backup's last minute is {berlin(got['last'] - MIN)} Berlin time. Start the desk: its keeper fills every "
+        "market from there to now by itself."
+    )
+    return 0
+
+
 def main(argv):
+    if argv and argv[0] == "restore":
+        return cmd_restore(argv[1:])
     if argv and argv[0] == "backup":
         path = K.backup(
             argv[1] if len(argv) > 1 else None, log=lambda m: print(m, flush=True)
