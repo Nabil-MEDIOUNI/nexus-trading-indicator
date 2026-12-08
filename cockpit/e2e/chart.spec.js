@@ -167,7 +167,11 @@ test.describe("the chart", () => {
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
     // scrolled back: the same moment stays at the right edge
     await page.evaluate(() => { const c = ChartView.chart, ts = c.chart.timeScale(), lr = ts.getVisibleLogicalRange(); ts.setVisibleLogicalRange({ from: lr.from - 300, to: lr.to - 300 }); });
+    // the library applies a new range a frame later (nexus-chart.js placeView): read the moment once it has landed. Read at
+    // once, it was still the live edge in seven runs of ten (2026-12-08), and the test failed one run in three
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const before = (await rightTime()).right;
+    expect(before).toBeLessThan((await rightTime()).last); // scrolled back, not at the live edge
     await page.locator('#cvTfs [data-tf="1h"]').click();
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h");
     v = await rightTime();
