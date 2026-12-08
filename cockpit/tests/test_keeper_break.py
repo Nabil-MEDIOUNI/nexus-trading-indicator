@@ -434,5 +434,134 @@ class AfterMonthsAway(Case):
         self.assertTrue(k.map_waits(), "sixty days: the build with no cut follows")
 
 
+class TheMapRefresher(unittest.TestCase):
+    def test_the_build_with_no_cut_runs_market_by_market_and_the_small_step_waits(self):
+        import market_map
+
+        ran = []
+        real = market_map.subprocess.run
+
+        def run(cmd, **kw):
+            ran.append((cmd, kw.get("timeout")))
+
+            class R:
+                returncode, stdout, stderr = 0, "", ""
+
+            return R()
+
+        full = [["BTC", "ETH"]]
+        hold = [False]
+        r = market_map.Refresher(
+            "x",
+            cmd=["build-map"],
+            hold=lambda: hold[0],
+            full=lambda: full.pop() if full else [],
+            log=lambda m: None,
+        )
+        market_map.subprocess.run = run
+        try:
+            hold[0] = True
+            self.assertFalse(r.run_once())  # a long break is caught up: no small step
+            hold[0] = False
+            self.assertTrue(r.run_once())
+            self.assertEqual(
+                ran,
+                [
+                    (["build-map", "--coins", "BTC"], None),
+                    (["build-map", "--coins", "ETH"], None),
+                ],
+            )
+            ran.clear()
+            r.run_once()  # then the small steps again, with their cut
+            self.assertEqual(ran, [(["build-map"], market_map.CUT_S)])
+        finally:
+            market_map.subprocess.run = real
+
+
+class OpenTradesComeFirst(unittest.TestCase):
+    def test_the_markets_with_an_open_trade_oldest_first(self):
+        import backtest_store
+
+        d = tempfile.mkdtemp(prefix="nexus-open-coins-")
+        self.addCleanup(shutil.rmtree, d, True)
+
+        def trade(i, coin, state, exit=None, at=0, source="live"):
+            return {
+                "id": f"t{i}",
+                "coin": coin,
+                "source": source,
+                "entry": 1.0,
+                "stop": 0.9,
+                "target": 1.2,
+                "side": 1,
+                "orderAt": at,
+                "live": {"state": state},
+                "result": {"exit": exit, "R": 1} if exit else None,
+            }
+
+        backtest_store._write_backtest_trades(
+            d,
+            [
+                trade(1, "SOL", "active", at=300),
+                trade(2, "ADA", "entry", at=100),
+                trade(3, "ETH", "closed", exit="target", at=50),
+                trade(4, "XRP", "active", at=10, source="backtest"),
+                trade(5, "SOL", "active", at=200),
+                trade(6, "DOT", "forming", at=5),
+            ],
+        )
+        self.assertEqual(backtest_store.open_coins(d), ["ADA", "SOL"])
+
+    def test_the_server_hands_them_to_the_keeper_and_the_map_waits_on_it(self):
+        import live_runner
+
+        w = live_runner.HistoryWork()
+
+        class K:
+            def map_waits(self):
+                return True
+
+            def take_map_full(self):
+                return ["BTC"]
+
+        self.assertEqual(w.map_full(), [])
+        # the keeper it starts reads the open trades of the server's own store
+        import backtest_store
+        import market_candles
+        import shared
+
+        made = {}
+
+        class Started:
+            def __init__(self, local, **kw):
+                made.update(kw, local=local)
+
+            def start(self):
+                pass
+
+        saved = (
+            live_runner.history_keeper.Keeper,
+            market_candles.candles,
+            backtest_store.open_coins,
+        )
+        live_runner.history_keeper.Keeper = Started
+        market_candles.candles = lambda: type("C", (), {"local": "history"})()
+        backtest_store.open_coins = lambda d: ["ADA"] if d == shared.REVIEWS_DIR else []
+        try:
+            w.history()
+            mine = made["first"]()
+        finally:
+            (
+                live_runner.history_keeper.Keeper,
+                market_candles.candles,
+                backtest_store.open_coins,
+            ) = saved
+        self.assertEqual(made["local"], "history")
+        self.assertEqual(mine, ["ADA"])
+        w.keeper = K()
+        self.assertTrue(w.map_holds())
+        self.assertEqual(w.map_full(), ["BTC"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -167,10 +167,15 @@ class MarketMap:
 class Refresher(threading.Thread):
     """Runs the map builder once a minute (it continues from where it stopped), one run at a time."""
 
-    def __init__(self, cockpit_dir, cycle=60.0, log=None, hold=None, cmd=None):
+    def __init__(
+        self, cockpit_dir, cycle=60.0, log=None, hold=None, cmd=None, full=None
+    ):
         super().__init__(daemon=True, name="market-map-refresher")
         # while the first load runs (first_load_state.in_progress) its map step builds the map: no run of this one
         self.hold = hold or (lambda: False)
+        # after a break of months (history_keeper.Keeper.take_map_full): the markets whose map is built market by market
+        # with no cut, as the first load's map step does it, instead of the small steps cut after CUT_S
+        self.full = full or (lambda: [])
         self.cmd = cmd
         self.script = os.path.join(cockpit_dir, "tools", "build-map.js")
         self.cycle = cycle
@@ -194,6 +199,13 @@ class Refresher(threading.Thread):
         except Exception:  # noqa: BLE001 - a state that cannot be read: the refresher runs as before
             pass
         try:
+            coins = list(self.full() or [])
+        except Exception:  # noqa: BLE001 - the small step runs as before
+            coins = []
+        if coins:
+            self.run_full(coins)
+            return True
+        try:
             r = subprocess.run(
                 self.cmd or [node_path.node(), "--no-warnings", self.script, "--quiet"],
                 capture_output=True,
@@ -207,3 +219,28 @@ class Refresher(threading.Thread):
         except (OSError, subprocess.SubprocessError) as e:
             self.log(f"market map update failed: {e}")
         return True
+
+    def run_full(self, coins):
+        """After a break of months: each market's map continued to now in one run with no cut, market by market and timed.
+        A cut run saves nothing of its market, so the small steps would start the same market again and again."""
+        base = self.cmd or ["node", "--no-warnings", self.script, "--quiet"]
+        for coin in coins:
+            if self._halt.is_set():
+                return
+            t0 = time.monotonic()
+            try:
+                r = subprocess.run(
+                    base + ["--coins", coin], capture_output=True, text=True
+                )  # no timeout: never cut
+                if r.returncode != 0:
+                    self.log(
+                        f"{coin}: the map after the long break failed: "
+                        + (r.stderr or r.stdout or "")[-300:]
+                    )
+                    continue
+            except (OSError, subprocess.SubprocessError) as e:
+                self.log(f"{coin}: the map after the long break failed: {e}")
+                continue
+            self.log(
+                f"{coin}: the map is built to now after the long break, {time.monotonic() - t0:.0f} s"
+            )

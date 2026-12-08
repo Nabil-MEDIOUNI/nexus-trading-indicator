@@ -833,19 +833,36 @@ def place_exits(reviews_dir, minutes, now=None, limit=50):
     return list(got)
 
 
-def settle_live(reviews_dir, minutes, now=None):
-    """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
-    from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
-    is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
-    now = clock.now_ms() if now is None else now
-    opened = [
+def open_live(items):
+    """The forward trades still open: entered by the detector, waiting for their fill or in the trade, with no exit yet."""
+    return [
         x
-        for x in backtest_trades(reviews_dir)
+        for x in items
         if x.get("source") == "live"
         and x.get("entry")
         and not (x.get("result") or {}).get("exit")
         and (x.get("live") or {}).get("state") in ("entry", "active")
     ]
+
+
+def open_coins(reviews_dir):
+    """The markets with an open trade, the oldest order first: the history keeper asks them first after a break
+    (PLATFORM-READY.md block G), so each ends on its true minute as soon as the line is back."""
+    out = []
+    for x in sorted(
+        open_live(backtest_trades(reviews_dir)), key=lambda x: x.get("orderAt") or 0
+    ):
+        if x.get("coin") and x["coin"] not in out:
+            out.append(x["coin"])
+    return out
+
+
+def settle_live(reviews_dir, minutes, now=None):
+    """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
+    from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
+    is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
+    now = clock.now_ms() if now is None else now
+    opened = open_live(backtest_trades(reviews_dir))
     ended = {}
     for x in opened:
         try:

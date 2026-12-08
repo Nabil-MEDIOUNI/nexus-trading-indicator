@@ -371,7 +371,11 @@ class HistoryWork(threading.Thread):
         local = market_candles.candles().local
         if self.keeper is None and local is not None:
             self.keeper = history_keeper.Keeper(
-                local, log=console_log.job("history"), skip=first_load_state.not_loaded
+                local,
+                log=console_log.job("history"),
+                skip=first_load_state.not_loaded,
+                # after a break the markets with an open trade come first (block G)
+                first=lambda: backtest_store.open_coins(shared.REVIEWS_DIR),
             )
             self.keeper.start()
         return self.keeper
@@ -382,10 +386,21 @@ class HistoryWork(threading.Thread):
             self.refresher = market_map.Refresher(
                 shared.COCKPIT_DIR,
                 log=console_log.job("map"),
-                hold=first_load_state.in_progress,
+                hold=self.map_holds,
+                full=self.map_full,
             )
             self.refresher.start()
         return self.refresher
+
+    def map_holds(self):
+        """The map's small steps wait while the first load runs (its first build is the job's), and while a break of
+        months is caught up (the build with no cut follows, map_full)."""
+        k = self.keeper
+        return first_load_state.in_progress() or bool(k and k.map_waits())
+
+    def map_full(self):
+        k = self.keeper
+        return k.take_map_full() if k is not None else []
 
     def detector(self):
         """Runs the validated setups on the live candles every five minutes and keeps the live rows of the backtest

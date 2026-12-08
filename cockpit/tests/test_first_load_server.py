@@ -148,7 +148,7 @@ class TheServerWhileTheJobRuns(Case):
         started = []
 
         class Keeper:
-            def __init__(self, local, log=None, skip=None):
+            def __init__(self, local, log=None, skip=None, **kw):
                 self.skip = skip
 
             def start(self):
