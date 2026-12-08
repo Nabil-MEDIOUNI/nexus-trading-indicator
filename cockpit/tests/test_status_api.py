@@ -443,16 +443,16 @@ class TheSettings(base.ServerCase):
     def test_since_when_paused_and_whether_ever_resumed(self):
         got = settings_store.load_settings()
         self.assertEqual(
-            (got["paused"], got["resumedOnce"], got["pausedAt"]), (True, False, None)
+            (got["paused"], got["everResumed"], got["pausedSince"]), (True, False, None)
         )
         settings_store.set_settings({"paused": True})  # the same: nothing moves
-        self.assertIsNone(settings_store.load_settings()["pausedAt"])
+        self.assertIsNone(settings_store.load_settings()["pausedSince"])
         settings_store.set_settings({"paused": False})
-        self.assertTrue(settings_store.load_settings()["resumedOnce"])
+        self.assertTrue(settings_store.load_settings()["everResumed"])
         with unittest.mock.patch.object(clock, "now_ms", lambda: FRI):
             settings_store.set_settings({"paused": True})
         got = settings_store.load_settings()
-        self.assertEqual((got["pausedAt"], got["resumedOnce"]), (FRI, True))
+        self.assertEqual((got["pausedSince"], got["everResumed"]), (FRI, True))
 
 
 if __name__ == "__main__":

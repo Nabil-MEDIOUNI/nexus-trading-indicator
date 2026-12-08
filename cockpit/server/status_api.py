@@ -81,11 +81,10 @@ def node_tool():
 
 
 def pause_facts():
-    """(paused, pausedSince ms | None, everResumed): the one place the detector's pause facts come from (the settings'
-    pausedAt and resumedOnce). The merge may wire settings_store.pause_facts() in here."""
-    st = settings_store.load_settings()
-    paused = bool(st.get("paused"))
-    return paused, st.get("pausedAt"), bool(st.get("resumedOnce")) or not paused
+    """(paused, pausedSince ms | None, everResumed): the one place the detector's pause facts come from, the settings
+    (settings_store.pause_facts, shared with the icon)."""
+    f = settings_store.pause_facts()
+    return f["paused"], f["pausedSince"], f["everResumed"]
 
 
 def tools_row(now):

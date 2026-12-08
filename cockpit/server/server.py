@@ -947,7 +947,7 @@ def start_rows(port, mode, warm, color, awake=False):
         ),
         (
             "Tray",
-            "the N icon beside the Windows clock: its colour is the detector's state, right click for its menu"
+            "the icon beside the Windows clock: it shows the desk's status, click it for its menu"
             if warm and os.name == "nt" and os.environ.get("NEXUS_TRAY") != "0"
             else "no icon",
         ),

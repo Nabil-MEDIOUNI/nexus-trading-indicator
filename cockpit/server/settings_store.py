@@ -40,10 +40,10 @@ SETTINGS_DEFAULTS = {
     "coins": [],  # empty: every coin
     "retired": [],  # the setup families the trader retired: no new trade, no alert, their record kept
     "paused": True,  # CLAUDE.md: a fresh start is paused, the trader starts it. the trader paused the system: the detector looks for nothing new until resumed
-    # block H: since when it is paused (ms), and whether the trader ever resumed it (a fresh desk is "not started yet",
-    # never "paused by you"). Written by set_settings when "paused" changes, never sent by the page
-    "pausedAt": None,
-    "resumedOnce": False,
+    # block I: the icon and the page say "not started yet" until the trader resumes once, then "paused by you since"
+    # (pause_facts). The server writes these two, a request never sets them.
+    "everResumed": False,
+    "pausedSince": None,
 }
 _settings_lock = threading.Lock()
 
@@ -66,6 +66,18 @@ def load_settings(strict=False):
     return out
 
 
+def pause_facts(settings=None):
+    """The detector's pause, as desk_status.headline reads it: {"paused", "pausedSince", "everResumed"}. A settings file
+    from before these keys that is not paused was resumed once."""
+    s = settings or load_settings()
+    paused = bool(s.get("paused"))
+    return {
+        "paused": paused,
+        "pausedSince": s.get("pausedSince") if paused else None,
+        "everResumed": bool(s.get("everResumed")) or not paused,
+    }
+
+
 def set_settings(body):
     """The fields given change, the others stay. Each is checked: a wrong one is refused with its reason."""
     if not isinstance(body, dict):
@@ -77,12 +89,12 @@ def set_settings(body):
         if "sounds" in body:
             cur["sounds"] = bool(body["sounds"])
         if "paused" in body:
-            was = bool(cur["paused"])
-            cur["paused"] = bool(body["paused"])
-            if cur["paused"] != was:
-                cur["pausedAt"] = clock.now_ms() if cur["paused"] else None
-            if not cur["paused"] or not was:  # it runs now, or it ran until now
-                cur["resumedOnce"] = True
+            now = bool(body["paused"])
+            if now and not cur["paused"]:
+                cur["pausedSince"] = clock.now_ms()
+            if not now:
+                cur["everResumed"], cur["pausedSince"] = True, None
+            cur["paused"] = now
         if "riskPct" in body:
             r = body["riskPct"]
             if not shared._is_number(r) or not 0.1 <= float(r) <= 5:
