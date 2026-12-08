@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "python cockpit/server/server.py 1111",
+    "doctor": "node cockpit/tools/doctor.js",
     "background:on": "python cockpit/tools/background.py on",
     "background:off": "python cockpit/tools/background.py off",
     "background:status": "python cockpit/tools/background.py status",

@@ -16,7 +16,8 @@ percent of the balance that day started with. Live starts paused.
 
 | What | Command |
 |---|---|
-| Install | `npm ci` (Node 22 or newer, Python 3.12 or newer) |
+| Install | `npm ci`, `python -m pip install -r requirements.txt` and `-r requirements-dev.txt` (Node 22.13 or newer, Python 3.12 or newer) |
+| Check this computer | `npm run doctor` (one line a check, changes nothing) |
 | Run the server | `python cockpit/server/server.py 1111`, then open http://localhost:1111 |
 | Run it in the background | `npm run background:on`, `background:status`, `background:log`, `background:off` |
 | The tray icon | started by the server (`cockpit/tools/tray.ps1`), `NEXUS_TRAY=0` keeps it off |

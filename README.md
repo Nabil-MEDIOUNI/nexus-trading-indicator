@@ -20,11 +20,18 @@ Everything is measured in R. Every clock time is Berlin time.
 
 ## Install
 
-You need Node 22 or newer and Python 3.12 or newer. Then, in this folder:
+You need Node 22.13 or newer and Python 3.12 or newer. Then, in this folder:
 
 ```
 npm ci
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+npm run doctor
 ```
+
+`requirements.txt` names `tzdata`: Windows has no time zone database of its own, and the server needs Berlin time.
+`requirements-dev.txt` names the ruff that CI pins and pre-commit, which the commit hook runs. `npm run doctor` checks this
+computer, one line a check, and says the one thing to do where something is missing. It changes nothing.
 
 The browser tests use the Chrome on this computer (`PW_CHANNEL=chrome`).
 
