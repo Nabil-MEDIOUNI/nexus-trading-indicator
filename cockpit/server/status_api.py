@@ -20,6 +20,7 @@ import console_log
 import desk_breaks
 import desk_status
 import history_state
+import history_keeper
 import http_utils
 import line_state
 import market_candles
@@ -151,9 +152,16 @@ def build(now_ms=None):
 
     # the line to Kraken, as the keeper last met it
     ln = line_state.read()
-    line, line_since = ln["line"], ln["since"]
+    line, line_since, word = ln["line"], ln["since"], None
+    kept = (
+        history_keeper.facts()
+    )  # the keeper's own word, block G: it waits for the line and asks Kraken's status
+    if kept and kept.get("line") in ("offline", "kraken"):
+        line, line_since = kept["line"], kept.get("lineSince") or line_since
+        word = (kept.get("kraken") or {}).get("status")
     if "line" in fake:
         line, line_since = fake["line"], fake.get("lineSince", now)
+        word = fake.get("krakenStatus")
     warm = os.environ.get("NEXUS_WARM", "1") != "0"
     if line == "offline":
         ltext, llevel = (
@@ -162,7 +170,8 @@ def build(now_ms=None):
         )
     elif line == "kraken":
         ltext, llevel = (
-            f"Kraken does not answer since {desk_status.when(line_since, now)}.",
+            f"Kraken {'is in maintenance' if word == 'maintenance' else 'does not answer'} since "
+            f"{desk_status.when(line_since, now)}.",
             "working",
         )
     elif line == "ok":
@@ -307,6 +316,7 @@ def build(now_ms=None):
         "markets": total,
         "line": line if line in ("offline", "kraken") else "ok",
         "lineSince": line_since,
+        "krakenStatus": word,
     }
     facts.update(history_state.headline_facts(hline))
     facts["detector"] = dfacts

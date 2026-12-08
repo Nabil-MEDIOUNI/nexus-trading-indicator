@@ -145,6 +145,43 @@ class Headlines(base.ServerCase):
             "Kraken does not answer since Fri 18:02. Nothing is lost.",
         )
 
+    def test_kraken_in_maintenance_from_the_keepers_own_word(self):
+        import history_keeper
+
+        self.detector()
+        saved = history_keeper.facts
+        try:
+            history_keeper.facts = lambda: {
+                "line": "kraken",
+                "lineSince": FRI,
+                "kraken": {"status": "maintenance", "error": "EService:Unavailable"},
+            }
+            got = self.said()
+            line = [r for r in status_api.build(NOW)["rows"] if r["key"] == "line"][0]
+            self.assertEqual(
+                got["headline"],
+                "Kraken is in maintenance since Fri 18:02. Nothing is lost.",
+            )
+            self.assertEqual(got["short"], "Kraken is in maintenance since Fri 18:02")
+            self.assertEqual(line["text"], "Kraken is in maintenance since Fri 18:02.")
+            history_keeper.facts = lambda: {
+                "line": "kraken",
+                "lineSince": FRI,
+                "kraken": {"status": None, "error": "timed out"},
+            }
+            self.assertEqual(
+                self.said()["headline"],
+                "Kraken does not answer since Fri 18:02. Nothing is lost.",
+            )
+            history_keeper.facts = lambda: {
+                "line": "ok",
+                "lineSince": None,
+                "kraken": {},
+            }
+            self.assertNotIn("Kraken", self.said()["headline"])
+        finally:
+            history_keeper.facts = saved
+
     def test_the_map_building_during_the_first_load(self):
         self.detector()
         self.hist = answer_of(job=job(step="map", done=40), jobRunning=True)

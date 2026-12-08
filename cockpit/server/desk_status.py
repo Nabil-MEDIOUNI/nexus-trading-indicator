@@ -99,7 +99,7 @@ def headline(f, now_ms):
     silent, the first load, a catch-up, the map, a failed check, not started, paused, current.
 
     f: {"stopped": reason | None, "stoppedSince": ms,
-        "line": "ok" | "offline" | "kraken", "lineSince": ms,
+        "line": "ok" | "offline" | "kraken", "lineSince": ms, "krakenStatus": Kraken's own word ("maintenance") or None,
         "history": {"state": "absent" | "loading" | "behind" | "current", "done": n, "total": n, "behind": n},
         "map": {"building": bool, "done": n, "total": n},
         "detector": {"paused": bool, "pausedSince": ms, "everResumed": bool, "lastCheck": ms | None,
@@ -124,6 +124,15 @@ def headline(f, now_ms):
         )
     if line == "kraken":
         t = when(since, now_ms)
+        if (
+            f.get("krakenStatus") == "maintenance"
+        ):  # Kraken's own word (its SystemStatus call), block G
+            return _say(
+                "working",
+                f"Kraken is in maintenance since {t}. Nothing is lost.",
+                f"Kraken is in maintenance since {t}",
+                since,
+            )
         return _say(
             "working",
             f"Kraken does not answer since {t}. Nothing is lost.",
