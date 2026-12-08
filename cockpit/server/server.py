@@ -487,6 +487,10 @@ class AppHandler(
             self._json(200, {"alert": price_alerts.alert_fired(self.read_json_body())})
         elif parsed.path == "/api/alerts/delete":
             self._json(200, price_alerts.delete_alert(self.read_json_body()))
+        elif (
+            parsed.path == "/api/alerts/test"
+        ):  # the test alert: every way, each answered sent or failed
+            self._json(200, notify.send_test_alert())
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
             self._json(

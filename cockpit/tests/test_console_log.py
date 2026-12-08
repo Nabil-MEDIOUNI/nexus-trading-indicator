@@ -249,28 +249,37 @@ class Heartbeat(unittest.TestCase):
 class Alerts(unittest.TestCase):
     def test_an_alert_is_a_note_line_a_toast_and_the_phone(self):
         with (
-            mock.patch.object(notify, "windows_toast", return_value=True) as toast,
-            mock.patch.object(notify, "phone_push", return_value=True) as phone,
+            mock.patch.object(
+                notify, "windows_toast", return_value=(True, None)
+            ) as toast,
+            mock.patch.object(
+                notify, "phone_push", return_value={"way": "phone", "state": "off"}
+            ) as phone,
         ):
             with self.assertLogs("nexus.alerts", level="INFO") as got:
                 notify.deliver(
                     "BTC long forming",
                     "London, Asia high taken",
                     "http://localhost:1111/",
+                    due=1792000000000,
+                    wait=True,
                 )
         self.assertEqual(got.records[0].levelno, console_log.NOTE)
         self.assertEqual(
-            got.records[0].getMessage(), "BTC long forming: London, Asia high taken"
+            got.records[0].getMessage(),
+            "19:46 BTC long forming: London, Asia high taken",
         )
         toast.assert_called_once_with(
-            "BTC long forming", "London, Asia high taken", "http://localhost:1111/"
+            "19:46 BTC long forming",
+            "London, Asia high taken",
+            "http://localhost:1111/",
         )
         phone.assert_called_once()
 
     def test_no_topic_no_phone_push(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("NEXUS_NTFY_TOPIC", None)
-            self.assertFalse(notify.phone_push("t", "b"))
+            self.assertEqual(notify.phone_push("t", "b")["state"], "off")
 
     def test_the_toast_opens_the_cockpit_when_clicked(self):
         self.assertIn("activationType='protocol' launch='$u'", notify._PS)
@@ -278,7 +287,8 @@ class Alerts(unittest.TestCase):
         self.assertIn(
             "$e::Escape($env:NEXUS_TOAST_TITLE)", notify._PS
         )  # the text is escaped for the XML
-        self.assertIn("\\WindowsPowerShell\\v1.0\\powershell.exe", notify._PS)
+        self.assertIn("CreateToastNotifier($env:NEXUS_TOAST_APP)", notify._PS)
+        self.assertIn("\\WindowsPowerShell\\v1.0\\powershell.exe", notify.PS_APP_ID)
         with mock.patch.dict(os.environ, {"NEXUS_PORT": "8123"}):
             self.assertEqual(
                 notify.cockpit_url("/chart"), "http://localhost:8123/chart"

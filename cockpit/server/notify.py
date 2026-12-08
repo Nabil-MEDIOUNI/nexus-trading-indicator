@@ -29,10 +29,11 @@ def page_open(now_ms):
     return now_ms - _page["t"] < PAGE_QUIET_MS
 
 
-# a Windows toast from Windows PowerShell's own app id, the text passed in the environment (never quoted into the script). Since
-# 2026-11-06 it is a ToastGeneric toast that opens the Cockpit when clicked (protocol activation works with this app id), with an
-# Open button: the trader no longer has to find the page
+# a Windows toast, the text passed in the environment (never quoted into the script). Since 2026-11-06 it is a ToastGeneric
+# toast that opens the Cockpit when clicked (protocol activation), with an Open button: the trader no longer has to find the
+# page. It is signed by the app id in NEXUS_TOAST_APP (toast_app_id: "Nexus Cockpit" once its Start menu shortcut exists)
 _PS = r"""
+$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
 $e = [System.Security.SecurityElement]
@@ -41,74 +42,321 @@ $xml = "<toast activationType='protocol' launch='$u'><visual><binding template='
 $d = New-Object Windows.Data.Xml.Dom.XmlDocument
 $d.LoadXml($xml)
 $n = [Windows.UI.Notifications.ToastNotification]::new($d)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show($n)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:NEXUS_TOAST_APP).Show($n)
 """
+
+# Windows PowerShell's own app id: what signed every toast before the Start menu shortcut
+PS_APP_ID = (
+    r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+)
+# the Cockpit's own app id, carried by its Start menu shortcut (tools/background.py makes it, npm run background:on)
+APP_ID = "NexusCockpit.Desk"
+SHORTCUT_NAME = "Nexus Cockpit.lnk"
+
+
+def shortcut_path():
+    """The Start menu shortcut that carries APP_ID (Microsoft: a desktop program raises a toast under its own name only
+    through such a shortcut)."""
+    return os.path.join(
+        os.environ.get("APPDATA") or "",
+        "Microsoft",
+        "Windows",
+        "Start Menu",
+        "Programs",
+        SHORTCUT_NAME,
+    )
+
+
+def toast_app_id():
+    """ "Nexus Cockpit" when its shortcut exists, else Windows PowerShell's name, as before."""
+    return APP_ID if os.path.isfile(shortcut_path()) else PS_APP_ID
 
 
 def cockpit_url(path="/"):
     return f"http://localhost:{os.environ.get('NEXUS_PORT', '1111')}{path}"
 
 
+def _run_toast(env):
+    """Runs the toast's PowerShell and waits for it: (True, None), or (False, why). The tests replace it."""
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"PowerShell did not run: {str(e)[:160]}"
+    if r.returncode != 0:
+        why = (r.stderr or r.stdout or "").strip().splitlines()
+        return (
+            False,
+            f"Windows refused the notification: {(why[0] if why else 'no reason given')[:160]}",
+        )
+    return True, None
+
+
 def windows_toast(title, body, url=None):
+    """The notification on this computer. Returns (True, None) or (False, why)."""
     if os.name != "nt":
-        return False
+        return False, "This computer is not Windows."
     env = dict(
         os.environ,
         NEXUS_TOAST_TITLE=title[:120],
         NEXUS_TOAST_BODY=body[:240],
         NEXUS_TOAST_URL=url or cockpit_url(),
+        NEXUS_TOAST_APP=toast_app_id(),
+    )
+    env.pop("NEXUS_NTFY_TOPIC", None)  # the secret never goes where it is not needed
+    return _run_toast(env)
+
+
+# the phone push: three tries within two minutes, then written as failed and never sent later
+PHONE_TRIES = 3
+PHONE_WAITS = (20.0, 40.0)  # seconds between the tries
+PHONE_TIMEOUT = 10  # seconds a try waits for ntfy
+PHONE_WINDOW_S = 120  # no try starts later than this after the alert was due
+_sleep = time.sleep  # the tests replace it
+
+
+def _scrub(text, topic):
+    """A reason in words, the topic never in it (ntfy calls the topic a password)."""
+    text = str(text or "")
+    return text.replace(topic, "the topic") if topic else text
+
+
+def _ntfy_post(server, data, timeout):
+    """One try. Raises on any failure."""
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(
+        server, data=data, headers={"Content-Type": "application/json"}
     )
     try:
-        subprocess.Popen(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        return True
-    except OSError:
-        return False
+        urllib.request.urlopen(req, timeout=timeout).close()
+    except urllib.error.HTTPError as e:
+        e.close()  # its answer closed, then the failure goes on
+        raise
 
 
-def phone_push(title, body, topic=None, server=None):
+def phone_push(title, body, topic=None, server=None, due_s=None):
     """2026-11-06: the alert on the phone too, through ntfy (a free push service, no account: the topic name is the secret),
-    when NEXUS_NTFY_TOPIC names one. Sent in the background, 10 seconds at most, a failure is logged and never stops the
-    desk. NEXUS_NTFY_SERVER moves it to another ntfy server."""
+    when NEXUS_NTFY_TOPIC names one, at high priority. NEXUS_NTFY_SERVER moves it to another ntfy server. Since block J of
+    December: three tries within two minutes of the alert, then it is failed, never sent later. Returns what became of it:
+    {"way": "phone", "state": "sent" | "failed" | "off", "tries": n, "at": ms, "why": text | None}."""
     topic = topic or os.environ.get("NEXUS_NTFY_TOPIC")
     if not topic:
-        return False
+        return {
+            "way": "phone",
+            "state": "off",
+            "tries": 0,
+            "at": clock.now_ms(),
+            "why": "No phone topic is set, so the phone gets nothing.",
+        }
     server = (
         server or os.environ.get("NEXUS_NTFY_SERVER") or "https://ntfy.sh"
     ).rstrip("/")
     data = json.dumps(
         {"topic": topic, "title": title[:120], "message": body[:1000], "priority": 4}
     ).encode("utf-8")
-
-    def post():
-        import urllib.request
-
+    start = time.monotonic() if due_s is None else due_s
+    why, tries = None, 0
+    for i in range(PHONE_TRIES):
+        if time.monotonic() - start > PHONE_WINDOW_S:
+            why = (
+                why + " " if why else ""
+            ) + "Two minutes passed, so it is not sent later."
+            break
+        tries += 1
         try:
-            req = urllib.request.Request(
-                server, data=data, headers={"Content-Type": "application/json"}
-            )
-            urllib.request.urlopen(req, timeout=10).close()
+            _ntfy_post(server, data, PHONE_TIMEOUT)
+            return {
+                "way": "phone",
+                "state": "sent",
+                "tries": tries,
+                "at": clock.now_ms(),
+                "why": None,
+            }
         except Exception as e:  # noqa: BLE001 - a phone that does not hear it never stops the desk
-            log("the phone alert could not be sent: %s" % str(e)[:160])
-
-    threading.Thread(target=post, daemon=True, name="ntfy").start()
-    return True
+            why = _scrub(str(e), topic)[:160] or type(e).__name__
+        if i < PHONE_TRIES - 1:
+            _sleep(PHONE_WAITS[min(i, len(PHONE_WAITS) - 1)])
+    log(
+        "the phone alert could not be sent after %d tries: %s"
+        % (tries, _scrub(why, topic))
+    )
+    return {
+        "way": "phone",
+        "state": "failed",
+        "tries": tries,
+        "at": clock.now_ms(),
+        "why": _scrub(why, topic).strip(),
+    }
 
 
 def log(msg, level=None):
     logging.getLogger("nexus.alerts").log(level or logging.WARNING, msg)
 
 
-def deliver(title, body, url=None):
-    """One alert, everywhere it goes: a note line in the server's terminal, the Windows notification, the phone (if set)."""
+# ---- the list of every alert and what became of it, in the data folder; the status panel shows its last 20 lines
+JOURNAL_NAME = "alerts-sent.jsonl"
+JOURNAL_KEEP = 2000
+_journal_lock = threading.Lock()
+
+
+def journal_path():
+    import shared
+
+    return os.path.join(shared.JOURNAL_DIR, JOURNAL_NAME)
+
+
+def write_down(line):
+    """One alert and what became of it, one JSON line. The file keeps its last JOURNAL_KEEP lines."""
+    path = journal_path()
+    with _journal_lock:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(line) + "\n")
+            if os.path.getsize(path) > 400_000:
+                with open(path, encoding="utf-8") as f:
+                    keep = f.readlines()[-JOURNAL_KEEP:]
+                tmp = path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.writelines(keep)
+                reviews_files.replace_file(tmp, path)
+        except OSError as e:
+            log(f"the list of alerts could not be written: {e}")
+    return line
+
+
+def last_alerts(n=20):
+    """The last n lines of the list of alerts, newest first (the status panel)."""
+    try:
+        with open(journal_path(), encoding="utf-8") as f:
+            rows = f.readlines()[-n:]
+    except OSError:
+        return []
+    out = []
+    for r in reversed(rows):
+        try:
+            out.append(json.loads(r))
+        except ValueError:
+            continue
+    return out
+
+
+def hm(t):
+    """A minute in Berlin time, 14:05."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin")).strftime("%H:%M")
+
+
+def with_minute(title, at_ms):
+    """Every alert text carries its minute in Berlin time, so a late one is never read as fresh."""
+    return f"{hm(at_ms)} {title}"
+
+
+def deliver(
+    title,
+    body,
+    url=None,
+    *,
+    kind="alert",
+    due=None,
+    computer=True,
+    quiet_why=None,
+    wait=False,
+):
+    """One alert on its ways: a note line in the server's log, the Windows notification (unless a visible page rings it),
+    the phone (always, if a topic is set). Then one line in the list of alerts: when it was due, where it went, when it
+    left, or why it did not. In the background unless wait (the test alert): returns the line then."""
+    import reviews_replies
+
+    due = int(due if due is not None else clock.now_ms())
+    title = reviews_replies.plain_text(with_minute(title, due))
+    body = reviews_replies.plain_text(body)
+    start = time.monotonic()
     log(f"{title}: {body}", level=25)
-    phone_push(title, body)
-    return windows_toast(title, body, url)
+
+    def go():
+        ways = []
+        if computer:
+            ok, why = windows_toast(title, body, url)
+            ways.append(
+                {
+                    "way": "computer",
+                    "state": "sent" if ok else "failed",
+                    "at": clock.now_ms(),
+                    "why": why,
+                }
+            )
+        else:
+            ways.append(
+                {
+                    "way": "computer",
+                    "state": "quiet",
+                    "at": None,
+                    "why": quiet_why or "A visible page rings it.",
+                }
+            )
+        ways.append(phone_push(title, body, due_s=start))
+        return write_down(
+            {
+                "due": due,
+                "kind": kind,
+                "title": title,
+                "body": body,
+                "rung": True,
+                "ways": ways,
+            }
+        )
+
+    if wait:
+        return go()
+    threading.Thread(target=go, daemon=True, name="alert").start()
+    return True
+
+
+def not_rung(title, body, *, kind, due, why):
+    """An alert that was due and did not leave: written down with its reason."""
+    import reviews_replies
+
+    due = int(due if due is not None else clock.now_ms())
+    return write_down(
+        {
+            "due": due,
+            "kind": kind,
+            "title": reviews_replies.plain_text(with_minute(title, due)),
+            "body": reviews_replies.plain_text(body),
+            "rung": False,
+            "why": why,
+            "ways": [],
+        }
+    )
+
+
+def send_test_alert():
+    """The test alert (the status panel and the icon): the same road as a real one, its text says "Test". Waits for
+    every way and answers for each: sent, or failed with the reason ("off" when no phone topic is set)."""
+    line = deliver(
+        "Test",
+        "Test alert from the Nexus Cockpit. If you read this, this way works.",
+        kind="test",
+        wait=True,
+    )
+    return {
+        "ok": all(w["state"] == "sent" for w in line["ways"]),
+        "ways": {
+            w["way"]: {"state": w["state"], "why": w.get("why")} for w in line["ways"]
+        },
+        "line": line,
+    }
 
 
 def _px(p):
@@ -116,12 +364,7 @@ def _px(p):
 
 
 def _hm(t):
-    if not isinstance(t, (int, float)):
-        return ""
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-
-    return datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin")).strftime("%H:%M")
+    return hm(t) if isinstance(t, (int, float)) else ""
 
 
 def _family(setup):
