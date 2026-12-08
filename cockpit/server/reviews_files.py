@@ -9,6 +9,8 @@ import os
 import threading
 import time
 
+import clock
+
 import markets
 
 COINS = set(markets.COINS)  # every market of engine/markets.js
@@ -26,7 +28,7 @@ class StoreUnavailable(StoreError):
 
 
 def _now():
-    return int(time.time() * 1000)
+    return clock.now_ms()
 
 
 def replace_file(tmp, path, tries=20, wait=0.025):

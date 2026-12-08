@@ -2,7 +2,8 @@
 stored minutes, a trade read and locked, its flags and its order."""
 
 import logging
-import time
+
+import clock
 
 import http_utils
 import reviews_entry
@@ -45,7 +46,7 @@ def play_position(coin, p):
         int(p["entryTime"]) - 60000,
         int(p["entryTime"]) + 7 * 86400000,
     )
-    end = min(end, int(time.time() * 1000))
+    end = min(end, clock.now_ms())
     args = (p["side"], p["entryTime"], p["entry"], p["stop"], p["target"])
     holes = []  # 2026-10-31: the minutes the store has no candle for: never read as a quiet market
     while start < end:

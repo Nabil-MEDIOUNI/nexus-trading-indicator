@@ -10,6 +10,7 @@
 //   unfilled  a limit order the detector placed that never filled: no trade, and none in the backtest either
 //     node cockpit/tools/live-vs-backtest.js [--days 5] [--to <ms>] [--coins BTC,SOL] [--out file.json]
 "use strict";
+require("./clock.js"); // the time of day from the test world's clock when the server runs one (PLAN.md Chapter 15)
 const fs = require("fs"), path = require("path");
 const D = require("./detect-live.js");
 const T = require("./history-candles.js");
@@ -35,7 +36,7 @@ const said = (x) => +(+x).toPrecision(6);
 const sig = (x) => `${x.coin}|${x.setup}|${x.side}|${x.orderAt}`;
 
 const live = new Map();
-const t0 = Date.now();
+const t0 = performance.now(); // how long it took: the system's clock, never the test world's
 // the detector at each day's end (UTC), and once at the backtest's end
 for (let now = from - (from % DAY) + DAY; ; now += DAY) {
   const at = Math.min(now, btEnd + 5 * MIN);
@@ -58,7 +59,7 @@ for (const [k, f] of live) {
   else out.same++;
 }
 for (const k of back.keys()) if (!live.has(k)) out.btOnly.push(k);
-out.seconds = Math.round((Date.now() - t0) / 1000);
+out.seconds = Math.round((performance.now() - t0) / 1000);
 const clock = (t) => new Date(t).toISOString().slice(0, 16);
 console.log(JSON.stringify({ span: `${clock(from)} to ${clock(btEnd)} UTC`, live: live.size, backtest: back.size, same: out.same, differ: out.differ.length, liveOnly: out.liveOnly.length, stillOpen: out.stillOpen.length, unfilled: out.unfilled.length, btOnly: out.btOnly.length, seconds: out.seconds }));
 if (arg("--out")) fs.writeFileSync(arg("--out"), JSON.stringify(out, null, 1));

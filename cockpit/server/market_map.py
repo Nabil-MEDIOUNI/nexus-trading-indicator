@@ -10,6 +10,8 @@ where it stopped. It only starts when the map exists (the first build: npm run m
 
 import json
 import os
+
+import clock
 import sqlite3
 import subprocess
 import threading
@@ -69,7 +71,7 @@ class MarketMap:
                 400, "bad_request", "from and to must be milliseconds, from before to."
             )
         layers = [c for c in (layers or LAYERS) if c in LAYERS + ASKED_ONLY]
-        at = int(time.time() * 1000) if at is None else at
+        at = clock.now_ms() if at is None else at
         if not self.available():
             return {
                 "coin": coin,
@@ -130,7 +132,7 @@ class MarketMap:
         """The Nexus table at a moment: per timeframe the swing bias, the internal structure and the EMA state known by then."""
         if coin not in COINS:
             raise HttpError(400, "bad_request", "Unknown coin.")
-        at = int(time.time() * 1000) if at is None else at
+        at = clock.now_ms() if at is None else at
         rows = []
         if not self.available():
             return {"coin": coin, "at": at, "available": False, "rows": rows}

@@ -7,6 +7,8 @@ import json
 import os
 import time
 
+import clock
+
 import position_result
 
 import reviews_store
@@ -760,7 +762,7 @@ def place_exits(reviews_dir, minutes, now=None, limit=50):
     """A forward trade the detector ended carries the open of the 5m candle its exit fell in (16:00 for a target touched
     at 16:02): the exit is put on its 1m minute, once, when the minutes agree on the exit. A trade a time exit closed (the
     engine's 36 hours) opens again and runs to its stop or target. Returns the ids changed."""
-    now = int(time.time() * 1000) if now is None else now
+    now = clock.now_ms() if now is None else now
     todo = [
         x
         for x in backtest_trades(reviews_dir)
@@ -835,7 +837,7 @@ def settle_live(reviews_dir, minutes, now=None):
     """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
     from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade
     is (the detector reads only its window). A loss goes to review as at import. Returns the trades ended."""
-    now = int(time.time() * 1000) if now is None else now
+    now = clock.now_ms() if now is None else now
     opened = [
         x
         for x in backtest_trades(reviews_dir)

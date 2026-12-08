@@ -5,7 +5,8 @@ setup's first live moment, retired), each setup's record, the trades like this o
 import json
 import os
 import re
-import time
+
+import clock
 
 import reviews_store
 import backtest_store
@@ -124,7 +125,7 @@ def setup_since(now=None):
     have = shared.read_json_file(path, None)
     first = not isinstance(have, dict)
     have = {} if first else dict(have)
-    t = int(time.time() * 1000) if now is None else int(now)
+    t = clock.now_ms() if now is None else int(now)
     new = [k for k in keys if k not in have]
     for k in new:
         have[k] = 0 if first else t
@@ -307,7 +308,7 @@ def check_backtest_trade(fid):
         return {"checked": False, "why": "no position"}
     # no time exit: every stored minute from the order to now, read in pieces (the check stopped at 36 hours and
     # called a trade that reached its target at 45 hours "not ended")
-    start, now = int(f["orderAt"]), int(time.time() * 1000)
+    start, now = int(f["orderAt"]), clock.now_ms()
     stored = market_candles.minutes_of(f["coin"], start, now)
     rows = market_candles.Minutes(c for c in stored if c[0] >= start)
     rows.holes = getattr(stored, "holes", [])

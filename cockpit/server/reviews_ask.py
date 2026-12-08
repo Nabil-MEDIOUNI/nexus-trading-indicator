@@ -4,7 +4,8 @@ the review done again."""
 import json
 import logging
 import re
-import time
+
+import clock
 
 import reviews_claude
 import reviews_replies
@@ -82,7 +83,7 @@ def ask_about_trade(body):
         raise HttpError(400, "bad_request", "chart must be the chart's snapshot.")
     trade = reviews_api.reviews_call(reviews_store.get, body.get("id"))
     dialog = list(trade.get("dialog") or [])
-    now = int(time.time() * 1000)
+    now = clock.now_ms()
     if message and message.strip():
         dialog.append(
             {"id": f"t{now}", "from": "trader", "text": message.strip(), "at": now}
@@ -120,10 +121,10 @@ def ask_about_trade(body):
     if finish and not got["done"]:
         got["done"] = "Finished at the trader's word."
     answer = {
-        "id": f"c{int(time.time() * 1000)}",
+        "id": f"c{clock.now_ms()}",
         "from": "claude",
         "text": got["text"] or reply,
-        "at": int(time.time() * 1000),
+        "at": clock.now_ms(),
     }
     for k in (
         "replies",

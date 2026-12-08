@@ -7,6 +7,7 @@
 // %LOCALAPPDATA%\nexus-trading-indicator\market-map.sqlite). Only closed candles are used: a candle whose minutes are not all covered by
 // the history (kraken_history.py span) is never read.
 "use strict";
+require("./clock.js"); // the time of day from the test world's clock when the server runs one (PLAN.md Chapter 15)
 const path = require("path");
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
@@ -114,9 +115,9 @@ function main() {
   if (!fs.existsSync(HIST)) { console.error(`No Kraken history at ${HIST}. Build it first: python cockpit/tools/kraken_history.py import`); process.exit(1); }
   const hist = new DatabaseSync(HIST, { readOnly: true }), map = openMap(MAP);
   const log = quiet ? () => {} : (m) => console.log(m);
-  const t0 = Date.now();
+  const t0 = performance.now(); // how long it took: the system's clock
   for (const coin of coins) for (const tf of tfs) buildOne(hist, map, coin, tf, full, log);
-  if (!quiet) console.log(`market map ${MAP} built in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if (!quiet) console.log(`market map ${MAP} built in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 }
 
 if (require.main === module) run(main, { name: "build-map" });

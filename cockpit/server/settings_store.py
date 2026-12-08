@@ -7,7 +7,8 @@ import os
 import re
 import shutil
 import threading
-import time
+
+import clock
 import datetime as dt
 
 import candle_store
@@ -151,7 +152,7 @@ def export_data():
             os.path.join(shared.REVIEWS_DIR, name), []
         )
     return {
-        "exportedAt": int(time.time() * 1000),
+        "exportedAt": clock.now_ms(),
         "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions and what the system missed. The market data is public and not in it.",
         "review": reviews,
     }
