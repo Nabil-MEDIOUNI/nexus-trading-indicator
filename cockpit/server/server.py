@@ -880,8 +880,12 @@ def start_rows(port, mode, warm, color, awake=False):
     )
     n = setup_trades.setups_count()
     paused = bool(settings_store.load_settings().get("paused"))
+    # block E: the banner says where the history stands, in the words of the page's footer
+    hist = market_candles.history_status()
     if not warm:
         detector = "off (NEXUS_WARM=0: no history keeper, no detector)"
+    elif hist.get("state") in ("absent", "loading", "stopped"):
+        detector = "nothing runs yet: it starts when the history is here"
     elif os.environ.get("NEXUS_LIVE_DETECT", "1") == "0":
         detector = "off (NEXUS_LIVE_DETECT=0)"
     else:
@@ -892,7 +896,8 @@ def start_rows(port, mode, warm, color, awake=False):
     try:
         size = f", {os.path.getsize(history) / 1e9:.1f} GB"
     except OSError:
-        size = ", not found"
+        size = ""
+    size += ". " + hist.get("text", "") if hist.get("text") else ""
     alerts = (
         "off (NEXUS_NOTIFY=0)"
         if os.environ.get("NEXUS_NOTIFY") == "0"

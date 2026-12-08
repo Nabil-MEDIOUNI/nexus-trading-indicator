@@ -7,6 +7,7 @@ import time
 import urllib.parse
 
 import candle_store
+import clock
 import kraken_history
 import shared
 from http_utils import HttpError
@@ -50,33 +51,58 @@ def candles():
         return store
 
 
-_status = {"at": 0.0, "answer": None}
+_status = {"at": 0.0, "answer": None, "key": None}
 BEHIND_MS = (
     15 * 60000
 )  # a market whose history ends further back than this is still catching up
 
 
+def _status_key():
+    """What the answer depends on besides the minute: the history file, its write ahead log, the first load's state and
+    whether it runs."""
+    import first_load_state
+
+    out = []
+    for p in (
+        kraken_history.default_db(),
+        kraken_history.default_db() + "-wal",
+        first_load_state.state_path(),
+    ):
+        try:
+            st = os.stat(p)
+            out.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append(None)
+    if (
+        out[-1] is not None
+    ):  # a job's state file: whether it still runs is a question to its lock
+        out.append(first_load_state.running())
+    return tuple(out)
+
+
 def history_status(now_ms=None):
-    """How current the Kraken history is, for the footer: the end the slowest market reaches (the whole is no more current
-    than that) and the markets still catching up. Read again at most once a minute. Without the history: not available."""
-    if not has_history():
-        return {"available": False}
+    """Where the history stands, for the footer, the status panel and the banner (history_state.py, block E): its state
+    and one plain sentence, the end the slowest market reaches (the whole is no more current than that) and the markets
+    still catching up. Kept a minute unless the history file or the first load's state changed. "available": it holds
+    candles (an empty file is not a history)."""
+    import history_state
+
+    key = _status_key()
     now = time.time()
-    if _status["answer"] is not None and now - _status["at"] < 60:
+    if (
+        _status["answer"] is not None
+        and now - _status["at"] < 60
+        and _status["key"] == key
+    ):
         return _status["answer"]
-    local = candles().local
-    if local is None:
-        return {"available": False}
-    now_ms = int(now * 1000) if now_ms is None else now_ms
-    ends = {coin: local.covered_until(coin) for coin in kraken_history.PAIRS}
-    known = [e for e in ends.values() if e]
-    answer = {
-        "available": bool(known),
-        "until": min(known) if known else None,
-        "behind": sorted(c for c, e in ends.items() if not e or now_ms - e > BEHIND_MS),
-        "markets": len(ends),
-    }
-    _status.update(at=now, answer=answer)
+    now_ms = clock.now_ms() if now_ms is None else now_ms
+    here = has_history()
+    local = candles().local if here else None
+    facts = history_state.read_facts(
+        local, off=not here and os.environ.get("NEXUS_HISTORY") == "0"
+    )
+    answer = history_state.answer(facts, now_ms)
+    _status.update(at=now, answer=answer, key=key)
     return answer
 
 

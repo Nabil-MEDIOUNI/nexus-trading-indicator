@@ -26,6 +26,8 @@ os.environ.setdefault(
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
 )
+# and never the real state files of the long jobs (the first load writes one in the data home)
+os.environ.setdefault("NEXUS_JOBS_DIR", os.path.join(TMP, "jobs"))
 os.environ["NEXUS_FIRST_LOAD"] = (
     "0"  # and a test never starts the first load of the history
 )
