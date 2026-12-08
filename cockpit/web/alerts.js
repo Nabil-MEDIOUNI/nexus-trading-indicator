@@ -157,9 +157,15 @@ const NexusAlerts = (function () {
     const n = armed().length, unseen = inbox.filter((x) => !x.seen).length;
     b.querySelector(".badge").textContent = unseen ? String(unseen) : "";
     b.classList.toggle("has-fired", unseen > 0);
-    b.setAttribute("aria-label", `Notifications${unseen ? `, ${unseen} new` : ""}${n ? `, ${n} price alert${n === 1 ? "" : "s"} armed` : ""}`);
-    b.dataset.tip = unseen ? `${unseen} new` : n ? `${n} alert${n === 1 ? "" : "s"} armed` : "Notifications";
+    // block H: Chrome plays a page's sound only after a click on it. Until then the bell says so
+    const locked = soundLocked(), lock = locked ? ". Sound plays after one click on this page" : "";
+    b.classList.toggle("sound-locked", locked);
+    b.setAttribute("aria-label", `Notifications${unseen ? `, ${unseen} new` : ""}${n ? `, ${n} price alert${n === 1 ? "" : "s"} armed` : ""}${lock}`);
+    b.dataset.tip = (unseen ? `${unseen} new` : n ? `${n} alert${n === 1 ? "" : "s"} armed` : "Notifications") + lock;
+    if (window.DeskStatus) DeskStatus.unseen(unseen); // the tab's title counts the unseen alerts
   }
+  function soundLocked() { const u = navigator.userActivation; return !!u && !u.hasBeenActive; }
+  for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => setTimeout(paintBell, 0), { once: true, capture: true }); // the first click unlocks the sound
   function openDialog(pre) {
     const dlg = $("alertsDlg"); if (!dlg) return;
     dlgCoin = pre && pre.coin ? pre.coin : dlgCoin || (typeof ChartView !== "undefined" && ChartView.view ? ChartView.view.coin : "BTC");

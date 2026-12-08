@@ -120,10 +120,14 @@ function toast(msg, isError) {
 const icon = (id, cls) => `<svg class="ic${cls ? " " + cls : ""}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
 // The browser's title, the one helper of every page: the most precise part first, then the page, then the app.
 // setTitle("BTC buy", "Reviews") gives "BTC buy | Reviews | Nexus Cockpit". Empty parts are left out.
+// block H: the desk's state when it is not current and the count of unseen alerts lead the title (status-view.js sets them)
+let titleParts = [], titleLead = "";
 function setTitle(...parts) {
-  const t = parts.filter(Boolean).map((p) => plainText(String(p))).concat("Nexus Cockpit").join(" | ");
+  titleParts = parts;
+  const t = titleLead + parts.filter(Boolean).map((p) => plainText(String(p))).concat("Nexus Cockpit").join(" | ");
   if (document.title !== t) document.title = t;
 }
+function setTitleLead(lead) { if (lead === titleLead) return; titleLead = lead; setTitle(...titleParts); }
 
 // ---------------------------------------------------------------- separator rows that stack
 // The trader: "when I scroll, the next separation takes its place below the one before it ... when I click one, the scroll goes

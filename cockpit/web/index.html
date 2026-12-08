@@ -104,6 +104,7 @@
     <symbol id="i-review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></symbol>
     <symbol id="i-replay" viewBox="0 0 24 24"><path d="M11 6L5 12l6 6M19 6l-6 6 6 6"/></symbol>
     <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="i-n" viewBox="0 0 24 24"><path d="M7 19V5l10 14V5"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></symbol>
     <symbol id="i-backtest" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7 15h10"/></symbol>
   </svg>
   <header class="topbar">
@@ -129,6 +130,7 @@
       </div>
     </div>
   </header>
+  <aside class="desk-strip" id="deskStrip" aria-label="Status of the desk" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><p id="deskStripText" role="status"></p></aside>
   <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. It restarts itself in a few seconds. If this stays, stop the server and start it again.</p>
 
   <nav class="rail" id="rail" aria-label="Areas">
@@ -220,6 +222,7 @@
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
       </div>
       <div class="cv-wrap" id="cvWrap">
+        <p class="cv-reach" id="cvReach" hidden></p>
         <div class="dt-bar" id="dtBar" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
           <button type="button" data-tool="cursor" aria-pressed="true" aria-label="Cursor" data-tip="Cursor" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M9 6l12 9-5.5.8 3.2 6.2-2.3 1.2-3.2-6.3L9 20.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
           <button type="button" data-tool="horzray" aria-pressed="false" aria-label="Horizontal ray" data-tip="Horizontal ray" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><circle cx="7" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 14H24" stroke="currentColor" stroke-width="1.4"/></svg></button>
@@ -525,15 +528,16 @@
   </main>
 
   <footer class="wrap foot">
+    <div class="desk-status" id="deskStatus" aria-live="polite"><button type="button" class="desk-status-btn" id="deskStatusBtn" aria-haspopup="dialog" aria-controls="statusPanel"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b id="deskStatusWord"></b><span id="deskStatusText"></span><time id="deskStatusAt"></time></button></div>
     <ul class="foot-facts">
       <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span><b>Prices</b> Kraken.</span></li>
       <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg><span><b>Privacy</b> Your data stays on this computer.</span></li>
-      <li id="footHistory" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span><b>History</b> <span id="footHistoryText"></span></span></li>
     </ul>
     <button class="btn" type="button" id="footHelpBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>How it works</button>
     <div id="announcer" class="sr" role="status" aria-live="polite"></div>
   </footer>
   <dialog class="review-dlg alerts-dlg" id="alertsDlg" aria-label="Price alerts"></dialog>
+  <dialog class="review-dlg status-dlg" id="statusPanel" aria-labelledby="statusPanelTitle"></dialog>
   <dialog class="dlg" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
     <div class="dlg-head"><h2 id="shortcutsTitle">Keyboard shortcuts</h2><button class="icon-btn" type="button" data-close="shortcutsDialog" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body" tabindex="0" role="region" aria-label="Keyboard shortcuts list">
@@ -638,6 +642,7 @@
   <script src="/help-view.js"></script>
   <script src="/plan-view.js"></script>
   <script src="/pwa.js"></script>
+  <script src="/status-view.js"></script>
   <script src="/main.js"></script>
   <!-- scripts:end -->
   <script src="/dev-reload.js"></script>
