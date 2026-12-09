@@ -639,6 +639,23 @@ class TheJobItself(Case):
         self.assertIsNone(j["pace"], "no pace before one is measured")
         self.assertIsNone(j["eta"], "no time left without a measured pace")
 
+    def test_every_step_counts_every_market_a_futures_market_has_no_archive(self):
+        # 2026-12-09, the walk of a fresh clone: the archives said "0 of 66 markets", then the trades "of 73"
+        d = self.folder()
+        with self.world(d):
+            job = FL.Job(["BTC", "GOLD"], log=lambda m, level=None: None)
+            job.h = K.History(os.path.join(d, "history.sqlite"))
+            job.halt.set()  # no archive is read: the step only marks what it has nothing to do for
+            try:
+                job.set_step("archives")
+                job.archives()
+                j = job.write()
+            finally:
+                job.h.close()
+        self.assertEqual(
+            (j["done"], j["total"]), (1, 2), "GOLD, a futures market, is done"
+        )
+
     def test_the_pace_comes_from_the_last_ten_minutes_and_the_time_left_only_from_it(
         self,
     ):

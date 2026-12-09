@@ -207,7 +207,9 @@ class Job:
     def snapshot(self, state="running", reason=None):
         with self.lock:
             now = self.clock()
-            total = len(self.coins) if self.step != "archives" else len(self.spot())
+            # every step counts every market (2026-12-09: the archives counted 66, then the trades 73, and the trader saw
+            # the total change): a futures market has no archive, it is done with that step at once
+            total = len(self.coins)
             done = round(sum(1 for v in self.units.values() if v >= 1))
             units = sum(min(1.0, v) for v in self.units.values())
             self.pace.add(now, units)
@@ -384,6 +386,7 @@ class Job:
         for coin in self.coins:
             if is_futures(coin):
                 self.markets[coin]["step"] = "archives"
+                self.units[coin] = 1  # no archive: nothing to load in this step
         for coin in self.spot():
             m = self.markets[coin]
             if m["done"] or (h.covered_until(coin) or 0) >= K.QUARTERS[-1][2]:
