@@ -115,8 +115,15 @@ def job_text(j, now_ms):
     if j.get("current"):
         parts.append(f"{j['current']} in work")
     if j.get("eta") and j["eta"] > now_ms:
-        parts.append(f"{history_state.time_left(j['eta'] - now_ms)} left")
+        parts.append(history_state.left_until(j["eta"], now_ms))
     return ", ".join(parts) + "."
+
+
+def no_break(since, now):
+    """No break yet, with the day and time the desk began (2026-12-09, the trader: real dates, never a vague one)."""
+    if not since:
+        return "No break since this desk began."
+    return f"No break since this desk began, {desk_status.when(since, now)}."
 
 
 def build(now_ms=None):
@@ -213,7 +220,7 @@ def build(now_ms=None):
         if hline.get("current"):
             parts.append(f"{hline['current']} in work")
         if hline.get("eta") and hline["eta"] > now:
-            parts.append(f"{history_state.time_left(hline['eta'] - now)} left")
+            parts.append(history_state.left_until(hline["eta"], now))
         retry = hline.get("retry") or {}
         failed = (
             f" The last try failed at {desk_status.hm(retry['at'])}, the next is at {desk_status.hm(retry['next'])}."
@@ -320,7 +327,7 @@ def build(now_ms=None):
         _row(
             "break",
             "current",
-            brk["text"] if brk else "No break since this desk began.",
+            brk["text"] if brk else no_break(desk_breaks.since(), now),
             (brk or {}).get("to") or now,
         )
     )

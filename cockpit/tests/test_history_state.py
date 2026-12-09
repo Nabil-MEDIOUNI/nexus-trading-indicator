@@ -104,7 +104,7 @@ class FiveStates(unittest.TestCase):
         )
         self.assertEqual(
             got["text"],
-            "Loading the history: the last weeks, 31 of 73 markets, BTC in work, about 2 hours left.",
+            "Loading the history: the last weeks, 31 of 73 markets, BTC in work, about 2 hours left, until 23:15.",
         )
         self.assertEqual(got["eta"], NOW + 125 * MIN)
         got = H.history_line(facts(job=job(eta=None), jobRunning=True), NOW)

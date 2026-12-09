@@ -303,7 +303,7 @@ class Headlines(base.ServerCase):
         row = [r for r in got["rows"] if r["key"] == "job:first-load"][0]
         self.assertEqual(
             row["text"],
-            "The first load runs: the last weeks, 31 of 73 markets, BTC in work, about 30 minutes left.",
+            "The first load runs: the last weeks, 31 of 73 markets, BTC in work, about 30 minutes left, until 21:40.",
         )
         self.assertEqual(got["rows"][-1]["key"], "break")
 
@@ -428,6 +428,29 @@ class TheLastBreak(base.ServerCase):
     def tearDown(self):
         desk_breaks.reset()
         super().tearDown()
+
+    def test_no_break_says_the_day_and_time_the_desk_began(self):
+        # 2026-12-09, the trader: real dates and times, never "since this desk began" alone
+        try:
+            os.remove(desk_breaks.path())
+        except OSError:
+            pass
+        desk_breaks.start(now_ms=FRI)  # the first start: Fri 18:02
+        self.assertEqual(desk_breaks.since(), FRI)
+        self.assertEqual(
+            status_api.no_break(desk_breaks.since(), NOW),
+            "No break since this desk began, Fri 18:02.",
+        )
+        desk_breaks.reset()
+        desk_breaks.start(now_ms=NOW)  # a later start keeps the first
+        self.assertEqual(desk_breaks.since(), FRI)
+        # a file of before has no such field: the file's own creation is that first start
+        with open(desk_breaks.path(), "w", encoding="utf-8") as f:
+            json.dump({"aliveAt": NOW}, f)
+        made = int(os.path.getctime(desk_breaks.path()) * 1000)
+        desk_breaks.reset()
+        desk_breaks.start(now_ms=NOW)
+        self.assertEqual(desk_breaks.since(), made)
 
     def test_a_start_after_the_last_alive_minute_is_a_break(self):
         with open(desk_breaks.path(), "w", encoding="utf-8") as f:

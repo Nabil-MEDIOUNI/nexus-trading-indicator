@@ -39,7 +39,7 @@ test("the five states of the history: not here, loading with its step, catching 
     // time left from its measured pace
     release = await S.holdLoadLock(w);
     S.writeJob(w, { step: "archives", done: 12, current: "BTC", eta: AT + 3 * 3600000, pace: { perHour: 20, over: "the last ten minutes" } });
-    await sees(page, historyRow, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left.`);
+    await sees(page, historyRow, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left, until Mon 00:10.`);
     await expect(page.locator("#deskStatusText")).toHaveText(`Loading the history for the first time: the archives, 12 of ${N} markets.`);
     await expect(page.locator("#deskStatusBtn")).toHaveAttribute("data-level", "working");
     S.writeJob(w, { step: "trades", done: 31, current: "ETH" }); // no measured pace: no time left

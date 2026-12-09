@@ -21,7 +21,13 @@ TICK_S = 15.0
 WRITE_EVERY_MS = 60000
 READ_BACK_DAYS = 14  # the detector reads back the last 14 days at most (live_detect.py)
 _lock = threading.Lock()
-_mem = {"aliveAt": None, "lastBreak": None, "written": 0, "loaded": False}
+_mem = {
+    "aliveAt": None,
+    "lastBreak": None,
+    "since": None,
+    "written": 0,
+    "loaded": False,
+}
 
 
 def path():
@@ -42,7 +48,14 @@ def _write():
         os.makedirs(os.path.dirname(path()), exist_ok=True)
         tmp = path() + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"aliveAt": _mem["aliveAt"], "lastBreak": _mem["lastBreak"]}, f)
+            json.dump(
+                {
+                    "aliveAt": _mem["aliveAt"],
+                    "lastBreak": _mem["lastBreak"],
+                    "since": _mem["since"],
+                },
+                f,
+            )
         reviews_files.replace_file(tmp, path())
     except OSError:
         pass  # the next minute writes it again
@@ -89,7 +102,15 @@ def start(now_ms=None, paused=False):
     """At the server's start: the last minute it was alive, read from its file. Two minutes or more ago is a break."""
     now = clock.now_ms() if now_ms is None else now_ms
     got = _read()
+    since = got.get("since")
+    if not isinstance(since, (int, float)):
+        # when this desk began: its first start. A file of before has no such field: the file was made at that first start
+        try:
+            since = int(os.path.getctime(path()) * 1000) if got else now
+        except OSError:
+            since = now
     with _lock:
+        _mem["since"] = int(since)
         _mem["lastBreak"] = (
             got.get("lastBreak") if isinstance(got.get("lastBreak"), dict) else None
         )
@@ -123,6 +144,15 @@ def tick(now_ms=None, paused=False, current=False):
             _write()
 
 
+def since():
+    """When this desk began (its first start, ms), or None before its first start."""
+    with _lock:
+        if _mem["since"] is None:
+            s = _read().get("since")
+            _mem["since"] = int(s) if isinstance(s, (int, float)) else None
+        return _mem["since"]
+
+
 def last():
     """The last break, from memory or its file."""
     with _lock:
@@ -132,7 +162,7 @@ def last():
 
 def reset():
     with _lock:
-        _mem.update(aliveAt=None, lastBreak=None, written=0, loaded=False)
+        _mem.update(aliveAt=None, lastBreak=None, since=None, written=0, loaded=False)
 
 
 def describe(b, now_ms, current_markets, total):

@@ -34,6 +34,12 @@ def time_left(ms):
     return f"about {d} days"
 
 
+def left_until(eta, now_ms):
+    """The time left and its end, a duration never without the clock time it ends at (2026-12-09, the trader: "real dates
+    and information and timing"): about 4 hours left, until 23:10."""
+    return f"{time_left(eta - now_ms)} left, until {desk_status.when(eta, now_ms)}"
+
+
 def loading_markets(ends):
     """The markets whose last weeks are not in: no candle at all, or candles that end before the last archive ends.
     Nothing reads across the hole between the archive's end and today."""
@@ -110,7 +116,7 @@ def history_line(f, now_ms):
         if current:
             parts.append(f"{current} in work")
         if eta and eta > now_ms:
-            parts.append(f"{time_left(eta - now_ms)} left")
+            parts.append(left_until(eta, now_ms))
         failed = (
             f" The last try failed at {desk_status.hm(retry['at'])}, the next is at {desk_status.hm(retry['next'])}."
             if retry and retry.get("at") and retry.get("next")
