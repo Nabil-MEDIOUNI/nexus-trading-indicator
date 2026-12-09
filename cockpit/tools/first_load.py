@@ -13,7 +13,11 @@ What it does, in this order, with the calls of `kraken_history.py import` then `
   4. the trades since the archive in the same order, up to WORKERS markets side by side, each on its own connection, one
      call a second each (Kraken answered 8 pairs side by side with no refusal, measured on 8 December). A futures market
      comes from Kraken's futures candles here, as `fill` does it
-  5. the higher candles made whole again, then the first build of the market map, market by market, with no cut
+  5. the higher candles made whole again
+  6. every spot market checked against Kraken's own candles, as `kraken_history.py repair` does it: the last 720 hourly,
+     4-hour and daily ones. A candle that differs is built again from Kraken's trades (Kraken's archive file is short of
+     trades on some days: 2026-06-23 in 14 markets, found on 9 December)
+  7. the first build of the market map, market by market, with no cut
 It writes its state to the jobs folder (desk_status.write_job) a few times a minute, logs its pace once an hour to its own
 file beside the server's log, keeps Windows awake while it runs, and goes on after any break: run again, it continues from
 where the data ends. One job at a time (a lock file beside the history). Nothing is ever deleted to make room.
@@ -61,6 +65,11 @@ RETRY_MAX_S = (
 )
 LOCK_WAIT_S = 5.0
 MAP_SCRIPT = os.path.join(HERE, "build-map.js")
+REPAIR_INTERVALS = (
+    60,
+    240,
+    1440,
+)  # Kraken's hourly, 4-hour and daily candles, as `kraken_history.py repair`
 # judgments for the time it says before it begins (the repo's timing of ALGO: 2.7 minutes of import, 19.1 of fill for
 # about 10 weeks of trades), never shown as a measure
 JUDGE_ARCHIVE_S = 3 * 60
@@ -159,6 +168,7 @@ class Job:
             c: {"step": None, "reach": None, "done": False} for c in self.coins
         }
         self.mapped = []
+        self.checked = []  # the markets checked against Kraken's own candles (the repair step)
         self.in_work = []
         self.units = {}  # coin -> its share of the step done, 0 to 1
         self.pace = Pace()
@@ -180,6 +190,11 @@ class Job:
         self.mapped = [
             c
             for c in prev.get("mapped") or []
+            if c in self.markets and self.markets[c]["done"]
+        ]
+        self.checked = [
+            c
+            for c in prev.get("checked") or []
             if c in self.markets and self.markets[c]["done"]
         ]
 
@@ -214,6 +229,7 @@ class Job:
                 "eta": eta,
                 # beyond the shape of desk_status: what a run again needs, and where the log is
                 "mapped": list(self.mapped),
+                "checked": list(self.checked),
                 "inWork": list(self.in_work),
                 "log": console_log.log_file("first-load.log"),
             }
@@ -496,6 +512,48 @@ class Job:
         if problems:
             raise problems[0]
 
+    def repairs(self):
+        """Every market against Kraken's own candles, as `kraken_history.py repair` does it: its last 720 hourly, 4-hour
+        and daily candles (30, 120 and 720 days). A candle that differs is built again from Kraken's trades (History.audit).
+        A futures market's minutes are Kraken's own candles: nothing to check. A market checked stays checked: a job run
+        again checks the ones that are left, and a day it already tried is not tried again (History.audit's record)."""
+        for coin in self.coins:
+            if coin in self.checked:
+                self.units[coin] = 1
+        for coin in self.coins:
+            if coin in self.checked or self.halt.is_set():
+                continue
+            self.markets[coin]["step"] = "repair"
+            self.working(coin)
+            try:
+                tried = []
+                if not is_futures(coin) and self.h.covered_until(coin) is not None:
+                    for i, interval in enumerate(REPAIR_INTERVALS):
+                        if i:
+                            self.sleep(PAUSE)
+                        tried += self.h.audit(
+                            coin,
+                            hours=720,
+                            interval=interval,
+                            max_repairs=None,
+                            pause=PAUSE,
+                            sleep=self.sleep,
+                            log=lambda x: self.say(x, level=logging.INFO),
+                        )
+                if self.halt.is_set():
+                    return
+                with self.lock:
+                    self.checked.append(coin)
+                    self.units[coin] = 1
+                self.write()  # at once: a job run again never checks it twice
+                fixed = sum(1 for r in tried if r["fixed"])
+                self.say(
+                    f"{coin}: checked against Kraken's own candles, {len(tried)} differed, {fixed} repaired",
+                    level=logging.INFO,
+                )
+            finally:
+                self.working(coin, False)
+
     def maps(self):
         """The first build of the market map, market by market, each timed, with no cut. A market built stays built: a
         job run again builds the ones that are left."""
@@ -584,6 +642,7 @@ class Job:
             self.until_done("archives", self.archives)
             self.until_done("trades", self.trades)
             self.until_done("higher", lambda: self.h.finish_pending(log=info))
+            self.until_done("repair", self.repairs)
             self.until_done("map", self.maps)
             end = ("done", None)
             info(f"the first load is done in {(time.time() - t0) / 3600:.1f} hours")

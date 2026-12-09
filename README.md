@@ -171,6 +171,13 @@ minutes, and the server says once an hour how far the history reaches. Everythin
 - The raw Kraken 1m history: `%LOCALAPPDATA%/nexus-cockpit/kraken-history.sqlite` (the folder keeps its old name). This repo's
   server keeps it current through its history keeper, and the keeper's lock stops two servers from
   keeping it at once.
+- On a new computer the history comes by itself. The desk starts the first load (`cockpit/tools/first_load.py`) when it
+  finds no history, and starts it again after any break until it is done. `npm run first-load` says how far it is, and
+  starts it when it does not run. It loads every market from Kraken's archive files, then its trades up to now (a futures
+  market from Kraken's futures candles), 8 markets side by side. Then it checks every market against Kraken's own hourly,
+  4-hour and daily candles and builds again from Kraken's trades a candle that differs, and builds the market map. The
+  status line says the step, the markets done of 73 and the time left. On this laptop the candles took about 11 hours and
+  the map 3.5 more. Restoring a backup (below) is the fast way: minutes, then the keeper fills the gap to now.
 - `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy of it while the server runs (default: a
   `backups` folder beside the history, the 2 newest kept). An outside drive keeps it safe from a lost laptop.
 - `python cockpit/tools/kraken_history.py restore FILE` puts a backup back, with the desk stopped. It checks the backup with

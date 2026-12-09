@@ -97,6 +97,15 @@ elif die == "inside-slice":  # ETH's second slice: one page stored, the slice's 
                 dead()
         return r
     K.fetch_trades = f
+elif die == "inside-repair":  # ETH's short day: its minutes repaired and stored, its higher candles not built
+    import calendar
+    day = calendar.timegm((2026, 6, 30, 0, 0, 0)) * 1000
+    orig = K.History.rebuild_agg
+    def f(self, coin, frm=None, tfs=K.AGG_TFS):
+        if coin == "ETH" and frm == day:
+            dead()
+        return orig(self, coin, frm=frm, tfs=tfs)
+    K.History.rebuild_agg = f
 elif die == "inside-map":  # BTC's map is built, ETH's build is under way
     orig = fl.map_command
     def f(coin):
@@ -216,6 +225,12 @@ class StoppedAnywhereEqualsNoStop(Case):
         )
         return r
 
+    def day_volume(self, d, coin, day):
+        return table(
+            os.path.join(d, "history.sqlite"),
+            f"SELECT v FROM agg WHERE pair='{coin}' AND tf='1d' AND t={day}",
+        )[0][0]
+
     def finished(self, d):
         r = self.run_job(d)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
@@ -234,12 +249,25 @@ class StoppedAnywhereEqualsNoStop(Case):
             {r[0] for r in want[1]}, set(fake_kraken.COINS), "with their higher candles"
         )
         self.assertTrue(want_map[0], "a map with events")
+        day = self.fake.short_day
+        kraken_day = float(self.fake.ohlc("ETHUSD", 1440)["result"]["ETHUSD"][0][6])
+        self.assertAlmostEqual(
+            self.day_volume(ref, "ETH", day),
+            kraken_day,
+            places=6,
+            msg="the archive's short day equals Kraken's own daily candle",
+        )
+        self.assertIn(
+            "ETH: checked against Kraken's own candles, 1 differed, 1 repaired",
+            read_text(os.path.join(ref, "logs", "first-load.log")),
+        )
         self.assertEqual({r[0] for r in want_map[2]}, set(fake_kraken.COINS))
         points = (
             "after-minutes",
             "inside-higher",
             "after-quarter",
             "inside-slice",
+            "inside-repair",
             "inside-map",
         )
 
@@ -308,7 +336,8 @@ class StoppedAnywhereEqualsNoStop(Case):
 
 
 class TheSameCandlesAsTheCommandsOfToday(Case):
-    """Block F: the job (markets side by side) and `import` then `fill` (one after the other) store the same candles."""
+    """Block F: the job (markets side by side) and `import`, `fill` then `repair` (one after the other) store the same
+    candles."""
 
     def test_the_job_and_import_then_fill_store_the_same_candles(self):
         fake = fake_kraken.FakeKraken()
@@ -327,6 +356,7 @@ class TheSameCandlesAsTheCommandsOfToday(Case):
             with contextlib.redirect_stdout(io.StringIO()):
                 tool.cmd_import(h, list(fake_kraken.COINS))
                 tool.cmd_fill(h, list(fake_kraken.COINS))
+                tool.cmd_repair(h, list(fake_kraken.COINS))
             took_old = time.time() - t
             h.close()
             with self.world(new_dir):
@@ -345,10 +375,53 @@ class TheSameCandlesAsTheCommandsOfToday(Case):
                 candles(os.path.join(old_dir, "history.sqlite")),
             )
             print(
-                f"\nthree made-up markets, one call a second each: import then fill {took_old:.1f} s, "
+                f"\nthree made-up markets, one call a second each: import, fill and repair {took_old:.1f} s, "
                 f"the job {took_new:.1f} s",
                 file=sys.stderr,
             )
+        finally:
+            K.ARCHIVE_BASE, K.API, K.FUTURES_API = old_base, old_api, old_fut
+            K.RemoteParts.__init__.__defaults__ = old_defaults
+
+
+class KrakenFailsOnTheWay(Case):
+    """Kraken's rate limit (its 429 and its own answer), a server error and an archive read that fails, on the way: the
+    job waits, goes on from where the data ends and stores the same candles as a load where nothing failed."""
+
+    def test_the_load_ends_with_the_same_candles_when_kraken_fails_on_the_way(self):
+        fake = fake_kraken.FakeKraken()
+        self.addCleanup(fake.close)
+        old_base, old_api, old_fut = K.ARCHIVE_BASE, K.API, K.FUTURES_API
+        old_defaults = K.RemoteParts.__init__.__defaults__
+        fake.point()
+        K.RemoteParts.__init__.__defaults__ = (K.ARCHIVE_BASE,) + old_defaults[1:]
+        try:
+
+            def load(d):
+                said = []
+                with self.world(d):
+                    job = FL.Job(
+                        list(fake_kraken.COINS),
+                        log=lambda m, level=None: said.append(m),
+                        map_cmd=lambda c: [sys.executable, "-c", ""],
+                        disk=lambda p: shutil._ntuple_diskusage(10**12, 0, 10**12),
+                        sleep=lambda s: None,
+                    )
+                    self.assertEqual(job.run(), 0, said)
+                return candles(os.path.join(d, "history.sqlite")), said
+
+            want, _ = load(self.folder())
+            fake.failures = [
+                ("/archive/", 503),
+                ("/0/public/Trades", 429),
+                ("/0/public/Trades", "limit"),
+                ("/0/public/Trades", 503),
+                ("/0/public/OHLC", "limit"),
+                ("/futures/", 503),
+            ]
+            got, _ = load(self.folder())
+            self.assertEqual(fake.failures, [], "every failure was given")
+            self.assertEqual(got, want)
         finally:
             K.ARCHIVE_BASE, K.API, K.FUTURES_API = old_base, old_api, old_fut
             K.RemoteParts.__init__.__defaults__ = old_defaults
@@ -461,6 +534,15 @@ class TheJobItself(Case):
         held.close()
         with self.world(d):
             self.assertFalse(S.running())
+
+    def test_every_step_of_the_job_has_its_words_on_the_status_line(self):
+        # 2026-12-09: the repair step came in after the four of block D; a step with no words showed no step at all
+        import history_state
+
+        for step in desk_status.JOB_STEPS:
+            with self.subTest(step=step):
+                self.assertIn(step, history_state.STEP_NAME)
+        self.assertIn("repair", desk_status.JOB_STEPS)
 
     def test_its_state_file_has_the_shape_of_the_desk_status(self):
         d = self.folder()

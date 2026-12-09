@@ -27,7 +27,7 @@ data home (jobs_dir()), named after the job, written whole (a temporary file, th
     "job": "first-load",
     "pid": 1234,
     "state": "running" | "paused" | "done" | "stopped",
-    "step": "archives" | "trades" | "higher" | "map" | null,
+    "step": "archives" | "trades" | "higher" | "repair" | "map" | null,
     "reason": text | null,                                  why it stopped, one plain sentence
     "startedAt": ms, "updatedAt": ms,
     "done": 31, "total": 73,                                 markets done of all
@@ -57,7 +57,7 @@ SHORT_MAX = (
     48  # the icon's tooltip: "Nexus Cockpit: " and this fit Windows' 63 characters
 )
 JOB_STATES = ("running", "paused", "done", "stopped")
-JOB_STEPS = ("archives", "trades", "higher", "map")
+JOB_STEPS = ("archives", "trades", "higher", "repair", "map")
 
 
 def jobs_dir():

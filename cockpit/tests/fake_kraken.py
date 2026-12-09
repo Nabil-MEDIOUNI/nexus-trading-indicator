@@ -1,7 +1,11 @@
 """A made-up Kraken on a local port, for the first load's tests: its archive files (the full one in five parts and one
 quarterly one, read with HEAD and Range like Kraken's file server), its public trades and its futures candles. Three
 markets of made-up candles: BTC (the full archive, the quarter, then trades), ETH (the full archive only, then trades from
-1 July) and GOLD (a futures market, from Kraken's futures candles). No call ever leaves this computer."""
+1 July) and GOLD (a futures market, from Kraken's futures candles). No call ever leaves this computer.
+
+ETH's day of 30 June in the archive differs from Kraken's own daily candle (its OHLC) and its trades of that day, as Kraken's
+archive file is short of trades on 2026-06-23 (found on 9 December). The repair step of the first load builds it again from
+the trades."""
 
 import calendar
 import io
@@ -79,9 +83,11 @@ class FakeKraken:
         self.files[q_name] = zipped(
             {"XBTUSD_1.csv": archive_rows(q1 - 2 * 1440 * MIN, 2 * 1440, 3)}
         )
+        self.short_day = utc(2026, 6, 30)  # ETH's day the archive has wrong
         self.trades = {
             "XBTUSD": trades(q1, 250, 50, 4),
-            "ETHUSD": trades(utc(2026, 7, 1), 250, 900, 5),
+            "ETHUSD": trades(self.short_day, 60, 1440, 7, first_id=10_000)
+            + trades(utc(2026, 7, 1), 250, 900, 5),
         }
         now = int(time.time() * 1000) if now_ms is None else now_ms
         self.listed = (
@@ -89,6 +95,9 @@ class FakeKraken:
         ) * MIN - 2 * 1440 * MIN  # GOLD: two days of futures candles
         self.calls = {}
         self.lock = threading.Lock()
+        # failures to give, in order: (the start of a path, an HTTP code or "limit" for Kraken's rate limit answer). A
+        # call whose path starts so takes the first one that matches, once
+        self.failures = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -115,6 +124,15 @@ class FakeKraken:
                 u = urllib.parse.urlparse(self.path)
                 q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
                 fake.count(u.path)
+                fail = fake.failure(u.path)
+                if fail == "limit":
+                    return self.send(
+                        200,
+                        json.dumps({"error": ["EAPI:Rate limit exceeded"]}).encode(),
+                        "application/json",
+                    )
+                if fail:
+                    return self.send(fail, b"")
                 if u.path.startswith("/archive/"):
                     data = fake.files.get(u.path.rsplit("/", 1)[-1])
                     if data is None:
@@ -127,6 +145,12 @@ class FakeKraken:
                         json.dumps(
                             fake.trade_page(q["pair"], int(q["since"]))
                         ).encode(),
+                        "application/json",
+                    )
+                if u.path == "/0/public/OHLC":
+                    return self.send(
+                        200,
+                        json.dumps(fake.ohlc(q["pair"], int(q["interval"]))).encode(),
                         "application/json",
                     )
                 if u.path.startswith("/futures/"):
@@ -148,6 +172,14 @@ class FakeKraken:
         with self.lock:
             self.calls[path] = self.calls.get(path, 0) + 1
 
+    def failure(self, path):
+        with self.lock:
+            for i, (start, what) in enumerate(self.failures):
+                if path.startswith(start):
+                    del self.failures[i]
+                    return what
+        return None
+
     def trade_page(self, pair, since_ns):
         """Kraken's cursor is inclusive: a page starts with the last trade of the page before."""
         got = [t for t in self.trades.get(pair, []) if int(t[2] * 1e9) >= since_ns][
@@ -164,6 +196,24 @@ class FakeKraken:
                 "last": str(last),
             },
         }
+
+    def ohlc(self, pair, interval):
+        """Kraken's own candles: ETH's daily candle of its short day, from its trades, then the open day. Nothing else
+        (a check finds nothing to compare)."""
+        rows = []
+        if pair == "ETHUSD" and interval == 1440:
+            a = self.short_day
+            day = [
+                t for t in self.trades["ETHUSD"] if a <= t[2] * 1000 < a + 1440 * MIN
+            ]
+            vol = 0.0
+            for t in day:  # in the trades' order, from the strings Kraken's trades give: the same sum to the last bit
+                vol += float(f"{t[1]:.8f}")
+            rows = [
+                [a // 1000, "1", "1", "1", "1", "1", repr(vol), len(day)],
+                [a // 1000 + 86400, "1", "1", "1", "1", "1", "0", 0],
+            ]
+        return {"error": [], "result": {pair: rows, "last": 0}}
 
     def futures(self, sym, frm_s, to_s):
         """Every minute from the listing to now, a quiet one with volume 0, at most 2000 a call. Only the first day

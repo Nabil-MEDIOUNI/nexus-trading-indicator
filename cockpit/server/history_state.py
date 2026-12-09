@@ -23,6 +23,7 @@ STEP_NAME = {
     "archives": "the archives",
     "trades": "the last weeks",
     "higher": "the higher candles",
+    "repair": "the check with Kraken's own candles",
     "map": "the map",
 }
 
