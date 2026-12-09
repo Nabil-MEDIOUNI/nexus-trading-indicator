@@ -23,6 +23,7 @@ import threading
 
 import claude_runner
 import markets
+import node_path
 import readable_days
 import simulator_courses as C
 import simulator_how as H
@@ -62,7 +63,7 @@ def reader(q, timeout=60):
     """One answer of tools/condition-cli.js. Raises Problem when it fails."""
     try:
         p = subprocess.run(
-            ["node", "--no-warnings", CLI],
+            [node_path.node(), "--no-warnings", CLI],
             input=json.dumps(q),
             capture_output=True,
             text=True,

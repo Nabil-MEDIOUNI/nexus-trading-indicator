@@ -33,6 +33,7 @@ import re
 import threading
 import unicodedata
 
+import node_path
 import shared
 import simulator_events as E
 import simulator_rounds as S
@@ -2579,7 +2580,14 @@ def _entry_state(coin, at, entry):
     )
     try:
         r = subprocess.run(
-            ["node", "--no-warnings", tool, coin, str(int(at)), repr(float(entry))],
+            [
+                node_path.node(),
+                "--no-warnings",
+                tool,
+                coin,
+                str(int(at)),
+                repr(float(entry)),
+            ],
             capture_output=True,
             text=True,
             timeout=120,

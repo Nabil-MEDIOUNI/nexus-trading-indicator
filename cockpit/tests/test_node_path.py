@@ -6,6 +6,7 @@ import test_server  # noqa: F401  (first: the tests never touch the real cockpit
 
 import importlib.util
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -114,6 +115,22 @@ class Found(unittest.TestCase):
         self.assertEqual(run.call_args[0][0][0], NODE)
         # the first load's map builds
         self.assertEqual(load_first_load().map_command("BTC")[0], NODE)
+
+
+class NoNodeByName(unittest.TestCase):
+    """The desk started at sign in may not have node on its PATH: every node the server starts is the path found once
+    (block K). The Simulator's own tools too (2026-12-09)."""
+
+    def test_no_module_of_the_server_starts_node_by_its_name(self):
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server")
+        named = []
+        for name in sorted(os.listdir(here)):
+            if name.endswith(".py"):
+                with open(os.path.join(here, name), encoding="utf-8") as f:
+                    for n, line in enumerate(f, 1):
+                        if re.search(r'\[\s*"node"\s*,', line):
+                            named.append(f"{name}:{n}")
+        self.assertEqual(named, [])
 
 
 if __name__ == "__main__":

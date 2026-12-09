@@ -20,12 +20,13 @@ import subprocess
 import threading
 
 import data_home
+import node_path
+import readable_days
 import simulator_check as X
 import simulator_conditions as K
 import simulator_courses as C
 import simulator_how as H
 import simulator_rounds as S
-import readable_days
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN = os.path.join(HERE, "..", "tools", "scout-run.js")
@@ -185,7 +186,7 @@ def _start(rid, setup, sp, hold=None):
     with open(os.path.join(out, "job.json"), "w", encoding="utf-8") as f:
         json.dump({k: v for k, v in job.items() if k != "out"}, f)
     p = subprocess.Popen(
-        ["node", "--no-warnings", RUN],
+        [node_path.node(), "--no-warnings", RUN],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

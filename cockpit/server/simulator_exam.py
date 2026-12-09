@@ -17,12 +17,12 @@ import os
 import threading
 
 import clock
-
+import node_path
+import readable_days
 import simulator_courses as C
 import simulator_how as H
 import simulator_rounds as S
 import simulator_scout as B
-import readable_days
 
 EVENTS = (
     "exam.asked",
@@ -204,7 +204,7 @@ def _run(entry_id, setup, sp, bar, out):
 
     try:
         p = subprocess.run(
-            ["node", "--no-warnings", B.RUN],
+            [node_path.node(), "--no-warnings", B.RUN],
             input=json.dumps(job),
             capture_output=True,
             text=True,

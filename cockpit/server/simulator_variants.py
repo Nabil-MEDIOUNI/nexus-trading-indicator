@@ -13,6 +13,7 @@ import os
 import subprocess
 import threading
 
+import node_path
 import simulator_courses as C
 import simulator_how as H
 import simulator_scout as B
@@ -103,7 +104,7 @@ def _run_all(cid, sid, runs, sp):
                     "out": out,
                 }
                 p = subprocess.run(
-                    ["node", "--no-warnings", B.RUN],
+                    [node_path.node(), "--no-warnings", B.RUN],
                     input=json.dumps(job),
                     capture_output=True,
                     text=True,
