@@ -193,7 +193,7 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
    box near the right edge used to shrink to the room left and wrap); a long one wraps only past 320px, at word breaks */
 .tip-layer { width: max-content; max-width: min(320px, calc(100vw - 16px)); overflow-wrap: normal; text-wrap: pretty; }
 /* Live's footer, a slim line of live facts under the table */
-#liveTab .day-foot { flex: none; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink2); font-size: var(--text-xs); }
+#liveTab .day-foot { flex: none; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink2); font-size: var(--text-xs); }
 #liveTab .day-foot:empty { display: none; }
 .day-foot-i { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; } /* the icon and the words on one middle line (the trader, 2026-10-19) */
 .day-foot-i > span { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
@@ -225,7 +225,7 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .set-headrow h2 { margin: 0; }
 .set-saved { margin-left: auto; color: var(--ink2); font-size: var(--text-xs); }
 .set-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.set-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.set-card { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
 .set-card-h { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .set-card-h > .ic { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--ink2); }
 .set-card-h > div { flex: 1; min-width: 0; }

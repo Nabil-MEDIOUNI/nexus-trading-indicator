@@ -225,7 +225,7 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
    a trade's row that reads as a link (the hover of Live's rows, the coin in the accent, a chevron at its end) */
 .accounts-page .rp-head { margin-bottom: 16px; }
 .accounts-page .rp-tiles { gap: 12px; margin-bottom: 16px; }
-.accounts-page .rp-tile { padding: 16px 18px; display: grid; align-content: start; gap: 6px; }
+.accounts-page .rp-tile { padding: 16px; display: grid; align-content: start; gap: 6px; }
 .accounts-page .rp-tile .rp-k, .accounts-page .rp-tile .rp-v, .accounts-page .rp-tile .rp-sub { margin: 0; }
 .accounts-page .rp-card { padding: 18px 20px; }
 .accounts-page .rp-card + .rp-card { margin-top: 16px; }

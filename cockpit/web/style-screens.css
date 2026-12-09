@@ -292,6 +292,23 @@
   .top-right { flex: 0 0 auto; }
 }
 
+/* an account's eight numbers on a narrow card: two a row, so a date never runs into the next number (the platform sweep,
+   2026-11-24: "24 Nov 2026" over "Ended" at 390) */
+@container acbody (max-width: 380px) {
+  .accounts-page #accountsBody .ac-table tr.ac-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:first-child { grid-column: 1; }
+  .accounts-page #accountsBody .ac-table tr.ac-row > td:nth-child(5) { grid-column: 2; }
+}
+/* the account's tiles on the smallest phone: one a row, so a tile's words never run past its edge */
+@container acbody (max-width: 340px) {
+  #accountsBody > .rp-tiles { grid-template-columns: minmax(0, 1fr) !important; }
+  #accountsBody > .rp-tiles > .rp-tile, #accountsBody > .rp-tiles > .rp-tile:nth-child(n + 4) { grid-column: auto; }
+}
+/* the Live page's tables: their first and last columns on the cards' 16px edge at every width (on a phone they stood 6px
+   to the left of the account above them) */
+#liveTab table :is(th, td):first-child { padding-left: 16px; }
+#liveTab table :is(th, td):last-child { padding-right: 16px; }
+
 /* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
    server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
    so its words never move the page. The pages that fill the window leave it its room (--status-h). */
