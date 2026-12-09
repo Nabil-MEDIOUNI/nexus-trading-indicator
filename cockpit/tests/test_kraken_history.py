@@ -1311,6 +1311,78 @@ class Audit(unittest.TestCase):
         self.assertIn("the day of 2026-09-10 UTC repaired", said[0])
         self.assertIsNotNone(self.h._meta(f"audit1440:BTC:{day}"))
 
+    def test_a_stop_between_a_repaired_day_and_its_higher_candles_is_built_at_the_next_check(
+        self,
+    ):
+        # 2026-12-09: the repair stores the day's minutes, then builds its higher candles. Stopped in between (a closed lid,
+        # a killed first load), the minutes are whole and the daily candle is the old one. The next check found the minutes
+        # already equal to Kraken's candle, so it said the trades did not add up and left the day as it was, for good
+        day = utc(2026, 9, 10)
+        self.h.add_span("BTC", "archive", day - 2 * 3600000, day - 3600000)
+        self.h.fill_trades(
+            "BTC",
+            now_ms=day + 24 * 3600000 + 10 * MIN,
+            fetch=self.fetch(lambda s: False),
+            pause=0,
+            log=lambda m: None,
+        )
+        self.h.rebuild_agg("BTC")
+        true = sorted(self.trades + self.hidden, key=lambda r: (r[2], r[3]))
+        span = [r for r in true if day <= r[2] * 1000 < day + 24 * 3600000]
+
+        def days(pair, interval, since=0):
+            return [
+                [day // 1000, 1, 1, 1, 1, 0, sum(r[1] for r in span), len(span)],
+                [day // 1000 + 86400, 1, 1, 1, 1, 0, 0, 0],
+            ]
+
+        def seen_from(s):
+            return (
+                self.hour * 1e6 + 10.5 * 60e9
+                <= s
+                <= self.hour * 1e6 + 11 * 60e9 + 0.5e9
+            )
+
+        def check():
+            return self.h.audit(
+                "BTC",
+                interval=1440,
+                fetch_ohlc=days,
+                fetch_trades=self.fetch(seen_from),
+                now_ms=day + 25 * 3600000,
+                pause=0,
+                sleep=lambda s: None,
+                log=said.append,
+            )
+
+        class Stopped(Exception):
+            pass
+
+        build = self.h.rebuild_agg
+
+        def stops(coin, frm=None, **k):
+            if frm == day:
+                raise Stopped()
+            return build(coin, frm=frm, **k)
+
+        said = []
+        self.h.rebuild_agg = stops
+        with self.assertRaises(Stopped):
+            check()
+        del self.h.rebuild_agg
+        self.assertEqual(
+            self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0][5],
+            4.0,
+            "the minutes are stored",
+        )
+        self.assertNotEqual(self.h.rows("BTC", "1d", day, day)[0][5], 361.0)
+        res = check()
+        self.assertEqual([(r["hour"], r["fixed"]) for r in res], [(day, True)])
+        self.assertEqual(self.h.rows("BTC", "1d", day, day)[0][5], 361.0)
+        self.assertEqual(
+            res[0]["calls"], 0, "built from the minutes, no call to Kraken"
+        )
+
 
 class KeeperChecks(unittest.TestCase):
     """The keeper checks the history against Kraken's own candles by itself while the server runs: every 4th round one

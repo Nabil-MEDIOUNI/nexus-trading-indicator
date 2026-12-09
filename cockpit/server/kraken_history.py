@@ -804,6 +804,19 @@ class History:
         same = lambda a: abs(a - want) <= 1e-6 * max(1.0, abs(want))  # noqa: E731
         total = lambda: sum(x[2] for x in have.values())  # noqa: E731
         before = sum(r[5] for r in self.rows(coin, "1m", hour, end - MIN))
+        if same(before):
+            # the minutes are whole and only their higher candles differ: a stop came between the repair's minutes and
+            # its higher candles (2026-12-09). They are built again from the minutes, with no call to Kraken
+            self.rebuild_agg(coin, frm=hour)
+            return {
+                "hour": hour,
+                "before": before,
+                "after": before,
+                "want": want,
+                "calls": 0,
+                "fixed": True,
+                "replaced": None,
+            }
         for k in range(minutes):
             if same(total()):
                 break
