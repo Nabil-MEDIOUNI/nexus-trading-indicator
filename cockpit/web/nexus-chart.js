@@ -358,6 +358,18 @@
     // chart since stay in its high and low
     function mergeBars(more, forming) {
       const n = state.bars.length, cur = n ? state.bars[n - 1] : null, f = forming && cur ? more.find((x) => x.time === cur.time) : null;
+      if (!n) {
+        // the stored answer had none, a market the first load has not reached yet: Kraken's candles are the chart, placed
+        // as a chart just opened (2026-12-09, the walk of a fresh clone: it read the time of a last candle that was not there)
+        if (!more.length) return false;
+        placeView(null, more, 0);
+        setBars(more, false);
+        render();
+        chart.priceScale("right").applyOptions({ autoScale: true });
+        status({ loading: false, text: "" });
+        requestAnimationFrame(() => requestAnimationFrame(healView));
+        return true;
+      }
       let swapped = false;
       if (f && (f.open !== cur.open || f.high !== cur.high || f.low !== cur.low || f.close !== cur.close || f.volume !== cur.volume)) {
         const c = Object.assign({}, f, { high: Math.max(f.high, cur.high), low: Math.min(f.low, cur.low) });

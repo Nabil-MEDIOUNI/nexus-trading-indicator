@@ -91,3 +91,25 @@ test("a replay at the first and at the last candle: the chart and the table stop
   }
   expect(errors, errors.join("\n")).toEqual([]);
 });
+
+// 2026-12-09, the walk of a fresh clone: a market the first load has not reached has no stored candles, so the chart's
+// first answer (fetch=0) is empty and Kraken's full answer brings them. The chart read the time of a last candle that was
+// not there, threw, and stayed blank
+test("a market with no stored candle yet: the chart draws Kraken's candles when they come, and nothing throws", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e.message || e))); // the fixtures answer other coins with a 400: only what throws counts
+  await page.route(/\/api\/candles\?/, async (route) => {
+    const u = new URL(route.request().url());
+    if (u.searchParams.get("coin") === "ALGO" && u.searchParams.get("tf") === "1h" && u.searchParams.get("fetch") === "0") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf: "1h", candles: [], forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
+    }
+    return route.fallback();
+  });
+  const { openChart } = require("./chart-helpers");
+  await openChart(page);
+  await page.evaluate(() => document.querySelector('#cvTfs [data-tf="1h"]').click());
+  await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1h" && ChartView.chart.bars.length > 50, null, { timeout: 15000 });
+  expect(await page.locator("#cvStatus").textContent()).not.toContain("No 1h candles");
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+});
