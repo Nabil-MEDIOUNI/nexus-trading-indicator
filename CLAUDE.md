@@ -92,7 +92,7 @@ percent of the balance that day started with. Live starts paused.
   market from its first trade (a futures market from the day Kraken listed it). Only the history keeper inside the server
   writes it, and the first load (`tools/first_load.py`), which the server starts by itself when there is no history or a
   load did not end: archives, trades, the higher candles, the check against Kraken's own candles, then the map
-  (`npm run first-load` says its state). Everything else opens it read only. A new spot market comes in with
+  (`npm run first-load` says its state and starts it when it has not ended, `npm run first-load -- status` only says). Everything else opens it read only. A new spot market comes in with
   `python cockpit/tools/kraken_history.py import <COIN>` then `fill`. After any break the keeper fills the gap by itself.
   `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy while the server runs (default beside the
   history, the 2 newest kept). `python cockpit/tools/kraken_history.py restore FILE` puts a checked backup back with the desk

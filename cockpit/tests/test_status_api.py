@@ -187,7 +187,8 @@ class Headlines(base.ServerCase):
         self.hist = answer_of(job=job(step="map", done=40), jobRunning=True)
         got = self.said()
         self.assertEqual(
-            got["headline"], "The market map is building: 40 of 73 markets."
+            got["headline"],
+            "The history is current. The market map is building: 40 of 73 markets.",
         )
         rows = {r["key"]: r["text"] for r in got["rows"]}
         self.assertEqual(

@@ -46,7 +46,7 @@ test("the five states of the history: not here, loading with its step, catching 
     await sees(page, historyRow, `Loading the history: the last weeks, 31 of ${N} markets, ETH in work.`);
     S.writeJob(w, { step: "map", done: 40, current: "SOL" });
     await sees(page, historyRow, `Loading the history: the map, 40 of ${N} markets, SOL in work.`);
-    await expect(page.locator("#deskStatusText")).toHaveText(`The market map is building: 40 of ${N} markets.`);
+    await expect(page.locator("#deskStatusText")).toHaveText(`The history is current. The market map is building: 40 of ${N} markets.`);
     // the job is done, and one market's last weeks are still not in: loading, never read across the hole
     await release(); release = null;
     S.writeJob(w, { state: "done", step: "map", done: N });

@@ -104,15 +104,22 @@ def history_line(f, now_ms):
         tot = job.get("total", total) if in_job else total
         current = job.get("current") if in_job else None
         eta = job.get("eta") if in_job else None
+        retry = job.get("retry") if in_job else None
         parts = [STEP_NAME[step]] if step in STEP_NAME else []
         parts.append(f"{done} of {tot} markets")
         if current:
             parts.append(f"{current} in work")
         if eta and eta > now_ms:
             parts.append(f"{time_left(eta - now_ms)} left")
+        failed = (
+            f" The last try failed at {desk_status.hm(retry['at'])}, the next is at {desk_status.hm(retry['next'])}."
+            if retry and retry.get("at") and retry.get("next")
+            else ""
+        )
         out.update(
             state="loading",
-            text="Loading the history: " + ", ".join(parts) + ".",
+            text="Loading the history: " + ", ".join(parts) + "." + failed,
+            retry=retry,
             loading=loading,
             done=done,
             total=tot,
@@ -185,7 +192,12 @@ def headline_facts(line):
     if st == "loading" and line["step"] == "map":
         return {
             "history": {"state": "current"},
-            "map": {"building": True, "done": line["done"], "total": line["total"]},
+            "map": {
+                "building": True,
+                "done": line["done"],
+                "total": line["total"],
+                "retry": line.get("retry"),
+            },
         }
     if st == "absent" and not line.get("autoStart"):
         return {

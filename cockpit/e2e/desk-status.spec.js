@@ -37,7 +37,7 @@ test("every headline in the footer, with its shape, its word, its minute, and th
       [{ history: { state: "behind", behind: 12 } }, "working", "Working", "clock", `Catching up after a break: 12 of ${N} markets are behind.`],
       [{ line: "offline", lineSince: T1405 }, "working", "Working", "clock", "This laptop has no internet since 14:05. Nothing is lost."],
       [{ line: "kraken", lineSince: FRI }, "working", "Working", "clock", "Kraken does not answer since Fri 18:02. Nothing is lost."],
-      [{ map: { building: true, done: 40, total: 73 } }, "working", "Working", "clock", "The market map is building: 40 of 73 markets."],
+      [{ map: { building: true, done: 40, total: 73 } }, "working", "Working", "clock", "The history is current. The market map is building: 40 of 73 markets."],
       [{ detector: { lastFailed: true, lastCheck: T1405, nextCheck: T1405 + 5 * S.MIN } }, "working", "Working", "clock", "The last check failed at 14:05. The next one is at 14:10."],
       [{ detector: { paused: true, pausedSince: FRI, everResumed: true } }, "paused", "Paused", "pause", "Paused by you since Fri 18:02. The candles stay current. No alert is sent."],
       [{ detector: { paused: true, everResumed: false } }, "paused", "Paused", "pause", "Not started yet. Read the settings, then resume."],

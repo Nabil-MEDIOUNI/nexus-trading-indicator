@@ -970,3 +970,31 @@ class TheServerAndTheJob(Case):
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
     unittest.main()
+
+
+class AFailedTryIsSaid(Case):
+    """2026-12-09: the map step failed again and again, and the page said "Map building: 0 of 73" the whole time. A failed
+    try of a step is in the state file, with the time of the next one, and goes once the step goes on."""
+
+    def test_a_failed_try_is_written_with_the_next_one_and_cleared_when_the_step_goes_on(
+        self,
+    ):
+        with self.world(self.folder()):
+            seen, tries = [], []
+            job = FL.Job(["BTC"], log=lambda m, level=None: None, sleep=lambda s: None)
+            job.write = lambda state="running", reason=None: seen.append(
+                job.snapshot(state, reason)
+            )
+
+            def step():
+                tries.append(1)
+                if len(tries) == 1:
+                    raise RuntimeError("BTC: the map build failed: exit 3")
+
+            job.until_done("map", step)
+            failed = [s["retry"] for s in seen if s["retry"]]
+            self.assertEqual(len(failed), 1, seen)
+            self.assertEqual(failed[0]["step"], "map")
+            self.assertIn("exit 3", failed[0]["why"])
+            self.assertEqual(failed[0]["next"] - failed[0]["at"], 30000)
+            self.assertIsNone(job.snapshot()["retry"])

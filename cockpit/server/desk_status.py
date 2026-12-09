@@ -178,10 +178,20 @@ def headline(f, now_ms):
         )
     m = f.get("map") or {}
     if m.get("building"):
+        # the candles come first: "Map building: 0 of 73" read as no market loaded (2026-12-09, the trader). A try that
+        # failed is said with the time of the next one, never hidden behind a count that does not move
+        done, total, retry = m.get("done", 0), m.get("total", markets), m.get("retry")
+        later = (
+            f" Its last try failed at {hm(retry['at'])}, the next is at {hm(retry['next'])}."
+            if retry and retry.get("at") and retry.get("next")
+            else ""
+        )
         return _say(
             "working",
-            f"The market map is building: {m.get('done', 0)} of {m.get('total', markets)} markets.",
-            f"Map building: {m.get('done', 0)} of {m.get('total', markets)} markets",
+            f"The history is current. The market map is building: {done} of {total} markets.{later}",
+            f"History current. Map {done} of {total}, retry {hm(retry['next'])}"
+            if later
+            else f"History current. Map: {done} of {total}",
         )
     if det.get("lastFailed") and det.get("lastCheck"):
         a = hm(det["lastCheck"])

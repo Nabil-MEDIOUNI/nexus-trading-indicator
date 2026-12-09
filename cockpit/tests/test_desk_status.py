@@ -85,7 +85,30 @@ class Headlines(unittest.TestCase):
         self.assertEqual(
             said["kraken"], "Kraken does not answer since Fri 18:02. Nothing is lost."
         )
-        self.assertEqual(said["map"], "The market map is building: 40 of 73 markets.")
+        self.assertEqual(
+            said["map"],
+            "The history is current. The market map is building: 40 of 73 markets.",
+        )
+        # 2026-12-09: a try of the map that failed is said, with the next one, and the short line keeps its 48 characters
+        m = S.headline(
+            facts(
+                map={
+                    "building": True,
+                    "done": 0,
+                    "total": 73,
+                    "retry": {"at": NOW, "next": NOW + 480000},
+                }
+            ),
+            NOW,
+        )
+        self.assertRegex(
+            m["headline"],
+            r"^The history is current\. The market map is building: 0 of 73 markets\. Its last try failed at \d\d:\d\d, the next is at \d\d:\d\d\.$",
+        )
+        self.assertRegex(
+            m["short"], r"^History current\. Map 0 of 73, retry \d\d:\d\d$"
+        )
+        self.assertLessEqual(len(m["short"]), 48)
         self.assertEqual(
             said["failed"], "The last check failed at 14:05. The next one is at 14:10."
         )
