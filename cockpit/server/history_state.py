@@ -19,13 +19,7 @@ BEHIND_MS = 15 * 60000  # a market whose candles end further back than this is b
 ARCHIVE_END = kraken_history.QUARTERS[-1][
     2
 ]  # the last archive's end: a market ending before it lacks its last weeks
-STEP_NAME = {
-    "archives": "the archives",
-    "trades": "the last weeks",
-    "higher": "the higher candles",
-    "repair": "the check with Kraken's own candles",
-    "map": "the map",
-}
+STEP_NAME = desk_status.STEP_NAME  # one set of words, the headline's and the panel's
 
 
 def time_left(ms):
@@ -202,6 +196,9 @@ def headline_facts(line):
         return {
             "history": {
                 "state": st,
+                "step": line.get(
+                    "step"
+                ),  # the headline names it (desk_status.headline)
                 "done": line["done"],
                 "total": line["total"],
                 "since": line["since"],

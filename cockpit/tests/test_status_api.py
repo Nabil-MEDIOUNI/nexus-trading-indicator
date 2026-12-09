@@ -94,7 +94,7 @@ class Headlines(base.ServerCase):
         self.hist = answer_of(job=job(), jobRunning=True)
         self.assertEqual(
             self.said()["headline"],
-            "Loading the history for the first time: 31 of 73 markets.",
+            "Loading the history for the first time: the last weeks, 31 of 73 markets.",
         )
         self.hist = answer_of(ends=ends(None))
         got = self.said()

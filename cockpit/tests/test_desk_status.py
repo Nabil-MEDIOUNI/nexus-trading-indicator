@@ -44,6 +44,32 @@ EVERY = {
 
 
 class Headlines(unittest.TestCase):
+    def test_a_first_load_names_its_step_so_a_count_from_zero_never_looks_like_going_back(
+        self,
+    ):
+        # 2026-12-09, the walk of a fresh clone: "70 of 73 markets", then "0 of 73" when the trades began
+        for step, words in (
+            ("archives", "the archives, 70 of 73"),
+            ("trades", "the last weeks, 0 of 73"),
+            ("repair", "the check with Kraken's own candles, 5 of 73"),
+        ):
+            done = int(words.split(", ")[-1].split(" ")[0])
+            got = S.headline(
+                facts(
+                    history={
+                        "state": "loading",
+                        "step": step,
+                        "done": done,
+                        "total": 73,
+                    }
+                ),
+                NOW,
+            )
+            self.assertEqual(
+                got["headline"],
+                f"Loading the history for the first time: {words} markets.",
+            )
+
     def test_the_words_of_the_plan(self):
         said = {k: S.headline(f, NOW)["headline"] for k, f in EVERY.items()}
         self.assertEqual(said["current"], "Current. 73 markets. Last check 14:05.")

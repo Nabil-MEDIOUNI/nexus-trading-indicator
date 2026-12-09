@@ -58,6 +58,21 @@ SHORT_MAX = (
 )
 JOB_STATES = ("running", "paused", "done", "stopped")
 JOB_STEPS = ("archives", "trades", "higher", "repair", "map")
+STEP_NAME = {
+    "archives": "the archives",
+    "trades": "the last weeks",
+    "higher": "the higher candles",
+    "repair": "the check with Kraken's own candles",
+    "map": "the map",
+}
+# the same in the short line (the icon's tooltip, 48 characters at most)
+STEP_SHORT = {
+    "archives": "archives",
+    "trades": "last weeks",
+    "higher": "higher candles",
+    "repair": "check",
+    "map": "map",
+}
 
 
 def jobs_dir():
@@ -141,10 +156,16 @@ def headline(f, now_ms):
         )
     if h.get("state") in ("absent", "loading"):
         done, total = h.get("done", 0), h.get("total", markets)
+        # the step first: each step counts its markets from 0, and a count that fell back with no word looked like a
+        # load going backwards (2026-12-09, the walk of a fresh clone)
+        step, short = STEP_NAME.get(h.get("step")), STEP_SHORT.get(h.get("step"))
+        part = f"{step}, " if step else ""
         return _say(
             "working",
-            f"Loading the history for the first time: {done} of {total} markets.",
-            f"Loading the history: {done} of {total} markets",
+            f"Loading the history for the first time: {part}{done} of {total} markets.",
+            f"Loading the history: {short}, {done} of {total}"
+            if short
+            else f"Loading the history: {done} of {total} markets",
             h.get("since"),
         )
     if h.get("state") == "behind":
