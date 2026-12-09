@@ -53,7 +53,7 @@ async function oneEmptyState(page, [name, url, icon, title, text]) {
 }
 
 test.describe("the one empty state", () => {
-  // Live's detections box fills what its column leaves under the account: at 1440 by 900 that is under 130px, where its
+  // Live's detections box fills what its column leaves under the account: at 1440 by 900 that is under 100px with the status line, where its
   // empty state takes the short look on purpose (style-screens.css, a short laptop screen). The shared look is measured
   // where the box has room (fix-001)
   for (const [w, h] of [[1440, 1100], [390, 844]]) {
@@ -184,8 +184,12 @@ test("Live's detections box has its height: the empty state takes the short look
   for (const [h, want] of [[1100, "48px"], [900, "8px"]]) {
     await page.setViewportSize({ width: 1440, height: h });
     await page.goto(`${SYS}/live?asof=${ASOF}`);
+    // the box keeps a height and shows its empty state whole. Since the status line (32px at the window's foot, master's
+    // block H) it stands near 97px at 900: the short look still fits, nothing cut (2026-12-09)
     const box = await page.locator("#liveTab .views > .tbl-wrap").evaluate((e) => e.getBoundingClientRect().height);
-    expect(box, `the box stands at ${h}`).toBeGreaterThan(100);
+    expect(box, `the box stands at ${h}`).toBeGreaterThan(80);
+    const fits = await page.locator(".empty-state:visible").evaluate((e) => { const b = e.getBoundingClientRect(), p = e.parentElement; return p.scrollHeight <= p.clientHeight + 1 && b.height > 0 && b.bottom <= p.getBoundingClientRect().bottom + 1; });
+    expect(fits, `${h} high: the empty state shows whole`).toBe(true);
     expect(await page.locator(".empty-state:visible").evaluate((e) => getComputedStyle(e).paddingTop), `${h} high`).toBe(want);
   }
 });
