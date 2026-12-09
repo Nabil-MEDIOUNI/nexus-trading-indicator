@@ -64,9 +64,14 @@ def tray_alive(port=None):
 
 
 def enabled():
+    """The icon is the trader's desk's only: its port (NEXUS_PORT, 1111 by default, as tools/background.py starts it) and its
+    own data. A probe server (another port, a copy of the data in NEXUS_JOURNAL_DIR) never starts one, so its stop never
+    shows "The server stopped" (2026-12-09)."""
     return (
         os.name == "nt"
         and os.environ.get("NEXUS_TRAY") != "0"
+        and not os.environ.get("NEXUS_JOURNAL_DIR")
+        and int(shared.PORT) == int(os.environ.get("NEXUS_PORT") or 1111)
         and os.path.isfile(TRAY_SCRIPT)
     )
 

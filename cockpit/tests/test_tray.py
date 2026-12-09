@@ -435,3 +435,29 @@ class OnWindows(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnlyTheDesk(unittest.TestCase):
+    """2026-12-09, the trader saw "The server stopped" again and again: every probe server with its background work on (a
+    walk of a fresh clone, a rehearsal, on its own port and a copy of the data) started an icon, and each stop of a probe
+    showed the balloon. The icon is the trader's desk's only: its port, its own data."""
+
+    def enabled(self, port, env):
+        with (
+            mock.patch.object(tray.shared, "PORT", port),
+            mock.patch.object(tray.os, "name", "nt"),
+            mock.patch.dict(os.environ, env, clear=False),
+        ):
+            for k in ("NEXUS_TRAY", "NEXUS_JOURNAL_DIR", "NEXUS_PORT"):
+                if k not in env:
+                    os.environ.pop(k, None)
+            return tray.enabled()
+
+    def test_the_desk_on_its_port_has_its_icon(self):
+        self.assertTrue(self.enabled(1111, {}))
+        self.assertTrue(self.enabled(2222, {"NEXUS_PORT": "2222"}))
+
+    def test_a_probe_server_never_starts_an_icon(self):
+        self.assertFalse(self.enabled(1313, {}))
+        self.assertFalse(self.enabled(1111, {"NEXUS_JOURNAL_DIR": "C:/somewhere/data"}))
+        self.assertFalse(self.enabled(1111, {"NEXUS_TRAY": "0"}))
