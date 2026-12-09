@@ -95,6 +95,39 @@ test("the status panel: every row with its time, a test alert and the log", asyn
   }
 });
 
+test("one button pauses the first load, and the same button lets it go on", async ({ page }) => {
+  test.setTimeout(120000);
+  const fs = require("fs"), path = require("path");
+  const w = S.makeWorld();
+  S.writeSettings(w, { paused: false });
+  S.writeFacts(w, {});
+  S.writeJob(w, { state: "running", step: "trades", done: 12, current: "ETH", updatedAt: AT });
+  const release = await S.holdLoadLock(w); // the job runs
+  const probe = await S.startProbe(w, AT);
+  const pauseFile = path.join(w.jobs, "first-load.pause");
+  try {
+    await page.goto(probe.url + "/");
+    await page.locator("#deskStatusBtn").click();
+    const d = page.locator("#statusPanel"), btn = d.locator("#statusLoadBtn");
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText("Pause the first load");
+    await btn.click();
+    await expect(btn).toHaveText("Pausing the first load");
+    await expect.poll(() => fs.existsSync(pauseFile)).toBe(true);
+    // the job reads the pause, ends at its next call to Kraken and says paused
+    await release();
+    S.writeJob(w, { state: "paused", step: "trades", done: 12, updatedAt: AT });
+    await expect(btn).toHaveText("Resume the first load", { timeout: 20000 });
+    await expect(d.locator('.status-row[data-key="job:first-load"] .status-row-text')).toHaveText("The first load is paused.");
+    await btn.click();
+    await expect.poll(() => fs.existsSync(pauseFile)).toBe(false);
+    await expect(btn).toHaveText("Pause the first load", { timeout: 20000 });
+  } finally {
+    await probe.stop();
+    S.removeWorld(w);
+  }
+});
+
 test("after a break of 15 minutes or more: one strip at the top, never a window, closing by itself when all is current", async ({ page }) => {
   const w = S.makeWorld();
   S.writeHistory(w, S.everyCoin(AT - S.MIN, { ALGO: FRI }));

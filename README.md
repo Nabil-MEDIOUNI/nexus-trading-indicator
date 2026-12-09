@@ -176,7 +176,8 @@ minutes, and the server says once an hour how far the history reaches. Everythin
   starts it when it does not run. It loads every market from Kraken's archive files, then its trades up to now (a futures
   market from Kraken's futures candles), 8 markets side by side. Then it checks every market against Kraken's own hourly,
   4-hour and daily candles and builds again from Kraken's trades a candle that differs, and builds the market map. The
-  status line says the step, the markets done of 73 and the time left. On this laptop the candles took about 11 hours and
+  status line says the step, the markets done of 73 and the time left. The status panel (click the status line) has one
+  button that pauses the load, on a metered line for example, and the same button lets it go on. On this laptop the candles took about 11 hours and
   the map 3.5 more. Restoring a backup (below) is the fast way: minutes, then the keeper fills the gap to now.
 - `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy of it while the server runs (default: a
   `backups` folder beside the history, the 2 newest kept). An outside drive keeps it safe from a lost laptop.

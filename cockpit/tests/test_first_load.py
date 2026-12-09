@@ -106,6 +106,28 @@ elif die == "inside-repair":  # ETH's short day: its minutes repaired and stored
             dead()
         return orig(self, coin, frm=frm, tfs=tfs)
     K.History.rebuild_agg = f
+elif die == "pause-in-trades":  # the trader pauses while ETH's trades come in
+    orig = K.fetch_trades
+    n = [0]
+    def f(pair, since_ns, timeout=30):
+        r = orig(pair, since_ns, timeout)
+        if pair == "ETHUSD":
+            n[0] += 1
+            if n[0] == 2:
+                import first_load_state, time
+                open(first_load_state.pause_path(), "w").close()
+                time.sleep(2.5)  # the job reads the pause within a second
+        return r
+    K.fetch_trades = f
+elif die == "pause-in-map":  # the trader pauses while ETH's map is built, a build that would take a minute
+    orig = fl.map_command
+    def f(coin):
+        if coin == "ETH":
+            import first_load_state
+            open(first_load_state.pause_path(), "w").close()
+            return [sys.executable, "-c", "import time; time.sleep(60)"]
+        return orig(coin)
+    fl.map_command = f
 elif die == "inside-map":  # BTC's map is built, ETH's build is under way
     orig = fl.map_command
     def f(coin):
@@ -315,6 +337,40 @@ class StoppedAnywhereEqualsNoStop(Case):
             ),
             file=sys.stderr,
         )
+
+    def test_a_pause_then_a_resume_equals_a_run_with_no_stop(self):
+        ref = self.finished(self.folder())
+        want = candles(os.path.join(ref, "history.sqlite"))
+        want_map = the_map(os.path.join(ref, "map.sqlite"))
+        for point in ("pause-in-trades", "pause-in-map"):
+            with self.subTest(point=point):
+                d = self.folder()
+                t = time.time()
+                paused = self.run_job(d, point)
+                self.assertEqual(paused.returncode, 3, paused.stderr[-1500:])
+                self.assertLess(
+                    time.time() - t, 40, "paused at once, never after the map's minute"
+                )
+                state = read_json(os.path.join(d, "jobs", "first-load.json"))
+                self.assertEqual(state["state"], "paused")
+                left = (
+                    set(fake_kraken.COINS) - set(state["mapped"])
+                    if point == "pause-in-map"
+                    else {c for c, m in state["markets"].items() if not m["done"]}
+                )
+                self.assertTrue(left, "paused before its end")
+                with self.world(d):
+                    self.assertIsNone(S.wanted(None), "nothing starts a paused job")
+                    S.set_paused(False, starter=lambda: None)  # the trader resumes it
+                again = self.run_job(d)
+                self.assertEqual(again.returncode, 0, again.stderr[-2000:])
+                got = candles(os.path.join(d, "history.sqlite"))
+                self.assertEqual(got, want, f"{point}: the candles")
+                self.assertEqual(
+                    the_map(os.path.join(d, "map.sqlite")),
+                    want_map,
+                    f"{point}: the map",
+                )
 
     def test_a_map_stopped_inside_goes_on_with_the_markets_left(self):
         d = self.folder()
@@ -725,6 +781,44 @@ class TheServerAndTheJob(Case):
                 S.wanted(h2, state=done_all),
                 "a market the job went through stays as it is",
             )
+
+    def test_the_trader_pauses_a_job_that_does_not_run_and_resumes_it(self):
+        d = self.folder()
+        started = []
+        with self.world(d):
+            desk_status.write_job(
+                {
+                    "job": "first-load",
+                    "state": "running",
+                    "step": "trades",
+                    "done": 3,
+                    "total": 73,
+                }
+            )
+            got = S.set_paused(True, now_ms=5000)
+            self.assertEqual(got, {"paused": True, "running": False})
+            state = S.read(fresh=True)
+            self.assertEqual((state["state"], state["done"]), ("paused", 3))
+            self.assertTrue(S.pause_asked())
+            self.assertIsNone(S.wanted(None), "nothing starts a paused job")
+            self.assertIsNone(S.ensure_started(None, starter=lambda: started.append(1)))
+            old = S.enabled
+            S.enabled = lambda: True
+            try:
+                S.set_paused(False, now_ms=6000, starter=lambda: started.append(1))
+            finally:
+                S.enabled = old
+            self.assertFalse(S.pause_asked())
+            self.assertEqual(S.read(fresh=True)["state"], "running")
+            self.assertEqual(started, [1], "resumed: the job starts again")
+
+    def test_a_done_load_is_never_paused(self):
+        d = self.folder()
+        with self.world(d):
+            desk_status.write_job({"job": "first-load", "state": "done", "step": "map"})
+            self.assertFalse(S.set_paused(True)["paused"])
+            self.assertFalse(S.pause_asked())
+            self.assertEqual(S.read(fresh=True)["state"], "done")
 
     def test_it_never_starts_in_a_test_or_on_a_probe(self):
         started = []

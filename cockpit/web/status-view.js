@@ -74,6 +74,7 @@ window.DeskStatus = (function () {
     say(head, plainText(down ? `${NO_ANSWER} The rows are from ${hm(last.at)}.` : `${last.headline} Read at ${hm(last.at)}.`));
     head.dataset.level = down ? "stopped" : last.level;
     list.innerHTML = last.rows.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}">${icon(SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(r.text)}</span><time class="status-row-at">${esc(r.at ? when(r.at, last.at) : "")}</time></li>`).join("");
+    paintLoadBtn();
     const b = last.lastBreak, more = $("statusBreak");
     more.hidden = !b;
     if (b) more.textContent = plainText([b.readBack, b.notRead].filter(Boolean).join(" "));
@@ -87,10 +88,40 @@ window.DeskStatus = (function () {
       <p class="status-break" id="statusBreak" hidden></p>
       <p class="status-test" id="statusTest" role="status" hidden></p>
       <pre class="status-log" id="statusLog" tabindex="0" aria-label="The server's log, its last lines" hidden></pre>
-      <div class="review-dlg-btns"><button type="button" class="btn ghost" id="statusLogBtn">Open the log</button><button type="button" class="btn" id="statusTestBtn">Send a test alert</button><button type="button" class="btn primary" id="statusClose">Close</button></div>`;
+      <div class="review-dlg-btns"><button type="button" class="btn ghost" id="statusLoadBtn" hidden></button><button type="button" class="btn ghost" id="statusLogBtn">Open the log</button><button type="button" class="btn" id="statusTestBtn">Send a test alert</button><button type="button" class="btn primary" id="statusClose">Close</button></div>`;
     $("statusClose").addEventListener("click", () => d.close());
     $("statusTestBtn").addEventListener("click", testAlert);
     $("statusLogBtn").addEventListener("click", openLog);
+    $("statusLoadBtn").addEventListener("click", pauseLoad);
+  }
+  // ---- the first load's one button (PLATFORM-READY.md block D): pause it, or let it go on
+  function loadRow() { return last && !down ? last.rows.find((r) => r.key === "job:first-load") : null; }
+  function paintLoadBtn() {
+    const btn = $("statusLoadBtn"); if (!btn) return;
+    const row = loadRow(), can = row && (row.level === "working" || row.level === "paused");
+    btn.hidden = !can;
+    if (!can || btn.dataset.busy) return;
+    btn.dataset.pause = row.level === "working" ? "1" : "0";
+    say(btn, row.level === "working" ? "Pause the first load" : "Resume the first load");
+  }
+  async function pauseLoad() {
+    const btn = $("statusLoadBtn"), pause = btn.dataset.pause === "1";
+    btn.disabled = true; btn.dataset.busy = "1";
+    say(btn, pause ? "Pausing the first load" : "Resuming the first load");
+    const from = pause ? "working" : "paused";
+    try {
+      const r = await fetch("/api/history/first-load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pause }) });
+      if (!r.ok) throw new Error(String(r.status));
+      // the job ends at its next call to Kraken: the button waits for the status to say so, 30 seconds at most
+      for (let i = 0; i < 20; i++) {
+        await ask();
+        const row = loadRow();
+        if (!row || row.level !== from) break;
+        await new Promise((ok) => setTimeout(ok, 1500));
+      }
+    } catch (e) { /* the next answer of the status says where it stands */ }
+    delete btn.dataset.busy; btn.disabled = false;
+    await ask();
   }
   function open() {
     build();

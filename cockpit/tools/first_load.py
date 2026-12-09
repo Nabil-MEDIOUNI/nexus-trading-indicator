@@ -81,6 +81,11 @@ class Stop(Exception):
     """The job stops and says why (the disk is nearly full). The next start goes on from where the data ends."""
 
 
+class Halted(Exception):
+    """The job was asked to end (the trader paused it): raised at the next wait between two calls to Kraken. Each piece
+    ends whole or not at all, as after any stop, and the next start goes on from where the data ends."""
+
+
 def is_futures(coin):
     return markets.is_futures_pair(K.PAIRS[coin])
 
@@ -160,6 +165,7 @@ class Job:
         self.disk, self.clock, self.workers = disk, clock, workers
         self.map_cmd = map_cmd or (lambda coin: map_command(coin))
         self.halt = threading.Event()
+        self.paused = False  # the trader paused it (first_load_state.set_paused)
         self.sleep = sleep or self.halt.wait
         self.lock = threading.RLock()
         self.step = None
@@ -248,12 +254,34 @@ class Job:
         self.write()
 
     def writer(self):
-        """The state a few times a minute, and the pace in the log once an hour, until the job ends."""
-        while not self.halt.wait(WRITE_EVERY_S):
+        """The state a few times a minute, and the pace in the log once an hour, until the job ends. Each second it looks
+        for the trader's pause (the page's button): the job then ends at its next call to Kraken."""
+        wrote = time.monotonic()
+        while not self.halt.wait(1.0):
+            if self.pause_asked():
+                return
+            if time.monotonic() - wrote < WRITE_EVERY_S:
+                continue
+            wrote = time.monotonic()
             try:
                 self.tick()
             except Exception as e:  # noqa: BLE001 - the next write tries again
                 self.say(f"the state file could not be written: {e}")
+
+    def pause_asked(self):
+        if S.pause_asked():
+            self.paused = True
+            self.halt.set()
+        return self.paused
+
+    def nap(self, seconds):
+        """The wait between two calls to Kraken: it ends the job's work at once when the job is asked to end."""
+        if self.halt.is_set():
+            raise Halted()
+        if seconds > 0:
+            self.halt.wait(seconds)
+        if self.halt.is_set():
+            raise Halted()
 
     def tick(self):
         snap = self.write()
@@ -437,6 +465,7 @@ class Job:
                 max_calls=SLICE_CALLS,
                 start_ms=start,
                 pause=PAUSE,
+                sleep=self.nap,
             )
             calls += n
             h.rebuild_agg(coin, frm=before)
@@ -490,6 +519,8 @@ class Job:
                                 problems.append(e)
                                 self.halt.set()
                                 return
+                            except Halted:
+                                return
                             except Exception as e:  # noqa: BLE001 - the line, Kraken's limit, a locked file: go on
                                 self.say(
                                     f"{coin}: the load failed: {str(e)[:160]}, trying again in {wait:.0f} s"
@@ -530,14 +561,14 @@ class Job:
                 if not is_futures(coin) and self.h.covered_until(coin) is not None:
                     for i, interval in enumerate(REPAIR_INTERVALS):
                         if i:
-                            self.sleep(PAUSE)
+                            self.nap(PAUSE)
                         tried += self.h.audit(
                             coin,
                             hours=720,
                             interval=interval,
                             max_repairs=None,
                             pause=PAUSE,
-                            sleep=self.sleep,
+                            sleep=self.nap,
                             log=lambda x: self.say(x, level=logging.INFO),
                         )
                 if self.halt.is_set():
@@ -568,12 +599,26 @@ class Job:
             self.working(coin)
             try:
                 t0 = time.time()
-                r = subprocess.run(
-                    self.map_cmd(coin), capture_output=True, text=True
-                )  # no timeout: never cut
-                if r.returncode != 0:
+                p = subprocess.Popen(
+                    self.map_cmd(coin),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                )
+                while (
+                    True
+                ):  # no time limit: never cut, only ended by the trader's pause
+                    try:
+                        out, err = p.communicate(timeout=1.0)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if self.pause_asked():
+                            p.kill()
+                            p.communicate()
+                            raise Halted()
+                if p.returncode != 0:
                     raise RuntimeError(
-                        f"{coin}: the map build failed: {(r.stderr or r.stdout or '').strip()[-300:]}"
+                        f"{coin}: the map build failed: {(err or out or '').strip()[-300:]}"
                     )
                 with self.lock:
                     self.mapped.append(coin)
@@ -596,6 +641,8 @@ class Job:
                 return
             except Stop:
                 raise
+            except Halted:
+                return
             except Exception as e:  # noqa: BLE001 - goes on after any break
                 self.say(
                     f"the {step} step failed: {str(e)[:200]}, trying again in {wait:.0f} s"
@@ -638,12 +685,21 @@ class Job:
             )
             writer.start()
             self.h.finish_pending(log=info)  # what a stop left out, first
+            if self.pause_asked():
+                end = ("paused", None)
+                info("the first load is paused: it goes on when you resume it")
+                return 3
             self.judge()
             self.until_done("archives", self.archives)
             self.until_done("trades", self.trades)
             self.until_done("higher", lambda: self.h.finish_pending(log=info))
             self.until_done("repair", self.repairs)
             self.until_done("map", self.maps)
+            if self.paused:
+                # paused, or resumed while it was ending: then the server starts it again at once
+                end = ("paused", None) if S.pause_asked() else ("running", None)
+                info("the first load is paused: it goes on when you resume it")
+                return 3
             end = ("done", None)
             info(f"the first load is done in {(time.time() - t0) / 3600:.1f} hours")
             return 0
@@ -719,6 +775,9 @@ def main(argv):
     for line in status_lines():
         print(line)
     if cmd == "start":
+        if S.pause_asked():  # typed: his word to go on
+            S.set_paused(False, starter=lambda: None)
+            print("The pause is lifted.")
         if S.running():
             print("It runs already: nothing more to do.")
         else:

@@ -76,6 +76,7 @@ import setup_trades
 import statistics_api
 import accounts_api
 import live_runner
+import first_load_state
 import status_api
 from http_utils import HttpError
 from power import keep_awake
@@ -520,6 +521,12 @@ class AppHandler(
             parsed.path == "/api/alerts/test"
         ):  # the test alert: every way, each answered sent or failed
             self._json(200, notify.send_test_alert())
+        elif parsed.path == "/api/history/first-load":  # the status panel's one button
+            status_api.refuse_other_site(self.headers)
+            body = self.read_json_body() or {}
+            if not isinstance(body.get("pause"), bool):
+                raise HttpError(400, "bad_request", "Send pause, true or false.")
+            self._json(200, first_load_state.set_paused(body["pause"]))
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
             self._json(

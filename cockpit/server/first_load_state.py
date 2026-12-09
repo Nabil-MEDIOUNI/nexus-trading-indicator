@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 
+import clock
 import console_log
 import desk_status
 import history_keeper
@@ -32,6 +33,64 @@ def state_path():
 def lock_path():
     """Beside the history: one job at a time for one history file."""
     return kraken_history.default_db() + ".first-load.lock"
+
+
+def pause_path():
+    """The trader's pause, a file beside the job's state: the job reads it each second and pauses at its next call."""
+    return os.path.join(desk_status.jobs_dir(), f"{JOB}.pause")
+
+
+def pause_asked():
+    return os.path.exists(pause_path())
+
+
+def set_paused(paused, now_ms=None, starter=None):
+    """The page's one button (PLATFORM-READY.md block D): pause the first load, or let it go on. A paused job ends at its
+    next call to Kraken and writes "paused"; nothing starts it again until the trader resumes it. A job that does not run
+    is marked paused at once. Resume starts the job again where the data ends (only where the server starts it by
+    itself: never in a test or on a probe). Returns {"paused", "running"}."""
+    now = clock.now_ms() if now_ms is None else now_ms
+    s = read(fresh=True)
+    if paused:
+        if s and s.get("state") == "done":
+            return {"paused": False, "running": False, "why": "the first load is done"}
+        os.makedirs(os.path.dirname(pause_path()), exist_ok=True)
+        with open(pause_path(), "w", encoding="utf-8") as f:
+            f.write(str(now))
+        if not running():
+            base = (
+                dict(s)
+                if s
+                else {
+                    "job": JOB,
+                    "pid": None,
+                    "startedAt": now,
+                    "done": 0,
+                    "total": len(kraken_history.PAIRS),
+                    "markets": {},
+                }
+            )
+            base.update(
+                state="paused",
+                reason=None,
+                updatedAt=now,
+                current=None,
+                eta=None,
+                pace=None,
+            )
+            base.setdefault("step", None)
+            desk_status.write_job(base)
+    else:
+        try:
+            os.remove(pause_path())
+        except FileNotFoundError:
+            pass
+        if s and s.get("state") == "paused" and not running():
+            desk_status.write_job(dict(s, state="running", updatedAt=now))
+            if enabled():
+                (starter or start)()
+    _cache.update(at=-1e18)
+    return {"paused": bool(paused), "running": running()}
 
 
 def enabled():
