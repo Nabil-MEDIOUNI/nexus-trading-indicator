@@ -442,11 +442,14 @@ class OnWindows(unittest.TestCase):
 
         # 2026-12-09: a server that does not answer but still holds its port (a restart, a busy server) is red, never a
         # balloon. A minute with nothing on the port is a stop: one balloon, and no second one while it stays stopped
-        s = self.wait_for(state, lambda s: s["missed"] >= 10)
+        # past the balloon's six missed checks (a busy computer makes each check slower: the time is generous)
+        s = self.wait_for(state, lambda s: s["missed"] >= 8, timeout=120)
         self.assertEqual(s["balloons"], 0, "the port is held: no balloon")
         fake.close()
-        s = self.wait_for(state, lambda s: s["balloons"] >= 1)
-        s = self.wait_for(state, lambda s, m=s["missed"]: s["missed"] >= m + 10)
+        s = self.wait_for(state, lambda s: s["balloons"] >= 1, timeout=120)
+        s = self.wait_for(
+            state, lambda s, m=s["missed"]: s["missed"] >= m + 8, timeout=120
+        )
         self.assertEqual(s["balloons"], 1, "one balloon for one stop")
 
 
