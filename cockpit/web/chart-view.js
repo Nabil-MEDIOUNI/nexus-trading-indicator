@@ -41,9 +41,18 @@ const ChartView = (function () {
   function paintTfs() { document.querySelectorAll("#cvTfs .tf").forEach((b) => { const on = b.dataset.tf === view.tf; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }); }
   paintTfs();
 
+  // a chart with no candle at all (a market the first load has not reached, Kraken out of reach) is never a blank page: the
+  // shared empty state says why, and goes when the candles come (2026-12-09, the trader: "not have blank charts")
+  const EMPTY = { title: (c, t) => `No ${t} candles for ${c} yet`, text: "They come with the history, or from Kraken once it answers. The chart fills by itself." };
+  function paintEmpty(on) {
+    const box = $("cvEmpty"); if (!box) return;
+    if (on) { const html = emptyState({ icon: "chart", title: EMPTY.title(view.coin, view.tf), text: EMPTY.text }); if (box.innerHTML !== html) box.innerHTML = html; }
+    box.hidden = !on;
+  }
   function status(s) {
     const el = $("cvStatus");
     if (s.text !== undefined) { el.textContent = s.text; el.classList.toggle("err", !!s.error); el.title = s.title || ""; }
+    if (s.text !== undefined || s.loading === false) paintEmpty(!s.error && /^No \S+ candles for /.test(s.text || ""));
     if (s.error) $("cvUpstream").hidden = true; // the chart says what did not load: the Kraken note would only repeat it
     if (s.retry) { const b = document.createElement("button"); b.type = "button"; b.className = "review-link cv-retry"; b.textContent = "Try again"; b.addEventListener("click", () => { b.remove(); s.retry(); }); el.append(" ", b); }
   }
