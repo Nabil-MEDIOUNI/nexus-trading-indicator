@@ -196,6 +196,15 @@ $script:paused = $false
 $script:missed = 0
 $script:downSince = $null
 $script:seen = $false
+# the balloon says the server stopped only when it did: six checks in a row with no answer (a minute) and nothing listening
+# on its port. A restart after a code change (cockpit/server changed, the desk starts itself again) or a busy server that
+# answers late turns the icon red for those seconds, never with a balloon (2026-12-09: the trader saw it again and again)
+$BALLOON_MISSED = 6
+$script:ballooned = $false
+$script:balloons = 0
+function Test-Listening {
+    return $null -ne (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
 
 function Set-Info {
     $rows = @{}
@@ -229,7 +238,7 @@ function Save-State {
     if (-not $StateFile) { return }
     $items = @($menu.Items | Where-Object { $_ -is [System.Windows.Forms.ToolStripMenuItem] -and $_.Available } | ForEach-Object { $_.Text })
     $st = [ordered]@{
-        shown = $script:shown; tooltip = $tray.Text; menu = $items; missed = $script:missed
+        shown = $script:shown; tooltip = $tray.Text; menu = $items; missed = $script:missed; balloons = $script:balloons
         leftClickMenu = ($null -ne $showMenu); at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     }
     $tmp = "$StateFile.tmp"
@@ -247,11 +256,14 @@ function Update-Icon {
         $script:shown = "down"
         $tray.Icon = Get-Icon "stopped" "!"
         $tray.Text = Limit-Line ($Text.prefix + ($Text.noAnswer -f (Format-When $script:downSince))) $TIP_MAX
-        if ($was -ne "down" -and $script:seen) {
+        if ($script:seen -and -not $script:ballooned -and $script:missed -ge $BALLOON_MISSED -and -not (Test-Listening)) {
+            $script:ballooned = $true
+            $script:balloons++
             $tray.ShowBalloonTip(5000, "Nexus Cockpit", $Text.balloon, "Warning")
         }
     } else {
         $script:missed = 0
+        $script:ballooned = $false
         $script:downSince = $null
         $script:status = $s
         $script:seen = $true

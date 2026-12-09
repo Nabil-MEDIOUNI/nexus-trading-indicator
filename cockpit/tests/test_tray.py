@@ -432,6 +432,15 @@ class OnWindows(unittest.TestCase):
         self.assertIn("Start the server", s["menu"])
         self.assertEqual(s["menu"][0], "History: not known, the server does not answer")
 
+        # 2026-12-09: a server that does not answer but still holds its port (a restart, a busy server) is red, never a
+        # balloon. A minute with nothing on the port is a stop: one balloon, and no second one while it stays stopped
+        s = self.wait_for(state, lambda s: s["missed"] >= 10)
+        self.assertEqual(s["balloons"], 0, "the port is held: no balloon")
+        fake.close()
+        s = self.wait_for(state, lambda s: s["balloons"] >= 1)
+        s = self.wait_for(state, lambda s, m=s["missed"]: s["missed"] >= m + 10)
+        self.assertEqual(s["balloons"], 1, "one balloon for one stop")
+
 
 if __name__ == "__main__":
     unittest.main()
