@@ -116,9 +116,16 @@ def history_line(f, now_ms):
             if retry and retry.get("at") and retry.get("next")
             else ""
         )
+        # the map step: every market is in and checked, only the map is left (2026-12-09, the trader read "Loading the
+        # history" beside a headline that said it is current). The map's row says the count
+        text = (
+            "Current: every market is in and checked against Kraken's own candles. The map is building."
+            if step == "map"
+            else "Loading the history: " + ", ".join(parts) + "." + failed
+        )
         out.update(
             state="loading",
-            text="Loading the history: " + ", ".join(parts) + "." + failed,
+            text=text,
             retry=retry,
             loading=loading,
             done=done,
@@ -175,6 +182,7 @@ def answer(facts, now_ms):
                 "autoStart",
             )
         },
+        "retry": line.get("retry"),
         # how far each market that is not current reaches: a chart of one says "Candles to Fri 18:02"
         "ends": late,
         "at": now_ms,

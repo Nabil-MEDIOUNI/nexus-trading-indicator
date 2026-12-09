@@ -199,6 +199,8 @@ def build(now_ms=None):
         "off": "current",
         "stopped": "stopped",
     }.get(hline["state"], "working")
+    if hline["state"] == "loading" and hline.get("step") == "map":
+        hlevel = "current"  # the candles are in: only the map is left, its own row
     if hline["state"] == "absent" and not hs.get("autoStart"):
         hlevel = "stopped"
     rows.append(_row("history", hlevel, hs.get("text") or "", hs.get("at") or now))
@@ -206,10 +208,19 @@ def build(now_ms=None):
     # the market map
     jobs = desk_status.read_jobs()
     if hline["state"] == "loading" and hline["step"] == "map":
-        mtext, mlevel = (
-            f"Building: {hline['done']} of {hline['total']} markets.",
-            "working",
+        # the count, the market in work and the time left, and a failed try with the next one: the map's own row
+        parts = [f"{hline['done']} of {hline['total']} markets"]
+        if hline.get("current"):
+            parts.append(f"{hline['current']} in work")
+        if hline.get("eta") and hline["eta"] > now:
+            parts.append(f"{history_state.time_left(hline['eta'] - now)} left")
+        retry = hline.get("retry") or {}
+        failed = (
+            f" The last try failed at {desk_status.hm(retry['at'])}, the next is at {desk_status.hm(retry['next'])}."
+            if retry.get("at") and retry.get("next")
+            else ""
         )
+        mtext, mlevel = "Building: " + ", ".join(parts) + "." + failed, "working"
     elif shared.MAP.available():
         mtext, mlevel = "The market map is here and kept current.", "current"
     else:

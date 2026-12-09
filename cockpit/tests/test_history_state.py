@@ -81,7 +81,6 @@ class FiveStates(unittest.TestCase):
         names = {
             "archives": "the archives",
             "trades": "the last weeks",
-            "map": "the map",
         }
         for step, name in names.items():
             got = H.history_line(facts(job=job(step=step), jobRunning=True), NOW)
@@ -90,6 +89,13 @@ class FiveStates(unittest.TestCase):
                 got["text"],
                 f"Loading the history: {name}, 31 of 73 markets, BTC in work.",
             )
+        # the map step: every market is in, said as such (the map's own row of the panel says its count)
+        got = H.history_line(facts(job=job(step="map"), jobRunning=True), NOW)
+        self.assertEqual(got["state"], "loading")
+        self.assertEqual(
+            got["text"],
+            "Current: every market is in and checked against Kraken's own candles. The map is building.",
+        )
 
     def test_the_time_left_only_from_a_measured_pace(self):
         got = H.history_line(

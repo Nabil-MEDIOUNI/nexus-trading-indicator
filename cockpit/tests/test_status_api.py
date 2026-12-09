@@ -191,10 +191,15 @@ class Headlines(base.ServerCase):
             "The history is current. The market map is building: 40 of 73 markets.",
         )
         rows = {r["key"]: r["text"] for r in got["rows"]}
+        levels = {r["key"]: r["level"] for r in got["rows"]}
+        # 2026-12-09: the candles are in, said once: the history current, the map's row with its count (never three rows
+        # of "the map, 40 of 73")
         self.assertEqual(
             rows["history"],
-            "Loading the history: the map, 40 of 73 markets, BTC in work.",
+            "Current: every market is in and checked against Kraken's own candles. The map is building.",
         )
+        self.assertEqual(levels["history"], "current")
+        self.assertEqual(rows["map"], "Building: 40 of 73 markets, BTC in work.")
 
     def test_a_failed_check_says_when_the_next_one_is(self):
         self.detector(last_error="node failed", last_error_at=T1405 + 30000)

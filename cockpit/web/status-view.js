@@ -7,6 +7,7 @@ window.DeskStatus = (function () {
   const EVERY_MS = 30000;
   const NO_ANSWER = "The server does not answer. This page asks again every 30 seconds. Start it from the icon beside the clock.";
   const SHAPE = { current: "n", working: "clock", paused: "pause", stopped: "alert" }; // each level its own shape and word
+  const ROW_SHAPE = { ...SHAPE, current: "check" }; // a row of the panel: the Nexus mark is the footer's, a row says it is fine
   const TITLE_WORD = { working: "Working", stopped: "Stopped" }; // the title carries the state when it needs a look
   const B = "Europe/Berlin";
   const hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: B, hour: "2-digit", minute: "2-digit" });
@@ -75,7 +76,11 @@ window.DeskStatus = (function () {
     if (!last) { list.innerHTML = emptyState({ icon: "clock", title: "No status yet", text: down ? NO_ANSWER : "The server has not answered yet." }); return; }
     say(head, plainText(down ? `${NO_ANSWER} The rows are from ${hm(last.at)}.` : `${last.headline} Read at ${hm(last.at)}.`));
     head.dataset.level = down ? "stopped" : last.level;
-    list.innerHTML = last.rows.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}">${icon(SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(r.text)}</span><time class="status-row-at">${esc(r.at ? when(r.at, last.at) : "")}</time></li>`).join("");
+    // a row its level's shape in its level's colour (a check when current), its name and its words. The time each row was
+    // read is its tooltip: the same minute on every row said nothing. The first load's row only when it says something the
+    // history's and the map's rows do not (paused or stopped), its button stays (2026-12-09, the trader: "totally horrible")
+    const shown = last.rows.filter((r) => !(r.key === "job:first-load" && r.level === "working"));
+    list.innerHTML = shown.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}"${r.at ? ` title="Read at ${escRaw(when(r.at, last.at))}"` : ""}>${icon(ROW_SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(r.text)}</span></li>`).join("");
     paintLoadBtn();
     const b = last.lastBreak, more = $("statusBreak");
     more.hidden = !b;

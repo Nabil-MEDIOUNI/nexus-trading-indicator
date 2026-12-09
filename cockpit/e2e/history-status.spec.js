@@ -45,7 +45,18 @@ test("the five states of the history: not here, loading with its step, catching 
     S.writeJob(w, { step: "trades", done: 31, current: "ETH" }); // no measured pace: no time left
     await sees(page, historyRow, `Loading the history: the last weeks, 31 of ${N} markets, ETH in work.`);
     S.writeJob(w, { step: "map", done: 40, current: "SOL" });
-    await sees(page, historyRow, `Loading the history: the map, 40 of ${N} markets, SOL in work.`);
+    await sees(page, historyRow, "Current: every market is in and checked against Kraken's own candles. The map is building.");
+    await expect(page.locator('#statusRows li[data-key="map"] .status-row-text')).toHaveText(`Building: 40 of ${N} markets, SOL in work.`);
+    await expect(page.locator('#statusRows li[data-key="job:first-load"]')).toHaveCount(0); // running, it would only repeat them
+    // at a phone's width the four buttons wrap: none runs off the screen (2026-12-09, "Pause the first load" was cut off)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator("#statusLoadBtn")).toBeVisible();
+    for (const b of await page.locator("#statusPanel .review-dlg-btns .btn").all()) {
+      const box = await b.boundingBox();
+      expect(box.x, await b.textContent()).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, await b.textContent()).toBeLessThanOrEqual(390);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.locator("#deskStatusText")).toHaveText(`The history is current. The market map is building: 40 of ${N} markets.`);
     // the job is done, and one market's last weeks are still not in: loading, never read across the hole
     await release(); release = null;

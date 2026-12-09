@@ -80,7 +80,11 @@ test("the status panel: every row with its time, a test alert and the log", asyn
     await expect(d.locator('.status-row[data-key="power"] .status-row-text')).toHaveText("Plugged in.");
     await expect(d.locator('.status-row[data-key="alerts"] .status-row-text')).toHaveText("Off on this server (NEXUS_NOTIFY=0).");
     await expect(d.locator('.status-row[data-key="history"] .status-row-text')).toHaveText("Current: every market has its candles to 21:09.");
-    for (const t of await d.locator(".status-row-at").allTextContents()) expect(t).toMatch(/\d\d:\d\d/);
+    // the time each row was read is its tooltip, never a column of the same minute; a current row is a check, in green
+    for (const t of await d.locator(".status-row").evaluateAll((els) => els.map((e) => e.title))) expect(t).toMatch(/^Read at \d\d:\d\d$/);
+    await expect(d.locator(".status-row-at")).toHaveCount(0);
+    await expect(d.locator('.status-row[data-key="history"] use')).toHaveAttribute("href", "#i-check");
+    expect(await d.locator('.status-row[data-key="history"] .ic').evaluate((e) => getComputedStyle(e).color)).not.toBe(await d.locator('.status-row[data-key="history"] .status-row-name').evaluate((e) => getComputedStyle(e).color));
     await d.locator("#statusTestBtn").click();
     await expect(d.locator("#statusTest")).toContainText("This computer: off.");
     await expect(d.locator("#statusTest")).toContainText("The phone: off.");
