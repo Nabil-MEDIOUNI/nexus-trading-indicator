@@ -26,6 +26,12 @@ os.environ.setdefault(
 os.environ["NEXUS_HISTORY"] = (
     "0"  # and never the real Kraken history: a test reads only what it made itself
 )
+# and never the real history's folder: the backup sets beside it are the trader's (2026-12-09: a test server's Delete
+# everything reached the real set). A test that needs a history makes its own and names it
+os.environ.setdefault(
+    "NEXUS_KRAKEN_DB", os.path.join(TMP, "history", "kraken-history.sqlite")
+)
+os.environ.setdefault("NEXUS_MAP_DB", os.path.join(TMP, "history", "market-map.sqlite"))
 # and never the real state files of the long jobs (the first load writes one in the data home)
 os.environ.setdefault("NEXUS_JOBS_DIR", os.path.join(TMP, "jobs"))
 os.environ["NEXUS_FIRST_LOAD"] = (

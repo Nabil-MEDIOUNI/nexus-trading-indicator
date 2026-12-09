@@ -489,6 +489,12 @@ def background_work(retry=60.0, started=None):
     work.map()  # keeps the market map current, once it exists (the first load builds it the first time)
     Heartbeat().start()  # one line an hour in the terminal: the history and the detector
     tray.start_tray()  # the icon beside the Windows clock (tools/tray.ps1)
+    # the backup set: the first once the desk is ready, then one a week (desk_backup.py). Only the server that keeps the
+    # history makes them, and never a probe or a test (no background work there)
+    import desk_backup
+    import status_api
+
+    desk_backup.start(status_api.desk_ready)
     work.detector()
     # the history or the map that appear later (the first load makes them), and the first load started by itself
     work.start()

@@ -69,6 +69,16 @@
     data: () => `
       <div class="set-headrow"><h2>Your data</h2></div>
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
+      <section class="set-card set-backup-card" aria-labelledby="setBackupH">
+        <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><div><h3 id="setBackupH">Backups</h3><p>Once a week the desk saves the history, the market map, your data and your setups in one set, every file checked. A new computer starts from it in minutes.</p></div></div>
+        <dl class="set-facts" id="setBackupFacts" aria-busy="true"></dl>
+        <div class="set-copy-edit" id="setCopyEdit" hidden>
+          <label class="set-confirm-l" for="setCopyTo">The folder for the extra copy</label>
+          <div class="set-confirm"><input id="setCopyTo" autocomplete="off" spellcheck="false" placeholder="G:\\My Drive\\Nexus backups" aria-describedby="setCopyToH"><button type="button" class="btn" id="setCopySave" disabled><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Use this folder</span></button><button type="button" class="btn" id="setCopyCancel">Cancel</button></div>
+          <p class="set-help" id="setCopyToH">Your Google Drive folder, an outside drive or a shared folder. The backup above stays where it is: each new one is also copied here and checked file by file.</p>
+        </div>
+        <p class="set-copy-note" id="setCopyNote" role="status" aria-live="polite" hidden></p>
+      </section>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your trades, reviews, and talks.</p></div></div>
@@ -194,7 +204,60 @@
     });
   }
   function say(t) { const n = $("setNote"); if (n) n.textContent = t; }
+  // the Backups card: the Backup row of the status (one fact, read from the server), and the folder of the copy
+  // the Backups card: its facts one a line (GET /api/status/backup), the extra copy's folder chosen, changed or stopped on
+  // that line (2026-12-09, the trader: one long sentence and an open field were not a design)
+  async function wireBackup() {
+    const facts = $("setBackupFacts"), edit = $("setCopyEdit"), input = $("setCopyTo"), use = $("setCopySave"), note = $("setCopyNote"); if (!facts) return;
+    const plain = (t) => (window.NexusText ? NexusText.plainText(t) : t);
+    const tell = (t, bad) => { note.hidden = !t; note.textContent = t ? plain(t) : ""; note.dataset.bad = bad ? "1" : ""; };
+    let copyTo = null;
+    const btn = (id, ic, words) => `<button type="button" class="btn sm" id="${id}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${ic}"/></svg><span>${words}</span></button>`;
+    function paint(got) {
+      copyTo = got.copyTo || null;
+      if (!got.makes) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>${esc(plain(got.text || ""))}</dd></div>`; facts.removeAttribute("aria-busy"); return; }
+      facts.innerHTML = got.rows.map((r) => `<div class="set-fact" data-key="${esc(r.key)}" data-level="${esc(r.level)}"><dt>${esc(r.name)}</dt><dd>${esc(plain(r.text))}</dd>${r.key === "copy" && edit.hidden ? `<div class="set-fact-acts">${copyTo ? btn("setCopyChange", "pencil", "Change") + btn("setCopyStop", "x", "Stop") : btn("setCopyChoose", "plus", "Choose a folder")}</div>` : ""}</div>`).join("");
+      facts.removeAttribute("aria-busy");
+    }
+    async function read() {
+      try { const r = await fetch("/api/status/backup", { cache: "no-store" }); paint(await r.json()); }
+      catch (e) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>The server did not answer.</dd></div>`; }
+    }
+    function open(on) {
+      edit.hidden = !on; input.value = ""; use.disabled = true;
+      if (on) { tell(""); input.focus(); }
+      read();
+    }
+    async function choose(folder) {
+      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ backupCopyTo: folder }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || j.error || `The server answered ${r.status}.`);
+      return j.settings.backupCopyTo;
+    }
+    facts.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "setCopyChoose" || b.id === "setCopyChange") open(true);
+      if (b.id === "setCopyStop") {
+        const was = copyTo; b.disabled = true;
+        try { await choose(null); tell(`No extra copy from now on. What is already in ${was} stays there.`); }
+        catch (err) { tell(`The extra copy goes on: ${err.message}`, true); }
+        read();
+      }
+    });
+    input.addEventListener("input", () => { use.disabled = !input.value.trim(); tell(""); });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); use.click(); } if (e.key === "Escape") { e.preventDefault(); open(false); } });
+    $("setCopyCancel").addEventListener("click", () => { tell(""); open(false); });
+    use.addEventListener("click", async () => {
+      const folder = input.value.trim(); if (!folder) return;
+      use.disabled = true;
+      try { await choose(folder); tell(""); open(false); }
+      catch (err) { tell(`This folder cannot be used: ${err.message.replace(/^Backup copy: /, "")}`, true); use.disabled = false; }
+    });
+    read();
+    const tick = setInterval(() => { if (!facts.isConnected) clearInterval(tick); else if (edit.hidden) read(); }, 15000); // a copy under way says when it ends
+  }
   function wire() {
+    wireBackup();
     const word = $("setDeleteWord"), del = $("setDelete");
     word.addEventListener("input", () => { del.disabled = word.value !== "DELETE"; });
     del.addEventListener("click", async () => {

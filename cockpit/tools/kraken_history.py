@@ -14,14 +14,21 @@
                                                                 against its daily ones, and repair what differs from
                                                                 Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
-  python cockpit/tools/kraken_history.py backup [FOLDER]        a checked copy of the whole history, made while the server runs
-                                                                (default: a backups folder beside the history file, the 2 newest
-                                                                kept). An outside drive keeps it safe from a lost laptop.
-  python cockpit/tools/kraken_history.py restore FILE [--yes]   put a backup back in the history's place, with the desk stopped.
-                                                                The backup is checked first. The old files are moved aside
-                                                                with the Berlin date and time in their name, never deleted. Old
-                                                                files with candles are moved only on a "y" (--yes gives it).
-                                                                The keeper fills the rest from Kraken once the desk runs.
+  python cockpit/tools/kraken_history.py backup [FOLDER]        a backup set of the whole desk (server/desk_backup.py): the history,
+                                                                the market map, your data and your setups of one moment, every
+                                                                file with its SHA-256 in the set's record, made while the server
+                                                                runs. Default: a backups folder beside the history, the newest set
+                                                                kept. The desk makes one a week by itself, and copies it to the
+                                                                folder named in Settings (an outside drive).
+  python cockpit/tools/kraken_history.py verify SET             check a set: every file against its size and SHA-256. Moves nothing.
+  python cockpit/tools/kraken_history.py restore SET [--yes]    put a backup set (its folder) back, with the desk stopped: every
+                                                                file is checked first and nothing moves if one differs. Then the
+                                                                history, the market map, your data and your setups. What was
+                                                                there is moved aside with the Berlin date and time in its name,
+                                                                never deleted, on a "y" when it holds candles or data (--yes
+                                                                gives it). A backup file of before (one .sqlite) puts back the
+                                                                history alone. Once the desk runs, its keeper fills the rest from
+                                                                Kraken and the map goes on.
 COINS: comma separated (default every market of engine/markets.js). The database: NEXUS_KRAKEN_DB or %LOCALAPPDATA%\\nexus-cockpit\\kraken-history.sqlite.
 Every step can be stopped and run again; it continues from where the data ends.
 """
@@ -29,6 +36,7 @@ Every step can be stopped and run again; it continues from where the data ends.
 import csv
 import datetime
 import io
+import json
 import os
 import pathlib
 import sqlite3
@@ -534,6 +542,168 @@ def restore(src, dest=None, ask=None, log=print, now_ms=None):
     return {"path": dest, "aside": [b for _, b in moved], "last": last}
 
 
+def check_map_file(path):
+    """SQLite's quick check of a market map, then its built markets. Returns (problem, markets): problem None when whole."""
+    try:
+        c = _open_ro(path)
+    except sqlite3.Error as e:
+        return f"{path} cannot be opened ({e})", 0
+    try:
+        try:
+            ok = c.execute("PRAGMA quick_check").fetchone()[0]
+            if ok != "ok":
+                return f"{path} is damaged ({ok})", 0
+            n = c.execute("SELECT COUNT(DISTINCT coin) FROM built").fetchone()[0]
+        except sqlite3.DatabaseError as e:
+            return f"{path} is not a market map ({e})", 0
+        return (None, n) if n else (f"{path} holds no market's map", 0)
+    finally:
+        c.close()
+
+
+def restore_map(src, dest=None, log=print, now_ms=None):
+    """The market map of a set put in its place, as restore() does the history: refused while a writer runs, checked,
+    copied as .part and checked again, the old files moved aside (a map is rebuilt from the history, so no question)."""
+    import market_map
+
+    src = os.path.abspath(src)
+    dest = os.path.abspath(dest or market_map.default_db())
+    locks = []
+    moved = []
+    try:
+        hist = K.default_db()
+        for suffix in WRITER_LOCKS:
+            f = history_keeper.take_lock(hist + suffix)
+            if f is None:
+                raise Refused(
+                    "no restore: the desk or the first load is running. Stop the desk first (npm run background:off), "
+                    "then run restore again"
+                )
+            locks.append(f)
+        problem, _ = check_map_file(src)
+        if problem:
+            raise Refused(f"no restore of the map: {problem}")
+        stamp = berlin(now_ms or int(time.time() * 1000), "%Y%m%d-%H%M%S")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        part = f"{dest}.restore-{stamp}.part"
+        try:
+            log("restore: copying the market map")
+            s = _open_ro(src)
+            try:
+                d = sqlite3.connect(part)
+                try:
+                    s.backup(d)
+                    d.execute("PRAGMA journal_mode=DELETE")
+                finally:
+                    d.close()
+            finally:
+                s.close()
+            problem, _ = check_map_file(part)
+            if problem:
+                raise Refused(f"no restore of the map: the copy {problem}")
+            moved = move_aside(dest, stamp)
+            try:
+                os.rename(part, dest)
+            except OSError as e:
+                for a, b in reversed(moved):
+                    os.rename(b, a)
+                raise Refused(
+                    f"no restore of the map: the copy could not take its place ({e})"
+                ) from e
+            for a, b in moved:
+                log(f"restore: moved {a} to {b}")
+        except BaseException:
+            if os.path.exists(part):
+                os.remove(part)
+            raise
+    finally:
+        for f in locks:
+            f.close()
+    return {"path": dest, "aside": [b for _, b in moved]}
+
+
+def restore_set(folder, ask=None, log=print, now_ms=None):
+    """A backup set (server/desk_backup.py) put back: its record read, its map checked before anything moves, then the
+    history (restore) and the map (restore_map)."""
+    import desk_backup
+
+    folder = os.path.abspath(folder)
+    try:
+        with open(os.path.join(folder, desk_backup.RECORD_FILE), encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Refused(
+            f"no restore: {folder} is not a backup set (no readable {desk_backup.RECORD_FILE}: {e})"
+        ) from e
+    # every file against its size and SHA-256 in the record, before anything moves: a set copied from a drive that
+    # dropped a byte is refused whole, never half put back
+    log("checking every file of the set against its record")
+    bad = desk_backup.verify(folder)
+    if bad:
+        more = f" (and {len(bad) - 1} more)" if len(bad) > 1 else ""
+        raise Refused(
+            f"no restore: the set is not whole: {bad[0]}{more}. Nothing was moved"
+        )
+    hist = os.path.join(folder, desk_backup.HISTORY_FILE)
+    mp = os.path.join(folder, desk_backup.MAP_FILE) if rec.get("map") else None
+    if mp:
+        problem, _ = check_map_file(mp)
+        if problem:
+            raise Refused(
+                f"no restore: the set's market map: {problem}. Nothing was moved"
+            )
+    got = restore(hist, ask=ask, log=log, now_ms=now_ms)
+    got["map"] = restore_map(mp, log=log, now_ms=now_ms) if mp else None
+    got["data"] = restore_data(folder, ask=ask, log=log, now_ms=now_ms)
+    got["made"] = rec.get("made")
+    return got
+
+
+def restore_data(folder, ask=None, log=print, now_ms=None):
+    """The trader's data and setups of a set put in place. Data already there (anything but what builds itself again) is
+    moved aside into before-restore-<time> inside the data folder, after a yes: never deleted, never mixed with the set's.
+    Returns {"path", "aside", "files"} or None when the set holds no data (or the trader said no)."""
+    import shutil
+
+    import desk_backup
+
+    src = os.path.join(folder, desk_backup.DATA_DIR)
+    if not os.path.isdir(src):
+        return None
+    target = desk_backup.data_dir()
+    os.makedirs(target, exist_ok=True)
+    present = sorted(n for n in os.listdir(target) if not desk_backup._skip(n))
+    stamp = time.strftime(
+        "%Y%m%d-%H%M%S", time.localtime((now_ms or time.time() * 1000) / 1000)
+    )
+    aside = os.path.join(target, f"before-restore-{stamp}")
+    if present:
+        q = f"{target} holds data ({', '.join(present[:4])}{', ...' if len(present) > 4 else ''}). Move it aside into before-restore-{stamp} there and put the set's data in its place?"
+        if not (ask or ask_terminal)(q):
+            log("your data was left as it is: the set's data was not put back")
+            return None
+        os.makedirs(aside, exist_ok=True)
+        for n in present:
+            shutil.move(os.path.join(target, n), os.path.join(aside, n))
+        log(f"the data that was there is in {aside}")
+    shutil.copytree(src, target, dirs_exist_ok=True)
+    n = sum(len(fs) for _r, _d, fs in os.walk(src))
+    s = os.path.join(folder, desk_backup.SETUPS_FILE)
+    if os.path.isfile(s):
+        cur = desk_backup.setups_file()
+        if os.path.isfile(cur) and open(cur, "rb").read() != open(s, "rb").read():
+            os.makedirs(aside, exist_ok=True)
+            shutil.copy2(cur, os.path.join(aside, desk_backup.SETUPS_FILE))
+        os.makedirs(os.path.dirname(cur), exist_ok=True)
+        shutil.copy2(s, cur)
+    log(f"your data is back: {n} files in {target}")
+    return {
+        "path": target,
+        "aside": aside if os.path.isdir(aside) else None,
+        "files": n,
+    }
+
+
 def ask_terminal(question):
     """y or n on the terminal. No terminal, or anything but y, is a no."""
     try:
@@ -551,7 +721,7 @@ def cmd_restore(args):
         )
         return 2
     try:
-        got = restore(
+        got = (restore_set if os.path.isdir(files[0]) else restore)(
             files[0],
             ask=(lambda q: True) if yes else ask_terminal,
             log=lambda m: print(m, flush=True),
@@ -560,6 +730,12 @@ def cmd_restore(args):
         print(e, flush=True)
         return 1
     print(f"restore done: {got['path']}")
+    if got.get("data"):
+        print(f"your data: {got['data']['files']} files in {got['data']['path']}")
+    if got.get("map"):
+        print(f"the market map: {got['map']['path']}")
+    elif os.path.isdir(files[0]):
+        print("The set holds no market map: the desk builds it once it runs.")
     print(
         f"The backup's last minute is {berlin(got['last'] - MIN)} Berlin time. Start the desk: its keeper fills every "
         "market from there to now by itself."
@@ -567,14 +743,41 @@ def cmd_restore(args):
     return 0
 
 
+def cmd_verify(args):
+    import desk_backup
+
+    if len(args) != 1:
+        print("verify: name one backup set folder")
+        return 2
+    bad = desk_backup.verify(args[0])
+    for b in bad:
+        print(f"not whole: {b}")
+    print(
+        "the set is whole: every file has its size and SHA-256 of the record"
+        if not bad
+        else f"{len(bad)} problems"
+    )
+    return 0 if not bad else 1
+
+
 def main(argv):
     if argv and argv[0] == "restore":
         return cmd_restore(argv[1:])
+    if argv and argv[0] == "verify":
+        return cmd_verify(argv[1:])
     if argv and argv[0] == "backup":
-        path = K.backup(
-            argv[1] if len(argv) > 1 else None, log=lambda m: print(m, flush=True)
-        )
-        print(f"backup done: {path}, {os.path.getsize(path) / 1e9:.1f} GB")
+        import desk_backup
+
+        try:
+            got = desk_backup.make(
+                argv[1] if len(argv) > 1 else None,
+                say=lambda m: print(f"backup: {m}", flush=True),
+            )
+        except RuntimeError as e:
+            print(e, flush=True)
+            return 1
+        size = sum(v["bytes"] for v in got["record"]["files"].values())
+        print(f"backup done: {got['path']}, {size / 1e9:.1f} GB, every file checked")
         return 0
     if not argv or argv[0] not in (
         "import",

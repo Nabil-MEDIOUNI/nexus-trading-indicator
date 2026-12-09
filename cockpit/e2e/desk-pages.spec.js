@@ -321,6 +321,71 @@ test.describe("the desk", () => {
     expect(start).toBeGreaterThan(AT); // a new account from now (the server's clock)
   });
 
+  test("Settings, Your data: the Backups card is its facts one a line, the extra copy's folder chosen, changed or stopped on its line", async ({ page }) => {
+    // 2026-12-09, the trader: "where shall backups live? ... a professional clean backup", "the backup should stay static and
+    // that should be an extra backup ... to the location of my choosing", "input has to get emptied", "I don't like much the design"
+    await page.goto(`/settings/data?asof=${ASOF}`);
+    const card = page.locator(".set-backup-card");
+    // a server that makes no backups says so, and offers nothing
+    await expect(card.locator("#setBackupFacts")).toHaveText("BackupsNone here. Only the desk that keeps the history makes backups.");
+    await expect(card.locator("button:visible")).toHaveCount(0);
+    // the desk that makes them (its facts from a stand-in answer, the folder through the real settings and their checks)
+    let copyTo = null;
+    const facts = () => ({ makes: true, copyTo, rows: [
+      { key: "last", name: "Last backup", text: "21:04. Every market to 21:02. 16.8 GB.", level: "current" },
+      { key: "where", name: "Kept in", text: "C:\\Users\\me\\backups", level: "current" },
+      { key: "next", name: "Next backup", text: "16 Dec 21:04.", level: "current" },
+      { key: "copy", name: "Extra copy", text: copyTo ? `${copyTo}: the last backup is copied there next.` : "None. A copy in your Google Drive folder survives a lost laptop.", level: "current" },
+    ] });
+    await page.route("**/api/status/backup", (r) => r.fulfill({ json: facts() }));
+    await page.route("**/api/settings", async (r) => { const res = await r.fetch(); const j = await res.json(); if (r.request().method() === "POST" && res.ok()) copyTo = j.settings.backupCopyTo; await r.fulfill({ response: res, json: j }); });
+    await page.reload();
+    await expect(card.locator(".set-fact dt")).toHaveText(["Last backup", "Kept in", "Next backup", "Extra copy"]);
+    // no button makes a backup: it stays automatic. The one action is on the extra copy's line
+    await expect(card.locator("button:visible")).toHaveText(["Choose a folder"]);
+    await expect(page.locator("#setCopyEdit")).toBeHidden();
+    await card.locator("#setCopyChoose").click();
+    const input = page.locator("#setCopyTo"), use = page.locator("#setCopySave"), note = page.locator("#setCopyNote");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    await expect(use).toBeDisabled(); // nothing typed: nothing to use
+    // not a full path: the reason under the field, what was typed stays
+    await input.fill("backups");
+    await use.click();
+    await expect(note).toContainText("This folder cannot be used: a folder's full path");
+    await expect(input).toHaveValue("backups");
+    // used: the field closes and empties, the line says the folder, its actions are Change and Stop
+    await input.fill("G:\\My Drive\\Nexus backups");
+    await input.press("Enter");
+    await expect(page.locator("#setCopyEdit")).toBeHidden();
+    await expect(note).toBeHidden();
+    await expect(card.locator('.set-fact[data-key="copy"] dd')).toHaveText("G:\\My Drive\\Nexus backups: the last backup is copied there next.");
+    await expect(card.locator("button:visible")).toHaveText(["Change", "Stop"]);
+    // Change opens an empty field, Escape closes it with nothing changed
+    await card.locator("#setCopyChange").click();
+    await expect(input).toHaveValue("");
+    await input.press("Escape");
+    await expect(page.locator("#setCopyEdit")).toBeHidden();
+    expect(copyTo).toBe("G:\\My Drive\\Nexus backups");
+    // Stop: said, what is there stays
+    await card.locator("#setCopyStop").click();
+    await expect(note).toHaveText("No extra copy from now on. What is already in G:\\My Drive\\Nexus backups stays there.");
+    await expect(card.locator("button:visible")).toHaveText(["Choose a folder"]);
+    expect(copyTo).toBeNull();
+    // every control inside the card, and the card inside the page, at each width
+    await card.locator("#setCopyChoose").click();
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const c = await card.boundingBox();
+      for (const el of await card.locator("input:visible, button:visible").all()) {
+        const b = await el.boundingBox();
+        expect(b.x, `${width}`).toBeGreaterThanOrEqual(c.x);
+        expect(b.x + b.width, `${width}`).toBeLessThanOrEqual(c.x + c.width + 0.5);
+      }
+      expect(c.x + c.width).toBeLessThanOrEqual(width);
+    }
+  });
+
   test("Settings: every card on one left line (its description and its controls), every row of the account's fields aligned", async ({ page }) => {
     // the trader, 2026-10-24: "in settings page elements are not well aligned, inputs and content"
     for (const width of [1440, 1024, 390]) {

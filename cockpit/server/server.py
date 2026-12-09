@@ -77,6 +77,7 @@ import statistics_api
 import accounts_api
 import live_runner
 import first_load_state
+import desk_backup
 import status_api
 from http_utils import HttpError
 from power import keep_awake
@@ -320,6 +321,14 @@ class AppHandler(
                 if parsed.path == "/api/status"
                 else status_api.log_tail(),
             )
+        elif (
+            parsed.path == "/api/status/backup"
+        ):  # the Backups card of Settings: its facts, one a line
+            status_api.refuse_other_site(self.headers)
+            self._json(
+                200,
+                desk_backup.facts(clock.now_ms(), ready=status_api.desk_ready()),
+            )
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
         elif parsed.path == "/api/reviews/trades":
@@ -533,6 +542,23 @@ class AppHandler(
             parsed.path == "/api/alerts/test"
         ):  # the test alert: every way, each answered sent or failed
             self._json(200, notify.send_test_alert())
+        elif (
+            parsed.path == "/api/status/backup"
+        ):  # the status panel's Make a backup now
+            status_api.refuse_other_site(self.headers)
+            k = desk_backup.KEEPER
+            if k is None:
+                raise HttpError(
+                    409,
+                    "no_backup",
+                    "This server makes no backups: only the desk on this computer does.",
+                )
+            if not status_api.desk_ready():
+                raise HttpError(
+                    409, "not_ready", "A backup is made when every market is ready."
+                )
+            k.ask()
+            self._json(200, k.snapshot())
         elif parsed.path == "/api/history/first-load":  # the status panel's one button
             status_api.refuse_other_site(self.headers)
             body = self.read_json_body() or {}

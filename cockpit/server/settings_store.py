@@ -44,7 +44,39 @@ SETTINGS_DEFAULTS = {
     # (pause_facts). The server writes these two, a request never sets them.
     "everResumed": False,
     "pausedSince": None,
+    # the folder that keeps a copy of the newest backup set (desk_backup.py): Google Drive, an outside drive, a share
+    "backupCopyTo": None,
 }
+
+
+def check_copy_folder(v):
+    """The folder for the backup's copy, or None to keep none. Any full path the trader picks: an outside drive, a share, a
+    synced folder (Google Drive for desktop, 2026-12-09: the trader keeps it there). Refused with its reason: not a full
+    path, or the backups folder itself (the copy would be the set)."""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    if not isinstance(v, str) or len(v) > 240:
+        raise HttpError(400, "bad_request", "Backup copy: a folder's full path.")
+    v = os.path.normpath(v.strip().strip('"'))
+    if not os.path.isabs(v) or (os.name == "nt" and not os.path.splitdrive(v)[0]):
+        raise HttpError(
+            400,
+            "bad_request",
+            r"Backup copy: a folder's full path, for example G:\My Drive\Nexus backups.",
+        )
+    import desk_backup
+
+    if os.path.normcase(v) == os.path.normcase(
+        os.path.abspath(desk_backup.default_dir())
+    ):
+        raise HttpError(
+            400,
+            "bad_request",
+            "Backup copy: that is the folder of the backups themselves. Choose another folder.",
+        )
+    return v
+
+
 _settings_lock = threading.Lock()
 
 
@@ -138,6 +170,12 @@ def set_settings(body):
                     400, "bad_request", "Coins: a list of the Cockpit's coins."
                 )
             cur["coins"] = sorted(set(coins))
+        if "backupCopyTo" in body:
+            cur["backupCopyTo"] = check_copy_folder(body["backupCopyTo"])
+            import desk_backup
+
+            if desk_backup.KEEPER is not None:  # looked at now, not in ten minutes
+                desk_backup.KEEPER.wake()
         if "retired" in body:
             s = body["retired"] if isinstance(body["retired"], list) else None
             if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):
@@ -196,6 +234,17 @@ def delete_data(body):
             log.warning("%s could not be deleted: %s", name, e)
             kept.append(name)
 
+    # the backup sets of the desk hold a copy of the data too: taken out of each, here and in the copy's folder. Only by the
+    # desk that makes them: a test, a probe or a second server never touches a backup set (2026-12-09: a test server's
+    # Delete everything stripped the trader's real set)
+    try:
+        import desk_backup
+
+        if desk_backup.KEEPER is not None and desk_backup.drop_data():
+            gone.append("your data in the backup sets")
+    except OSError as e:
+        log.warning("the data in the backup sets could not be deleted: %s", e)
+        kept.append("your data in the backup sets")
     folder = os.path.join(shared.JOURNAL_DIR, "backups")
     if os.path.isdir(folder):
         shutil.rmtree(folder, ignore_errors=True)
