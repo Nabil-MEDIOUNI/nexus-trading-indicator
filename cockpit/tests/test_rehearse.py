@@ -2,6 +2,7 @@
 port, never a folder this shell points at, no tray and no alert."""
 
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -26,6 +27,17 @@ class TheRehearsal(unittest.TestCase):
         self.assertEqual(R.doctor_problems(out), [])
         bad = out + "todo  Python: not found\n"
         self.assertEqual(R.doctor_problems(bad), ["todo  Python: not found"])
+
+    def test_the_restored_settings_never_name_the_traders_copy_folder(self):
+        # 2026-12-09: the rehearsal's desk copied its set into the trader's own copy folder and replaced his copy there
+        repo = tempfile.mkdtemp()
+        p = os.path.join(repo, "cockpit", "data", "settings.json")
+        os.makedirs(os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"riskPct": 0.5, "backupCopyTo": "G:\\My Drive\\Nexus"}, f)
+        R.no_copy_elsewhere(repo)
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"riskPct": 0.5, "backupCopyTo": None})
 
     def test_help_and_an_unknown_option_start_nothing(self):
         # 2026-12-09: --help started a whole rehearsal

@@ -284,6 +284,18 @@ port until it is ready and current, every page answering, and its own backup mad
   --keep         keep the temporary folder at the end"""
 
 
+def no_copy_elsewhere(repo):
+    """The restored settings name the trader's own folder for the extra copy: the rehearsal's desk never writes there
+    (2026-12-09: its copy replaced the trader's in that folder). Its backups stay inside the rehearsal's folder."""
+    p = os.path.join(repo, "cockpit", "data", "settings.json")
+    with open(p, encoding="utf-8") as f:
+        s = json.load(f)
+    if s.get("backupCopyTo"):
+        s["backupCopyTo"] = None
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(s, f, indent=2)
+
+
 def doctor_problems(text):
     """The doctor's checks that failed, from its output: every "todo" line but the optional ones."""
     out = []
@@ -370,6 +382,8 @@ def main(argv):
                 os.path.join(r.repo, "cockpit", "data", "settings.json")
             )
             want = os.path.isfile(os.path.join(src, "desk-data", "settings.json"))
+            if got:
+                no_copy_elsewhere(r.repo)
             r.say(
                 f"your data restored: {'yes' if got else 'no'}"
                 if want

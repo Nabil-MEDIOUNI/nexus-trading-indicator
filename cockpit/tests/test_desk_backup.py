@@ -506,6 +506,16 @@ class TheCopy(Case):
         self.assertIn("The copy waits for", text)
         self.assertIn("plug in its drive", text)
 
+    def test_the_set_copied_stays_and_a_later_set_not_of_this_desk_goes(self):
+        # 2026-12-09: a rehearsal's set of a later name sat in the copy's folder beside the trader's own
+        dest = os.path.join(self.dir, "drive")
+        later = self.make(now_ms=NOW + 3 * MIN)["path"]
+        theirs = B.copy_set(later, dest)
+        shutil.rmtree(later)
+        got = B.copy_set(self.make()["path"], dest)
+        self.assertEqual([s["path"] for s in B.sets(dest)], [got])
+        self.assertFalse(os.path.isdir(theirs))
+
     def test_copied_then_said_and_not_copied_again(self):
         self.make()
         dest = os.path.join(self.dir, "outside")

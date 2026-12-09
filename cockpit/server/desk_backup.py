@@ -441,9 +441,15 @@ def copy_set(src, dest, keep=1, free=None):
         finally:
             if os.path.isdir(part):
                 shutil.rmtree(part, ignore_errors=True)
-        for old in sets(dest)[max(1, keep) :]:
-            if os.path.normcase(old["path"]) != os.path.normcase(final):
-                shutil.rmtree(old["path"], ignore_errors=True)
+        # the set just copied stays, and keep - 1 others, newest first: a set of a later name that is not this desk's (a
+        # rehearsal's, 2026-12-09) never pushes the trader's own copy out, nor stays beside it
+        others = [
+            s
+            for s in sets(dest)
+            if os.path.normcase(s["path"]) != os.path.normcase(final)
+        ]
+        for old in others[max(1, keep) - 1 :]:
+            shutil.rmtree(old["path"], ignore_errors=True)
         return final
     finally:
         lock.close()
