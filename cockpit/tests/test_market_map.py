@@ -120,6 +120,13 @@ class MapQuery(base.ServerCase):
             status, _ = self.get(q)
             self.assertEqual(status, 400, q)
 
+    def test_a_market_is_built_once_its_row_is_written(self):
+        self.assertTrue(server.shared.MAP.built("BTC"))
+        self.assertFalse(server.shared.MAP.built("SOL"))  # still building: no row yet
+        self.assertFalse(
+            market_map.MarketMap(os.path.join(self.dir, "none.sqlite")).built("BTC")
+        )
+
     def test_no_map_yet_answers_empty_and_says_so(self):
         server.shared.MAP = market_map.MarketMap(os.path.join(self.dir, "none.sqlite"))
         status, body = self.get("coin=BTC&tf=1h&from=0&to=10000")

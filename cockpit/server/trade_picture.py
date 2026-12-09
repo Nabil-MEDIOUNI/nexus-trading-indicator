@@ -67,8 +67,8 @@ def market_around(trade, at, end):
     """The market map around a trade: the trade's timeframe, 15m, 1H, 4H, Daily and Weekly, each with its structure,
     session levels, equal highs and lows, previous-period levels and FVGs, known by `end`; and the swing bias of every
     timeframe as known at the entry (`state`). None when there is no map."""
-    if not shared.MAP.available():
-        return None
+    if not shared.MAP.available() or not shared.MAP.built(trade["coin"]):
+        return None  # no map, or this market's still building: read from the candles and the chart alone, never an empty map
     tfs = {str(trade.get("tf") or "5m").lower(), "15m", "1h", "4h", "1d", "1w"} & set(
         market_map.TFS
     )

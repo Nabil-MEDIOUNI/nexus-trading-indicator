@@ -143,9 +143,10 @@ def not_loaded(coin):
     return not loaded(coin)
 
 
-def wanted(local, state=None, coins=None):
+def wanted(local, state=None, coins=None, maps=None):
     """Why the job should run, in one plain sentence, or None. No history file, a market with no candle at all that the
-    job has not already been through, or a job that began and did not end (killed, a break, a full disk)."""
+    job has not already been through, a job that began and did not end (killed, a break, a full disk), or a market with no
+    market map (a history restored without its map): maps is the set of markets whose map is built (None: not read)."""
     s = read(fresh=True) if state is None else state
     if s and s.get("state") == "paused":
         return None  # the trader paused it: only his word starts it again
@@ -161,7 +162,43 @@ def wanted(local, state=None, coins=None):
     ]
     if empty:
         return f"{len(empty)} markets have no candle yet ({', '.join(empty[:5])})"
+    if maps is not None:
+        unmapped = [c for c in (coins or kraken_history.PAIRS) if c not in maps]
+        if unmapped:
+            return f"{len(unmapped)} markets have no market map yet ({', '.join(unmapped[:5])})"
     return None
+
+
+def built_maps():
+    """The markets whose map is built, read from the map itself (None when it cannot be read)."""
+    import sqlite3
+
+    import market_map
+
+    path = market_map.default_db()
+    if not os.path.exists(path):
+        return set()
+    try:
+        # opened, read and closed each time: a handle kept open would hold the file on Windows (a restore could not move
+        # it) and one more would be left at every look of the page
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+        try:
+            return {r[0] for r in db.execute("SELECT DISTINCT coin FROM built")}
+        finally:
+            db.close()
+    except sqlite3.Error:  # not read (a file being written for the first time): no market counts as missing
+        return None
+
+
+def desk_ready(local, state=None, maps=None):
+    """The desk is ready, every page open, once every market is in, checked and mapped (2026-12-09, the trader: "the
+    platform is only usable when all markets are ready"): no first load begun and not done (running, paused or stopped),
+    and nothing left that would start one. A server that never starts the job (a test, a probe) is ready unless a job
+    file says a load is under way."""
+    s = read(fresh=True) if state is None else state
+    if in_progress(s):
+        return False
+    return not (enabled() and wanted(local, s, maps=maps))
 
 
 def command(args=("run",)):
@@ -200,7 +237,7 @@ def ensure_started(local, log=None, starter=None):
     """Starts the job when it is wanted and not running. Returns the reason it was started, or None."""
     if not enabled():
         return None
-    why = wanted(local)
+    why = wanted(local, maps=built_maps())
     if not why or running():
         return None
     (starter or start)()

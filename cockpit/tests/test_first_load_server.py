@@ -98,7 +98,11 @@ class TheServerWhileTheJobRuns(Case):
             job = FL.Job(
                 ["BTC", "GOLD"],
                 log=lambda m, level=None: said.append(m),
-                map_cmd=lambda c: [sys.executable, "-c", "import time; time.sleep(2)"],
+                map_cmd=lambda c, full=True: [
+                    sys.executable,
+                    "-c",
+                    "import time; time.sleep(2)",
+                ],
             )
             t = time.time()
             job.maps()

@@ -105,9 +105,13 @@ def ordered(coins):
     return [c for c in FRONT if c in coins] + [c for c in coins if c not in FRONT]
 
 
-def map_command(coin):
-    """The builder of the market map for one market, from its start (tools/build-map.js, unchanged)."""
-    return [node_path.node(), "--no-warnings", MAP_SCRIPT, "--coins", coin, "--full"]
+def map_command(coin, full=True):
+    """The builder of the market map for one market (tools/build-map.js, unchanged). full: from its start. Without it the
+    builder goes on from where the market's map ends, and builds from the start by itself when it has no map or one of an
+    older version (a continued map equals a full one: tests/build-map.test.js)."""
+    return [node_path.node(), "--no-warnings", MAP_SCRIPT, "--coins", coin] + (
+        ["--full"] if full else []
+    )
 
 
 def berlin(ms, now_ms=None):
@@ -166,7 +170,7 @@ class Job:
         self.path = path or K.default_db()
         self.say = log or console_log.job("first-load")
         self.disk, self.clock, self.workers = disk, clock, workers
-        self.map_cmd = map_cmd or (lambda coin: map_command(coin))
+        self.map_cmd = map_cmd or (lambda coin, full=True: map_command(coin, full))
         self.halt = threading.Event()
         self.paused = False  # the trader paused it (first_load_state.set_paused)
         self.sleep = sleep or self.halt.wait
@@ -178,6 +182,13 @@ class Job:
         }
         self.mapped = []
         self.checked = []  # the markets checked against Kraken's own candles (the repair step)
+        # the markets whose candles the check repaired: their map is built from the start, the past changed under it. Any
+        # other market's map goes on from where it ends (2026-12-09: a run on a full history built all 73 maps again)
+        self.repaired = []
+        self.repairs_known = True  # False: a run before this one checked markets without keeping which it repaired
+        # each market's share of a step's work, for the time left: its minutes of history in the steps that read the
+        # candles (a market of 8 years is not a market of 8 months). Equal in the steps that load them
+        self.weights = {}
         # the last failed try of the step and when the next one comes: said on the page until the step goes on
         self.retry = None
         self.in_work = []
@@ -198,16 +209,27 @@ class Job:
                 self.markets[c].update(
                     done=True, step=m.get("step"), reach=m.get("reach")
                 )
+        # a market mapped by a run before stays mapped only while the map holds it: a map lost or replaced since (a restore)
+        # would else be skipped for ever, and the server start the job again every ten minutes
+        built = S.built_maps()
         self.mapped = [
             c
             for c in prev.get("mapped") or []
-            if c in self.markets and self.markets[c]["done"]
+            if c in self.markets
+            and self.markets[c]["done"]
+            and (built is None or c in built)
         ]
         self.checked = [
             c
             for c in prev.get("checked") or []
             if c in self.markets and self.markets[c]["done"]
         ]
+        self.repaired = [c for c in prev.get("repaired") or [] if c in self.markets]
+        # a run of the code before 2026-12-09 checked markets but kept no list of the repaired: any of them may have changed
+        # under its map, so every map still to build is built from the start (a continued map would keep stale events)
+        self.repairs_known = isinstance(prev.get("repaired"), list) or not prev.get(
+            "checked"
+        )
 
     def snapshot(self, state="running", reason=None):
         with self.lock:
@@ -216,7 +238,7 @@ class Job:
             # the total change): a futures market has no archive, it is done with that step at once
             total = len(self.coins)
             done = round(sum(1 for v in self.units.values() if v >= 1))
-            units = sum(min(1.0, v) for v in self.units.values())
+            units = self.work_done()
             self.pace.add(now, units)
             per = self.pace.per_hour()
             eta = (
@@ -236,13 +258,27 @@ class Job:
                 "total": total if state != "done" else len(self.coins),
                 "current": self.in_work[0] if self.in_work else None,
                 "markets": {c: dict(m) for c, m in self.markets.items()},
-                "pace": {"perHour": round(per, 2), "over": "the last ten minutes"}
+                "pace": {
+                    "perHour": round(per, 2),
+                    "over": "the whole step"
+                    if self.step == "map"
+                    else "the last ten minutes",
+                }
                 if per
                 else None,
                 "eta": eta,
+                # the step's work done, 0 to 1, each market weighed by its history (the top bar's loader)
+                "share": 1.0
+                if state == "done"
+                else round(units / total, 4)
+                if total
+                else 0.0,
                 # beyond the shape of desk_status: what a run again needs, and where the log is
                 "mapped": list(self.mapped),
                 "checked": list(self.checked),
+                # None while not known: an empty list would tell the next run that nothing was repaired (2026-12-09: a run
+                # restarted after one that did not know continued every map)
+                "repaired": list(self.repaired) if self.repairs_known else None,
                 "retry": dict(self.retry) if self.retry else None,
                 "inWork": list(self.in_work),
                 "log": console_log.log_file("first-load.log"),
@@ -254,11 +290,37 @@ class Job:
         S._cache.update(at=-1e18)  # the server in this process (a test) reads it again
         return snap
 
+    def work_done(self):
+        """The step's work done, in markets: each market's share of it weighed by its weight (all equal: the markets done)."""
+        w = self.weights
+        if not w:
+            return sum(min(1.0, v) for v in self.units.values())
+        total = sum(w.get(c, 1.0) for c in self.coins) or 1.0
+        done = sum(min(1.0, self.units.get(c, 0.0)) * w.get(c, 1.0) for c in self.coins)
+        return done / total * len(self.coins)
+
+    def step_weights(self, step):
+        """Each market's minutes of history, for the steps that read the candles. Equal (empty) for the steps that load them."""
+        if step not in ("higher", "repair", "map") or getattr(self, "h", None) is None:
+            return {}
+        out = {}
+        for c in self.coins:
+            try:
+                out[c] = max(1.0, sum(b - a for a, b in self.h.spans(c)) / 60000)
+            except Exception:  # noqa: BLE001 - a market not readable counts as one minute
+                out[c] = 1.0
+        return out
+
     def set_step(self, step):
+        weights = self.step_weights(step)
         with self.lock:
             self.step = step
             self.units = {}
-            self.pace.reset()
+            self.weights = weights
+            # the map's build is the computer's own work, steady: its pace over the whole step, so one market of 11 minutes
+            # never swings the time left (2026-12-09, measured: 0.4 s to 11 minutes a market). The steps that fetch from
+            # Kraken keep the last ten minutes: the line changes, the time left follows it
+            self.pace = Pace(window=float("inf") if step == "map" else PACE_WINDOW_S)
         self.write()
 
     def writer(self):
@@ -582,11 +644,13 @@ class Job:
                         )
                 if self.halt.is_set():
                     return
+                fixed = sum(1 for r in tried if r["fixed"])
                 with self.lock:
                     self.checked.append(coin)
+                    if fixed:
+                        self.repaired.append(coin)
                     self.units[coin] = 1
                 self.write()  # at once: a job run again never checks it twice
-                fixed = sum(1 for r in tried if r["fixed"])
                 self.say(
                     f"{coin}: checked against Kraken's own candles, {len(tried)} differed, {fixed} repaired",
                     level=logging.INFO,
@@ -609,7 +673,7 @@ class Job:
             try:
                 t0 = time.time()
                 p = subprocess.Popen(
-                    self.map_cmd(coin),
+                    self.map_cmd(coin, coin in self.repaired or not self.repairs_known),
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,

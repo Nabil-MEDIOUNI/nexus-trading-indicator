@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 
 import test_server  # noqa: F401  (first: the temporary data folder)
@@ -121,19 +122,19 @@ elif die == "pause-in-trades":  # the trader pauses while ETH's trades come in
     K.fetch_trades = f
 elif die == "pause-in-map":  # the trader pauses while ETH's map is built, a build that would take a minute
     orig = fl.map_command
-    def f(coin):
+    def f(coin, full=True):
         if coin == "ETH":
             import first_load_state
             open(first_load_state.pause_path(), "w").close()
             return [sys.executable, "-c", "import time; time.sleep(60)"]
-        return orig(coin)
+        return orig(coin, full)
     fl.map_command = f
 elif die == "inside-map":  # BTC's map is built, ETH's build is under way
     orig = fl.map_command
-    def f(coin):
+    def f(coin, full=True):
         if coin == "ETH":
             dead()
-        return orig(coin)
+        return orig(coin, full)
     fl.map_command = f
 sys.exit(fl.main(["run", os.environ["COINS"]]))
 """
@@ -421,7 +422,7 @@ class TheSameCandlesAsTheCommandsOfToday(Case):
                 job = FL.Job(
                     list(fake_kraken.COINS),
                     log=lambda m, level=None: said.append(m),
-                    map_cmd=lambda c: [sys.executable, "-c", ""],
+                    map_cmd=lambda c, full=True: [sys.executable, "-c", ""],
                     disk=lambda p: shutil._ntuple_diskusage(10**12, 0, 10**12),
                 )
                 self.assertEqual(job.run(), 0, said)
@@ -459,7 +460,7 @@ class KrakenFailsOnTheWay(Case):
                     job = FL.Job(
                         list(fake_kraken.COINS),
                         log=lambda m, level=None: said.append(m),
-                        map_cmd=lambda c: [sys.executable, "-c", ""],
+                        map_cmd=lambda c, full=True: [sys.executable, "-c", ""],
                         disk=lambda p: shutil._ntuple_diskusage(10**12, 0, 10**12),
                         sleep=lambda s: None,
                     )
@@ -508,7 +509,7 @@ class Space(Case):
             list(fake_kraken.COINS),
             log=lambda m, level=None: said.append(m),
             disk=disk,
-            map_cmd=lambda c: [sys.executable, "-c", ""],
+            map_cmd=lambda c, full=True: [sys.executable, "-c", ""],
         )
 
     def test_too_little_room_stops_before_it_begins(self):
@@ -681,6 +682,100 @@ class TheJobItself(Case):
             left_h = (snap["eta"] / 1000 - now[0]) / 3600
             self.assertAlmostEqual(left_h, 2 / per, places=2)
 
+    def test_the_maps_pace_is_read_over_the_whole_step(self):
+        # one market of 11 minutes in a window of ten would swing the time left by hours
+        now = [1_000_000.0]
+        with self.world(self.folder()):
+            job = FL.Job(
+                ["A", "B", "C", "D"],
+                log=lambda m, level=None: None,
+                clock=lambda: now[0],
+            )
+            job.set_step("map")
+            job.write()
+            for coin in ("A", "B"):
+                now[0] += 30 * 60
+                job.units[coin] = 1
+                job.write()
+            now[0] += 15 * 60  # a quarter of an hour on C, nothing finished
+            snap = job.write()
+        self.assertEqual(snap["pace"]["over"], "the whole step")
+        self.assertAlmostEqual(
+            snap["pace"]["perHour"], 2 / 1.25, places=2
+        )  # 2 markets in 75 minutes, not 0 in the last ten
+        self.assertIsNotNone(snap["eta"])
+
+    def test_a_market_of_years_weighs_more_than_one_of_months_in_the_time_left(self):
+        # 2026-12-09: the map counted markets, so 12 of 73 said "a sixth done" while BTC's 12 years were still ahead
+        with self.world(self.folder()):
+            job = FL.Job(["BTC", "NEW"], log=lambda m, level=None: None)
+            job.weights = {"BTC": 9.0, "NEW": 1.0}
+            job.units = {"NEW": 1}
+            self.assertAlmostEqual(
+                job.work_done(), 0.2
+            )  # a tenth of the work, of 2 markets
+            job.units = {"BTC": 1}
+            self.assertAlmostEqual(job.work_done(), 1.8)
+            job.weights = {}
+            self.assertAlmostEqual(
+                job.work_done(), 1.0
+            )  # the steps that load: each market the same
+
+    def test_only_a_market_the_check_repaired_has_its_map_built_from_the_start(self):
+        # 2026-12-09: a run on a full, checked history built all 73 maps from their first candle again
+        calls = []
+        with self.world(self.folder()):
+            job = FL.Job(
+                ["BTC", "ETH"],
+                log=lambda m, level=None: None,
+                map_cmd=lambda c, full=True: (
+                    calls.append((c, full)) or [sys.executable, "-c", ""]
+                ),
+            )
+            job.check_space = lambda coin: None
+            job.repaired = ["ETH"]
+            job.maps()
+        self.assertEqual(calls, [("BTC", False), ("ETH", True)])
+        self.assertNotIn("--full", FL.map_command("BTC", full=False))
+        self.assertIn("--full", FL.map_command("BTC"))
+
+    def test_a_run_that_kept_no_list_of_repairs_builds_every_map_left_from_the_start(
+        self,
+    ):
+        # 2026-12-09: the trader's job, started on the code before, was resumed on the new one: it had checked every market
+        # and kept no list of the repaired, so none of its maps left may be continued
+        for prev, want in (
+            ({"checked": ["BTC", "ETH"]}, [("BTC", True), ("ETH", True)]),
+            (
+                {"checked": ["BTC", "ETH"], "repaired": ["ETH"]},
+                [("BTC", False), ("ETH", True)],
+            ),
+            ({}, [("BTC", False), ("ETH", False)]),
+            # the run that did not know, restarted: it saved None, never an empty list, so the next one still does not know
+            (
+                {"checked": ["BTC", "ETH"], "repaired": None},
+                [("BTC", True), ("ETH", True)],
+            ),
+        ):
+            calls = []
+            with self.world(self.folder()):
+                job = FL.Job(
+                    ["BTC", "ETH"],
+                    log=lambda m, level=None: None,
+                    map_cmd=lambda c, full=True, calls=calls: (
+                        calls.append((c, full)) or [sys.executable, "-c", ""]
+                    ),
+                )
+                job.check_space = lambda coin: None
+                with mock.patch.object(
+                    FL.S, "read", lambda fresh=False, p=prev: dict(p, markets={})
+                ):
+                    job.carry_over(mock.Mock(covered_until=lambda c: None))
+                job.maps()
+                if "checked" in prev and not isinstance(prev.get("repaired"), list):
+                    self.assertIsNone(job.snapshot()["repaired"])
+            self.assertEqual(calls, want, prev)
+
     def test_the_pace_is_logged_once_an_hour(self):
         now = [1_000_000.0]
         said = []
@@ -720,14 +815,30 @@ class TheJobItself(Case):
                     "mapped": ["GOLD", "BTC"],
                 }
             )
+            mdb = sqlite3.connect(os.path.join(d, "map.sqlite"))
+            mdb.execute(
+                "CREATE TABLE built (coin TEXT, tf TEXT, version TEXT, to_t INTEGER)"
+            )
+            mdb.execute("INSERT INTO built VALUES ('GOLD','1h','v',60000)")
+            mdb.commit()
+            mdb.close()
             job = FL.Job(["BTC", "GOLD"], log=lambda m, level=None: None)
             job.carry_over(h)
+            # the map lost since (a history restored without it): the record of before is not trusted
+            os.rename(
+                os.path.join(d, "map.sqlite"), os.path.join(d, "map-aside.sqlite")
+            )
+            lost = FL.Job(["BTC", "GOLD"], log=lambda m, level=None: None)
+            lost.carry_over(h)
             h.close()
         self.assertTrue(job.markets["GOLD"]["done"])
         self.assertFalse(
             job.markets["BTC"]["done"], "a market with no candle is loaded again"
         )
         self.assertEqual(job.mapped, ["GOLD"])
+        self.assertEqual(
+            lost.mapped, [], "a map that is gone is built again, never skipped for ever"
+        )
 
     def test_npm_run_first_load_says_the_state_and_starts_the_job_when_it_does_not_run(
         self,
@@ -798,6 +909,58 @@ class TheServerAndTheJob(Case):
                 S.wanted(h2, state=done_all),
                 "a market the job went through stays as it is",
             )
+
+    def test_a_history_without_its_map_wants_the_job_and_the_desk_is_ready_only_when_all_is_in(
+        self,
+    ):
+        # 2026-12-09, the trader: "the platform is only usable when all markets are ready"
+        d = self.folder()
+        with self.world(d):
+            h = K.History(os.path.join(d, "history.sqlite"))
+            self.addCleanup(h.close)
+            for c in K.PAIRS:
+                h.add_span(c, "trades", 0, 60000)
+            # a history restored without its map
+            self.assertIn("no market map yet", S.wanted(h, state=None, maps=set()))
+            self.assertIn(
+                "no market map yet",
+                S.wanted(h, state=None, maps=set(list(K.PAIRS)[1:])),
+            )
+            self.assertIsNone(S.wanted(h, state=None, maps=set(K.PAIRS)))
+            self.assertIsNone(
+                S.wanted(h, state=None, maps=None),
+                "a map not readable: nothing counts as missing",
+            )
+            self.assertEqual(S.built_maps(), set(), "no map file: no market mapped")
+            with mock.patch.dict(
+                os.environ,
+                {"NEXUS_FIRST_LOAD": "1", "NEXUS_WARM": "1", "NEXUS_HISTORY": "1"},
+            ):
+                self.assertFalse(
+                    S.desk_ready(None, state=None, maps=set()), "no history"
+                )
+                self.assertFalse(S.desk_ready(h, state=None, maps=set()), "no map")
+                for st in ("running", "paused", "stopped"):
+                    self.assertFalse(
+                        S.desk_ready(h, state={"state": st}, maps=set(K.PAIRS)), st
+                    )
+                self.assertTrue(
+                    S.desk_ready(
+                        h, state={"state": "done", "markets": {}}, maps=set(K.PAIRS)
+                    )
+                )
+                self.assertTrue(
+                    S.desk_ready(h, state=None, maps=set(K.PAIRS)),
+                    "a restored desk, whole",
+                )
+            with mock.patch.dict(os.environ, {"NEXUS_FIRST_LOAD": "0"}):
+                self.assertTrue(
+                    S.desk_ready(None, state=None, maps=set()), "a test server: ready"
+                )
+                self.assertFalse(
+                    S.desk_ready(None, state={"state": "running"}),
+                    "unless a load is under way",
+                )
 
     def test_the_trader_pauses_a_job_that_does_not_run_and_resumes_it(self):
         d = self.folder()

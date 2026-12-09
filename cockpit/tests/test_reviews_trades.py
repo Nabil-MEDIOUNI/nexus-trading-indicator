@@ -936,6 +936,37 @@ class Outcome(unittest.TestCase):
 
 
 class MarketAround(unittest.TestCase):
+    def test_a_market_whose_map_is_still_building_is_read_from_its_candles_alone(self):
+        # 2026-12-09: 20 of 73 maps built. An empty map of the others read as a market with no structure
+        class Map:
+            def available(self):
+                return True
+
+            def built(self, coin):
+                return coin == "BTC"
+
+            def query(self, *a, **k):
+                return {"events": [], "series": []}
+
+            def state(self, coin, at=None):
+                return {"rows": [], "at": at}
+
+        real = server.shared.MAP
+        server.shared.MAP = Map()
+        try:
+            self.assertIsNone(
+                trade_picture.market_around(
+                    {"coin": "SOL", "tf": "5m"}, 10**12, 10**12 + 1
+                )
+            )
+            self.assertIsNotNone(
+                trade_picture.market_around(
+                    {"coin": "BTC", "tf": "5m"}, 10**12, 10**12 + 1
+                )
+            )
+        finally:
+            server.shared.MAP = real
+
     def test_the_review_asks_the_map_for_every_timeframe_its_fvgs_and_the_bias_at_the_entry(
         self,
     ):
@@ -944,6 +975,9 @@ class MarketAround(unittest.TestCase):
 
         class Map:
             def available(self):
+                return True
+
+            def built(self, coin):
                 return True
 
             def query(self, coin, tf, frm, to, at=None, layers=None):

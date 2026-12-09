@@ -171,6 +171,13 @@ class FiveStates(unittest.TestCase):
         self.assertEqual(H.time_left(25 * MIN), "about 25 minutes")
         self.assertEqual(H.time_left(MIN), "about 1 minute")
         self.assertEqual(H.time_left(3 * 3600000), "about 3 hours")
+        # as fine as the estimate is true: "about 2 hours" no longer stands for anything from 1 h 31 to 2 h 29
+        self.assertEqual(H.time_left(112 * MIN), "about 1 hour 50 minutes")
+        self.assertEqual(H.time_left(93 * MIN), "about 1 hour 30 minutes")
+        self.assertEqual(H.time_left(47 * MIN), "about 45 minutes")
+        self.assertEqual(H.time_left(7 * MIN), "about 7 minutes")
+        self.assertEqual(H.time_left(59 * MIN), "about 1 hour")
+        self.assertEqual(H.time_left(14 * 3600000), "about 14 hours")
         self.assertEqual(H.time_left(5 * 86400000), "about 5 days")
 
     def test_the_route_keeps_its_name_and_its_fields_of_before(self):

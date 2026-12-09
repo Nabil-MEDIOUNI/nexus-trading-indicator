@@ -2,9 +2,8 @@
 // reliable loaders, no blank chart, no page that cannot be reached and no console error). A probe server of the test's own
 // (status-helpers.js): half the markets have their candles, the others none, and the first load runs (it holds its lock) in
 // its trades step. Each page is opened at its own address. Nothing may throw, log an error or answer an error, the page shows
-// its content or its empty state, and the footer says what loads. A chart of a market with no candle at all (no stored
-// minute, and Kraken's answer empty too) shows the chart's own empty line and the note of its history, never a blank page.
-// The candles are answered in the page with none: nothing reaches Kraken.
+// the gate in its place (only Help and Settings open until every market is ready), and the top bar says what loads. The
+// candles are answered in the page with none: nothing reaches Kraken.
 const { test, expect } = require("./fixtures");
 const S = require("./status-helpers");
 
@@ -27,7 +26,7 @@ const PAGES = [
   ["/settings", "#settingsTab"],
 ];
 
-test("every page while the first load runs: no error, its content or its empty state, and the footer says what loads", async ({ page }) => {
+test("every page while the first load runs: no error, the gate in place of every page but Help and Settings, the top bar says what loads", async ({ page }) => {
   test.setTimeout(180000);
   const w = S.makeWorld();
   S.writeHistory(w, Object.fromEntries(HALF.map((c) => [c, AT - 2 * 86400000])));
@@ -46,26 +45,23 @@ test("every page while the first load runs: no error, its content or its empty s
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf: u.searchParams.get("tf"), candles: [], forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
   });
   try {
-    for (const [url, main] of PAGES) {
+    for (const [url, own] of PAGES) {
       await test.step(url, async () => {
         const before = problems.length;
         await page.goto(probe.url + url);
+        // the platform is usable only when every market is ready (2026-12-09): each page but Help and Settings shows the
+        // gate, with the step under way, in its place, and keeps its address
+        const open = own === "#helpTab" || own === "#settingsTab";
+        const main = open ? own : "#gateTab";
         await expect(page.locator(main)).toBeVisible();
+        if (!open) {
+          await expect(page.locator(own)).toBeHidden();
+          await expect(page.locator("#gateTab .gate-step").nth(1)).toHaveAttribute("data-state", "working");
+          await expect(page.locator("#gateTab .gate-step").nth(0)).toHaveAttribute("data-state", "done");
+          expect(new URL(page.url()).pathname).toBe(url);
+        }
         await expect.poll(async () => ((await page.locator(main).innerText()) || "").trim().length, { message: `${url} shows its content` }).toBeGreaterThan(40);
         await expect(page.locator("#deskStatusText")).toHaveText(`Loading the history for the first time: the last weeks, ${HALF.length} of ${N} markets.`, { timeout: 20000 });
-        if (url.startsWith("/chart/")) {
-          const coin = url.split("/")[2];
-          await page.waitForFunction((c) => ChartView.chart.state.ready === `${c}|1h`, coin, { timeout: 15000 });
-          await expect(page.locator("#cvStatus")).toHaveText(`No 1h candles for ${coin}.`);
-          // never a blank chart: the shared empty state says why
-          await expect(page.locator("#cvEmpty .empty-state-title")).toHaveText(`No 1h candles for ${coin} yet`);
-          await expect(page.locator("#cvEmpty")).toBeVisible();
-          await expect(page.locator("#cvReach")).toHaveText(coin === MISSING ? "No history yet. It is loading." : /^History to .+\. The rest is loading\.$/);
-          await expect(page.locator("#cvReach")).toBeVisible();
-          // whole, never under the drawing tools on the left
-          const reach = await page.locator("#cvReach").boundingBox(), tools = await page.locator("#dtBar").boundingBox();
-          if (tools && tools.width) expect(reach.x).toBeGreaterThanOrEqual(tools.x + tools.width);
-        }
         await page.waitForTimeout(500);
         expect(problems.slice(before), url).toEqual([]);
       });

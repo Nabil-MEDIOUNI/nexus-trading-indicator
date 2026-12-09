@@ -23,15 +23,26 @@ STEP_NAME = desk_status.STEP_NAME  # one set of words, the headline's and the pa
 
 
 def time_left(ms):
-    """A time left in plain words, rounded: about 25 minutes, about 3 hours, about 2 days."""
+    """A time left in plain words, as fine as the estimate is true (2026-12-09, measured on the map: within about 20
+    minutes over two hours; "about 2 hours" stood for anything from 1 h 31 to 2 h 29): minutes to the minute under 10,
+    to 5 under an hour, to 10 up to 10 hours, then hours, then days."""
+
+    def unit(n, word):
+        return f"{n} {word}{'s' if n != 1 else ''}"
+
     m = max(1, round(ms / 60000))
-    if m < 60:
-        return f"about {m} minute{'s' if m != 1 else ''}"
+    if m < 10:
+        return f"about {unit(m, 'minute')}"
+    if m < 58:
+        return f"about {unit(5 * round(m / 5), 'minute')}"
+    if m < 10 * 60:
+        m = 10 * round(m / 10)
+        h, r = divmod(m, 60)
+        return f"about {unit(h, 'hour')}" + (f" {unit(r, 'minute')}" if r else "")
     h = round(m / 60)
     if h < 48:
-        return f"about {h} hour{'s' if h != 1 else ''}"
-    d = round(h / 24)
-    return f"about {d} days"
+        return f"about {unit(h, 'hour')}"
+    return f"about {round(h / 24)} days"
 
 
 def left_until(eta, now_ms):

@@ -57,6 +57,22 @@ class MarketMap:
             )
         return self.db
 
+    def built(self, coin):
+        """True when the market's map is built (tools/build-map.js writes its `built` row at the end of a timeframe). A
+        market whose map is still building has none: its empty events would read as a market with no structure."""
+        if not self.available():
+            return False
+        with self.lock:
+            try:
+                row = (
+                    self._conn()
+                    .execute("SELECT 1 FROM built WHERE coin=? LIMIT 1", (coin,))
+                    .fetchone()
+                )
+            except sqlite3.Error:
+                return False
+        return row is not None
+
     def _layer_column(self, db):
         """The name of the events table's fourth column, the layer. A map built before the builder named it so keeps its
         old name until the builder next opens it, so the column is read by its place."""
