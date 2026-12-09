@@ -199,7 +199,7 @@ class Texts(unittest.TestCase):
         cmd = tray.tray_command(
             port=1234, python="C:/py/python.exe", closed="C:/d/f.flag"
         )
-        self.assertIn('-ClosedFlag "C:/d/f.flag"', cmd[-1])
+        self.assertEqual(cmd[cmd.index("-ClosedFlag") + 1], "C:/d/f.flag")
 
 
 class Keeper(unittest.TestCase):

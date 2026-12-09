@@ -30,22 +30,30 @@ def closed_flag(port=None):
     )
 
 
+# CREATE_NO_WINDOW and a process group of its own: the icon's PowerShell has no console at all. Start-Process with
+# -WindowStyle Hidden is not enough on Windows 11: with Windows Terminal as the default terminal (the system's own choice
+# when none is set) a console program gets a visible Terminal window, blank for as long as it runs, the icon's forever
+# (2026-12-09, the trader: "a powershell opens and stays blank out of nowhere")
+NO_WINDOW = 0x08000000 | 0x00000200
+LAUNCHER = (
+    "import subprocess, sys; "
+    f"subprocess.Popen(sys.argv[1:], creationflags={NO_WINDOW}, close_fds=True, "
+    "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)"
+)
+
+
 def tray_command(port=None, python=None, closed=None):
-    """The command that starts the icon beside the Windows clock (tools/tray.ps1). A short lived PowerShell starts it with
-    Start-Process, so the icon is not in the server's process tree: it outlives a restart or a stop and turns red then."""
+    """The command that starts the icon beside the Windows clock (tools/tray.ps1). A short lived Python starts it with no
+    console window and ends, so the icon is not in the server's process tree: it outlives a restart or a stop and turns
+    red then."""
     port = int(port or shared.PORT)
     python = python or sys.executable
     closed = closed or closed_flag(port)
-    inner = (
-        f'-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "{TRAY_SCRIPT}" '
-        f'-Port {port} -Python "{python}" -ClosedFlag "{closed}"'
-    )
-    launch = (
-        "Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '"
-        + inner.replace("'", "''")
-        + "'"
-    )
-    return ["powershell", "-NoProfile", "-NonInteractive", "-Command", launch]
+    icon = [
+        "powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+        "-File", TRAY_SCRIPT, "-Port", str(port), "-Python", python, "-ClosedFlag", closed,
+    ]  # fmt: skip
+    return [python, "-c", LAUNCHER] + icon
 
 
 def tray_alive(port=None):

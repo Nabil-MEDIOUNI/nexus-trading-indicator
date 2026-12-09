@@ -311,16 +311,18 @@ class LogFile(unittest.TestCase):
 class Tray(unittest.TestCase):
     def test_the_icon_starts_outside_the_server_s_process_tree(self):
         cmd = tray.tray_command(port=1111, python="C:/py/python.exe")
-        self.assertEqual(
-            cmd[:4], ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
-        )
-        self.assertTrue(
-            cmd[4].startswith(
-                "Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '"
-            )
-        )
-        self.assertIn("-STA -ExecutionPolicy Bypass -WindowStyle Hidden -File", cmd[4])
-        self.assertIn('-Port 1111 -Python "C:/py/python.exe"', cmd[4])
+        # 2026-12-09: no Start-Process (Windows Terminal shows its "hidden" window): a Python starts it with no console
+        self.assertEqual(cmd[:2], ["C:/py/python.exe", "-c"])
+        self.assertIn(
+            "creationflags=134218240", cmd[2]
+        )  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+        self.assertNotIn("Start-Process", " ".join(cmd))
+        icon = cmd[3:]
+        self.assertEqual(icon[0], "powershell.exe")
+        self.assertIn("-STA", icon)
+        self.assertEqual(icon[icon.index("-File") + 1], tray.TRAY_SCRIPT)
+        self.assertEqual(icon[icon.index("-Port") + 1], "1111")
+        self.assertEqual(icon[icon.index("-Python") + 1], "C:/py/python.exe")
 
     def test_no_icon_when_switched_off(self):
         with (
