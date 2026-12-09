@@ -326,7 +326,10 @@ test.describe("Reviews", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("?");
     await expect(page.locator("#shortcutsDialog")).toContainText("Next or previous trade");
-    await expect(page.locator("#shortcutsDialog")).not.toContainText("Grade");
+    // the Reviews have no grade any more (f5d7d99). A day of a simulation grades its trade (a, b, c): that is its own group
+    const reviewKeys = page.locator("#shortcutsDialog tr.keys-sys");
+    await expect(reviewKeys.first()).toContainText("In Reviews");
+    expect((await reviewKeys.allInnerTexts()).join(" ")).not.toContain("Grade");
   });
 
   test("a change of tab never shows one chart dressed as the other, and the review is where the trader left it", async ({ page, app }) => {

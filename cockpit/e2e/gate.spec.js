@@ -2,12 +2,13 @@
 // the trader: "platform is only usable when all markets are ready ... every link, button, redirection"). Walked on a probe
 // server of the test's own (status-helpers.js), its first load's state file written by the test, its clock stopped at
 // Sunday 13 December 2026, 21:10 in Berlin. Nothing reaches Kraken.
-const { test, expect } = require("./fixtures");
+const { test, expect, seedSystem, SYS } = require("./fixtures");
 const S = require("./status-helpers");
 
 const AT = Date.UTC(2026, 11, 13, 20, 10);
 const N = S.COINS.length;
-const RAIL = ["railLive", "railChart", "railReviews", "railForward", "railBacktest", "railStatistics", "railImprove", "railAccounts"];
+// the Simulator and Search lead the rail, a system's pages follow (shown once a system exists)
+const RAIL = ["railSimulator", "railSearch", "railLive", "railChart", "railReviews", "railForward", "railBacktest", "railStatistics", "railImprove", "railAccounts"];
 const ask = (page) => page.evaluate(() => DeskStatus.ask());
 
 test("until every market is ready only Help and Settings open, and the page asked opens by itself once it is", async ({ page }) => {
@@ -43,7 +44,7 @@ test("until every market is ready only Help and Settings open, and the page aske
       await expect(b).toHaveAttribute("aria-disabled", "true");
       await expect(b).toHaveAttribute("data-tip", /opens when every market is ready/);
     }
-    await page.locator("#railLive").click({ force: true });
+    await page.locator("#railSimulator").click({ force: true });
     await expect(gate).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/chart/BTC/1h");
     // the top bar's account, play and alerts wait too
@@ -76,11 +77,11 @@ test("until every market is ready only Help and Settings open, and the page aske
     await expect(page.locator("#chartTab")).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/chart/BTC/1h");
     for (const id of RAIL) await expect(page.locator("#" + id)).not.toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator("#railLive")).toHaveAttribute("href", "/");
+    await expect(page.locator("#railSimulator")).toHaveAttribute("href", "/simulator");
     await expect(page.locator("#pauseBtn")).toBeEnabled();
     await expect(page.locator("#alertsBtn")).toBeEnabled();
-    await page.locator("#railLive").click();
-    await expect(page.locator("#liveTab")).toBeVisible();
+    await page.locator("#railSimulator").click();
+    await expect(page.locator("#simulatorTab")).toBeVisible();
   } finally {
     await probe.stop();
     S.removeWorld(w);
@@ -127,7 +128,8 @@ test("after a break the gate says what is caught up, and opens by itself when ev
   S.writeHistory(w, { ...S.everyCoin(AT - S.MIN), BTC: AT - 3 * 3600000, ETH: AT - 3 * 3600000 }); // the computer was off
   const probe = await S.startProbe(w, AT);
   try {
-    await page.goto(probe.url + "/statistics");
+    await seedSystem({ url: probe.url, dir: w.journal }); // a system's page: the Statistics of the test system
+    await page.goto(probe.url + `${SYS}/statistics`);
     const gate = page.locator("#gateTab");
     await expect(gate).toBeVisible();
     const hist = gate.locator(".gate-step").filter({ has: page.locator(".gate-step-name", { hasText: /^History$/ }) });

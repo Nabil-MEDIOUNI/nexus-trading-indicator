@@ -3,11 +3,13 @@
 // corrected in his words. A line the system cannot check yet. His bar before the count, the count on the history, the
 // lock and its version. Claude is the stand-in of e2e/fake-claude.py. The count reads the real ALGO history, read only.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-conditions.spec.js
+const H = require("./simulator-helpers");
 const path = require("path");
 const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
 const { api, oneDay, scripted, readTrades, LONDON, TREND } = require("./simulator-helpers");
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.use({ system: false, serverEnv: { ...H.MACHINE_HISTORY, NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.skip(H.NO_HISTORY, H.NO_HISTORY_WHY);
 
 const KEEP = ["You trade when London", "Your stop", "Your entry", "Your target", "You call it off", "You want a level that is well tested"];
 

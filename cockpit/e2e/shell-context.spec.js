@@ -29,7 +29,8 @@ async function keyGroups(page) {
   await page.keyboard.press("Escape");
   return out;
 }
-const HOME_TOP = ["top-status", "alertsBtn", "shortcutsBtn"];
+// the desk's status leads the top bar on every page (master, 2026-12-09: the loader moved from the footer to the top bar)
+const HOME_TOP = ["deskStatus", "top-status", "alertsBtn", "shortcutsBtn"];
 const HOME_SETTINGS = ["Simulator", "Your data", "Privacy", "Terms", "About and credits"];
 const HOME_HELP = ["The Simulator", "The Chart"];
 
@@ -44,7 +45,7 @@ test.describe("home with no system", () => {
       await expect(page.locator(panel), url).toBeVisible();
       expect(await shownRail(page), url).toEqual(["Simulator", "Search", "Chart", "Help", "Settings"]);
       // the clock, the bell and the shortcuts. Today's session only on the Chart, never the detector's state, Pause or the account
-      await expect.poll(() => shownTop(page), url).toEqual(url === "/chart" ? ["kzPill", ...HOME_TOP] : HOME_TOP);
+      await expect.poll(() => shownTop(page), url).toEqual(url === "/chart" ? ["deskStatus", "kzPill", ...HOME_TOP.slice(1)] : HOME_TOP);
       await expect(page.locator("#liveChip"), url).toBeHidden();
       await expect(page.locator("#pauseBtn"), url).toBeHidden();
       await expect(page.locator("#topAcct"), url).toBeHidden();
@@ -122,7 +123,7 @@ test.describe("inside a system", () => {
     await expect(page.locator("#liveTab")).toBeVisible();
     expect(await shownRail(page)).toEqual(["Simulator", "Search", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve", "Help", "Settings"]);
     expect(await bellFilters(page)).toEqual(["", "unread", "setup", "trade", "alert"]);
-    await expect.poll(() => shownTop(page)).toEqual(expect.arrayContaining(["kzPill", "top-status", "pauseBtn", "alertsBtn", "shortcutsBtn"]));
+    await expect.poll(() => shownTop(page)).toEqual(expect.arrayContaining(["deskStatus", "kzPill", "top-status", "pauseBtn", "alertsBtn", "shortcutsBtn"]));
     await expect(page.locator("#liveChip")).toBeVisible();
     expect(await keyGroups(page)).toEqual(["On the chart", "In a replay", "On a day of a simulation", "In Reviews"]);
   });

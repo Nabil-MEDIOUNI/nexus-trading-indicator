@@ -1,11 +1,13 @@
 // A simulation's life from the page, by the keyboard only (PLAN.md Chapter 2, c2-001): copy, pause, resume, retire and
 // bring back, from its row's menu. Every step is a key: Tab and Enter to the menu, the arrows inside it, Enter to choose.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-life.spec.js
+const H = require("./simulator-helpers");
 const { test, expect, ASOF } = require("./fixtures");
 const { post, writeIdea, oneDay, exampleKinds } = require("./simulator-helpers");
 const { layoutProblems } = require("./layout-rules");
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
+test.use({ system: false, serverEnv: { ...H.MACHINE_HISTORY, NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: require("path").join(__dirname, "fake-claude.py") } });
+test.skip(H.NO_HISTORY, H.NO_HISTORY_WHY);
 
 // the row's menu opened and one item chosen, by keys only: focus walks to the row's More button with Tab
 async function choose(page, name, item) {
@@ -232,22 +234,22 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   const n = page.locator(".sim-idea-count");
   await expect(n).toBeVisible({ timeout: 60000 });
   await expect(n.locator(".sim-sum").first().locator("dt")).toHaveText(["Study", "Check", "Exam", "By year", "By market", "By weekday", "On a day with one"]);
-  await expect(n.locator(".sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days, about [0-9.]+ a week$/); // every London day of its history
+  await expect(n.locator(".sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+\swindows on [0-9]+\sdays, about [0-9.]+\sa week$/); // every London day of its history
   await expect(n).toContainText("Passing your account takes about 50 trades at +0.20R a trade");
   // years in order, weekdays Monday first, one window said as one
-  await expect(n.locator(".sim-sum").first().locator("dd").nth(3)).toHaveText(/^2024 \d+ on \d+ days, 2025 \d+ on \d+ days/);
-  await expect(n.locator(".sim-sum").first().locator("dd").nth(5)).toHaveText(/^Monday \d+ on \d+ days, Tuesday \d+ on \d+ days/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(3)).toHaveText(/^2024\s\d+\son\s\d+\sdays, 2025\s\d+\son\s\d+\sdays/);
+  await expect(n.locator(".sim-sum").first().locator("dd").nth(5)).toHaveText(/^Monday\s\d+\son\s\d+\sdays, Tuesday\s\d+\son\s\d+\sdays/);
   await expect(n.locator(".sim-sum").first().locator("dd").nth(6)).toHaveText("1 window across your markets");
   // what price usually does: each time with its windows and a random minute beside, each with its count and days
   const facts = n.locator(".sim-sum").nth(1);
   await expect(facts.locator("dt")).toHaveText(["After 30 minutes", "After 1 hour", "After 3 hours", "After the window's end"]);
   await expect(facts.locator("dd").first().locator(".sim-fact")).toHaveCount(2);
-  await expect(facts.locator("dd").first()).toContainText(/Its windows: higher in \d+% of \d+ cases on \d+ days/);
-  await expect(facts.locator("dd").first()).toContainText(/A random minute: higher in \d+% of \d+ cases on \d+ days/);
+  await expect(facts.locator("dd").first()).toContainText(/Its windows: higher in\s\d+%\sof\s\d+\scases on\s\d+\sdays/);
+  await expect(facts.locator("dd").first()).toContainText(/A random minute: higher in\s\d+%\sof\s\d+\scases on\s\d+\sdays/);
   // Paths (Update 1, Chapter 16 Part 2): what price did next, its cases and days, the fan or why none, which came first
   const paths = n.locator(".sim-paths");
   await expect(paths).toContainText("What price did next");
-  await expect(paths).toContainText(/\d+ cases? on \d+ days?/);
+  await expect(paths).toContainText(/\d+\scases? on\s\d+\sdays?/);
   await expect(paths.locator(".sim-first tbody tr")).toHaveCount(4);
   // the year check: one word, then each year left out and whether the others predicted it
   await expect(paths).toContainText(/The year check: (Confirmed|Unstable|Too few to say)/);
@@ -255,7 +257,7 @@ test("a confirmed idea's windows counted by keys: by part, and the weeks an acco
   // this idea names no level: two comparisons, no moved level (tests/idea-paths.test.js holds the third)
   await expect(paths.locator(".sim-first caption")).toContainText('stands apart from both.');
   await expect(paths.locator(".sim-first")).not.toContainText("moved level");
-  await expect(paths).toContainText(/The plain version.*in at the next 1m open, stop and target one yardstick away, out at the window's end\. \d+ trades? on \d+ days?: a middle of [+-]\d\.\d\dR/);
+  await expect(paths).toContainText(/The plain version.*in at the next 1m open, stop and target one yardstick away, out at the window's end\.\s\d+\strades? on\s\d+\sdays?: a middle of [+-]\d\.\d\dR/);
   await expect(paths.locator(".sim-first thead th")).toHaveText(["Target, stop", "Stop 0.5", "Stop 1", "Stop 1.5", "Stop 2"]);
   expect(await layoutProblems(page, ".sim-paths")).toEqual([]);
   if (process.env.SHOT) await paths.screenshot({ path: process.env.SHOT });
@@ -368,7 +370,7 @@ test("one path: from his sentence to a confirmed condition and a count, by keys 
   await expect(card.locator("[data-count]")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(card.locator(".sim-idea-count")).toBeVisible({ timeout: 90000 });
-  await expect(card.locator(".sim-idea-count .sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+ windows on [0-9]+ days/);
+  await expect(card.locator(".sim-idea-count .sim-sum").first().locator("dd").first()).toHaveText(/^[0-9]+\swindows on [0-9]+\sdays/);
 });
 
 test("with Claude off an idea is built from the form: checks picked from the engine's facts, read back in its words", async ({ page, app }) => {

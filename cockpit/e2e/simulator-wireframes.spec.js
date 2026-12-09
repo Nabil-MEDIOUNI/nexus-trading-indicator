@@ -3,13 +3,15 @@
 // under a table's last row, no text against a card's edge or a divider, no two blocks of text touching, a card's padding
 // even, a row that leads somewhere clickable as a whole, nothing wider than the page. And every thing shown can be acted on.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-wireframes.spec.js
+const H = require("./simulator-helpers");
 const fs = require("fs");
 const path = require("path");
 const { test, expect, ASOF } = require("./fixtures");
 const { layoutProblems } = require("./layout-rules");
 const { api, post, oneDay, newCourse, openDay, endedDay, lockedSetup, writeIdea } = require("./simulator-helpers");
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.use({ system: false, serverEnv: { ...H.MACHINE_HISTORY, NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.skip(H.NO_HISTORY, H.NO_HISTORY_WHY);
 
 let shot = 0;
 async function heldAt(page, root, widths = [1280, 390]) {

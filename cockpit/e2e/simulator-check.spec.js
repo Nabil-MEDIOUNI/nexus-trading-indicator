@@ -3,6 +3,7 @@
 // and the forming, sealed apart from the run again, each with its range. Two real ALGO days: the first trains and locks a
 // setup, the second is dealt and sealed. Claude is the stand-in of e2e/fake-claude.py.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-check.spec.js
+const H = require("./simulator-helpers");
 const path = require("path");
 const fs = require("fs");
 const { execFileSync } = require("child_process");
@@ -12,7 +13,8 @@ const { api, post, openDay, scripted, lockedSetup, LONDON } = require("./simulat
 const { check: labelsOf } = require("./words-helpers");
 const NAMES = ["Teaching", "London sweep long"]; // his own names: values, not labels
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.use({ system: false, serverEnv: { ...H.MACHINE_HISTORY, NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.skip(H.NO_HISTORY, H.NO_HISTORY_WHY);
 
 const DAYS = ["2024-01-08", "2024-01-09"];
 

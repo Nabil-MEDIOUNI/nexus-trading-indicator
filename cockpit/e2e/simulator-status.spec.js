@@ -22,8 +22,9 @@ async function sees(page, locator, text) {
   await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return (await page.locator(locator).textContent()) || ""; }, { timeout: 20000 }).toBe(text);
 }
 // the Simulator asks at once whether a day can be dealt (by itself every 5 seconds) until its card says what is expected
+// the page joins a number and its unit, a day and its time, with a no-break space (plainText): read as plain spaces here
 async function waits(page, text) {
-  await expect.poll(async () => { await page.evaluate(() => SimulatorView.checkDays()); return page.evaluate(() => { const e = document.getElementById("simDaysWaitText"); return e ? e.textContent : ""; }); }, { timeout: 20000 }).toBe(text);
+  await expect.poll(async () => { await page.evaluate(() => SimulatorView.checkDays()); return page.evaluate(() => { const e = document.getElementById("simDaysWaitText"); return e ? e.textContent.replace(/\u00a0/g, " ") : ""; }); }, { timeout: 20000 }).toBe(text);
 }
 // a request to the probe as the page would send it
 async function call(url, method, p, body, key) {
@@ -37,7 +38,7 @@ async function newSimulation(url, name) {
 }
 const everyMarket = (more = {}) => Object.assign(Object.fromEntries(S.COINS.map((c) => [c, []])), more);
 
-test("the Simulator's home and a system's page show the status line, the status panel and the welcome-back strip", async ({ page }) => {
+test("the Simulator's home and a system's page wait behind the gate after a break, with the top bar's status, its panel and the welcome-back strip", async ({ page }) => {
   test.setTimeout(120000);
   const w = S.makeWorld();
   S.writeHistory(w, S.everyCoin(AT - S.MIN, { ALGO: FRI }));
@@ -50,13 +51,16 @@ test("the Simulator's home and a system's page show the status line, the status 
     await seedSystem({ url: probe.url, dir: w.journal }); // a graduated system, its pages under /systems/<id>/
     for (const [where, tab] of [["/", "#simulatorTab"], [`${SYS}/live`, "#liveTab"], ["/simulator", "#simulatorTab"]]) {
       await page.goto(probe.url + where);
-      await expect(page.locator(tab), where).toBeVisible();
-      // the footer's line: the headline, its word, its shape and the minute it was read
+      // one market is behind: the desk is not ready, so the gate stands in the page's place and the address stays (main.js)
+      await expect(page.locator("#gateTab"), where).toBeVisible();
+      await expect(page.locator(tab), where).toBeHidden();
+      expect(new URL(page.url()).pathname, where).toBe(where);
+      // the top bar's status: the headline, its word and its shape, no time of its own and no footer
       await sees(page, "#deskStatusText", `Catching up after a break: 1 of ${N} markets are behind.`);
-      await expect(page.locator("#deskStatus"), where).toBeVisible();
       await expect(page.locator("#deskStatusWord")).toHaveText("Working");
       await expect(page.locator("#deskStatusBtn use")).toHaveAttribute("href", "#i-clock");
-      await expect(page.locator("#deskStatusAt")).toHaveText("21:10");
+      await expect(page.locator("#deskStatusAt")).toHaveCount(0);
+      await expect(page.locator("footer.foot")).toBeHidden();
       await expect.poll(() => page.title()).toMatch(/^Working \| /);
       // the welcome-back strip: one strip at the top of the page, never a window over it
       const strip = page.locator("#deskStrip");
@@ -65,19 +69,20 @@ test("the Simulator's home and a system's page show the status line, the status 
       expect(await page.locator("dialog[open]").count()).toBe(0);
       const box = await strip.boundingBox(), top = await page.locator(".topbar").boundingBox();
       expect(box.y, where).toBeGreaterThanOrEqual(top.y + top.height - 1); // under the top bar, not laid over the page
-      // the status panel: every row, each with its sentence and its time
+      // the status panel: every row, each with its sentence
       await page.locator("#deskStatusBtn").click();
       const d = page.locator("#statusPanel");
       await expect(d, where).toBeVisible();
-      await expect(d.locator(".status-row-name")).toHaveText(["Server", "Power", "Line to Kraken", "History", "Market map", "Detector", "Alerts", "Tools", "Last break"]);
+      await expect(d.locator(".status-row-name")).toHaveText(["Server", "Power", "Line to Kraken", "History", "Market map", "Detector", "Alerts", "Backup", "Tools", "Last break"]);
       await expect(d.locator('.status-row[data-key="history"] .status-row-text')).toHaveText(/^Catching up: 1 of \d+ markets/);
       await d.locator("#statusClose").click();
       await expect(d).toBeHidden();
     }
-    // the history is whole again: the strip closes by itself on the home too
+    // the history is whole again: the strip closes and the page asked (the Simulator's home) opens by itself
     S.writeHistory(w, S.everyCoin(AT - S.MIN));
     await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return page.locator("#deskStrip").isHidden(); }, { timeout: 20000 }).toBe(true);
-    await expect(page.locator("#deskStatusText")).toHaveText(`Current. ${N} markets.`);
+    await expect(page.locator("#simulatorTab")).toBeVisible();
+    await expect(page.locator("#gateTab")).toBeHidden();
   } finally {
     await probe.stop();
     S.removeWorld(w);
@@ -94,6 +99,10 @@ test("while the history is not here or loads, the Simulator says where it stands
   try {
     const cid = await newSimulation(probe.url, "London mornings");
     await page.goto(probe.url + "/");
+    // the desk is not ready: the gate stands in the Simulator's place and says what is under way (master's gate). The
+    // Simulator's own sentence is still written, true, for the moment it shows
+    await expect(page.locator("#gateTab")).toBeVisible();
+    await expect(page.locator("#simulatorTab")).toBeHidden();
     // not on this computer: what is true, never "try again in a minute"
     const absent = `The history is not on this computer yet. Start the first load with npm run first-load. ${AFTER}`;
     await waits(page, absent);
@@ -111,18 +120,20 @@ test("while the history is not here or loads, the Simulator says where it stands
     // the first load runs (it holds its lock): its step, the markets done, the market in work, a time left from its pace
     release = await S.holdLoadLock(w);
     S.writeJob(w, { step: "archives", done: 12, current: "BTC", eta: AT + 3 * 3600000, pace: { perHour: 20, over: "the last ten minutes" } });
-    await waits(page, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left. ${AFTER}`);
+    await waits(page, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left, until Mon 00:10. ${AFTER}`);
     await expect(page.locator("#simDaysWaitText")).toHaveAttribute("data-state", "loading");
-    await sees(page, "#deskStatusText", `Loading the history for the first time: the archives, 12 of ${N} markets.`); // the footer agrees
+    await sees(page, "#deskStatusText", `Loading the history for the first time: the archives, 12 of ${N} markets.`); // the top bar's status agrees
     // no measured pace: no time left
     S.writeJob(w, { step: "trades", done: 31, current: "ETH" });
     await waits(page, `Loading the history: the last weeks, 31 of ${N} markets, ETH in work. ${AFTER}`);
     await expect(page.locator("#simulatorBody [data-deal]")).toHaveCount(0);
-    // the simulation's own page says the same and offers no day either
-    await page.locator("#simList a.sim-name").click();
-    await expect(page).toHaveURL(new RegExp(`/simulator/${cid}$`));
-    await expect(page.locator("#simDaysWaitText")).toHaveText(`Loading the history: the last weeks, 31 of ${N} markets, ETH in work. ${AFTER}`);
-    await expect(page.locator("#simulatorBody .sim-head [data-deal]")).toHaveCount(0);
+    // the simulation's own address: the gate too, the address kept, and the deal still refused with the true reason
+    await page.goto(probe.url + `/simulator/${cid}`);
+    await expect(page.locator("#gateTab")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/simulator/${cid}`);
+    const loading = await call(probe.url, "POST", `/api/v1/courses/${cid}/rounds`, { kind: "blind" }, "lm-day-2");
+    expect(loading.status).toBe(503);
+    expect(loading.body.detail.replace(/\u00a0/g, " ")).toBe(`Loading the history: the last weeks, 31 of ${N} markets, ETH in work. ${AFTER}`);
   } finally {
     if (release) await release();
     await probe.stop();

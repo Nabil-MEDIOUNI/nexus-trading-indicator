@@ -1,6 +1,7 @@
 // The Search page (docs/simulator/plan-additions.md A9): ask the history with no simulation open, carry an idea into one.
 // Its server reads a split of its own, Study and Check by turns each week, so the page's Study only rule meets real Check
 // days of the test history. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/search.spec.js
+const H = require("./simulator-helpers");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -16,7 +17,8 @@ const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nexus-search-split
 fs.writeFileSync(file, JSON.stringify(split));
 const study = new Set(split.weeks.study), weekOf = (t) => iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY - (t % DAY));
 
-test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_SPLIT_FILE: file, NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.use({ system: false, serverEnv: { ...H.MACHINE_HISTORY, NEXUS_TODAY: "2027-12-01", NEXUS_SPLIT_FILE: file, NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
+test.skip(H.NO_HISTORY, H.NO_HISTORY_WHY);
 
 test("the Search page: an idea asked with no simulation, its examples of Study only, a Check moment never charted, carried into a simulation", async ({ page, app }) => {
   test.setTimeout(240000);
@@ -40,6 +42,9 @@ test("the Search page: an idea asked with no simulation, its examples of Study o
   await card.locator(".sim-idea-q input").fill("By a 1m wick");
   await card.locator(".sim-idea-q button").click();
   await card.locator("[data-cond]").click();
+  // a reading from his words runs nothing until he reads it back and says it is what he means (UPDATE-1.md Chapter 16)
+  await card.locator("[data-readback]").click();
+  await expect(card.locator("[data-readback]")).toHaveCount(0);
   await card.locator("[data-ex]").click();
   const links = card.locator("fieldset.sim-ex a");
   await expect(links.first()).toBeVisible({ timeout: 60000 });

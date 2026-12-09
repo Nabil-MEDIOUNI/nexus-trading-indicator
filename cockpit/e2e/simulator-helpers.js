@@ -4,6 +4,16 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { expect, ASOF, seedReadable, expectNoViolations } = require("./fixtures");
 const { COINS } = require("../engine/markets.js");
+const fs = require("fs");
+const DH = require("../tools/data-home.js");
+
+// The specs that read real ALGO days of 2024 (oneDay) read them from this computer's Kraken history and market map, read
+// only: a test server never writes them (NEXUS_HISTORY=0) and never touches a backup set (desk_backup.KEEPER is None).
+// Said here, never by default (2026-12-09: the fixtures point every test server at an empty history of its own). Where
+// there is no history (CI), the spec is skipped and says why. Moving them to a made up history is simulator work.
+const MACHINE_HISTORY = { NEXUS_KRAKEN_DB: DH.historyDb(), NEXUS_MAP_DB: path.join(DH.DATA_HOME, "market-map.sqlite") };
+const NO_HISTORY = !fs.existsSync(MACHINE_HISTORY.NEXUS_KRAKEN_DB);
+const NO_HISTORY_WHY = "needs this computer's Kraken history (real ALGO days of 2024): none here";
 
 const api = (page, method, p, body, headers = {}) => page.evaluate(async ([m, u, b, h]) => {
   const r = await fetch(u, { method: m, headers: { "Content-Type": "application/json", ...h }, body: b === undefined ? undefined : JSON.stringify(b) });
@@ -196,4 +206,4 @@ async function axeAtEnd(page, label) {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
 }
 
-module.exports = { axeAtEnd, api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
+module.exports = { MACHINE_HISTORY, NO_HISTORY, NO_HISTORY_WHY, axeAtEnd, api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
