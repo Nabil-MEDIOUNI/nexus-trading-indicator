@@ -18,6 +18,7 @@ percent of the balance that day started with. Live starts paused.
 |---|---|
 | Install | `npm ci`, `python -m pip install -r requirements.txt` and `-r requirements-dev.txt` (Node 22.13 or newer, Python 3.12 or newer) |
 | Check this computer | `npm run doctor` (one line a check, changes nothing) |
+| Rehearse a fresh clone | `npm run rehearse -- --from newest` (clone, install, restore the newest backup set, a second desk to ready and its own backup, never 1111) |
 | Run the server | `python cockpit/server/server.py 1111`, then open http://localhost:1111 |
 | Run it in the background | `npm run background:on`, `background:status`, `background:log`, `background:off` |
 | The tray icon | started by the server (`cockpit/tools/tray.ps1`), `NEXUS_TRAY=0` keeps it off |
@@ -30,7 +31,9 @@ percent of the balance that day started with. Live starts paused.
 
 ## Writing
 
-- Plain English, short sentences. No em dash or en dash, no semicolon in text.
+- Plain English, short sentences. No em dash or en dash.
+- **Never a semicolon in any text a person reads**: the interface, the server's messages, the docs, the code's comments,
+  commit messages and the replies to the trader. Two sentences instead. A semicolon is only ever code.
 - Berlin time for every clock time, and only Berlin time. The sessions stay on the clock the Nexus indicator anchors them to,
   so their Berlin hours are one hour earlier in the weeks when the US and Europe change clocks on different dates. The
   offsets are worked out per date (`cockpit/tests/session-clock.test.js`, `cockpit/tests/test_session_clock.py`).
@@ -68,10 +71,13 @@ percent of the balance that day started with. Live starts paused.
 - **Pixel care.** An icon beside text sits on the text's first line (`align-self: start; height: 1lh`), never centred on
   words that wrap. Nothing touches: spacing comes from the stylesheet's steps (4, 8, 12, 16, 24 px), a row has 8 px or more
   above and below, controls 8 px or more apart. A date and its time, a day and its month, a number and its unit of time never
-  part at a line's end (`plainText` joins them). A change of the look is seen in a screenshot at 1440 and at 390 px wide
-  before it is done, and what a screenshot found wrong gets a test that measures it.
+  part at a line's end (`plainText` joins them). A change of the look is seen in screenshots at 1440, 1024 and 390 px wide,
+  read and judged before it is shown or called done, and what a screenshot found wrong gets a test that measures it. Every
+  control stays inside its panel at every width (`history-status.spec.js` measures the status panel).
 - **Dialogs.** The title and its close icon (`.icon-btn sm`, "Close (Esc)") on one line, the focus on the title when it opens,
-  each action a `.btn` with its icon and a verb. A click on the backdrop closes every dialog (`ui-kit.js`).
+  each action a `.btn` with its icon and a verb. The actions are one bar at the foot that wraps, never a button inside a row
+  of facts. An action shows only when it can act. A click on the backdrop closes every dialog (`ui-kit.js`). A tooltip is a
+  popover (`shell.js`), painted above a dialog and its backdrop (`desk-status.spec.js`).
 - **Real facts only.** Every date, time and count the page shows is read from data, never guessed. A duration says when it
   ends ("about 4 hours left, until 23:10"). A fact not known says so, never a made-up date. Each fact once on a screen.
 - **Words.** Interface text, documents and messages follow the `plain-english` skill (`~/.claude/skills/plain-english`)
@@ -95,7 +101,7 @@ percent of the balance that day started with. Live starts paused.
 | `cockpit/tools/` | The detector (`detect-live.js`), the candle loader (`history-candles.js`), the history keeper (`kraken_history.py`), the market map builder (`build-map.js`), the entry read (`entry-state.js`), the TradingView tools (`tradingview.js` draws a position, `tv-capture.js`, `tv-switch.js`), the parity tools (`tv-parity.js`, `parity-table.js`, `parity-stress.js`), the stress tools (`live-vs-backtest.js`, `day-check.js`, `stress-forming.js`, `position-play-stress.py`, `chart-speed.js`), Claude's flags from the command line (`flags.py`), the background server (`background.py`, `tray.ps1`) and the bundler (`build.js`) |
 | `cockpit/setups/setups.json` | The setups the detector watches, `{"setups": []}` until the trader adds one. Each setup names the module that reads it (`tools/detect-live.js` says the format) |
 | `cockpit/tests/` | Unit tests (`*.test.js`), server tests (`test_*.py`), fixtures and TradingView captures (`fixtures/`) |
-| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay, speed, edge cases, stress), `empty-states`, `history-status` (the footer's history line), `page`, `app`, `alerts`, `speed`, `dev-reload`. Helpers are in `fixtures.js`, the `*-helpers.js` files and `fake-coins.js` (made up coins that break indicators, for the chart's edge case and stress files). Each test has its own server on a free port with a temporary data folder. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
+| `cockpit/e2e/` | Browser tests, several files a page: `reviews-*.spec.js` (page, talk, story, position, replay, backtest), `desk-*.spec.js` (live, trades, chart, pages, shell), `chart*.spec.js` (chart, drawings, replay, speed, edge cases, stress), `empty-states`, `history-status` (the top bar's loader and the status panel's history), `page`, `app`, `alerts`, `speed`, `dev-reload`. Helpers are in `fixtures.js`, the `*-helpers.js` files and `fake-coins.js` (made up coins that break indicators, for the chart's edge case and stress files). Each test has its own server on a free port with a temporary data folder. A worker starts its next test's server while a test runs (`serverPool` in `fixtures.js`) |
 | `indicator/nexus.pine` | The indicator, Pine v6, one file. Never delete or reorder an `input.*`: new inputs go at the end |
 | `indicator/` (the rest) | The Pine sources the chart's ports are checked against: `liquidity.pine`, `rsi.pine`, `sp-rs.pine`, and `validate.sh` |
 
@@ -107,9 +113,15 @@ percent of the balance that day started with. Live starts paused.
   load did not end: archives, trades, the higher candles, the check against Kraken's own candles, then the map
   (`npm run first-load` says its state and starts it when it has not ended, `npm run first-load -- status` only says). Everything else opens it read only. A new spot market comes in with
   `python cockpit/tools/kraken_history.py import <COIN>` then `fill`. After any break the keeper fills the gap by itself.
-  `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy while the server runs (default beside the
-  history, the 2 newest kept). `python cockpit/tools/kraken_history.py restore FILE` puts a checked backup back with the desk
-  stopped, moves the old files aside (asking first when they hold candles) and leaves the gap to the keeper. What was measured and decided about the data is in `docs/simulator.md`, The market data.
+  A backup set (`server/desk_backup.py`) is the whole desk of one moment: the history, the map, the trader's data
+  (`cockpit/data` less the candle cache) and the setups, every file's SHA-256 in its record. The desk makes one once every
+  market is ready, then one a week, the newest kept beside the history, and copies it to the folder named in
+  Settings (`backupCopyTo`, Google Drive for the trader), checked file by file. `kraken_history.py backup [FOLDER]` makes one by
+  hand, `verify SET` checks one. `python cockpit/tools/kraken_history.py restore SET` checks every file, then puts the set
+  back with the desk stopped, moves what was there aside (asking first) and leaves the gap to the keeper.
+- **The gate.** Every page but Help and Settings opens only when every market is loaded, checked, mapped and current
+  (`/api/status` `ready`, `status_api.desk_ready`). Until then one screen says what is under way and the time left, and the
+  page asked opens by itself (`e2e/gate.spec.js`). Nothing reads a market's map before it is built (`MarketMap.built`). What was measured and decided about the data is in `docs/simulator.md`, The market data.
 - The firm's account numbers (`size`, `passPct`, `floorPct`, `dayLossPct`) and the risk a trade (`riskPct`) are in
   `cockpit/data/settings.json`. Never delete it. A key the file still has from before is ignored.
 - The trader's own data (reviews, accounts, the chart's candle cache) lives in `cockpit/data/`, never in git. No

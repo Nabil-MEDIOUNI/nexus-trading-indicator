@@ -35,6 +35,44 @@ computer, one line a check, and says the one thing to do where something is miss
 
 The browser tests use the Chrome on this computer (`PW_CHANNEL=chrome`).
 
+## A new computer
+
+Two ways, both with nothing to fix by hand. Install first (above).
+
+From nothing:
+
+1. `npm run background:on`. The desk starts now and at every logon, its icon beside the clock.
+2. Open http://localhost:1111. Until every market is loaded, checked and mapped, each page shows one screen: the five steps
+   of the first load, the step under way with its count and the time left (until a clock time), and the steps to come. Help
+   and Settings stay open. The top bar shows the step and its percent. On this laptop the whole load took about 15 hours.
+3. The desk opens by itself when it is ready, then makes its first backup set.
+
+From a backup set (the fast way, minutes instead of hours):
+
+1. Copy a set folder (`nexus-backup-<date>-<time>`, the history, the market map, your data and your setups, about 17 GB)
+   from the old computer or the outside drive that holds its copy.
+2. `python cockpit/tools/kraken_history.py restore <the set folder>`. It checks both files before it moves anything.
+3. `npm run background:on`, then open http://localhost:1111. The screen says "Catching up" while the keeper fills every
+   market from the set's last minute to now, and the map goes on from where it ends. The desk opens when every market is
+   current.
+
+After the computer was off or asleep, the same happens by itself: the desk catches up, the screen says so with the count
+and the time left, and the pages open when every market is current again. A backup set that came due while it was off is
+made once the desk is ready again.
+
+To know it works before you need it, rehearse it on this computer:
+
+```
+npm run rehearse -- --from newest
+```
+
+It clones the last commit into a folder of its own under the temporary folder, installs, runs the doctor, restores the newest
+backup set, and starts a second desk on a free port with its own history, map and backups. Your desk on 1111 is never
+touched. It passes when that desk is ready, its history is current to the last minutes, every page answers, and it has made
+and read back its own first backup set. One line a step, with its time, ends in PASSED or FAILED. It needs about three times
+the history's size free on the disk, and removes its folder when it passes (`--keep` keeps it). `npm run rehearse` alone
+rehearses a clone from nothing: the whole first load, so give it `--hours 72`.
+
 ## Run it
 
 Start it on port 1111:
@@ -176,15 +214,37 @@ minutes, and the server says once an hour how far the history reaches. Everythin
   starts it when it does not run. It loads every market from Kraken's archive files, then its trades up to now (a futures
   market from Kraken's futures candles), 8 markets side by side. Then it checks every market against Kraken's own hourly,
   4-hour and daily candles and builds again from Kraken's trades a candle that differs, and builds the market map. The
-  status line says the step, the markets done of 73 and the time left. The status panel (click the status line) has one
-  button that pauses the load, on a metered line for example, and the same button lets it go on. On this laptop the candles took about 11 hours and
-  the map 3.5 more. Restoring a backup (below) is the fast way: minutes, then the keeper fills the gap to now.
-- `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a checked copy of it while the server runs (default: a
-  `backups` folder beside the history, the 2 newest kept). An outside drive keeps it safe from a lost laptop.
-- `python cockpit/tools/kraken_history.py restore FILE` puts a backup back, with the desk stopped. It checks the backup with
-  SQLite's integrity check and that it holds candles. It moves the old files aside with the Berlin date and time in their
-  name, never over them and never deleted, and asks first when they hold candles (`--yes` answers for a script). Start the
-  desk again and its keeper fills the gap from the backup's last minute to now by itself.
+  top bar says the step, its percent and the time left. The status panel (click it) has one button that pauses the load, on
+  a metered line for example, and the same button lets it go on. On this laptop the candles took about 11 hours and the map
+  3.5 more. Restoring a backup set (below) is the fast way: minutes, then the keeper fills the gap to now.
+- The desk makes a backup set by itself: the first once every market is ready, then one a week, and one that came due while
+  the computer was off once the desk is ready again. A set is everything a new computer needs to start as this desk, of one
+  moment, in a folder `nexus-backup-<UTC date>-<time>`:
+
+  | In the set | What |
+  |---|---|
+  | `kraken-history.sqlite` | the 1m history and its higher candles |
+  | `market-map.sqlite` | the market map |
+  | `desk-data/` | your data: `cockpit/data` (settings, reviews, Backtest and Forward trades, accounts, drawings, alerts), less the chart's candle cache, which fills itself again |
+  | `setups.json` | the setups the detector watches |
+  | `backup.json` | when it was made, from which commit, how far each market reaches, and every file's size and SHA-256 |
+
+  Not in it, on purpose: the phone's alert topic (`NEXUS_NTFY_TOPIC`, set it again on a new computer), and the logs.
+- Where the sets live. One beside the history, in `%LOCALAPPDATA%\nexus-cockpit\backups`: back in minutes after a bad file,
+  an update gone wrong or a mistake. And a copy in a folder you name in Settings, Your data, Backups (Google Drive for
+  desktop, an outside drive or a shared folder): it survives a dead disk or a lost laptop. The keeper
+  copies each new set there, checks every file against the record, keeps the newest there too, and waits for a drive that
+  is not plugged in. Only the newest set is kept in each place, and only once the new one is whole. Nothing else in either
+  folder is ever touched. A set is never made or copied without 5 GB to spare.
+- The status panel's Backup row and the Backups card in Settings say when the last set was made, how far it reaches, its
+  size and folder, where its copy is (or why it is not), and when the next is due.
+- `python cockpit/tools/kraken_history.py backup [FOLDER]` makes a set by hand, in FOLDER if you name one.
+- `python cockpit/tools/kraken_history.py verify SET` checks a set, every file against its SHA-256, and moves nothing.
+- `python cockpit/tools/kraken_history.py restore SET` puts a set back, with the desk stopped. Every file is checked against
+  the record first, and nothing moves if one differs. Then the history, the map, your data and your setups. What was there
+  is moved aside with the Berlin date and time in its name, never over it and never deleted, and it asks first when it holds
+  candles or data (`--yes` answers for a script). A backup file of before (one `.sqlite`) still puts back the history alone.
+- Delete everything (Settings) takes your data out of every set too, here and in the copy, and the sets still check.
 - Everything this repo builds goes to `%LOCALAPPDATA%/nexus-trading-indicator/`: the logs and the market map. The one constant is in `cockpit/server/data_home.py` and `cockpit/tools/data-home.js`.
 - The firm's account numbers (`cockpit/data/settings.json`), the trader's reviewed trades and the candle cache of the chart
   are in `cockpit/data`, which is never in git.
