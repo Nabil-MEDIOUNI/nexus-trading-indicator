@@ -2,9 +2,10 @@
 // reliable loaders, no blank chart, no page that cannot be reached and no console error). A probe server of the test's own
 // (status-helpers.js): half the markets have their candles, the others none, and the first load runs (it holds its lock) in
 // its trades step. Each page is opened at its own address. Nothing may throw, log an error or answer an error, the page shows
-// the gate in its place (only Help and Settings open until every market is ready), and the top bar says what loads. The
-// candles are answered in the page with none: nothing reaches Kraken.
-const { test, expect } = require("./fixtures");
+// its content or its empty state, and the footer says what loads. A chart of a market with no candle at all (no stored
+// minute, and Kraken's answer empty too) shows the chart's own empty line and the note of its history, never a blank page.
+// The candles are answered in the page with none: nothing reaches Kraken.
+const { test, expect, seedSystem, SYS } = require("./fixtures");
 const S = require("./status-helpers");
 
 const AT = Date.UTC(2026, 11, 13, 20, 10); // Sunday 21:10 in Berlin
@@ -12,16 +13,18 @@ const N = S.COINS.length;
 const HALF = S.COINS.slice(0, Math.floor(N / 2));
 const MISSING = S.COINS.find((c) => !HALF.includes(c));
 
+// the Simulator is home, a system's pages answer under its address (docs/simulator.md): the walk seeds the test system
 const PAGES = [
-  ["/live", "#liveTab"],
+  ["/", "#simulatorTab"],
+  [`${SYS}/live`, "#liveTab"],
   ["/chart/BTC/1h", "#chartTab"],
   [`/chart/${MISSING}/1h`, "#chartTab"],
-  ["/reviews", "#reviewsTab"],
-  ["/backtest", "#reviewsTab"],
-  ["/forward", "#reviewsTab"],
-  ["/accounts", "#accountsTab"],
-  ["/statistics", "#statisticsTab"],
-  ["/improve", "#improveTab"],
+  [`${SYS}/reviews`, "#reviewsTab"],
+  [`${SYS}/backtest`, "#reviewsTab"],
+  [`${SYS}/forward`, "#reviewsTab"],
+  [`${SYS}/accounts`, "#accountsTab"],
+  [`${SYS}/statistics`, "#statisticsTab"],
+  [`${SYS}/improve`, "#improveTab"],
   ["/help", "#helpTab"],
   ["/settings", "#settingsTab"],
 ];
@@ -35,6 +38,7 @@ test("every page while the first load runs: no error, the gate in place of every
   S.writeJob(w, { state: "running", step: "trades", done: HALF.length, current: MISSING, updatedAt: AT, markets: Object.fromEntries(S.COINS.map((c) => [c, { step: "trades", reach: null, done: HALF.includes(c) }])) });
   const release = await S.holdLoadLock(w);
   const probe = await S.startProbe(w, AT);
+  await seedSystem({ url: probe.url, dir: w.journal });
   const problems = [];
   page.on("pageerror", (e) => problems.push(`throws: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });

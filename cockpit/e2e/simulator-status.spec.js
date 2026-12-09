@@ -113,7 +113,7 @@ test("while the history is not here or loads, the Simulator says where it stands
     S.writeJob(w, { step: "archives", done: 12, current: "BTC", eta: AT + 3 * 3600000, pace: { perHour: 20, over: "the last ten minutes" } });
     await waits(page, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left. ${AFTER}`);
     await expect(page.locator("#simDaysWaitText")).toHaveAttribute("data-state", "loading");
-    await sees(page, "#deskStatusText", `Loading the history for the first time: 12 of ${N} markets.`); // the footer agrees
+    await sees(page, "#deskStatusText", `Loading the history for the first time: the archives, 12 of ${N} markets.`); // the footer agrees
     // no measured pace: no time left
     S.writeJob(w, { step: "trades", done: 31, current: "ETH" });
     await waits(page, `Loading the history: the last weeks, 31 of ${N} markets, ETH in work. ${AFTER}`);
