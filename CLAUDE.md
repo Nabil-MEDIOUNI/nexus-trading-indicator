@@ -65,6 +65,19 @@ percent of the balance that day started with. Live starts paused.
   (`cockpit/e2e/empty-states.spec.js`).
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
   `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
+- **Pixel care.** An icon beside text sits on the text's first line (`align-self: start; height: 1lh`), never centred on
+  words that wrap. Nothing touches: spacing comes from the stylesheet's steps (4, 8, 12, 16, 24 px), a row has 8 px or more
+  above and below, controls 8 px or more apart. A date and its time, a day and its month, a number and its unit of time never
+  part at a line's end (`plainText` joins them). A change of the look is seen in a screenshot at 1440 and at 390 px wide
+  before it is done, and what a screenshot found wrong gets a test that measures it.
+- **Dialogs.** The title and its close icon (`.icon-btn sm`, "Close (Esc)") on one line, the focus on the title when it opens,
+  each action a `.btn` with its icon and a verb. A click on the backdrop closes every dialog (`ui-kit.js`).
+- **Real facts only.** Every date, time and count the page shows is read from data, never guessed. A duration says when it
+  ends ("about 4 hours left, until 23:10"). A fact not known says so, never a made-up date. Each fact once on a screen.
+- **Words.** Interface text, documents and messages follow the `plain-english` skill (`~/.claude/skills/plain-english`)
+  where this file says nothing more.
+- **No window.** A program the background desk or the first load starts opens no console window (`server/no_window.py`,
+  `tests/test_no_window.py`). A probe never starts a tray icon (`server/tray.py` `enabled`).
 - **Done means tested.** A fix comes with a test that fails without it. Run unit, server, lint and every browser file before
   calling a step done.
 
