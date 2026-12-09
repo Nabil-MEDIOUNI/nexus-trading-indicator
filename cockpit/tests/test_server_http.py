@@ -311,5 +311,71 @@ class OldAddressTests(base.ServerCase):
             self.assertIn(b"<title>", body, p)
 
 
+class ManyRequestsAtOnce(unittest.TestCase):
+    """2026-12-09, the walk of a fresh clone: a chart asks about twenty answers at once, and while the server's threads were
+    busy (a first load, the keeper building candles) the thread that takes new connections fell behind. Windows refused
+    every connection past the five the listen queue held, and the chart stayed empty. The queue holds many more now."""
+
+    def test_sixty_connections_at_once_to_a_busy_server_are_all_answered(self):
+        import socket
+        import threading
+        import time
+        from http.server import BaseHTTPRequestHandler
+
+        class Busy(BaseHTTPRequestHandler):
+            def do_GET(self):
+                end = time.perf_counter() + 0.02
+                while (
+                    time.perf_counter() < end
+                ):  # work in Python, as an answer of candles is
+                    pass
+                body = b"ok"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        httpd = server.NexusServer(("127.0.0.1", 0), Busy)
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        stop = threading.Event()
+
+        def burn():  # the server's other work, holding the interpreter
+            while not stop.is_set():
+                sum(range(2000))
+
+        burners = [threading.Thread(target=burn, daemon=True) for _ in range(4)]
+        for t in burners:
+            t.start()
+        results = []
+
+        def one():
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=20) as c:
+                    c.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+                    got = b""
+                    while chunk := c.recv(4096):
+                        got += chunk
+                results.append("ok" if got.startswith(b"HTTP/1.0 200") else got[:40])
+            except OSError as e:
+                results.append(type(e).__name__)
+
+        try:
+            clients = [threading.Thread(target=one) for _ in range(60)]
+            for t in clients:
+                t.start()
+            for t in clients:
+                t.join(30)
+        finally:
+            stop.set()
+            httpd.shutdown()
+            httpd.server_close()
+        self.assertEqual([r for r in results if r != "ok"], [])
+        self.assertEqual(len(results), 60)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -721,6 +721,9 @@ class NexusServer(ThreadingHTTPServer):
 
     daemon_threads = True
     allow_reuse_address = os.name != "nt"
+    # the listen queue: Python's default of 5 made Windows refuse the chart's burst of answers while the server was busy
+    # (2026-12-09, the walk of a fresh clone: 24 of 60 connections refused). test_server_http.ManyRequestsAtOnce
+    request_queue_size = 128
 
     def server_bind(self):
         if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
