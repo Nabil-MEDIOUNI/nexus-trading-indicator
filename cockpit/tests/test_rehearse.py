@@ -18,6 +18,21 @@ spec.loader.exec_module(R)
 
 
 class TheRehearsal(unittest.TestCase):
+    def test_the_doctor_passes_with_only_the_phone_topic_left_and_fails_on_any_other(
+        self,
+    ):
+        # 2026-12-09: a fresh clone stopped at the doctor for the optional phone topic alone
+        out = "ok    Node: 26\ntodo  NEXUS_NTFY_TOPIC: not set: the phone gets no alert\n1 to do.\n"
+        self.assertEqual(R.doctor_problems(out), [])
+        bad = out + "todo  Python: not found\n"
+        self.assertEqual(R.doctor_problems(bad), ["todo  Python: not found"])
+
+    def test_help_and_an_unknown_option_start_nothing(self):
+        # 2026-12-09: --help started a whole rehearsal
+        with mock.patch.object(R, "Rehearsal", side_effect=AssertionError("started")):
+            self.assertEqual(R.main(["--help"]), 0)
+            self.assertEqual(R.main(["--frm", "newest"]), 2)
+
     def test_its_programs_see_only_its_own_folders(self):
         d = tempfile.mkdtemp()
         r = R.Rehearsal(d, 5555, say=lambda line: None)

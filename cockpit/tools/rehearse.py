@@ -109,6 +109,34 @@ class Rehearsal:
         )
         return code == 0
 
+    def doctor(self):
+        """The doctor, passed when every check is ok but the optional ones (OPTIONAL), each said."""
+        t = time.monotonic()
+        log = os.path.join(self.folder, "commands.log")
+        with open(log, "a", encoding="utf-8") as out:
+            out.write("\n$ npm run doctor\n")
+            p = subprocess.run(
+                ["npm", "run", "doctor"],
+                cwd=self.repo,
+                env=self.env(),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=300,
+                shell=(os.name == "nt"),
+                **NO_WINDOW,
+            )
+            out.write(p.stdout + p.stderr)
+        bad = doctor_problems(p.stdout)
+        left = [n for n in OPTIONAL if f"todo  {n}" in p.stdout]
+        if bad or (p.returncode != 0 and not left):
+            self.say(f"the doctor: failed, {'. '.join(bad) or 'see commands.log'}")
+            return False
+        note = f", {' and '.join(left)} not set (optional)" if left else ""
+        self.say(f"the doctor: every check ok{note} in {time.monotonic() - t:.0f} s")
+        return True
+
     def status(self):
         with urllib.request.urlopen(
             f"http://127.0.0.1:{self.port}/api/status", timeout=20
@@ -242,8 +270,44 @@ def newest_set():
     return s[0]["path"] if s else None
 
 
+# the doctor's lines that may say "todo" on a rehearsal and still pass: the phone's topic is the trader's own choice, and
+# the rehearsal never sends to a phone anyway
+OPTIONAL = ("NEXUS_NTFY_TOPIC",)
+
+USAGE = """npm run rehearse -- [--from SET|newest] [--hours H] [--port P] [--keep]
+
+A fresh clone of the last commit in a temporary folder: npm ci, the doctor, the set restored, a second desk on a free
+port until it is ready and current, every page answering, and its own backup made and checked. Never port 1111.
+  --from SET     a backup set's folder, or newest for the newest beside the history. Without it, from nothing
+  --hours H      how long the desk may take to be ready (3)
+  --port P       the second desk's port (a free one)
+  --keep         keep the temporary folder at the end"""
+
+
+def doctor_problems(text):
+    """The doctor's checks that failed, from its output: every "todo" line but the optional ones."""
+    out = []
+    for line in text.splitlines():
+        if line.startswith("todo"):
+            name = line[4:].strip().split(":", 1)[0]
+            if name not in OPTIONAL:
+                out.append(line.strip())
+    return out
+
+
 def main(argv):
     args = list(argv)
+    if "--help" in args or "-h" in args:
+        print(USAGE)
+        return 0
+    unknown = [
+        a
+        for a in args
+        if a.startswith("-") and a not in ("--from", "--hours", "--port", "--keep")
+    ]
+    if unknown:
+        print(f"not known: {' '.join(unknown)}\n\n{USAGE}")
+        return 2
 
     def opt(name, default=None):
         if name in args:
@@ -285,7 +349,7 @@ def main(argv):
                 ["npm", "ci", "--no-audit", "--no-fund"],
                 timeout=1800,
             )
-            and r.run("the doctor", ["npm", "run", "doctor"])
+            and r.doctor()
         )
         if ok and src:
             ok = r.run(
