@@ -6,7 +6,8 @@ const { expect } = require("./fixtures");
 
 // the labels of the list: the first cell of each row of the tables under "## The words", a row of several split at its commas
 function words() {
-  const doc = fs.readFileSync(path.join(__dirname, "..", "..", "docs", "simulator-design.md"), "utf8");
+  // a checkout with core.autocrlf (Git for Windows' default) gives the document Windows line ends
+  const doc = fs.readFileSync(path.join(__dirname, "..", "..", "docs", "simulator-design.md"), "utf8").replace(/\r\n/g, "\n");
   const part = doc.split("\n## The words\n")[1].split("\n## ")[0];
   const out = [];
   for (const line of part.split("\n")) {
