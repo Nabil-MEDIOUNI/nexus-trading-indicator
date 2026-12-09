@@ -51,13 +51,14 @@ _saves = [0]
 
 
 def trades_key(reviews_dir):
-    """The file's version: its path, time and size (None when it does not exist), for what is built on the trades."""
+    """The file's version: its path, time, size and id (None when it does not exist), for what is built on the trades. Two
+    quick writes on Windows can share one time and one size: a file put in place by a replace has a new id."""
     path, _ = _paths(reviews_dir)
     try:
         st = os.stat(path)
     except OSError:
         return None
-    return (path, st.st_mtime_ns, st.st_size, _saves[0])
+    return (path, st.st_mtime_ns, st.st_size, _saves[0], st.st_ino)
 
 
 def _read(reviews_dir):

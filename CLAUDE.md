@@ -121,7 +121,7 @@ percent of the balance that day started with. Live starts paused.
 - Browser tests share nothing, but run them one file at a time, with `PW_CHANNEL=chrome`. Three workers by default
   (`PW_WORKERS` sets another number): the laptop's cores are full at three, more workers are not faster and hold more
   memory (6.5 GB at the peak with six).
-- A value the server keeps in memory is kept until its file changes (the file's time and size), and has its test in
+- A value the server keeps in memory is kept until its file changes (the file's time, size and id), and has its test in
   `cockpit/tests/test_speed_guards.py`: write, then read gives the new value. The review trades (`reviews_store._read`),
   the Reviews list's answer (`reviews_api.reviews_trades_answer`) and the backtest trades are kept this way.
 - Anything that changes size while a page loads must wait hidden until it has its first real value (see `html.booting`

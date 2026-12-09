@@ -49,13 +49,14 @@ _backtest_trades_cache = {}
 
 
 def backtest_trades_key(reviews_dir):
-    """The file's version: its path, time and size (None when it does not exist), for caches built on the backtest trades."""
+    """The file's version: its path, time, size and id (None when it does not exist), for caches built on the backtest
+    trades. Two quick writes on Windows can share one time and one size: a file put in place by a replace has a new id."""
     path = _backtest_trades_path(reviews_dir)
     try:
         st = os.stat(path)
     except OSError:
         return None
-    return (path, st.st_mtime_ns, st.st_size)
+    return (path, st.st_mtime_ns, st.st_size, st.st_ino)
 
 
 def backtest_trades(reviews_dir):

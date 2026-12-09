@@ -65,6 +65,31 @@ class TheStoresWriteTheSameFiles(unittest.TestCase):
         self.assertEqual(self.text("backtest-trades.json"), as_dump_wrote_it(VALUES, 1))
 
 
+class TheBacktestTradesAreNeverTheOldOnes(unittest.TestCase):
+    """backtest_store keeps backtest-trades.json parsed until the file changes. Windows can give two quick writes the same
+    time (its file clock ticks every 15.6 ms unless a program asks for a finer one): the file's id still changes."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        backtest_store._backtest_trades_cache.clear()
+
+    def test_a_file_another_program_wrote_is_read_at_once(self):
+        path = os.path.join(self.dir, "backtest-trades.json")
+        for coin in (
+            "AAA",
+            "BBB",
+            "CCC",
+            "DDD",
+            "EEE",
+            "FFF",
+        ):  # the same size each time
+            with open(path + ".other", "w", encoding="utf-8") as f:
+                json.dump([{"id": "bt|1", "coin": coin}], f, indent=1)
+            os.replace(path + ".other", path)
+            self.assertEqual(backtest_store.backtest_trades(self.dir)[0]["coin"], coin)
+
+
 MINE = {
     "coin": "BTC",
     "tf": "5m",
