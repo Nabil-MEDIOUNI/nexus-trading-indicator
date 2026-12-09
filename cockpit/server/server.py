@@ -169,6 +169,7 @@ class AppHandler(
 
     def read_json_body(self, limit=http_utils.MAX_BODY):
         """The JSON object of the request, or None when it is not valid JSON. Too large is a 413."""
+        self._body_read = True
         try:
             return http_utils.read_json(self.headers, self.rfile, limit)
         except HttpError as err:
@@ -182,6 +183,7 @@ class AppHandler(
     # ---- one guard for every route: same machine only, structured errors, a crash never kills the thread
 
     def _dispatch(self, unsafe, route):
+        self._body_read = False
         try:
             http_utils.check_local(self.headers, unsafe)
             route()
@@ -211,6 +213,16 @@ class AppHandler(
             try:
                 self._json(500, {"error": "internal error", "code": "internal"})
             except OSError:
+                self.close_connection = True
+        # a body no route read (an address of nothing, a refusal before the body) stays on the kept-alive connection and
+        # would be read as the start of the next request, or Windows cuts the connection while the client still sends it.
+        # It is read and dropped after the answer; too large to read, the connection closes (from simulator's 8d36edc)
+        if not self._body_read and (
+            self.headers.get("Content-Length") or "0"
+        ).strip() not in ("", "0"):
+            try:
+                http_utils.read_body(self.headers, self.rfile)
+            except (HttpError, OSError, ValueError):
                 self.close_connection = True
 
     def do_GET(self):

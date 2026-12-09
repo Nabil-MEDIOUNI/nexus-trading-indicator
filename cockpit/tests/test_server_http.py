@@ -211,6 +211,27 @@ class StaticSafetyTests(base.ServerCase):
 
 
 class BoundaryTests(base.ServerCase):
+    def test_a_body_no_route_read_never_spoils_the_next_request_on_the_connection(self):
+        # 2026-12-09: a refusal before the body (another site, an address of nothing) left the body on the kept-alive
+        # connection. The next request read it as its first line, or Windows cut the connection while the client still
+        # sent (test_a_request_from_another_site_is_refused failed now and then). Moved from simulator's 8d36edc
+        raw = RawApi(self.httpd.server_address[1])
+        body = json.dumps({"coin": "ALGO", "price": 1.0, "pad": "x" * 2000})
+        for path, headers, status in (
+            ("/api/nothing-here", {"Content-Type": "application/json"}, 404),
+            (
+                "/api/alerts",
+                {"Origin": "https://evil.example", "Content-Type": "application/json"},
+                403,
+            ),
+        ):
+            with self.subTest(path=path):
+                res, _ = raw.get(path, headers, "POST", body)
+                self.assertEqual(res.status, status)
+                res, got = raw.get("/api/version")
+                self.assertEqual(res.status, 200, got[:200])
+                self.assertIn(b"started", got)
+
     def test_a_request_from_another_site_is_refused(self):
         raw = RawApi(self.httpd.server_address[1])
         body = json.dumps({"coin": "ALGO", "price": 1.0})
