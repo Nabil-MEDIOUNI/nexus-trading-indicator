@@ -108,6 +108,31 @@ test.describe("the desk", () => {
     await expect.poll(() => other.evaluate(() => new URL(location.href).searchParams.get("at"))).toBe(new Date(at + 900000).toISOString().slice(0, 16) + "Z");
   });
 
+  test("on the price scale the price line and its label follow the pointer, as on TradingView, and the time line rests", async ({ page }) => {
+    // the trader, 2026-12-09: "when i put my mouse on the price axe the price no longer appears and the shared axes are no
+    // longer following me": the library drops its crosshair once the pointer leaves the pane for the scale
+    await page.addInitScript(() => { try { localStorage.setItem("nexusChartView", JSON.stringify({ coin: "ALGO", tf: "5m" })); } catch (e) { /* storage blocked */ } });
+    await page.goto(`/chart?asof=${ASOF}`);
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready === "ALGO|5m");
+    const box = await page.locator("#cvChart").boundingBox();
+    const scaleW = await page.evaluate(() => ChartView.chart.chart.priceScale("right").width());
+    await page.mouse.move(box.x + box.width / 2, box.y + 140);
+    await page.evaluate(() => { window.__held = []; const ch = ChartView.chart.chart, set = ch.setCrosshairPosition.bind(ch); ch.setCrosshairPosition = (price, time, series) => { window.__held.push(price); return set(price, time, series); }; });
+    const x = box.x + box.width - scaleW / 2;
+    for (let k = 0; k <= 10; k++) await page.mouse.move(x, box.y + 140 + 3 * k);
+    await page.waitForTimeout(150);
+    const want = await page.evaluate((y) => ChartView.chart.priceOf(y), 170);
+    const last = await page.evaluate(() => window.__held[window.__held.length - 1]);
+    expect(last, "the crosshair is held on the scale").toBeTruthy();
+    expect(Math.abs(last - want) / want).toBeLessThan(0.0005);
+    const vert = () => page.evaluate(() => ChartView.chart.chart.options().crosshair.vertLine.visible);
+    expect(await vert(), "the time line rests while the pointer is on the price scale").toBe(false);
+    await expect(page.locator("#cvPlus")).toBeVisible();
+    // back on the chart: both lines again
+    await page.mouse.move(box.x + box.width / 2, box.y + 160);
+    expect(await vert()).toBe(true);
+  });
+
   test("the plus follows the pointer while the pointer is on it, the crosshair sits at the pointer's price, the plus is dark", async ({ page }) => {
     // the trader, 2026-10-19: "the hover should be smoother, now the cursor changes from crosshair back to pointer ... the
     // crosshair should follow exactly where I am ... the plus should be black"

@@ -181,9 +181,31 @@
     plus.style.top = `${cvChart.offsetTop + y - 10}px`;
     plus.hidden = false;
   }
+  // on the price scale the library drops its crosshair: as on TradingView, the price line and its label follow the pointer
+  // there and the time line rests (the trader, 2026-12-09: "on the price axe the price no longer appears")
+  let onScale = false, scaleTimer = 0;
+  function timeLine(show) {
+    const c = chart(); try { if (c && c.chart) c.chart.applyOptions({ crosshair: { vertLine: { visible: show, labelVisible: show } } }); } catch (err) { /* an older library */ }
+  }
+  function holdScale() {
+    const c = chart(); if (!onScale || !c || !c.chart || !c.series || plusPrice == null) return;
+    let t = plusTime;
+    if (t == null) { try { const ts = c.chart.timeScale(); t = ts.coordinateToTime(ts.width() - 1); } catch (err) { t = null; } }
+    if (t == null) return;
+    try { c.chart.setCrosshairPosition(plusPrice, t, c.series); } catch (err) { /* an older library */ }
+  }
+  function followScale(e) {
+    const c = chart(); let scaleW = 0;
+    try { scaleW = c && c.chart ? c.chart.priceScale("right").width() : 0; } catch (err) { scaleW = 0; }
+    const box = cvChart.getBoundingClientRect();
+    const on = !!scaleW && !plus.hidden && e.clientX - box.left >= box.width - scaleW;
+    if (on !== onScale) { onScale = on; timeLine(!on); clearInterval(scaleTimer); if (on) scaleTimer = setInterval(holdScale, 50); }
+    if (on) { holdScale(); requestAnimationFrame(holdScale); }
+  }
+  function leaveScale() { if (onScale) { onScale = false; clearInterval(scaleTimer); timeLine(true); } }
   if (plus && cvChart) {
-    cvChart.addEventListener("mousemove", (e) => placePlus(e.clientY));
-    cvChart.addEventListener("mouseleave", (e) => { if (e.relatedTarget !== plus && !plus.contains(e.relatedTarget)) plus.hidden = true; });
+    cvChart.addEventListener("mousemove", (e) => { placePlus(e.clientY); followScale(e); });
+    cvChart.addEventListener("mouseleave", (e) => { if (e.relatedTarget !== plus && !plus.contains(e.relatedTarget)) { plus.hidden = true; leaveScale(); } });
     plus.addEventListener("mouseleave", (e) => { if (!cvChart.contains(e.relatedTarget)) { plus.hidden = true; const c = chart(); try { if (c && c.chart) c.chart.clearCrosshairPosition(); } catch (err) { /* an older library */ } } });
     // on the plus the crosshair stays where it was: the line and the price label still say which price the alert takes
     // the library clears its crosshair a frame after the pointer leaves its pane: the hold is set again on the next frames
