@@ -60,8 +60,11 @@ test("the five states of the history: not here, loading with its step, catching 
     await page.locator("#statusClose").click();
     // a chart of a market that is behind says how far its candles reach
     await page.goto(probe.url + "/chart/ALGO/15m");
-    await expect(page.locator("#cvReach")).toHaveText("Candles to 18:10", { timeout: 20000 });
+    await expect(page.locator("#cvReach")).toHaveText("History to 18:10. The rest is loading.", { timeout: 20000 });
     await expect(page.locator("#cvReach")).toBeVisible();
+    // never over the legend's prices at the top of the chart
+    const reach = await page.locator("#cvReach").boundingBox(), legend = await page.locator("#cvLegend").boundingBox();
+    expect(reach.y).toBeGreaterThan(legend.y + legend.height);
 
     // 4. current: every market reaches the last minutes. The chart's note goes
     S.writeHistory(w, S.everyCoin(AT - S.MIN));

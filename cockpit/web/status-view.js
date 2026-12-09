@@ -59,7 +59,9 @@ window.DeskStatus = (function () {
     const v = typeof ChartView !== "undefined" && ChartView.view, coin = v && v.coin;
     const ends = (last && last.history && last.history.ends) || {};
     const end = coin && Object.prototype.hasOwnProperty.call(ends, coin) ? ends[coin] : undefined;
-    const text = end === undefined || down ? "" : end ? `Candles to ${when(end, last.at)}` : "No candles of this market yet";
+    // the stored history, never the chart's candles: the chart shows Kraken's latest while the history loads (2026-12-09,
+    // the walk of a fresh clone: "No candles of this market yet" stood over a chart full of candles)
+    const text = end === undefined || down ? "" : end ? `History to ${when(end, last.at)}. The rest is loading.` : "No history yet. It is loading.";
     say(note, plainText(text));
     note.hidden = !text;
   }
