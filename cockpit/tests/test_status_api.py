@@ -444,13 +444,14 @@ class TheLastBreak(base.ServerCase):
         desk_breaks.reset()
         desk_breaks.start(now_ms=NOW)  # a later start keeps the first
         self.assertEqual(desk_breaks.since(), FRI)
-        # a file of before has no such field: the file's own creation is that first start
+        # a file of before has no such field, and nothing tells its first start (its own dates are its last write, 19:25
+        # on a desk that began at 18:07): no date is made up
         with open(desk_breaks.path(), "w", encoding="utf-8") as f:
             json.dump({"aliveAt": NOW}, f)
-        made = int(os.path.getctime(desk_breaks.path()) * 1000)
         desk_breaks.reset()
         desk_breaks.start(now_ms=NOW)
-        self.assertEqual(desk_breaks.since(), made)
+        self.assertIsNone(desk_breaks.since())
+        self.assertEqual(status_api.no_break(desk_breaks.since(), NOW), "No break recorded.")
 
     def test_a_start_after_the_last_alive_minute_is_a_break(self):
         with open(desk_breaks.path(), "w", encoding="utf-8") as f:

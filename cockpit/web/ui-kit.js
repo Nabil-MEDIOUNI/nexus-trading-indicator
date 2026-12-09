@@ -5,6 +5,16 @@ const $ = (id) => document.getElementById(id);
 // ---- text the application shows (the trader, 2026-10-11: "never have dashes or ; in any of the application text ever").
 // plainText: a dash used as punctuation becomes a comma, a semicolon a full stop with a capital after it. A minus sign in a
 // number (-0.236) and a hyphen inside a word stay; a list marker at a line's start stays (richText makes it a list).
+// a date and its time, a day and its month, a number and its unit of time never part at the end of a line ("Thu" on one line,
+// "00:39" on the next, 2026-12-09): a no-break space joins them
+const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
+const GLUE = [
+  new RegExp(`\\b((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*) (?=\\d{1,2}(?::\\d\\d| ${MON}))`, "g"), // Thu 00:39, Thu 3 Dec
+  new RegExp(`\\b(\\d{1,2}) (?=${MON}\\b)`, "g"), // 3 Dec
+  new RegExp(`\\b(${MON}) (?=\\d{1,2}:\\d\\d|\\d{4}\\b)`, "g"), // Dec 18:02, December 2026
+  /\b(\d+) (?=(?:second|minute|hour|day|week|month|year)s?\b)/g, // 5 hours
+];
+function keepTogether(s) { return GLUE.reduce((t, re) => t.replace(re, "$1\u00a0"), s); }
 function plainText(s) {
   return String(s == null ? "" : s).split("\n").map((line) => {
     const m = line.match(/^(\s*)([-*•]\s+|\d+[.)]\s+)/), pre = m ? m[0] : "";
@@ -15,7 +25,7 @@ function plainText(s) {
       .replace(/,\s*([,.!?:])/g, "$1")
       .replace(/^\s*,\s*/, "")
       .replace(/\s+$/, "");
-    return pre + x;
+    return pre + keepTogether(x);
   }).join("\n");
 }
 const escRaw = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -239,3 +249,17 @@ document.addEventListener("click", (e) => {
   const dlgClose = e.target.closest("[data-close]");
   if (dlgClose) $(dlgClose.dataset.close).close();
 }, true);
+
+// Every dialog closes on a click on its backdrop, outside its box, as dialogs do everywhere (2026-12-09, the trader). The press
+// and the click both outside: a drag that starts in a field and ends outside never closes it. The dialog's own "cancel" comes
+// first, so a dialog that keeps itself open (a text not saved yet) says no the same way as for Esc.
+if (typeof document !== "undefined") {
+  let downOn = null;
+  const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  document.addEventListener("pointerdown", (e) => { const d = e.target; downOn = d instanceof HTMLDialogElement && d.open && outside(d, e) ? d : null; }, true);
+  document.addEventListener("click", (e) => {
+    const d = e.target, was = downOn; downOn = null;
+    if (!(d instanceof HTMLDialogElement) || d !== was || !d.open || !outside(d, e)) return;
+    if (d.dispatchEvent(new Event("cancel", { cancelable: true }))) d.close();
+  }, true);
+}

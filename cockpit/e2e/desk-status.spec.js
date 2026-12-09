@@ -13,7 +13,7 @@ const N = S.COINS.length;
 const NO_ANSWER = "The server does not answer. This page asks again every 30 seconds. Start it from the icon beside the clock.";
 
 async function sees(page, locator, text) {
-  await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return (await page.locator(locator).textContent()) || ""; }, { timeout: 20000 }).toBe(text);
+  await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return ((await page.locator(locator).textContent()) || "").replace(/\u00a0/g, " "); }, { timeout: 20000 }).toBe(text);
 }
 
 // a world whose history is current, its desk resumed once
@@ -91,6 +91,18 @@ test("the status panel: every row with its time, a test alert and the log", asyn
     await d.locator("#statusLogBtn").click();
     await expect(d.locator("#statusLog")).toBeVisible();
     await expect(d.locator("#statusLog")).not.toHaveText("");
+    // each action a button with its icon and its own words, the close an icon in the title's line (2026-12-09)
+    await expect(d.locator("#statusLogBtn use")).toHaveAttribute("href", "#i-list");
+    await expect(d.locator("#statusTestBtn use")).toHaveAttribute("href", "#i-bell");
+    await expect(d.locator("#statusClose")).toHaveAttribute("aria-label", "Close");
+    // a click inside keeps it open, a click on the backdrop closes it, as every dialog
+    await d.locator("#statusHeadline").click();
+    await expect(d).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(d).toBeHidden();
+    await page.locator("#deskStatusBtn").click();
+    await expect(d).toBeVisible();
+    await expect(d.locator("#statusPanelTitle")).toBeFocused(); // the title, never a ring around the close icon
     await d.locator("#statusClose").click();
     await expect(d).toBeHidden();
   } finally {

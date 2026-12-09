@@ -63,7 +63,7 @@ test("richText: an answer laid out line by line, its question apart, lists, bold
   assert.deepStrictEqual(html.match(/<p[^>]*>.*?<\/p>/g), [
     "<p><b>The chart shows:</b> London took the Asia high at 09:25.</p>",
     "<p><b>Against it:</b> Daily, 4H and 15m up.</p>",
-    "<p>Unlike Sun 4 Oct, the stop sits above the PDH.</p>",
+    "<p>Unlike Sun\u00a04\u00a0Oct, the stop sits above the PDH.</p>", // a date never parts at a line's end
     '<p class="q">I assume you wanted it beyond that liquidity, right?</p>',
   ]);
   // a clock time is never a label, a decimal never ends a sentence
@@ -80,4 +80,17 @@ test("richText: an answer laid out line by line, its question apart, lists, bold
   assert.strictEqual(richText("   "), "");
   // a long word breaks in the page (overflow-wrap), and a dash in the answer is gone
   assert.ok(!/[\u2014;]/.test(richText("The sweep \u2014 then the turn; done.", { question: true })));
+});
+
+test("plainText: a date and its time, a day and its month, a number and its unit of time never part at a line's end", () => {
+  // 2026-12-09, the status panel: "until Thu" on one line and "00:39" on the next
+  const nb = (t) => plainText(t).replace(/\u00a0/g, "~");
+  assert.strictEqual(nb("about 5 hours left, until Thu 00:39."), "about 5~hours left, until Thu~00:39.");
+  assert.strictEqual(nb("Away 2 days and 3 hours, from Fri 18:02 to 21:10."), "Away 2~days and 3~hours, from Fri~18:02 to 21:10.");
+  assert.strictEqual(nb("began, 3 Dec 18:02."), "began, 3~Dec~18:02.");
+  assert.strictEqual(nb("9 December 2026"), "9~December~2026");
+  assert.strictEqual(nb("Thursday 3 Dec"), "Thursday~3~Dec");
+  // anything else keeps its spaces
+  assert.strictEqual(nb("6 of 73 markets, ADA in work"), "6 of 73 markets, ADA in work");
+  assert.strictEqual(nb("The 4H and the 15m"), "The 4H and the 15m");
 });

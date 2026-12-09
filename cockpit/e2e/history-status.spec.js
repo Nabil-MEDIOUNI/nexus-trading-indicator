@@ -12,7 +12,7 @@ const N = S.COINS.length;
 
 // the page asks again (it asks every 30 seconds by itself) until the line says what is expected
 async function sees(page, locator, text) {
-  await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return (await page.locator(locator).textContent()) || ""; }, { timeout: 20000 }).toBe(text);
+  await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return ((await page.locator(locator).textContent()) || "").replace(/\u00a0/g, " "); }, { timeout: 20000 }).toBe(text);
 }
 const historyRow = '#statusRows li[data-key="history"] .status-row-text';
 
@@ -56,7 +56,14 @@ test("the five states of the history: not here, loading with its step, catching 
       expect(box.x, await b.textContent()).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, await b.textContent()).toBeLessThanOrEqual(390);
     }
+    // every row's icon on the line of its name, however many lines its words wrap to (2026-12-09: the clock sat lower)
+    const aligned = () => page.locator("#statusRows .status-row").evaluateAll((rows) => rows.map((r) => {
+      const i = r.querySelector(".ic").getBoundingClientRect(), n = r.querySelector(".status-row-name").getBoundingClientRect();
+      return Math.round(Math.abs((i.top + i.bottom) / 2 - (n.top + n.bottom) / 2));
+    }));
+    for (const off of await aligned()) expect(off).toBeLessThanOrEqual(2);
     await page.setViewportSize({ width: 1280, height: 720 });
+    for (const off of await aligned()) expect(off).toBeLessThanOrEqual(2);
     await expect(page.locator("#deskStatusText")).toHaveText(`The history is current. The market map is building: 40 of ${N} markets.`);
     // the job is done, and one market's last weeks are still not in: loading, never read across the hole
     await release(); release = null;

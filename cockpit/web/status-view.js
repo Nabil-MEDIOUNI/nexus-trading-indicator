@@ -24,6 +24,8 @@ window.DeskStatus = (function () {
     return `${dmFmt.format(t)} ${hm(ms)}`;
   }
   const say = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+  // a button's icon and words, written only when they change
+  const label = (btn, text, ic) => { const html = `${icon(ic, "sm")}<span>${esc(text)}</span>`; if (btn && btn.innerHTML !== html) btn.innerHTML = html; };
 
   // ---- the footer line
   function paintLine() {
@@ -80,7 +82,7 @@ window.DeskStatus = (function () {
     // read is its tooltip: the same minute on every row said nothing. The first load's row only when it says something the
     // history's and the map's rows do not (paused or stopped), its button stays (2026-12-09, the trader: "totally horrible")
     const shown = last.rows.filter((r) => !(r.key === "job:first-load" && r.level === "working"));
-    list.innerHTML = shown.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}"${r.at ? ` title="Read at ${escRaw(when(r.at, last.at))}"` : ""}>${icon(ROW_SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(r.text)}</span></li>`).join("");
+    list.innerHTML = shown.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}"${r.at ? ` title="Read at ${escRaw(when(r.at, last.at))}"` : ""}>${icon(ROW_SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(plainText(r.text))}</span></li>`).join("");
     paintLoadBtn();
     const b = last.lastBreak, more = $("statusBreak");
     more.hidden = !b;
@@ -89,13 +91,15 @@ window.DeskStatus = (function () {
   function build() {
     const d = $("statusPanel"); if (!d || d.dataset.built) return;
     d.dataset.built = "1";
-    d.innerHTML = `<h3 id="statusPanelTitle">Status of the desk</h3>
+    // the title and its close icon on one line, the facts, then each action as a button with its icon and its own words
+    // (2026-12-09, the trader: "buttons that have a specific, obvious role ... more modern in using icon buttons")
+    d.innerHTML = `<div class="status-top"><h3 id="statusPanelTitle" tabindex="-1" autofocus>Status of the desk</h3><button type="button" class="icon-btn sm" id="statusClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left">${icon("x", "sm")}</button></div>
       <p class="status-head" id="statusHeadline"></p>
       <ul class="status-rows" id="statusRows"></ul>
       <p class="status-break" id="statusBreak" hidden></p>
       <p class="status-test" id="statusTest" role="status" hidden></p>
       <pre class="status-log" id="statusLog" tabindex="0" aria-label="The server's log, its last lines" hidden></pre>
-      <div class="review-dlg-btns"><button type="button" class="btn ghost" id="statusLoadBtn" hidden></button><button type="button" class="btn ghost" id="statusLogBtn">Open the log</button><button type="button" class="btn" id="statusTestBtn">Send a test alert</button><button type="button" class="btn primary" id="statusClose">Close</button></div>`;
+      <div class="review-dlg-btns status-btns"><button type="button" class="btn" id="statusLoadBtn" hidden></button><button type="button" class="btn" id="statusLogBtn">${icon("list", "sm")}<span>Open the log</span></button><button type="button" class="btn" id="statusTestBtn">${icon("bell", "sm")}<span>Send a test alert</span></button></div>`;
     $("statusClose").addEventListener("click", () => d.close());
     $("statusTestBtn").addEventListener("click", testAlert);
     $("statusLogBtn").addEventListener("click", openLog);
@@ -109,12 +113,12 @@ window.DeskStatus = (function () {
     btn.hidden = !can;
     if (!can || btn.dataset.busy) return;
     btn.dataset.pause = row.level === "working" ? "1" : "0";
-    say(btn, row.level === "working" ? "Pause the first load" : "Resume the first load");
+    label(btn, row.level === "working" ? "Pause the first load" : "Resume the first load", row.level === "working" ? "pause" : "play");
   }
   async function pauseLoad() {
     const btn = $("statusLoadBtn"), pause = btn.dataset.pause === "1";
     btn.disabled = true; btn.dataset.busy = "1";
-    say(btn, pause ? "Pausing the first load" : "Resuming the first load");
+    label(btn, pause ? "Pausing the first load" : "Resuming the first load", pause ? "pause" : "play");
     const from = pause ? "working" : "paused";
     try {
       const r = await fetch("/api/history/first-load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pause }) });
@@ -133,7 +137,7 @@ window.DeskStatus = (function () {
   function open() {
     build();
     const d = $("statusPanel"); if (!d) return;
-    if (!d.open) d.showModal();
+    if (!d.open) { d.showModal(); $("statusPanelTitle").focus(); } // the title, never a focus ring around the close icon
     paintPanel(); ask();
   }
   const WAY = { toast: "This computer", computer: "This computer", phone: "The phone" };

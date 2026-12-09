@@ -104,13 +104,11 @@ def start(now_ms=None, paused=False):
     got = _read()
     since = got.get("since")
     if not isinstance(since, (int, float)):
-        # when this desk began: its first start. A file of before has no such field: the file was made at that first start
-        try:
-            since = int(os.path.getctime(path()) * 1000) if got else now
-        except OSError:
-            since = now
+        # when this desk began: its first start, written then. A file of before has no such field, and nothing tells that
+        # start (the file is written again every minute, its own dates are its last write): no date is made up
+        since = None if got else now
     with _lock:
-        _mem["since"] = int(since)
+        _mem["since"] = int(since) if since is not None else None
         _mem["lastBreak"] = (
             got.get("lastBreak") if isinstance(got.get("lastBreak"), dict) else None
         )

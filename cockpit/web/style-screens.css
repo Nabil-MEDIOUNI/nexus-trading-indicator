@@ -337,10 +337,14 @@ html .foot.foot.foot { display: flex; flex: none; align-items: center; flex-wrap
 .desk-strip[data-kind="down"] .ic { color: var(--neg); }
 /* the status panel: every row, one sentence and its time */
 dialog.status-dlg { width: min(640px, calc(100vw - 32px)); }
+.status-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px -8px 8px 0; }
+.status-top h3 { margin: 0; }
+.status-top h3:focus { outline: none; } /* the title holds the focus when the panel opens (as the notifications'), not a control */
 .status-head { font-weight: 600; }
 .status-rows { margin: 8px 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.status-row { display: grid; grid-template-columns: 16px 120px minmax(0, 1fr); align-items: baseline; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
-.status-row .ic { align-self: center; }
+.status-row { display: grid; grid-template-columns: 16px 120px minmax(0, 1fr); align-items: baseline; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+/* the icon on the first line, beside the name, however many lines the text wraps to: one line high, its shape centred in it */
+.status-row .ic { align-self: start; height: 1lh; }
 .status-row[data-level="current"] .ic { color: var(--pos); }
 .status-row[data-level="working"] .ic { color: #d97706; }
 .status-row[data-level="stopped"] .ic { color: var(--neg); }

@@ -122,7 +122,7 @@ def job_text(j, now_ms):
 def no_break(since, now):
     """No break yet, with the day and time the desk began (2026-12-09, the trader: real dates, never a vague one)."""
     if not since:
-        return "No break since this desk began."
+        return "No break recorded."
     return f"No break since this desk began, {desk_status.when(since, now)}."
 
 
