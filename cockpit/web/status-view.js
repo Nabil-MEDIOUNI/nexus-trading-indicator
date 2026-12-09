@@ -133,7 +133,7 @@ window.DeskStatus = (function () {
         if (!r.ok) throw new Error(String(r.status));
         last = await r.json(); down = false;
       } catch (e) { down = true; } // what is on screen stays: the line says since when
-      lastNow = Date.now();
+      lastNow = performance.now(); // the time that passed, never the time of day: a clock set back still asks
       paint();
       clearTimeout(timer); timer = setTimeout(ask, EVERY_MS);
     })();
@@ -145,7 +145,7 @@ window.DeskStatus = (function () {
     // every view that listens for the page coming back asks too: one event for the three ways back
     document.dispatchEvent(new Event("visibilitychange"));
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastNow > 1000) ask(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && performance.now() - lastNow > 1000) ask(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });
   window.addEventListener("online", back);
   build();

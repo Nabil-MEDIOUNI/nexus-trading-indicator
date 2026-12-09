@@ -142,6 +142,31 @@ test("when the server does not answer: the one sentence, what is on screen stays
   }
 });
 
+test("a page that comes back asks at once, also when the wall clock stood still or went back", async ({ page }) => {
+  // Windows can set its clock back when the laptop wakes, and the Simulator's test world stops the page's clock: the
+  // one-second guard counts the time that passed, never the time of day (2026-12-09)
+  const { w, probe } = await currentDesk();
+  try {
+    let asked = 0;
+    page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/status") asked++; });
+    await page.clock.setFixedTime(new Date(AT));
+    await page.goto(probe.url + "/");
+    await sees(page, "#deskStatusText", `Current. ${N} markets.`);
+    await page.waitForTimeout(1200);
+    let before = asked;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect.poll(() => asked).toBeGreaterThan(before);
+    await page.clock.setFixedTime(new Date(AT - 3600000)); // an hour back
+    await page.waitForTimeout(1200);
+    before = asked;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect.poll(() => asked).toBeGreaterThan(before);
+  } finally {
+    await probe.stop();
+    S.removeWorld(w);
+  }
+});
+
 test("a page that comes back asks at once: visibilitychange, pageshow and online", async ({ page }) => {
   const { w, probe } = await currentDesk();
   try {
