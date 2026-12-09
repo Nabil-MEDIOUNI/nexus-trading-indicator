@@ -41,5 +41,9 @@
     };
   }
   window.addEventListener("beforeunload", () => { stopped = true; if (source) source.close(); });
-  connect();
+  // a server with hot reload off says so: no stream is asked, so no 404 lands in the console (2026-12-09)
+  fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((v) => {
+    if (v && v.devReload === false) { stopped = true; return; }
+    connect();
+  });
 })();

@@ -85,6 +85,9 @@ def code_version():
         "stale": changed > shared.STARTED + 1,
         "background": "--background"
         in sys.argv,  # npm run background:status tells the two apart
+        # the page connects to the hot reload stream only when it is on: a stream asked of a server without it is a 404
+        # in the console of every page (2026-12-09)
+        "devReload": dev_reload_enabled(),
     }
 
 

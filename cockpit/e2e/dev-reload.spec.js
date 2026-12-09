@@ -51,3 +51,19 @@ test("the page stays as it is when its reload stream drops and comes back on the
   expect(await page.evaluate(() => window.__sameLoad === true)).toBe(true);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test.describe("a server with hot reload off", () => {
+  test.use({ serverEnv: { NEXUS_DEV_RELOAD: "0", NEXUS_SUPERVISE: "0" } });
+  // 2026-12-09, the walk of a fresh clone: every page of a server with hot reload off asked for the stream and got a 404,
+  // an error in the console of every page
+  test("the page never asks for the stream, so its console stays clean", async ({ page }) => {
+    const asked = [], errors = [];
+    page.on("request", (r) => { if (r.url().includes("/api/dev/reload")) asked.push(r.url()); });
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    await openApp(page, { hash: "#tab=chart" });
+    await ready(page);
+    await page.waitForTimeout(1500);
+    expect(asked).toEqual([]);
+    expect(errors.filter((t) => /404/.test(t))).toEqual([]);
+  });
+});
