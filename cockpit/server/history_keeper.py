@@ -654,7 +654,9 @@ class Keeper(threading.Thread):
 
     def _run(self):
         try:  # a stop between a market's minutes and its higher candles: built first, from the minutes
-            self.history.finish_pending(log=self.log)
+            # never a market the first load has in hand: its pending mark is the job's, cleared by the job once its
+            # minutes are in (2026-12-09: the keeper built BTC's while the job imported it, 50 s of a second writer)
+            self.history.finish_pending(log=self.log, skip=self.skip)
         except Exception as e:  # noqa: BLE001 - the keeper still runs, and the next start tries again
             self.log(
                 f"the higher candles a stop left out could not be built: {str(e)[:160]}"

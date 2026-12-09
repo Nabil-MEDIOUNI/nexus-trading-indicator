@@ -608,10 +608,13 @@ class History:
         out = {k[len(PENDING) :]: json.loads(v) for k, v in rows}
         return {coin: out[coin]} if coin and coin in out else ({} if coin else out)
 
-    def finish_pending(self, log=None):
-        """Build the higher candles a stop left out, from the minutes, market by market. Returns the markets built."""
+    def finish_pending(self, log=None, skip=None):
+        """Build the higher candles a stop left out, from the minutes, market by market. Returns the markets built. skip: a
+        market another writer has in hand (the keeper leaves the first load's markets: its pending mark is the job's)."""
         done = []
         for coin, tfs in sorted(self.pending().items()):
+            if skip and skip(coin):
+                continue
             t0 = time.time()
             for tf, frm in sorted(tfs.items(), key=lambda x: AGG_TFS.index(x[0])):
                 self.rebuild_agg(coin, frm=frm, tfs=(tf,))

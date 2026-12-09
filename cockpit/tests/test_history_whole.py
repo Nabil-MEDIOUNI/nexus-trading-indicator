@@ -84,6 +84,18 @@ class NoHole(unittest.TestCase):
         self.assertEqual(self.h.finish_pending(), ["ALGO"])
         self.assert_whole("ALGO")
 
+    def test_a_market_another_writer_has_in_hand_is_left_to_it(self):
+        # 2026-12-09, the walk of a fresh clone: the keeper's start built BTC's higher candles while the first load imported
+        # BTC. Had it cleared the job's pending mark and the job been killed, the minutes after would have had none
+        self.h.insert_m1("ALGO", minutes(T0, 24 * 60))
+        self.h.insert_m1("BTC", minutes(T0, 24 * 60))
+        self.reopen()
+        self.assertEqual(self.h.finish_pending(skip=lambda c: c == "BTC"), ["ALGO"])
+        self.assertEqual(
+            list(self.h.pending()), ["BTC"], "BTC's mark is the other writer's"
+        )
+        self.assertEqual(agg(self.h, "BTC"), [])
+
     def test_a_stop_inside_its_higher_timeframes(self):
         self.h.insert_m1("ALGO", minutes(T0, 2 * 24 * 60))
         self.h.rebuild_agg("ALGO", tfs=("5m", "15m", "1h"))

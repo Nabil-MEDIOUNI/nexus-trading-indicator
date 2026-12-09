@@ -382,11 +382,24 @@ class EachMarketHasItsOwnState(Case):
         p.add(900, 0 + 900 * MIN)  # old samples leave the window
         self.assertEqual(p.samples[0][0], 120)
 
+    def test_its_start_leaves_the_pending_candles_of_the_first_loads_markets_to_the_first_load(
+        self,
+    ):
+        # 2026-12-09, the walk of a fresh clone: the keeper's start built BTC's higher candles while the first load
+        # imported BTC, a second writer for one market
+        clock.set(at=T, speed=0)
+        k = self.keeper(["BTC", "ETH"], skip=lambda c: c == "BTC")
+        self.h.insert_m1("BTC", [(T - 10 * MIN, 1, 1, 1, 1, 1, 1)])
+        self.h.insert_m1("ETH", [(T - 10 * MIN, 1, 1, 1, 1, 1, 1)])
+        k._halt.set()
+        k.run()  # one start, no round
+        self.assertEqual(list(self.h.pending()), ["BTC"])
+
     def test_the_running_keepers_facts_are_read_by_the_status(self):
         clock.set(at=T, speed=0)
         k = self.keeper(["BTC"])
         seen = []
-        k.history.finish_pending = lambda log=None: seen.append(
+        k.history.finish_pending = lambda log=None, skip=None: seen.append(
             (history_keeper.KEEPER is k, history_keeper.facts()["line"])
         )  # read while it runs
         k._halt.set()
