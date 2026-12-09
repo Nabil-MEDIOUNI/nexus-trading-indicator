@@ -2,9 +2,8 @@
 // reliable loaders, no blank chart, no page that cannot be reached and no console error). A probe server of the test's own
 // (status-helpers.js): half the markets have their candles, the others none, and the first load runs (it holds its lock) in
 // its trades step. Each page is opened at its own address. Nothing may throw, log an error or answer an error, the page shows
-// its content or its empty state, and the footer says what loads. A chart of a market with no candle at all (no stored
-// minute, and Kraken's answer empty too) shows the chart's own empty line and the note of its history, never a blank page.
-// The candles are answered in the page with none: nothing reaches Kraken.
+// the gate in its place (only Help and Settings open until every market is ready), and the top bar says what loads. The
+// candles are answered in the page with none: nothing reaches Kraken.
 const { test, expect, seedSystem, SYS } = require("./fixtures");
 const S = require("./status-helpers");
 

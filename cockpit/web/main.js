@@ -78,6 +78,8 @@ function showGate() {
 }
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
+  if (gated() && !GATE_OPEN.has(name)) { showGate(); return; } // the address asked stays: it opens when the desk is ready
+  $("gateTab").hidden = true;
   for (const [, , panel] of MAIN_TABS) $(panel).hidden = !MAIN_TABS.some(([n, , p]) => p === panel && n === name); // a shared panel: shown for any of its areas
   // Reviews gives the chart and its full width layout back first: a page shown after it (a Simulator day) borrows both
   if (name !== "reviews") ReviewsView.hide();
@@ -121,11 +123,32 @@ function paintTitle() {
 }
 for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => {
   e.preventDefault();
+  if (b.getAttribute("aria-disabled") === "true") return; // the desk is not ready: the gate says why
   // the Simulator routes from the address: it is written first, or the page read /help and said "Page not found" (the trader, 2026-11-22)
   if (k === "simulator" && location.pathname !== "/simulator") history.pushState({ nx: 1 }, "", "/simulator");
   if (k === "search" && location.pathname !== "/search") history.pushState({ nx: 1 }, "", "/search"); // the Simulator view routes from the address // the rail's Simulator: his path, from wherever he is (the trader, 2026-11-22)
   showView(a.views[0][0]);
 }); }
+// while the desk is not ready: the rail's pages and the top bar's account, play and alerts wait, each saying why. Help and
+// Settings stay open. When it is ready, the page in the address bar opens.
+const GATE_TIP = "Opens when every market is ready";
+const GATED_TOP = ["topAcct", "pauseBtn", "alertsBtn"];
+function paintGated(ready) {
+  for (const [k, a] of Object.entries(AREAS)) {
+    const b = $(a.btn); if (!b || GATE_OPEN.has(k)) continue;
+    if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateTip != null) { b.dataset.tip = b.dataset.gateTip; delete b.dataset.gateTip; } if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
+    else { b.setAttribute("aria-disabled", "true"); if (b.dataset.gateTip == null) b.dataset.gateTip = b.dataset.tip || ""; b.dataset.tip = `${b.getAttribute("aria-label")}: ${GATE_TIP.toLowerCase()}`; if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
+  }
+  for (const id of GATED_TOP) {
+    const b = $(id); if (!b) continue;
+    if (b.tagName === "BUTTON") b.disabled = !ready;
+    else if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
+    else { b.setAttribute("aria-disabled", "true"); if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
+  }
+}
+// the address is read again only when it changes what shows: the desk turned ready (the page asked opens) or not ready (the
+// gate). A first answer that says ready changes nothing: start() opens the page once (a page opened twice broke a replay)
+if (window.DeskStatus) DeskStatus.onReady((ready, first) => { paintGated(ready); if (!first || !ready) readHash(); });
 $("rail").addEventListener("keydown", (e) => {
   const keys = ["simulator", "search", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;

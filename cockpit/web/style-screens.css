@@ -802,20 +802,27 @@ tr.empty-row .empty-state { width: 100cqw; }
 .sim-rests .pill { align-self: start; }
 .sim-acts select { height: 28px; min-height: 28px; padding-block: 0; font-size: var(--text-xs); } /* the height and size of .btn.sm */
 
-/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
-   server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
-   so its words never move the page. The pages that fill the window leave it its room (--status-h). */
-:root { --status-h: 32px; }
-html .foot.foot.foot { display: flex; flex: none; align-items: center; flex-wrap: nowrap; gap: 0; height: var(--status-h); max-width: none; margin-top: auto; padding-top: 0; padding-bottom: 0; position: sticky; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); box-sizing: border-box; }
-.foot .foot-facts, .foot #footHelpBtn { display: none; }
-.desk-status { flex: 1; min-width: 0; }
-.desk-status-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: calc(var(--status-h) - 1px); padding: 0 4px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--text-xs); text-align: left; cursor: pointer; }
-.desk-status-btn:hover { color: var(--ink); }
-.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
-.desk-status-btn b { flex: none; color: var(--ink); font-weight: 600; }
-#deskStatusText { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#deskStatusAt { flex: none; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.desk-status-btn .ic, .status-row .ic { flex: none; color: var(--ink3); }
+/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H): a loader in the top bar, never a footer and never
+   a second clock (2026-12-09, the trader). Its step and percent while the first load runs, with a thin line under the top bar
+   as long as the step's share. The check alone once every part is current. */
+:root { --status-h: 0px; }
+html .foot.foot.foot { display: none; }
+.desk-status { flex: none; display: flex; }
+.desk-status-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+.desk-status-btn:hover { background: var(--hover); color: var(--ink); }
+.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desk-status-btn b { color: var(--ink); font-weight: 600; }
+.desk-status-pct { font-variant-numeric: tabular-nums; }
+.desk-status-pct:empty { display: none; }
+/* all current: the check alone, an icon button the size of the others, the words kept for a screen reader */
+.desk-status-btn.quiet { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+.desk-status-btn.quiet b, .desk-status-btn.quiet .desk-status-pct { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top-load { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; pointer-events: none; }
+.top-load[hidden] { display: none; }
+.top-load > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .6s ease; }
+.top-load[data-paused="1"] > i { background: var(--ink3); }
+.desk-status-btn .ic, .status-row > .ic { flex: none; color: var(--ink3); }
+@media (max-width: 767px) { .desk-status-btn b, .desk-status-step { display: none; } .desk-status-btn { padding: 0 10px; gap: 6px; } } /* a phone: the shape and the percent */
 [data-level="current"] > .ic { color: var(--pos); }
 [data-level="working"] > .ic { color: var(--accent); }
 [data-level="stopped"] > .ic { color: var(--neg); }
