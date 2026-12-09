@@ -8,8 +8,11 @@ import math
 import os
 
 import clock
+import no_window
 
 import market_map
+
+no_window.install()  # no blank window for a program the background desk starts (no_window.py)
 
 
 STARTED = clock.now_s()  # when this server's code was read

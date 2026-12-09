@@ -36,6 +36,9 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "server"))
 import console_log  # noqa: E402
+import no_window  # noqa: E402
+
+no_window.install()  # the job runs under pythonw: node, the map's builder, opens no blank window (no_window.py)
 import desk_status  # noqa: E402
 import first_load_state as S  # noqa: E402
 import history_keeper  # noqa: E402
@@ -175,6 +178,8 @@ class Job:
         }
         self.mapped = []
         self.checked = []  # the markets checked against Kraken's own candles (the repair step)
+        # the last failed try of the step and when the next one comes: said on the page until the step goes on
+        self.retry = None
         self.in_work = []
         self.units = {}  # coin -> its share of the step done, 0 to 1
         self.pace = Pace()
@@ -238,6 +243,7 @@ class Job:
                 # beyond the shape of desk_status: what a run again needs, and where the log is
                 "mapped": list(self.mapped),
                 "checked": list(self.checked),
+                "retry": dict(self.retry) if self.retry else None,
                 "inWork": list(self.in_work),
                 "log": console_log.log_file("first-load.log"),
             }
@@ -641,6 +647,7 @@ class Job:
         while not self.halt.is_set():
             try:
                 fn()
+                self.retry = None
                 return
             except Stop:
                 raise
@@ -650,6 +657,14 @@ class Job:
                 self.say(
                     f"the {step} step failed: {str(e)[:200]}, trying again in {wait:.0f} s"
                 )
+                at = int(self.clock() * 1000)
+                self.retry = {
+                    "step": step,
+                    "why": str(e)[:200],
+                    "at": at,
+                    "next": at + int(wait * 1000),
+                }
+                self.write()
                 self.sleep(wait)
                 wait = min(RETRY_MAX_S, wait * 2)
 
