@@ -21,7 +21,9 @@ param(
     [string]$Python = "python",
     [string]$ClosedFlag = "",
     [string]$StateFile = "",
-    [int]$Every = 10000
+    [int]$Every = 10000,
+    # a test's icon counts its balloons in the state file and shows none: a test run never tells the trader his server stopped
+    [switch]$Quiet
 )
 
 $ErrorActionPreference = "Stop"
@@ -259,7 +261,7 @@ function Update-Icon {
         if ($script:seen -and -not $script:ballooned -and $script:missed -ge $BALLOON_MISSED -and -not (Test-Listening)) {
             $script:ballooned = $true
             $script:balloons++
-            $tray.ShowBalloonTip(5000, "Nexus Cockpit", $Text.balloon, "Warning")
+            if (-not $Quiet) { $tray.ShowBalloonTip(5000, "Nexus Cockpit", $Text.balloon, "Warning") }
         }
     } else {
         $script:missed = 0

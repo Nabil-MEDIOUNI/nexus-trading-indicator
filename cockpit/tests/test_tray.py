@@ -184,6 +184,14 @@ class Texts(unittest.TestCase):
         self.assertIn('$tray.ShowBalloonTip(5000, "Nexus Cockpit", $Text.balloon', s)
         self.assertEqual(s.count("$tray.Visible = $true"), 1)
 
+    def test_a_test_icon_never_shows_the_trader_a_balloon(self):
+        # 2026-12-09: every run of the server tests showed "The server stopped" on the trader's screen (this file's icon
+        # against a fake server that stops). The test's icon is -Quiet, and every icon the tests start is
+        s = script()
+        self.assertIn("if (-not $Quiet) { $tray.ShowBalloonTip(", s)
+        src = open(__file__, encoding="utf-8").read()
+        self.assertEqual(src.count('"-File", SCRIPT'), src.count('"-Quiet"'))
+
     def test_closed_from_its_menu_it_says_so_to_the_server(self):
         s = script()
         quit_block = s[s.index("$quit.add_Click({") :]
@@ -353,7 +361,7 @@ class OnWindows(unittest.TestCase):
         fake.set("current", "Current. Last check 14:05")
         args = [
             "powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-            "-File", SCRIPT, "-Port", str(fake.port), "-ClosedFlag", flag, "-StateFile", state, "-Every", "300",
+            "-File", SCRIPT, "-Port", str(fake.port), "-ClosedFlag", flag, "-StateFile", state, "-Every", "300", "-Quiet",
         ]  # fmt: skip
         p = subprocess.Popen(
             args, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
