@@ -59,12 +59,13 @@
     const wins = fams ? [...new Set(fams.map((x) => windowOf(x.family)))] : [];
     if (nav.dataset.system !== sysNow()) nav.innerHTML = ""; // home or a system: the menu is written again
     if (!nav.querySelector("a")) {
-      // inside a system: its parts and its setups under its name, then what every page has. At home one group, no heading
+      // inside a system: its parts and its setups under its name, then what every page has. At home one group, no heading.
+      // The setups' heading and search wait hidden until the setups are in: a system with none never flashes them (2026-12-09)
       const sys = sysNow(), link = ([p, w]) => `<a href="${hrefOf({ part: p })}" data-help-part="${p}">${esc(w)}</a>`;
       const sysName = sys ? (root.SystemPath && SystemPath.name(sys)) || "This system" : "";
       nav.innerHTML = (sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}
-        <h2 class="rs-shelf" id="helpSetupsH">Setups by rank</h2>
-        <div class="help-find"><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
+        <h2 class="rs-shelf" id="helpSetupsH" hidden>Setups by rank</h2>
+        <div class="help-find" hidden><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
         <div id="helpList" class="help-list" role="list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.map(link).join("");
       nav.dataset.system = sys;
       if (sys && !(root.SystemPath && SystemPath.name(sys)) && root.SystemPath) SystemPath.ready().then(() => { if (shown && SystemPath.name(sys)) { nav.innerHTML = ""; paintNav(partNow()); } });
