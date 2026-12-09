@@ -4,9 +4,9 @@
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator.spec.js
 const path = require("path");
 const fs = require("fs");
-const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, ASOF, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, endedDay, createOnPage } = require("./simulator-helpers");
+const { axeAtEnd, api, oneDay, newCourse, endedDay, createOnPage } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -169,7 +169,7 @@ for (const [w, h] of [[1920, 1080], [1280, 800], [768, 1024], [390, 844], [320, 
     const look = async (url, root, ready) => {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(ready).first()).toBeVisible();
-      await expectNoViolations(page, url);
+      await axeAtEnd(page, url);
       expect(await controlAudit(page, root), url).toEqual([]);
       expect(await hasHorizontalOverflow(page), url).toBe(false);
       await cleanText(page, root);

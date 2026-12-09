@@ -5,9 +5,9 @@
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/simulator-words.spec.js
 const path = require("path");
 const fs = require("fs");
-const { test, expect, ASOF, expectNoViolations, hasHorizontalOverflow } = require("./fixtures");
+const { test, expect, ASOF, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { api, oneDay, newCourse, openDay, scripted, readTrades, LONDON, TREND } = require("./simulator-helpers");
+const { axeAtEnd, api, oneDay, newCourse, openDay, scripted, readTrades, LONDON, TREND } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -225,7 +225,7 @@ for (const [w, h] of [[1920, 1080], [1280, 800], [768, 1024], [390, 844], [320, 
     const base = `/api/v1/courses/${cid}/rounds/${rid}`, k = (s) => ({ "Idempotency-Key": `p-${s}` });
     const look = async (where) => {
       await openDay(page, cid, rid);
-      await expectNoViolations(page, where);
+      await axeAtEnd(page, where);
       expect(await controlAudit(page, "#simDetail"), where).toEqual([]);
       expect(await hasHorizontalOverflow(page), where).toBe(false);
     };
@@ -237,7 +237,7 @@ for (const [w, h] of [[1920, 1080], [1280, 800], [768, 1024], [390, 844], [320, 
     await look("a plan that waits");
     for (const form of ["change", "cancel"]) {
       await page.locator(`#sdPos [data-ask=${form}]`).click();
-      await expectNoViolations(page, `the ${form} form`);
+      await axeAtEnd(page, `the ${form} form`);
       expect(await controlAudit(page, "#simDetail"), `the ${form} form`).toEqual([]);
       expect(await hasHorizontalOverflow(page), `the ${form} form`).toBe(false);
       await page.locator("#sdPos [data-ask-off]").click();

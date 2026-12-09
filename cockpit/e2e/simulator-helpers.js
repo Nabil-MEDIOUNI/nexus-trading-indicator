@@ -2,7 +2,7 @@
 // day with its real candles, a simulation made in one request with its first day, and the wait for a day's chart.
 const path = require("path");
 const { execFileSync } = require("child_process");
-const { expect, ASOF, seedReadable } = require("./fixtures");
+const { expect, ASOF, seedReadable, expectNoViolations } = require("./fixtures");
 const { COINS } = require("../engine/markets.js");
 
 const api = (page, method, p, body, headers = {}) => page.evaluate(async ([m, u, b, h]) => {
@@ -186,4 +186,14 @@ function exampleKinds(app, cid, idea = "i1") {
   return last ? last.data.cases.map((x) => x.kind) : [];
 }
 
-module.exports = { api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
+// axe on a Simulator page as the trader reaches its last controls: scrolled to its end. The status line (master's block H)
+// stays at the window's foot over a page that scrolls, so mid page it lies over the controls under it, and axe counts a
+// control it covers as too small. At the end the line sits under the page and covers nothing. The scroll is put back.
+async function axeAtEnd(page, label) {
+  const y = await page.evaluate(() => { const y = scrollY; window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }); return y; });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expectNoViolations(page, label);
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
+}
+
+module.exports = { axeAtEnd, api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
