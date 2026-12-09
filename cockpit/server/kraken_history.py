@@ -898,7 +898,8 @@ class History:
         interval=60,
     ):
         """Interval 240: the same with Kraken's 4-hour candles, which reach 120 days back where the hourly ones reach 30
-        (`hours` then counts 4-hour candles).
+        (`hours` then counts 4-hour candles). Interval 1440: its daily candles, which reach 720 days (2026-12-09: Kraken's
+        archive file is short of trades on 2026-06-23, a day only the daily candles still reach).
         The last `hours` closed hours against Kraken's own hourly candles (one request). An hour whose volume differs is
         repaired from Kraken's trades (repair_hour), at most `max_repairs` a call; each hour is tried once and remembered,
         fixed or not (Kraken's candle can hold volume its trades never show). Returns what was tried."""
@@ -907,7 +908,7 @@ class History:
             return []  # its 1m candles are Kraken's own futures candles: there is no trades list to check them against
         now_ms = now_ms or int(time.time() * 1000)
         covered = self.covered_until(coin) or 0
-        tf, span = {60: "1h", 240: "4h"}[interval], interval * MIN
+        tf, span = {60: "1h", 240: "4h", 1440: "1d"}[interval], interval * MIN
         rows = (fetch_ohlc or globals()["fetch_ohlc"])(PAIRS[coin], interval)[
             :-1
         ]  # the last one is still open
@@ -944,9 +945,16 @@ class History:
                 minutes=interval,
             )
             self._meta(key, dict(res, at=now_ms))
-            when = time.strftime("%Y-%m-%d %H:%M", time.gmtime(hour / 1000))
+            when = time.strftime(
+                "%Y-%m-%d" if interval == 1440 else "%Y-%m-%d %H:%M",
+                time.gmtime(hour / 1000),
+            )
             what = (
-                "the hour of" if interval == 60 else f"the {interval // 60} hours from"
+                "the hour of"
+                if interval == 60
+                else "the day of"
+                if interval == 1440
+                else f"the {interval // 60} hours from"
             )
             if res["fixed"]:
                 log(

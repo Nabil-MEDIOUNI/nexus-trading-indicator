@@ -9,9 +9,10 @@
   python cockpit/tools/kraken_history.py agg [COINS]      rebuild 5m, 15m, 1h, 4h, 1d, 1w and 1M from 1m
   python cockpit/tools/kraken_history.py check-archive [COINS]  compare the built 5m to 1d with Kraken's own archive files
   python cockpit/tools/kraken_history.py check-live [COINS]     compare with Kraken's OHLC API on its last 720 candles
-  python cockpit/tools/kraken_history.py repair [COINS]         check the last 30 days against Kraken's own hourly candles and
-                                                                the last 120 against its 4-hour candles, and repair what
-                                                                differs from Kraken's trades
+  python cockpit/tools/kraken_history.py repair [COINS]         check the last 30 days against Kraken's own hourly candles,
+                                                                the last 120 against its 4-hour candles and the last 720
+                                                                against its daily ones, and repair what differs from
+                                                                Kraken's trades
   python cockpit/tools/kraken_history.py status [COINS]
   python cockpit/tools/kraken_history.py backup [FOLDER]        a checked copy of the whole history, made while the server runs
                                                                 (default: a backups folder beside the history file, the 2 newest
@@ -311,8 +312,8 @@ def cmd_check_live(h, coins):
 
 def cmd_repair(h, coins):
     """Each coin against Kraken's own candles: the last 720 hourly ones (30 days), then the last 720 4-hour ones (120 days,
-    further back than the hourly reach). One that differs is built again from Kraken's trades (History.audit). The keeper does
-    the same for the last 72 hours while the server runs."""
+    further back than the hourly reach), then the last 720 daily ones (720 days). One that differs is built again from
+    Kraken's trades (History.audit). The keeper does the same for the last 72 hours while the server runs."""
 
     def say(m):
         print(" ", m, flush=True)
@@ -322,6 +323,8 @@ def cmd_repair(h, coins):
         res = h.audit(coin, hours=720, max_repairs=None, log=say)
         time.sleep(1.1)
         res += h.audit(coin, hours=720, interval=240, max_repairs=None, log=say)
+        time.sleep(1.1)
+        res += h.audit(coin, hours=720, interval=1440, max_repairs=None, log=say)
         fixed = sum(1 for r in res if r["fixed"])
         left += len(res) - fixed
         print(f"{coin}: {len(res)} candles differed, {fixed} repaired", flush=True)

@@ -1249,6 +1249,68 @@ class Audit(unittest.TestCase):
         self.assertIn("the 4 hours from 2026-09-10 08:00 UTC repaired", said[0])
         self.assertIsNotNone(self.h._meta(f"audit240:BTC:{self.hour}"))
 
+    def test_older_than_the_4_hour_candles_reach_the_daily_candles_are_checked_the_same_way(
+        self,
+    ):
+        # 2026-12-09: on the new laptop the live check found 14 coins whose day of 2026-06-23 had less volume than Kraken's
+        # own daily candle (Kraken's archive file short of trades that day), further back than its 4-hour candles reach (120
+        # days). Its daily candles reach 720 days: a day that differs is built again from Kraken's trades
+        day = utc(2026, 9, 10)
+        self.h.add_span("BTC", "archive", day - 2 * 3600000, day - 3600000)
+        self.h.fill_trades(
+            "BTC",
+            now_ms=day + 24 * 3600000 + 10 * MIN,
+            fetch=self.fetch(lambda s: False),
+            pause=0,
+            log=lambda m: None,
+        )
+        self.h.rebuild_agg("BTC")
+        true = sorted(self.trades + self.hidden, key=lambda r: (r[2], r[3]))
+        span = [r for r in true if day <= r[2] * 1000 < day + 24 * 3600000]
+
+        def days(pair, interval, since=0):
+            assert interval == 1440
+            return [
+                [
+                    day // 1000,
+                    span[0][0],
+                    max(r[0] for r in span),
+                    min(r[0] for r in span),
+                    span[-1][0],
+                    0,
+                    sum(r[1] for r in span),
+                    len(span),
+                ],
+                [day // 1000 + 86400, 1, 1, 1, 1, 0, 0, 0],
+            ]
+
+        def seen_from(s):
+            return (
+                self.hour * 1e6 + 10.5 * 60e9
+                <= s
+                <= self.hour * 1e6 + 11 * 60e9 + 0.5e9
+            )
+
+        said = []
+        res = self.h.audit(
+            "BTC",
+            interval=1440,
+            fetch_ohlc=days,
+            fetch_trades=self.fetch(seen_from),
+            now_ms=day + 25 * 3600000,
+            pause=0,
+            sleep=lambda s: None,
+            log=said.append,
+        )
+        self.assertEqual([(r["hour"], r["fixed"]) for r in res], [(day, True)])
+        self.assertEqual(self.h.rows("BTC", "1d", day, day)[0][5], 361.0)
+        self.assertEqual(
+            self.h.rows("BTC", "1m", self.hour + 11 * MIN, self.hour + 11 * MIN)[0][5],
+            4.0,
+        )
+        self.assertIn("the day of 2026-09-10 UTC repaired", said[0])
+        self.assertIsNotNone(self.h._meta(f"audit1440:BTC:{day}"))
+
 
 class KeeperChecks(unittest.TestCase):
     """The keeper checks the history against Kraken's own candles by itself while the server runs: every 4th round one
