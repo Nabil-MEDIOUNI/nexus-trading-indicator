@@ -1,4 +1,4 @@
-// The desk's one status (PLATFORM-READY.md block H): the footer line of every page, the status panel behind it, the
+// The desk's one status (PLATFORM-READY.md block H): the loader in the top bar of every page, the status panel behind it, the
 // welcome-back strip after a break, the note of how far a chart's candles reach, and the tab's title. The server chooses the
 // level and the headline (GET /api/status, server/status_api.py), so the page and the icon beside the clock never disagree.
 // The page asks every 30 seconds, and at once when it comes back (visibilitychange, pageshow, online). When the server does
@@ -7,7 +7,7 @@ window.DeskStatus = (function () {
   const EVERY_MS = 30000;
   const NO_ANSWER = "The server does not answer. This page asks again every 30 seconds. Start it from the icon beside the clock.";
   const SHAPE = { current: "n", working: "clock", paused: "pause", stopped: "alert" }; // each level its own shape and word
-  const ROW_SHAPE = { ...SHAPE, current: "check" }; // a row of the panel: the Nexus mark is the footer's, a row says it is fine
+  const ROW_SHAPE = { ...SHAPE, current: "check" }; // a row of the panel says it is fine
   const TITLE_WORD = { working: "Working", stopped: "Stopped" }; // the title carries the state when it needs a look
   const B = "Europe/Berlin";
   const hmFmt = new Intl.DateTimeFormat("en-GB", { timeZone: B, hour: "2-digit", minute: "2-digit" });
@@ -27,17 +27,38 @@ window.DeskStatus = (function () {
   // a button's icon and words, written only when they change
   const label = (btn, text, ic) => { const html = `${icon(ic, "sm")}<span>${esc(text)}</span>`; if (btn && btn.innerHTML !== html) btn.innerHTML = html; };
 
-  // ---- the footer line
+  // ---- the top bar's loader (2026-12-09, the trader: one place, no second clock, a loader in the top bar that opens the
+  // panel). While the first load runs: its step and the share of that step done, each market weighed by its history, and a
+  // thin line under the top bar as long as that share. Anything else that needs a look: its shape and word. All current:
+  // the check alone, still a way to the panel. The headline is its tip and its words for a screen reader.
+  const STEP = { archives: "Archives", trades: "Trades", higher: "Higher candles", repair: "Check", map: "Market map" };
+  const STEPS = ["archives", "trades", "higher", "repair", "map"];
+  function loading() {
+    const j = last && !down && (last.jobs || []).find((x) => x.job === "first-load" && (x.state === "running" || x.state === "paused"));
+    if (!j || !STEP[j.step]) return null;
+    const share = typeof j.share === "number" ? j.share : j.total ? j.done / j.total : 0;
+    return { step: j.step, no: STEPS.indexOf(j.step) + 1, pct: Math.max(0, Math.min(99, Math.floor(share * 100))), paused: j.state === "paused" };
+  }
   function paintLine() {
     const btn = $("deskStatusBtn"); if (!btn) return;
     const level = down ? "stopped" : last ? last.level : "";
     btn.dataset.level = level;
     if (down) btn.dataset.down = "1"; else delete btn.dataset.down;
-    const use = btn.querySelector("use"); if (use) use.setAttribute("href", `#i-${SHAPE[level] || "clock"}`);
+    const load = loading();
+    const shape = level === "current" ? "check" : SHAPE[level] || "clock";
+    const use = btn.querySelector("use"); if (use) use.setAttribute("href", `#i-${shape}`);
+    btn.classList.toggle("quiet", level === "current" && !load);
     say($("deskStatusWord"), down ? "No answer" : last ? last.word : "");
-    say($("deskStatusText"), plainText(down ? NO_ANSWER : last ? last.headline : ""));
-    const at = $("deskStatusAt");
-    if (at) { const ms = last ? last.at : 0; say(at, ms ? (down ? `Last answer ${hm(ms)}` : hm(ms)) : ""); if (ms) at.dateTime = new Date(ms).toISOString(); }
+    const pct = $("deskStatusPct"), html = load ? `<span class="desk-status-step">${STEP[load.step]} </span>${load.pct}%` : "";
+    if (pct && pct.innerHTML !== html) pct.innerHTML = html;
+    const head = plainText(down ? NO_ANSWER : last ? last.headline : "");
+    say($("deskStatusText"), head);
+    if (btn.dataset.tip !== head) btn.dataset.tip = head;
+    const bar = $("topLoad");
+    if (bar) {
+      bar.hidden = !load;
+      if (load) { bar.firstElementChild.style.width = `${load.pct}%`; bar.dataset.paused = load.paused ? "1" : ""; }
+    }
   }
 
   // ---- the welcome-back strip: one strip at the top, never a window. It closes by itself when every market is current
@@ -56,21 +77,8 @@ window.DeskStatus = (function () {
     setTitleLead((unseen ? `(${unseen}) ` : "") + (word ? `${word} | ` : ""));
   }
 
-  // ---- a chart of a market that is behind says how far its candles reach
-  function paintChart() {
-    const note = $("cvReach"); if (!note) return;
-    const v = typeof ChartView !== "undefined" && ChartView.view, coin = v && v.coin;
-    const ends = (last && last.history && last.history.ends) || {};
-    const end = coin && Object.prototype.hasOwnProperty.call(ends, coin) ? ends[coin] : undefined;
-    // the stored history, never the chart's candles: the chart shows Kraken's latest while the history loads (2026-12-09,
-    // the walk of a fresh clone: "No candles of this market yet" stood over a chart full of candles)
-    const text = end === undefined || down ? "" : end ? `History to ${when(end, last.at)}. The rest is loading.` : "No history yet. It is loading.";
-    say(note, plainText(text));
-    note.hidden = !text;
-  }
-
   // ---- the status panel: every row with its sentence and its time, the last break, a test alert and the log
-  const ROW_NAME = { server: "Server", power: "Power", line: "Line to Kraken", history: "History", map: "Market map", detector: "Detector", alerts: "Alerts", tools: "Tools", break: "Last break" };
+  const ROW_NAME = { server: "Server", power: "Power", line: "Line to Kraken", history: "History", map: "Market map", detector: "Detector", alerts: "Alerts", backup: "Backup", tools: "Tools", break: "Last break" };
   function rowName(k) { return ROW_NAME[k] || (k.startsWith("job:") ? (k === "job:first-load" ? "First load" : `Job ${k.slice(4)}`) : k); }
   function paintPanel() {
     const d = $("statusPanel"); if (!d || !d.open) return;
@@ -82,8 +90,11 @@ window.DeskStatus = (function () {
     // read is its tooltip: the same minute on every row said nothing. The first load's row only when it says something the
     // history's and the map's rows do not (paused or stopped), its button stays (2026-12-09, the trader: "totally horrible")
     const shown = last.rows.filter((r) => !(r.key === "job:first-load" && r.level === "working"));
-    list.innerHTML = shown.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}"${r.at ? ` title="Read at ${escRaw(when(r.at, last.at))}"` : ""}>${icon(ROW_SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(plainText(r.text))}</span></li>`).join("");
-    paintLoadBtn();
+    // the rows are facts only, one table. The actions are one bar at the foot (2026-12-09, the trader: buttons inside the rows
+    // squeezed their words into a narrow column, "terrible decision")
+    const html = shown.map((r) => `<li class="status-row" data-key="${escRaw(r.key)}" data-level="${escRaw(r.level)}"${r.at ? ` title="Read at ${escRaw(when(r.at, last.at))}"` : ""}>${icon(ROW_SHAPE[r.level] || "clock", "sm")}<span class="status-row-name">${esc(rowName(r.key))}</span><span class="status-row-text">${esc(plainText(r.text))}</span></li>`).join("");
+    if (list.dataset.html !== html || !list.firstElementChild) { list.innerHTML = html; list.dataset.html = html; }
+    paintLoadBtn(); paintBackupBtn();
     const b = last.lastBreak, more = $("statusBreak");
     more.hidden = !b;
     if (b) more.textContent = plainText([b.readBack, b.notRead].filter(Boolean).join(" "));
@@ -99,26 +110,50 @@ window.DeskStatus = (function () {
       <p class="status-break" id="statusBreak" hidden></p>
       <p class="status-test" id="statusTest" role="status" hidden></p>
       <pre class="status-log" id="statusLog" tabindex="0" aria-label="The server's log, its last lines" hidden></pre>
-      <div class="review-dlg-btns status-btns"><button type="button" class="btn" id="statusLoadBtn" hidden></button><button type="button" class="btn" id="statusLogBtn">${icon("list", "sm")}<span>Open the log</span></button><button type="button" class="btn" id="statusTestBtn">${icon("bell", "sm")}<span>Send a test alert</span></button></div>`;
+      <div class="review-dlg-btns status-btns"><button type="button" class="btn" id="statusLoadBtn" hidden></button><button type="button" class="btn" id="statusBackupBtn" hidden>${icon("download", "sm")}<span>Make a backup now</span></button><button type="button" class="btn" id="statusTestBtn">${icon("bell", "sm")}<span>Send a test alert</span></button><button type="button" class="btn" id="statusLogBtn">${icon("list", "sm")}<span>Open the log</span></button></div>`;
     $("statusClose").addEventListener("click", () => d.close());
+    $("statusLoadBtn").addEventListener("click", pauseLoad);
+    $("statusBackupBtn").addEventListener("click", makeBackup);
     $("statusTestBtn").addEventListener("click", testAlert);
     $("statusLogBtn").addEventListener("click", openLog);
-    $("statusLoadBtn").addEventListener("click", pauseLoad);
   }
   // ---- the first load's one button (PLATFORM-READY.md block D): pause it, or let it go on
   function loadRow() { return last && !down ? last.rows.find((r) => r.key === "job:first-load") : null; }
+  // Make a backup now: only when the desk is ready and none is being made, its tip says why not
+  function paintBackupBtn() {
+    const btn = $("statusBackupBtn"); if (!btn || !last) return;
+    const row = (last.rows || []).find((r) => r.key === "backup");
+    const busy = !!(row && /^Making a backup now/.test(row.text));
+    // shown only when it can act: the Backup row says when the first comes, and that one is under way
+    btn.hidden = down || !last.ready || busy || !row || /^None here/.test(row.text);
+    btn.disabled = false;
+    if (btn.dataset.tip !== "The history and the market map, copied and checked") btn.dataset.tip = "The history and the market map, copied and checked";
+  }
+  async function makeBackup() {
+    const btn = $("statusBackupBtn"), out = $("statusTest");
+    btn.disabled = true; out.hidden = false; out.textContent = "Starting a backup.";
+    try {
+      const r = await fetch("/api/status/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const got = await r.json().catch(() => null);
+      out.textContent = plainText(r.ok ? "The backup starts. Its row says when it is made." : (got && typeof got.error === "string" && got.error) || `The server answered ${r.status}.`);
+    } catch (e) { out.textContent = plainText(NO_ANSWER); }
+    ask();
+  }
+  let loadBusy = null; // [words, icon] while a pause or a resume is under way: kept when the row is written again
   function paintLoadBtn() {
     const btn = $("statusLoadBtn"); if (!btn) return;
+    if (loadBusy) { btn.disabled = true; label(btn, loadBusy[0], loadBusy[1]); return; }
+    btn.disabled = false;
     const row = loadRow(), can = row && (row.level === "working" || row.level === "paused");
     btn.hidden = !can;
-    if (!can || btn.dataset.busy) return;
+    if (!can) return;
     btn.dataset.pause = row.level === "working" ? "1" : "0";
     label(btn, row.level === "working" ? "Pause the first load" : "Resume the first load", row.level === "working" ? "pause" : "play");
   }
   async function pauseLoad() {
-    const btn = $("statusLoadBtn"), pause = btn.dataset.pause === "1";
-    btn.disabled = true; btn.dataset.busy = "1";
-    label(btn, pause ? "Pausing the first load" : "Resuming the first load", pause ? "pause" : "play");
+    const pause = $("statusLoadBtn").dataset.pause === "1";
+    loadBusy = [pause ? "Pausing the first load" : "Resuming the first load", pause ? "pause" : "play"];
+    paintLoadBtn();
     const from = pause ? "working" : "paused";
     try {
       const r = await fetch("/api/history/first-load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pause }) });
@@ -131,7 +166,7 @@ window.DeskStatus = (function () {
         await new Promise((ok) => setTimeout(ok, 1500));
       }
     } catch (e) { /* the next answer of the status says where it stands */ }
-    delete btn.dataset.busy; btn.disabled = false;
+    loadBusy = null;
     await ask();
   }
   function open() {
@@ -164,7 +199,57 @@ window.DeskStatus = (function () {
     pre.hidden = false; pre.scrollTop = pre.scrollHeight;
   }
 
-  function paint() { paintLine(); paintStrip(); paintTitle(); paintChart(); paintPanel(); }
+  // ---- the gate (2026-12-09, the trader: "the platform is only usable when all markets are ready"). Until the server says
+  // ready (GET /api/status "ready": every market loaded, checked and mapped), every page but Help and Settings shows this
+  // one screen in its place: the five steps of the first load, each done, under way with its own words and time left, or
+  // next. The address asked stays in the address bar, and its page opens by itself the moment the desk is ready.
+  const GATE_STEPS = [["archives", "Kraken's archives"], ["trades", "The last weeks of trades"], ["higher", "The higher candles"], ["repair", "The check against Kraken's own candles"], ["map", "The market map"]];
+  const gateFns = [];
+  let gateWas = null;
+  const isReady = () => !last || last.ready !== false; // no answer yet, or the server down: what was shown stays
+  function gateStep(i, at, job) {
+    const [key, name] = GATE_STEPS[i];
+    const row = (k) => ((last.rows || []).find((r) => r.key === k) || {}).text || "";
+    let state = i < at ? "done" : i > at ? "next" : "working", text = i < at ? "Done." : i > at ? "Next." : "";
+    if (state === "working") {
+      if (job && job.state === "paused") { state = "paused"; text = "Paused by you. Resume it in the status of the desk."; }
+      else if (job && job.state === "stopped") { state = "stopped"; text = `Stopped: ${job.reason || "the job ended before its end"}.`; }
+      else text = key === "map" ? row("map") : row("history");
+    }
+    const ic = { done: "check", working: "clock", paused: "pause", stopped: "alert", next: "circle" }[state];
+    return `<li class="gate-step" data-state="${state}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${ic}"/></svg><span class="gate-step-name">${esc(name)}</span><span class="gate-step-text">${esc(plainText(text))}</span></li>`;
+  }
+  // after the first load (a break caught up, Kraken silent, a stop): the parts of the status that are not current, in the
+  // panel's own words
+  function gateRows() {
+    const rows = (last.rows || []).filter((r) => r.level !== "current" && !r.key.startsWith("job:") && r.key !== "detector");
+    if (!rows.length) return "";
+    return `<ul class="gate-steps">${rows.map((r) => `<li class="gate-step" data-state="${r.level === "stopped" ? "stopped" : "working"}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${r.level === "stopped" ? "alert" : "clock"}"/></svg><span class="gate-step-name">${esc(rowName(r.key))}</span><span class="gate-step-text">${esc(plainText(r.text))}</span></li>`).join("")}</ul>`;
+  }
+  function paintGate() {
+    const el = $("gateTab"); if (!el || !last) return;
+    const job = (last.jobs || []).find((x) => x.job === "first-load");
+    const at = job && job.state !== "done" ? GATE_STEPS.findIndex(([k]) => k === job.step) : -1;
+    const ends = last.history && last.history.ends ? Object.keys(last.history.ends).length : 0;
+    const n = (job && job.total) || ends; // the markets of the list, read from the job or the history, never a guess
+    const html = `<div class="gate-head"><span class="empty-state-ic"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg></span>
+      <h2 class="gate-title" id="gateTitle" tabindex="-1">The desk is getting ready</h2>
+      <p class="gate-text">${esc(plainText(`Every page opens when ${n ? `all ${n}` : "all the"} markets are loaded, checked against Kraken, mapped and current.`))}</p></div>
+      ${at >= 0 ? `<ol class="gate-steps">${GATE_STEPS.map((_, i) => gateStep(i, at, job)).join("")}</ol>` : gateRows()}
+      <div class="gate-btns"><button type="button" class="btn" data-gate-status>${icon("list", "sm")}<span>Open the status</span></button><a class="btn plain" href="/help">${icon("help", "sm")}<span>How it works</span></a></div>`;
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  }
+  function paintReady() {
+    const ok = isReady();
+    document.documentElement.classList.toggle("gated", !ok);
+    paintGate();
+    // only from the server's answers (no answer yet says nothing), and only on a change: fn(ready, first). A page that opened
+    // is never opened again by an answer that only says the same (2026-12-09: a replay opened twice broke)
+    if (last && ok !== gateWas) { const first = gateWas === null; gateWas = ok; for (const fn of gateFns) fn(ok, first); }
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-gate-status]")) open(); });
+
+  function paint() { paintLine(); paintStrip(); paintTitle(); paintPanel(); paintReady(); }
 
   // ---- asking: every 30 seconds, and at once when the page comes back
   async function ask() {
@@ -191,15 +276,15 @@ window.DeskStatus = (function () {
   window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });
   window.addEventListener("online", back);
   build();
-  const sym = $("cvSymText"); if (sym) new MutationObserver(paintChart).observe(sym, { childList: true, characterData: true, subtree: true }); // another coin on the chart
   const btn = $("deskStatusBtn"); if (btn) btn.addEventListener("click", open);
   const badge = document.querySelector("#alertsBtn .badge"); unseen = badge ? Number(badge.textContent) || 0 : 0;
   // the first answer, before the page shows (main.js waits on it a moment), so the strip never pushes the page down
   const first = ask();
   return {
     first, ask, open,
+    get ready() { return isReady(); },
+    onReady(fn) { gateFns.push(fn); }, // fn(ready, first): the first answer, then each time the desk becomes ready or stops being ready
     get last() { return last; }, get down() { return down; },
     unseen(n) { unseen = n || 0; paintTitle(); },
-    chartMoved: paintChart,
   };
 })();

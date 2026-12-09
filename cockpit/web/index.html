@@ -63,6 +63,7 @@
     <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
@@ -114,6 +115,7 @@
         <h1 translate="no">Nexus <span class="brand-sub">Cockpit</span></h1>
       </a>
       <div class="top-right">
+        <div class="desk-status" id="deskStatus" aria-live="polite"><button type="button" class="desk-status-btn" id="deskStatusBtn" aria-haspopup="dialog" aria-controls="statusPanel"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b id="deskStatusWord"></b><span class="desk-status-pct" id="deskStatusPct"></span><span class="sr" id="deskStatusText"></span></button></div>
         <a class="top-acct" id="topAcct" href="/accounts" hidden data-tip="Your account: where it stands and today's result. Open your accounts"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span class="l">Account</span><b id="topAcctEq"></b><span class="top-acct-day"><span class="l">Today</span><b id="topAcctDay"></b></span></a>
         <span class="kz-pill" id="kzPill" role="status"></span>
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
@@ -129,6 +131,7 @@
         <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
       </div>
     </div>
+    <div class="top-load" id="topLoad" aria-hidden="true" hidden><i></i></div>
   </header>
   <aside class="desk-strip" id="deskStrip" aria-label="Status of the desk" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><p id="deskStripText" role="status"></p></aside>
   <p class="stale-note" id="staleNote" role="status" hidden>The server is running older code than the files on this computer. It restarts itself in a few seconds. If this stays, stop the server and start it again.</p>
@@ -222,7 +225,6 @@
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
       </div>
       <div class="cv-wrap" id="cvWrap">
-        <p class="cv-reach" id="cvReach" hidden></p>
         <div class="cv-empty" id="cvEmpty" hidden></div>
         <div class="dt-bar" id="dtBar" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
           <button type="button" data-tool="cursor" aria-pressed="true" aria-label="Cursor" data-tip="Cursor" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M9 6l12 9-5.5.8 3.2 6.2-2.3 1.2-3.2-6.3L9 20.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
@@ -375,6 +377,8 @@
       </dialog>
     </section>
 
+    <!-- the desk before it is ready (status-view.js, the gate): every page but Help and Settings waits for all the markets -->
+    <section id="gateTab" class="gate" aria-labelledby="gateTitle" hidden></section>
     <section id="liveTab" role="tabpanel" aria-label="Live" hidden>
       <dialog class="review-dlg day-log-dlg" id="dayLog" aria-labelledby="dayLogTitle">
         <div class="day-log-head"><h3 id="dayLogTitle">Today's log</h3><div class="day-log-nav"><button type="button" class="icon-btn sm" id="dayLogPrev" aria-label="The day before" data-tip="The day before"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><span id="dayLogDay" class="mono"></span><button type="button" class="icon-btn sm" id="dayLogNext" aria-label="The day after" data-tip="The day after"><svg class="ic sm flip" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button></div></div>
@@ -529,14 +533,13 @@
   </main>
 
   <footer class="wrap foot">
-    <div class="desk-status" id="deskStatus" aria-live="polite"><button type="button" class="desk-status-btn" id="deskStatusBtn" aria-haspopup="dialog" aria-controls="statusPanel"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><b id="deskStatusWord"></b><span id="deskStatusText"></span><time id="deskStatusAt"></time></button></div>
     <ul class="foot-facts">
       <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span><b>Prices</b> Kraken.</span></li>
       <li><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-book"/></svg><span><b>Privacy</b> Your data stays on this computer.</span></li>
     </ul>
     <button class="btn" type="button" id="footHelpBtn"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-help"/></svg>How it works</button>
-    <div id="announcer" class="sr" role="status" aria-live="polite"></div>
   </footer>
+  <div id="announcer" class="sr" role="status" aria-live="polite"></div>
   <dialog class="review-dlg alerts-dlg" id="alertsDlg" aria-label="Price alerts"></dialog>
   <dialog class="review-dlg status-dlg" id="statusPanel" aria-labelledby="statusPanelTitle"></dialog>
   <dialog class="dlg" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -572,7 +575,7 @@
   <div class="toast" id="toast" popover="manual" aria-hidden="true"></div>
 
   <div id="rpMomentsMenu" class="row-menu rp-moments" popover="manual" role="menu" aria-label="The trade's moments"></div>
-  <div id="tipLayer" class="tip-layer" role="tooltip" hidden></div>
+  <div id="tipLayer" class="tip-layer" role="tooltip" popover="manual" hidden></div>
 
   <!-- the one confirm dialog of every page, before the scripts that use it -->
   <dialog class="review-dlg" id="reviewConfirm" aria-labelledby="reviewConfirmTitle">

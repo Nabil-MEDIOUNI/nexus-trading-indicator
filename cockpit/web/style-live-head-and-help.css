@@ -559,8 +559,6 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   /* the legend: the coin's line, small, the indicators' lines and the Nexus table a tap away */
   html[data-tab="chart"] .cv-wrap > .cv-legend { left: 8px; top: 4px; max-width: calc(100% - 96px); font-size: 12px; line-height: 1.5; }
   html[data-tab="chart"] .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
-  html[data-tab="chart"] .cv-wrap > .cv-reach { left: 8px; }
-  html[data-tab="chart"] .cv-wrap.dt-open > .cv-reach { left: 56px; }
   html[data-tab="chart"] .cv-legend .lg-sym { pointer-events: auto; cursor: pointer; }
   html[data-tab="chart"] .cv-legend .lg-sym b { font-size: 13px; }
   html[data-tab="chart"] .cv-legend .lg-sym b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 2px 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); vertical-align: middle; }

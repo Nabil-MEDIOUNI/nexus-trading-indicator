@@ -187,6 +187,8 @@
 .kz-pill.on { background: rgba(23, 107, 61, 0.1); color: var(--pos); }
 .kz-pill:empty { display: none; }
 @media (max-width: 1279px) { .kz-pill { display: none; } }
+.tip-layer[popover] { inset: auto; margin: 0; border: 0; overflow: visible; } /* the popover's own box: none */
+.tip-layer[hidden] { display: none; }
 .tip-layer { position: fixed; z-index: 2000; max-width: 280px; padding: 6px 8px; border-radius: 6px; background: var(--ink); color: #fff; font: 500 var(--text-xs)/1.35 var(--font); pointer-events: none; box-shadow: 0 4px 14px rgba(19, 23, 34, 0.18); overflow-wrap: anywhere; }
 /* the right group fills the bar from the search on and packs to the right: its edge stays put while the killzone and the clock
    fill in after the first frame (a layout shift otherwise), and nothing in it shrinks or is cut */

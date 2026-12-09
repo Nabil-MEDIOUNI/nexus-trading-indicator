@@ -25,7 +25,14 @@ async function layoutProblems(page, root = "body", { skip = [], noUpper = true }
         const r = document.createRange(); r.selectNodeContents(n);
         // text a scroll box hides (a wide table scrolled sideways) is not on the page where it would touch an edge
         let box = n.parentElement, clip = null;
-        for (; box && box !== el.parentElement; box = box.parentElement) { const cs = getComputedStyle(box); if (/auto|scroll|hidden/.test(cs.overflowX + cs.overflowY)) { clip = box.getBoundingClientRect(); break; } }
+        // every clipping box up to the element, not the first alone: a cell that hides its overflow inside a list that scrolls
+        // shows only what both let through (2026-12-09: an empty state scrolled below the Live list was measured as on the page)
+        for (; box && box !== el.parentElement; box = box.parentElement) {
+          const cs = getComputedStyle(box);
+          if (!/auto|scroll|hidden/.test(cs.overflowX + cs.overflowY)) continue;
+          const b = box.getBoundingClientRect();
+          clip = clip ? { left: Math.max(clip.left, b.left), right: Math.min(clip.right, b.right), top: Math.max(clip.top, b.top), bottom: Math.min(clip.bottom, b.bottom) } : { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+        }
         for (const b of r.getClientRects()) if (b.width > 0 && b.height > 0 && (!clip || (b.left >= clip.left - 1 && b.right <= clip.right + 1 && b.top >= clip.top - 1 && b.bottom <= clip.bottom + 1))) rs.push(b);
       }
       return rs;

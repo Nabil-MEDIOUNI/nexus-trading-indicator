@@ -284,6 +284,7 @@ class Headlines(base.ServerCase):
                 "map",
                 "detector",
                 "alerts",
+                "backup",
                 "tools",
                 "break",
             ],
@@ -451,7 +452,9 @@ class TheLastBreak(base.ServerCase):
         desk_breaks.reset()
         desk_breaks.start(now_ms=NOW)
         self.assertIsNone(desk_breaks.since())
-        self.assertEqual(status_api.no_break(desk_breaks.since(), NOW), "No break recorded.")
+        self.assertEqual(
+            status_api.no_break(desk_breaks.since(), NOW), "No break recorded."
+        )
 
     def test_a_start_after_the_last_alive_minute_is_a_break(self):
         with open(desk_breaks.path(), "w", encoding="utf-8") as f:

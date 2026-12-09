@@ -118,10 +118,10 @@ test.describe("the desk", () => {
     expect(await inView()).toBe(true);
     // 35 minutes from the level taken to the entry: in the list and on its page
     await expect(item.locator(".review-setup-t")).toHaveText("Set up 35m");
-    await expect(item.locator(".review-setup-t")).toHaveAttribute("data-tip", /^Setting up took 35 minutes: the level was taken at \d\d:\d\d, the trade entered at \d\d:\d\d$/);
+    await expect(item.locator(".review-setup-t")).toHaveAttribute("data-tip", /^Setting up took 35\sminutes: the level was taken at\s\d\d:\d\d, the trade entered at\s\d\d:\d\d$/);
     // the trade's timeline says it: the level taken, set up 35m, entered
     await expect(page.locator("#reviewDetail .review-timeline .review-tl-gap").first()).toHaveText("Set up 35m");
-    await expect(page.locator("#reviewDetail .review-timeline")).toHaveAttribute("aria-label", /^Set up in 35 minutes/);
+    await expect(page.locator("#reviewDetail .review-timeline")).toHaveAttribute("aria-label", /^Set up in 35\sminutes/);
     // the row's last line never runs past the list
     expect(await page.locator("#reviewItems .row3").evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
   });

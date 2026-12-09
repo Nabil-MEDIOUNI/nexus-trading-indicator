@@ -43,6 +43,19 @@ EVERY = {
 }
 
 
+class When(unittest.TestCase):
+    def test_a_day_less_than_a_week_away_is_its_weekday_further_its_date_past_or_to_come(
+        self,
+    ):
+        day = 86400000
+        self.assertEqual(S.when(NOW - 60000, NOW), "21:09")
+        self.assertEqual(S.when(FRI, NOW), "Fri 18:02")
+        self.assertEqual(S.when(NOW + 2 * day, NOW), "Tue 21:10")
+        # a week ahead: the same weekday as today, so its date (2026-12-09: "The next on Wed 21:04" said on a Wednesday)
+        self.assertEqual(S.when(NOW + 7 * day, NOW), "20 Dec 21:10")
+        self.assertEqual(S.when(NOW - 7 * day, NOW), "6 Dec 21:10")
+
+
 class Headlines(unittest.TestCase):
     def test_a_first_load_names_its_step_so_a_count_from_zero_never_looks_like_going_back(
         self,

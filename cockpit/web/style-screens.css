@@ -310,20 +310,27 @@
 #liveTab table :is(th, td):first-child { padding-left: 16px; }
 #liveTab table :is(th, td):last-child { padding-right: 16px; }
 
-/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H). The footer of every page is one slim line with the
-   server's headline, its shape, its word and its minute: sticky at the window's foot, its height fixed from the first frame,
-   so its words never move the page. The pages that fill the window leave it its room (--status-h). */
-:root { --status-h: 32px; }
-html .foot.foot.foot { display: flex; flex: none; align-items: center; flex-wrap: nowrap; gap: 0; height: var(--status-h); max-width: none; margin-top: auto; padding-top: 0; padding-bottom: 0; position: sticky; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line); box-sizing: border-box; }
-.foot .foot-facts, .foot #footHelpBtn { display: none; }
-.desk-status { flex: 1; min-width: 0; }
-.desk-status-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: calc(var(--status-h) - 1px); padding: 0 4px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: var(--text-xs); text-align: left; cursor: pointer; }
-.desk-status-btn:hover { color: var(--ink); }
-.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
-.desk-status-btn b { flex: none; color: var(--ink); font-weight: 600; }
-#deskStatusText { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#deskStatusAt { flex: none; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.desk-status-btn .ic, .status-row .ic { flex: none; color: var(--ink3); }
+/* ---- the desk's one status (status-view.js, PLATFORM-READY.md block H): a loader in the top bar, never a footer and never
+   a second clock (2026-12-09, the trader). Its step and percent while the first load runs, with a thin line under the top bar
+   as long as the step's share. The check alone once every part is current. */
+:root { --status-h: 0px; }
+html .foot.foot.foot { display: none; }
+.desk-status { flex: none; display: flex; }
+.desk-status-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+.desk-status-btn:hover { background: var(--hover); color: var(--ink); }
+.desk-status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.desk-status-btn b { color: var(--ink); font-weight: 600; }
+.desk-status-pct { font-variant-numeric: tabular-nums; }
+.desk-status-pct:empty { display: none; }
+/* all current: the check alone, an icon button the size of the others, the words kept for a screen reader */
+.desk-status-btn.quiet { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+.desk-status-btn.quiet b, .desk-status-btn.quiet .desk-status-pct { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.top-load { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; pointer-events: none; }
+.top-load[hidden] { display: none; }
+.top-load > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .6s ease; }
+.top-load[data-paused="1"] > i { background: var(--ink3); }
+.desk-status-btn .ic, .status-row > .ic { flex: none; color: var(--ink3); }
+@media (max-width: 767px) { .desk-status-btn b, .desk-status-step { display: none; } .desk-status-btn { padding: 0 10px; gap: 6px; } } /* a phone: the shape and the percent */
 [data-level="current"] > .ic { color: var(--pos); }
 [data-level="working"] > .ic { color: var(--accent); }
 [data-level="stopped"] > .ic { color: var(--neg); }
@@ -341,30 +348,59 @@ dialog.status-dlg { width: min(640px, calc(100vw - 32px)); }
 .status-top h3 { margin: 0; }
 .status-top h3:focus { outline: none; } /* the title holds the focus when the panel opens (as the notifications'), not a control */
 .status-head { font-weight: 600; }
+/* the actions: one bar at the foot that wraps, never wider than the panel (2026-12-09: four in a row ran off its left edge) */
+dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 .status-rows { margin: 8px 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .status-row { display: grid; grid-template-columns: 16px 120px minmax(0, 1fr); align-items: baseline; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
 /* the icon on the first line, beside the name, however many lines the text wraps to: one line high, its shape centred in it */
-.status-row .ic { align-self: start; height: 1lh; }
-.status-row[data-level="current"] .ic { color: var(--pos); }
-.status-row[data-level="working"] .ic { color: #d97706; }
-.status-row[data-level="stopped"] .ic { color: var(--neg); }
+.status-row > .ic { align-self: start; height: 1lh; }
+.status-row[data-level="current"] > .ic { color: var(--pos); }
+.status-row[data-level="working"] > .ic { color: #d97706; }
+.status-row[data-level="stopped"] > .ic { color: var(--neg); }
 .status-row-name { font-weight: 600; color: var(--ink); }
 .status-row-text { color: var(--ink2); overflow-wrap: anywhere; }
 .status-break, .status-test { color: var(--ink2); font-size: var(--text-sm); }
 .status-log { max-height: 240px; margin: 8px 0 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* a chart of a market that is behind: how far its candles reach, over the chart, so nothing moves */
 /* bottom left, above the time axis: never over the legend at the top (2026-12-09, it hid the legend's prices) */
-.cv-reach { position: absolute; bottom: 36px; left: 56px; z-index: 4; margin: 0; padding: 2px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink2); font-size: var(--text-xs); pointer-events: none; }
-.cv-reach[hidden] { display: none; }
 /* a chart with no candle: the shared empty state in the middle of the chart, over the empty grid */
 .cv-empty { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; }
 .cv-empty[hidden] { display: none; }
 /* the bell while the page's sound waits for a first click: a small ring under it */
 .alert-bell.sound-locked::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 6px; height: 6px; margin-left: -3px; border: 1px solid var(--ink3); border-radius: 50%; box-sizing: border-box; }
 @media (max-width: 767px) {
-  html .foot.foot.foot { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin: 0; }
   #main { padding-bottom: calc(64px + var(--status-h) + env(safe-area-inset-bottom, 0px)); }
-  html[data-tab="chart"] .foot.foot.foot { display: none; }
   .status-row { grid-template-columns: 16px minmax(0, 1fr); }
   .status-row-text { grid-column: 2 / -1; }
 }
+
+/* ---- the gate (status-view.js): the desk before every market is ready. One column, the head of an empty state, the five
+   steps of the first load each on its own row (its icon on the name's first line), the two actions. */
+.gate { box-sizing: border-box; max-width: 640px; margin: 0 auto; padding: 48px 24px; }
+.gate[hidden] { display: none; }
+.gate-head { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.gate-head > .empty-state-ic { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.gate-title { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.gate-title:focus { outline: none; } /* it holds the focus when the gate shows, it is not a control */
+.gate-text { margin: 0; color: var(--ink2); font-size: var(--text-sm); line-height: 1.5; max-width: 52ch; }
+.gate-steps { margin: 24px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.gate-step { display: grid; grid-template-columns: 16px minmax(0, 280px) minmax(0, 1fr); align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); line-height: 1.5; }
+.gate-step .ic { align-self: start; height: 1lh; color: var(--ink3); }
+.gate-step-name { font-weight: 600; color: var(--ink); }
+.gate-step-text { color: var(--ink2); }
+.gate-step[data-state="done"] .ic { color: var(--pos); }
+.gate-step[data-state="working"] .ic { color: #d97706; }
+.gate-step[data-state="stopped"] .ic { color: var(--neg); }
+.gate-step[data-state="next"] { color: var(--ink3); }
+.gate-step[data-state="next"] .gate-step-name { color: var(--ink2); font-weight: 500; }
+.gate-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+@media (max-width: 767px) {
+  .gate { padding: 24px 16px; }
+  .gate-step { grid-template-columns: 16px minmax(0, 1fr); }
+  .gate-step-text { grid-column: 2; }
+  .gate-btns .btn { min-height: 44px; }
+}
+/* what waits for the desk: shown as off, its tip says why */
+.rail .rail-btn[aria-disabled="true"] { color: var(--ink3); opacity: .45; cursor: not-allowed; }
+.rail .rail-btn[aria-disabled="true"]:hover { background: none; color: var(--ink3); }
+.top-acct[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }

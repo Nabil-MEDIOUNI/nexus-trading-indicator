@@ -46,8 +46,31 @@ function showView(view, push) {
   if (panel === "reviews" && typeof ReviewsView !== "undefined" && ReviewsView.setSource) ReviewsView.setSource(list === "forward" ? { source: "backtest", backtest: "", kind: "forward" } : list === "live" ? { source: "backtest", backtest: "", kind: "live" } : list === "backtest" ? { source: "backtest", backtest: "", kind: "backtest" } : { source: "all" });
   showTab(panel, push);
 }
+// The gate (status-view.js): until every market is loaded, checked and mapped, only Help and Settings open. Any other page,
+// however it is asked for (the rail, a link, an address, a key, a notification), shows the gate in its place, and the page
+// asked opens by itself when the desk is ready (DeskStatus.onReady below).
+const GATE_OPEN = new Set(["help", "settings"]);
+const gated = () => !!(window.DeskStatus && !DeskStatus.ready);
+function showGate() {
+  for (const [, , panel] of MAIN_TABS) $(panel).hidden = true;
+  if (window.LiveView) LiveView.hide();
+  if (window.ImproveView) ImproveView.hide();
+  if (window.AccountsView) AccountsView.hide();
+  if (window.HelpView) HelpView.hide();
+  if (window.PlanView) PlanView.hide();
+  if (typeof ReviewsView !== "undefined") ReviewsView.hide();
+  if (typeof WatchList !== "undefined") WatchList.hide();
+  const g = $("gateTab"); const was = g.hidden; g.hidden = false;
+  document.documentElement.dataset.tab = "gate";
+  document.documentElement.dataset.area = "";
+  for (const a of Object.values(AREAS)) { const b = $(a.btn); if (b) b.removeAttribute("aria-current"); }
+  setTitle("Getting ready");
+  if (was) { const t = $("gateTitle"); if (t) t.focus({ preventScroll: true }); }
+}
 function showTab(name, push) {
   if (!MAIN_TABS.some(([n]) => n === name)) name = "reviews";
+  if (gated() && !GATE_OPEN.has(name)) { showGate(); return; } // the address asked stays: it opens when the desk is ready
+  $("gateTab").hidden = true;
   for (const [n, , panel] of MAIN_TABS) $(panel).hidden = n !== name;
   if (window.LiveView) { if (name === "live") LiveView.show(); else LiveView.hide(); } // the trades of today
   if (name === "settings" && window.SettingsView) SettingsView.show();
@@ -74,13 +97,34 @@ function paintRail() {
 const AREA_TITLE = { live: "Live", forward: "Forward", backtest: "Backtest", reviews: "Reviews", chart: "Chart", statistics: "Statistics", improve: "Improve", accounts: "Accounts", settings: "Settings", help: "Help" };
 const CHART_TF_NAME = { "1h": "1H", "4h": "4H", "1d": "D", "1w": "W", "1M": "M" };
 function paintTitle() {
+  if (!$("gateTab").hidden) return setTitle("Getting ready"); // a view that reads the address never names itself over the gate
   const tab = tabNow();
   if (tab === "settings" || tab === "help") return; // these pages name their part themselves
   if (tab === "chart") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);
 }
-for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); showView(a.views[0][0]); }); }
+for (const [k, a] of Object.entries(AREAS)) { const b = $(a.btn); if (b) b.addEventListener("click", (e) => { e.preventDefault(); if (b.getAttribute("aria-disabled") === "true") return; showView(a.views[0][0]); }); }
+// while the desk is not ready: the rail's pages and the top bar's account, play and alerts wait, each saying why. Help and
+// Settings stay open. When it is ready, the page in the address bar opens.
+const GATE_TIP = "Opens when every market is ready";
+const GATED_TOP = ["topAcct", "pauseBtn", "alertsBtn"];
+function paintGated(ready) {
+  for (const [k, a] of Object.entries(AREAS)) {
+    const b = $(a.btn); if (!b || GATE_OPEN.has(k)) continue;
+    if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateTip != null) { b.dataset.tip = b.dataset.gateTip; delete b.dataset.gateTip; } if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
+    else { b.setAttribute("aria-disabled", "true"); if (b.dataset.gateTip == null) b.dataset.gateTip = b.dataset.tip || ""; b.dataset.tip = `${b.getAttribute("aria-label")}: ${GATE_TIP.toLowerCase()}`; if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
+  }
+  for (const id of GATED_TOP) {
+    const b = $(id); if (!b) continue;
+    if (b.tagName === "BUTTON") b.disabled = !ready;
+    else if (ready) { b.removeAttribute("aria-disabled"); if (b.dataset.gateHref) { b.setAttribute("href", b.dataset.gateHref); delete b.dataset.gateHref; } }
+    else { b.setAttribute("aria-disabled", "true"); if (b.hasAttribute("href")) { b.dataset.gateHref = b.getAttribute("href"); b.removeAttribute("href"); } }
+  }
+}
+// the address is read again only when it changes what shows: the desk turned ready (the page asked opens) or not ready (the
+// gate). A first answer that says ready changes nothing: start() opens the page once (a page opened twice broke a replay)
+if (window.DeskStatus) DeskStatus.onReady((ready, first) => { paintGated(ready); if (!first || !ready) readHash(); });
 $("rail").addEventListener("keydown", (e) => {
   const keys = ["live", "chart", "accounts", "forward", "reviews", "statistics", "backtest", "improve"], i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length;
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
@@ -95,7 +139,7 @@ $("rail").addEventListener("keydown", (e) => {
   tick(); setInterval(tick, 15000);
 })();
 
-// the footer: the desk's one status, with the history as its first row (status-view.js, PLATFORM-READY.md blocks E and H)
+// the top bar's loader: the desk's one status, with the history as its first row (status-view.js, PLATFORM-READY.md blocks E and H)
 
 // ---------------------------------------------------------------- page state in the address bar
 // the page is in the path. Back and Forward come back to the same screen. Anything invalid falls back to its default.
@@ -175,11 +219,16 @@ document.addEventListener("keydown", (e) => {
 });
 
 (async function start() {
+  // the page asked opens while the page is still hidden (booting), and settles while the status is asked: the first frame
+  // shown holds still (2026-12-09: opened after the status, a trade's page moved 41px in front of the trader). The status's
+  // first answer then decides: a desk not ready shows the gate in its place before anything is shown (DeskStatus.onReady)
   readHash();
-  // the page shows after the server's first answer: the views fill in meanwhile, so the first frame shown holds still
   await fetch("/api/version", { cache: "no-store" }).catch(() => { /* the server is not there: the page shows anyway */ });
-  if (window.DeskStatus) await Promise.race([DeskStatus.first, new Promise((r) => setTimeout(r, 1500))]); // the strip in the first frame shown
-  requestAnimationFrame(() => document.documentElement.classList.remove("booting"));
+  if (window.DeskStatus) await Promise.race([DeskStatus.first, new Promise((r) => setTimeout(r, 4000))]);
+  requestAnimationFrame(() => {
+    document.documentElement.classList.remove("booting");
+    if (!$("gateTab").hidden) $("gateTitle")?.focus({ preventScroll: true }); // a hidden page takes no focus: given once it shows
+  });
   if (window.Notification && Notification.permission === "default") document.addEventListener("click", () => Notification.requestPermission().catch(() => {}), { once: true });
   // The server's code on disk can be newer than the code running (a change of cockpit/server needs a restart): say so.
   let staleSeen = 0;

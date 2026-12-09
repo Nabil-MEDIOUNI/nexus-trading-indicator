@@ -42,20 +42,42 @@ test("the five states of the history: not here, loading with its step, catching 
     await sees(page, historyRow, `Loading the history: the archives, 12 of ${N} markets, BTC in work, about 3 hours left, until Mon 00:10.`);
     await expect(page.locator("#deskStatusText")).toHaveText(`Loading the history for the first time: the archives, 12 of ${N} markets.`);
     await expect(page.locator("#deskStatusBtn")).toHaveAttribute("data-level", "working");
+    // the top bar's loader: the step and its share done, and a line under the top bar as long (12 of 73: 16 percent)
+    await expect(page.locator("#deskStatusPct")).toHaveText("Archives 16%");
+    await expect(page.locator("#topLoad")).toBeVisible();
+    const lineAt = () => page.locator("#topLoad").evaluate((b) => Math.round((b.firstElementChild.getBoundingClientRect().width / b.getBoundingClientRect().width) * 100));
+    await expect.poll(lineAt).toBe(16);
+    S.writeJob(w, { step: "map", done: 4, share: 0.5, current: "SOL" }); // the share weighs each market by its history
+    await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return page.locator("#deskStatusPct").textContent(); }).toBe("Market map 50%");
+    await expect.poll(lineAt).toBe(50);
     S.writeJob(w, { step: "trades", done: 31, current: "ETH" }); // no measured pace: no time left
     await sees(page, historyRow, `Loading the history: the last weeks, 31 of ${N} markets, ETH in work.`);
     S.writeJob(w, { step: "map", done: 40, current: "SOL" });
     await sees(page, historyRow, "Current: every market is in and checked against Kraken's own candles. The map is building.");
     await expect(page.locator('#statusRows li[data-key="map"] .status-row-text')).toHaveText(`Building: 40 of ${N} markets, SOL in work.`);
     await expect(page.locator('#statusRows li[data-key="job:first-load"]')).toHaveCount(0); // running, it would only repeat them
-    // at a phone's width the four buttons wrap: none runs off the screen (2026-12-09, "Pause the first load" was cut off)
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator("#statusLoadBtn")).toBeVisible();
-    for (const b of await page.locator("#statusPanel .review-dlg-btns .btn").all()) {
-      const box = await b.boundingBox();
-      expect(box.x, await b.textContent()).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, await b.textContent()).toBeLessThanOrEqual(390);
+    // the rows are facts only, the actions one bar at the foot: each shown only when it can act (no backup before the desk
+    // is ready, its row says when). 2026-12-09, the trader: buttons inside the rows were a "terrible decision"
+    await expect(page.locator("#statusRows button")).toHaveCount(0);
+    await expect(page.locator("#statusPanel .status-btns .btn:visible")).toHaveText(["Pause the first load", "Send a test alert", "Open the log"]);
+    // every button inside the panel at every width (2026-12-09: four buttons in a row ran off the panel's left edge at 1018)
+    for (const width of [1440, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const panel = await page.locator("#statusPanel").boundingBox();
+      for (const b of await page.locator("#statusPanel button:visible").all()) {
+        const box = await b.boundingBox(), name = `${width}: ${await b.textContent()}`;
+        expect(box.x, name).toBeGreaterThanOrEqual(panel.x);
+        expect(box.x + box.width, name).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
+      }
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    // the top bar holds the loader and every button inside a phone's width (2026-12-09: the bell ran off the edge)
+    // with the account, the session, the clock and the play button beside it: the loader is its shape and percent alone
+    for (const el of await page.locator(".topbar .top-right > :visible").all()) {
+      const box = await el.boundingBox();
+      if (box) expect(box.x + box.width, await el.getAttribute("id")).toBeLessThanOrEqual(390);
+    }
+    expect((await page.locator("#deskStatusBtn").boundingBox()).width).toBeLessThanOrEqual(80);
     // every row's icon on the line of its name, however many lines its words wrap to (2026-12-09: the clock sat lower)
     const aligned = () => page.locator("#statusRows .status-row").evaluateAll((rows) => rows.map((r) => {
       const i = r.querySelector(".ic").getBoundingClientRect(), n = r.querySelector(".status-row-name").getBoundingClientRect();
@@ -76,18 +98,15 @@ test("the five states of the history: not here, loading with its step, catching 
     await sees(page, historyRow, `Catching up: 2 of ${N} markets are behind. The candles reach 18:10.`);
     await expect(page.locator("#deskStatusText")).toHaveText(`Catching up after a break: 2 of ${N} markets are behind.`);
     await page.locator("#statusClose").click();
-    // a chart of a market that is behind says how far its candles reach
+    // a chart of a market that is behind is not shown: the gate says what is caught up, until every market is current
     await page.goto(probe.url + "/chart/ALGO/15m");
-    await expect(page.locator("#cvReach")).toHaveText("History to 18:10. The rest is loading.", { timeout: 20000 });
-    await expect(page.locator("#cvReach")).toBeVisible();
-    // never over the legend's prices at the top of the chart
-    const reach = await page.locator("#cvReach").boundingBox(), legend = await page.locator("#cvLegend").boundingBox();
-    expect(reach.y).toBeGreaterThan(legend.y + legend.height);
+    await expect(page.locator("#gateTab")).toBeVisible();
+    await expect(page.locator("#chartTab")).toBeHidden();
 
     // 4. current: every market reaches the last minutes. The chart's note goes
     S.writeHistory(w, S.everyCoin(AT - S.MIN));
     await sees(page, "#deskStatusText", `Current. ${N} markets.`);
-    await expect(page.locator("#cvReach")).toBeHidden();
+    await expect.poll(async () => { await page.evaluate(() => DeskStatus.ask()); return page.locator("#chartTab").isVisible(); }).toBe(true);
     await expect(page.locator("#deskStatusBtn")).toHaveAttribute("data-level", "current");
     expect((await (await fetch(probe.url + "/api/history/status")).json()).text).toBe("Current: every market has its candles to 21:09.");
 

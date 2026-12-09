@@ -23,6 +23,8 @@ import history_state
 import history_keeper
 import http_utils
 import line_state
+import desk_backup
+import first_load_state
 import market_candles
 import notify
 import power
@@ -212,6 +214,11 @@ def build(now_ms=None):
         hlevel = "stopped"
     rows.append(_row("history", hlevel, hs.get("text") or "", hs.get("at") or now))
 
+    # every page but Help and Settings opens only when this is true (web/status-view.js, the gate): every market loaded,
+    # checked and mapped, and its candles current. After a break (the computer off, Kraken silent) the gate says what is
+    # caught up and opens by itself (2026-12-09, the trader: "only usable when all markets are ready")
+    ready = desk_ready(hline["state"])
+
     # the market map
     jobs = desk_status.read_jobs()
     if hline["state"] == "loading" and hline["step"] == "map":
@@ -298,6 +305,10 @@ def build(now_ms=None):
         atext += f" Last alert {desk_status.when(newest['at'], now)}."
     rows.append(_row("alerts", "current", atext, (newest or {}).get("at") or now))
 
+    # the backup set: the last one, the next, a try under way or one that failed (desk_backup.py)
+    blevel, btext, bat = desk_backup.row(now, ready=ready)
+    rows.append(_row("backup", blevel, btext, bat))
+
     # the tools
     rows.append(tools_row(now))
 
@@ -373,7 +384,21 @@ def build(now_ms=None):
             "until": hs.get("until"),
             "ends": hs.get("ends") or {},
         },
+        "ready": ready,
     }
+
+
+def desk_ready(history_state=None):
+    """True when every market is loaded, checked, mapped and current (the gate's one rule, and the backup's)."""
+    if history_state is None:
+        history_state = market_candles.history_status().get("state")
+    if history_state not in ("current", "off"):
+        return False
+    if not first_load_state.enabled():
+        # a test or a probe: no file opened (a test server holds none), ready unless a job file says a load is under way
+        return first_load_state.desk_ready(None)
+    local = market_candles.candles().local if market_candles.has_history() else None
+    return first_load_state.desk_ready(local, maps=first_load_state.built_maps())
 
 
 def log_tail(n=LOG_LINES):

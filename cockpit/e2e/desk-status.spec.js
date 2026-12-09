@@ -26,13 +26,13 @@ async function currentDesk(alive) {
   return { w, probe: await S.startProbe(w, AT) };
 }
 
-test("every headline in the footer, with its shape, its word, its minute, and the tab's title when it is not current", async ({ page }) => {
+test("every headline in the top bar's status, with its shape and its word, and the tab's title when it is not current", async ({ page }) => {
   test.setTimeout(120000);
   const { w, probe } = await currentDesk();
   try {
     await page.goto(probe.url + "/");
     const walk = [
-      [{ detector: { lastCheck: T1405 } }, "current", "Current", "n", `Current. ${N} markets. Last check 14:05.`],
+      [{ detector: { lastCheck: T1405 } }, "current", "Current", "check", `Current. ${N} markets. Last check 14:05.`],
       [{ history: { state: "loading", done: 31, total: 73 } }, "working", "Working", "clock", "Loading the history for the first time: 31 of 73 markets."],
       [{ history: { state: "behind", behind: 12 } }, "working", "Working", "clock", `Catching up after a break: 12 of ${N} markets are behind.`],
       [{ line: "offline", lineSince: T1405 }, "working", "Working", "clock", "This laptop has no internet since 14:05. Nothing is lost."],
@@ -49,7 +49,11 @@ test("every headline in the footer, with its shape, its word, its minute, and th
       await expect(page.locator("#deskStatusBtn")).toHaveAttribute("data-level", level);
       await expect(page.locator("#deskStatusWord")).toHaveText(word); // a word and a shape, never colour alone
       await expect(page.locator("#deskStatusBtn use")).toHaveAttribute("href", `#i-${shape}`);
-      await expect(page.locator("#deskStatusAt")).toHaveText("21:10"); // the minute it was read
+      // one clock on the page, the top bar's: the status carries no time of its own and the footer is gone (2026-12-09)
+      await expect(page.locator("#deskStatusAt")).toHaveCount(0);
+      await expect(page.locator("footer.foot")).toBeHidden();
+      await expect(page.locator("#deskStatusBtn")).toHaveClass(level === "current" ? /\bquiet\b/ : /^(?!.*\bquiet\b)/); // all current: the check alone
+      await expect(page.locator("#deskStatusBtn")).toBeVisible();
       const title = await page.title();
       if (level === "working" || level === "stopped") expect(title.startsWith(`${word} | `), title).toBe(true);
       else expect(title.startsWith("Working") || title.startsWith("Stopped"), title).toBe(false);
@@ -75,8 +79,9 @@ test("the status panel: every row with its time, a test alert and the log", asyn
     await page.locator("#deskStatusBtn").click();
     const d = page.locator("#statusPanel");
     await expect(d).toBeVisible();
-    await expect(d.locator(".status-row")).toHaveCount(9);
-    await expect(d.locator(".status-row-name")).toHaveText(["Server", "Power", "Line to Kraken", "History", "Market map", "Detector", "Alerts", "Tools", "Last break"]);
+    await expect(d.locator(".status-row")).toHaveCount(10);
+    await expect(d.locator(".status-row-name")).toHaveText(["Server", "Power", "Line to Kraken", "History", "Market map", "Detector", "Alerts", "Backup", "Tools", "Last break"]);
+    await expect(d.locator('.status-row[data-key="backup"] .status-row-text')).toHaveText("None here. Only the desk that keeps the history makes backups.");
     await expect(d.locator('.status-row[data-key="power"] .status-row-text')).toHaveText("Plugged in.");
     await expect(d.locator('.status-row[data-key="alerts"] .status-row-text')).toHaveText("Off on this server (NEXUS_NOTIFY=0).");
     await expect(d.locator('.status-row[data-key="history"] .status-row-text')).toHaveText("Current: every market has its candles to 21:09.");
@@ -95,6 +100,20 @@ test("the status panel: every row with its time, a test alert and the log", asyn
     await expect(d.locator("#statusLogBtn use")).toHaveAttribute("href", "#i-list");
     await expect(d.locator("#statusTestBtn use")).toHaveAttribute("href", "#i-bell");
     await expect(d.locator("#statusClose")).toHaveAttribute("aria-label", "Close");
+    // a tooltip over a dialog is painted above its backdrop, never under it (2026-12-09, the trader). A modal dialog makes
+    // the page outside it inert, so the check reads the screen's own pixels: inside the tip's padding, the tip's dark ink
+    await d.locator("#statusClose").hover();
+    const tip = page.locator("#tipLayer");
+    await expect(tip).toHaveText("Close (Esc)");
+    const r = await tip.boundingBox();
+    const shot = await page.screenshot({ clip: { x: Math.round(r.x) + 2, y: Math.round(r.y + r.height / 2), width: 1, height: 1 } });
+    const px = await page.evaluate(async (b64) => {
+      const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+      const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      return Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }, shot.toString("base64"));
+    const ink = await tip.evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g).slice(0, 3).map(Number));
+    for (let k = 0; k < 3; k++) expect(Math.abs(px[k] - ink[k]), `${px} against the tip's ${ink}`).toBeLessThanOrEqual(6);
     // a click inside keeps it open, a click on the backdrop closes it, as every dialog
     await d.locator("#statusHeadline").click();
     await expect(d).toBeVisible();
@@ -180,7 +199,6 @@ test("when the server does not answer: the one sentence, what is on screen stays
     await page.evaluate(() => DeskStatus.ask());
     await expect(page.locator("#deskStatusText")).toHaveText(NO_ANSWER);
     await expect(page.locator("#deskStatusWord")).toHaveText("No answer");
-    await expect(page.locator("#deskStatusAt")).toHaveText("Last answer 21:10");
     await expect(page.locator("#deskStripText")).toHaveText(`${NO_ANSWER} What you see is from 21:10.`);
     await expect.poll(() => page.title()).toMatch(/^No answer \| /);
     expect(await page.locator("#berlinClock").textContent()).toBe(clock); // nothing is blanked

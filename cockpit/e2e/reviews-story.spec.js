@@ -38,7 +38,7 @@ test.describe("Reviews", () => {
     await expect(page.locator(".review-ver .n")).toHaveText(["Version 2", "Version 1"]);
     await expect(page.locator(".review-ver .k").first()).toContainText("submitted");
     // a version reads as a card: its time beside the version, the name, why it was kept below
-    await expect(page.locator(".review-ver .t").first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}$/);
+    await expect(page.locator(".review-ver .t").first()).toHaveText(/^[A-Z][a-z]{2}\s\d{1,2}\s[A-Z][a-z]{2},\s\d{2}:\d{2}$/);
     await expect(page.locator('.review-ver[data-version="2"] .nm')).toHaveCount(0); // the trade has no name yet
     const card = await page.locator(".review-ver").first().evaluate((el) => { const r = (s) => el.querySelector(s).getBoundingClientRect(); return { sameLine: Math.abs(r(".n").top - r(".t").top) < 4, badgeBelow: r(".g").top > r(".n").bottom - 1, whyLast: r(".k").top >= r(".g").bottom - 1, timeRight: r(".t").right <= el.getBoundingClientRect().right }; });
     expect(card).toEqual({ sameLine: true, badgeBelow: true, whyLast: true, timeRight: true });

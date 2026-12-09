@@ -85,12 +85,13 @@ def hm(ms):
 
 
 def when(ms, now_ms):
-    """A Berlin time: 14:05 today, Fri 18:02 another day of the last week, 3 Dec 18:02 before."""
+    """A Berlin time: 14:05 today, Fri 18:02 another day less than a week away (past or to come), 3 Dec 18:02 further.
+    A week ahead is its date, never its weekday: "Wed 21:04" said on a Wednesday reads as today (2026-12-09)."""
     t = dt.datetime.fromtimestamp(ms / 1000, BERLIN)
     n = dt.datetime.fromtimestamp(now_ms / 1000, BERLIN)
     if t.date() == n.date():
         return t.strftime("%H:%M")
-    if (n.date() - t.date()).days < 7:
+    if abs((n.date() - t.date()).days) < 7:
         return t.strftime("%a %H:%M")
     return f"{t.day} {t.strftime('%b %H:%M')}"
 

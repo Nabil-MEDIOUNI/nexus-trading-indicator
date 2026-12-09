@@ -6,11 +6,14 @@
   // room, to the right for the drawing toolbar), never cut by a panel that hides its overflow (the CSS tooltips were)
   const layer = $("tipLayer");
   let cur = null, timer = 0, leave = 0;
-  function hide() { clearTimeout(timer); if (layer) layer.hidden = true; }
+  // a popover: shown, it goes on the browser's top layer above whatever is there, a modal dialog and its backdrop included
+  // (2026-12-09, the trader: tooltips appeared below a dialog's backdrop, which no z-index can pass)
+  const top = (on) => { if (!layer || !layer.showPopover) return; try { if (on) { if (layer.matches(":popover-open")) layer.hidePopover(); layer.showPopover(); } else if (layer.matches(":popover-open")) layer.hidePopover(); } catch (e) { /* not connected */ } };
+  function hide() { clearTimeout(timer); if (layer) { layer.hidden = true; top(false); } }
   function place(el) {
     const text = el && el.isConnected && el.getAttribute("data-tip");
     if (!layer || !text) { hide(); return; }
-    layer.textContent = text; layer.hidden = false; layer.style.left = "0px"; layer.style.top = "0px";
+    layer.textContent = text; layer.hidden = false; top(true); layer.style.left = "0px"; layer.style.top = "0px";
     layer.classList.toggle("held", el.classList.contains("info-i")); // an info tip can be hovered and read
     const r = el.getBoundingClientRect(), t = layer.getBoundingClientRect(), m = 8, vw = window.innerWidth, vh = window.innerHeight;
     let x, y;
