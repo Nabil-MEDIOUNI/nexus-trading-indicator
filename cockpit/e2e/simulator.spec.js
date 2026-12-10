@@ -6,7 +6,7 @@ const path = require("path");
 const fs = require("fs");
 const { test, expect, ASOF, hasHorizontalOverflow } = require("./fixtures");
 const controlAudit = require("./control-audit");
-const { axeAtEnd, api, oneDay, newCourse, endedDay, createOnPage } = require("./simulator-helpers");
+const { axeAtEnd, api, oneDay, newCourse, endedDay, createOnPage, refusedNow } = require("./simulator-helpers");
 
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py") } });
 
@@ -16,6 +16,16 @@ async function cleanText(page, root) {
   for (const t of await page.locator(root).allInnerTexts()) expect(t).not.toMatch(/undefined|null|NaN|[‒-―;]|\bgames?\b|playbook|\blevels?\b/i);
 }
 const cells = (row) => row.locator("th, td").allInnerTexts();
+
+// the wait after Create reads the form at once: with the form gone it answers "", never waits for the form to come back
+// (CI, 10 December 2026: the simulation's page was open and the wait on the form's line never ended)
+test("the form's refusal is read at once, also on a page with no form", async ({ page }) => {
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await expect(page.locator("#simNewErr")).toHaveCount(0);
+  const t0 = Date.now();
+  expect(await Promise.race([refusedNow(page), new Promise((r) => setTimeout(() => r("still waiting"), 2000))])).toBe("");
+  expect(Date.now() - t0).toBeLessThan(2000);
+});
 
 test("the first visit: no simulation yet, a new one made with one form, its first day, then its row on the first page", async ({ page, app }) => {
   test.setTimeout(300000);
@@ -28,7 +38,7 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   await page.locator(".empty-state a", { hasText: "New simulation" }).click();
   await expect(page).toHaveURL(/\/simulator\/new/);
   await expect(page.locator("#simNewH")).toHaveText("New simulation");
-  expect(await crumbs(page)).toEqual(["Simulator", "New simulation"]);
+  await expect.poll(() => crumbs(page)).toEqual(["Simulator", "New simulation"]);
   // four steps and a summary. No name: said at the field, the step stays
   await expect(page.locator(".sim-new-steps li")).toHaveText(["1Name", "2Windows", "3Style", "4Markets", "5Summary"]);
   await expect(page.locator(".sim-new-steps li[aria-current=step]")).toHaveText("1Name");
@@ -75,7 +85,7 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   await page.locator("#simulatorBody .sim-head [data-deal]").click();
   await expect(page).toHaveURL(/\/simulator\/c_[a-z0-9]+\/days\/r\d+/);
   const [, cid, rid] = page.url().match(/simulator\/(c_[a-z0-9]+)\/days\/(r\d+)/);
-  expect(await crumbs(page)).toEqual(["Simulator", "Simulation A", "Day 1"]);
+  await expect.poll(() => crumbs(page)).toEqual(["Simulator", "Simulation A", "Day 1"]);
   await expect(page.locator("#simDetail h3")).toHaveText("Day 1");
   await expect(page.locator("#sdKicker")).toHaveText("Hidden market");
   await expect(page.locator("#sdWhen")).toHaveText(/00:00/);
@@ -87,7 +97,7 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   // its row
   await page.goto(`/simulator?asof=${ASOF}`);
   expect(await page.locator("#simList thead th").allInnerTexts()).toEqual(["Simulation", "Style", "Days", "Trades", "Passes", "Result", "The system is", "Its next day"]);
-  expect(await cells(page.locator("#simList tbody tr"))).toEqual(["Simulation A", "Scalping", "0", "0", "0", "none", "Day 1 is open", "Continue day 1"]);
+  await expect.poll(() => cells(page.locator("#simList tbody tr"))).toEqual(["Simulation A", "Scalping", "0", "0", "0", "none", "Day 1 is open", "Continue day 1"]);
   await page.locator("#simList a", { hasText: "Continue day 1" }).click();
   await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/${rid}`));
   expect(errors).toEqual([]);
@@ -103,12 +113,12 @@ test("a simulation's page: its count, the day left open, then the day he ended i
   await expect(page.locator("#simCount")).toHaveText("Day trading. 0 days traded: 0 trades, 0 passes");
   await expect(page.locator(".sim-head a.btn")).toHaveText("Continue day 1");
   await expect(page.locator("#simDays tbody tr")).toHaveCount(1);
-  expect(await cells(page.locator("#simDays tbody tr"))).toEqual(["Day 1", "Nothing placed yet", "Open"]);
+  await expect.poll(() => cells(page.locator("#simDays tbody tr"))).toEqual(["Day 1", "Nothing placed yet", "Open"]);
   const done = await endedDay(page, cid, rid, round); // a trade placed, played to the day's end, submitted, the day ended
   await page.goto(`/simulator/${cid}?asof=${ASOF}`);
   const R = done.positions[0].result.R, shown = `${R > 0 ? "+" : ""}${(Math.round(R * 10) / 10).toFixed(1)}R`;
   await expect(page.locator("#simCount")).toHaveText(`Day trading. 1 day traded: 1 trade, 0 passes, ${shown}`);
-  expect(await cells(page.locator("#simDays tbody tr"))).toEqual(["Day 1", "Buy", shown]);
+  await expect.poll(() => cells(page.locator("#simDays tbody tr"))).toEqual(["Day 1", "Buy", shown]);
   await expect(page.locator(".sim-head button.btn")).toHaveText("Trade day 2");
   await page.locator("#simDays a").click();
   await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/${rid}`));
@@ -116,7 +126,7 @@ test("a simulation's page: its count, the day left open, then the day he ended i
   await expect(page.locator("#sdKicker")).toHaveText("ALGO, Mon 8 Jan 2024"); // done: its market and its date
   // the first page says the same
   await page.goto(`/simulator?asof=${ASOF}`);
-  expect(await cells(page.locator("#simList tbody tr"))).toEqual(["Rising", "Day trading", "1", "1", "0", shown, "Learning how you trade", "Trade day 2"]);
+  await expect.poll(() => cells(page.locator("#simList tbody tr"))).toEqual(["Rising", "Day trading", "1", "1", "0", shown, "Learning how you trade", "Trade day 2"]);
   // no readable day is left in this test's history: the button says so, and nothing is opened
   await page.locator("#simList button", { hasText: "Trade day 2" }).click();
   await expect(page.locator("#toast, .toast").first()).toContainText("every past day");

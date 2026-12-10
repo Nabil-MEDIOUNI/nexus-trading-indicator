@@ -27,6 +27,8 @@ function oneDay(app) {
   execFileSync("python", [path.join(__dirname, "seed-candles.py"), app.dir, "ALGO", "2024-01-08"], { stdio: "pipe" });
 }
 
+// what the New simulation form says now, read at once: "refused" when it shows why, "" otherwise or once the form is gone
+const refusedNow = (page) => page.evaluate(() => ((document.getElementById("simNewErr") || {}).textContent ? "refused" : "")).catch(() => "");
 // a simulation made on the page: its name, then Next through windows, style and markets to the summary, then Create. Its
 // page opens, and Trade day 1 deals its first day unless { trade: false }
 async function createOnPage(page, name, { trade = true } = {}) {
@@ -44,7 +46,9 @@ async function createOnPage(page, name, { trade = true } = {}) {
     .then((r) => ({ status: r.status(), ms: Date.now() - t0 })).catch(() => ({ status: "none", ms: Date.now() - t0 }));
   await go.click();
   // its page opens, or the form says why it was refused
-  const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : page.locator("#simNewErr").textContent().then((t) => (t ? "refused" : "")).catch(() => ""));
+  // read at once, never waiting on the form: once the page opens the form is gone, and a wait on its line never ended
+  // (CI, 10 December 2026: the simulation's page was open, the poll timed out)
+  const where = () => (/\/simulator\/c_[a-z0-9]+$/.test(new URL(page.url()).pathname) ? "page" : refusedNow(page));
   // the server's answer under the load of three workers: as long as the other server-bound waits (openDay), never the
   // default 10 s, which failed now and then right after a heavy browser file (fix-003)
   try {
@@ -206,4 +210,4 @@ async function axeAtEnd(page, label) {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
 }
 
-module.exports = { MACHINE_HISTORY, NO_HISTORY, NO_HISTORY_WHY, axeAtEnd, api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, writeIdea, exampleKinds };
+module.exports = { MACHINE_HISTORY, NO_HISTORY, NO_HISTORY_WHY, axeAtEnd, api, post, oneDay, newCourse, openDay, day, endedDay, scripted, readTrades, lockedSetup, LONDON, TREND, createOnPage, refusedNow, writeIdea, exampleKinds };
