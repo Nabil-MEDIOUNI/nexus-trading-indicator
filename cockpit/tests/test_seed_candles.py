@@ -23,12 +23,11 @@ DAYS = [
     "2024-01-12",
     "2024-01-15",
 ]
-REAL = os.environ.get("NEXUS_REAL_HISTORY") or os.path.join(
-    os.environ.get("LOCALAPPDATA")
-    or os.path.join(os.path.expanduser("~"), ".nexus-cockpit"),
-    data_home.HISTORY_HOME_NAME,
-    "kraken-history.sqlite",
-)
+# this computer's own history, as the server finds it (test_server points NEXUS_KRAKEN_DB at a temporary folder)
+_moved = os.environ.pop("NEXUS_KRAKEN_DB", None)
+REAL = data_home.history_db()
+if _moved is not None:
+    os.environ["NEXUS_KRAKEN_DB"] = _moved
 
 
 def seed(folder, date, history):
