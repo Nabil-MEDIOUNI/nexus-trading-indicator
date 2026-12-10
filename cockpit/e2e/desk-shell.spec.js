@@ -208,7 +208,9 @@ test.describe("the desk", () => {
     expect(bad).toEqual([]);
     // the coin chips: the hand anywhere on the chip, and a click there checks it
     await page.goto(`/settings?asof=${ASOF}`);
-    const chip = page.locator("#stCoins .set-chip").first(), box = await chip.boundingBox();
+    const chip = page.locator("#stCoins .set-chip").first();
+    await expect(chip).toBeVisible(); // drawn once Settings has its answers: later on a slow machine (CI, 10 December 2026)
+    const box = await chip.boundingBox();
     expect(await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor, { x: box.x + box.width - 6, y: box.y + box.height / 2 })).toBe("pointer");
   });
 

@@ -58,7 +58,9 @@ function launchServer(env) {
       if (!proc) return;
       // the whole tree, without holding the worker: the next test goes on while Windows ends the process
       if (process.platform === "win32") await new Promise((r) => { const k = spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); k.on("exit", r); k.on("error", r); });
-      else proc.kill();
+      // elsewhere the signal, then its end: a stop that returned at the signal let the next page still reach the server
+      // (CI on Linux, 10 December 2026: the offline page test found the app still answering)
+      else if (proc.exitCode === null && proc.signalCode === null) await new Promise((r) => { const hard = setTimeout(() => proc.kill("SIGKILL"), 5000); proc.once("exit", () => { clearTimeout(hard); r(); }); proc.kill(); });
     });
     // Windows releases the files a moment after the process ends; a folder it still holds is left in the temp folder (a test
     // never fails on its own clean-up: 2026-10-05, EPERM once in a full run)
