@@ -96,7 +96,7 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   expect(made.config.chart.indicators).not.toContain("volume");
   // its row
   await page.goto(`/simulator?asof=${ASOF}`);
-  expect(await page.locator("#simList thead th").allInnerTexts()).toEqual(["Simulation", "Style", "Days", "Trades", "Passes", "Result", "The system is", "Its next day"]);
+  await expect(page.locator("#simList thead th")).toHaveText(["Simulation", "Style", "Days", "Trades", "Passes", "Result", "The system is", "Its next day"]);
   await expect.poll(() => cells(page.locator("#simList tbody tr"))).toEqual(["Simulation A", "Scalping", "0", "0", "0", "none", "Day 1 is open", "Continue day 1"]);
   await page.locator("#simList a", { hasText: "Continue day 1" }).click();
   await expect(page).toHaveURL(new RegExp(`/simulator/${cid}/days/${rid}`));
