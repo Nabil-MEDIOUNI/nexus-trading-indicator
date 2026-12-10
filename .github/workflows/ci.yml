@@ -61,3 +61,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run test:e2e
+      # a failed browser test's page snapshot and trace, made up test data only, to read what the page held
+      - name: Keep the failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: cockpit/e2e/.tmp/results
+          retention-days: 7
+          if-no-files-found: ignore
