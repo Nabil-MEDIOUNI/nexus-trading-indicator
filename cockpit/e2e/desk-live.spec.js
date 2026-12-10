@@ -185,9 +185,11 @@ test.describe("the desk", () => {
       const [a, b] = await Promise.all([r.locator(".sec-name").boundingBox(), r.locator(".sec-n").boundingBox()]);
       expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)), "the count's middle on the name's").toBeLessThanOrEqual(1);
     }
-    // the list's day rows
+    // the list's day rows, with the list painting itself again every 100 ms while they are clicked (as a late answer does)
     await page.goto(`${SYS}/forward?asof=${ASOF}`);
-    await farClick("#reviewItems .review-day-btn", (r) => r);
+    await page.locator("#reviewItems .review-day-btn").first().waitFor();
+    await page.evaluate(() => setInterval(() => ReviewsParts.paintList(), 100));
+    await farClick("#reviewItems .review-day-btn", null);
   });
 
   test("Live's footer opens Today's log: every moment at its minute, the checks counted", async ({ page }) => {
