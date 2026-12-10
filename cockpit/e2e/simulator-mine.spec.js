@@ -11,7 +11,7 @@ const H = require("../tests/fixtures/known-history.js");
 const { api, post, lockedSetup } = require("./simulator-helpers");
 const { check: labelsOf } = require("./words-helpers");
 
-const dir = path.join(__dirname, ".tmp", `known-${process.pid}`);
+const dir = path.join(__dirname, ".tmp", `known-mine-${process.pid}`);
 fs.mkdirSync(dir, { recursive: true });
 const built = H.build(dir);
 test.use({ system: false, serverEnv: { NEXUS_TODAY: "2027-12-01", NEXUS_CLAUDE_CMD: path.join(__dirname, "fake-claude.py"), NEXUS_KRAKEN_DB: built.file, NEXUS_SCOUT_TOO_FEW: "3", NEXUS_FAKE_SCOUT: "1" } });
