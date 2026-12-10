@@ -667,8 +667,11 @@ class TheRoute(base.ServerCase):
         # 2026-12-09, the trader: "remove the condition of not same disk, I'm going to save in Google Drive"
         import kraken_history
 
+        # full paths of the system the test runs on: CI runs on Linux, where G:\ is no full path
         drive = os.path.splitdrive(os.path.abspath(kraken_history.default_db()))[0]
-        for v in (drive + "\\Nexus backups", "G:\\My Drive\\Nexus backups"):
+        same_disk = os.path.join(drive + os.sep, "Nexus backups")
+        google = "G:\\My Drive\\Nexus backups" if os.name == "nt" else "/mnt/g/My Drive/Nexus backups"
+        for v in (same_disk, google):
             status, body = self.api.call("POST", "/api/settings", {"backupCopyTo": v})
             self.assertEqual((status, body["settings"]["backupCopyTo"]), (200, v))
         status, body = self.api.call(
