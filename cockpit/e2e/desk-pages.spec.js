@@ -331,6 +331,7 @@ test.describe("the desk", () => {
     await expect(card.locator("button:visible")).toHaveCount(0);
     // the desk that makes them (its facts from a stand-in answer, the folder through the real settings and their checks)
     let copyTo = null;
+    const DRIVE = process.platform === "win32" ? "G:\\My Drive\\Nexus backups" : "/mnt/g/My Drive/Nexus backups";
     const facts = () => ({ makes: true, copyTo, rows: [
       { key: "last", name: "Last backup", text: "21:04. Every market to 21:02. 16.8 GB.", level: "current" },
       { key: "where", name: "Kept in", text: "C:\\Users\\me\\backups", level: "current" },
@@ -355,21 +356,22 @@ test.describe("the desk", () => {
     await expect(note).toContainText("This folder cannot be used: a folder's full path");
     await expect(input).toHaveValue("backups");
     // used: the field closes and empties, the line says the folder, its actions are Change and Stop
-    await input.fill("G:\\My Drive\\Nexus backups");
+    // a full path of the system the server runs on: CI runs on Linux, where G:\ is no full path
+    await input.fill(DRIVE);
     await input.press("Enter");
     await expect(page.locator("#setCopyEdit")).toBeHidden();
     await expect(note).toBeHidden();
-    await expect(card.locator('.set-fact[data-key="copy"] dd')).toHaveText("G:\\My Drive\\Nexus backups: the last backup is copied there next.");
+    await expect(card.locator('.set-fact[data-key="copy"] dd')).toHaveText(`${DRIVE}: the last backup is copied there next.`);
     await expect(card.locator("button:visible")).toHaveText(["Change", "Stop"]);
     // Change opens an empty field, Escape closes it with nothing changed
     await card.locator("#setCopyChange").click();
     await expect(input).toHaveValue("");
     await input.press("Escape");
     await expect(page.locator("#setCopyEdit")).toBeHidden();
-    expect(copyTo).toBe("G:\\My Drive\\Nexus backups");
+    expect(copyTo).toBe(DRIVE);
     // Stop: said, what is there stays
     await card.locator("#setCopyStop").click();
-    await expect(note).toHaveText("No extra copy from now on. What is already in G:\\My Drive\\Nexus backups stays there.");
+    await expect(note).toHaveText(`No extra copy from now on. What is already in ${DRIVE} stays there.`);
     await expect(card.locator("button:visible")).toHaveText(["Choose a folder"]);
     expect(copyTo).toBeNull();
     // every control inside the card, and the card inside the page, at each width

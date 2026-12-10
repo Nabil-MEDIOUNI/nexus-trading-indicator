@@ -159,28 +159,37 @@ test.describe("the desk", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await home(page); await seed(page); await home(page);
     // clicks the row at 12 pixels from its right end and its left padding, each time the fold turns
-    const farClick = async (rowSel, btnOf) => {
+    const farClick = async (rowSel, btnSel) => {
       const n = await page.locator(rowSel).count();
       expect(n, rowSel).toBeGreaterThan(0);
+      const btnOf = (row) => (btnSel ? row.locator(btnSel) : row);
       for (let i = 0; i < n; i++) {
         for (const at of ["right", "left"]) {
-          await page.locator(rowSel).nth(i).scrollIntoViewIfNeeded(); // Live's head is taller, a row may start below the fold
-          const row = page.locator(rowSel).nth(i), b = await row.boundingBox(), was = await btnOf(row).getAttribute("aria-expanded");
-          await page.mouse.click(at === "right" ? b.x + b.width - 12 : b.x + 3, b.y + b.height / 2);
-          await expect(btnOf(page.locator(rowSel).nth(i)), `${rowSel} ${i} at its ${at}`).toHaveAttribute("aria-expanded", was === "true" ? "false" : "true");
+          // scrolled and measured in one call inside the page: a list may paint again between two steps of the test (the
+          // Forward list repaints when the setups' records answer, later on a slow machine: CI on Linux, 10 December 2026)
+          const m = await page.evaluate(([sel, k, bs]) => {
+            const row = document.querySelectorAll(sel)[k];
+            row.scrollIntoView({ block: "center" }); // Live's head is taller, a row may start below the fold
+            const r = row.getBoundingClientRect(), btn = bs ? row.querySelector(bs) : row;
+            return { x: r.x, y: r.y, width: r.width, height: r.height, was: btn.getAttribute("aria-expanded") };
+          }, [rowSel, i, btnSel]);
+          await page.mouse.click(at === "right" ? m.x + m.width - 12 : m.x + 3, m.y + m.height / 2);
+          await expect(btnOf(page.locator(rowSel).nth(i)), `${rowSel} ${i} at its ${at}`).toHaveAttribute("aria-expanded", m.was === "true" ? "false" : "true");
         }
       }
     };
-    await farClick("#dayTable tr.sec:has([data-sec-toggle])", (r) => r.locator("[data-sec-toggle]"));
-    await farClick("#dayTable tr.grp", (r) => r.locator("[data-group]"));
+    await farClick("#dayTable tr.sec:has([data-sec-toggle])", "[data-sec-toggle]");
+    await farClick("#dayTable tr.grp", "[data-group]");
     // the count beside each section's name, on one line with it
     for (const r of await page.locator("#dayTable tr.sec").all()) {
       const [a, b] = await Promise.all([r.locator(".sec-name").boundingBox(), r.locator(".sec-n").boundingBox()]);
       expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)), "the count's middle on the name's").toBeLessThanOrEqual(1);
     }
-    // the list's day rows
+    // the list's day rows, with the list painting itself again every 100 ms while they are clicked (as a late answer does)
     await page.goto(`/forward?asof=${ASOF}`);
-    await farClick("#reviewItems .review-day-btn", (r) => r);
+    await page.locator("#reviewItems .review-day-btn").first().waitFor();
+    await page.evaluate(() => setInterval(() => ReviewsParts.paintList(), 100));
+    await farClick("#reviewItems .review-day-btn", null);
   });
 
   test("Live's footer opens Today's log: every moment at its minute, the checks counted", async ({ page }) => {
