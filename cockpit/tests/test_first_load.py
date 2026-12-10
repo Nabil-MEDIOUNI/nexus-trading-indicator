@@ -380,8 +380,10 @@ class StoppedAnywhereEqualsNoStop(Case):
         self.assertEqual(
             state["state"], "running", "killed: the file still says running"
         )
+        # the state file is written at once and the next run reads it. The log is written by a thread, and a kill may
+        # come before its last line (CI on Linux, 10 December 2026: "BTC: map built" was not in the log yet)
+        self.assertEqual(state["mapped"], ["BTC"])
         log_before = read_text(os.path.join(d, "logs", "first-load.log"))
-        self.assertIn("BTC: map built", log_before)
         again = self.run_job(d)
         self.assertEqual(again.returncode, 0, again.stderr[-2000:])
         log = read_text(os.path.join(d, "logs", "first-load.log"))[len(log_before) :]
