@@ -57,6 +57,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | When, Berlin time | The moment of a case it missed or of his drawing, in Berlin time |
 | A case it missed, Market, Ask why | A moment of Study he says should be one: the part that failed, what it found, by how much, the change that lets it in |
 | From a drawing, In your words, Read my drawing, Open your drawing on the chart, This one is mine | An idea from his drawing on a chart of Study, read with the engine's facts at that moment, no sentence typed |
+| From marked moments, Market N, Read these moments, What they share, Build the idea | An idea from up to three moments of Study he marks, each a market and a Berlin time: the engine lists the facts they share, he ticks what matters and names it. No AI |
 | More than one reading fits your drawing. Which is yours? | The card asks him to pick a reading of his drawing: the product asking him is the product working |
 | Your words, changed, Write the card again | After a disagreement: his changed words write a new card, and a fresh set follows |
 | Any time of day | An idea's window when it is of the higher timeframes, bound to no session |
@@ -122,6 +123,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Go | Commits the plan as it stands. He may still change or cancel it until it fills. From the fill the stop and the target never move |
 | Your grade | A, B or C, given before the result |
 | The story | What he saw before the entry, then the entry itself, in his words |
+| Your why, Your why at N:N | What he sees when he places a plan, in his words. Each sentence is checked against the chart and kept with the decision, at its moment |
 | The talk | Claude's questions about what he said, drew and looked at |
 | Submit the trade | Ends one trade. It is saved with its outcome and can only be changed as a new version |
 | Another trade this day | A new plan and a new talk on the same day, once the trade before is finished |
