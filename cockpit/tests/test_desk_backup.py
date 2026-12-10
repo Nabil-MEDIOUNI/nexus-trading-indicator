@@ -670,7 +670,11 @@ class TheRoute(base.ServerCase):
         # full paths of the system the test runs on: CI runs on Linux, where G:\ is no full path
         drive = os.path.splitdrive(os.path.abspath(kraken_history.default_db()))[0]
         same_disk = os.path.join(drive + os.sep, "Nexus backups")
-        google = "G:\\My Drive\\Nexus backups" if os.name == "nt" else "/mnt/g/My Drive/Nexus backups"
+        google = (
+            "G:\\My Drive\\Nexus backups"
+            if os.name == "nt"
+            else "/mnt/g/My Drive/Nexus backups"
+        )
         for v in (same_disk, google):
             status, body = self.api.call("POST", "/api/settings", {"backupCopyTo": v})
             self.assertEqual((status, body["settings"]["backupCopyTo"]), (200, v))
