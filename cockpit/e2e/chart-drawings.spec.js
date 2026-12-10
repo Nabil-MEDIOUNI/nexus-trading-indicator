@@ -749,7 +749,9 @@ test.describe("the drawing tools", () => {
     const b = await bar(page, -40), p0 = await at(page, b.time, b.close);
     await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(p0.x, p0.y);
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
-    const trade = () => page.waitForFunction(() => { const d = ChartView.tools.list[0], r = ChartView.tools.tradeOf(d); return r.entered != null ? { entered: r.entered, exit: r.exit && { t: r.exit.t, p: r.exit.p } } : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+    const trade = () => page.waitForFunction(() => { const d = ChartView.tools.list[0], r = ChartView.tools.tradeOf(d); return r.entered != null && !r.guess ? { entered: r.entered, exit: r.exit && { t: r.exit.t, p: r.exit.p } } : null; }, null, { timeout: 10000 }).then((h) => h.jsonValue());
+    // the trade once its minutes are in, never the first guess from the chart's own candles (10 December 2026: on 15m the
+    // guess said 23:00, the minutes 22:50)
     const on15 = await trade();
     expect(on15.exit).toBeTruthy();
     await page.locator('#cvTfs [data-tf="1h"]').click();

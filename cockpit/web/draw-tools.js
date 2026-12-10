@@ -501,7 +501,7 @@ const DrawTools = (function () {
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
         path.push({ t: b.time, p: b.close });
       }
-      return keep({ path, exit, entered });
+      return keep({ path, exit, entered, guess: waiting }); // guess: the minutes are still on their way, the answer may change
     }
 
     // ---- creating, selecting, dragging
