@@ -58,15 +58,62 @@ MS = {
 
 import pathlib  # noqa: E402
 
+# a computer with no history (CI) reads the real candles the browser tests play from a fixture: ALGO from 8 to 15 January
+# 2024, with the days around each date that SPANS asks, read once from the Kraken history (tests/fixtures)
+FIXTURE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "..",
+    "tests",
+    "fixtures",
+    "algo-2024-01.json.gz",
+)
+
+
+def from_fixture():
+    import gzip
+    import json
+
+    with gzip.open(FIXTURE, "rt", encoding="utf-8") as f:
+        fx = json.load(f)
+    spans = fx["tf"]
+    for tf, (before, after) in SPANS.items():
+        t0, t1 = day - before * DAY, until + after * DAY - MS[tf]
+        if coin != fx["market"] or t0 < spans[tf]["from"] or t1 > spans[tf]["to"]:
+            sys.exit(
+                f"no Kraken history on this computer, and the fixture holds {fx['market']} from {fx['first']} to "
+                f"{fx['last']} only: this browser test plays a real day and needs it"
+            )
+    return {
+        tf: [r for r in spans[tf]["rows"] if t0 <= r[0] <= t1]
+        for tf, (t0, t1) in ranges().items()
+    }
+
+
+def ranges():
+    return {
+        tf: (day - before * DAY, until + after * DAY - MS[tf])
+        for tf, (before, after) in SPANS.items()
+    }
+
+
+store = candle_store.CandleStore(os.path.join(folder, "candles.sqlite"), local=None)
 if not os.path.exists(kraken_history.default_db()):
-    sys.exit(
-        "no Kraken history on this computer: this browser test plays a real day and needs it"
-    )
+    for tf, rows in from_fixture().items():
+        t0, t1 = ranges()[tf]
+        n = store._insert(
+            coin,
+            tf,
+            [[t // 1000, o, h, lo, c, c, v, 1] for t, o, h, lo, c, v in rows],
+            t1,
+        )
+        store._add_coverage(coin, tf, t0, t1, False)
+        print(tf, n, "(fixture)")
+    store.close()
+    sys.exit(0)
 # opened read only, by a file URI built safely (a '#' or a '%' in the path never changes what is opened)
 history = sqlite3.connect(
     pathlib.Path(kraken_history.default_db()).as_uri() + "?mode=ro", uri=True
 )
-store = candle_store.CandleStore(os.path.join(folder, "candles.sqlite"), local=None)
 for tf, (before, after) in SPANS.items():
     t0, t1 = day - before * DAY, until + after * DAY - MS[tf]
     if tf == "1m":
