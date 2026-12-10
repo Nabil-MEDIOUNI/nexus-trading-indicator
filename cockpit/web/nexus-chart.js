@@ -165,7 +165,9 @@
       layout: { background: { type: "solid", color: THEME.background }, textColor: THEME.text, fontSize: THEME.fontSize, attributionLogo: false, panes: { separatorColor: "#EBEBEB" } },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       crosshair: { mode: LWC.CrosshairMode.Normal, vertLine: { color: THEME.crosshair, style: LWC.LineStyle.Dashed, labelBackgroundColor: "#131722" }, horzLine: { color: THEME.crosshair, style: LWC.LineStyle.Dashed, labelBackgroundColor: "#131722" } },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: THEME.topMargin, bottom: THEME.bottomMargin } },
+      // the price scale is as wide from the first paint as the widest market's prices need (58 to 76 px, measured on every
+      // market on 10 December 2026): it never grows when the candles come in, so the chart never moves (page.spec.js)
+      rightPriceScale: { borderVisible: false, minimumWidth: 80, scaleMargins: { top: THEME.topMargin, bottom: THEME.bottomMargin } },
       timeScale: { borderVisible: false, barSpacing: THEME.barSpacing, rightOffset: 10, timeVisible: true, secondsVisible: false, tickMarkFormatter: opts.blind ? blindTick : tickFormat },
       localization: { timeFormatter: opts.blind ? blindTime : timeFormat },
     });
