@@ -117,7 +117,11 @@ class CandleStore:
         local=None,
     ):
         self.path = path
-        self.fetch = fetch
+        self._upstream = fetch
+        # Kraken just failed: until this moment (monotonic) every call fails at once instead of waiting out its timeout
+        # again (10 December 2026: with Kraken silent, each of the chart's answers waited 20 s, one after the other)
+        self._down_until = 0.0
+        self.down_for = 30.0
         # the local Kraken history (kraken_history.History) or None: it answers the ranges Kraken's API no longer has
         self.local = local
         self.clock = clock
@@ -147,6 +151,16 @@ class CandleStore:
     def close(self):
         with self._db_lock:
             self._db.close()
+
+    def fetch(self, pair, interval_min, since_sec):
+        """Kraken's rows, or UpstreamError at once while a failure is under down_for seconds old."""
+        if time.monotonic() < self._down_until:
+            raise UpstreamError("Kraken could not be reached a moment ago")
+        try:
+            return self._upstream(pair, interval_min, since_sec)
+        except UpstreamError:
+            self._down_until = time.monotonic() + self.down_for
+            raise
 
     # ---- small helpers
 
