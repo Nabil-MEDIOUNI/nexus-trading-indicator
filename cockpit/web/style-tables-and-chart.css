@@ -138,14 +138,14 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .cv-tfs { display: flex; gap: 2px; flex-wrap: wrap; }
 .cv-status { font-size: var(--text-xs); color: var(--ink2); }
 .cv-wrap { position: relative; height: calc(100vh - 210px); min-height: 420px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
-.nx-table { position: absolute; top: 8px; right: 72px; z-index: 3; font: 600 10px/1.5 var(--font); background: #131722; color: #fff; border-radius: 4px; padding: 4px 6px; pointer-events: none; }
+.nx-table { position: absolute; top: 8px; right: 88px; z-index: 3; font: 600 10px/1.5 var(--font); background: #131722; color: #fff; border-radius: 4px; padding: 4px 6px; pointer-events: none; }
 .nx-table:empty { display: none; }
 .nx-table table { border-collapse: collapse; }
 .nx-table th, .nx-table td { padding: 1px 6px; text-align: center; }
 .nx-table th { color: #b2b5be; font-weight: 500; }
 .nx-table td.tf { text-align: left; }
 .nx-table .up { color: #22ab94; } .nx-table .down { color: #f7525f; } .nx-table .flat { color: #787b86; }
-@media (max-width: 767px) { .cv-wrap { height: 60vh; } .nx-table { right: 56px; font-size: 9px; } }
+@media (max-width: 767px) { .cv-wrap { height: 60vh; } .nx-table { right: 88px; font-size: 9px; } }
 
 /* ---- drawing tools: the trader's TradingView favorites in a full-height column on the chart's left, like TradingView's toolbar */
 .dt-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; box-sizing: border-box; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: #fff; border-right: 4px solid #f0f3fa; }
@@ -377,7 +377,7 @@ html[data-tab="reviews"] .cv-wrap > .cv-chart, html[data-tab="reviews"] .cv-wrap
 .ind-foot { padding: 14px 24px; }
 .ind-dlg { width: min(480px, calc(100vw - 32px)); }
 /* the Nexus table smaller in the right corner */
-.nx-table { font-size: 9px; top: 6px; right: 66px; }
+.nx-table { font-size: 9px; top: 6px; right: 88px; } /* 8 px clear of the price scale, 80 px wide (nexus-chart.js) */
 .nx-table th, .nx-table td { padding: 3px 5px; line-height: 1.1; }
 
 /* Nexus settings: one page per module, the modules on the left */

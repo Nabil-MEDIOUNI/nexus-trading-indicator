@@ -198,7 +198,7 @@
 
 /* The layouts checked on every page at 360 to 1920px (2026-10-10). */
 /* the legend ends before the Nexus table, so it wraps instead of running under it */
-.cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 80px - 252px); }
+.cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 88px - 252px); }
 /* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
 @container (max-width: 560px) { .rp-bar select, .rp-bar label[for="rpSpeed"] { display: none; } }
 @container (max-width: 440px) { .rp-bar .rp-time { display: none; } }

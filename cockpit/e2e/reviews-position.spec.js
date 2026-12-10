@@ -147,6 +147,12 @@ test.describe("Reviews", () => {
     await page.locator("#reviewGo").click();
     await expect.poll(async () => { const t = (await trades(page)).find((x) => x.id === mine.id); return [t.ready, !!t.entryChart]; }).toEqual([true, true]);
     await expect(page.locator('[data-part="talk"]')).toBeVisible({ timeout: 10000 });
+    // after Go the page fills in and the chart rescales: the bar finds its place again, off every handle (10 December 2026: it
+    // kept its place and lay on the moved target)
+    const coveredNow = () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === "trade-position"), r = document.getElementById("cvChart").getBoundingClientRect(), m = document.getElementById("dtMenu").getBoundingClientRect();
+      if (document.getElementById("dtMenu").hidden) return 0;
+      return [0, 1, 2].map((i) => ({ x: r.left + c.xOf(d.points[i].t), y: r.top + c.series.priceToCoordinate(d.points[i].p) })).filter((q) => q.x >= m.left - 4 && q.x <= m.right + 4 && q.y >= m.top - 4 && q.y <= m.bottom + 4).length; });
+    await expect.poll(coveredNow).toBe(0);
     await expect(page.locator("#reviewLock")).toBeVisible();
     await expect(page.locator("#reviewGo")).toHaveCount(0);
     // moved after Go: the page says so and offers Go again, nothing is read behind the trader's back

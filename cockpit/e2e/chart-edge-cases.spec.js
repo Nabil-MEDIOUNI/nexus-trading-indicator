@@ -113,3 +113,25 @@ test("a market with no stored candle yet: the chart draws Kraken's candles when 
   await page.waitForTimeout(500);
   expect(errors).toEqual([]);
 });
+
+test("the price scale is as wide before the candles as after, for every coin, and the Nexus table stays 8 px clear of it", async ({ page }) => {
+  // CI on Linux, 10 December 2026: the scale grew from 56 to 70 px when ALGO's candles came in and moved the chart (page.spec.js
+  // measured the shift). It is 80 px from the first paint now, and the table, placed by the stylesheet, kept off its labels
+  test.setTimeout(180000);
+  await fakeCoins(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/chart?asof=${ASOF}`);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.ready);
+  const measure = () => page.evaluate(() => {
+    const t = document.querySelector("#cvTable"), q = t && t.getBoundingClientRect(), box = document.querySelector("#cvChart").getBoundingClientRect();
+    return { scale: ChartView.chart.priceScaleWidth(), gap: q && q.width ? box.right - ChartView.chart.priceScaleWidth() - q.right : null };
+  });
+  const first = await measure();
+  expect(first.scale, "the scale's width at the first paint").toBe(80);
+  for (const coin of Object.keys(COINS)) for (const tf of ["15m", "1d"]) {
+    await show(page, coin, tf);
+    const m = await measure();
+    expect(m.scale, `${coin} ${tf}: the scale's width`).toBe(80);
+    if (m.gap !== null) expect(m.gap, `${coin} ${tf}: the table's gap to the scale`).toBeGreaterThanOrEqual(8);
+  }
+});

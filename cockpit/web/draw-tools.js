@@ -174,6 +174,7 @@ const DrawTools = (function () {
     nc.series.attachPrimitive(prim);
     // what one pane shows: its own drawings, the one being drawn there, the magnet's mark
     function paintPane(pane, ctx, size) {
+      if (pane === "main" && selected && !drag) placeSoon(); // the chart moved or rescaled: the bar finds its place again
       inPane(pane, () => {
         for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) drawOne(ctx, size, d, d === selected);
         if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
@@ -724,6 +725,14 @@ const DrawTools = (function () {
     // The bar sits at the top centre of the chart (the stylesheet). When the drawing it belongs to lies under it there (a
     // review's position opens in the middle of the chart), it moves to the side of the drawing, left when there is room, so
     // every handle of the drawing can be grabbed. After a move of the drawing it finds its place again.
+    // once a frame at most, after the chart has painted: a view that moves or rescales the drawing (the page filling in after
+    // Go, 10 December 2026) moved the target under the bar, which kept the place it took before
+    let placing = false;
+    function placeSoon() {
+      if (placing) return;
+      placing = true;
+      requestAnimationFrame(() => { placing = false; placeMenu(); });
+    }
     function placeMenu() {
       const m = ui.menu;
       m.style.left = ""; m.style.transform = ""; m.style.top = "";
