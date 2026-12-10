@@ -21,7 +21,7 @@ const PAGES = [
 const TRADE_PAGES = new Set(["/reviews", "/backtest", "/forward"]);
 
 // what the shared look is made of: the frame's spacing, the icon's disc, the title's and the text's type
-const look = (page, scope = "") => page.locator(`${scope} .empty-state:visible`.trim()).evaluate((el) => {
+const lookOnce = (page, scope = "") => page.locator(`${scope} .empty-state:visible`.trim()).evaluate((el) => {
   const c = (e, keys) => { const s = getComputedStyle(e); return keys.map((k) => s[k]).join(" "); };
   return {
     classes: [el.className, ...[...el.children].filter((x) => !x.matches(".btn")).map((x) => x.className)].join(" | "), // the one button is optional
@@ -31,6 +31,14 @@ const look = (page, scope = "") => page.locator(`${scope} .empty-state:visible`.
     text: c(el.querySelector(".empty-state-text"), ["fontSize", "fontWeight", "lineHeight", "color", "marginTop"]),
   };
 });
+
+// read again while the state was swapped for a new one under the read: a detached element has no computed style, every
+// value blank (CI, 10 December 2026: Backtest's frame, icon and type all read "")
+async function look(page, scope = "") {
+  let l = null;
+  await expect.poll(async () => { l = await lookOnce(page, scope).catch(() => null); return !!(l && l.frame.trim()); }).toBe(true);
+  return l;
+}
 
 async function oneEmptyState(page, [name, url, icon, title, text]) {
   await page.goto(`${url}?asof=${ASOF}`);
