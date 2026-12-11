@@ -612,13 +612,29 @@ class TheCardsFacts(Case):
         )
         self.assertEqual(self.text(got, "next"), "When every market is ready.")
 
+    def test_a_backup_can_be_made_now_only_when_the_desk_is_ready_and_idle(self):
+        # 2026-12-11, the trader: "in settings page i want to be able to create a backup immediately"
+        self.make()
+        k = self.keeper()
+        self.assertTrue(B.facts(NOW + MIN, keeper=k, folder=self.out)["canMake"])
+        self.assertFalse(
+            B.facts(NOW + MIN, keeper=k, folder=self.out, ready=False)["canMake"]
+        )
+        for step in ("history", "copy"):
+            k.state.update(running=True, step=step, startedAt=NOW)
+            self.assertFalse(
+                B.facts(NOW + MIN, keeper=k, folder=self.out)["canMake"], step
+            )
+
     def test_a_server_that_makes_none_reads_nothing(self):
         with (
             mock.patch.object(B, "KEEPER", None),
             mock.patch.object(B, "sets", side_effect=AssertionError("read")),
         ):
             got = B.facts(NOW)
-        self.assertEqual((got["makes"], got["rows"]), (False, []))
+        self.assertEqual(
+            (got["makes"], got["canMake"], got["rows"]), (False, False, [])
+        )
 
 
 class TheRoute(base.ServerCase):

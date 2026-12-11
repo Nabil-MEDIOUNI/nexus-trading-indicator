@@ -332,7 +332,7 @@ test.describe("the desk", () => {
     // the desk that makes them (its facts from a stand-in answer, the folder through the real settings and their checks)
     let copyTo = null;
     const DRIVE = process.platform === "win32" ? "G:\\My Drive\\Nexus backups" : "/mnt/g/My Drive/Nexus backups";
-    const facts = () => ({ makes: true, copyTo, rows: [
+    const facts = () => ({ makes: true, canMake: false, copyTo, rows: [
       { key: "last", name: "Last backup", text: "21:04. Every market to 21:02. 16.8 GB.", level: "current" },
       { key: "where", name: "Kept in", text: "C:\\Users\\me\\backups", level: "current" },
       { key: "next", name: "Next backup", text: "16 Dec 21:04.", level: "current" },
@@ -342,7 +342,7 @@ test.describe("the desk", () => {
     await page.route("**/api/settings", async (r) => { const res = await r.fetch(); const j = await res.json(); if (r.request().method() === "POST" && res.ok()) copyTo = j.settings.backupCopyTo; await r.fulfill({ response: res, json: j }); });
     await page.reload();
     await expect(card.locator(".set-fact dt")).toHaveText(["Last backup", "Kept in", "Next backup", "Extra copy"]);
-    // no button makes a backup: it stays automatic. The one action is on the extra copy's line
+    // a backup that cannot be made now (a desk not ready, one under way) offers no button. The one action is on the copy's line
     await expect(card.locator("button:visible")).toHaveText(["Choose a folder"]);
     await expect(page.locator("#setCopyEdit")).toBeHidden();
     await card.locator("#setCopyChoose").click();
@@ -385,6 +385,59 @@ test.describe("the desk", () => {
         expect(b.x + b.width, `${width}`).toBeLessThanOrEqual(c.x + c.width + 0.5);
       }
       expect(c.x + c.width).toBeLessThanOrEqual(width);
+    }
+  });
+
+  test("Settings, Your data: Make a backup now sits on the last backup's line, only while a backup can be made", async ({ page }) => {
+    // 2026-12-11, the trader: "in settings page i want to be able to create a backup immediately". The backups stay in the
+    // desk's own folder, the extra copy goes to the folder he chose
+    let canMake = true, making = false, posts = 0, refuse = null;
+    const facts = () => ({ makes: true, canMake, copyTo: null, rows: [
+      making ? { key: "last", name: "Last backup", text: "Making one now: the history, started today 21:10.", level: "working" }
+        : { key: "last", name: "Last backup", text: "Today 21:04. Every market to today 21:02. 16.8 GB.", level: "current" },
+      { key: "where", name: "Kept in", text: "C:\\Users\\me\\backups", level: "current" },
+      { key: "next", name: "Next backup", text: "16 Dec 21:04.", level: "current" },
+      { key: "copy", name: "Extra copy", text: "None. A copy in your Google Drive folder survives a lost laptop.", level: "current" },
+    ] });
+    await page.route("**/api/status/backup", (r) => {
+      if (r.request().method() !== "POST") return r.fulfill({ json: facts() });
+      posts++;
+      if (refuse) return r.fulfill({ status: 409, json: { error: refuse, code: "not_ready" } });
+      return r.fulfill({ json: { running: false } }); // the keeper starts it a moment later
+    });
+    await page.goto(`/settings/data?asof=${ASOF}`);
+    const card = page.locator(".set-backup-card"), note = page.locator("#setCopyNote");
+    const now = card.locator('.set-fact[data-key="last"] #setBackupNow');
+    await expect(card.locator("button:visible")).toHaveText(["Make a backup now", "Choose a folder"]);
+    await expect(now.locator("svg use")).toHaveAttribute("href", "#i-download");
+    // asked: said, and the button stays away while the keeper has not yet said the backup is under way
+    await now.click();
+    await expect(note).toHaveText("The backup starts. Its line says when it is made.");
+    expect(posts).toBe(1);
+    await expect(card.locator("#setBackupNow")).toHaveCount(0);
+    // under way: the line says so, no button
+    making = true; canMake = false;
+    await page.evaluate(() => document.querySelector("#setCopyChoose").click()); // any repaint reads the facts again
+    await page.keyboard.press("Escape");
+    await expect(card.locator('.set-fact[data-key="last"] dd')).toHaveText("Making one now: the history, started today 21:10.");
+    await expect(card.locator("#setBackupNow")).toHaveCount(0);
+    // made: the button is back
+    making = false; canMake = true;
+    await page.evaluate(() => document.querySelector("#setCopyChoose").click());
+    await page.keyboard.press("Escape");
+    await expect(card.locator("#setBackupNow")).toBeVisible();
+    // refused by the server: its reason under the card, nothing started
+    refuse = "A backup is made when every market is ready.";
+    await card.locator("#setBackupNow").click();
+    await expect(note).toHaveText("No backup was started: A backup is made when every market is ready.");
+    await expect(note).toHaveAttribute("data-bad", "1");
+    // the button inside the card at each width, on the line it acts on
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(card.locator("#setBackupNow")).toBeVisible();
+      const c = await card.boundingBox(), b = await card.locator("#setBackupNow").boundingBox();
+      expect(b.x, `${width}`).toBeGreaterThanOrEqual(c.x);
+      expect(b.x + b.width, `${width}`).toBeLessThanOrEqual(c.x + c.width + 0.5);
     }
   });
 

@@ -212,11 +212,18 @@
     const plain = (t) => (window.NexusText ? NexusText.plainText(t) : t);
     const tell = (t, bad) => { note.hidden = !t; note.textContent = t ? plain(t) : ""; note.dataset.bad = bad ? "1" : ""; };
     let copyTo = null;
+    let asked = 0; // the moment Make a backup now was answered: the button stays away until the line says one is under way
     const btn = (id, ic, words) => `<button type="button" class="btn sm" id="${id}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${ic}"/></svg><span>${words}</span></button>`;
     function paint(got) {
       copyTo = got.copyTo || null;
+      const lastRow = (got.rows || []).find((r) => r.key === "last");
+      if (asked && ((lastRow && lastRow.level === "working") || Date.now() - asked > 60000)) asked = 0;
       if (!got.makes) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>${esc(plain(got.text || ""))}</dd></div>`; facts.removeAttribute("aria-busy"); return; }
-      facts.innerHTML = got.rows.map((r) => `<div class="set-fact" data-key="${esc(r.key)}" data-level="${esc(r.level)}"><dt>${esc(r.name)}</dt><dd>${esc(plain(r.text))}</dd>${r.key === "copy" && edit.hidden ? `<div class="set-fact-acts">${copyTo ? btn("setCopyChange", "pencil", "Change") + btn("setCopyStop", "x", "Stop") : btn("setCopyChoose", "plus", "Choose a folder")}</div>` : ""}</div>`).join("");
+      // each action on the line it acts on, shown only when it can act: Make a backup now on the last backup's line
+      // (2026-12-11, the trader: "in settings page i want to be able to create a backup immediately")
+      const acts = (r) => r.key === "last" && got.canMake && !asked ? `<div class="set-fact-acts">${btn("setBackupNow", "download", "Make a backup now")}</div>`
+        : r.key === "copy" && edit.hidden ? `<div class="set-fact-acts">${copyTo ? btn("setCopyChange", "pencil", "Change") + btn("setCopyStop", "x", "Stop") : btn("setCopyChoose", "plus", "Choose a folder")}</div>` : "";
+      facts.innerHTML = got.rows.map((r) => `<div class="set-fact" data-key="${esc(r.key)}" data-level="${esc(r.level)}"><dt>${esc(r.name)}</dt><dd>${esc(plain(r.text))}</dd>${acts(r)}</div>`).join("");
       facts.removeAttribute("aria-busy");
     }
     async function read() {
@@ -236,6 +243,17 @@
     }
     facts.addEventListener("click", async (e) => {
       const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "setBackupNow") {
+        b.disabled = true;
+        try {
+          const r = await fetch("/api/status/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.message || j.error || `The server answered ${r.status}.`);
+          asked = Date.now();
+          tell("The backup starts. Its line says when it is made.");
+        } catch (err) { tell(`No backup was started: ${err.message}`, true); }
+        read();
+      }
       if (b.id === "setCopyChoose" || b.id === "setCopyChange") open(true);
       if (b.id === "setCopyStop") {
         const was = copyTo; b.disabled = true;

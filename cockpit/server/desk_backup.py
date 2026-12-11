@@ -812,6 +812,7 @@ def facts(now, keeper=None, folder=None, ready=True):
     if k is None:
         return {
             "makes": False,
+            "canMake": False,
             "copyTo": None,
             "rows": [],
             "text": "None here. Only the desk that keeps the history makes backups.",
@@ -928,4 +929,6 @@ def facts(now, keeper=None, folder=None, ready=True):
             if last
             else f"{dest}: the first backup is copied there once it is made.",
         )
-    return {"makes": True, "copyTo": dest, "rows": rows}
+    # the card's Make a backup now: only when it can act, the desk ready and no backup or copy under way
+    can = bool(ready and not st.get("running"))
+    return {"makes": True, "canMake": can, "copyTo": dest, "rows": rows}
