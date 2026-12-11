@@ -242,8 +242,8 @@
       const steps = copyTo ? 2 : 1;
       setNow(phase || got.canMake, phase === "make" ? (steps === 2 ? "Making the backup (1 of 2)" : "Making the backup") : phase === "copy" ? "Copying it (2 of 2)" : "");
       lead.textContent = copyTo
-        ? "The desk makes a backup once a week, then copies it to your extra folder, every file checked. Make a backup now does both."
-        : "The desk makes a backup once a week: the history, the market map, your data and your setups, every file checked.";
+        ? "Each week a backup is made here, then copied to your extra folder."
+        : "Each week a backup is made here.";
       const copyState = by.copy ? by.copy.text.startsWith(copyTo || "\u0000") ? by.copy.text.slice(copyTo.length).replace(/^[.:]\s*/, "") : by.copy.text : "";
       const here = [
         by.last && row("Last backup", esc(plain(by.last.text)), by.last.level, "", "last"),

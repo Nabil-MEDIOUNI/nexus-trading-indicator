@@ -416,7 +416,7 @@ test.describe("the desk", () => {
     const card = page.locator(".set-backup-card"), now = card.locator(".set-card-h #setBackupNow"), note = page.locator("#setCopyNote");
     const copyState = card.locator('.set-fact[data-key="copystate"] dd');
     await expect(now).toHaveText("Make a backup now");
-    await expect(card.locator("#setBackupLead")).toHaveText("The desk makes a backup once a week, then copies it to your extra folder, every file checked. Make a backup now does both.");
+    await expect(card.locator("#setBackupLead")).toHaveText("Each week a backup is made here, then copied to your extra folder.");
     await expect(copyState).toHaveText("The last backup is there, checked file by file today 21:58.");
     // at the click: busy at once, a spinning loader, step 1 of 2, before the keeper says anything
     await now.click();
