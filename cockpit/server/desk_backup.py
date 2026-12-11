@@ -36,6 +36,7 @@ checked against the record first, nothing moves if one differs, and data already
 `python cockpit/tools/kraken_history.py verify <set folder>` checks a set without moving anything.
 """
 
+import datetime as dt
 import hashlib
 import json
 import os
@@ -876,7 +877,15 @@ def facts(now, keeper=None, folder=None, ready=True):
     elif not ready:
         add("next", "Next backup", "When every market is ready again.")
     else:
-        add("next", "Next backup", W(last[0]["made"] + EVERY_MS, now) + ".")
+        # always its weekday and its date: "Wed 21:30" read like the Wednesday of the last one (2026-12-11)
+        nt = dt.datetime.fromtimestamp(
+            (last[0]["made"] + EVERY_MS) / 1000, desk_status.BERLIN
+        )
+        add(
+            "next",
+            "Next backup",
+            f"{nt.strftime('%a')} {nt.day} {nt.strftime('%b %H:%M')}.",
+        )
     dest = k.copy_dest()
     if not dest:
         add(

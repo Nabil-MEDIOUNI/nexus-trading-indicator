@@ -70,8 +70,8 @@
       <div class="set-headrow"><h2>Your data</h2></div>
       <p class="set-lead">Everything stays on this computer: no account, no server on the internet, no tracking.</p>
       <section class="set-card set-backup-card" aria-labelledby="setBackupH">
-        <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><div><h3 id="setBackupH">Backups</h3><p>Once a week the desk saves the history, the market map, your data and your setups in one set, every file checked. A new computer starts from it in minutes.</p></div></div>
-        <dl class="set-facts" id="setBackupFacts" aria-busy="true"></dl>
+        <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><div><h3 id="setBackupH">Backups</h3><p id="setBackupLead">The desk saves the history, the market map, your data and your setups in one set, every file checked. A new computer starts from it in minutes.</p></div><button type="button" class="btn sm" id="setBackupNow" hidden><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>Make a backup now</span></button></div>
+        <div class="set-backup-groups" id="setBackupFacts" aria-busy="true"></div>
         <div class="set-copy-edit" id="setCopyEdit" hidden>
           <label class="set-confirm-l" for="setCopyTo">The folder for the extra copy</label>
           <div class="set-confirm"><input id="setCopyTo" autocomplete="off" spellcheck="false" placeholder="G:\\My Drive\\Nexus backups" aria-describedby="setCopyToH"><button type="button" class="btn" id="setCopySave" disabled><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Use this folder</span></button><button type="button" class="btn" id="setCopyCancel">Cancel</button></div>
@@ -212,20 +212,54 @@
     const plain = (t) => (window.NexusText ? NexusText.plainText(t) : t);
     const tell = (t, bad) => { note.hidden = !t; note.textContent = t ? plain(t) : ""; note.dataset.bad = bad ? "1" : ""; };
     let copyTo = null;
-    let asked = 0; // the moment Make a backup now was answered: the button stays away until the line says one is under way
+    // The card in two groups (2026-12-11, the trader: "the button is for the main backup or both?"): On this computer, then
+    // the Extra copy. Make a backup now sits in the card's head because it does both: a backup here, then its copy. At the
+    // click it turns busy and says which of the two steps runs, until the copy is checked. While busy the card reads its
+    // facts every 2 seconds, else every 15
+    const now = $("setBackupNow"), lead = $("setBackupLead");
+    let asked = 0, phase = null; // phase: "make", "copy" or null
     const btn = (id, ic, words) => `<button type="button" class="btn sm" id="${id}"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${ic}"/></svg><span>${words}</span></button>`;
+    function setNow(show, busyWords) {
+      now.hidden = !show;
+      now.disabled = !!busyWords; now.classList.toggle("busy", !!busyWords);
+      if (busyWords) now.setAttribute("aria-busy", "true"); else now.removeAttribute("aria-busy");
+      now.querySelector("use").setAttribute("href", busyWords ? "#i-loader" : "#i-download");
+      now.querySelector("span").textContent = busyWords || "Make a backup now";
+    }
+    const row = (name, dd, level, acts, key) => `<div class="set-fact" data-key="${key}" data-level="${level || "current"}"><dt>${esc(name)}</dt><dd>${dd}</dd>${acts ? `<div class="set-fact-acts">${acts}</div>` : ""}</div>`;
+    const code = (t) => `<code class="set-fact-path">${esc(t)}</code>`;
     function paint(got) {
       copyTo = got.copyTo || null;
-      const lastRow = (got.rows || []).find((r) => r.key === "last");
-      if (asked && ((lastRow && lastRow.level === "working") || Date.now() - asked > 60000)) asked = 0;
-      if (!got.makes) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>${esc(plain(got.text || ""))}</dd></div>`; facts.removeAttribute("aria-busy"); return; }
-      // each action on the line it acts on, shown only when it can act: Make a backup now on the last backup's line
-      // (2026-12-11, the trader: "in settings page i want to be able to create a backup immediately")
-      const acts = (r) => r.key === "last" && got.canMake && !asked ? `<div class="set-fact-acts">${btn("setBackupNow", "download", "Make a backup now")}</div>`
-        : r.key === "copy" && edit.hidden ? `<div class="set-fact-acts">${copyTo ? btn("setCopyChange", "pencil", "Change") + btn("setCopyStop", "x", "Stop") : btn("setCopyChoose", "plus", "Choose a folder")}</div>` : "";
-      facts.innerHTML = got.rows.map((r) => `<div class="set-fact" data-key="${esc(r.key)}" data-level="${esc(r.level)}"><dt>${esc(r.name)}</dt><dd>${esc(plain(r.text))}</dd>${acts(r)}</div>`).join("");
+      if (!got.makes) { setNow(false); facts.innerHTML = `<dl class="set-facts">${row("Backups", esc(plain(got.text || "")), "", "", "none")}</dl>`; facts.removeAttribute("aria-busy"); return; }
+      const by = Object.fromEntries((got.rows || []).map((r) => [r.key, r]));
+      const making = !!(by.last && by.last.level === "working");
+      const copying = !!(by.copy && by.copy.level === "working" && /copying/i.test(by.copy.text));
+      const copyDue = !!(copyTo && by.copy && /copied there next/.test(by.copy.text));
+      if (making || copying) asked = 0; // the keeper took it: the steps it says lead from here
+      // busy from the click until the copy is checked: a made backup with its copy still due is the gap between the two steps
+      phase = making ? "make" : copying ? "copy" : (asked || phase) && copyDue ? "copy" : asked && Date.now() - asked < 60000 ? "make" : null;
+      if (!phase) asked = 0;
+      const steps = copyTo ? 2 : 1;
+      setNow(phase || got.canMake, phase === "make" ? (steps === 2 ? "Making the backup (1 of 2)" : "Making the backup") : phase === "copy" ? "Copying it (2 of 2)" : "");
+      lead.textContent = copyTo
+        ? "The desk makes a backup once a week, then copies it to your extra folder, every file checked. Make a backup now does both."
+        : "The desk makes a backup once a week: the history, the market map, your data and your setups, every file checked.";
+      const copyState = by.copy ? by.copy.text.startsWith(copyTo || "\u0000") ? by.copy.text.slice(copyTo.length).replace(/^[.:]\s*/, "") : by.copy.text : "";
+      const here = [
+        by.last && row("Last backup", esc(plain(by.last.text)), by.last.level, "", "last"),
+        by.next && row("Next backup", esc(plain(by.next.text)), by.next.level, "", "next"),
+        by.where && row("Folder", code(by.where.text), "", "", "where"),
+      ].filter(Boolean).join("");
+      const acts = edit.hidden ? (copyTo ? btn("setCopyChange", "pencil", "Change") + btn("setCopyStop", "x", "Stop") : btn("setCopyChoose", "plus", "Choose a folder")) : "";
+      const extra = copyTo
+        ? row("Folder", code(copyTo), "", acts, "copy") + row("Last copy", esc(plain(phase === "make" ? "Waits for the new backup." : copyState.charAt(0).toUpperCase() + copyState.slice(1))), phase ? "working" : by.copy.level, "", "copystate")
+        : row("Folder", esc(plain(copyState)), "", acts, "copy");
+      facts.innerHTML = `<h4 class="set-facts-h">On this computer</h4><dl class="set-facts">${here}</dl><h4 class="set-facts-h">Extra copy</h4><dl class="set-facts">${extra}</dl>`;
       facts.removeAttribute("aria-busy");
+      schedule(phase ? 2000 : 15000);
     }
+    let timer = 0;
+    function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { if (!facts.isConnected) return; if (edit.hidden) read(); else schedule(ms); }, ms); }
     async function read() {
       try { const r = await fetch("/api/status/backup", { cache: "no-store" }); paint(await r.json()); }
       catch (e) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>The server did not answer.</dd></div>`; }
@@ -241,19 +275,18 @@
       if (!r.ok) throw new Error(j.message || j.error || `The server answered ${r.status}.`);
       return j.settings.backupCopyTo;
     }
+    now.addEventListener("click", async () => {
+      asked = Date.now(); phase = "make"; tell("");
+      setNow(true, copyTo ? "Making the backup (1 of 2)" : "Making the backup"); // busy at once, before the server answers
+      try {
+        const r = await fetch("/api/status/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.message || j.error || `The server answered ${r.status}.`);
+      } catch (err) { asked = 0; phase = null; tell(`No backup was started: ${err.message}`, true); }
+      read();
+    });
     facts.addEventListener("click", async (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if (b.id === "setBackupNow") {
-        b.disabled = true;
-        try {
-          const r = await fetch("/api/status/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(j.message || j.error || `The server answered ${r.status}.`);
-          asked = Date.now();
-          tell("The backup starts. Its line says when it is made.");
-        } catch (err) { tell(`No backup was started: ${err.message}`, true); }
-        read();
-      }
       if (b.id === "setCopyChoose" || b.id === "setCopyChange") open(true);
       if (b.id === "setCopyStop") {
         const was = copyTo; b.disabled = true;
@@ -272,7 +305,6 @@
       catch (err) { tell(`This folder cannot be used: ${err.message.replace(/^Backup copy: /, "")}`, true); use.disabled = false; }
     });
     read();
-    const tick = setInterval(() => { if (!facts.isConnected) clearInterval(tick); else if (edit.hidden) read(); }, 15000); // a copy under way says when it ends
   }
   function wire() {
     wireBackup();

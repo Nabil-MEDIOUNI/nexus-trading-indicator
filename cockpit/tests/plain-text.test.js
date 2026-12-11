@@ -86,6 +86,7 @@ test("plainText: a date and its time, a day and its month, a number and its unit
   // 2026-12-09, the status panel: "until Thu" on one line and "00:39" on the next
   const nb = (t) => plainText(t).replace(/\u00a0/g, "~");
   assert.strictEqual(nb("about 5 hours left, until Thu 00:39."), "about 5~hours left, until Thu~00:39.");
+  assert.strictEqual(nb("checked file by file today 21:58, Today 09:00"), "checked file by file today~21:58, Today~09:00"); // 2026-12-11, 390 px
   assert.strictEqual(nb("Away 2 days and 3 hours, from Fri 18:02 to 21:10."), "Away 2~days and 3~hours, from Fri~18:02 to 21:10.");
   assert.strictEqual(nb("began, 3 Dec 18:02."), "began, 3~Dec~18:02.");
   assert.strictEqual(nb("9 December 2026"), "9~December~2026");

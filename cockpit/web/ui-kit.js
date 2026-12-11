@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 // "00:39" on the next, 2026-12-09): a no-break space joins them
 const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 const GLUE = [
-  new RegExp(`\\b((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*) (?=\\d{1,2}(?::\\d\\d| ${MON}))`, "g"), // Thu 00:39, Thu 3 Dec
+  new RegExp(`\\b((?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*|[Tt]oday|[Yy]esterday|[Tt]omorrow)) (?=\\d{1,2}(?::\\d\\d| ${MON}))`, "g"), // Thu 00:39, Thu 3 Dec, today 21:58
   new RegExp(`\\b(\\d{1,2}) (?=${MON}\\b)`, "g"), // 3 Dec
   new RegExp(`\\b(${MON}) (?=\\d{1,2}:\\d\\d|\\d{4}\\b)`, "g"), // Dec 18:02, December 2026
   /\b(\d+) (?=(?:second|minute|hour|day|week|month|year)s?\b)/g, // 5 hours

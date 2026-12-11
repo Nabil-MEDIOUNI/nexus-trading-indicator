@@ -286,6 +286,9 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .set-fact dt { font-weight: 600; color: var(--ink); }
 .set-fact dd { margin: 0; color: var(--ink2); overflow-wrap: anywhere; }
 .set-fact[data-level="working"] dd { color: #b45309; }
+.set-fact-path { display: block; font-family: var(--mono, ui-monospace, monospace); font-size: var(--text-xs, 12px); color: var(--ink); overflow-wrap: anywhere; }
+.set-facts-h { margin: 16px 0 8px; font-size: var(--text-xs); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink2); }
+.set-backup-groups > .set-facts-h:first-child { margin-top: 4px; }
 .set-fact-acts { display: flex; gap: 8px; align-self: start; margin-top: calc((1lh - 28px) / 2); }
 .set-copy-edit { display: flex; flex-direction: column; gap: 4px; }
 .set-copy-edit[hidden] { display: none; }

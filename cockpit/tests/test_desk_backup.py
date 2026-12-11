@@ -574,7 +574,7 @@ class TheCardsFacts(Case):
         )
         self.assertEqual(self.text(got, "where"), os.path.abspath(self.out))
         self.assertEqual(
-            self.text(got, "next"), "6 Dec 09:00."
+            self.text(got, "next"), "Sun 6 Dec 09:00."
         )  # a week ahead: its date
         self.assertEqual(
             self.text(got, "copy"),
@@ -611,6 +611,12 @@ class TheCardsFacts(Case):
             "None yet. The first is made when every market is ready.",
         )
         self.assertEqual(self.text(got, "next"), "When every market is ready.")
+
+    def test_the_next_backup_always_says_its_weekday_and_date(self):
+        # 2026-12-11: "Wed 21:30" said two days after a Wednesday backup read as that same Wednesday
+        self.make()
+        got = B.facts(NOW + 2 * 86400000, keeper=self.keeper(), folder=self.out)
+        self.assertEqual(self.text(got, "next"), "Sun 6 Dec 09:00.")
 
     def test_a_backup_can_be_made_now_only_when_the_desk_is_ready_and_idle(self):
         # 2026-12-11, the trader: "in settings page i want to be able to create a backup immediately"
