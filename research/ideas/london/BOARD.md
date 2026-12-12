@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your word to start Step 2
+Waiting for: your answer to Step 2, the names (2.1)
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -32,7 +32,7 @@ Marks: [ ] open, [>] in work, [x] done. A done line names its proof in the log.
 - [x] 0.7 The break tests: one hour with the lid closed, one night of 13 hours off, each time current again by itself. By your word, not measured
 - [x] 0.8 You have read the settings page, and the data folder started empty
 - [x] 0.9 A simulation can deal a day
-- [ ] 0.10 One backup of the history sits outside the laptop. Open: due before Step 5 locks a variant
+- [x] 0.10 One backup of the history sits outside the laptop. By your word of 12 December, not measured
 - [x] 0.11 simulator holds only Simulator work, its old tip has its tag, and the files prove that nothing was lost
 - [x] 0.12 The repo stays public, or it is private: your decision. It goes private later, by your hand. `lab` is not pushed until you say
 

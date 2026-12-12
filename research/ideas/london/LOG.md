@@ -26,3 +26,6 @@ If the board and the log disagree, the log is right. Times are Berlin time. Shee
 - 2026-12-12. 1.8. The rehearsal from commit 0e2da9a passes (`1.8-rehearsal.json`). The clock change weeks: 5 of 5 cases. No edge, flat, 10 seeds: every case to its key, 0 held on 10 of 10. A planted edge, 10 seeds: every case to its key, +0.50R held on 8 of 10 or more, 0 held on none. An edge that fades, flat: +0.513R before the Exam year (0.460 to 0.567), +0.035R inside it (-0.076 to 0.152).
 - 2026-12-12. 1.6. The report built from the saved sheets: `lab/report/index.html` in the data home.
 - 2026-12-12. 1.4. You said the three mornings match your chart: the Asia low taken at 06:03 on 10 December, 08:48 on 11 December and 11:53 on 24 November, with the levels as printed. Step 1 is done.
+- 2026-12-12. 0.10. You said you already made backup copies off the laptop, so no more are needed. Ticked by your word, not measured.
+- 2026-12-12. Port 1112 is not used. You have nothing on it. The lab works with your desk on 1111 alone, and reads from it only.
+- 2026-12-12. Step 2 starts, on your word.
