@@ -46,7 +46,7 @@ Step 1. Open the lab
 - [x] 1.5 The guard refuses a Check outcome
 - [x] 1.6 The report builds from the saved files
 - [x] 1.7 What the code already holds is listed, step by step
-- [>] 1.8 The rehearsal gives its known answers
+- [x] 1.8 The rehearsal gives its known answers
 - [x] 1.9 One backtest is timed
 
 Step 2. Say the family
