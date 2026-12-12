@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your word that the three mornings match your chart (1.4)
+Waiting for: your word to start Step 2
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -42,7 +42,7 @@ Step 1. Open the lab
 - [x] 1.1 The branch, the board and the log exist
 - [x] 1.2 The history and the split are printed
 - [x] 1.3 The tests are green
-- [>] 1.4 Three mornings match your chart
+- [x] 1.4 Three mornings match your chart (your word, 12 December)
 - [x] 1.5 The guard refuses a Check outcome
 - [x] 1.6 The report builds from the saved files
 - [x] 1.7 What the code already holds is listed, step by step
