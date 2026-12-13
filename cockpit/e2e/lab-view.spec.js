@@ -45,8 +45,14 @@ test("the lab's panel asks, saves the answer with its why, and opens the next ex
   expect(xs.first).toBeGreaterThanOrEqual(0);
   expect(xs.first).toBeLessThan(40);
   expect(xs.before == null || xs.before < 0).toBe(true);
+  // then the zoom is the trader's: a step never moves a view he set (2026-12-13: a forced zoom at every step)
+  await page.waitForTimeout(300);
+  const mine = await page.evaluate(() => { const ts = ChartView.chart.chart.timeScale(), r = ts.getVisibleLogicalRange(); const v = { from: r.from - 30, to: r.to - 10 }; ts.setVisibleLogicalRange(v); return v; });
   await page.locator("#rpStep").click();
   expect(await moment(page)).toBe(CUT - 3 * 3600000 + M5);
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ChartView.chart.chart.timeScale().getVisibleLogicalRange());
+  expect(Math.abs(after.from - mine.from)).toBeLessThan(1.5);
   await page.locator("#rpBack").click();
   await expect.poll(() => moment(page)).toBe(CUT - 3 * 3600000);
   // past the example's moment: forward is free up to the day's end

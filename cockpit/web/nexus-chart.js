@@ -241,9 +241,9 @@
     }
     function keepFuture() { const b = state.bars; if (b.length && (!futureTo || openAfter(b[b.length - 1].time, FUTURE / 2) > futureTo)) setFuture(); }
     // a new candle moves the view on by one slot when the last candle was in view (the library did it while it had no slots ahead)
-    // the replay's span (setFrame) fills the chart at every step: from its first candle to the span's end. The chart lays out
-    // its candles one a slot and a quiet market skips candles, so the right edge is the candles shown plus the slots left
-    // until the span's end, never a count of the span's slots (2026-12-13: ZEC in 2018 drifted out of its day)
+    // the replay's span (setFrame) fills the chart once, when the replay is placed: from its first candle to the span's end.
+    // The chart lays out its candles one a slot and a quiet market skips candles, so the right edge is the candles shown plus
+    // the slots left until the span's end, never a count of the span's slots (2026-12-13: ZEC in 2018 drifted out of its day)
     function frameView() {
       const ms = TF_MS[state.tf], b = state.bars, f = rp.frame; if (!b.length || !f) return;
       let i0 = b.findIndex((x) => x.time >= f.from); if (i0 < 0) i0 = b.length;
@@ -251,7 +251,6 @@
       chart.timeScale().setVisibleLogicalRange({ from: base() + i0 - 0.5, to: base() + b.length - 0.5 + left });
     }
     function followNew() {
-      if (rp.on && rp.frame) { frameView(); keepFuture(); return; }
       const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
       if (r && lastL - 1 >= r.from && lastL - 1 <= r.to + 0.5) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
       keepFuture();
