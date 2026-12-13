@@ -899,8 +899,10 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 
 /* the lab's panel on the Chart page (lab-view.js): one question on the chart, the answer, the list of examples */
 .lab-panel .cv-panel-head .k { white-space: nowrap; }
+.lab-panel .lab-kind { margin: 0 0 8px; }
+.lab-panel .lab-reading { margin: 0 0 8px; font-weight: 600; }
 .lab-panel .lab-facts { margin: 0 0 8px; }
-.lab-panel .lab-facts + .lab-facts { margin-bottom: 12px; }
+.lab-panel .lab-replay { margin-bottom: 12px; color: var(--ink2); }
 .lab-panel .lab-answer { display: flex; gap: 8px; margin-bottom: 16px; }
 .lab-panel .lab-answer .btn { flex: 1; justify-content: center; }
 .lab-panel .lab-why-label { display: block; margin-bottom: 4px; color: var(--ink2); font-size: var(--text-xs); }

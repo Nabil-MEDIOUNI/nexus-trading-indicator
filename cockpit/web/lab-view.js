@@ -1,7 +1,8 @@
 // The lab's panel on the Chart page (LAB.md, research/lab): a quick page for one question of the lab, on the Cockpit's
 // own chart, its indicators and its replay. It opens only with ?lab=<sheet> in the address, for example
-// /chart/SOL/5m?at=2022-01-03T14:29Z&cut=1&lab=3.1-examples&n=18. The chart is cut at the example's moment and can never
-// be played past it. The panel asks the sheet's question, saves the trader's yes or no with his why (/api/lab/answers),
+// /chart/SOL/5m?at=2022-01-03T00:00Z&cut=2022-01-03T14:29Z&lab=3.1-examples&n=21. The replay starts at the Asia open and
+// can never be played past the example's moment. The panel says what the example is (a clear case, a near miss, a hard
+// case, in the plan's order) and what the map read. The panel asks the sheet's question, saves the trader's yes or no with his why (/api/lab/answers),
 // and opens the next example. Without ?lab nothing here runs, and the chart is as it always is.
 (function (root) {
   "use strict";
@@ -13,7 +14,8 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
   const day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Berlin" });
-  const KIND = { clear: "a clear case", "near miss": "a near miss", hard: "a hard case" };
+  const KIND = { clear: "Clear case", "near miss": "Near miss", hard: "Hard case" };
+  const kindOf = (e) => `${KIND[e.kind] || e.kind}${e.kindN ? ` ${e.kindN} of ${e.kindOf}` : ""}`;
   const EMPTY = { none: { icon: "chart", title: "This sheet is not made yet", text: "The lab makes it first. Reload this page once it says so." } };
 
   // the replay starts at the Asia open and stops at the example's moment: the trader plays the morning forward to it
@@ -24,18 +26,20 @@
     const box = $("cvPanelLab"); if (!box) return;
     if (!sheet) { box.innerHTML = typeof emptyState === "function" ? emptyState(EMPTY.none) : esc(EMPTY.none.title); return; }
     const list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id];
-    const said = a ? `You said ${a.answer}. It was picked as ${KIND[cur.kind] || cur.kind}.` : "";
+    const said = a ? `Saved: ${a.answer}.` : "";
     box.innerHTML = `
-      <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">${esc(text(`Is this a ${cur.setupName}?`))}</h3><span class="k">${cur.n} of ${list.length}</span></div>
+      <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">${esc(text(`Is this ${/^[AEIOU]/.test(cur.setupName) ? "an" : "a"} ${cur.setupName}?`))}</h3><span class="k">${cur.n} of ${list.length}</span></div>
+      <p class="lab-kind"><span class="pill">${esc(text(kindOf(cur)))}</span></p>
       <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}.`))}</p>
-      <p class="lab-facts">${esc(text(cur.asiaFromBerlin ? `Play the replay forward from the Asia open at ${cur.asiaFromBerlin}. It stops at ${cur.cutBerlin}, Berlin time. Then answer.` : `The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
+      ${cur.reading ? `<p class="lab-reading">${esc(text(cur.reading))}</p>` : ""}
+      <p class="lab-facts lab-replay">${esc(text(cur.asiaFromBerlin ? `Play the replay forward from the Asia open at ${cur.asiaFromBerlin}. It stops at ${cur.cutBerlin}, Berlin time.` : `The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
       <div class="lab-answer" role="group" aria-label="Your answer">${[["yes", "Yes", "i-check"], ["no", "No", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
       <label class="lab-why-label" for="labWhy">Why, in your words</label>
       <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : "")}</textarea>
       <div class="lab-bar"><button type="button" class="btn primary" id="labSave" ${pick ? "" : "disabled"}><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Save and open the next</button></div>
       <p class="lab-said" id="labSaid" role="status">${esc(text(said))}</p>
       <h3 class="lab-list-title">The examples, ${done} of ${list.length} answered</h3>
-      <ol class="lab-list">${list.map((e) => { const x = answers[e.id]; return `<li${e.id === cur.id ? ' aria-current="true"' : ""}><a href="${esc(addressOf(e))}">${esc(text(`${e.n}. ${e.setupName}, ${e.coin}`))}</a><span class="k">${x ? esc(x.answer) : "not yet"}</span></li>`; }).join("")}</ol>`;
+      <ol class="lab-list">${list.map((e) => { const x = answers[e.id]; return `<li${e.id === cur.id ? ' aria-current="true"' : ""}><a href="${esc(addressOf(e))}">${esc(text(`${e.n}. ${e.setupName}, ${kindOf(e)}, ${e.coin}`))}</a><span class="k">${x ? esc(x.answer) : "not yet"}</span></li>`; }).join("")}</ol>`;
   }
 
   async function save() {

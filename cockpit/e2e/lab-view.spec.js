@@ -22,7 +22,7 @@ test("a chart cut at a moment opens on that moment, and the present is never ask
 });
 
 test("the lab's panel asks, saves the answer with its why, and opens the next example", async ({ page, app }) => {
-  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20", ...(n === 1 ? { asiaFrom: CUT - 3 * 3600000, asiaFromBerlin: "03:20" } : {}) });
+  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20", kindN: n, kindOf: 3, reading: "The map says: the Asia low at 0.0968 was first taken at 06:16, between 06:00 and 08:00. A London Sweep.", ...(n === 1 ? { asiaFrom: CUT - 3 * 3600000, asiaFromBerlin: "03:20" } : {}) });
   fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
   fs.writeFileSync(path.join(app.dir, "lab", "sheets", "t-examples.json"), JSON.stringify({ examples: [ex(1), ex(2)] }));
   const before = await page.evaluate(() => localStorage.getItem("nexusChartView")).catch(() => null);
@@ -32,6 +32,10 @@ test("the lab's panel asks, saves the answer with its why, and opens the next ex
   await expect(panel.locator("h3").first()).toHaveText("Is this a London Sweep?");
   await expect(page.locator("#labSave")).toBeDisabled();
   await expect(panel).toContainText("Play the replay forward from the Asia open at 03:20. It stops at 06:20, Berlin time.");
+  // what the example is and what the map read, said before the answer (2026-12-13: a hidden kind felt like a trap)
+  await expect(panel.locator(".lab-kind")).toHaveText("Clear case 1 of 3");
+  await expect(panel.locator(".lab-reading")).toHaveText("The map says: the Asia low at 0.0968 was first taken at 06:16, between 06:00 and 08:00. A London Sweep.");
+  await expect(panel.locator(".lab-list li").nth(1)).toContainText("2. London Sweep, Near miss 2 of 3, ALGO");
   // the replay starts at the Asia open and plays forward, never past the example's moment
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
   expect(await moment(page)).toBe(CUT - 3 * 3600000);
