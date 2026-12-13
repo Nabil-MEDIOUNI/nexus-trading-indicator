@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your word on the London card fix (3.1, ENA, a morning full of gaps), then eight fresh London charts
+Waiting for: nothing. 3.2, the map counted, is under way
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -58,7 +58,7 @@ Step 2. Say the family
 - [x] 2.6 What the platform must gain is listed (FAMILY-CARD.md, eight items, the lab builds its own replay page)
 
 Step 3. See it, and count it
-- [ ] 3.1 24 examples are judged, 8 of 8 for each setup
+- [x] 3.1 24 examples are judged, 8 of 8 for each setup
 - [ ] 3.2 The map is counted, and it adds up
 - [ ] 3.3 The lab and the platform count the same London Sweeps
 - [ ] 3.4 Gate 1 is read for each setup
