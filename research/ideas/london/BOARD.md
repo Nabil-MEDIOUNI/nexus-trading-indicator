@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: nothing. Step 4, what price did after each case, is next
+Waiting for: nothing. 3.5, the watch on live candles, is being built. Step 4 goes on beside it
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -62,7 +62,7 @@ Step 3. See it, and count it
 - [x] 3.2 The map is counted, and it adds up
 - [x] 3.3 The lab and the platform count the same London Sweeps
 - [x] 3.4 Gate 1 is read for each setup
-- [ ] 3.5 The watch on live candles runs, and is compared for each finished day. Moved, your word of 13 December: it starts when the live alerts are built
+- [ ] 3.5 The watch on live candles runs, and is compared for each finished day
 
 Step 4. What price did, from the event to the end of the day
 - [ ] 4.1 The question that means nothing shows no difference
