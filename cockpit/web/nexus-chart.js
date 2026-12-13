@@ -232,10 +232,13 @@
     const future = chart.addSeries(LWC.LineSeries, { lineVisible: false, pointMarkersVisible: false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceScaleId: "nx-future" });
     const FUTURE = 300;
     let futureTo = 0;
-    function setFuture() {
+    // from: the time the slots start after (the last candle's by default). A replay step whose candle skipped slots on a quiet
+    // market lays them from just before the candle, then adds the candle on its slot, so no skipped slot stays in the axis and
+    // puts the candles right of their drawings (2026-12-13, the Asia box behind its candles on ETC)
+    function setFuture(from) {
       const b = state.bars; futureTo = 0;
       if (!b.length) { future.setData([]); return; }
-      let t = b[b.length - 1].time; const out = [];
+      let t = from ?? b[b.length - 1].time; const out = [];
       for (let i = 0; i < FUTURE; i++) { t = openAfter(t, 1); out.push({ time: Math.floor(t / 1000) }); }
       future.setData(out); futureTo = t;
     }
@@ -654,7 +657,11 @@
       const cut = rp.all.slice(0, rp.i + 1);
       if (rp.partial) cut.push(rp.partial);
       if (full) setBars(cut, false);
-      else { const c = cut[cut.length - 1]; state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); followNew(); }
+      else {
+        const c = cut[cut.length - 1], prev = state.bars[state.bars.length - 1];
+        if (prev && c.time > prev.time && c.time !== openAfter(prev.time, 1)) setFuture(openAfter(c.time, -1)); // skipped slots
+        state.bars.push(c); state.idx.set(c.time, state.bars.length - 1); series.update(lw(c)); if (shown().volume) volume.update(volOf(c)); followNew();
+      }
       state.ctx = cutCtx(); render();
       if (opts.onReplay) opts.onReplay(self.replay.state());
     }

@@ -79,6 +79,10 @@
     }
     paint();
     box.addEventListener("click", (e) => {
+      // an example of the list opens as a page of its own: the desk changes a page in place for its links (main.js), and the
+      // chart's day and the panel would stay on the example before (2026-12-13, the trader: "the examples i submitted don't show")
+      const link = e.target.closest(".lab-list a[href]");
+      if (link && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); location.assign(link.href); return; }
       const b = e.target.closest("[data-lab-answer]");
       if (b) { pick = b.dataset.labAnswer; box.querySelectorAll("[data-lab-answer]").forEach((x) => { x.setAttribute("aria-pressed", String(x === b)); x.classList.toggle("primary", x === b); }); $("labSave").disabled = false; return; }
       if (e.target.closest("#labSave")) save();
