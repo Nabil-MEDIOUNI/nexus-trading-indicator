@@ -24,7 +24,8 @@
     "map": "node --no-warnings cockpit/tools/build-map.js",
     "history": "python cockpit/tools/kraken_history.py",
     "first-load": "python cockpit/tools/first_load.py",
-    "rehearse": "python cockpit/tools/rehearse.py"
+    "rehearse": "python cockpit/tools/rehearse.py",
+    "lab:watch": "node research/lab/watch.js --status"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

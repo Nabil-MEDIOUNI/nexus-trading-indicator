@@ -241,6 +241,34 @@ test("one line a day: a day watched, a day off, and the total", () => {
   assert.ok(!/;|\u2013|\u2014/.test(W.daysText(s)), "no semicolon and no dash");
 });
 
+test("the status in plain words: running, today's minutes and cases, the day to come", () => {
+  const bars = day({ "08:31": { high: 110.1 } }), f = feed(bars), m = morning();
+  const s = play(W.fresh(m.from), f, m.from, at("09:00"));
+  const text = W.statusText(s, { pid: 1, beat: at("09:00") - 3000 }, at("09:00"));
+  assert.match(text, /^Running: last seen 3 s ago\./);
+  assert.match(text, /Today, 2026-01-14: 18\d of 18\d minutes of the window watched so far, 1 case seen\./);
+  assert.match(text, /AAA: London Sweep, the high side, touched 08:31, seen 0 s after its 5m close\./);
+  assert.match(text, /The first day is compared at 2026-01-15 00:30/);
+  assert.match(W.statusText(s, { pid: 1, beat: at("08:00") }, at("09:00")), /^Not running now: last seen 2026-01-14 08:00/);
+  assert.match(W.statusText(null, null, 0), /has not started yet/);
+  assert.match(W.statusText(W.fresh(C.nyOpen + MIN), null, C.nyOpen + 2 * MIN), /Today, 2026-01-14: before its first morning, so nothing to watch yet\./);
+  assert.ok(!/;|\u2013|\u2014/.test(text), "no semicolon and no dash");
+});
+
+test("the gap after the history caught up keeps the reason of the tick before it, never the word current", () => {
+  const s = W.fresh(at("09:00")), f = feed(day());
+  W.tickCore(s, at("09:00"), { history: { state: "behind" } }, f.at(at("09:00")));
+  W.tickCore(s, at("09:00") + 5 * S, CURRENT, f.at(at("09:00") + 5 * S));
+  assert.deepStrictEqual(s.away.map((a) => a[2]), ["the history was behind"]);
+});
+
+test("the status lists every gap of a minute or more in the last day", () => {
+  const s = W.fresh(at("06:00"));
+  s.away = [[at("06:10"), at("06:20"), "a"], [at("07:00"), at("07:00") + 20 * S, "b"], [at("07:10"), at("07:20"), "c"], [at("07:30"), at("07:40"), "d"], [at("07:50"), at("08:00"), "e"]];
+  const text = W.statusText(s, null, at("09:00"));
+  assert.strictEqual((text.match(/^Not watched/gm) || []).length, 4);
+});
+
 test("the spans merge, and a span is covered only whole", () => {
   let sp = [];
   sp = W.addSpan(sp, 10, 20);

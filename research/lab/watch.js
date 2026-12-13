@@ -12,6 +12,7 @@
 //
 //   node research/lab/watch.js            the runner, started and restarted by the desk (server/lab_watch.py)
 //   node research/lab/watch.js --once     one tick and one comparison of the finished days, then out
+//   node research/lab/watch.js --status   what the watch is doing, in plain words (npm run lab:watch)
 //
 // The core (tickCore, compareDay, sheetOf) is pure and is tested on a made up clock (tests/watch.test.js).
 "use strict";
@@ -73,7 +74,9 @@ function tickCore(state, now, status, read) {
     const gap = now - last;
     if (gap <= GAP_MS && gap >= 0 && live && state.lastLive) state.watched = addSpan(state.watched, last, now);
     else {
-      const why = gap > GAP_MS || gap < 0 ? "the laptop was away, or the watch was stopped" : !status ? "the desk did not answer" : `the history was ${status.history ? status.history.state : "not known"}`;
+      const notLive = (st) => (!st ? "the desk did not answer" : `the history was ${st.history ? st.history.state : "not known"}`);
+      // the time between two ticks is not watched when either end was not live: the reason is the end that was not
+      const why = gap > GAP_MS || gap < 0 ? "the laptop was away, or the watch was stopped" : !state.lastLive ? state.lastWhy || "the history was not known" : notLive(status);
       const prev = state.away[state.away.length - 1];
       if (prev && prev[2] === why && prev[1] >= last) prev[1] = now;
       else state.away.push([last, now, why]);
@@ -81,6 +84,7 @@ function tickCore(state, now, status, read) {
   }
   state.lastTick = now;
   state.lastLive = live;
+  state.lastWhy = live ? null : !status ? "the desk did not answer" : `the history was ${status.history ? status.history.state : "not known"}`;
   if (!live) return state;
 
   // the morning in its window: from the Asia close to the New York AM open
@@ -198,6 +202,30 @@ function daysText(state) {
   const sh = sheetOf(state, 0).totals;
   lines.push(`In all: ${sh.events} of 300 events, ${sh.wrong} wrong. Watching since ${new Date(state.startedAt).toISOString().slice(0, 10)}.`);
   return lines.join("\n") + "\n";
+}
+
+// the watch in plain words: is it running, what it saw today, the days compared, the total toward 300
+function statusText(state, lock, now) {
+  const at = (t) => `${berlinDate(t)} ${berlin(t)}`;
+  const out = [];
+  if (!state) return "The watch has not started yet. The desk starts it within a minute of its own start.\n";
+  const beat = lock && lock.beat != null ? now - lock.beat : null;
+  out.push(beat != null && beat < STALE_MS ? `Running: last seen ${Math.round(beat / 1000)} s ago.` : `Not running now${beat != null ? `: last seen ${at(lock.beat)}` : ""}. The desk starts it again within a minute while it runs.`);
+  out.push(`Watching since ${at(state.startedAt)}. Its first morning: ${state.firstDate}.`);
+  const date = berlinDate(now), c = clocksOf(date);
+  let w = 0;
+  for (const [a, b] of state.watched) w += Math.max(0, Math.min(b, c.nyOpen, now) - Math.max(a, c.asia.to));
+  const seen = Object.entries(state.cases[date] || {}).sort((p, q) => p[1].at - q[1].at);
+  if (date < state.firstDate) out.push(`Today, ${date}: before its first morning, so nothing to watch yet.`);
+  else if (now < c.asia.to) out.push(`Today, ${date}: the window opens at ${berlin(c.asia.to)} and ends at ${berlin(c.nyOpen)}.`);
+  else out.push(`Today, ${date}: ${Math.round(w / MIN)} of ${Math.round((Math.min(now, c.nyOpen) - c.asia.to) / MIN)} minutes of the window watched so far, ${seen.length} ${seen.length === 1 ? "case" : "cases"} seen.`);
+  for (const [coin, k] of seen) out.push(`  ${coin}: ${k.box === "early" ? "Early Sweep" : k.box === "london" ? "London Sweep" : "Late Sweep"}, the ${k.side ?? "unknown"} side, touched ${berlin(k.at)}, seen ${Math.round((k.seenAt - k.knownAt) / 1000)} s after its 5m close.`);
+  const recent = state.away.filter(([a, b]) => b > now - DAY && b - a >= MIN);
+  for (const [a, b, why] of recent) if (b - a >= MIN) out.push(`Not watched ${at(a)} to ${berlin(b)}: ${why}.`);
+  out.push(...daysText(state).trim().split("\n"));
+  const first = clocksOf(state.firstDate).dayEnd + SETTLE_MS;
+  if (!Object.keys(state.compared).length) out.push(`The first day is compared at ${at(first)}, once the history reaches it.`);
+  return out.join("\n") + "\n";
 }
 
 // ---------------------------------------------------------------- files: written whole or not at all
@@ -335,6 +363,15 @@ async function run({ once = false } = {}) {
   return 0;
 }
 
-if (require.main === module) run({ once: process.argv.includes("--once") }).then((c) => process.exit(c));
+function printStatus() {
+  const H = homes();
+  const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
+  process.stdout.write(statusText(read(H.state), read(H.lock), Date.now()));
+}
 
-module.exports = { daysText, reader, tickCore, compareDay, daysDue, countDay, sheetOf, addSpan, covered, fresh, loadState, writeWhole, takeLock, forget, GAP_MS, TICK_MS, SETTLE_MS };
+if (require.main === module) {
+  if (process.argv.includes("--status")) printStatus();
+  else run({ once: process.argv.includes("--once") }).then((c) => process.exit(c));
+}
+
+module.exports = { statusText, daysText, reader, tickCore, compareDay, daysDue, countDay, sheetOf, addSpan, covered, fresh, loadState, writeWhole, takeLock, forget, GAP_MS, TICK_MS, SETTLE_MS };
