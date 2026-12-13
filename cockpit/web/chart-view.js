@@ -24,7 +24,10 @@ const ChartView = (function () {
     const coin = m[1].toUpperCase(), tf = TFS.find((x) => x.toLowerCase() === m[2].toLowerCase());
     // cut=1: the chart stops at that moment and can never be played past it (a backtest trade marked mine or not mine:
     // its result is never shown, docs/simulator-design.md, The measures, 2)
-    return tf ? { coin, tf, at: Number.isFinite(at) ? at : null, cut: q.get("cut") === "1" && Number.isFinite(at) } : null;
+    // cut=<UTC minute>: the chart stops at that moment, and the replay starts at at, before it (the lab's bridge: the
+    // morning played forward from the Asia open up to the example's moment)
+    const c = q.get("cut"), cutAt = c === "1" ? (Number.isFinite(at) ? at : null) : Number.isFinite(Date.parse(c || "")) ? Date.parse(c) : null;
+    return tf ? { coin, tf, at: Number.isFinite(at) ? (cutAt != null ? Math.min(at, cutAt) : at) : cutAt, cut: cutAt != null, cutAt } : null;
   }
   function addressOf(at) {
     const q = new URLSearchParams(location.search); q.delete("at");
@@ -38,7 +41,7 @@ const ChartView = (function () {
     if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
   }
   let pendingAt = null, cut = null; // cut: the moment a chart may never be played past
-  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.at; window.NexusCut = a.at; } } } // every candle asked from now on stands as it was at the cut
+  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.cutAt; window.NexusCut = a.cutAt; } } } // every candle asked from now on stands as it was at the cut
   const save = () => { if (review || sim) return; try { if (!/[?&]lab=/.test(location.search)) localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");

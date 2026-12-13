@@ -91,7 +91,7 @@ function main(argv) {
         const c = clocksOf(r.date), w = s.window(c);
         const cut = k.kind === "near miss" ? w.to : Math.floor(r.at / M5) * M5 + M5;
         coins.add(r.coin); years.add(year); usedDays.add(r.date); got++;
-        examples.push({ setup: s.key, setupName: s.name, kind: k.kind, sub: k.sub || null, coin: r.coin, date: r.date, cut, cutBerlin: berlin(cut), side: k.kind === "near miss" ? null : r.side, touchBerlin: k.kind === "near miss" ? null : berlin(r.at), ...asia(r) });
+        examples.push({ setup: s.key, setupName: s.name, kind: k.kind, sub: k.sub || null, coin: r.coin, date: r.date, cut, cutBerlin: berlin(cut), side: k.kind === "near miss" ? null : r.side, touchBerlin: k.kind === "near miss" ? null : berlin(r.at), asiaFrom: c.asia.from, asiaFromBerlin: berlin(c.asia.from), ...asia(r) });
       }
       if (got < k.n) throw new Error(`${s.name}: only ${got} of ${k.n} ${k.kind} cases`);
     }

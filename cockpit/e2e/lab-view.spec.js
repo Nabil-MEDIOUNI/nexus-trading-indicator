@@ -22,15 +22,25 @@ test("a chart cut at a moment opens on that moment, and the present is never ask
 });
 
 test("the lab's panel asks, saves the answer with its why, and opens the next example", async ({ page, app }) => {
-  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20" });
+  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20", ...(n === 1 ? { asiaFrom: CUT - 3 * 3600000, asiaFromBerlin: "03:20" } : {}) });
   fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
   fs.writeFileSync(path.join(app.dir, "lab", "sheets", "t-examples.json"), JSON.stringify({ examples: [ex(1), ex(2)] }));
   const before = await page.evaluate(() => localStorage.getItem("nexusChartView")).catch(() => null);
-  await page.goto(`/chart/ALGO/5m?at=${iso(CUT - 60000)}&cut=1&lab=t-examples&n=1`);
+  await page.goto(`/chart/ALGO/5m?at=${iso(CUT - 3 * 3600000)}&cut=${iso(CUT - 60000)}&lab=t-examples&n=1`);
   const panel = page.locator("#cvPanelLab");
   await expect(panel).toBeVisible();
   await expect(panel.locator("h3").first()).toHaveText("Is this a London Sweep?");
   await expect(page.locator("#labSave")).toBeDisabled();
+  await expect(panel).toContainText("Play the replay forward from the Asia open at 03:20. It stops at 06:20, Berlin time.");
+  // the replay starts at the Asia open and plays forward, never past the example's moment
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+  expect(await moment(page)).toBe(CUT - 3 * 3600000);
+  await page.locator("#rpStep").click();
+  expect(await moment(page)).toBeGreaterThan(CUT - 3 * 3600000);
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), CUT - 2 * M5);
+  for (let i = 0; i < 4; i++) await page.locator("#rpStep").click({ force: true });
+  expect(await moment(page)).toBeLessThanOrEqual(CUT - 60000);
+  expect(await page.evaluate(() => ChartView.chart.replay.state().atEnd)).toBe(true);
   // the bridge: the chart and the question only, none of the desk around them
   for (const sel of [".topbar", "#rail", "#cvStrip", "#cvSymBtn", "#cvRail", "#cvFoot", "#wlScroll"]) await expect(page.locator(sel)).toBeHidden();
   await expect(page.locator("#cvTfs")).toBeVisible();

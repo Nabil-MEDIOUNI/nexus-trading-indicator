@@ -16,7 +16,8 @@
   const KIND = { clear: "a clear case", "near miss": "a near miss", hard: "a hard case" };
   const EMPTY = { none: { icon: "chart", title: "This sheet is not made yet", text: "The lab makes it first. Reload this page once it says so." } };
 
-  const addressOf = (e) => `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=1&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
+  // the replay starts at the Asia open and stops at the example's moment: the trader plays the morning forward to it
+  const addressOf = (e) => `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
   let sheet = null, answers = {}, cur = null, pick = null;
 
   function paint() {
@@ -26,7 +27,8 @@
     const said = a ? `You said ${a.answer}. It was picked as ${KIND[cur.kind] || cur.kind}.` : "";
     box.innerHTML = `
       <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">${esc(text(`Is this a ${cur.setupName}?`))}</h3><span class="k">${cur.n} of ${list.length}</span></div>
-      <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}. The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
+      <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}.`))}</p>
+      <p class="lab-facts">${esc(text(cur.asiaFromBerlin ? `Play the replay forward from the Asia open at ${cur.asiaFromBerlin}. It stops at ${cur.cutBerlin}, Berlin time. Then answer.` : `The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
       <div class="lab-answer" role="group" aria-label="Your answer">${[["yes", "Yes", "i-check"], ["no", "No", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
       <label class="lab-why-label" for="labWhy">Why, in your words</label>
       <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : "")}</textarea>
