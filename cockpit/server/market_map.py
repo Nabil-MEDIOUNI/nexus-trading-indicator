@@ -10,6 +10,7 @@ where it stopped. It only starts when the map exists (the first build: npm run m
 
 import json
 import os
+import re
 
 import clock
 import sqlite3
@@ -180,11 +181,39 @@ class MarketMap:
         return {"coin": coin, "at": at, "available": True, "rows": rows}
 
 
+def stale_markets(path, script):
+    """The markets with a timeframe built by another version of the builder than tools/build-map.js has now (its VERSION
+    changes when a layer changes). Read only. None when the map or the version cannot be read."""
+    try:
+        with open(script, encoding="utf-8") as f:
+            m = re.search(r'const VERSION = "([^"]+)"', f.read())
+        if not m or not os.path.exists(path):
+            return []
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+        try:
+            rows = db.execute(
+                "SELECT DISTINCT coin FROM built WHERE version<>? ORDER BY coin",
+                (m.group(1),),
+            ).fetchall()
+        finally:
+            db.close()
+        return [r[0] for r in rows]
+    except (OSError, sqlite3.Error):
+        return []
+
+
 class Refresher(threading.Thread):
     """Runs the map builder once a minute (it continues from where it stopped), one run at a time."""
 
     def __init__(
-        self, cockpit_dir, cycle=60.0, log=None, hold=None, cmd=None, full=None
+        self,
+        cockpit_dir,
+        cycle=60.0,
+        log=None,
+        hold=None,
+        cmd=None,
+        full=None,
+        stale=None,
     ):
         super().__init__(daemon=True, name="market-map-refresher")
         # while the first load runs (first_load_state.in_progress) its map step builds the map: no run of this one
@@ -194,6 +223,9 @@ class Refresher(threading.Thread):
         self.full = full or (lambda: [])
         self.cmd = cmd
         self.script = os.path.join(cockpit_dir, "tools", "build-map.js")
+        # 2026-12-13: after the builder's version changed, the markets it built before are built with no cut too. The small
+        # steps, cut after CUT_S, lost the timeframe they were in and rebuilt 8 of 511 in 25 minutes
+        self.stale = stale or (lambda: stale_markets(default_db(), self.script))
         self.cycle = cycle
         self.log = log or (lambda m: None)
         self._halt = threading.Event()
@@ -215,7 +247,7 @@ class Refresher(threading.Thread):
         except Exception:  # noqa: BLE001 - a state that cannot be read: the refresher runs as before
             pass
         try:
-            coins = list(self.full() or [])
+            coins = list(self.full() or []) or list(self.stale() or [])
         except Exception:  # noqa: BLE001 - the small step runs as before
             coins = []
         if coins:
@@ -250,13 +282,13 @@ class Refresher(threading.Thread):
                 )  # no timeout: never cut
                 if r.returncode != 0:
                     self.log(
-                        f"{coin}: the map after the long break failed: "
+                        f"{coin}: the map built with no cut failed: "
                         + (r.stderr or r.stdout or "")[-300:]
                     )
                     continue
             except (OSError, subprocess.SubprocessError) as e:
-                self.log(f"{coin}: the map after the long break failed: {e}")
+                self.log(f"{coin}: the map built with no cut failed: {e}")
                 continue
             self.log(
-                f"{coin}: the map is built to now after the long break, {time.monotonic() - t0:.0f} s"
+                f"{coin}: the map is built to now with no cut, {time.monotonic() - t0:.0f} s"
             )

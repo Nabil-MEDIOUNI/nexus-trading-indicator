@@ -494,6 +494,72 @@ class TheMapRefresher(unittest.TestCase):
             market_map.subprocess.run = real
 
 
+class AMapOfAnotherVersion(unittest.TestCase):
+    """2026-12-13: the map's version changed (a touch at the price takes a session line). Cut after 10 minutes, the small
+    steps rebuilt 8 of 511 timeframes in 25 minutes, a cut run losing its unfinished timeframe. The markets built by another
+    version are built market by market with no cut, as after a long break."""
+
+    def test_the_markets_of_another_version_are_built_with_no_cut(self):
+        import market_map
+        import sqlite3
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(d, ignore_errors=True))
+        script = os.path.join(d, "build-map.js")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write('const VERSION = "map-new"; // a layer changed\n')
+        db = os.path.join(d, "map.sqlite")
+        c = sqlite3.connect(db)
+        c.execute("CREATE TABLE built (coin TEXT, tf TEXT, version TEXT, to_t INTEGER)")
+        c.executemany(
+            "INSERT INTO built VALUES (?,?,?,0)",
+            [
+                ("BTC", "1m", "map-new"),
+                ("BTC", "5m", "map-old"),
+                ("ETH", "1m", "map-new"),
+                ("SOL", "1h", "map-old"),
+            ],
+        )
+        c.commit()
+        c.close()
+        self.assertEqual(market_map.stale_markets(db, script), ["BTC", "SOL"])
+        self.assertEqual(
+            market_map.stale_markets(os.path.join(d, "none.sqlite"), script), []
+        )
+
+        ran = []
+        real = market_map.subprocess.run
+
+        def run(cmd, **kw):
+            ran.append((cmd, kw.get("timeout")))
+
+            class R:
+                returncode, stdout, stderr = 0, "", ""
+
+            return R()
+
+        r = market_map.Refresher(
+            "x",
+            cmd=["build-map"],
+            full=lambda: [],
+            stale=lambda: ["BTC", "SOL"],
+            log=lambda m: None,
+        )
+        market_map.subprocess.run = run
+        try:
+            self.assertTrue(r.run_once())
+        finally:
+            market_map.subprocess.run = real
+        self.assertEqual(
+            ran,
+            [
+                (["build-map", "--coins", "BTC"], None),
+                (["build-map", "--coins", "SOL"], None),
+            ],
+        )
+
+
 class OpenTradesComeFirst(unittest.TestCase):
     def test_the_markets_with_an_open_trade_oldest_first(self):
         import backtest_store
