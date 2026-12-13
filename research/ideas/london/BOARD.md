@@ -55,7 +55,7 @@ Step 2. Say the family
 - [x] 2.3 The map puts every morning in one box (`research/lab/family-map.js`, the first touch decides)
 - [x] 2.4 Every hand-made case answers right (A to N and the edge cases, `research/lab/tests/family-map.test.js`, and your three mornings)
 - [>] 2.5 The family card has your yes
-- [x] 2.6 What the platform must gain is listed (FAMILY-CARD.md, seven changes)
+- [x] 2.6 What the platform must gain is listed (FAMILY-CARD.md, eight items, the lab builds its own replay page)
 
 Step 3. See it, and count it
 - [ ] 3.1 24 examples are judged, 8 of 8 for each setup

@@ -72,8 +72,9 @@ date by itself (`research/lab/clocks.js`).
 - **The span.** Study on the whole history back to 2013, its four recent years shown apart. Check on those four years.
 - **The proof.** Your decision of 2 December: Approved on its history, by Gates 1, 3, 4 and 5, then the bridge test.
   Gates 2 and 6 keep growing, watch, and never approve.
-- **The replay.** Your Simulator. Each blind morning opens at the touch, the setup named, as an alert would say it live.
-  It plays to 23:59, and an open position on to its stop or its target.
+- **The replay.** A quick page of the lab, built on the platform's own chart, engine and candles. Each blind morning
+  opens at the touch, the setup named, as an alert would say it live. It plays to 23:59, and an open position on to
+  its stop or its target. The Simulator is not changed for the lab (your word of 13 December).
 
 ## The map
 
@@ -85,20 +86,27 @@ Its tests (`research/lab/tests/family-map.test.js`) answer every hand-made case 
 your three mornings it gives 10 December Early Sweep at 06:03 (back inside at 08:00), 11 December London Sweep at 08:48,
 24 November Late Sweep at 11:53.
 
-## What the platform must gain for this family
+## What the lab must build or gain for this family
 
-Each is a tested change on its own branch, joined to `simulator` on your word. None touches your desk on 1111.
+Your word of 13 December: the lab leverages what the platform already has (its chart, its indicators, its engine, its
+candles, its strict player) and builds quick pages of its own where a step needs one. The Simulator is not improved for
+the lab. What the lab learns may inspire it later.
+
+Each item is tested before the step that needs it. None touches your desk on 1111.
 
 1. **A touch at the price ends a line.** `indicator/nexus.pine`, `cockpit/engine/nexus-overlay.js` and
-   `cockpit/engine/map-events.js` end an Asia line only beyond it today. Before Step 3 counts. You paste the new script
-   into TradingView yourself, with the steps given then.
-2. **The Simulator opens a blind morning at the touch.** Today a window opens at its window's close. Before your first
-   blind batch. It plays to 23:59 and on to the stop or the target already: proved on a real day before batch 1.
-3. **Paths to 23:59.** The platform's Paths end with the window. Before Step 4.
+   `cockpit/engine/map-events.js` end an Asia line only beyond it today. A tested change of the platform on its own
+   branch, before Step 3 counts. You paste the new script into TradingView yourself, with the steps given then.
+2. **The lab's replay page.** Your blind mornings, opened at the touch, on the platform's chart. It deals Study days
+   only, never a Check week or the blind year. It saves your decision before the rest of the day is shown, and plays a
+   position to its stop or its target. Before your first blind batch.
+3. **Paths to 23:59.** In the lab, on the same code. Before Step 4.
 4. **The forming sheet.** Each variant's formings and what became of them, and its results by the time from the forming
    alert to the fill. Before Step 5 locks a variant.
-5. **Kraken's day from 00:30 UTC** for the day loss limit, in the account code. Before Step 7.
-6. **The ledger of tries and windows that come back** (code inventory). Before the steps that use them.
-7. **Your lists, apart from the family.** The watchlist and the search list ordered by you and the most traded markets
+5. **Kraken's day from 00:30 UTC** for the day loss limit, in the lab's play of the accounts. Before Step 7.
+6. **The ledger of tries, and windows that come back,** in the lab. Before the steps that use them.
+7. **The family report,** the page of the idea tab with your real numbers, each step filling its part, published as a
+   private page you can open on your phone.
+8. **Your lists, apart from the family.** The watchlist and the search list ordered by you and the most traded markets
    first, reordered by dragging and remembered, no "Majors" and "Altcoins" headers, clearer labels and separation, coin
    logos. The logos need your choice of where they come from, because no picture goes into git.
