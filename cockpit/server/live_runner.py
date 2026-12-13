@@ -516,6 +516,9 @@ def background_work(retry=60.0, started=None):
     import status_api
 
     desk_backup.start(status_api.desk_ready)
+    import lab_watch
+
+    lab_watch.start()  # the lab's watch on live candles, where the lab is in the checkout (research/lab/watch.js)
     work.detector()
     # the history or the map that appear later (the first load makes them), and the first load started by itself
     work.start()
