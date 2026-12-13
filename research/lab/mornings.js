@@ -10,7 +10,9 @@
 //     --out FILE       the sheet as JSON (the report builder reads it)
 //
 // Taken has two readings, and both are printed: "at" (a 1m candle reaches the line, a price at the line takes it, his word
-// of 5 December) and "beyond" (a price beyond the line, as the chart and his TradingView indicator take it).
+// of 5 December) and "beyond" (a price beyond the line). The engine's reading is printed beside them: it took a line only
+// beyond it until 13 December 2026, and at the price since (research/ideas/london/FAMILY-CARD.md, item 1). The sheet of
+// 1.4 saved before that day shows the engine beyond.
 "use strict";
 
 const fs = require("fs");
@@ -99,7 +101,7 @@ function morning(db, coin, moment) {
     const tk = sess && ev.find((e) => e.kind === "taken" && e.key === "Asia" && e.sessionStart === sess.drawnAt && e.side === side);
     engTaken[side] = tk ? tk.drawnAt : null;
   }
-  const engine = sess ? { asiaFrom: sess.drawnAt, asiaLast: sess.end - MIN, high: sess.high, low: sess.low, highAt: sess.highAt, lowAt: sess.lowAt, knownAt: sess.knownAt, takenBeyond: engTaken } : null;
+  const engine = sess ? { asiaFrom: sess.drawnAt, asiaLast: sess.end - MIN, high: sess.high, low: sess.low, highAt: sess.highAt, lowAt: sess.lowAt, knownAt: sess.knownAt, taken: engTaken } : null;
   const engLondon = bars.find((b) => b.time >= asiaTo && MARKET.sessionOf(b.time) === "London");
 
   // ---- the previous day, by two clocks, and the previous 4H candle at the London open
@@ -117,8 +119,8 @@ function morning(db, coin, moment) {
     clock: { asiaFrom: berlin(asiaFrom), asiaTo: berlin(asiaTo), londonOpen: berlin(londonOpen), lateFrom: berlin(lateFrom), nyAmOpen: berlin(nyAm), engineLondonFirstCandle: engLondon ? berlin(engLondon.time) : null },
     asia: { candles: asiaBars.length, minutes: asiaMinutes, missing: asiaMinutes - asiaBars.length, own: { high: own.high, low: own.low }, engine: engine && { high: engine.high, low: engine.low, from: berlin(engine.asiaFrom), last: berlin(engine.asiaLast), knownAt: berlin(engine.knownAt) } },
     taken: {
-      high: { at: ownTakes["high-at"] && berlin(ownTakes["high-at"]), beyond: ownTakes["high-beyond"] && berlin(ownTakes["high-beyond"]), engine: engine && engine.takenBeyond.high && berlin(engine.takenBeyond.high), box: boxOf(ownTakes["high-at"], londonOpen, lateFrom, nyAm) },
-      low: { at: ownTakes["low-at"] && berlin(ownTakes["low-at"]), beyond: ownTakes["low-beyond"] && berlin(ownTakes["low-beyond"]), engine: engine && engine.takenBeyond.low && berlin(engine.takenBeyond.low), box: boxOf(ownTakes["low-at"], londonOpen, lateFrom, nyAm) },
+      high: { at: ownTakes["high-at"] && berlin(ownTakes["high-at"]), beyond: ownTakes["high-beyond"] && berlin(ownTakes["high-beyond"]), engine: engine && engine.taken.high && berlin(engine.taken.high), box: boxOf(ownTakes["high-at"], londonOpen, lateFrom, nyAm) },
+      low: { at: ownTakes["low-at"] && berlin(ownTakes["low-at"]), beyond: ownTakes["low-beyond"] && berlin(ownTakes["low-beyond"]), engine: engine && engine.taken.low && berlin(engine.taken.low), box: boxOf(ownTakes["low-at"], londonOpen, lateFrom, nyAm) },
     },
     previousDay: {
       berlinDay: berlinPrev && { day: shiftDate(day, -1), high: berlinPrev.high, low: berlinPrev.low },

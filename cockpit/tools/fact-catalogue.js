@@ -38,7 +38,9 @@ const FACTS = [
     says: "The fair value gaps not closed through, among the last 300 of the timeframe, and whether the price traded into each since. The one whose nearer edge is closest to that timeframe's own last close comes first",
   },
   {
-    name: "taken", each: true, only: ["5m", "15m"], list: 8, within: 6 * 3600000, fields: { key: "word", side: "word", price: "price", at: "moment", of: "moment" }, values: { key: SESSIONS, side: SIDES },
+    name: "taken", each: true, only: ["5m", "15m"], list: 8, within: 6 * 3600000,
+    seenIn: "tests/rule-kit-facts.test.js", // a touch at the price takes a line, and the made up history then takes 6 at most in 6 hours
+    fields: { key: "word", side: "word", price: "price", at: "moment", of: "moment" }, values: { key: SESSIONS, side: SIDES },
     says: "Session highs and lows taken in the last six hours, of the three most recent sessions of each kind, with when the session they were of began",
   },
   {

@@ -68,7 +68,7 @@ test("a map built when the layer column had another name is renamed in place, it
       drawn_at INTEGER NOT NULL, known_at INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (coin, tf, id)) WITHOUT ROWID;
       CREATE TABLE built (coin TEXT NOT NULL, tf TEXT NOT NULL, version TEXT NOT NULL, to_t INTEGER NOT NULL, PRIMARY KEY (coin, tf));`);
     old.prepare("INSERT INTO events VALUES ('BTC','15m','swing|15m|1|h','swing','swing',1,2,'{}')").run();
-    old.prepare("INSERT INTO built VALUES ('BTC','15m','before-2026-10-03-b',5), ('ETH','15m','older',5)").run();
+    old.prepare("INSERT INTO built VALUES ('BTC','15m','before-2026-12-13-a',5), ('ETH','15m','older',5)").run();
     old.close();
     const map = B.openMap(file);
     assert.deepStrictEqual(map.prepare("SELECT layer, kind FROM events").all().map((r) => ({ ...r })), [{ layer: "swing", kind: "swing" }]);

@@ -718,11 +718,12 @@ ses_process(bool enabled, string sessionName, bool sessionActive, color sessionC
                     bool loOk = array.get(loValid, i)
                     if extPast or hiOk
                         line.set_x2(hiLine, time)
-                    if hiOk and ses_b.h > line.get_y1(hiLine)
+                    // a touch at the price takes a line, as one beyond it does
+                    if hiOk and ses_b.h >= line.get_y1(hiLine)
                         array.set(hiValid, i, false)
                     if extPast or loOk
                         line.set_x2(loLine, time)
-                    if loOk and ses_b.l < line.get_y1(loLine)
+                    if loOk and ses_b.l <= line.get_y1(loLine)
                         array.set(loValid, i, false)
                     if showMid and (not ses_stop_midpoints or midOk)
                         line.set_x2(midLine, time)

@@ -115,3 +115,19 @@ test("the Liquidity Swings levels at an early close do not depend on how much la
   }
   assert.ok(seen > 5, `${seen} early closes showed a level`);
 });
+
+// 2026-12-13: a touch at the price takes a session's line (research/ideas/london/FAMILY-CARD.md, item 1). The made up
+// history then never takes more than 6 levels in 6 hours, so the list's size is shown here: five days whose every candle
+// sits a little higher than the one before, so every session's low stays open, then one candle under all of them
+test("the levels taken: one candle that takes more than 8 gives the 8 newest, all known at its close", () => {
+  const M5 = 5 * 60000, T0 = Date.UTC(2024, 0, 8), N = 5 * 288;
+  const bars = [];
+  for (let i = 0; i < N; i++) { const low = 100 + 0.01 * i; bars.push({ time: T0 + i * M5, open: low + 0.2, high: low + 0.4, low, close: low + 0.2, volume: 1 }); }
+  bars.push({ time: T0 + N * M5, open: 114, high: 114.5, low: 90, close: 91, volume: 1 });
+  const c = { b5: bars, b15: [], b1h: [], htf: {} }, at = T0 + (N + 1) * M5;
+  const taken = K.at(c, at).tf["5m"].taken, lows = taken.filter((x) => x.side === "low");
+  assert.strictEqual(taken.length, 8);
+  assert.strictEqual(lows.length, 8);
+  for (const x of lows) assert.strictEqual(x.at, at);
+  assert.strictEqual(K.at(c, at - M5).tf["5m"].taken.filter((x) => x.side === "low").length, 0, "none taken before it");
+});

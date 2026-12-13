@@ -14,9 +14,9 @@ const { DatabaseSync } = require("node:sqlite");
 const C = require("../engine/map-events.js");
 const { flag, run } = require("./cli-flags.js");
 
-const VERSION = "map-2026-10-03-b"; // + fair value gaps // change it when a layer changes: the map is then rebuilt from the start
+const VERSION = "map-2026-12-13-a"; // + a touch at the price takes a session line // change it when a layer changes: the map is then rebuilt from the start
 // The same events under the name of before: a map built then is renamed in place by openMap, never rebuilt
-const SAME_AS = "%-2026-10-03-b";
+const SAME_AS = "%-2026-12-13-a";
 const COINS = require("../engine/markets.js").COINS; // every market of engine/markets.js
 const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"];
 const ONE_M_DAYS = 400; // 1m is kept for the last 400 days only (the store size)

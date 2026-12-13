@@ -111,8 +111,8 @@
         }
         if (!active) {
           for (const o of open) {
-            if (o.highOk && b.high > o.ev.high) { o.highOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|high-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "high", sessionStart: o.ev.drawnAt, price: o.ev.high, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
-            if (o.lowOk && b.low < o.ev.low) { o.lowOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|low-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "low", sessionStart: o.ev.drawnAt, price: o.ev.low, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
+            if (o.highOk && b.high >= o.ev.high) { o.highOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|high-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "high", sessionStart: o.ev.drawnAt, price: o.ev.high, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
+            if (o.lowOk && b.low <= o.ev.low) { o.lowOk = false; out.push({ id: `session|${tf}|${s.key}|${o.ev.drawnAt}|low-taken`, layer: "session", kind: "taken", tf, key: s.key, side: "low", sessionStart: o.ev.drawnAt, price: o.ev.low, drawnAt: b.time, knownAt: closeOf(bars, i, tf) }); }
           }
         }
         prevActive = active;

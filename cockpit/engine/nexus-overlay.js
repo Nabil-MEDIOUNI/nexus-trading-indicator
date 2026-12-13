@@ -154,9 +154,10 @@
           if (b.low < cur.lo.y) Object.assign(cur.lo, { t1: b.time, t2: b.time, y: b.low }); else cur.lo.t2 = b.time;
         }
         if (!active && cur) {
-          // after the session: its high and low run on until price trades through them ("Until Mitigated", "Most Recent")
-          if (cur.hi.ok) { cur.hi.t2 = b.time; if (b.high > cur.hi.y) cur.hi.ok = false; }
-          if (cur.lo.ok) { cur.lo.t2 = b.time; if (b.low < cur.lo.y) cur.lo.ok = false; }
+          // after the session: its high and low run on until price reaches them ("Until Mitigated", "Most Recent"). A touch at
+          // the price takes a line, as one beyond it does (research/ideas/london/FAMILY-CARD.md, item 1, tests/session-touch.test.js)
+          if (cur.hi.ok) { cur.hi.t2 = b.time; if (b.high >= cur.hi.y) cur.hi.ok = false; }
+          if (cur.lo.ok) { cur.lo.t2 = b.time; if (b.low <= cur.lo.y) cur.lo.ok = false; }
         }
         prevActive = active;
       }
