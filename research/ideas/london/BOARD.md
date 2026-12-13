@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: nothing. The watch on live candles runs by itself since 13 December 19:21. Its first finished day is 14 December. Step 4 goes on beside it
+Waiting for: nothing. Step 4 is being built, its three sheets expected on 14 December. The watch on live candles runs by itself since 13 December 19:21, its first day compared on 15 December at 00:30
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
