@@ -241,7 +241,17 @@
     }
     function keepFuture() { const b = state.bars; if (b.length && (!futureTo || openAfter(b[b.length - 1].time, FUTURE / 2) > futureTo)) setFuture(); }
     // a new candle moves the view on by one slot when the last candle was in view (the library did it while it had no slots ahead)
+    // the replay's span (setFrame) fills the chart at every step: from its first candle to the span's end. The chart lays out
+    // its candles one a slot and a quiet market skips candles, so the right edge is the candles shown plus the slots left
+    // until the span's end, never a count of the span's slots (2026-12-13: ZEC in 2018 drifted out of its day)
+    function frameView() {
+      const ms = TF_MS[state.tf], b = state.bars, f = rp.frame; if (!b.length || !f) return;
+      let i0 = b.findIndex((x) => x.time >= f.from); if (i0 < 0) i0 = b.length;
+      const left = Math.max(0, Math.ceil((f.to - Math.max(rp.moment || 0, f.from)) / ms));
+      chart.timeScale().setVisibleLogicalRange({ from: base() + i0 - 0.5, to: base() + b.length - 0.5 + left });
+    }
     function followNew() {
+      if (rp.on && rp.frame) { frameView(); keepFuture(); return; }
       const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
       if (r && lastL - 1 >= r.from && lastL - 1 <= r.to + 0.5) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
       keepFuture();
@@ -553,7 +563,7 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, limit: null };
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, limit: null, start: null, frame: null }; // start: the first moment the replay may go back to (setStart, the lab's bridge: the day's 00:00)
     // the replay's edge: the present, or a Simulator day's moment (setLimit): never a candle past it
     const edge = () => (rp.limit != null ? Math.min(rp.limit, Date.now()) : Date.now());
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
@@ -634,6 +644,7 @@
       const width = Math.max(20, left ? left.width : fresh && px > 0 ? px / THEME.barSpacing : lr ? lr.to - lr.from : 120), gap = left ? left.gap : rp.centre ? width / 2 : 20;
       rp.on = true; rp.i = Math.max(1, i); rp.noMore = false; rp.partial = partial || null; rp.moment = moment; rp.tok++; feed.setChart(rp.live && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m");
       replayShow(true);
+      if (rp.frame) { frameView(); return; } // a replay held to one span (setFrame, the lab's bridge: the example's day)
       chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + gap, to: base() + rp.i + gap });
     }
     function startHere(moment, partial, fresh) {
@@ -652,7 +663,7 @@
       get on() { return rp.on; },
       // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
       range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
-      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= edge() - (edge() % MIN) }),
+      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= edge() - (edge() % MIN), atStart: rp.on && rp.start != null && rp.moment != null && rp.moment - TF_MS[state.tf] < rp.start }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
         if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
@@ -673,6 +684,8 @@
           if (seq0 !== state.seq || state.ready !== `${state.coin}|${state.tf}`) return false;
         }
         if (!state.bars.length) return false;
+        if (rp.start != null && moment < rp.start) moment = rp.start; // never before the replay's first moment (setStart)
+        if (rp.limit != null && moment > rp.limit) moment = rp.limit; // never past its edge (setLimit)
         const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok, open = all[Math.max(1, lastClosed(all, moment))].time + ms;
         const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
         if (seq !== state.seq || tok !== rp.tok) return false; // a newer load or placement came first
@@ -694,7 +707,7 @@
       back(n = 1) {
         if (!rp.on || rp.moment == null) return false;
         self.replay.pause();
-        const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = rp.all.length > 1 ? rp.all[1].time + ms : rp.moment;
+        const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = Math.max(rp.all.length > 1 ? rp.all[1].time + ms : rp.moment, rp.start != null ? rp.start : -Infinity);
         return self.replay.startAt(Math.max(first, open - (rp.partial ? n - 1 : n) * ms));
       },
       play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
@@ -708,6 +721,11 @@
         return wait.then(() => { extendReplay(); return rp.ext || null; }).then(() => { if (opts.onReplay) opts.onReplay(self.replay.state()); });
       },
       get limit() { return rp.limit; },
+      // setStart(moment): the first moment back can reach (the lab's bridge: the day's 00:00). null: as far as the chart holds
+      setStart(moment) { rp.start = Number.isFinite(moment) ? moment : null; if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      // setFrame(from, to): the span the chart shows while the replay moves (the lab's bridge: the example's day). null: none
+      setFrame(from, to) { rp.frame = Number.isFinite(from) && Number.isFinite(to) && to > from ? { from, to } : null; },
+      reframe() { if (rp.on && rp.frame) frameView(); }, // the span placed again, after anything else moved the view
       // the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
       // present takes Kraken's live candle into its forming one while live is on (a trade's Real time), nothing earlier
       setLive(on) { on = !!on; if (rp.live === on) return; rp.live = on; feed.setChart(on && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m"); },

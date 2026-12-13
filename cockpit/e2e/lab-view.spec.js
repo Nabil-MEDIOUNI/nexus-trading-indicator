@@ -22,29 +22,43 @@ test("a chart cut at a moment opens on that moment, and the present is never ask
 });
 
 test("the lab's panel asks, saves the answer with its why, and opens the next example", async ({ page, app }) => {
-  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20", kindN: n, kindOf: 3, reading: "The map says: the Asia low at 0.0968 was first taken at 06:16, between 06:00 and 08:00. A London Sweep.", ...(n === 1 ? { asiaFrom: CUT - 3 * 3600000, asiaFromBerlin: "03:20" } : {}) });
+  const ex = (n) => ({ id: `london-${n}`, n, setup: "london", setupName: "London Sweep", kind: n === 1 ? "clear" : "near miss", coin: "ALGO", date: "2026-09-19", cut: CUT - (n - 1) * M5, cutBerlin: "06:20", kindN: n, kindOf: 3, reading: "The map says: the Asia low at 0.0968 was first taken at 06:16, between 06:00 and 08:00. A London Sweep.", ...(n === 1 ? { asiaFrom: CUT - 3 * 3600000, asiaFromBerlin: "03:20", dayStart: CUT - 4 * 3600000, dayEnd: CUT + 3 * 3600000 } : {}) });
   fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
   fs.writeFileSync(path.join(app.dir, "lab", "sheets", "t-examples.json"), JSON.stringify({ examples: [ex(1), ex(2)] }));
   const before = await page.evaluate(() => localStorage.getItem("nexusChartView")).catch(() => null);
-  await page.goto(`/chart/ALGO/5m?at=${iso(CUT - 3 * 3600000)}&cut=${iso(CUT - 60000)}&lab=t-examples&n=1`);
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000; // the example's day, as the sheet says (made short here)
+  await page.goto(`/chart/ALGO/5m?at=${iso(CUT - 3 * 3600000)}&from=${iso(DAY0)}&cut=${iso(END)}&lab=t-examples&n=1`);
   const panel = page.locator("#cvPanelLab");
   await expect(panel).toBeVisible();
   await expect(panel.locator("h3").first()).toHaveText("Is this a London Sweep?");
   await expect(page.locator("#labSave")).toBeDisabled();
-  await expect(panel).toContainText("Play the replay forward from the Asia open at 03:20. It stops at 06:20, Berlin time.");
+  await expect(panel).toContainText("The replay opens at the Asia open, 03:20, and moves forward and back inside the day, 00:00 to 23:59, Berlin time.");
   // what the example is and what the map read, said before the answer (2026-12-13: a hidden kind felt like a trap)
   await expect(panel.locator(".lab-kind")).toHaveText("Clear case 1 of 3");
   await expect(panel.locator(".lab-reading")).toHaveText("The map says: the Asia low at 0.0968 was first taken at 06:16, between 06:00 and 08:00. A London Sweep.");
   await expect(panel.locator(".lab-list li").nth(1)).toContainText("2. London Sweep, Near miss 2 of 3, ALGO");
-  // the replay starts at the Asia open and plays forward, never past the example's moment
+  // the replay opens at the Asia open, and moves forward and back inside the day only (2026-12-13, the trader)
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
   expect(await moment(page)).toBe(CUT - 3 * 3600000);
+  // zoomed on its own day: the day's first candle at the chart's left edge, the day before out of view
+  const xs = await page.evaluate(([a, b]) => ({ first: ChartView.chart.xOf(a), before: ChartView.chart.xOf(b), w: document.getElementById("cvChart").clientWidth }), [DAY0, DAY0 - 2 * 3600000]);
+  expect(xs.first).toBeGreaterThanOrEqual(0);
+  expect(xs.first).toBeLessThan(40);
+  expect(xs.before == null || xs.before < 0).toBe(true);
   await page.locator("#rpStep").click();
-  expect(await moment(page)).toBeGreaterThan(CUT - 3 * 3600000);
-  await page.evaluate((t) => ChartView.chart.replay.startAt(t), CUT - 2 * M5);
-  for (let i = 0; i < 4; i++) await page.locator("#rpStep").click({ force: true });
-  expect(await moment(page)).toBeLessThanOrEqual(CUT - 60000);
-  expect(await page.evaluate(() => ChartView.chart.replay.state().atEnd)).toBe(true);
+  expect(await moment(page)).toBe(CUT - 3 * 3600000 + M5);
+  await page.locator("#rpBack").click();
+  await expect.poll(() => moment(page)).toBe(CUT - 3 * 3600000);
+  // past the example's moment: forward is free up to the day's end
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), CUT + M5);
+  await expect.poll(() => moment(page)).toBe(CUT + M5);
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), END + 3600000);
+  await expect.poll(() => moment(page)).toBeLessThanOrEqual(END);
+  await expect(page.locator("#rpStep")).toBeDisabled();
+  // and back no further than the day's 00:00
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), DAY0 - 3600000);
+  await expect.poll(() => moment(page)).toBeGreaterThanOrEqual(DAY0);
+  await expect(page.locator("#rpBack")).toBeDisabled();
   // the bridge: the chart and the question only, none of the desk around them
   for (const sel of [".topbar", "#rail", "#cvStrip", "#cvSymBtn", "#cvRail", "#cvFoot", "#wlScroll"]) await expect(page.locator(sel)).toBeHidden();
   await expect(page.locator("#cvTfs")).toBeVisible();

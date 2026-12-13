@@ -24,6 +24,7 @@ const { DatabaseSync } = require("node:sqlite");
 const ROOT = path.join(__dirname, "..", "..");
 const { HISTORY_DB, DATA_HOME } = require(path.join(ROOT, "cockpit/tools/data-home.js"));
 const { clocksOf, berlin } = require("./clocks.js");
+const { zoneInstant } = require("./mornings.js");
 
 const MIN = 60000, M5 = 5 * MIN;
 const SETUPS = [
@@ -109,7 +110,7 @@ function main(argv) {
         if (!k.ok(r)) continue;
         const c = clocksOf(r.date), w = s.window(c), a = asia(r);
         const cut = k.kind === "near miss" ? w.to : Math.floor(r.at / M5) * M5 + M5;
-        const e = { setup: s.key, setupName: s.name, kind: k.kind, sub: k.sub || null, coin: r.coin, date: r.date, tick: r.tick, cut, cutBerlin: berlin(cut), asiaFrom: c.asia.from, asiaFromBerlin: berlin(c.asia.from), asiaToBerlin: berlin(c.asia.to), windowFromBerlin: berlin(w.from), windowToBerlin: berlin(w.to), ...a };
+        const e = { setup: s.key, setupName: s.name, kind: k.kind, sub: k.sub || null, coin: r.coin, date: r.date, tick: r.tick, cut, cutBerlin: berlin(cut), asiaFrom: c.asia.from, asiaFromBerlin: berlin(c.asia.from), dayStart: zoneInstant(r.date, 0, 0, "Europe/Berlin"), dayEnd: c.dayEnd, asiaToBerlin: berlin(c.asia.to), windowFromBerlin: berlin(w.from), windowToBerlin: berlin(w.to), ...a };
         if (k.kind === "near miss") {
           // checked on the history again: no line taken from the Asia close to the window's end, and how close price came
           const b = q.all(r.coin, c.asia.to, w.to);

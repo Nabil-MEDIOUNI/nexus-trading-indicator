@@ -27,7 +27,9 @@ const ChartView = (function () {
     // cut=<UTC minute>: the chart stops at that moment, and the replay starts at at, before it (the lab's bridge: the
     // morning played forward from the Asia open up to the example's moment)
     const c = q.get("cut"), cutAt = c === "1" ? (Number.isFinite(at) ? at : null) : Number.isFinite(Date.parse(c || "")) ? Date.parse(c) : null;
-    return tf ? { coin, tf, at: Number.isFinite(at) ? (cutAt != null ? Math.min(at, cutAt) : at) : cutAt, cut: cutAt != null, cutAt } : null;
+    // from=<UTC minute>: the first moment the replay may go back to (the lab's bridge: the day's 00:00)
+    const from = Date.parse(q.get("from") || "");
+    return tf ? { coin, tf, at: Number.isFinite(at) ? (cutAt != null ? Math.min(at, cutAt) : at) : cutAt, cut: cutAt != null, cutAt, from: Number.isFinite(from) ? from : null } : null;
   }
   function addressOf(at) {
     const q = new URLSearchParams(location.search); q.delete("at");
@@ -40,8 +42,8 @@ const ChartView = (function () {
     const r = chartObj && chartObj.replay.on ? chartObj.replay.state().moment : null, url = addressOf(r);
     if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
   }
-  let pendingAt = null, cut = null; // cut: the moment a chart may never be played past
-  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.cutAt; window.NexusCut = a.cutAt; } } } // every candle asked from now on stands as it was at the cut
+  let pendingAt = null, cut = null, replayFrom = null; // cut: the moment a chart may never be played past. replayFrom: the first it may go back to
+  { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.cutAt; window.NexusCut = a.cutAt; replayFrom = a.from; } } } // every candle asked from now on stands as it was at the cut
   const save = () => { if (review || sim) return; try { if (!/[?&]lab=/.test(location.search)) localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
@@ -104,7 +106,7 @@ const ChartView = (function () {
   }
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => chartObj.replay.startAt(t)); else chartObj.replay.startAt(t); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => Replay.paint(s), onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => { chartObj.replay.setStart(replayFrom); chartObj.replay.setFrame(replayFrom, replayFrom != null ? cut + 60000 : null); return chartObj.replay.startAt(t); }); else chartObj.replay.startAt(t); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
     // a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (review && lessonsOf([d]).length)) return true;
@@ -955,6 +957,9 @@ const ChartView = (function () {
         $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
       }
       $("rpStep").disabled = !!s.atEnd && !(sim && !sim.on.over());
+      if (replayFrom != null && s.on) requestAnimationFrame(() => chartObj.replay.reframe()); // the lab's bridge: the day stays in view, whatever moved it
+      $("rpBack").disabled = !!s.atStart; // a replay with a first moment (the lab's bridge: the day's 00:00) goes back no further
+      if (cut != null && !sim && !review && s.playing && s.atEnd) chartObj.replay.pause(); // a cut chart played to its edge stops there
       if (sim) $("rpExit").hidden = !s.on || !!s.atEnd; // a day: the way back to its latest candle shows only while he looks back
       $("rpTime").textContent = s.on && s.moment ? (sim ? blindClock(s.moment) : berlin(s.moment)) : "";
       if (sim) {

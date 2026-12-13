@@ -1,7 +1,7 @@
 // The lab's panel on the Chart page (LAB.md, research/lab): a quick page for one question of the lab, on the Cockpit's
 // own chart, its indicators and its replay. It opens only with ?lab=<sheet> in the address, for example
-// /chart/SOL/5m?at=2022-01-03T00:00Z&cut=2022-01-03T14:29Z&lab=3.1-examples&n=21. The replay starts at the Asia open and
-// can never be played past the example's moment. The panel says what the example is (a clear case, a near miss, a hard
+// /chart/SOL/5m?at=2022-01-03T01:00Z&from=2022-01-02T23:00Z&cut=2022-01-03T22:59Z&lab=3.1-examples&n=21. The replay
+// opens at the Asia open and moves forward and back inside the example's Berlin day only. The panel says what the example is (a clear case, a near miss, a hard
 // case, in the plan's order) and what the map read. The panel asks the sheet's question, saves the trader's yes or no with his why (/api/lab/answers),
 // and opens the next example. Without ?lab nothing here runs, and the chart is as it always is.
 (function (root) {
@@ -18,8 +18,11 @@
   const kindOf = (e) => `${KIND[e.kind] || e.kind}${e.kindN ? ` ${e.kindN} of ${e.kindOf}` : ""}`;
   const EMPTY = { none: { icon: "chart", title: "This sheet is not made yet", text: "The lab makes it first. Reload this page once it says so." } };
 
-  // the replay starts at the Asia open and stops at the example's moment: the trader plays the morning forward to it
-  const addressOf = (e) => `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
+  // the replay opens at the Asia open and moves freely inside the example's Berlin day, 00:00 to 23:59, forward and back
+  // (2026-12-13, the trader: "block the replay not to go longer than the day itself, so start and end of it")
+  const addressOf = (e) => Number.isFinite(e.dayStart) && Number.isFinite(e.dayEnd)
+    ? `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
+    : `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
   let sheet = null, answers = {}, cur = null, pick = null;
 
   function paint() {
@@ -32,7 +35,7 @@
       <p class="lab-kind"><span class="pill">${esc(text(kindOf(cur)))}</span></p>
       <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}.`))}</p>
       ${cur.reading ? `<p class="lab-reading">${esc(text(cur.reading))}</p>` : ""}
-      <p class="lab-facts lab-replay">${esc(text(cur.asiaFromBerlin ? `Play the replay forward from the Asia open at ${cur.asiaFromBerlin}. It stops at ${cur.cutBerlin}, Berlin time.` : `The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
+      <p class="lab-facts lab-replay">${esc(text(cur.asiaFromBerlin ? `The replay opens at the Asia open, ${cur.asiaFromBerlin}, and moves forward and back inside the day, 00:00 to 23:59, Berlin time.` : `The chart stops at ${cur.cutBerlin}, Berlin time.`))}</p>
       <div class="lab-answer" role="group" aria-label="Your answer">${[["yes", "Yes", "i-check"], ["no", "No", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
       <label class="lab-why-label" for="labWhy">Why, in your words</label>
       <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : "")}</textarea>
