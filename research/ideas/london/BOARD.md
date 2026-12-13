@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your 24 answers on the bridge (3.1), from http://localhost:1111/chart/ATOM/5m?at=2025-10-08T08:59Z&cut=1&lab=3.1-examples&n=1
+Waiting for: your word on the London card fix (3.1, ENA, a morning full of gaps), then eight fresh London charts
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
