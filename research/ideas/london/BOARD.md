@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: nothing. Step 4 is being built, its three sheets expected on 14 December. The watch on live candles runs by itself since 13 December 19:21, its first day compared on 15 December at 00:30
+Waiting for: your word on each of the three outcome sheets (4.2, 4.3). The watch on live candles runs by itself, its first day compared on 15 December at 00:30
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -65,7 +65,7 @@ Step 3. See it, and count it
 - [ ] 3.5 The watch on live candles runs, and is compared for each finished day
 
 Step 4. What price did, from the event to the end of the day
-- [ ] 4.1 The question that means nothing shows no difference
+- [x] 4.1 The question that means nothing shows no difference
 - [ ] 4.2 Three outcome sheets are read
 - [ ] 4.3 You gave your word for each setup
 

@@ -11,6 +11,10 @@
 //                     the first minute of the setup's window that crosses it from below (from above for a low), after a
 //                     like move. If its paths look the same, the Asia line adds nothing
 //
+// Each is read twice. From the line at the touch, as LAB.md writes the path. And from the alert: the 5m close where the
+// case is known, from the price then, with the normal minutes and the meaningless lines read the same way (normalA,
+// levelA, and the same move, which starts at a 5m close already). Read from the line, the minute of the touch is crossing
+// a line while it moves, and a normal minute is not: that start alone makes a case go on more often.
 // Up to three of each, picked by a seed. One line a case in runs/4-cases.jsonl. The sheets are made from it
 // (step4-sheets.js). Read only: the history is opened read only, and Check and the exam year are never read past a touch.
 //
@@ -61,7 +65,7 @@ function measure(bars, from, side, line, range, c, touch) {
     path: p,
   };
 }
-const slim = (m) => m && { races: m.races, after: m.after, reach: { ny: { beyond: r3(m.reach.ny.beyond), inside: r3(m.reach.ny.inside) }, end: { beyond: r3(m.reach.end.beyond), inside: r3(m.reach.end.inside) } }, at: m.at, minutes: m.minutes };
+const slim = (m, start, date) => m && { start, date, races: m.races, after: m.after, reach: { ny: { beyond: r3(m.reach.ny.beyond), inside: r3(m.reach.ny.inside) }, end: { beyond: r3(m.reach.end.beyond), inside: r3(m.reach.end.inside) } }, at: m.at, minutes: m.minutes };
 
 function main(argv) {
   const pick = argv.includes("--coins") ? argv[argv.indexOf("--coins") + 1].split(",") : null;
@@ -131,23 +135,35 @@ function main(argv) {
       // a hole after the touch: counted, not used
       if (silent(x.at, c.dayEnd)) { total.unclean++; row.unclean = true; fs.writeSync(fd, JSON.stringify(row) + "\n"); continue; }
       const me = measure(bars, x.at, x.side, line, range, c, true);
-      row.out = slim(me);
+      if (!me) { total.noPath = (total.noPath || 0) + 1; row.skip = `no path: range ${range}, ${bars.filter((b) => b.time >= x.at).length} minutes after the touch`; fs.writeSync(fd, JSON.stringify(row) + "\n"); continue; }
+      row.out = slim(me, x.at, date);
+      // Early Sweep's split by price at 08:00 is known only at 08:00: its race is read from 08:00 and from the price at
+      // 08:00, and set beside normal minutes taken at 08:00 (below). Read from the touch, or from the line, the split
+      // would pick its groups by the outcome (a case still beyond at 08:00 often stood a quarter beyond already)
+      if (x.box === "early") { const b8 = bars.find((b) => b.time === c.london.from); row.from8 = b8 ? slim(measure(bars, c.london.from, x.side, b8.open, range, c, false), c.london.from, date) : null; }
       row.closes = me.path.filter((_, i) => i % STEP === 0).map((p) => r3(p.close));
       const r25 = O.race(me.path, 0.25, 0.25, true);
       row.beforeEnd = r3(O.beforeEnd(me.path, r25));
-      row.moveAt = r3(moveAt(x.at - (x.at % M5) + M5));
+      const known = x.at - (x.at % M5) + M5;
+      row.moveAt = r3(moveAt(known));
+      // the reading from the alert: the 5m close where the case is known, from the price then. Every comparison is read
+      // the same way (normalA, move, levelA), so no reading starts in a minute that is crossing a line
+      const pk = closeAt(known);
+      row.alert = pk ? slim(measure(bars, known, x.side, pk, range, c, false), known, date) : null;
       // the comparisons
       const [wFrom] = windowOf(x.box, c), off = x.at - wFrom, own = row.moveAt;
       const choose = (arr) => { const left = [...arr], got = []; while (got.length < PER && left.length) got.push(left.splice(Math.floor(rnd() * left.length), 1)[0]); return got; };
       const freeAt = (d, t) => { const y = mine.get(d); return y && facts(d) && y.part === "study" && y.range > 0 && !["no box", "unknown"].includes(y.box) && (y.at == null || y.at > t); };
-      const normal = [], move = [], level = [];
+      const normal = [], move = [], level = [], normalA = [], levelA = [];
       const near = [];
       for (let k = -NEAR_DAYS; k <= NEAR_DAYS; k++) if (k) { const d = isoAdd(date, k); if (mine.has(d) && facts(d) && mine.get(d).weekend === x.weekend) near.push(d); }
       for (const d of choose(near.filter((d) => { const cd = clocksOf(d), t = windowOf(x.box, cd)[0] + off; return freeAt(d, t) && !silent(t, cd.dayEnd); }))) {
         const cd = clocksOf(d), t = windowOf(x.box, cd)[0] + off, bs = barsOf(d), b0 = bs.find((b) => b.time === t);
         if (!b0) continue;
         const mm = measure(bs, t, x.side, b0.open, mine.get(d).range, cd, false);
-        if (mm) normal.push(slim(mm));
+        if (mm) normal.push(slim(mm, t, d));
+        const tA = t - (t % M5) + M5, pA = closeAt(tA);
+        if (pA && freeAt(d, tA)) { const ma = measure(bs, tA, x.side, pA, mine.get(d).range, cd, false); if (ma) normalA.push(slim(ma, tA, d)); }
       }
       if (own) {
         const like = [];
@@ -163,7 +179,7 @@ function main(argv) {
           const cd = clocksOf(d);
           if (silent(t, cd.dayEnd)) continue;
           const mm = measure(barsOf(d), t, x.side, closeAt(t), mine.get(d).range, cd, false);
-          if (mm) move.push(slim(mm));
+          if (mm) move.push(slim(mm, t, d));
         }
         // a line that means nothing, on the case's own day
         const [a, b] = windowOf(x.box, c), took = new Set();
@@ -180,10 +196,22 @@ function main(argv) {
           if (!mv || Math.sign(mv) !== Math.sign(own) || Math.abs(mv) < 0.75 * Math.abs(own) || Math.abs(mv) > 1.25 * Math.abs(own) || took.has(hit.time)) continue;
           took.add(hit.time);
           const mm = measure(bars, hit.time, x.side, L, range, c, true);
-          if (mm) level.push(slim(mm));
+          if (mm) level.push(slim(mm, hit.time, date));
+          const tA = hit.time - (hit.time % M5) + M5, pA = closeAt(tA);
+          if (pA) { const ma = measure(bars, tA, x.side, pA, range, c, false); if (ma) levelA.push(slim(ma, tA, date)); }
         }
       }
-      row.compare = { normal, move, level };
+      row.compare = { normal, move, level, normalA, levelA };
+      if (x.box === "early") {
+        // normal minutes at 08:00: the same days as the normal minutes, at the London open, no line taken by then
+        row.compare.normal8 = [];
+        for (const m8 of normal) {
+          const cd = clocksOf(m8.date), t = cd.london.from, bs = barsOf(m8.date), b0 = bs.find((b) => b.time === t);
+          if (!b0 || !freeAt(m8.date, t) || silent(t, cd.dayEnd)) continue;
+          const mm = measure(bs, t, x.side, b0.open, mine.get(m8.date).range, cd, false);
+          if (mm) row.compare.normal8.push(slim(mm, t, m8.date));
+        }
+      }
       fs.writeSync(fd, JSON.stringify(row) + "\n");
       n++;
     }
