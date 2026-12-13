@@ -105,8 +105,9 @@ Each item is tested before the step that needs it. None touches your desk on 111
    alert to the fill. Before Step 5 locks a variant.
 5. **Kraken's day from 00:30 UTC** for the day loss limit, in the lab's play of the accounts. Before Step 7.
 6. **The ledger of tries, and windows that come back,** in the lab. Before the steps that use them.
-7. **The family report,** the page of the idea tab with your real numbers, each step filling its part, published as a
-   private page you can open on your phone.
+7. **The family report** is identical to your mock page (the idea, the plan and the tools tabs), each part's mock
+   numbers replaced by the real ones. When it starts being built is your call. Until then every step saves its real
+   data as sheets, so nothing is lost.
 8. **Your lists, apart from the family.** The watchlist and the search list ordered by you and the most traded markets
    first, reordered by dragging and remembered, no "Majors" and "Altcoins" headers, clearer labels and separation, coin
    logos. The logos need your choice of where they come from, because no picture goes into git.
