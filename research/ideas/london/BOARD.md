@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your answer to Step 2, the names (2.1)
+Waiting for: your answer to Step 2, the order of work (2.2)
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -50,7 +50,7 @@ Step 1. Open the lab
 - [x] 1.9 One backtest is timed
 
 Step 2. Say the family
-- [ ] 2.1 The names are confirmed
+- [x] 2.1 The names are confirmed: the family London, the setups Early Sweep, London Sweep and Late Sweep (your word, 12 December)
 - [ ] 2.2 Every choice has your answer
 - [ ] 2.3 The map puts every morning in one box
 - [ ] 2.4 Every hand-made case answers right
