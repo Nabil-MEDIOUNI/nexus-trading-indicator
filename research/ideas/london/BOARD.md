@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your answer to Step 2, the order of work (2.2)
+Waiting for: your yes on the family card (2.5)
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -51,11 +51,11 @@ Step 1. Open the lab
 
 Step 2. Say the family
 - [x] 2.1 The names are confirmed: the family London, the setups Early Sweep, London Sweep and Late Sweep (your word, 12 December)
-- [ ] 2.2 Every choice has your answer
-- [ ] 2.3 The map puts every morning in one box
-- [ ] 2.4 Every hand-made case answers right
-- [ ] 2.5 The family card has your yes
-- [ ] 2.6 What the platform must gain is listed
+- [x] 2.2 Every choice has your answer (12 and 13 December, in LOG.md and FAMILY-CARD.md)
+- [x] 2.3 The map puts every morning in one box (`research/lab/family-map.js`, the first touch decides)
+- [x] 2.4 Every hand-made case answers right (A to N and the edge cases, `research/lab/tests/family-map.test.js`, and your three mornings)
+- [>] 2.5 The family card has your yes
+- [x] 2.6 What the platform must gain is listed (FAMILY-CARD.md, seven changes)
 
 Step 3. See it, and count it
 - [ ] 3.1 24 examples are judged, 8 of 8 for each setup
