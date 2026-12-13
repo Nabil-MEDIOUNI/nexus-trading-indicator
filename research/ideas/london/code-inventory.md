@@ -75,3 +75,34 @@ before one of its numbers goes in the report.
 - **Holds.** Blind windows, served once, a window to the end of its day, the strict player plays your trade:
   `server/simulator_courses.py`.
 - **Missing.** Windows that come back, for Gate 2. A date is dealt once, and nothing deals it again.
+
+## The whole road, after Step 2 (13 December)
+
+Your decision of 13 December: the lab leverages the platform as it is (the chart, the indicators, the engine, the
+candles, the strict player, the account code, the exam and the detector) and builds what is missing in the lab. The
+Simulator is not changed. Each line below is built and tested before the step that needs it. Done marks what exists.
+
+| Step | What is missing | Where it is built | State |
+|---|---|---|---|
+| 2 | The map of the family, the take at the price | `research/lab/family-map.js`, `clocks.js` | Done |
+| 3 | The touch at the price on the charts and the engine | the platform, its own branch | Before Step 3 counts |
+| 3 | The first take on 1m candles, ties at the line apart, the count on the whole history | the lab, on the map | Step 3 |
+| 3 | The watch on live candles, compared each finished day | the lab runner | Step 3 |
+| 4 | A path from the taken line to 23:59, read at 15:30 and 23:59 | the lab, on `tools/paths.js` | Before Step 4 |
+| 4 | The splits by bias and by the five places of the levels | the lab | Step 4 |
+| 4 | The ledger of tries | the lab | Before the first split |
+| 4, 5 | The replay page: Study days only, at the touch, the decision saved before the rest is shown, no morning twice | the lab, on the platform's chart | Before blind batch 1 |
+| 5 | A variant as two setups, one a side, from one file of yours | the lab, on `tools/condition-reader.js` | Step 5 |
+| 5 | The trades you can take: the forming alert plus 2 minutes | the lab | Step 5 |
+| 5 | The forming sheet: formings, filled, called off, expired, results by time to fill | the lab, on `tools/stress-forming.js` | Before a lock |
+| 5 | The noise test | the lab | Before a lock |
+| 6 | The random baseline on the side, the count of Check visits | the lab, on `tools/scout.js` | Step 6 |
+| 6 | Windows that come back, for Gate 2 | the replay page | 21 days after batch 1 |
+| 7 | Your own limits: the day stop at 1R, 5 trades a day, 3 on one side, risk halved at -3 percent | the lab, around `server/trader_book.py` | Step 7 |
+| 7 | Kraken's day from 00:30 UTC | the lab, around the account code | Step 7 |
+| 8 | The early alarm, the bands, the ladder of ranks | the lab | Before the exam |
+| 8 | The lab runner: the watch, the shadow run, the day check, the alerts | the lab, on `tools/detect-live.js` and `server/notify.py` | From the lock |
+| 9 | The family report, every part with real numbers and its pictures | `research/lab/report.js` | Each step fills its part |
+| 10 | Your fills, the ledger of accounts, the ranks read by the bodyguard | the lab | Before live |
+| 11 | The weekly page: each live variant against its two bands | the lab | After live |
+| apart | Your watchlist and search list | the platform, its own branch | When you ask |

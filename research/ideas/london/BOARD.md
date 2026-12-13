@@ -1,7 +1,7 @@
 # BOARD. The London family
 
 Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your yes on the family card (2.5)
+Waiting for: your word to start Step 3
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -54,7 +54,7 @@ Step 2. Say the family
 - [x] 2.2 Every choice has your answer (12 and 13 December, in LOG.md and FAMILY-CARD.md)
 - [x] 2.3 The map puts every morning in one box (`research/lab/family-map.js`, the first touch decides)
 - [x] 2.4 Every hand-made case answers right (A to N and the edge cases, `research/lab/tests/family-map.test.js`, and your three mornings)
-- [>] 2.5 The family card has your yes
+- [x] 2.5 The family card has your yes (13 December)
 - [x] 2.6 What the platform must gain is listed (FAMILY-CARD.md, eight items, the lab builds its own replay page)
 
 Step 3. See it, and count it
