@@ -57,7 +57,8 @@ date by itself (`research/lab/clocks.js`).
 - **Weekend.** A Saturday or Sunday morning, Berlin date.
 - **Thin.** A quarter of the Asia range under 5 ticks.
 - **Late.** A touch in the last hour of Late Sweep, 14:30 to 15:30.
-- **At the line.** A touch exactly at the line, a tie with today's chart. Every one is listed.
+- **At the line.** A touch exactly at the line. Every one is listed. The platform takes it as the lab does since 13
+  December (item 1 below).
 - **No side, both taken, both sides.** One candle took both lines. Or both before 08:00. Or the other line later, to 23:59.
 - **The bias.** The swing direction on the daily, the 4H and the 1H at the last candle closed before the touch: with,
   against or mixed. Recorded beside it as plain facts, with no group: the swing, the internal structure and the EMA
