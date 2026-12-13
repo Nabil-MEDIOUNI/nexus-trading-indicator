@@ -24,8 +24,10 @@ const { HISTORY_DB } = require(path.join(ROOT, "cockpit/tools/data-home.js"));
 const MIN = 60000, HOUR = 3600000, DAY = 86400000;
 
 // ---- the clock from the time zone database alone
+const FORMATS = new Map(); // one formatter a zone: building one is far slower than using it
 function zoneParts(t, zone) {
-  const f = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  let f = FORMATS.get(zone);
+  if (!f) { f = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); FORMATS.set(zone, f); }
   const p = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour, m: +p.minute };
 }

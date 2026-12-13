@@ -30,6 +30,8 @@
   try {
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
+    /* the lab's bridge (lab-view.js): a chart opened for one question of the lab shows the chart and the question only */
+    if (/^\/chart\//.test(path) && /[?&]lab=/.test(location.search)) d.classList.add("lab-bridge");
     /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab"), oldTabs = { reports: "statistics" }; /* the tab names of an old /#tab= address */
@@ -697,6 +699,7 @@
   <script src="/live-view.js"></script>
   <script src="/draw-tools.js"></script>
   <script src="/chart-view.js"></script>
+  <script src="/lab-view.js"></script>
   <script src="/chart-desk.js"></script>
   <script src="/reviews-core.js"></script>
   <script src="/reviews-backtest.js"></script>

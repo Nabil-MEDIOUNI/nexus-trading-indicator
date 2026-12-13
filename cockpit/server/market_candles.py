@@ -352,6 +352,11 @@ class MarketRoutes:
                 raise HttpError(
                     400, "bad_request", "cut must be milliseconds."
                 ) from None
+            if cut <= frm:
+                # a window that opens after the cut: nothing of it had happened then (a chart opened at a cut asks the
+                # present first, and the 400 of a range ending before it began showed "Did not load")
+                self._json(200, {"candles": [], "forming": None})
+                return
             got = (
                 long_candles(
                     one("coin"), one("tf"), frm, min(to, cut), allow_fetch=False

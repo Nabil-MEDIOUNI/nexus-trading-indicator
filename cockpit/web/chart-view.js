@@ -39,7 +39,7 @@ const ChartView = (function () {
   }
   let pendingAt = null, cut = null; // cut: the moment a chart may never be played past
   { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.at; window.NexusCut = a.at; } } } // every candle asked from now on stands as it was at the cut
-  const save = () => { if (review || sim) return; try { localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
+  const save = () => { if (review || sim) return; try { if (!/[?&]lab=/.test(location.search)) localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
   $("cvCoin").value = view.coin;
@@ -509,7 +509,7 @@ const ChartView = (function () {
     ensure();
     const res = review && review.resume; if (review) review.resume = null;
     const s0 = sim && chartObj.replay.state();
-    const o = sim ? { keepView: !fresh, fresh: !!fresh, centre: true, until: sim.edge, replayAt: s0 && s0.on && Number.isFinite(s0.moment) ? Math.min(s0.moment, sim.edge) : sim.edge } : review ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(review.end, review.until || 0), replayAt: res ? res.moment : review.placed && !fresh ? undefined : Number.isFinite(review.t.openAt) ? Math.min(review.t.openAt, review.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
+    const o = sim ? { keepView: !fresh, fresh: !!fresh, centre: true, until: sim.edge, replayAt: s0 && s0.on && Number.isFinite(s0.moment) ? Math.min(s0.moment, sim.edge) : sim.edge } : review ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(review.end, review.until || 0), replayAt: res ? res.moment : review.placed && !fresh ? undefined : Number.isFinite(review.t.openAt) ? Math.min(review.t.openAt, review.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : cut != null ? { keepView: !fresh, fresh: !!fresh, centre: true, until: cut, replayAt: Number.isFinite(pendingAt) ? pendingAt : cut } /* a chart cut at a moment (?cut=1) opens on that moment, never on the present it may not show */ : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) review.placed = true; // found again where it was left: its chart at the entry is stored already
     const liveTable = !review && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
     chartObj.load(view.coin, view.tf, o);

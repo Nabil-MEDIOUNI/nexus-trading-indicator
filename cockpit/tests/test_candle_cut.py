@@ -37,5 +37,14 @@ class Cut(unittest.TestCase):
         self.assertEqual(M.cut_candles("X", [[20 * MIN, 1, 2, 0, 1, 1]], 20 * MIN), [])
 
 
+class CutRoute(test_server.ServerCase):
+    def test_a_window_that_opens_after_the_cut_is_empty_not_refused(self):
+        status, body = self.api.call(
+            "GET",
+            f"/api/candles?coin=BTC&tf=5m&from={100 * MIN}&to={200 * MIN}&cut={50 * MIN}",
+        )
+        self.assertEqual((status, body["candles"], body["forming"]), (200, [], None))
+
+
 if __name__ == "__main__":
     unittest.main()

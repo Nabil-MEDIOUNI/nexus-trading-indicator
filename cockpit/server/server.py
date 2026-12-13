@@ -79,6 +79,7 @@ import statistics_api
 import accounts_api
 import live_runner
 import first_load_state
+import lab_answers
 import desk_backup
 import status_api
 from http_utils import HttpError
@@ -511,6 +512,16 @@ class AppHandler(
             )
         elif parsed.path == "/api/version":
             self._json(200, static_files.code_version())
+        elif (
+            parsed.path == "/api/lab/sheet"
+        ):  # a sheet the lab saved, for its quick pages
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(200, lab_answers.sheet_of((q.get("name") or [""])[0]))
+        elif (
+            parsed.path == "/api/lab/answers"
+        ):  # the lab's quick pages: what the trader answered (LAB.md)
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(200, lab_answers.read((q.get("sheet") or [""])[0]))
         elif parsed.path == "/api/reviews/trades":
             self._json_ready(200, *reviews_api.reviews_trades_answer())
         elif parsed.path == "/api/reviews/flags":
@@ -723,6 +734,11 @@ class AppHandler(
                 )
             except (TypeError, ValueError) as err:
                 return self._json(400, {"error": str(err)})
+        if (
+            parsed.path == "/api/lab/answers"
+        ):  # a lab quick page saves one answer of the trader (LAB.md)
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, lab_answers.save(self.read_json_body()))
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":
