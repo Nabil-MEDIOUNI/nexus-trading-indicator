@@ -80,7 +80,7 @@ function main(argv) {
     ...tally,
     londonSweeps: london,
     byBox,
-    differ: differ.slice(0, 2000),
+    differ,
     differCount: differ.length,
     engine: path.relative(ROOT, ENGINE) || ".",
     tieList,

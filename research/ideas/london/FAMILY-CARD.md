@@ -94,9 +94,10 @@ the lab. What the lab learns may inspire it later.
 
 Each item is tested before the step that needs it. None touches your desk on 1111.
 
-1. **A touch at the price ends a line.** `indicator/nexus.pine`, `cockpit/engine/nexus-overlay.js` and
-   `cockpit/engine/map-events.js` end an Asia line only beyond it today. A tested change of the platform on its own
-   branch, before Step 3 counts. You paste the new script into TradingView yourself, with the steps given then.
+1. **A touch at the price ends a line.** Done 13 December (cb56acf, on `lab`): `indicator/nexus.pine`,
+   `cockpit/engine/nexus-overlay.js` and `cockpit/engine/map-events.js` end a session line at a touch at its price, as
+   the lab's map does. The market map's version changed, so the desk rebuilds its stored map in the background. The new
+   script goes into TradingView when you choose.
 2. **The lab's replay page.** Your blind mornings, opened at the touch, on the platform's chart. It deals Study days
    only, never a Check week or the blind year. It saves your decision before the rest of the day is shown, and plays a
    position to its stop or its target. Before your first blind batch.
