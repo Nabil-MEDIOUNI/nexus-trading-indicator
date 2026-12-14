@@ -265,6 +265,7 @@
         <div class="rp-cut" id="cvReplayCut" aria-hidden="true" hidden><span class="rp-shade"></span><span class="rp-line"></span><span class="rp-sc"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="14.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.3 12.7L15 3M12.7 12.7L5 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
         <div class="rp-bar" id="cvReplayBar" role="toolbar" aria-label="Replay" hidden>
           <button type="button" id="rpBack" aria-label="Back one candle (Shift+Left)" data-tip="Back (Shift+←)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4l-9 6 9 6z" fill="currentColor"/><rect x="3.8" y="4" width="2.2" height="12" fill="currentColor"/></svg></button>
+          <button type="button" id="rpRewind" aria-label="Play backward (Shift+Space)" data-tip="Play backward (Shift+Space)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14 4L4 10l10 6z" fill="currentColor"/></svg></button>
           <button type="button" id="rpPlay" aria-label="Play" data-tip="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg></button>
           <button type="button" id="rpStep" aria-label="Forward one candle (Shift+Right)" data-tip="Forward (Shift+→)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l9 6-9 6z" fill="currentColor"/><rect x="14" y="4" width="2.2" height="12" fill="currentColor"/></svg></button>
           <label class="sr" for="rpSpeed">Speed</label>
@@ -466,7 +467,7 @@
       <section class="rp-card help-card" aria-labelledby="helpChartUseH"><div class="rp-card-h"><h3 id="helpChartUseH">The chart</h3></div>
         <p>Pick a market in the watchlist and a timeframe from 1 minute to a month. The Nexus indicator draws the structure, the CHoCH and the BOS, the EMA channel, the sessions, the levels of earlier days, the fair value gaps and the liquidity swings. RSI and S/R channels stay off until you switch them on.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpChartDrawH"><div class="rp-card-h"><h3 id="helpChartDrawH">Drawing and the replay</h3></div>
-        <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it.</p></section>
+        <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it, and Shift and Space play it backward.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpChartAlertH"><div class="rp-card-h"><h3 id="helpChartAlertH">Price alerts</h3></div>
         <p>A right click on the chart sets an alert at that price. The bell at the top lists them. An alert rings once, when the price reaches its level.</p></section>
       <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
@@ -619,6 +620,7 @@
           <tr><td><span class="kbd">Ctrl</span> held while drawing</td><td>The magnet lets go: the point goes exactly where the pointer is</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">In a replay</th></tr>
           <tr><td><span class="kbd">Space</span></td><td>Play or pause the replay</td></tr>
+          <tr><td><span class="kbd">Shift</span> <span class="kbd">Space</span></td><td>Play the replay backward, or pause it</td></tr>
           <tr><td><span class="kbd">Shift</span> <span class="kbd">→</span> / <span class="kbd">Shift</span> <span class="kbd">←</span></td><td>One candle forward or back</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">On a day of a simulation</th></tr>
           <tr><td><span class="kbd">l</span> / <span class="kbd">s</span></td><td>Take a long or a short at the price now</td></tr>

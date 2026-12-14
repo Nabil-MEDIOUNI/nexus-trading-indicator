@@ -699,7 +699,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   /* the replay bar: its buttons scroll inside it, none is cut */
   html.review-on .cv-wrap > .rp-bar { justify-content: flex-start; gap: 2px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
   html.review-on .cv-wrap > .rp-bar .btn { padding: 0 8px; }
-  html.review-on .cv-wrap > .rp-bar .rp-result { min-width: 0; max-width: 14ch; white-space: normal; font-size: 12px; line-height: 1.15; }
+  html.review-on .cv-wrap > .rp-bar .rp-result { min-width: 0; max-width: 11ch; white-space: normal; font-size: 12px; line-height: 1.15; } /* 11ch: room for Play backward (2026-12-14) */
   html.review-on .cv-wrap > .rp-bar::-webkit-scrollbar { display: none; }
   html.review-on .cv-wrap > .rp-bar > * { flex: none; }
   /* the trade's page: one left edge, 16px from the screen's */
