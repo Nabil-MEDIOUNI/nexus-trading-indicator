@@ -95,3 +95,11 @@ test("first one way, then the other: the shares of the cases that turned by 23:5
   const b = S.bothWays([row("on", 1, 0.3), row("on", 1, 0), row("back", 1.2, 1), row("back", 0.1, 1)]);
   assert.deepStrictEqual([b.wentOnFirst, b.onThenBackQuarter, b.backThenOnQuarter, b.backThenOnWhole, b.halfBothWays], [2, 0.5, 0.5, 0.5, 0.25]);
 });
+
+test("the price at 08:00 is the last one traded when the minute of 08:00 has no candle", () => {
+  const { priceAt } = require("../step4.js");
+  const bars = [{ time: 60, open: 1, close: 2 }, { time: 180, open: 5, close: 6 }];
+  assert.strictEqual(priceAt(bars, 120), 2);
+  assert.strictEqual(priceAt(bars, 180), 5);
+  assert.strictEqual(priceAt(bars, 30), null);
+});

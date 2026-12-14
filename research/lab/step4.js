@@ -43,6 +43,14 @@ const STEP = 5; // the path's closes kept every 5 minutes
 const r3 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 1000) / 1000);
 const isoAdd = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
+// the price at a moment: the open of its own minute, or the close of the last minute before it. A quiet minute has no
+// candle and is no hole (the family card), so the price then is the last one traded
+function priceAt(bars, t) {
+  let last = null;
+  for (const b of bars) { if (b.time === t) return b.open; if (b.time > t) break; last = b; }
+  return last ? last.close : null;
+}
+
 // the window of a setup on a day: [from, to)
 const windowOf = (box, c) => (box === "early" ? [c.asia.to, c.london.from] : box === "london" ? [c.london.from, c.london.to] : [c.london.to, c.nyOpen]);
 
@@ -140,7 +148,7 @@ function main(argv) {
       // Early Sweep's split by price at 08:00 is known only at 08:00: its race is read from 08:00 and from the price at
       // 08:00, and set beside normal minutes taken at 08:00 (below). Read from the touch, or from the line, the split
       // would pick its groups by the outcome (a case still beyond at 08:00 often stood a quarter beyond already)
-      if (x.box === "early") { const b8 = bars.find((b) => b.time === c.london.from); row.from8 = b8 ? slim(measure(bars, c.london.from, x.side, b8.open, range, c, false), c.london.from, date) : null; }
+      if (x.box === "early") { const p8 = priceAt(bars, c.london.from); row.from8 = p8 != null ? slim(measure(bars, c.london.from, x.side, p8, range, c, false), c.london.from, date) : null; }
       // Early Sweep's own reading (LAB.md Step 2, the path of Early Sweep: it starts at 08:00, from the taken line). The
       // touch is context. Nothing can be traded before the London open, so its clock starts at 08:00, with its closes
       if (x.box === "early") {
@@ -213,9 +221,9 @@ function main(argv) {
         // normal minutes at 08:00: the same days as the normal minutes, at the London open, no line taken by then
         row.compare.normal8 = [];
         for (const m8 of normal) {
-          const cd = clocksOf(m8.date), t = cd.london.from, bs = barsOf(m8.date), b0 = bs.find((b) => b.time === t);
-          if (!b0 || !freeAt(m8.date, t) || silent(t, cd.dayEnd)) continue;
-          const mm = measure(bs, t, x.side, b0.open, mine.get(m8.date).range, cd, false);
+          const cd = clocksOf(m8.date), t = cd.london.from, bs = barsOf(m8.date), p0 = priceAt(bs, t);
+          if (p0 == null || !freeAt(m8.date, t) || silent(t, cd.dayEnd)) continue;
+          const mm = measure(bs, t, x.side, p0, mine.get(m8.date).range, cd, false);
           if (mm) row.compare.normal8.push(slim(mm, t, m8.date));
         }
       }
@@ -232,4 +240,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { measure, windowOf, DISTANCES };
+module.exports = { priceAt, measure, windowOf, DISTANCES };
