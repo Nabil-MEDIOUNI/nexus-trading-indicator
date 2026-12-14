@@ -476,6 +476,10 @@
       state.live = live; // a chart of the past (a closed trade, the review page) never takes the live feed, not even after a replay
       let from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
       if (keep && !keep.live && keep.time - 300 * ms < from && end - (keep.time - 300 * ms) < 4800 * ms) from = keep.time - 300 * ms; // reach back to it
+      // a replay's moment always inside the candles asked, with history before it (2026-12-14, the stress run on the lab's days:
+      // a cut a week after the day put the window's start after the moment. The replay stood on candles of the days after, and
+      // they showed until the next placement: the future flashed on a blind day)
+      if (was && was.t - 300 * ms < from) from = Math.max(0, was.t - (PAGE - 400) * ms);
       try {
         // the closed candles come from the local history at once; the live candle arrives with the socket's snapshot (a timeframe
         // without a socket, week and month, asks for it here)

@@ -445,6 +445,35 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
     expect(await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items))).toBe(r.items);
   });
 
+  test("Start over goes back to where the replay began, after steps, plays both ways and a timeframe switch", async ({ page }) => {
+    // the trader, 2026-12-14: "where's the start from the beginning of the replay feature?"
+    const t0 = await open(page, 300), m0 = t0 + M15;
+    await expect(page.locator("#rpRestart")).toBeVisible();
+    await expect(page.locator("#rpRestart")).toBeDisabled(); // at the start already
+    for (let k = 0; k < 5; k++) await page.locator("#rpStep").click();
+    await expect(page.locator("#rpRestart")).toBeEnabled();
+    await page.evaluate(() => ChartView.chart.replay.play(30)); await page.waitForTimeout(300);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m" && ChartView.chart.replay.on);
+    await page.locator("#rpRestart").click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(m0);
+    expect(await page.evaluate(() => { const s = ChartView.chart.replay.state(); return s.playing || s.backward; })).toBe(false);
+    await expect(page.locator("#rpRestart")).toBeDisabled();
+    // the chart as a replay started there draws it
+    const back = await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items));
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), m0);
+    expect(await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items))).toBe(back);
+    // a replay ended and started again elsewhere starts over from its own first moment
+    await page.locator("#cvReplay").click();
+    await page.waitForFunction(() => !ChartView.chart.replay.on);
+    const t1 = await page.evaluate(() => { const b = ChartView.chart.bars; return b[b.length - 50].time; });
+    await page.evaluate((t) => ChartView.chart.replay.start(t), t1);
+    await expect(page.locator("#rpRestart")).toBeDisabled();
+    for (let k = 0; k < 3; k++) await page.locator("#rpStep").click();
+    await page.locator("#rpRestart").click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().moment)).toBe(t1 + 5 * 60000);
+  });
+
   test("a timeframe switch keeps the backward play, and its moment", async ({ page }) => {
     await open(page, 300);
     await page.selectOption("#rpSpeed", "1");
@@ -458,4 +487,30 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
     expect(s.moment).toBeGreaterThan(m - 10 * M15);
     await page.locator("#rpRewind").click();
   });
+});
+
+test("a replay whose chart reaches far past its moment never shows a candle after the moment, not for one frame", async ({ page }) => {
+  // 2026-12-14, the stress run on the lab's real days: a batch day's cut a week after the day put the window of candles asked
+  // after the day's moment. The replay stood on candles of the days after and they showed, until the lab placed it again
+  const { fakeCoins } = require("./fake-coins");
+  await fakeCoins(page);
+  await page.addInitScript(() => {
+    window.__late = [];
+    const tick = () => {
+      try {
+        if (typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on) {
+          const c = ChartView.chart, m = c.replay.state().moment, last = c.bars[c.bars.length - 1];
+          if (last && last.time >= m) window.__late.push([last.time, m, c.bars.length]);
+        }
+      } catch (e) { /* not ready */ }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z", at = ASOF - 10 * 86400000 - (ASOF % 300000), cut = at + 7 * 86400000;
+  await page.goto(`/chart/PEPE/5m?at=${iso(at)}&cut=${iso(cut)}`);
+  await page.waitForFunction((m) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.replay.state().moment === m && ChartView.chart.state.full, at, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__late.slice(0, 5))).toEqual([]);
+  expect(await page.evaluate(() => ChartView.chart.bars[ChartView.chart.bars.length - 1].time)).toBe(at - 300000);
 });
