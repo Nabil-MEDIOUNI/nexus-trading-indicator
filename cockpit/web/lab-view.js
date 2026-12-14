@@ -131,6 +131,16 @@
       const n = Number(q.get("n")) || 1;
       cur = sheet.examples.find((e) => e.n === n) || sheet.examples[0];
       pick = answers[cur.id] ? answers[cur.id].answer : null;
+      // a batch day opened at its address of before (cut at 23:59, no day's end): opened again at its address of now, on the
+      // same timeframe and moment, so it plays past 23:59 (2026-12-14, the trader: "i still can't go beyond 23:59"). The
+      // day's drawings and how far he played are kept in the browser under the sheet and the day, so nothing is lost
+      if (BATCH && !q.get("end") && Number.isFinite(cur.dayEnd)) {
+        const u = new URL(addressOf(cur), location.origin), tf = (/^\/chart\/[^/]+\/([^/?]+)/.exec(location.pathname) || [])[1];
+        if (tf) u.pathname = u.pathname.replace(/\/[^/]+$/, `/${tf}`);
+        if (q.get("at")) u.searchParams.set("at", q.get("at"));
+        location.replace(u.pathname + "?" + u.searchParams.toString().replace(/%3A/g, ":"));
+        return;
+      }
     }
     paint();
     box.addEventListener("click", (e) => {

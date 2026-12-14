@@ -218,3 +218,21 @@ test("on a tablet the lab's panel stands beside the chart, never over it", async
   expect(r.cvSide.left).toBeGreaterThanOrEqual(r.cvWrap.right);
   for (const id of ["rpTime", "rpRewind", "rpStep"]) expect(r[id].right, id).toBeLessThanOrEqual(r.cvWrap.right);
 });
+
+// 2026-12-14, the trader: "i still can't go beyond 23:59", on a batch day opened at its address of before (cut at 23:59, no
+// day's end). It opens again at its address of now, on his timeframe and moment, and plays past 23:59
+test("a batch day at its address of before opens at its address of now, and plays past the day's end", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = { id: "london-b1-1", n: 1, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" };
+  fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "lab", "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day] }));
+  await page.goto(`/chart/ALGO/15m?from=${iso(DAY0)}&cut=${iso(END)}&lab=5.1-batch1-t&n=1&at=${iso(END)}`);
+  await expect(page).toHaveURL(new RegExp(`/chart/ALGO/15m\\?.*end=${iso(END)}`));
+  const u = new URL(page.url());
+  expect(u.searchParams.get("at")).toBe(iso(END));
+  expect(Date.parse(u.searchParams.get("cut"))).toBe(END + 7 * 86400000);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+  await expect.poll(() => moment(page)).toBe(END);
+  for (let k = 0; k < 3; k++) await page.locator("#rpStep").click();
+  await expect.poll(() => moment(page)).toBeGreaterThan(END + 60000);
+});
