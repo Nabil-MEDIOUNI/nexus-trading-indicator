@@ -152,6 +152,8 @@
       if (b) { pick = b.dataset.labAnswer; box.querySelectorAll("[data-lab-answer]").forEach((x) => { x.setAttribute("aria-pressed", String(x === b)); x.classList.toggle("primary", x === b); }); $("labSave").disabled = false; if (BATCH) paintTrade(); return; }
       if (e.target.closest("#labSave")) save();
     });
+    // Start over goes to the day's Asia open, whatever moment the address opened at (a reload keeps the moment he was at)
+    if (cur && typeof ChartView !== "undefined" && ChartView.setReplayOrigin) ChartView.setReplayOrigin(Number.isFinite(cur.asiaFrom) ? cur.asiaFrom : Number.isFinite(cur.dayStart) ? cur.dayStart : null);
     if (root.ChartDesk) ChartDesk.showPanel("lab");
     if (BATCH) { root.NexusLab.onReplay = paintPlayed; paintPlayed(); } // how far he has played: every step of the replay, the furthest kept for the day
   }

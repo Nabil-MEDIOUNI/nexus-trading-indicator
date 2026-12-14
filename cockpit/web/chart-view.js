@@ -241,7 +241,7 @@ const ChartView = (function () {
     toolsCoin = view.coin;
     tools.setMemory({ load: () => sim.drawings, onChange: (l) => { if (!sim) return; sim.drawings = l; sim.on.drawn(l); } }, view.coin);
     CandleClient.forget(view.coin);
-    chartObj.replay.stop(); // the Chart page's own replay, if one ran: the day starts from its own moment
+    chartObj.replay.stop(); Replay.setOrigin(null); // the Chart page's own replay, if one ran: the day starts from its own moment
     chartObj.replay.setLimit(d.moment);
     load(true);
   }
@@ -249,7 +249,7 @@ const ChartView = (function () {
     if (!sim) return;
     // the replay stops while the day is still set: its last paint never writes the day's market into the address (a review,
     // 2026-11-22: browser Back to a /chart address wrote /chart/round:.../15m over it)
-    chartObj.replay.pause(); chartObj.replay.setLimit(null); chartObj.setBlind(false); chartObj.replay.stop();
+    chartObj.replay.pause(); chartObj.replay.setLimit(null); chartObj.setBlind(false); chartObj.replay.stop(); Replay.setOrigin(null);
     chartObj.fixLayers(null); document.body.classList.remove("review-fixed-ind");
     sim = null;
     document.body.classList.remove("sim-mode"); $("rpMoments").hidden = true; closeMoments();
@@ -895,6 +895,11 @@ const ChartView = (function () {
   // Replay, like TradingView's Bar Replay: pick a candle, then step or play forward; Shift+Right steps one candle
   const Replay = (function () {
     let picking = false, lastTableT = 0, tableLater = 0, tableFrame = 0;
+    // where this replay began ({ coin, t }), for Start over (the trader, 2026-12-14: "where's the start from the beginning of
+    // the replay feature?"): the first moment it showed, kept across a timeframe switch, forgotten when it ends or the coin
+    // changes. A lab day sets it to its Asia open (setOrigin)
+    let origin = null;
+    const endReplay = () => { chartObj.replay.stop(); origin = null; }; // after: the stop's pause still says the replay is on
     const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     function pick(on) { picking = on; $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); if (!on) $("cvReplayCut").hidden = true; $("cvReplay").setAttribute("aria-pressed", String(on || (chartObj && chartObj.replay.on))); }
     // the cut line follows the pointer, on the candle it would start from; everything after it is shaded (what replay hides)
@@ -907,12 +912,12 @@ const ChartView = (function () {
       cut.querySelector(".rp-shade").style.width = Math.max(0, chartObj.chart.timeScale().width() - x) + "px"; // up to the price scale
     });
     $("cvChart").addEventListener("pointerleave", () => { $("cvReplayCut").hidden = true; });
-    $("cvReplay").addEventListener("click", () => { if (cut != null) return; if (chartObj && chartObj.replay.on) chartObj.replay.stop(); else pick(!picking); }); // a cut chart has no way out of its replay
+    $("cvReplay").addEventListener("click", () => { if (cut != null) return; if (chartObj && chartObj.replay.on) endReplay(); else pick(!picking); }); // a cut chart has no way out of its replay
     $("cvReplayPickCancel").addEventListener("click", () => pick(false));
     $("cvChart").addEventListener("click", (e) => {
       if (!picking || !chartObj) return;
       const r = $("cvChart").getBoundingClientRect(), t = chartObj.timeOf(e.clientX - r.left), b = t != null ? chartObj.barAt(t + chartObj.tfMs() / 2) : null;
-      pick(false); if (b) chartObj.replay.start(b.time);
+      pick(false); if (b) { origin = null; chartObj.replay.start(b.time); }
     });
     $("rpPlay").addEventListener("click", () => {
       follow(false); const s = chartObj.replay.state();
@@ -928,7 +933,12 @@ const ChartView = (function () {
     });
     $("rpBack").addEventListener("click", () => { follow(false); chartObj.replay.back(1); });
     $("rpSpeed").addEventListener("change", () => { const s = chartObj.replay.state(); if (s.playing) chartObj.replay.play(+$("rpSpeed").value); else if (s.backward) chartObj.replay.playBack(+$("rpSpeed").value); });
-    $("rpExit").addEventListener("click", () => (sim ? dayGo(sim.edge) : review ? toNow() : cut != null ? chartObj.replay.startAt(cut) : chartObj.replay.stop()));
+    $("rpExit").addEventListener("click", () => (sim ? dayGo(sim.edge) : review ? toNow() : cut != null ? chartObj.replay.startAt(cut) : endReplay()));
+    $("rpRestart").addEventListener("click", () => {
+      if (!origin || origin.coin !== view.coin) return;
+      follow(false); chartObj.replay.pause();
+      if (sim) dayGo(origin.t); else chartObj.replay.startAt(origin.t);
+    });
     // Reviews: the replay back to the trade's entry (the review, the position and the conversation stay)
     $("rpEntry").addEventListener("click", backToEntry);
     $("rpMoments").addEventListener("click", () => ($("rpMoments").getAttribute("aria-expanded") === "true" ? closeMoments() : openMoments()));
@@ -947,7 +957,7 @@ const ChartView = (function () {
       if (!chartObj || !chartObj.replay.on || !visible() || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); if (sim) dayStep(); else chartObj.replay.step(1); }
       else if (e.shiftKey && e.key === "ArrowLeft") { e.preventDefault(); chartObj.replay.back(1); }
-      else if (e.key === "Escape" && !review && !sim && cut == null && !document.querySelector("dialog[open]")) chartObj.replay.stop();
+      else if (e.key === "Escape" && !review && !sim && cut == null && !document.querySelector("dialog[open]")) endReplay();
       else if (e.key === " " && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, [role=button]")) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("rpRewind").click(); } // backward, on every replay (a review's Space is its own, Shift+Space is this one)
       else if (e.key === " " && !review && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, [role=button]")) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("rpPlay").click(); } // a review has its own (reviews-events.js)
     });
@@ -958,7 +968,7 @@ const ChartView = (function () {
       reviewResult();
       // the trader: "the replay reaches the latest possible candle it should enable the live price again by default"
       if (review && s.on && s.atEnd && !wasAtEnd && !following) { if (s.playing) chartObj.replay.pause(); follow(true); }
-      else if (!review && !sim && cut == null && s.on && s.atEnd && !wasAtEnd && s.playing) { wasAtEnd = false; chartObj.replay.stop(); return; } // the Chart: played to the present, the live chart again (a Simulator day plays on: its edge moves)
+      else if (!review && !sim && cut == null && s.on && s.atEnd && !wasAtEnd && s.playing) { wasAtEnd = false; endReplay(); return; } // the Chart: played to the present, the live chart again (a Simulator day plays on: its edge moves)
       wasAtEnd = !!(s.on && s.atEnd);
       $("cvReplayBar").hidden = !s.on; $("cvReplay").setAttribute("aria-pressed", String(s.on));
       // the icon only when playing changes (2026-10-04: rewritten on every step, a click held across a step was lost: Pause did nothing)
@@ -974,6 +984,9 @@ const ChartView = (function () {
       }
       $("rpRewind").disabled = !!s.atStart && !s.backward;
       $("rpStep").disabled = !!s.atEnd && !(sim && !sim.on.over());
+      if (s.on && Number.isFinite(s.moment) && (!origin || origin.coin !== view.coin)) origin = { coin: view.coin, t: s.moment };
+      $("rpRestart").hidden = !!review; // a review has Back to the entry
+      $("rpRestart").disabled = !origin || origin.coin !== view.coin || s.moment === origin.t;
       $("rpBack").disabled = !!s.atStart; // a replay with a first moment (the lab's bridge: the day's 00:00) goes back no further
       if (cut != null && !sim && !review && s.playing && s.atEnd) chartObj.replay.pause(); // a cut chart played to its edge stops there
       if (sim) $("rpExit").hidden = !s.on || !!s.atEnd; // a day: the way back to its latest candle shows only while he looks back
@@ -997,7 +1010,9 @@ const ChartView = (function () {
       if (s.on && !s.playing && !s.backward) tableFrame = requestAnimationFrame(() => { lastTableT = Date.now(); paintTable(); });
       else if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
     }
-    return { paint };
+    // setOrigin(t): where Start over goes (a lab day: its Asia open, whatever moment its address opened at)
+    function setOrigin(t) { origin = Number.isFinite(t) ? { coin: view.coin, t } : null; if (origin && chartObj && chartObj.replay.on) paint(chartObj.replay.state()); }
+    return { paint, setOrigin, get origin() { return origin; } };
   })();
 
   const Settings = (function () {
@@ -1045,5 +1060,5 @@ const ChartView = (function () {
   // dialog: the table comes or goes at once (it waited for the next switch or its 30 s timer)
   Indicators.onChange(() => { Legend.paint(); const on = !!(chartObj && chartObj.shown().table), has = !!$("cvTable").querySelector("table"); if (on !== has) paintTable(); });
 
-  return { show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { setReplayOrigin: (t) => Replay.setOrigin(t), get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

@@ -235,4 +235,7 @@ test("a batch day at its address of before opens at its address of now, and play
   await expect.poll(() => moment(page)).toBe(END);
   for (let k = 0; k < 3; k++) await page.locator("#rpStep").click();
   await expect.poll(() => moment(page)).toBeGreaterThan(END + 60000);
+  // Start over: the day's Asia open, though the address opened at 23:59
+  await page.locator("#rpRestart").click();
+  await expect.poll(() => moment(page)).toBe(DAY0 + 3600000);
 });
