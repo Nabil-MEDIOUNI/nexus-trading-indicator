@@ -61,7 +61,7 @@ test("Early Sweep's split by price at 08:00 reads its race from 08:00, never fro
   assert.ok(!sheet.lookAt.some((x) => x.startsWith("price at 08:00")), sheet.lookAt.join(" | "));
 });
 
-test("a group passes Checkpoint 1 only when it passes read from the line and read from the alert", () => {
+test("Checkpoint 1 is read from the line, as the plan writes it, and the reading from the alert is a warning only", () => {
   const ds = dates("2021-11-02", 4 * 365).filter((_, i) => i % 3 === 0);
   const facts = { bias: "mixed", tf: {}, levels: { prevDay: { status: "none" }, "15m": { status: "none" }, "1h": { status: "none" }, "4h": { status: "none" } }, board: { half: false, quarter: false, whole: false } };
   const normals = (d, i) => [moment(d, i % 2 ? "on" : "back", 10), moment(d, i % 2 ? "back" : "on", 10)];
@@ -72,6 +72,8 @@ test("a group passes Checkpoint 1 only when it passes read from the line and rea
   const b = S.both(rows, "london", 4);
   assert.strictEqual(b.fromTheLine.checkpoint1.all.goesOn, true);
   assert.strictEqual(b.fromTheAlert.checkpoint1.all.goesOn, false);
-  assert.strictEqual(b.checkpoint1.allCasesGoOn, false);
-  assert.ok(b.checkpoint1.groupsThatGoOn.length === 0 && b.checkpoint1.onlyFromTheLine.length > 0, JSON.stringify(b.checkpoint1));
+  assert.strictEqual(b.checkpoint1.allCasesGoOn, true);
+  assert.strictEqual(b.checkpoint1.warning.allCasesFromTheAlert, false);
+  assert.deepStrictEqual(b.checkpoint1.groupsThatGoOn, b.fromTheLine.checkpoint1.groupsThatGoOn);
+  assert.ok(b.checkpoint1.groupsThatGoOn.length > 0 && b.checkpoint1.warning.groupsAlsoFromTheAlert.length === 0, JSON.stringify(b.checkpoint1));
 });

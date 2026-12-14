@@ -12,7 +12,8 @@
 // Checkpoint 1 (LAB.md): a setup goes on when one group differs from a normal minute of its hours (its range of luck clear
 // of the normal minutes' range), and holds in three of the four recent years. Each sheet is read twice, from the line at
 // the touch (as LAB.md writes the path) and from the alert (the 5m close where the case is known, every comparison read
-// the same way), and a group passes only when it passes both. It is read at 23:59. The reading at 15:30
+// the same way). Checkpoint 1 is read from the line, as LAB.md writes it. The reading from the alert stands beside it as
+// a warning, and decides nothing (your word of 14 December). It is read at 23:59. The reading at 15:30
 // stands beside it and decides nothing alone. A group shows only with 100 cases on 50 days or more.
 //
 //   node research/lab/step4-sheets.js [--cases FILE] [--dir FOLDER]
@@ -226,15 +227,15 @@ const clean = (r) => r.out && r.side && !r.tags.includes("thin") && !r.tags.incl
 // price then. The fan and the stop's distances are the line's, so they are read from the line only
 const fromAlert = (rows) => rows.filter((r) => r.alert).map((r) => ({ ...r, out: r.alert, closes: [], beforeEnd: null, compare: { ...r.compare, normal: r.compare.normalA || [], level: r.compare.levelA || [] } }));
 
-// both readings of one span, and Checkpoint 1 on both: a group passes only when it passes read from the line and read
-// from the alert (decided 13 December, LOG.md: read from the line alone, the start of the path makes a case go on)
+// both readings of one span. Checkpoint 1 is the plan's, read from the line. The groups that pass from the alert too
+// are listed beside it, as a warning only (your word of 14 December, LOG.md)
 function both(rows, setup, seed) {
   const line = read(rows, setup, seed), alert = read(fromAlert(rows), setup, seed + 500);
   const passes = (x) => new Set(x.checkpoint1.groupsThatGoOn);
   const a = passes(line), b = passes(alert);
   return {
     fromTheLine: line, fromTheAlert: alert,
-    checkpoint1: { allCasesGoOn: line.checkpoint1.all.goesOn && alert.checkpoint1.all.goesOn, groupsThatGoOn: [...a].filter((g) => b.has(g)), onlyFromTheLine: [...a].filter((g) => !b.has(g)), onlyFromTheAlert: [...b].filter((g) => !a.has(g)) },
+    checkpoint1: { allCasesGoOn: line.checkpoint1.all.goesOn, groupsThatGoOn: [...a], warning: { allCasesFromTheAlert: alert.checkpoint1.all.goesOn, groupsAlsoFromTheAlert: [...a].filter((g) => b.has(g)), onlyFromTheLine: [...a].filter((g) => !b.has(g)) } },
   };
 }
 
@@ -271,7 +272,8 @@ function main(argv) {
     for (const [k, w] of Object.entries({ "from the line": sheet.whole.fromTheLine, "from the alert": sheet.whole.fromTheAlert })) {
       process.stdout.write(`${name}, ${k}: ${w.cases} cases on ${w.days} days. At 23:59 on ${w.whichCameFirst.end.on.value}, back ${w.whichCameFirst.end.back.value}. Normal on ${w.comparisons.normal.end.on.value}, same move on ${w.comparisons.move.end.on.value}, meaningless line on ${w.comparisons.level.end.on.value}. Checkpoint 1: ${w.checkpoint1.all.goesOn ? "goes on" : "not on its own"}, groups: ${w.checkpoint1.groupsThatGoOn.length}. Year check: ${w.yearCheck.word}. Look at: ${w.lookAt.length}\n`);
     }
-    process.stdout.write(`${name}, both readings: all cases ${sheet.whole.checkpoint1.allCasesGoOn ? "go on" : "do not go on"}, groups that go on: ${sheet.whole.checkpoint1.groupsThatGoOn.join(", ") || "none"}\n`);
+    const c1 = sheet.whole.checkpoint1;
+    process.stdout.write(`${name}, Checkpoint 1 (from the line): all cases ${c1.allCasesGoOn ? "go on" : "do not go on"}, groups that go on: ${c1.groupsThatGoOn.length}. Warning, from the alert: all cases ${c1.warning.allCasesFromTheAlert ? "go on" : "do not go on"}, groups that hold there too: ${c1.warning.groupsAlsoFromTheAlert.join(", ") || "none"}\n`);
   }
   fs.writeFileSync(path.join(dir, "4.1-meaningless.json"), JSON.stringify(test41, null, 1) + "\n");
   process.stdout.write(`4.1: ${test41.all.holds ? "holds" : "DIFFERS"}, ${Object.entries(test41.bySetup).map(([k, v]) => `${k} ${v.holds ? "holds" : "differs"}`).join(", ")}\n`);
