@@ -141,6 +141,13 @@ function main(argv) {
       // 08:00, and set beside normal minutes taken at 08:00 (below). Read from the touch, or from the line, the split
       // would pick its groups by the outcome (a case still beyond at 08:00 often stood a quarter beyond already)
       if (x.box === "early") { const b8 = bars.find((b) => b.time === c.london.from); row.from8 = b8 ? slim(measure(bars, c.london.from, x.side, b8.open, range, c, false), c.london.from, date) : null; }
+      // Early Sweep's own reading (LAB.md Step 2, the path of Early Sweep: it starts at 08:00, from the taken line). The
+      // touch is context. Nothing can be traded before the London open, so its clock starts at 08:00, with its closes
+      if (x.box === "early") {
+        const m8 = measure(bars, c.london.from, x.side, line, range, c, false);
+        row.from8Line = m8 ? slim(m8, c.london.from, date) : null;
+        row.closes8 = m8 ? m8.path.filter((_, i) => i % STEP === 0).map((p) => r3(p.close)) : null;
+      }
       row.closes = me.path.filter((_, i) => i % STEP === 0).map((p) => r3(p.close));
       const r25 = O.race(me.path, 0.25, 0.25, true);
       row.beforeEnd = r3(O.beforeEnd(me.path, r25));

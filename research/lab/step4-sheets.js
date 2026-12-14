@@ -99,6 +99,21 @@ function samples(rows, seed) {
   return out;
 }
 
+// first one way, then the other (the trader, 14 December: a reversal may go on a little first): of the cases that went
+// on first, how many came back a quarter and a whole range inside by 23:59, and the other way round. And how many moved
+// half a range both ways. Only describes: what came after is an outcome, never a condition
+function bothWays(rows) {
+  const first = (r) => r.out.races[D][0];
+  const on = rows.filter((r) => first(r) === "on"), back = rows.filter((r) => first(r) === "back");
+  const sh = (xs, f) => (xs.length ? r3(xs.filter(f).length / xs.length) : null);
+  return {
+    wentOnFirst: on.length, cameBackFirst: back.length,
+    onThenBackQuarter: sh(on, (r) => r.out.reach.end.inside >= 0.25), onThenBackWhole: sh(on, (r) => r.out.reach.end.inside >= 1),
+    backThenOnQuarter: sh(back, (r) => r.out.reach.end.beyond >= 0.25), backThenOnWhole: sh(back, (r) => r.out.reach.end.beyond >= 1),
+    halfBothWays: sh(rows, (r) => r.out.reach.end.inside >= 0.5 && r.out.reach.end.beyond >= 0.5),
+  };
+}
+
 // the sample of single mornings the report draws (LAB.md, In the report): 90 cases picked by a seed, each path's closes
 // every 5 minutes from the touch, in Asia ranges with beyond the line up, the minute of 15:30 on it, and what came first
 const SAMPLE_PATHS = 90;
@@ -224,6 +239,7 @@ function read(rows, setup, seed) {
     howFar: { beyond: { by15_30: q3(rows.map((r) => r.out.reach.ny.beyond)), by23_59: q3(rows.map((r) => r.out.reach.end.beyond)) }, inside: { by15_30: q3(rows.map((r) => r.out.reach.ny.inside)), by23_59: q3(rows.map((r) => r.out.reach.end.inside)) } },
     newYorkOpen: { cases: afterOf(undecided(all)), normal: afterOf(undecided(compareItems(rows, "normal"))) },
     stop: { beyondBeforeComingBack: q3(decided("back")), insideBeforeGoingOn: q3(decided("on")) },
+    bothWays: bothWays(rows),
     fan, normalAt,
     paths: pathsOf(rows, seed + 900),
     splits, boardSteps,
@@ -232,6 +248,17 @@ function read(rows, setup, seed) {
     views: { oneMarketEachMorning: view(oneEach, seed), bitcoinAlone: view(rows.filter((r) => r.coin === "BTC"), seed), summer: view(rows.filter((r) => summer(r.date)), seed), winter: view(rows.filter((r) => !summer(r.date)), seed), weekends: view(rows.filter((r) => r.weekend), seed), weekdays: view(rows.filter((r) => !r.weekend), seed) },
     lookAt: flags,
   };
+}
+
+// Early Sweep is read from 08:00 (LAB.md Step 2, the path of Early Sweep, and the family card: the touch is context, the
+// clock starts at the London open). From the line: the clock from 08:00, the distances from the taken line. From the
+// alert: from the price at 08:00, the first moment a trade can be taken. Beside it, normal minutes taken at 08:00 on the
+// same days. The same move and the line that means nothing are read at the touch only, so they are left out here
+function atEight(r) {
+  if (!r.out) return r;
+  if (!r.from8Line || !r.from8) return { ...r, out: null, skip: r.skip || "no candle at 08:00" };
+  const n8 = r.compare.normal8 || [];
+  return { ...r, touchOut: r.out, out: r.from8Line, closes: r.closes8 || [], beforeEnd: null, alert: r.from8, compare: { ...r.compare, normal: n8, normalA: n8, move: [], level: [], levelA: [] } };
 }
 
 const clean = (r) => r.out && r.side && !r.tags.includes("thin") && !r.tags.includes("young");
@@ -268,7 +295,7 @@ function main(argv) {
   const st = stamp();
   const test41 = { sheet: "4.1 the question that means nothing", ...st, note: "Normal minutes of the setups' hours, cut in two halves at random by day. Their shares must not differ: else the method itself makes differences.", all: meaningless(rows.filter(clean), SEED), bySetup: {} };
   for (const [box, name] of Object.entries(SETUPS)) {
-    const mine = rows.filter((r) => r.box === box);
+    const mine = rows.filter((r) => r.box === box).map((r) => (box === "early" ? atEight(r) : r));
     const used = mine.filter(clean);
     const recent = used.filter((r) => r.at >= RECENT_FROM);
     test41.bySetup[name] = meaningless(used, SEED + 1);
@@ -283,7 +310,7 @@ function main(argv) {
     fs.writeFileSync(`${out}.tmp`, JSON.stringify(sheet, null, 1) + "\n");
     fs.renameSync(`${out}.tmp`, out);
     for (const [k, w] of Object.entries({ "from the line": sheet.whole.fromTheLine, "from the alert": sheet.whole.fromTheAlert })) {
-      process.stdout.write(`${name}, ${k}: ${w.cases} cases on ${w.days} days. At 23:59 on ${w.whichCameFirst.end.on.value}, back ${w.whichCameFirst.end.back.value}. Normal on ${w.comparisons.normal.end.on.value}, same move on ${w.comparisons.move.end.on.value}, meaningless line on ${w.comparisons.level.end.on.value}. Checkpoint 1: ${w.checkpoint1.all.goesOn ? "goes on" : "not on its own"}, groups: ${w.checkpoint1.groupsThatGoOn.length}. Year check: ${w.yearCheck.word}. Look at: ${w.lookAt.length}\n`);
+      process.stdout.write(`${name}, ${k}: ${w.cases} cases on ${w.days} days. At 23:59 on ${w.whichCameFirst.end.on.value}, back ${w.whichCameFirst.end.back.value}. Normal on ${w.comparisons.normal.end.on.value}, same move on ${w.comparisons.move.end.on ? w.comparisons.move.end.on.value : "not read"}, meaningless line on ${w.comparisons.level.end.on ? w.comparisons.level.end.on.value : "not read"}. Checkpoint 1: ${w.checkpoint1.all.goesOn ? "goes on" : "not on its own"}, groups: ${w.checkpoint1.groupsThatGoOn.length}. Year check: ${w.yearCheck.word}. Look at: ${w.lookAt.length}\n`);
     }
     const c1 = sheet.whole.checkpoint1;
     process.stdout.write(`${name}, Checkpoint 1 (from the line): all cases ${c1.allCasesGoOn ? "go on" : "do not go on"}, groups that go on: ${c1.groupsThatGoOn.length}. Warning, from the alert: all cases ${c1.warning.allCasesFromTheAlert ? "go on" : "do not go on"}, groups that hold there too: ${c1.warning.groupsAlsoFromTheAlert.join(", ") || "none"}\n`);
@@ -294,4 +321,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { answer, horizonsOf, shares, checkpoint, read, both, fromAlert, meaningless, clean, SPLITS };
+module.exports = { bothWays, atEight, answer, horizonsOf, shares, checkpoint, read, both, fromAlert, meaningless, clean, SPLITS };

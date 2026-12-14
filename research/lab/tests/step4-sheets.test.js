@@ -77,3 +77,21 @@ test("Checkpoint 1 is read from the line, as the plan writes it, and the reading
   assert.deepStrictEqual(b.checkpoint1.groupsThatGoOn, b.fromTheLine.checkpoint1.groupsThatGoOn);
   assert.ok(b.checkpoint1.groupsThatGoOn.length > 0 && b.checkpoint1.warning.groupsAlsoFromTheAlert.length === 0, JSON.stringify(b.checkpoint1));
 });
+
+test("Early Sweep is read from 08:00: from the line with the clock at 08:00, and from the price at 08:00", () => {
+  const m = (k) => ({ races: { "0.25": [k, 5] }, reach: { end: { beyond: 1, inside: 1 }, ny: { beyond: 1, inside: 1 } } });
+  const r = { box: "early", out: m("on"), from8Line: m("back"), from8: m("unknown"), closes8: [0.1, 0.2], closes: [9], compare: { normal: [m("on")], normal8: [m("back")], move: [m("on")], level: [m("on")] } };
+  const e = S.atEight(r);
+  assert.strictEqual(e.out.races["0.25"][0], "back");
+  assert.strictEqual(e.alert.races["0.25"][0], "unknown");
+  assert.deepStrictEqual(e.closes, [0.1, 0.2]);
+  assert.strictEqual(e.compare.normal[0].races["0.25"][0], "back");
+  assert.deepStrictEqual([e.compare.move.length, e.compare.level.length], [0, 0]);
+  assert.strictEqual(S.atEight({ ...r, from8Line: null }).out, null);
+});
+
+test("first one way, then the other: the shares of the cases that turned by 23:59", () => {
+  const row = (first, beyond, inside) => ({ out: { races: { "0.25": [first, 1] }, reach: { end: { beyond, inside } } } });
+  const b = S.bothWays([row("on", 1, 0.3), row("on", 1, 0), row("back", 1.2, 1), row("back", 0.1, 1)]);
+  assert.deepStrictEqual([b.wentOnFirst, b.onThenBackQuarter, b.backThenOnQuarter, b.backThenOnWhole, b.halfBothWays], [2, 0.5, 0.5, 0.5, 0.25]);
+});

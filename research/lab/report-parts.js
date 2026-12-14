@@ -316,7 +316,16 @@ function part4(html, S) {
 <li><b>The dot is the middle case.</b> The bar holds half of the cases.</li>
 <li><b>By 23:59, your London Sweep went on</b> ${fx(hf.beyond.by23_59.middle)} of the Asia range at the middle, and came back ${fx(hf.inside.by23_59.middle)}. 9 cases in 10 went on less than ${fx(hf.beyond.by23_59.nineInTen)}.</li>
 <li><b>Where the stop belongs.</b> In the cases that came back first, price had gone ${fx(st.beyondBeforeComingBack.middle)} beyond the line at the middle, and 9 in 10 stayed within ${fx(st.beyondBeforeComingBack.nineInTen)}. Step 5 turns that into a line.</li>
-</ul></div>${fig(howFarSvg("London Sweep", L), "This is where the stop and the target come from. A reversal needs a stop beyond \"went on\", and a target inside \"came back\".")}</div>`);
+</ul></div>${fig(howFarSvg("London Sweep", L), "This is where the stop and the target come from. A reversal needs a stop beyond \"went on\", and a target inside \"came back\".")}</div>
+<p><b>First one way, then the other.</b> Which came first is only the start of the story. By 23:59 price has often gone both ways, so a reversal can go on a little before it turns. Out of 100 cases of each setup:</p>
+${table(["", ...SETUPS.map(([, n]) => n)], [
+    ["Went on first, then came back a quarter inside", ...SETUPS.map(([k]) => pc(sheets[k].whole.fromTheLine.bothWays.onThenBackQuarter))],
+    ["... and came back a whole range inside", ...SETUPS.map(([k]) => pc(sheets[k].whole.fromTheLine.bothWays.onThenBackWhole))],
+    ["Came back first, then went on a quarter beyond", ...SETUPS.map(([k]) => pc(sheets[k].whole.fromTheLine.bothWays.backThenOnQuarter))],
+    ["... and went on a whole range beyond", ...SETUPS.map(([k]) => pc(sheets[k].whole.fromTheLine.bothWays.backThenOnWhole))],
+    ["Moved half a range both ways", ...SETUPS.map(([k]) => pc(sheets[k].whole.fromTheLine.bothWays.halfBothWays))],
+  ])}
+<p class="note">Measured from the line, from each case's start to 23:59. Whether a trade pays is read only from your own entry, from Step 5 on.</p>`);
 
   const cmp = L.comparisons;
   setBlock(s, "The same cases, against chance", `<div class="duo"><div class="txt"><ul class="plain">
@@ -330,11 +339,12 @@ function part4(html, S) {
 
   const rows = SETUPS.map(([k, name]) => {
     const w = sheets[k].whole.fromTheLine, a = sheets[k].whole.fromTheAlert, c1 = sheets[k].whole.checkpoint1;
-    return [esc(name), `${num(w.cases)} on ${num(w.days)} days`, `${pc(w.whichCameFirst.end.on.value)} / ${pc(w.whichCameFirst.end.back.value)}`, pc(w.comparisons.normal.end.on.value), pc(w.comparisons.level.end.on.value), `${pc(a.whichCameFirst.end.on.value)} against ${pc(a.comparisons.normal.end.on.value)}`, c1.allCasesGoOn ? `goes on, ${num(c1.groupsThatGoOn.length)} groups` : "not on its own", esc(w.yearCheck.word)];
+    return [esc(name), `${num(w.cases)} on ${num(w.days)} days`, `${pc(w.whichCameFirst.end.on.value)} / ${pc(w.whichCameFirst.end.back.value)}`, pc(w.comparisons.normal.end.on.value), w.comparisons.level.end.on ? pc(w.comparisons.level.end.on.value) : "not read from 08:00", `${pc(a.whichCameFirst.end.on.value)} against ${pc(a.comparisons.normal.end.on.value)}`, c1.allCasesGoOn ? `goes on, ${num(c1.groupsThatGoOn.length)} groups` : "not on its own", esc(w.yearCheck.word)];
   });
   const groupsOf = (k) => sheets[k].whole.checkpoint1.warning.groupsAlsoFromTheAlert;
   setBlock(s, "Three setups, three sheets", `<div class="duo"><div class="txt"><ul class="plain">
 <li><b>Each setup gets the same sheet,</b> against a normal minute of its own hours.</li>
+<li><b>Each case starts where it could be traded.</b> London Sweep at the minute London first takes an Asia line, from 08:00 to 11:00. Late Sweep at the first touch from 11:00 to 15:30. Early Sweep at 08:00: its touch before the open is context, and nothing is traded before London opens. So Early Sweep is set beside normal minutes at 08:00.</li>
 ${SETUPS.map(([k, name]) => { const w = sheets[k].whole.fromTheLine; return `<li><b>${name}.</b> Went on first in ${pc(w.whichCameFirst.end.on.value)} of 100 by 23:59, against ${pc(w.comparisons.normal.end.on.value)} for a normal minute. Year check: ${esc(w.yearCheck.word)}.</li>`; }).join("")}
 <li><b>The groups that hold from the alert too,</b> the warning's test: ${SETUPS.map(([k, name]) => `${name}: ${groupsOf(k).length ? groupsOf(k).map(esc).join(", ") : "none"}`).join(". ")}.</li>
 </ul></div>${fig(threeSvg(sheets), "Each setup's sheet, read at 23:59. The reading at 15:30 stands beside it, and decides nothing alone.")}</div>
