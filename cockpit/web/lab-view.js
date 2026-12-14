@@ -4,11 +4,18 @@
 // opens at the Asia open and moves forward and back inside the example's Berlin day only. The panel says what the example is (a clear case, a near miss, a hard
 // case, in the plan's order) and what the map read. The panel asks the sheet's question, saves the trader's yes or no with his why (/api/lab/answers),
 // and opens the next example. Without ?lab nothing here runs, and the chart is as it always is.
+// A blind batch (LAB.md Step 5, a sheet named 5.1-batch1-<setup>) asks for his trade instead: he plays the day as live,
+// draws it with the Long or Short tool, or says no trade, with his why. The answer keeps the replay's moment and the
+// furthest moment he had played to, so the lab knows whether he said why before the result, and the day's drawings.
+// The drawings of a lab chart stay with the lab, one set per day (chart-view.js reads NexusLab.memory): never in the coin's.
 (function (root) {
   "use strict";
   const q = new URLSearchParams(location.search), SHEET = q.get("lab");
   if (!SHEET || !/^\/chart\//.test(location.pathname)) return;
-  root.NexusLab = { sheet: SHEET };
+  const N = Number(q.get("n")) || 1, BATCH = /^5\.1-batch/.test(SHEET);
+  const kept = (k, v) => { const key = `nexusLab:${SHEET}:${N}:${k}`; try { if (v === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } return null; };
+  let drawings = kept("drawings") || [];
+  root.NexusLab = { sheet: SHEET, memory: { load: () => drawings, onChange: (l) => { drawings = l; kept("drawings", l); if (BATCH) paintTrade(); } } };
   const $ = (id) => document.getElementById(id), MIN = 60000;
   const text = (s) => (typeof plainText === "function" ? plainText(s) : s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -23,11 +30,49 @@
   const addressOf = (e) => Number.isFinite(e.dayStart) && Number.isFinite(e.dayEnd)
     ? `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
     : `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
-  let sheet = null, answers = {}, cur = null, pick = null;
+  let sheet = null, answers = {}, cur = null, pick = null, seen = kept("seen") || 0;
+  const hm = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(ms));
+  const moment = () => { const c = typeof ChartView !== "undefined" && ChartView.chart; const st = c && c.replay.state(); return st && st.on && Number.isFinite(st.moment) ? st.moment : null; };
+  // the trade he drew: the last Long or Short position of the day's drawings
+  const drawn = () => { const d = drawings.filter((x) => x.tool === "long" || x.tool === "short").pop(); return d ? { side: d.tool, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p, time: d.points[0].t } : null; };
+  const fmt = (p) => (Number.isFinite(p) ? (cur && cur.tick > 0 ? p.toFixed(Math.max(0, Math.min(10, Math.round(-Math.log10(cur.tick))))) : String(+p.toPrecision(6))) : "");
+  const tradeLine = (t) => `${t.side === "long" ? "Long" : "Short"} at ${fmt(t.entry)}, stop ${fmt(t.stop)}, target ${fmt(t.target)}, ${(Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop)).toFixed(1)}R, from ${hm(t.time)}.`;
+  function paintTrade() {
+    const el = $("labTrade"); if (!el) return;
+    const t = drawn();
+    el.textContent = text(pick !== "trade" ? "" : t ? tradeLine(t) : "Draw it on the chart with the Long or the Short tool first.");
+    const b = $("labSave"); if (b) b.disabled = !pick || (pick === "trade" && !t);
+  }
+  function paintPlayed() {
+    const m = moment(); if (m != null && m > seen) { seen = m; kept("seen", seen); }
+    const el = $("labPlayed"); if (el && seen) el.textContent = text(`Played to ${hm(seen)}.`);
+  }
+
+  const nextOf = () => sheet.examples.find((e) => e.n > cur.n && !answers[e.id]) || sheet.examples.find((e) => e.id !== cur.id && !answers[e.id]);
+  function paintBatch() {
+    const box = $("cvPanelLab"), list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id];
+    const said = a ? `Saved at ${hm(a.moment || a.at)}: ${a.answer === "trade" && a.trade ? tradeLine(a.trade) : "no trade."} Play on to 23:59 to see how it went.` : "";
+    box.innerHTML = `
+      <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">Your trade on this day</h3><span class="k">${cur.n} of ${list.length}</span></div>
+      <p class="lab-kind"><span class="pill">${esc(text(`${cur.setupName} day`))}</span></p>
+      <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}.`))}</p>
+      <p class="lab-facts lab-replay">${esc(text(`The replay opens at the Asia open, ${cur.asiaFromBerlin}, and runs to 23:59, Berlin time. Play it as live, and draw your levels as you go. Say why before you play on to the result.`))}</p>
+      <p class="lab-facts" id="labPlayed" role="status"></p>
+      <div class="lab-answer" role="group" aria-label="Your answer">${[["trade", "Trade", "i-check"], ["no trade", "No trade", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
+      <p class="lab-facts lab-trade" id="labTrade"></p>
+      <label class="lab-why-label" for="labWhy">Why, in your words: the confirmation, the stop and the target</label>
+      <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : "")}</textarea>
+      <div class="lab-bar"><button type="button" class="btn primary" id="labSave" disabled><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>${a ? "Save again" : "Save my answer"}</button>${a && nextOf() ? `<a class="btn" id="labNext" href="${esc(addressOf(nextOf()))}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Open the next day</a>` : ""}</div>
+      <p class="lab-said" id="labSaid" role="status">${esc(text(said))}</p>
+      <h3 class="lab-list-title">The days, ${done} of ${list.length} answered</h3>
+      <ol class="lab-list">${list.map((e) => { const x = answers[e.id]; return `<li${e.id === cur.id ? ' aria-current="true"' : ""}><a href="${esc(addressOf(e))}">${esc(text(`${e.n}. ${e.coin}, ${day(e.date)}`))}</a><span class="k">${x ? esc(x.answer) : "not yet"}</span></li>`; }).join("")}</ol>`;
+    paintTrade(); paintPlayed();
+  }
 
   function paint() {
     const box = $("cvPanelLab"); if (!box) return;
     if (!sheet) { box.innerHTML = typeof emptyState === "function" ? emptyState(EMPTY.none) : esc(EMPTY.none.title); return; }
+    if (BATCH) return paintBatch();
     const list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id];
     const said = a ? `Saved: ${a.answer}.` : "";
     box.innerHTML = `
@@ -48,12 +93,16 @@
   async function save() {
     const why = $("labWhy").value, btn = $("labSave");
     btn.disabled = true;
+    paintPlayed();
+    const m = moment(), body0 = { sheet: SHEET, id: cur.id, answer: pick, why };
+    if (BATCH) Object.assign(body0, { moment: m != null ? m : seen || undefined, seen: seen || undefined, trade: pick === "trade" ? drawn() : undefined, drawings });
     try {
-      const r = await fetch("/api/lab/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sheet: SHEET, id: cur.id, answer: pick, why }) });
+      const r = await fetch("/api/lab/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body0) });
       const body = await r.json();
       if (!r.ok) throw new Error(body.error || "The answer was not saved.");
       answers = body.answers;
       const next = sheet.examples.find((e) => e.n > cur.n && !answers[e.id]) || sheet.examples.find((e) => !answers[e.id]);
+      if (BATCH) { paint(); return; } // he plays on to 23:59 to see how it went, then opens the next from the list
       if (next) location.assign(addressOf(next));
       else { paint(); $("labSaid").textContent = text("Every example is answered. Thank you."); }
     } catch (err) {
@@ -81,13 +130,14 @@
     box.addEventListener("click", (e) => {
       // an example of the list opens as a page of its own: the desk changes a page in place for its links (main.js), and the
       // chart's day and the panel would stay on the example before (2026-12-13, the trader: "the examples i submitted don't show")
-      const link = e.target.closest(".lab-list a[href]");
+      const link = e.target.closest(".lab-list a[href], #labNext");
       if (link && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); location.assign(link.href); return; }
       const b = e.target.closest("[data-lab-answer]");
-      if (b) { pick = b.dataset.labAnswer; box.querySelectorAll("[data-lab-answer]").forEach((x) => { x.setAttribute("aria-pressed", String(x === b)); x.classList.toggle("primary", x === b); }); $("labSave").disabled = false; return; }
+      if (b) { pick = b.dataset.labAnswer; box.querySelectorAll("[data-lab-answer]").forEach((x) => { x.setAttribute("aria-pressed", String(x === b)); x.classList.toggle("primary", x === b); }); $("labSave").disabled = false; if (BATCH) paintTrade(); return; }
       if (e.target.closest("#labSave")) save();
     });
     if (root.ChartDesk) ChartDesk.showPanel("lab");
+    if (BATCH) { root.NexusLab.onReplay = paintPlayed; paintPlayed(); } // how far he has played: every step of the replay, the furthest kept for the day
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })(window);

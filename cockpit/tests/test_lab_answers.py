@@ -96,3 +96,101 @@ if __name__ == "__main__":
     import unittest
 
     unittest.main()
+
+
+class LabBatchAnswers(LabAnswers):
+    """A blind batch (LAB.md Step 5): a trade or no trade, with the moment he answered and how far he had played."""
+
+    def test_a_trade_is_saved_with_its_moments(self):
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/answers",
+            {
+                "sheet": "5.1-batch1-london",
+                "id": "london-b1-1",
+                "answer": "trade",
+                "why": "London took the low, 5m CHoCH up, stop under the sweep",
+                "trade": {
+                    "side": "long",
+                    "entry": 100.0,
+                    "stop": 98.5,
+                    "target": 103.0,
+                    "time": 1700000000000,
+                },
+                "moment": 1700000000000,
+                "seen": 1700000300000,
+            },
+        )
+        self.assertEqual(status, 200)
+        a = body["answers"]["london-b1-1"]
+        self.assertEqual(
+            a["trade"],
+            {
+                "side": "long",
+                "entry": 100.0,
+                "stop": 98.5,
+                "target": 103.0,
+                "time": 1700000000000,
+            },
+        )
+        self.assertEqual((a["moment"], a["seen"]), (1700000000000, 1700000300000))
+
+    def test_no_trade_needs_no_trade(self):
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/answers",
+            {
+                "sheet": "b",
+                "id": "a",
+                "answer": "no trade",
+                "why": "no confirmation",
+                "moment": 1,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertNotIn("trade", body["answers"]["a"])
+
+    def test_a_bad_trade_is_refused(self):
+        good = {"side": "short", "entry": 100, "stop": 101, "target": 97, "time": 1}
+        for bad in (
+            None,
+            dict(good, side="up"),
+            dict(good, stop=99),
+            dict(good, target=0),
+            dict(good, time="today"),
+        ):
+            status, body = self.api.call(
+                "POST",
+                "/api/lab/answers",
+                {"sheet": "b", "id": "a", "answer": "trade", "trade": bad},
+            )
+            self.assertEqual(status, 400, bad)
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/answers",
+            {
+                "sheet": "b",
+                "id": "a",
+                "answer": "trade",
+                "trade": good,
+                "moment": "now",
+            },
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(os.path.exists(lab_answers.ROOT))
+
+    def test_the_days_drawings_are_kept_with_the_answer(self):
+        d = [{"tool": "horzray", "points": [{"t": 1, "p": 2.5}]}]
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/answers",
+            {"sheet": "b", "id": "a", "answer": "no trade", "why": "x", "drawings": d},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["answers"]["a"]["drawings"], d)
+        status, body = self.api.call(
+            "POST",
+            "/api/lab/answers",
+            {"sheet": "b", "id": "a", "answer": "no trade", "drawings": [{}] * 301},
+        )
+        self.assertEqual(status, 400)

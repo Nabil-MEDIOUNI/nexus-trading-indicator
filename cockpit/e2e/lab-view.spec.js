@@ -122,3 +122,55 @@ test("on a quiet market the drawings stay on their candles while the replay step
   });
   expect(back).toBe(0);
 });
+
+// LAB.md Step 5, blind batch 1: the panel asks for his trade on a day, as live. It keeps the moment he answered and the
+// furthest he had played, so the lab knows whether he said why before the result, and the day's drawings, which stay with
+// the lab and never reach the coin's saved drawings.
+test("a blind batch saves his trade with its moments and drawings, and his chart's drawings are untouched", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = (n) => ({ id: `london-b1-${n}`, n, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" });
+  fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "lab", "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day(1), day(2)] }));
+  const posted = [];
+  page.on("request", (r) => { if (r.method() !== "GET" && /\/api\/drawings/.test(r.url())) posted.push(r.url()); });
+  await page.goto(`/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END)}&lab=5.1-batch1-t&n=1`);
+  const panel = page.locator("#cvPanelLab");
+  await expect(panel.locator("h3").first()).toHaveText("Your trade on this day");
+  await expect(panel.locator(".lab-kind")).toHaveText("London Sweep day");
+  await expect(panel).toContainText("The replay opens at the Asia open, 02:00, and runs to 23:59, Berlin time.");
+  await expect(panel).not.toContainText("0.0968"); // blind: never the line, the side or the time of the touch
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+  await expect(page.locator("#labSave")).toBeDisabled();
+  // played on two steps, then back one: the furthest moment is kept
+  await page.locator("#rpStep").click();
+  await page.locator("#rpStep").click();
+  await page.locator("#rpBack").click();
+  await expect(page.locator("#labPlayed")).toHaveText(/^Played to \d\d:\d\d\.$/);
+  // a trade needs its drawing first
+  await panel.getByRole("button", { name: "Trade", exact: true }).click();
+  await expect(page.locator("#labTrade")).toHaveText("Draw it on the chart with the Long or the Short tool first.");
+  await expect(page.locator("#labSave")).toBeDisabled();
+  // a level drawn with the real tool stays with the lab's day
+  await page.locator('#dtBar [data-tool="horzray"]').click();
+  const box = await page.locator("#cvChart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("nexusLab:5.1-batch1-t:1:drawings") || "[]")).length)).toBe(1);
+  // his long, as the position tool saves it
+  const t0 = DAY0 + 2 * 3600000;
+  await page.evaluate((t) => { const l = NexusLab.memory.load().concat([{ id: "p1", tool: "long", points: [{ t, p: 0.1 }, { t, p: 0.098 }, { t, p: 0.105 }, { t: t + 3600000, p: 0.1 }], style: {} }]); ChartView.tools.setList(l); NexusLab.memory.onChange(l); }, t0);
+  await expect(page.locator("#labTrade")).toHaveText(/^Long at 0\.1000, stop 0\.0980, target 0\.1050, 2\.5R, from \d\d:\d\d\.$/);
+  await page.locator("#labWhy").fill("London took the low, 5m CHoCH up, stop under the sweep");
+  const st = await page.evaluate(() => ChartView.chart.replay.state().moment);
+  await page.locator("#labSave").click();
+  await expect(page.locator("#labSaid")).toContainText("Play on to 23:59 to see how it went.");
+  await expect(page.locator("#labNext")).toBeVisible();
+  const a = JSON.parse(fs.readFileSync(path.join(app.dir, "lab", "answers", "5.1-batch1-t.json"), "utf8")).answers["london-b1-1"];
+  expect(a).toMatchObject({ answer: "trade", why: "London took the low, 5m CHoCH up, stop under the sweep", trade: { side: "long", entry: 0.1, stop: 0.098, target: 0.105, time: t0 }, moment: st, seen: DAY0 + 3600000 + 2 * M5 });
+  expect(a.drawings.map((d) => d.tool)).toEqual(["horzray", "long"]);
+  expect(posted).toEqual([]);
+  // the next day opens with its own empty drawings
+  await page.locator("#labNext").click();
+  await expect(page).toHaveURL(/lab=5\.1-batch1-t&n=2/);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools);
+  expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+});

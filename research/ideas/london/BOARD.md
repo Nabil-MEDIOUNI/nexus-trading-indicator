@@ -6,7 +6,7 @@ Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PL
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
 Forecast: the first alert about working day 16 (LAB.md, made on 6 December). Re-made after the first day of work
-Replay: batch 1, window 0 of 40
+Replay: batch 1, London Sweep, window 0 of 40, ready on your desk
 Tries used: 0
 Check visits: London Sweep 0 of 3. Late Sweep 0 of 3. Early Sweep 0 of 3.
 Lab count, every family: Check visits 0, exam readings 0
