@@ -225,3 +225,229 @@ test("a replay started while another coin's candles are on the way replays that 
   for (const c of got.closes.concat(got.series)) expect(inRange("BONK", c), `a BONK price, not PEPE's (${c})`).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test.describe("the replay played backward (the trader, 2026-12-14: \"same as moving forward in all aspects, drawings speed etc.\")", () => {
+  const M15 = 15 * 60000;
+  // the page's errors (the e2e server has no weekly ALGO candles: the Nexus table's ask for them is answered 400, forward too)
+  const errorsOf = (page) => { const e = []; page.on("pageerror", (x) => e.push(String(x.message || x))); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|dev\/reload|favicon/.test(m.text())) e.push(m.text()); }); return e; };
+  // everything the chart shows at its moment: the candles, the series and the volume as drawn, every Nexus drawing, the higher
+  // timeframes as cut, the slot of the last candle, a position's trade, the view
+  const fingerprint = () => {
+    const c = ChartView.chart, b = c.state.bars, last = b[b.length - 1], all = c.chart.panes().flatMap((p) => p.getSeries());
+    const vol = all.find((s) => s.seriesType() === "Histogram"), d = ChartView.tools.list[0];
+    const trade = d ? ChartView.tools.tradeOf(d) : null;
+    return {
+      moment: c.replay.state().moment,
+      bars: JSON.stringify(b.slice(-150)),
+      series: JSON.stringify(c.series.data().slice(-150)),
+      volume: JSON.stringify(vol.data().slice(-150)), volumeLast: vol.data().length ? vol.data()[vol.data().length - 1].time * 1000 : null, lastTime: last.time,
+      items: JSON.stringify(c.layer.items),
+      ctx: JSON.stringify(Object.fromEntries(Object.entries(c.state.ctx).map(([k, l]) => [k, l.slice(-40)]))),
+      slot: c.chart.timeScale().timeToIndex(Math.floor(last.time / 1000), false) - c.chart.timeScale().timeToIndex(Math.floor(b[0].time / 1000), false),
+      x: Math.round(c.xOf(last.time) * 100) / 100,
+      trade: trade ? JSON.stringify({ path: trade.path, exit: trade.exit, entered: trade.entered }) : null,
+      view: JSON.stringify(c.chart.timeScale().getVisibleLogicalRange()),
+    };
+  };
+  const open = async (page, back = 200) => {
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m" && ChartView.chart.state.full === "ALGO|15m");
+    const t = await page.evaluate((back) => { const b = ChartView.chart.bars; return b[b.length - back].time; }, back);
+    await page.evaluate((t) => ChartView.chart.replay.start(t), t);
+    await page.waitForFunction(() => ChartView.chart.replay.on);
+    await frames(page);
+    return t;
+  };
+  // the library applies a new view a frame later: steps a frame apart, as a play makes them
+  const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  test("a step back is the mirror of a step forward: the candles, the volume, every drawing, the higher timeframes, a position and the view", async ({ page }) => {
+    const errors = errorsOf(page);
+    const t0 = await open(page);
+    // a long position a few candles before the moment: its trade is played up to the moment, forward and back
+    await page.evaluate((t) => { const b = ChartView.chart.bars.find((x) => x.time === t - 3 * 900000); ChartView.tools.setList([{ id: "p1", tool: "long", points: [{ t: b.time, p: b.close }, { t: b.time, p: b.close * 0.99 }, { t: b.time, p: b.close * 1.02 }, { t: b.time + 24 * 3600000, p: b.close }], style: Object.assign({}, DrawTools.DEFAULTS.long) }]); }, t0);
+    await page.waitForFunction(() => { const r = ChartView.tools.tradeOf(ChartView.tools.list[0]); return r && !r.guess && r.entered != null; }, null, { timeout: 10000 });
+    for (let k = 0; k < 41; k++) await page.evaluate(() => ChartView.chart.replay.step(1)); // warms the position's minutes over the whole span
+    for (let k = 0; k < 41; k++) await page.evaluate(() => ChartView.chart.replay.back(1));
+    await frames(page);
+    const forward = [], backward = [];
+    forward.push(await page.evaluate(fingerprint));
+    for (let k = 0; k < 40; k++) { await page.evaluate(() => ChartView.chart.replay.step(1)); await frames(page); forward.push(await page.evaluate(fingerprint)); }
+    backward.unshift(forward[forward.length - 1]);
+    for (let k = 0; k < 40; k++) { await page.evaluate(() => ChartView.chart.replay.stepBack()); await frames(page); backward.unshift(await page.evaluate(fingerprint)); }
+    for (let k = 0; k <= 40; k++) {
+      expect(backward[k].moment, `moment ${k}`).toBe(t0 + M15 + k * M15);
+      expect(backward[k], `the chart at ${new Date(backward[k].moment).toISOString()}`).toEqual(forward[k]);
+      expect(backward[k].volumeLast).toBe(backward[k].lastTime);
+    }
+    // the same as a replay started there: nothing is left over from the moments after
+    for (const k of [0, 17, 39]) {
+      const m = t0 + M15 + k * M15;
+      await page.evaluate((m) => ChartView.chart.replay.startAt(m), m);
+      await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, m);
+      const fresh = await page.evaluate(fingerprint);
+      delete fresh.view; delete fresh.x; const want = Object.assign({}, forward[k]); delete want.view; delete want.x; // a fresh start places its own view
+      expect(fresh, `a fresh start at ${new Date(m).toISOString()}`).toEqual(want);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("from inside a forming candle, back goes first to that candle's open, as a replay started there", async ({ page }) => {
+    // on 4h: its forming candle is built from 5m candles, which the e2e history has (it has no 1m, the 15m chart's)
+    await open(page);
+    await page.locator('#cvTfs [data-tf="4h"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|4h" && ChartView.chart.replay.on);
+    const H4 = 4 * 3600000, T = Date.UTC(2026, 8, 18, 8), m = T + 2 * 3600000 + 10 * 60000; // 2 hours 10 minutes into a 4h candle
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), m);
+    await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, m);
+    expect(await page.evaluate(() => { const b = ChartView.chart.bars; return b[b.length - 1].time; })).toBe(T); // the forming one
+    await page.locator("#rpBack").click();
+    await page.waitForFunction((t) => ChartView.chart.replay.state().moment === t, T);
+    await frames(page);
+    const back = await page.evaluate(fingerprint);
+    expect(JSON.parse(back.bars).slice(-1)[0].time).toBe(T - H4);
+    await page.locator("#rpBack").click(); // then a whole candle a press
+    await page.waitForFunction((t) => ChartView.chart.replay.state().moment === t, T - H4);
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), T);
+    await page.waitForFunction((t) => ChartView.chart.replay.state().moment === t, T);
+    const fresh = await page.evaluate(fingerprint);
+    for (const k of ["view", "x", "trade"]) { delete fresh[k]; delete back[k]; }
+    expect(back).toEqual(fresh);
+  });
+
+  test("Play backward: the speed of Play, a second press pauses, Shift+Space, Space and a step forward take over", async ({ page }) => {
+    const errors = errorsOf(page);
+    await open(page, 300);
+    await page.selectOption("#rpSpeed", "10");
+    const moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
+    const m0 = await moment();
+    await page.locator("#rpRewind").click();
+    await expect(page.locator("#rpRewind")).toHaveAttribute("aria-label", "Pause (Shift+Space)");
+    await expect(page.locator("#rpPlay")).toHaveAttribute("aria-label", "Play");
+    await page.waitForTimeout(1000);
+    await page.locator("#rpRewind").click();
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().backward)).toBe(false);
+    await expect(page.locator("#rpRewind")).toHaveAttribute("aria-label", "Play backward (Shift+Space)");
+    const n = (m0 - (await moment())) / M15;
+    expect(n, "about 10 candles in a second").toBeGreaterThanOrEqual(6);
+    expect(n).toBeLessThanOrEqual(14);
+    // the Nexus table follows the moment back
+    await expect.poll(() => page.evaluate(() => document.querySelector("#cvTable").dataset.for)).toBe(`ALGO|15m|${await moment()}`);
+    // the speed changed while it plays backward: it goes on backward at the new speed
+    await page.keyboard.press("Shift+Space");
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().backward)).toBe(true);
+    await page.selectOption("#rpSpeed", "30");
+    expect(await page.evaluate(() => ChartView.chart.replay.state().backward)).toBe(true);
+    // Play plays forward from there, Shift+Space turns it backward again, a step forward pauses it and moves one candle
+    await page.locator("#cvChart").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await page.locator("#rpPlay").click(); // this branch's Chart has no Space for Play
+    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(true);
+    await page.evaluate(() => document.activeElement.blur()); // a focused button takes Space and Shift+Space itself
+    await page.keyboard.press("Shift+Space");
+    await expect.poll(() => page.evaluate(() => { const s = ChartView.chart.replay.state(); return s.backward && !s.playing; })).toBe(true);
+    const before = await page.evaluate(() => { ChartView.chart.replay.pause(); ChartView.chart.replay.playBack(1); return ChartView.chart.replay.state().moment; });
+    await page.keyboard.press("Shift+ArrowRight");
+    const s = await page.evaluate(() => ChartView.chart.replay.state());
+    expect(s.backward).toBe(false);
+    expect(s.moment).toBe(before + M15);
+    expect(errors).toEqual([]);
+  });
+
+  test("backward to the first candle of the history, then it pauses there", async ({ page }) => {
+    const errors = errorsOf(page);
+    await open(page, 60);
+    await page.evaluate(() => ChartView.chart.replay.playBack(30)); // all of the fixture's candles, older ones fetched on the way
+    await page.waitForFunction(() => { const s = ChartView.chart.replay.state(); return !s.backward && s.atStart; }, null, { timeout: 60000 });
+    const first = await page.evaluate(() => ({ m: ChartView.chart.replay.state().moment, b: ChartView.chart.bars.map((x) => x.time) }));
+    expect(first.m).toBe(first.b[1] + M15); // the replay's first moment: the close of its second candle (one before it to draw from)
+    await expect(page.locator("#rpRewind")).toBeDisabled();
+    // forward again, step for step the same as from a fresh start
+    for (let k = 0; k < 5; k++) await page.locator("#rpStep").click();
+    await expect(page.locator("#rpRewind")).toBeEnabled();
+    expect(errors).toEqual([]);
+  });
+
+  test("stress: random steps forward and back, plays both ways and timeframe switches, the chart always as a fresh start draws it", async ({ page }) => {
+    const errors = errorsOf(page);
+    await open(page, 300);
+    let seed = 20261214; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const tfs = ["15m", "5m", "1h", "15m", "4h", "15m"];
+    for (let round = 0; round < 6; round++) {
+      for (let k = 0; k < 25; k++) {
+        const r = rnd();
+        if (r < 0.4) await page.evaluate(() => ChartView.chart.replay.step(1));
+        else if (r < 0.8) await page.evaluate(() => ChartView.chart.replay.stepBack());
+        else if (r < 0.9) await page.evaluate(() => ChartView.chart.replay.back(1));
+        else { await page.evaluate((b) => (b ? ChartView.chart.replay.playBack(30) : ChartView.chart.replay.play(30)), r < 0.95); await page.waitForTimeout(150); await page.evaluate(() => ChartView.chart.replay.pause()); }
+      }
+      await frames(page);
+      const now = await page.evaluate(fingerprint);
+      await page.evaluate((m) => ChartView.chart.replay.startAt(m), now.moment);
+      await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, now.moment);
+      const fresh = await page.evaluate(fingerprint);
+      for (const k of ["view", "x"]) { delete now[k]; delete fresh[k]; }
+      expect(now, `round ${round} at ${new Date(now.moment).toISOString()}`).toEqual(fresh);
+      const tf = tfs[round];
+      if (tf !== (await page.evaluate(() => ChartView.chart.tf))) {
+        await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
+        await page.waitForFunction((tf) => ChartView.chart.state.ready === `ALGO|${tf}` && ChartView.chart.replay.on, tf);
+      }
+    }
+    // back is as fast as forward: 150 steps each way, timed in the page
+    await page.locator('#cvTfs [data-tf="15m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m" && ChartView.chart.replay.on);
+    const ms = await page.evaluate(() => {
+      const r = ChartView.chart.replay, t0 = performance.now();
+      for (let k = 0; k < 150; k++) r.stepBack();
+      const t1 = performance.now();
+      for (let k = 0; k < 150; k++) r.step(1);
+      const t2 = performance.now();
+      return { back: (t1 - t0) / 150, forward: (t2 - t1) / 150 };
+    });
+    console.log(`a step back ${ms.back.toFixed(2)} ms, a step forward ${ms.forward.toFixed(2)} ms`);
+    expect(ms.back).toBeLessThan(ms.forward * 1.5 + 2);
+    expect(errors).toEqual([]);
+  });
+
+  test("on a quiet market a backward play keeps every candle on its slot and the view goes back smoothly", async ({ page }) => {
+    // the saved ALGO candles, a third of the 15m slots left without a trade
+    const { ALGO } = require("./fixtures");
+    await page.route(/\/api\/candles\?/, async (route) => {
+      const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), key = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }[tf];
+      const from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), ms = { m5: 300000, m15: M15, h1: 3600000, h4: 14400000, d: 86400000 }[key];
+      const list = key ? ALGO[key].filter((b) => b.time >= from && b.time + ms <= to + ms && b.time + ms <= Date.now() && !(tf === "15m" && Math.floor(b.time / M15) % 3 === 1)) : [];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf, candles: list.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]), forming: null, complete: true, gone: false, missing: false, closedOnly: true }) });
+    });
+    await open(page, 120);
+    const r = await page.evaluate(async () => {
+      const C = ChartView.chart, ts = C.chart.timeScale(), seen = [], gaps = []; let on = true;
+      const frame = () => { seen.push(ts.getVisibleLogicalRange().from); if (on) requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+      for (let i = 0; i < 30; i++) {
+        C.replay.stepBack(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const b = C.state.bars, last = b[b.length - 1]; gaps.push(Math.abs(ts.timeToCoordinate(Math.floor(last.time / 1000)) - C.xOf(last.time)));
+      }
+      on = false;
+      return { on: seen.filter((v, i) => i && v > seen[i - 1] + 0.01).length, gap: Math.max(...gaps), moment: C.replay.state().moment, items: JSON.stringify(C.layer.items) };
+    });
+    expect(r.on).toBe(0);
+    expect(r.gap).toBeLessThan(1);
+    await page.evaluate((m) => ChartView.chart.replay.startAt(m), r.moment);
+    await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, r.moment);
+    expect(await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items))).toBe(r.items);
+  });
+
+  test("a timeframe switch keeps the backward play, and its moment", async ({ page }) => {
+    await open(page, 300);
+    await page.selectOption("#rpSpeed", "1");
+    await page.locator("#rpRewind").click();
+    const m = await page.evaluate(() => ChartView.chart.replay.state().moment);
+    await page.locator('#cvTfs [data-tf="5m"]').click();
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m" && ChartView.chart.replay.on);
+    const s = await page.evaluate(() => ChartView.chart.replay.state());
+    expect(s.backward).toBe(true);
+    expect(s.moment).toBeLessThanOrEqual(m);
+    expect(s.moment).toBeGreaterThan(m - 10 * M15);
+    await page.locator("#rpRewind").click();
+  });
+});

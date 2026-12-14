@@ -427,6 +427,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 /* Real time joined the replay bar: on a narrow bar the time and the result keep the room they need, not more, so every
    control fits (reviews-replay.spec.js, the bar at a 1280px window with the list open) */
 @container (max-width: 700px) { .rp-bar .rp-time { min-width: 0; padding: 0 4px; } .rp-bar .rp-result { min-width: 11ch; padding: 3px 6px; } }
+@container (max-width: 600px) { .rp-bar .rp-time { font-size: 12px; } } /* the bar at its narrowest beside a list: the clock whole, beside Play backward (2026-12-14) */
 
 /* a version's Delete sits inside its card, top right (it stood outside the card): the row is the card, the button and the
    icon sit side by side inside its frame (the spacing audit counts an icon over the button as two things on top of each other) */

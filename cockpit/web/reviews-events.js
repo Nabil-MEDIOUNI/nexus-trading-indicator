@@ -124,6 +124,7 @@
     else if (k === "k") step(-1);
     else if (k === "/") focus("reviewSearch");
     else if (!t || t.deletedAt) return;
+    else if (e.key === " " && e.shiftKey) return; // backward: the chart's own key (chart-view.js)
     else if (e.key === " " && !(el && el.closest && el.closest("button, a, summary"))) press("#rpPlay");
     else if (k === "e") press("#rpEntry");
     else if (k === "n") focus("reviewName");

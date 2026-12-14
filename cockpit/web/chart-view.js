@@ -836,7 +836,12 @@ const ChartView = (function () {
     $("rpPlay").addEventListener("click", () => { follow(false); const s = chartObj.replay.state(); if (s.playing) chartObj.replay.pause(); else chartObj.replay.play(+$("rpSpeed").value); });
     $("rpStep").addEventListener("click", () => chartObj.replay.step(1));
     $("rpBack").addEventListener("click", () => { follow(false); chartObj.replay.back(1); });
-    $("rpSpeed").addEventListener("change", () => { if (chartObj.replay.state().playing) chartObj.replay.play(+$("rpSpeed").value); });
+    // the play backward (the trader, 2026-12-14): the same speeds as Play, pressed again it pauses
+    $("rpRewind").addEventListener("click", () => {
+      follow(false); const s = chartObj.replay.state();
+      if (s.backward) chartObj.replay.pause(); else chartObj.replay.playBack(+$("rpSpeed").value);
+    });
+    $("rpSpeed").addEventListener("change", () => { const s = chartObj.replay.state(); if (s.playing) chartObj.replay.play(+$("rpSpeed").value); else if (s.backward) chartObj.replay.playBack(+$("rpSpeed").value); });
     $("rpExit").addEventListener("click", () => (review ? toNow() : chartObj.replay.stop()));
     // Reviews: the replay back to the trade's entry (the review, the position and the conversation stay)
     $("rpEntry").addEventListener("click", backToEntry);
@@ -855,6 +860,7 @@ const ChartView = (function () {
       if (!chartObj || !chartObj.replay.on || !visible() || (e.target.closest && e.target.closest("input, select, textarea"))) return;
       if (e.shiftKey && e.key === "ArrowRight") { e.preventDefault(); chartObj.replay.step(1); }
       else if (e.shiftKey && e.key === "ArrowLeft") { e.preventDefault(); chartObj.replay.back(1); }
+      else if (e.key === " " && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, [role=button]")) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("rpRewind").click(); } // backward, on every replay (a review's Space is its own, Shift+Space is this one)
       else if (e.key === "Escape" && !review && !document.querySelector("dialog[open]")) chartObj.replay.stop();
     });
     let wasAtEnd = false;
@@ -872,6 +878,12 @@ const ChartView = (function () {
         $("rpPlay").setAttribute("aria-label", s.playing ? "Pause" : "Play"); $("rpPlay").dataset.tip = s.playing ? "Pause" : "Play";
         $("rpPlay").innerHTML = s.playing ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>';
       }
+      if ($("rpRewind").dataset.playing !== String(!!s.backward)) {
+        const b = !!s.backward; $("rpRewind").dataset.playing = String(b);
+        $("rpRewind").setAttribute("aria-label", b ? "Pause (Shift+Space)" : "Play backward (Shift+Space)"); $("rpRewind").dataset.tip = b ? "Pause (Shift+Space)" : "Play backward (Shift+Space)";
+        $("rpRewind").innerHTML = b ? '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14 4L4 10l10 6z" fill="currentColor"/></svg>';
+      }
+      $("rpRewind").disabled = !!s.atStart && !s.backward;
       $("rpStep").disabled = !!s.atEnd;
       $("rpTime").textContent = s.on && s.moment ? berlin(s.moment) : "";
       // the table follows the replay moment (at most every half second while playing, and the last moment always)
@@ -879,9 +891,9 @@ const ChartView = (function () {
       // A moment whose table is on screen already is not read again (the replay says its state again when it fetches ahead)
       clearTimeout(tableLater); cancelAnimationFrame(tableFrame);
       const el = $("cvTable"), same = s.on && el.dataset.for === `${view.coin}|${view.tf}|${s.moment}` && el.getAttribute("aria-busy") === "false" && el.querySelector("table");
-      if (same && !s.playing) return;
+      if (same && !s.playing && !s.backward) return;
       // steps by hand (a held key repeats about 30 a second): one paint a frame, the last moment of the frame
-      if (s.on && !s.playing) tableFrame = requestAnimationFrame(() => { lastTableT = Date.now(); paintTable(); });
+      if (s.on && !s.playing && !s.backward) tableFrame = requestAnimationFrame(() => { lastTableT = Date.now(); paintTable(); });
       else if (!s.on || Date.now() - lastTableT > 500) { lastTableT = Date.now(); paintTable(); } else tableLater = setTimeout(() => { lastTableT = Date.now(); paintTable(); }, 500);
     }
     return { paint };

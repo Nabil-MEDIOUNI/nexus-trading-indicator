@@ -227,16 +227,25 @@
     // Every view is set on the candles (placeView, fitCandles), never on the end of the slots.
     const future = chart.addSeries(LWC.LineSeries, { lineVisible: false, pointMarkersVisible: false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceScaleId: "nx-future" });
     const FUTURE = 300;
-    let futureTo = 0;
-    function setFuture() {
-      const b = state.bars; futureTo = 0;
+    let futureTo = 0, futureFrom = Infinity;
+    // from: the time the slots start after (the last candle's by default). until: the slots reach at least that far (a step
+    // back: the axis ends where it ended)
+    function setFuture(from, until) {
+      const b = state.bars; futureTo = 0; futureFrom = Infinity;
       if (!b.length) { future.setData([]); return; }
-      let t = b[b.length - 1].time; const out = [];
-      for (let i = 0; i < FUTURE; i++) { t = openAfter(t, 1); out.push({ time: Math.floor(t / 1000) }); }
+      let t = from ?? b[b.length - 1].time; const out = [];
+      for (let i = 0; i < FUTURE || (until && t < until); i++) { t = openAfter(t, 1); out.push({ time: Math.floor(t / 1000) }); }
+      futureFrom = out.length ? out[0].time * 1000 : Infinity;
       future.setData(out); futureTo = t;
     }
     function keepFuture() { const b = state.bars; if (b.length && (!futureTo || openAfter(b[b.length - 1].time, FUTURE / 2) > futureTo)) setFuture(); }
     // a new candle moves the view on by one slot when the last candle was in view (the library did it while it had no slots ahead)
+    // a candle taken off (the backward play): the view moves back one slot exactly when a step forward from here would have
+    // moved it on (followNew), so a step forward and a step back leave the view where it was
+    function followBack() {
+      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
+      if (r && lastL >= r.from - 1 && lastL <= r.to - 1 + 0.5) ts.setVisibleLogicalRange({ from: r.from - 1, to: r.to - 1 });
+    }
     function followNew() {
       const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), lastL = base() + state.bars.length - 1;
       if (r && lastL - 1 >= r.from && lastL - 1 <= r.to + 0.5) ts.setVisibleLogicalRange({ from: r.from + 1, to: r.to + 1 });
@@ -408,10 +417,10 @@
       // o.fresh: another trade (Reviews): nothing of the replay before is kept
       const pending = !o.fresh && !rp.on && state.pendingWas && coin === state.coin ? state.pendingWas : null; // a replay a load in progress was to place
       const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (!o.fresh && (rp.on || pending) && state.live === false && coin === state.coin);
-      const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
+      const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, backward: rp.dir < 0, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
-      if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
+      if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
       const seq = ++state.seq;
       wakeReplays(); // a replay waiting for the load before sees the newer one and gives way
@@ -457,7 +466,7 @@
           startHere(was.t, ok ? forming : null, (o.view && Number.isFinite(o.view.gap) && o.view) || !!o.fresh); // draws once, at the moment
           state.pendingWas = null;
           if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
-          if (was.playing) self.replay.play(was.speed);
+          if (was.playing) { if (was.backward) self.replay.playBack(was.speed); else self.replay.play(was.speed); }
         } else render(); // the drawings and the other series, on the candles' own slots
         // A chart just opened (another coin, another trade, the first load) is as after Reset chart view: its price scale fits
         // its own candles, whatever the trader had dragged on the chart before (2026-10-05). A view found again (o.view) and a
@@ -535,7 +544,7 @@
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
-    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false };
+    const rp = { on: false, all: null, ctxAll: null, i: 0, timer: 0, speed: 1, noMore: false, ext: null, moment: null, partial: null, tok: 0, live: false, dir: 0 };
     // the next candles of the chart's timeframe and of its higher timeframes, when the replay nears the end of what it holds: a
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")
     function extendReplay() {
@@ -621,11 +630,34 @@
       state.ctx = cutCtx(); render();
       if (opts.onReplay) opts.onReplay(self.replay.state());
     }
+    // one candle back, drawn as a step forward is: the last candle taken off the series (the forming one first, so the moment
+    // goes to its open), the higher timeframes cut again and the drawings made at the earlier moment. No fetch and no full
+    // redraw, so the backward play keeps the speed of the forward one (the trader, 2026-12-14: "same as moving forward in all
+    // aspects, drawings speed etc."). Answers "moved", "wait" (older candles on the way) or "start" (nothing earlier to show)
+    function stepBack() {
+      if (!rp.on || rp.moment == null || !state.bars.length) return "start";
+      const ms = TF_MS[state.tf];
+      if (rp.i < 300 && !state.done) loadOlder(); // ahead of the left end, as the forward play fetches ahead of the right one
+      const to = rp.partial ? rp.partial.time : rp.i > 1 ? rp.all[rp.i - 1].time + ms : null;
+      if (to == null) return state.done ? "start" : "wait";
+      rp.tok++; // a forming candle or a placement still on the way is older than this step
+      const gone = state.bars.pop(); state.idx.delete(gone.time);
+      series.pop(1); if (shown().volume) volume.pop(1);
+      if (rp.partial) rp.partial = null; else rp.i--;
+      rp.noMore = false; rp.moment = to;
+      // the axis stays as it was: the slot of the candle taken off is kept (the slots ahead hold it already, unless they were
+      // laid after it). Every point added to the axis makes the library move the view on for a frame
+      if (futureFrom > gone.time) setFuture(openAfter(gone.time, -1), futureTo);
+      followBack();
+      state.ctx = cutCtx(); render();
+      if (opts.onReplay) opts.onReplay(self.replay.state());
+      return "moved";
+    }
     self.replay = {
       get on() { return rp.on; },
       // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
       range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
-      state: () => ({ on: rp.on, playing: !!rp.timer, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) }),
+      state: () => ({ on: rp.on, playing: !!rp.timer && rp.dir > 0, backward: !!rp.timer && rp.dir < 0, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= Date.now() - (Date.now() % MIN) , atStart: rp.on && rp.moment != null && state.done && !rp.partial && rp.i <= 1 }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
         if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
@@ -654,6 +686,7 @@
       },
       step(n = 1) {
         if (!rp.on) return;
+        if (rp.dir < 0) self.replay.pause(); // a step forward ends the backward play
         if (rp.all.length - 1 - rp.i < 100) extendReplay(); // fetched ahead; a step at the very end waits for it, Play keeps going
         const ms = TF_MS[state.tf], closedBy = (k) => rp.all[k].time + ms <= Date.now(); // never past the present
         for (let k = 0; k < n && rp.i < rp.all.length - 1 && closedBy(rp.i + 1); k++) {
@@ -667,11 +700,19 @@
       back(n = 1) {
         if (!rp.on || rp.moment == null) return false;
         self.replay.pause();
+        if (n === 1) return Promise.resolve(stepBack() === "moved"); // one candle: the same step as the backward play, the view kept
         const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = rp.all.length > 1 ? rp.all[1].time + ms : rp.moment;
         return self.replay.startAt(Math.max(first, open - (rp.partial ? n - 1 : n) * ms));
       },
-      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
-      pause() { clearInterval(rp.timer); rp.timer = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
+      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      // the play backward, at the same speeds: candle by candle to the first moment the chart can show, then it pauses
+      playBack(perSecond = 1) {
+        if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = -1;
+        rp.timer = setInterval(() => { if (stepBack() === "start") self.replay.pause(); }, Math.max(50, 1000 / perSecond));
+        if (opts.onReplay) opts.onReplay(self.replay.state());
+      },
+      stepBack,
+      pause() { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
       // the trader: "when I open a live trade it should be in the live price by default": a replay that stands at the
       // present takes Kraken's live candle into its forming one while live is on (a trade's Real time), nothing earlier
       setLive(on) { on = !!on; if (rp.live === on) return; rp.live = on; feed.setChart(on && WS_TF[state.tf] ? state.coin : null, WS_TF[state.tf] || "1m"); },
