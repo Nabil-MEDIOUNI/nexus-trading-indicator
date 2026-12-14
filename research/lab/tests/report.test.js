@@ -51,3 +51,10 @@ test("no semicolon in the words of the page", () => {
   const words = build(path.join(dir, "e.html")).replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<script>[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
   assert.ok(!words.includes(";"), "a semicolon in the page's words");
 });
+
+test("Checkpoint 1: a setup goes on when one group goes on, even when all its cases do not", () => {
+  const { goesOn, cpWord } = require("../report-parts.js");
+  assert.strictEqual(goesOn({ allCasesGoOn: false, groupsThatGoOn: ["bias: with"] }), true);
+  assert.strictEqual(goesOn({ allCasesGoOn: false, groupsThatGoOn: [] }), false);
+  assert.match(cpWord({ allCasesGoOn: false, groupsThatGoOn: ["a", "b"] }), /^goes on, 2 groups, not all cases$/);
+});
