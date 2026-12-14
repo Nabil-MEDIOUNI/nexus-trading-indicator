@@ -10,6 +10,14 @@
 const goesOn = (c1) => Boolean(c1.allCasesGoOn || c1.groupsThatGoOn.length);
 const cpWord = (c1) => (c1.allCasesGoOn ? `goes on, all cases and ${num(c1.groupsThatGoOn.length)} groups` : c1.groupsThatGoOn.length ? `goes on, ${num(c1.groupsThatGoOn.length)} groups, not all cases` : "does not go on");
 
+// the trader's word on each setup (4.3), from the lab's answers. Before it is given, a box says what it is waiting for
+const wordOf = (w) => {
+  if (!w) return tbd("Your word for each setup: go on with the reversal, the continuation or both, add one context, or park. Nothing is parked without your word.");
+  const said = Object.entries(w.words).map(([name, x]) => `${esc(name)}: ${x.word === "go on" ? `goes on, with ${x.with.map((v) => (v === "reversal" ? "the reversal" : "the continuation")).join(" and ")}` : esc(x.word)}`);
+  const day = new Date(Math.max(...Object.values(w.words).map((x) => x.at))).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/Berlin" });
+  return `<div class="gate cp"><p><b>Your word, ${esc(day)}.</b> ${said.join(". ")}.</p><p class="got">Next: blind batch 1 for each setup, then Step 5 marks the trade.</p></div>`;
+};
+
 const { berlin } = require("./clocks.js");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const num = (x) => (x == null ? "not known" : typeof x === "number" ? x.toLocaleString("en-GB") : esc(x));
@@ -355,9 +363,9 @@ ${SETUPS.map(([k, name]) => { const w = sheets[k].whole.fromTheLine; return `<li
 </ul></div>${fig(threeSvg(sheets), "Each setup's sheet, read at 23:59. The reading at 15:30 stands beside it, and decides nothing alone.")}</div>
 ${table(["Setup", "Cases", "Went on / came back", "Normal minute, went on", "A line that means nothing", "From the alert", "Checkpoint 1", "Year check"], rows)}
 <div class="gate cp"><p><b>Checkpoint 1.</b> Is there anything? A setup goes on when one group differs from a normal minute of its hours, clear of luck, in three of the four recent years.</p><p class="got"><b>Your sheets:</b> ${SETUPS.map(([k, name]) => `${name} ${goesOn(sheets[k].whole.checkpoint1) ? "goes on" : "does not go on"}`).join(", ")}. Read from the line, as the plan writes it, your word of 14 December.</p>${SETUPS.filter(([k]) => { const c = sheets[k].whole.checkpoint1; return !c.allCasesGoOn && c.groupsThatGoOn.length; }).map(([k, name]) => `<p class="got"><b>${esc(name)} goes on through its groups,</b> not all its cases: ${esc(sheets[k].whole.checkpoint1.groupsThatGoOn.join(", "))}.</p>`).join("")}</div>
-${tbd("Your word for each setup: go on with the reversal, the continuation or both, add one context, or park. Nothing is parked without your word.")}
+${wordOf(S.word)}
 <p class="note">Read from the sheets of Step 4, made ${esc(String(sheets.london.made).slice(0, 16).replace("T", " "))} UTC, commit ${esc(sheets.london.commit || "not known")}${sheets.london.uncommitted ? ", with changes not yet committed" : ""}.</p>`);
   return join(s);
 }
 
-module.exports = { goesOn, cpWord, sectionOf, notRunPart, part0, part1, part2, part3, part4, esc, num, table, stampOf, tbd };
+module.exports = { wordOf, goesOn, cpWord, sectionOf, notRunPart, part0, part1, part2, part3, part4, esc, num, table, stampOf, tbd };

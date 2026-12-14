@@ -87,6 +87,7 @@ function build(sheets) {
   const S = {};
   for (const n of ["1.2-history.json", "1.8-rehearsal.json", "1.9-pace.json", "2-family.json", "3.1-examples.json", "3.2-map-counted.json", "3.3-two-ways.json", "3.4-gate1.json", "3.5-watch.json", "4-early.json", "4-london.json", "4-late.json"]) S[n] = read(n);
   S["answers/3.1-examples.json"] = read(path.join("..", "answers", "3.1-examples.json"));
+  S.word = read(path.join("..", "answers", "4.3-word.json"));
   const cardFile = path.join(ROOT, "research/ideas/london/FAMILY-CARD.md");
   const card = fs.existsSync(cardFile) ? markdown(fs.readFileSync(cardFile, "utf8").replace(/^Written on[\s\S]*?\n\n/m, "")) : null;
   let html = fs.readFileSync(MOCK, "utf8");

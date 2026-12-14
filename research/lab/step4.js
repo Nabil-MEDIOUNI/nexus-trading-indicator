@@ -155,6 +155,8 @@ function main(argv) {
         const m8 = measure(bars, c.london.from, x.side, line, range, c, false);
         row.from8Line = m8 ? slim(m8, c.london.from, date) : null;
         row.closes8 = m8 ? m8.path.filter((_, i) => i % STEP === 0).map((p) => r3(p.close)) : null;
+        // how far price went the other way before the race from 08:00 was decided: the stop figures of Early Sweep
+        row.beforeEnd8 = m8 ? r3(O.beforeEnd(m8.path, O.race(m8.path, 0.25, 0.25, false))) : null;
       }
       row.closes = me.path.filter((_, i) => i % STEP === 0).map((p) => r3(p.close));
       const r25 = O.race(me.path, 0.25, 0.25, true);

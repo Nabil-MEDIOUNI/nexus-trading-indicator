@@ -258,7 +258,7 @@ function atEight(r) {
   if (!r.out) return r;
   if (!r.from8Line || !r.from8) return { ...r, out: null, skip: r.skip || "no candle at 08:00" };
   const n8 = r.compare.normal8 || [];
-  return { ...r, touchOut: r.out, out: r.from8Line, closes: r.closes8 || [], beforeEnd: null, alert: r.from8, compare: { ...r.compare, normal: n8, normalA: n8, move: [], level: [], levelA: [] } };
+  return { ...r, touchOut: r.out, out: r.from8Line, closes: r.closes8 || [], beforeEnd: r.beforeEnd8 == null ? null : r.beforeEnd8, alert: r.from8, compare: { ...r.compare, normal: n8, normalA: n8, move: [], level: [], levelA: [] } };
 }
 
 const clean = (r) => r.out && r.side && !r.tags.includes("thin") && !r.tags.includes("young");

@@ -1,7 +1,7 @@
 # BOARD. The London family
 
-Now: Step 1, open the lab. Sitting 1, 12 December 2026
-Waiting for: your word on each of the three outcome sheets (4.2, 4.3). The watch on live candles runs by itself, its first day compared on 15 December at 00:30
+Now: Step 5, mark the trade. First blind batch 1 for each setup, 40 windows
+Waiting for: blind batch 1, London Sweep first. The watch on live candles runs by itself, its first day compared on 15 December at 00:30
 Seen days and exam ledger: started empty on this laptop, on 10 December 2026 (PLATFORM-READY.md line 8)
 Sitting: 1 of 7
 To stop every alert: no lab alert runs yet. To start them again: not set yet
@@ -66,8 +66,8 @@ Step 3. See it, and count it
 
 Step 4. What price did, from the event to the end of the day
 - [x] 4.1 The question that means nothing shows no difference
-- [ ] 4.2 Three outcome sheets are read
-- [ ] 4.3 You gave your word for each setup
+- [x] 4.2 Three outcome sheets are read
+- [x] 4.3 You gave your word for each setup: Early, London and Late Sweep go on, with the reversal and the continuation (14 December)
 
 ## Each setup that goes on. Copy this block for each one.
 

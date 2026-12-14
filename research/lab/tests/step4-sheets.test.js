@@ -88,6 +88,7 @@ test("Early Sweep is read from 08:00: from the line with the clock at 08:00, and
   assert.strictEqual(e.compare.normal[0].races["0.25"][0], "back");
   assert.deepStrictEqual([e.compare.move.length, e.compare.level.length], [0, 0]);
   assert.strictEqual(S.atEight({ ...r, from8Line: null }).out, null);
+  assert.strictEqual(S.atEight({ ...r, beforeEnd: 0.9, beforeEnd8: 0.12 }).beforeEnd, 0.12);
 });
 
 test("first one way, then the other: the shares of the cases that turned by 23:59", () => {

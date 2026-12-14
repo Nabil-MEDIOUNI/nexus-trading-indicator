@@ -58,3 +58,11 @@ test("Checkpoint 1: a setup goes on when one group goes on, even when all its ca
   assert.strictEqual(goesOn({ allCasesGoOn: false, groupsThatGoOn: [] }), false);
   assert.match(cpWord({ allCasesGoOn: false, groupsThatGoOn: ["a", "b"] }), /^goes on, 2 groups, not all cases$/);
 });
+
+test("the trader's word on each setup shows once it is given, and a box waits for it before", () => {
+  const { wordOf } = require("../report-parts.js");
+  assert.match(wordOf(null), /To be determined/);
+  const at = Date.parse("2026-12-14T17:00:00Z");
+  const w = wordOf({ words: { "London Sweep": { word: "go on", with: ["reversal", "continuation"], at } } });
+  assert.match(w, /Your word, 14 December\.<\/b> London Sweep: goes on, with the reversal and the continuation\./);
+});
