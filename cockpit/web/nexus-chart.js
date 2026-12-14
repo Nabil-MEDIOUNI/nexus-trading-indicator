@@ -93,6 +93,19 @@
             ctx.strokeStyle = it.color; ctx.lineWidth = lw; ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
             ctx.setLineDash(dashOf(it.dash, lw));
             ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+          } else if (it.type === "vline") {
+            // a moment marked across the whole pane (the lab's day end, 2026-12-14): a dashed vertical line, its name at its foot
+            const x = this.x(it.t); if (x == null) { ctx.restore(); continue; }
+            const lw = lwOf(it.width), cx = crisp(X(x), lw), H = bitmapSize.height;
+            ctx.strokeStyle = it.color; ctx.lineWidth = lw; ctx.setLineDash(dashOf(it.dash, lw));
+            ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+            if (it.text) {
+              ctx.setLineDash([]); ctx.font = `${11 * vr}px -apple-system, "Segoe UI", sans-serif`;
+              // at the foot, clear of the legend at the top; left of the line when it would pass the pane's right edge
+              const w = ctx.measureText(it.text).width, h = 16 * vr, top = H - h - 6 * vr, box = w + 8 * hr, left = cx + 4 * hr + box <= W ? cx + 4 * hr : cx - 4 * hr - box;
+              ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(Math.round(left), Math.round(top), Math.round(w + 8 * hr), Math.round(h));
+              ctx.fillStyle = it.color; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(it.text, left + 4 * hr, top + h / 2);
+            }
           } else if (it.type === "band") {
             // the EMA channel fill: a polygon between two lines given as [{ t, a, b }]
             const pts = it.points.map((q) => [this.x(q.t), this.y(q.a), this.y(q.b)]).filter((q) => q.every((v) => v != null));
@@ -1060,6 +1073,7 @@
           items.push({ type: "label", t: tr.exitTime, p, text: tr.exitText || (win ? "Target hit" : tr.exitKind === "stop" ? "Stop hit" : "Closed"), color: c2, above: tr.dir === 1 ? win : !win, size: 11, exact: true });
         }
       }
+      if (state.marker) items.push({ type: "vline", t: state.marker.t, text: state.marker.text, color: "#787b86", width: 1, dash: "dashed" });
       state.baseItems = items;
       drawings.set(items);
       if (opts.onRender) opts.onRender();
@@ -1093,6 +1107,9 @@
       series.applyOptions({ autoscaleInfoProvider: withTrade });
       render();
     };
+    // setMarker(t, text): a moment marked by a dashed vertical line over the whole pane, on every timeframe (the lab's day
+    // end, past which the trader may still play). null: none
+    self.setMarker = (t, text) => { state.marker = Number.isFinite(t) ? { t, text: text || "" } : null; render(); };
     self.fit = () => fitCandles();
     // (the RSI pane's own scale too: the trader, 2026-10-06, "reset chart view should also reset the rsi")
     // the trader: "charts appear empty and will have to press reset chart": the chart is one for the Chart tab and every

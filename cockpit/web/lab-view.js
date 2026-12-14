@@ -27,8 +27,12 @@
 
   // the replay opens at the Asia open and moves freely inside the example's Berlin day, 00:00 to 23:59, forward and back
   // (2026-12-13, the trader: "block the replay not to go longer than the day itself, so start and end of it")
+  // A blind batch day plays on past 23:59 for up to a week, the day's end a line on the chart (2026-12-14, the trader: "a
+  // trade can take longer than the same day it was opened ... it's okay to play around to see more than that day"). What the
+  // plan reads stays the day: the answer is saved as before, and the furthest moment he played is kept with it.
+  const PAST = 7 * 24 * 60 * MIN;
   const addressOf = (e) => Number.isFinite(e.dayStart) && Number.isFinite(e.dayEnd)
-    ? `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
+    ? `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN + (BATCH ? PAST : 0))}${BATCH ? `&end=${iso(e.dayEnd - MIN)}` : ""}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
     : `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
   let sheet = null, answers = {}, cur = null, pick = null, seen = kept("seen") || 0;
   const hm = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(ms));
@@ -45,18 +49,20 @@
   }
   function paintPlayed() {
     const m = moment(); if (m != null && m > seen) { seen = m; kept("seen", seen); }
-    const el = $("labPlayed"); if (el && seen) el.textContent = text(`Played to ${hm(seen)}.`);
+    // past the day's end the date is said too (a moment of the next days reads as their own)
+    const past = cur && Number.isFinite(cur.dayEnd) && seen >= cur.dayEnd, day = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Berlin" }).format(new Date(ms));
+    const el = $("labPlayed"); if (el && seen) el.textContent = text(past ? `Played past the day, to ${day(seen)} ${hm(seen)}.` : `Played to ${hm(seen)}.`);
   }
 
   const nextOf = () => sheet.examples.find((e) => e.n > cur.n && !answers[e.id]) || sheet.examples.find((e) => e.id !== cur.id && !answers[e.id]);
   function paintBatch() {
     const box = $("cvPanelLab"), list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id];
-    const said = a ? `Saved at ${hm(a.moment || a.at)}: ${a.answer === "trade" && a.trade ? tradeLine(a.trade) : "no trade."} Play on to 23:59 to see how it went.` : "";
+    const said = a ? `Saved at ${hm(a.moment || a.at)}: ${a.answer === "trade" && a.trade ? tradeLine(a.trade) : "no trade."} Play on to 23:59, the dashed line, to see how it went, and past it if the trade runs longer.` : "";
     box.innerHTML = `
       <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">Your trade on this day</h3><span class="k">${cur.n} of ${list.length}</span></div>
       <p class="lab-kind"><span class="pill">${esc(text(`${cur.setupName} day`))}</span></p>
       <p class="lab-facts">${esc(text(`${cur.coin}, ${day(cur.date)}.`))}</p>
-      <p class="lab-facts lab-replay">${esc(text(`The replay opens at the Asia open, ${cur.asiaFromBerlin}, and runs to 23:59, Berlin time. Play it as live, and draw your levels as you go. Say why before you play on to the result.`))}</p>
+      <p class="lab-facts lab-replay">${esc(text(`The replay opens at the Asia open, ${cur.asiaFromBerlin}, and the day ends at 23:59, Berlin time, the dashed line. Play it as live, and draw your levels as you go. Say why before you play on to the result. Past 23:59 it plays on for up to a week, for a trade that runs longer.`))}</p>
       <p class="lab-facts" id="labPlayed" role="status"></p>
       <div class="lab-answer" role="group" aria-label="Your answer">${[["trade", "Trade", "i-check"], ["no trade", "No trade", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
       <p class="lab-facts lab-trade" id="labTrade"></p>

@@ -121,6 +121,24 @@ test("on a quiet market the drawings stay on their candles while the replay step
     return seen.filter((v, i) => i && v < seen[i - 1] - 0.01).length;
   });
   expect(back).toBe(0);
+  // played backward over the quiet slots (2026-12-14): every step the last candle on its slot, the view only goes back
+  // frame by frame, and the chart as a replay started there draws it
+  const rewind = await page.evaluate(async () => {
+    const C = ChartView.chart, ts = C.chart.timeScale(), seen = [], gaps = []; let on = true;
+    const frame = () => { seen.push(ts.getVisibleLogicalRange().from); if (on) requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+    for (let i = 0; i < 30; i++) {
+      C.replay.stepBack(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const b = C.state.bars, last = b[b.length - 1]; gaps.push(Math.abs(ts.timeToCoordinate(Math.floor(last.time / 1000)) - C.xOf(last.time)));
+    }
+    on = false;
+    return { on: seen.filter((v, i) => i && v > seen[i - 1] + 0.01).length, gap: Math.max(...gaps), moment: C.replay.state().moment, items: JSON.stringify(C.layer.items) };
+  });
+  expect(rewind.on).toBe(0);
+  expect(rewind.gap).toBeLessThan(1);
+  await page.evaluate((m) => ChartView.chart.replay.startAt(m), rewind.moment);
+  await page.waitForFunction((m) => ChartView.chart.replay.state().moment === m, rewind.moment);
+  expect(await page.evaluate(() => JSON.stringify(ChartView.chart.layer.items))).toBe(rewind.items);
 });
 
 // LAB.md Step 5, blind batch 1: the panel asks for his trade on a day, as live. It keeps the moment he answered and the
@@ -133,11 +151,13 @@ test("a blind batch saves his trade with its moments and drawings, and his chart
   fs.writeFileSync(path.join(app.dir, "lab", "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day(1), day(2)] }));
   const posted = [];
   page.on("request", (r) => { if (r.method() !== "GET" && /\/api\/drawings/.test(r.url())) posted.push(r.url()); });
-  await page.goto(`/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END)}&lab=5.1-batch1-t&n=1`);
+  // the day's end is a line, the replay plays past it (the e2e history ends an hour later: the cut stays inside it)
+  await page.goto(`/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=1`);
   const panel = page.locator("#cvPanelLab");
   await expect(panel.locator("h3").first()).toHaveText("Your trade on this day");
   await expect(panel.locator(".lab-kind")).toHaveText("London Sweep day");
-  await expect(panel).toContainText("The replay opens at the Asia open, 02:00, and runs to 23:59, Berlin time.");
+  await expect(panel).toContainText("The replay opens at the Asia open, 02:00, and the day ends at 23:59, Berlin time, the dashed line.");
+  await expect(panel).toContainText("Past 23:59 it plays on for up to a week, for a trade that runs longer.");
   await expect(panel).not.toContainText("0.0968"); // blind: never the line, the side or the time of the touch
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
   await expect(page.locator("#labSave")).toBeDisabled();
@@ -162,15 +182,39 @@ test("a blind batch saves his trade with its moments and drawings, and his chart
   await page.locator("#labWhy").fill("London took the low, 5m CHoCH up, stop under the sweep");
   const st = await page.evaluate(() => ChartView.chart.replay.state().moment);
   await page.locator("#labSave").click();
-  await expect(page.locator("#labSaid")).toContainText("Play on to 23:59 to see how it went.");
+  await expect(page.locator("#labSaid")).toContainText("Play on to 23:59, the dashed line, to see how it went, and past it if the trade runs longer.");
   await expect(page.locator("#labNext")).toBeVisible();
   const a = JSON.parse(fs.readFileSync(path.join(app.dir, "lab", "answers", "5.1-batch1-t.json"), "utf8")).answers["london-b1-1"];
   expect(a).toMatchObject({ answer: "trade", why: "London took the low, 5m CHoCH up, stop under the sweep", trade: { side: "long", entry: 0.1, stop: 0.098, target: 0.105, time: t0 }, moment: st, seen: DAY0 + 3600000 + 2 * M5 });
   expect(a.drawings.map((d) => d.tool)).toEqual(["horzray", "long"]);
   expect(posted).toEqual([]);
-  // the next day opens with its own empty drawings
+  // the line at the day's end, on the chart's own drawings, and the view opened on the day, not on the week after it
+  const line = await page.evaluate(() => ChartView.chart.layer.items.find((x) => x.type === "vline"));
+  expect(line).toMatchObject({ t: END + 60000, text: "End of the day, 23:59" });
+  // played on past the day's end to the cut, the answer kept as it was
+  await page.evaluate((m) => ChartView.chart.replay.startAt(m), END - 10 * 60000);
+  for (let k = 0; k < 6; k++) await page.locator("#rpStep").click();
+  await expect.poll(() => moment(page)).toBeGreaterThan(END + 60000);
+  await expect(page.locator("#labPlayed")).toHaveText(/^Played past the day, to \w{3}\s\d+\s\w{3,4}\s\d\d:\d\d\.$/);
+  expect(await page.evaluate(() => ChartView.chart.layer.items.filter((x) => x.type === "vline").length)).toBe(1);
+  const kept = JSON.parse(fs.readFileSync(path.join(app.dir, "lab", "answers", "5.1-batch1-t.json"), "utf8")).answers["london-b1-1"];
+  expect(kept.moment).toBe(st);
+  // the next day opens with its own empty drawings, its address with the day's end and a cut a week after it
   await page.locator("#labNext").click();
   await expect(page).toHaveURL(/lab=5\.1-batch1-t&n=2/);
+  expect(page.url()).toContain(`&end=${iso(END)}`);
+  expect(page.url()).toContain(`cut=${iso(END + 7 * 86400000)}`);
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools);
   expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+});
+
+// 2026-12-14, a screenshot at 1024 px: the lab's panel, which has no way to fold, lay over the chart's right side (the price
+// scale, the latest candles, the replay's clock). From 768 to 1279 px it stands beside the chart
+test("on a tablet the lab's panel stands beside the chart, never over it", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(`/chart/ALGO/5m?at=${iso(CUT - 3 * 3600000)}&from=${iso(CUT - 4 * 3600000)}&cut=${iso(CUT + 3 * 3600000 - 60000)}&lab=t-none&n=1`);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+  const r = await page.evaluate(() => Object.fromEntries(["cvWrap", "cvSide", "rpTime", "rpRewind", "rpStep"].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [id, { left: b.left, right: b.right }]; })));
+  expect(r.cvSide.left).toBeGreaterThanOrEqual(r.cvWrap.right);
+  for (const id of ["rpTime", "rpRewind", "rpStep"]) expect(r[id].right, id).toBeLessThanOrEqual(r.cvWrap.right);
 });

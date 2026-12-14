@@ -922,3 +922,9 @@ html.lab-bridge #cvStrip, html.lab-bridge #cvSymBtn, html.lab-bridge #cvAlert, h
 html.lab-bridge #rpExit, html.lab-bridge #cvSideClose, html.lab-bridge .cv-sheet-bar { display: none !important; }
 html.lab-bridge #cvFoot, html.lab-bridge #wlScroll, html.lab-bridge #cvSide .wl-head, html.lab-bridge #wlGrip { display: none !important; }
 html.lab-bridge #main { margin-left: 0 !important; }
+/* a tablet and a small laptop: the lab's panel has no way to fold, so it stands beside the chart, never over its right
+   side (2026-12-14: at 1024 px it hid the price scale, the latest candles and the replay's clock) */
+@media (min-width: 768px) and (max-width: 1279px) {
+  html.lab-bridge[data-tab="chart"] #chartTab#chartTab, html.lab-bridge[data-tab="chart"] #chartTab#chartTab.no-side { grid-template-columns: minmax(0, 1fr) min(300px, 40%); grid-template-areas: "chart side"; column-gap: 8px; }
+  html.lab-bridge[data-tab="chart"] #chartTab#chartTab > .cv-side { position: relative; right: auto; grid-area: side; width: auto; box-shadow: none; z-index: auto; }
+}
