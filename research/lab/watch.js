@@ -200,7 +200,7 @@ function daysText(state) {
     ? `${d.date}: not watched (the laptop off or asleep, or the desk stopped, all morning)`
     : `${d.date}: ${d.events} events, ${d.same} the same, ${d.missing} missing, ${d.extra} extra, ${d.late} late, ${d.notWatched} not watched. Watched ${d.watchedMinutes} of ${d.windowMinutes} minutes of the window`);
   const sh = sheetOf(state, 0).totals;
-  lines.push(`In all: ${sh.events} of 300 events, ${sh.wrong} wrong. Watching since ${new Date(state.startedAt).toISOString().slice(0, 10)}.`);
+  lines.push(`In all: ${sh.events} of 300 events checked, ${sh.wrong} wrong. A day is checked the night after it. Watching since ${new Date(state.startedAt).toISOString().slice(0, 10)}.`);
   return lines.join("\n") + "\n";
 }
 

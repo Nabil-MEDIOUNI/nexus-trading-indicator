@@ -237,7 +237,7 @@ test("one line a day: a day watched, a day off, and the total", () => {
   const lines = W.daysText(s).trim().split("\n");
   assert.match(lines[0], /^2026-12-14: not watched/);
   assert.match(lines[1], /^2026-12-15: 64 events, 64 the same, 0 missing, 0 extra, 0 late, 2 not watched\. Watched 500 of 570/);
-  assert.match(lines[2], /^In all: 64 of 300 events, 0 wrong\./);
+  assert.match(lines[2], /^In all: 64 of 300 events checked, 0 wrong\. A day is checked the night after it\./);
   assert.ok(!/;|\u2013|\u2014/.test(W.daysText(s)), "no semicolon and no dash");
 });
 
