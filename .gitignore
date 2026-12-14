@@ -39,3 +39,6 @@ __pycache__/
 .cache/
 cockpit/data/
 
+
+# The lab report, built from the sheets on this computer (research/lab/report.js)
+cockpit/web/lab-report.html

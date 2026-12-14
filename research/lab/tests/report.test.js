@@ -19,26 +19,35 @@ const stamp = { made: "2026-12-12T10:00:00.000Z", commit: "abc1234", uncommitted
 fs.writeFileSync(path.join(sheets, "1.5-guard.json"), JSON.stringify({ sheet: "1.5 the guard", ...stamp, asks: [{ step: 4, from: "2021-11-08", to: "2021-11-15", said: "refused: 2021-11-08 is a Check week" }] }));
 fs.writeFileSync(path.join(sheets, "1.9-pace.json"), JSON.stringify({ sheet: "1.9", ...stamp, reader: { what: "the reader", seconds: 2.5 }, scout: { what: "the scout", seconds: 3.4 }, estimate: { perMarketYearPerSide: 3.4, marketYears: { recent: 149.8, whole: 214.8 }, recentMinutes: 8, wholeMinutes: 12, says: "one side" } }));
 
-const build = (out) => { execFileSync(process.execPath, [BUILD, "--sheets", sheets, "--out", out]); return fs.readFileSync(out, "utf8").replace(/Built [^<]*?UTC/, "Built"); };
+const build = (out) => { execFileSync(process.execPath, [BUILD, "--sheets", sheets, "--out", out]); return fs.readFileSync(out, "utf8").replace(/Built [^<]*?UTC/, "Built").replace(/commit [0-9a-f]{7}(, with changes not yet committed)?\. Berlin/, "commit. Berlin"); };
 
 test("the same sheets give the same page", () => {
   assert.equal(build(path.join(dir, "a.html")), build(path.join(dir, "b.html")));
 });
 
-test("a part with no sheet says it is not run, and shows no number", () => {
+test("a part with no sheet says it is to be determined, and by which step", () => {
   const page = build(path.join(dir, "c.html"));
-  assert.match(page, /The three mornings is not run yet/);
-  assert.match(page, /The rehearsal is not run yet/);
+  assert.match(page, /The outcome sheets are not saved\. This part is filled by Step 4 of the plan/);
+  assert.match(page, /To be determined by Step 5\./);
+  assert.match(page, /To be determined by Step 12\./);
+  assert.ok(!/>mock numbers<\/text>|in mock numbers|mock paths/.test(page.replace(/<div class="panel" id="plan">[\s\S]*$/, "")), "a mock number left on the idea tab");
+});
+
+test("the page is the trader's mock: its three tabs and its thirteen parts, in order", () => {
+  const page = build(path.join(dir, "f.html"));
+  for (const tab of ["idea", "plan", "tools"]) assert.match(page, new RegExp(`<div class="panel" id="${tab}">`));
+  const ids = [...page.matchAll(/<section class="step[^"]*" id="([a-z]+)" data-where/g)].map((m) => m[1]);
+  assert.deepStrictEqual(ids, ["start", "road", "say", "count", "price", "marks", "prove", "accounts", "exam", "system", "live", "improve", "edges"]);
+  assert.match(page, /This is the family report\./);
 });
 
 test("a number on the page is the number of its sheet, with the sheet's stamp", () => {
   const page = build(path.join(dir, "d.html"));
-  assert.match(page, /refused: 2021-11-08 is a Check week/);
   assert.match(page, /about 3\.4 seconds/);
   assert.match(page, /commit abc1234/);
 });
 
 test("no semicolon in the words of the page", () => {
-  const words = build(path.join(dir, "e.html")).replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/&[a-z]+;/g, " ");
+  const words = build(path.join(dir, "e.html")).replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<script>[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
   assert.ok(!words.includes(";"), "a semicolon in the page's words");
 });

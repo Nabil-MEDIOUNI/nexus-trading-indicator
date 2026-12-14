@@ -99,6 +99,18 @@ function samples(rows, seed) {
   return out;
 }
 
+// the sample of single mornings the report draws (LAB.md, In the report): 90 cases picked by a seed, each path's closes
+// every 5 minutes from the touch, in Asia ranges with beyond the line up, the minute of 15:30 on it, and what came first
+const SAMPLE_PATHS = 90;
+function pathsOf(rows, seed) {
+  const r = rng(seed), left = rows.filter((x) => x.closes && x.closes.length), out = [];
+  while (out.length < SAMPLE_PATHS && left.length) {
+    const x = left.splice(Math.floor(r() * left.length), 1)[0];
+    out.push({ coin: x.coin, date: x.date, at: berlin(x.at), side: x.side, toNewYork: Math.round((clockOf(x.date).nyOpen - x.at) / MIN), first: answer(x.out, D, horizonsOf(x.out).end), closes: x.closes.map((c) => Math.round(c * 100) / 100) });
+  }
+  return out;
+}
+
 const q3 = (xs) => (xs.length ? { middle: r3(quantile(xs, 0.5)), half: [r3(quantile(xs, 0.25)), r3(quantile(xs, 0.75))], nineInTen: r3(quantile(xs, 0.9)) } : null);
 
 // the splits named before the run (LOG.md, 13 December), each with its reason, and its groups
@@ -213,6 +225,7 @@ function read(rows, setup, seed) {
     newYorkOpen: { cases: afterOf(undecided(all)), normal: afterOf(undecided(compareItems(rows, "normal"))) },
     stop: { beyondBeforeComingBack: q3(decided("back")), insideBeforeGoingOn: q3(decided("on")) },
     fan, normalAt,
+    paths: pathsOf(rows, seed + 900),
     splits, boardSteps,
     differences: differences(rows, seed),
     yearCheck: yc,

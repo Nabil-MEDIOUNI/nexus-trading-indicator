@@ -14,73 +14,35 @@ const { stamp } = require("./stamp.js");
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const num = (x) => (x == null ? "not known" : typeof x === "number" ? x.toLocaleString("en-GB") : esc(x));
-const table = (head, rows) => `<table><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+const table = (head, rows) => `<div class="rtable"><table><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
 const stampLine = (s) => `<p class="stamp">Made ${esc(s.made.slice(0, 16).replace("T", " "))} UTC, commit ${esc(s.commit || "not known")}${s.uncommitted ? ", with changes not yet committed" : ""}.</p>`;
 const notRun = (what) => `<p class="none">${esc(what)} is not run yet.</p>`;
 
 // a small reader of the inventory's markdown: headings, bullets, bold and code
 function markdown(md) {
-  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  const inline = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
   const out = [];
-  let list = false;
+  let list = null, item = null, para = null;
+  const flushItem = () => { if (item != null) { out.push(`<li>${inline(item)}</li>`); item = null; } };
+  const flushList = () => { flushItem(); if (list) { out.push(`</${list}>`); list = null; } };
+  const flushPara = () => { if (para != null) { out.push(`<p>${inline(para)}</p>`); para = null; } };
   for (const line of md.split(/\r?\n/)) {
-    if (/^- /.test(line)) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${inline(line.slice(2))}`); continue; }
-    if (/^  \S/.test(line) && list) { out[out.length - 1] += " " + inline(line.trim()); continue; }
-    if (list) { out.push("</ul>"); list = false; }
-    if (/^# /.test(line)) continue;
-    if (/^## /.test(line)) out.push(`<h3>${inline(line.slice(3))}</h3>`);
-    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+    const bullet = line.match(/^- (.*)$/), numbered = line.match(/^\d+\. (.*)$/);
+    if (bullet || numbered) {
+      flushPara();
+      const kind = bullet ? "ul" : "ol";
+      if (list !== kind) { flushList(); out.push(`<${kind}>`); list = kind; }
+      flushItem(); item = (bullet || numbered)[1]; continue;
+    }
+    if (/^\s+\S/.test(line) && item != null) { item += " " + line.trim(); continue; }
+    if (!line.trim()) { flushList(); flushPara(); continue; }
+    if (/^# /.test(line)) { flushList(); flushPara(); continue; }
+    if (/^## /.test(line)) { flushList(); flushPara(); out.push(`<h3>${inline(line.slice(3))}</h3>`); continue; }
+    flushList();
+    para = para == null ? line.trim() : `${para} ${line.trim()}`;
   }
-  if (list) out.push("</ul>");
+  flushList(); flushPara();
   return out.join("\n");
-}
-
-function labSheet(s) {
-  if (!s) return notRun("The lab sheet");
-  const sp = s.split;
-  const years = Object.entries(s.silences.byYear).map(([y, v]) => [y, num(v.count), num(v.hours)]);
-  const paused = s.pauses.markets.filter((m) => m.spans.length);
-  return `${stampLine(s)}
-<p>The history: ${num(s.span.markets)} markets (${num(s.span.spot)} spot, ${num(s.span.futures)} futures), from ${esc(s.span.first)} to ${esc(s.span.last)}, Berlin time. The last day every market holds whole: ${esc(s.span.lastWholeDay)}.</p>
-<p>Young markets: ${num(s.youngMarkets.since2021_11)} began on 1 November 2021 or later. ${num(s.youngMarkets.before)} began before.</p>
-<h3>The split</h3>
-${table(["Part", "What", "Read"], [
-    ["Study weeks", `${num(sp.study.weeks)}: ${num(sp.study.recent)} recent, ${num(sp.study.older)} older`, esc(sp.study.read)],
-    ["Check weeks", `${num(sp.check.weeks)}: ${num(sp.check.recent)} recent, ${num(sp.check.older)} older`, esc(sp.check.read)],
-    ["The blind year", `${esc(sp.blindYear.from)} to ${esc(sp.blindYear.to)}`, esc(sp.blindYear.read)],
-    ["No part", `${esc(sp.noPart.from)} to ${esc(sp.noPart.to)}`, "no test counts a trade on them"],
-    ["The newest days", `from ${esc(sp.newestDays.from)}`, esc(sp.newestDays.read)],
-  ])}
-<p>The recent years start on ${esc(sp.recentYearsFrom)}. The split's seed is ${esc(sp.seed)}.</p>
-<h3>The silences of the exchange</h3>
-<p>${esc(s.silences.rule)}. ${num(s.silences.count)} in all.</p>
-${table(["Year", "Silences", "Hours"], years)}
-<p>The longest: ${s.silences.longest.map((x) => `${esc(x.from)} to ${esc(x.to)} (${num(x.hours)} hours)`).join(", ")}.</p>
-<p>In the last 365 days: ${s.silences.lastYear.map((x) => `${esc(x.from)} (${num(x.minutes)} min)`).join(", ")}.</p>
-<h3>Does a market pause?</h3>
-<p>Read on ${esc(s.pauses.weeks)}. A pause would be a stretch of 15 minutes or more with no candle in any of those weeks, at the same time each night or each weekend. ${num(paused.length)} markets have such stretches. Their count and their times follow.</p>
-${table(["Market", "Kind", "Minutes stored", "Stretches", "The first ones, Berlin time"], s.pauses.markets.map((m) => [esc(m.coin), esc(m.kind), num(m.minutesStored), num(m.spans.length), m.spans.slice(0, 4).map((x) => `${esc(x.from)} to ${esc(x.to)}`).join(", ") || "none"]))}
-<h3>The markets</h3>
-${table(["Market", "Kind", "First minute", "Last minute"], s.markets.map((m) => [esc(m.coin), esc(m.kind), esc(m.first), esc(m.last)]))}`;
-}
-
-function mornings(s) {
-  if (!s) return notRun("The three mornings");
-  const rows = [];
-  for (const m of s.mornings) {
-    rows.push([esc(`${m.coin} ${m.day}`), `${num(m.asia.own.low)} to ${num(m.asia.own.high)}`, m.asia.engine ? `${num(m.asia.engine.low)} to ${num(m.asia.engine.high)}` : "none", esc(m.clock.londonOpen.slice(11)),
-      ...["high", "low"].map((side) => { const t = m.taken[side]; return t.at ? `${esc(t.at.slice(11))} at the price, ${esc((t.beyond || "never").slice(11))} beyond, engine ${esc((t.engine || "never").slice(11))}. ${esc(t.box)}` : "not taken by 15:30"; }),
-      `Berlin ${esc(m.previousDay.berlinDay.day)}: ${num(m.previousDay.berlinDay.low)} to ${num(m.previousDay.berlinDay.high)}. Exchange ${esc(m.previousDay.exchangeDay.day)}: ${num(m.previousDay.exchangeDay.low)} to ${num(m.previousDay.exchangeDay.high)}`,
-      `${esc(m.previous4h.from.slice(11))} to ${esc(m.previous4h.to.slice(11))}: ${num(m.previous4h.low)} to ${num(m.previous4h.high)}`]);
-  }
-  return `${stampLine(s)}
-<p>Each morning read twice: from the 1m candles alone, with the clock of the time zone database, and by the engine. Nothing after 15:30 is read.</p>
-${table(["Morning", "Asia, 1m candles", "Asia, engine", "London opens", "Asia high taken", "Asia low taken", "Previous day, two clocks", "Previous 4H at the London open"], rows)}`;
-}
-
-function guard(s) {
-  if (!s) return notRun("The guard");
-  return `${stampLine(s)}${table(["Step", "Span", "The guard said"], s.asks.map((a) => [num(a.step), `${esc(a.from)} to ${esc(a.to)}`, esc(a.said)]))}`;
 }
 
 function rehearsal(s) {
@@ -99,37 +61,60 @@ ${table(["What", "Seconds"], [[esc(s.reader.what), num(s.reader.seconds)], [esc(
 <p>One market, one year, one side: about ${num(s.estimate.perMarketYearPerSide)} seconds. The recent years hold ${num(s.estimate.marketYears.recent)} market years: about ${num(s.estimate.recentMinutes)} minutes. The whole history holds ${num(s.estimate.marketYears.whole)}: about ${num(s.estimate.wholeMinutes)} minutes. ${esc(s.estimate.says)}.</p>`;
 }
 
+// the page: the trader's mock, part by part, with his real numbers (LAB.md, What the lab makes). Parts 0 to 4 are read from
+// the sheets. Parts 5 to 12 keep their headings and say which step fills them. The plan and the tools tabs stay as he
+// wrote them.
+const P = require("./report-parts.js");
+const MOCK = path.join(__dirname, "report", "mock.html");
+const NEXT = [["marks", 5], ["prove", 6], ["accounts", 7], ["exam", 8], ["system", 9], ["live", 10], ["improve", 11], ["edges", 12]];
+const CSS = `
+/* the family report: what the lab adds to the mock's pen */
+.tbd{margin-top:16px;max-width:38em;border-left:6px solid var(--soft);background:var(--tint);padding:14px 18px;border-radius:0 10px 10px 0}
+.tbd b{font-weight:700}
+.tbd-line{color:var(--soft);font-size:17px;margin-top:6px}
+.rtable{margin-top:14px;max-width:100%;overflow-x:auto}
+.rtable table{border-collapse:collapse;font-size:16px;line-height:1.35}
+.rtable th,.rtable td{border-top:1px solid var(--rule);padding:8px 12px 8px 0;text-align:left;vertical-align:top}
+.rtable th{font-weight:700;border-top:1.5px solid var(--ink)}
+.card-md{padding:4px 18px 12px;font-size:17px}
+.card-md h3{font-size:18px;margin-top:16px}
+.card-md p,.card-md ul{margin-top:8px}
+.card-md ul,.card-md ol{padding-left:1.15em;display:grid;gap:6px;margin-top:8px}
+`;
+
+function build(sheets) {
+  const read = (name) => { const f = path.join(sheets, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
+  const S = {};
+  for (const n of ["1.2-history.json", "1.8-rehearsal.json", "1.9-pace.json", "2-family.json", "3.1-examples.json", "3.2-map-counted.json", "3.3-two-ways.json", "3.4-gate1.json", "3.5-watch.json", "4-early.json", "4-london.json", "4-late.json"]) S[n] = read(n);
+  S["answers/3.1-examples.json"] = read(path.join("..", "answers", "3.1-examples.json"));
+  const cardFile = path.join(ROOT, "research/ideas/london/FAMILY-CARD.md");
+  const card = fs.existsSync(cardFile) ? markdown(fs.readFileSync(cardFile, "utf8").replace(/^Written on[\s\S]*?\n\n/m, "")) : null;
+  let html = fs.readFileSync(MOCK, "utf8");
+  const st = stamp();
+  // the note on top: this page is the report, no longer a mock
+  html = html.replace(/<div class="mockbar">[\s\S]*?<\/div>/, `<div class="mockbar"><p><b>This is the family report.</b> The same page as your mock, part by part, with your real numbers. Every number is read from a saved sheet.</p><p>A part not run yet keeps its headings and says which step fills it. It shows no invented number.</p><p>Built ${P.esc(st.made.slice(0, 16).replace("T", " "))} UTC, commit ${P.esc(st.commit || "not known")}${st.uncommitted ? ", with changes not yet committed" : ""}. Berlin time. Everything in R.</p></div>`);
+  html = html.replace("</style>", `${CSS}</style>`);
+  const extra = (S["1.8-rehearsal.json"] ? `<h3>The rehearsal, on invented markets</h3>${rehearsal(S["1.8-rehearsal.json"])}` : "") + (S["1.9-pace.json"] ? `<h3>The pace of a backtest</h3>${pace(S["1.9-pace.json"])}` : "");
+  const swap = (id, fn) => { const s = P.sectionOf(html, id); html = html.slice(0, s.start) + fn(html) + html.slice(s.end); };
+  swap("start", (h) => P.part0(h, S));
+  swap("road", (h) => P.part1(h, S, extra));
+  swap("say", (h) => P.part2(h, S, card));
+  swap("count", (h) => P.part3(h, S));
+  swap("price", (h) => P.part4(h, S));
+  for (const [id, step] of NEXT) swap(id, (h) => P.notRunPart(h, id, step, "Not run yet."));
+  return html;
+}
+
 function main(argv) {
   const sheets = argv.includes("--sheets") ? argv[argv.indexOf("--sheets") + 1] : path.join(DATA_HOME, "lab", "sheets");
   const out = argv.includes("--out") ? argv[argv.indexOf("--out") + 1] : path.join(DATA_HOME, "lab", "report", "index.html");
-  const read = (name) => { const f = path.join(sheets, name); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null; };
-  const inventory = fs.readFileSync(path.join(ROOT, "research/ideas/london/code-inventory.md"), "utf8");
-  const st = stamp();
-  const parts = [
-    ["The lab sheet: the span, the markets, the silences and the split", labSheet(read("1.2-history.json"))],
-    ["Your three mornings", mornings(read("1.4-mornings.json"))],
-    ["The guard refuses", guard(read("1.5-guard.json"))],
-    ["What the code already holds", markdown(inventory)],
-    ["The rehearsal, on invented markets", rehearsal(read("1.8-rehearsal.json"))],
-    ["The pace of a backtest", pace(read("1.9-pace.json"))],
-  ];
-  const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>The London family, the lab report</title>
-<style>
-body { font: 15px/1.5 system-ui, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 16px; color: #111; }
-h1 { font-size: 24px; } h2 { font-size: 19px; margin-top: 32px; border-top: 1px solid #ccc; padding-top: 16px; } h3 { font-size: 16px; }
-table { border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; } td, th { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }
-.stamp { color: #555; font-size: 13px; } .none { color: #a00; } code { font-size: 13px; }
-</style></head><body>
-<h1>The London family: the lab report</h1>
-<p class="stamp">Built ${esc(st.made.slice(0, 16).replace("T", " "))} UTC from the sheets in ${esc(sheets)}, commit ${esc(st.commit || "not known")}. Every clock time is Berlin time unless it says UTC. Everything is in R.</p>
-${parts.map(([h, body]) => `<h2>${esc(h)}</h2>\n${body}`).join("\n")}
-</body></html>
-`;
+  const html = build(sheets);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, html);
+  // the same page on the desk on 1111, which serves cockpit/web live: http://localhost:1111/lab-report.html (not in git)
+  if (!argv.includes("--out")) fs.writeFileSync(path.join(ROOT, "cockpit/web/lab-report.html"), html);
   console.log(`the report: ${out}`);
 }
 
 if (require.main === module) main(process.argv.slice(2));
-module.exports = { markdown };
+module.exports = { markdown, build };
