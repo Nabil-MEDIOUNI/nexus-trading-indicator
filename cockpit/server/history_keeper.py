@@ -47,6 +47,7 @@ LONG_BREAK_MS = (
     30 * 86400000
 )  # months away: the map is built market by market with no cut, as the first load does it
 PACE_WINDOW_S = 600.0  # the pace of the last ten minutes
+ROUND_AFTER_MS = 2000  # a round starts this long after a minute closes on Kraken's clock (its last trades are in by then)
 TRIES = 3  # a trades page tried 3 times before the keeper asks whose problem it is (8 in the commands)
 KEEPER = None  # the keeper of this server once it runs: facts() reads it
 
@@ -456,6 +457,16 @@ class Keeper(threading.Thread):
             if isinstance(e, RateLimited):
                 self.failed(coin, e)
 
+    def round_wait(self, started_ms, now_ms):
+        """Seconds until the next round: a moment after the next minute closes on Kraken's clock, or at once when a minute
+        closed since this round started. 2026-12-15, the lab's watch: a fixed minute after each round let the rounds drift
+        across the minute. A 5m candle that closed just after its market was read waited a whole round, 44 to 70 s late."""
+        step = max(1, int(self.cycle * 1000))
+        at = now_ms // step * step + ROUND_AFTER_MS
+        if at <= started_ms:  # the minute's round has run: the next minute's
+            at += step
+        return max(0.0, (at - now_ms) / 1000)
+
     def worked(self):
         if self.cool:
             self.log(
@@ -695,6 +706,7 @@ class Keeper(threading.Thread):
                         continue
                 need_line = False
             self._nudge.clear()
+            started = self.now_ms()
             try:
                 self.one_round()
             except Exception as e:  # noqa: BLE001 - 2026-11-15: a round that failed killed the thread without a word
@@ -711,7 +723,7 @@ class Keeper(threading.Thread):
                 continue
             # while any coin is still behind, go straight on: the fill is the work, the cycle pause is for topping up
             if not self.behind:
-                self._nudge.wait(max(1.0, self.cycle) / self.scale)
+                self._nudge.wait(self.round_wait(started, self.now_ms()) / self.scale)
 
 
 def facts():
