@@ -113,6 +113,13 @@ def read(sheet):
 def save(body):
     body = body if isinstance(body, dict) else {}
     sheet, key = body.get("sheet"), body.get("id")
+    if isinstance(sheet, str) and sheet.startswith("pg-deck-"):
+        # a deck day is answered through /api/lab/deck/answer only, which checks its moment and keeps the first answer
+        raise HttpError(
+            400,
+            "bad_request",
+            "A day of the practice deck is answered in its own panel.",
+        )
     f = _file(sheet)
     if not isinstance(key, str) or not 0 < len(key) <= 120:
         raise HttpError(400, "bad_request", "Send the example's id.")

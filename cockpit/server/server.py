@@ -80,6 +80,7 @@ import accounts_api
 import live_runner
 import first_load_state
 import lab_answers
+import lab_playground
 import desk_backup
 import status_api
 from http_utils import HttpError
@@ -522,6 +523,22 @@ class AppHandler(
         ):  # the lab's quick pages: what the trader answered (LAB.md)
             q = urllib.parse.parse_qs(parsed.query)
             self._json(200, lab_answers.read((q.get("sheet") or [""])[0]))
+        elif parsed.path.startswith(
+            ("/api/lab/playground", "/api/lab/deck/")
+        ):  # the lab's playground and its deck (research/lab/PLAYGROUND.md)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+            if parsed.path == "/api/lab/playground":
+                self._json(200, lab_playground.cases(q))
+            elif parsed.path == "/api/lab/playground/tries":
+                self._json(200, lab_playground.tries(q.get("setup")))
+            elif parsed.path == "/api/lab/deck/candles":
+                self._json(200, lab_playground.deck_candles(q))
+            elif parsed.path == "/api/lab/deck/answers":
+                self._json(200, lab_playground.answers(q.get("sheet")))
+            elif parsed.path == "/api/lab/deck/reveal":
+                self._json(200, lab_playground.reveal(q.get("sheet"), q.get("n")))
+            else:
+                self._json(404, {"error": "not_found"})
         elif parsed.path == "/api/reviews/trades":
             self._json_ready(200, *reviews_api.reviews_trades_answer())
         elif parsed.path == "/api/reviews/flags":
@@ -739,6 +756,14 @@ class AppHandler(
         ):  # a lab quick page saves one answer of the trader (LAB.md)
             status_api.refuse_other_site(self.headers)
             return self._json(200, lab_answers.save(self.read_json_body()))
+        if parsed.path == "/api/lab/playground/tries":  # a try named, its reason first
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, lab_playground.name_try(self.read_json_body()))
+        if (
+            parsed.path == "/api/lab/deck/answer"
+        ):  # his reading and his trade on a deck day
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, lab_playground.save_answer(self.read_json_body()))
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":

@@ -13,9 +13,13 @@
   const q = new URLSearchParams(location.search), SHEET = q.get("lab");
   if (!SHEET || !/^\/chart\//.test(location.pathname)) return;
   const N = Number(q.get("n")) || 1, BATCH = /^5\.1-batch/.test(SHEET);
+  // a day of the playground's anonymous deck (research/lab/PLAYGROUND.md, part 4): its market is DECK, its candles come
+  // from the deck's route, and its panel is the playground's (lab-playground.js). Here: its drawings and Start over only
+  const DECK = /^pg-deck-(early|london|late)$/.test(SHEET);
+  let readyOf; const ready = new Promise((r) => { readyOf = r; });
   const kept = (k, v) => { const key = `nexusLab:${SHEET}:${N}:${k}`; try { if (v === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } return null; };
   let drawings = kept("drawings") || [];
-  root.NexusLab = { sheet: SHEET, memory: { load: () => drawings, onChange: (l) => { drawings = l; kept("drawings", l); if (BATCH) paintTrade(); } } };
+  root.NexusLab = { sheet: SHEET, batch: BATCH, deck: DECK, ready, memory: { load: () => drawings, onChange: (l) => { drawings = l; kept("drawings", l); if (BATCH) paintTrade(); } } };
   const $ = (id) => document.getElementById(id), MIN = 60000;
   const text = (s) => (typeof plainText === "function" ? plainText(s) : s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -32,7 +36,7 @@
   // plan reads stays the day: the answer is saved as before, and the furthest moment he played is kept with it.
   const PAST = 7 * 24 * 60 * MIN;
   const addressOf = (e) => Number.isFinite(e.dayStart) && Number.isFinite(e.dayEnd)
-    ? `/chart/${e.coin}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN + (BATCH ? PAST : 0))}${BATCH ? `&end=${iso(e.dayEnd - MIN)}` : ""}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
+    ? `/chart/${e.coin || "DECK"}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN + (BATCH ? PAST : 0))}${BATCH ? `&end=${iso(e.dayEnd - MIN)}` : ""}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
     : `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
   let sheet = null, answers = {}, cur = null, pick = null, seen = kept("seen") || 0;
   const hm = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(ms));
@@ -118,6 +122,14 @@
   }
 
   async function start() {
+    if (DECK) { // the playground paints the deck's panel: here only the day, its Start over and what the playground reads
+      let deckSheet = null, deckAnswers = {};
+      try { const s = await fetch(`/api/lab/sheet?name=${encodeURIComponent(SHEET)}`); deckSheet = s.ok ? await s.json() : null; } catch (e) { deckSheet = null; }
+      const day = deckSheet ? deckSheet.examples.find((e) => e.n === N) || null : null;
+      if (day && typeof ChartView !== "undefined" && ChartView.setReplayOrigin) ChartView.setReplayOrigin(day.asiaFrom);
+      readyOf({ sheet: deckSheet, cur: day, answers: deckAnswers, addressOf });
+      return;
+    }
     const box = document.createElement("div");
     box.className = "cv-panel lab-panel"; box.id = "cvPanelLab"; box.setAttribute("role", "region"); box.setAttribute("aria-labelledby", "labTitle");
     const side = $("cvSide"); if (!side) return;
@@ -143,6 +155,7 @@
       }
     }
     paint();
+    readyOf({ sheet, cur, answers, addressOf, get answersNow() { return answers; } });
     box.addEventListener("click", (e) => {
       // an example of the list opens as a page of its own: the desk changes a page in place for its links (main.js), and the
       // chart's day and the panel would stay on the example before (2026-12-13, the trader: "the examples i submitted don't show")

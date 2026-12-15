@@ -14,6 +14,7 @@ const ChartView = (function () {
   // sim: a Simulator day on this chart (openDay): blind, its replay stopped at the day's moment on the server. Back is free,
   // Forward past that moment moves the day on the server first (on.forward), then the next candle comes
   let sim = null;
+  let blindClock = false; // a lab deck day (lab-playground.js): its replay clock by weekday and time only, as a Simulator day
   // the trader: "the chart page is not smart in its path: it should show the coin, the timeframe ... and a replay link I
   // can open in a new browser at the exact moment". The address is /chart/<coin>/<timeframe>, with ?at=<UTC minute> while a
   // replay runs; opening it opens that coin, that timeframe and, with at, the replay at that moment.
@@ -962,7 +963,7 @@ const ChartView = (function () {
       else if (e.key === " " && !review && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, [role=button]")) && !document.querySelector("dialog[open]")) { e.preventDefault(); $("rpPlay").click(); } // a review has its own (reviews-events.js)
     });
     let wasAtEnd = false;
-    const blindClock = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+    const blindClockOf = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
     function paint(s) {
       writeAddress();
       reviewResult();
@@ -990,7 +991,7 @@ const ChartView = (function () {
       $("rpBack").disabled = !!s.atStart; // a replay with a first moment (the lab's bridge: the day's 00:00) goes back no further
       if (cut != null && !sim && !review && s.playing && s.atEnd) chartObj.replay.pause(); // a cut chart played to its edge stops there
       if (sim) $("rpExit").hidden = !s.on || !!s.atEnd; // a day: the way back to its latest candle shows only while he looks back
-      $("rpTime").textContent = s.on && s.moment ? (sim ? blindClock(s.moment) : berlin(s.moment)) : "";
+      $("rpTime").textContent = s.on && s.moment ? (sim || blindClock ? blindClockOf(s.moment) : berlin(s.moment)) : "";
       if (sim) {
         // Play goes on past the edge: the day moves half a second of play ahead, in one request, so the play keeps its speed
         if (s.playing && s.atEnd && sim.on.over()) chartObj.replay.pause();
@@ -1060,5 +1061,5 @@ const ChartView = (function () {
   // dialog: the table comes or goes at once (it waited for the next switch or its 30 s timer)
   Indicators.onChange(() => { Legend.paint(); const on = !!(chartObj && chartObj.shown().table), has = !!$("cvTable").querySelector("table"); if (on !== has) paintTable(); });
 
-  return { setReplayOrigin: (t) => Replay.setOrigin(t), get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { setReplayOrigin: (t) => Replay.setOrigin(t), setBlindClock(on) { blindClock = !!on; if (chartObj) chartObj.setBlind(!!on); }, get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();
