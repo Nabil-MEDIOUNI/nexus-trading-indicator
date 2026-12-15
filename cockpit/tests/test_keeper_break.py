@@ -18,6 +18,7 @@ import kraken_history as K
 
 MIN = 60000
 T = 1_796_126_400_000  # 2026-12-01 12:00 UTC
+ROUND_AFTER = history_keeper.ROUND_AFTER_MS
 
 
 class Case(unittest.TestCase):
@@ -53,6 +54,32 @@ class Case(unittest.TestCase):
         kw.setdefault("pause_between", 0)
         kw.setdefault("audit", lambda *a, **k: [])
         return history_keeper.Keeper(self.h, coins=coins, log=self.said.append, **kw)
+
+
+class RoundsFollowTheMinute(Case):
+    """A round starts a moment after each minute closes on Kraken's clock (2026-12-15: a fixed minute after each round drifted
+    across the minute, and a 5m candle that closed just after its market was read came 44 to 70 s late)."""
+
+    def test_the_next_round_starts_two_seconds_after_the_next_minute(self):
+        k = self.keeper(["BTC"])
+        # a round that started at 12:00:02 and ended at 12:00:12 waits to 12:01:02
+        self.assertEqual(k.round_wait(T + 2000, T + 12000), 50.0)
+        # one that started at 12:00:58 and ended at 12:01:09: minute 12:00 closed meanwhile, the next round at once
+        self.assertEqual(k.round_wait(T + 58000, T + MIN + 9000), 0.0)
+        # one that ended at 12:01:01, before 12:01:02: it waits a second
+        self.assertEqual(k.round_wait(T + 50000, T + MIN + 1000), 1.0)
+
+    def test_a_candle_that_closes_is_read_within_seconds_whatever_the_rounds_take(self):
+        k = self.keeper(["BTC"])
+        for took in (3000, 9000, 17000, 31000, 52000):
+            started = T + 2000
+            for _ in range(30):  # rounds of the same length, back to back
+                ended = started + took
+                started = ended + int(k.round_wait(started, ended) * 1000)
+                # every round starts within the round's length plus 2 s of a minute's close
+                self.assertLessEqual(
+                    (started - ROUND_AFTER) % MIN, 0 if took < MIN - 2000 else took
+                )
 
 
 class KrakensClockDecides(Case):
