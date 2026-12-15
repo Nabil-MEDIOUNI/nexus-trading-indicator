@@ -248,6 +248,9 @@ test("the status in plain words: running, today's minutes and cases, the day to 
   assert.match(text, /^Running: last seen 3 s ago\./);
   assert.match(text, /Today, 2026-01-14: 18\d of 18\d minutes of the window watched so far, 1 case seen\./);
   assert.match(text, /AAA: London Sweep, the high side, touched 08:31, seen 0 s after its 5m close\./);
+  // a candle that took both lines has no side (family-map.js): said so, never "the unknown side" (2026-12-15, COPPER)
+  const both = W.statusText({ ...s, cases: { "2026-01-14": { BBB: { ...s.cases["2026-01-14"].AAA, side: null } } } }, { pid: 1, beat: at("09:00") - 3000 }, at("09:00"));
+  assert.match(both, /BBB: London Sweep, both lines in one minute, no side, touched 08:31/);
   assert.match(text, /The first day is compared at 2026-01-15 00:30/);
   assert.match(W.statusText(s, { pid: 1, beat: at("08:00") }, at("09:00")), /^Not running now: last seen 2026-01-14 08:00/);
   assert.match(W.statusText(null, null, 0), /has not started yet/);

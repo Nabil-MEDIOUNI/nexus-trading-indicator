@@ -219,7 +219,7 @@ function statusText(state, lock, now) {
   if (date < state.firstDate) out.push(`Today, ${date}: before its first morning, so nothing to watch yet.`);
   else if (now < c.asia.to) out.push(`Today, ${date}: the window opens at ${berlin(c.asia.to)} and ends at ${berlin(c.nyOpen)}.`);
   else out.push(`Today, ${date}: ${Math.round(w / MIN)} of ${Math.round((Math.min(now, c.nyOpen) - c.asia.to) / MIN)} minutes of the window watched so far, ${seen.length} ${seen.length === 1 ? "case" : "cases"} seen.`);
-  for (const [coin, k] of seen) out.push(`  ${coin}: ${k.box === "early" ? "Early Sweep" : k.box === "london" ? "London Sweep" : "Late Sweep"}, the ${k.side ?? "unknown"} side, touched ${berlin(k.at)}, seen ${Math.round((k.seenAt - k.knownAt) / 1000)} s after its 5m close.`);
+  for (const [coin, k] of seen) out.push(`  ${coin}: ${k.box === "early" ? "Early Sweep" : k.box === "london" ? "London Sweep" : "Late Sweep"}, ${k.side ? `the ${k.side} side` : "both lines in one minute, no side"}, touched ${berlin(k.at)}, seen ${Math.round((k.seenAt - k.knownAt) / 1000)} s after its 5m close.`);
   const recent = state.away.filter(([a, b]) => b > now - DAY && b - a >= MIN);
   for (const [a, b, why] of recent) if (b - a >= MIN) out.push(`Not watched ${at(a)} to ${berlin(b)}: ${why}.`);
   out.push(...daysText(state).trim().split("\n"));
