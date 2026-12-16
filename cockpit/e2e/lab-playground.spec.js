@@ -258,6 +258,14 @@ test("the summary says how far days like today went each way, in today's prices,
   await expect(sum).toContainText("Only ");
   await expect(sum).toContainText("so there is no cone.");
   await expect(sum).not.toContainText("Half reached");
+  // one click widens, and the button said beforehand how many days it gives
+  const drop = sum.getByRole("button", { name: /^Drop the price match: \d+ days?/ });
+  const promised = Number((await drop.textContent()).match(/: (\d+)\sday/)[1]);
+  await drop.click();
+  await expect(panel.locator('[data-pg-near="off"]')).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => NexusPlayground.page.cone.like)).toBe(promised);
+  // ALGO is not one of the 8, so there is no market of its own to widen from
+  await expect(sum.getByRole("button", { name: /^Add the other/ })).toHaveCount(0);
 });
 
 test("the panel's width follows the grip, by mouse and by keyboard, and is kept for the next visit", async ({ page, app }) => {

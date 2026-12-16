@@ -319,7 +319,7 @@
   const icon = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const EMPTY = { off: { icon: "chart", title: "The playground is off", text: "Turn it on to see what the past cases did after a touch like this one." } };
 
-  const S = { on: store(KEY) === "on", scope: store(KEY + ":scope") || "all", anchor: store(KEY + ":anchor") || "now", detail: store(KEY + ":detail") === "on", tool: "", split: "", group: "", data: null, dataKey: "", bars: null, day: null, touch: null, lab: null, tries: null, open: {}, cells: [], near: true, series: null, pick: { story: "back", entry: "alert", stop: "wick", target: "mid" }, deckAnswer: null, reveal: null, locked: null, coin: "" };
+  const S = { on: store(KEY) === "on", scope: store(KEY + ":market") || "mine", anchor: store(KEY + ":anchor") || "now", detail: store(KEY + ":detail") === "on", tool: "", split: "", group: "", data: null, dataKey: "", bars: null, day: null, touch: null, lab: null, tries: null, open: {}, cells: [], near: true, series: null, pick: { story: "back", entry: "alert", stop: "wick", target: "mid" }, deckAnswer: null, reveal: null, locked: null, coin: "" };
   let box = null, canvas = null, cone = null, lastSig = "", raf = 0;
 
   // ---- data
@@ -480,14 +480,14 @@
     const setup = NAMES[t.box], sp = PG.splitOf(S.split), n = nowOf(t);
     const splits = PG.SPLITS.filter((s) => !s.early || t.box === "early");
     const anchor = S.anchor === "now" && !n ? "start" : S.anchor; // from now begins once a 5m candle has closed after the start
-    S.sel = cases;
+    S.sel = cases; S.all = all;
     recone(t, n);
     let h = `<p class="lab-reading">${esc(text(`${setup}, the ${t.side === "high" ? "Asia high" : "Asia low"} taken. ${t.box === "early" ? `Read from the London open, ${LO()}.` : `Read from the alert, ${hm(t.start)}.`}`))}</p>`;
     h += `<p class="lab-facts pg-now" id="pgNowLine">${esc(text(nowLine(t, n)))}</p>`;
     if (anchor === "now" && n.mins >= n.nyMins && S.tool) { S.tool = ""; recone(t, n); }
     // first what he reads in a glance: the summary in prices of today's chart, then the market, then his table
     h += summaryHtml(t, n, anchor);
-    if (!DECK) h += `<div class="pg-row">${seg("scope", S.scope, [["mine", `${S.coin} only`, !mine], ["all", "The 8 markets"]])}</div>`;
+    if (!DECK) h += `<div class="pg-row">${seg("scope", S.scope, [["mine", `${S.coin} only`, !mine], ["all", `With ${PG.MARKETS.length - (mine ? 1 : 0)} more markets`]])}</div>`;
     if (anchor === "now") h += tableHtml(t, n);
     if (!cone.named) h += mixHtml(cone.mix);
     // the rest folds under one heading, open by itself while one of its choices is in use
@@ -532,8 +532,16 @@
     if (!cone.named) return "";
     const like = cone.now.like, days = PG.daysOf(like);
     if (!PG.enough(like)) {
-      const tip = S.scope === "mine" ? "Pick The 8 markets for more days." : S.cells.length ? "Click fewer cells, or pick Table only under More." : "Pick Table only under More for more days.";
-      return card(`<p class="lab-reading">${esc(text(`Only ${like.length} earlier ${like.length === 1 ? "day" : "days"} like today`))}</p><p class="lab-facts">${esc(text(`The plan reads ${PG.MIN_CASES} days or more, so there is no cone. ${tip}`))}</p>`);
+      // one click each to widen, with how many days it gives: counts only, never how they did
+      const [tool, fired] = S.tool ? S.tool.split(":") : [null, "1"], cells = cone.cells || [], w = S.near ? 25 : Infinity;
+      const count = (list, opts) => PG.nowCone(list, n.k, n.v, Object.assign({ tool, fired: fired === "1", cells, window: w }, opts)).like;
+      const act = (attr, words, got) => `<button type="button" class="btn sm" ${attr}>${esc(text(`${words}: ${got.length} ${got.length === 1 ? "day" : "days"}${PG.enough(got) ? "" : ", still too few"}`))}</button>`;
+      const acts = [];
+      if (S.scope === "mine" && !DECK) acts.push(act('data-pg-scope="all"', `Add the other ${PG.MARKETS.length - 1} markets`, count(PG.select(S.all || [], { scope: "all", split: S.split, group: S.group === "" ? null : parseGroup(S.group) }))));
+      if (S.near) acts.push(act('data-pg-near="off"', cells.length ? "Match by the table only" : "Drop the price match", count(S.sel || [], { window: Infinity })));
+      if (cells.length) acts.push(act("data-pg-clear", "Clear the cells", count(S.sel || [], { cells: [] })));
+      const whoseWords = S.scope === "mine" && !DECK ? `${S.coin}'s own ` : "";
+      return card(`<p class="lab-reading">${esc(text(`Only ${like.length} ${whoseWords}earlier ${like.length === 1 ? "day" : "days"} like today`))}</p><p class="lab-facts">${esc(text(`The plan reads ${PG.MIN_CASES} days or more on ${PG.MIN_DAYS} dates, so there is no cone.${acts.length ? " To widen:" : ""}`))}</p>${acts.length ? `<div class="lab-bar pg-widen">${acts.join("")}</div>` : ""}`);
     }
     const m = cone.moves, up = t.side === "high" ? 1 : -1, far = up === 1 ? "higher" : "lower", back = up === 1 ? "lower" : "higher";
     const at = (v, sign) => priceOf(n.close + sign * up * v * t.range, t.range);
@@ -802,7 +810,7 @@
     if (e.target.closest("#pgSwitch")) return setOn(!S.on);
     const b = e.target.closest("[data-pg-scope],[data-pg-anchor],[data-pg-near],[data-pg-detail],[data-pg-trade]");
     if (b) {
-      if (b.dataset.pgScope) { S.scope = b.dataset.pgScope; store(KEY + ":scope", S.scope); }
+      if (b.dataset.pgScope) { S.scope = b.dataset.pgScope; store(KEY + ":market", S.scope); }
       if (b.dataset.pgAnchor) { S.anchor = b.dataset.pgAnchor; store(KEY + ":anchor", S.anchor); }
       if (b.dataset.pgNear) S.near = b.dataset.pgNear === "on";
       if (b.dataset.pgDetail) { S.detail = b.dataset.pgDetail === "on"; store(KEY + ":detail", S.detail ? "on" : "off"); lastSig = ""; }
@@ -818,7 +826,7 @@
     if (e.target.closest("#pgSave")) return saveDeck();
     const cellBtn = e.target.closest("[data-pg-cell]");
     if (cellBtn) { const id = cellBtn.dataset.pgCell; S.cells = S.cells.includes(id) ? S.cells.filter((x) => x !== id) : [...S.cells, id]; S.focus = cellBtn.id; return paint(); }
-    if (e.target.closest("#pgCellsClear")) { S.cells = []; return paint(); }
+    if (e.target.closest("#pgCellsClear,[data-pg-clear]")) { S.cells = []; return paint(); }
     if (e.target.closest("#pgMixName")) {
       const btn = e.target.closest("#pgMixName"), reason = ($("pgMixReason") || {}).value || "";
       try { S.tries = await json("/api/lab/playground/tries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ setup: S.touch.box, kind: "split", what: btn.dataset.mix, reason }) }); S.mixWhy = ""; S.mixSaid = ""; coneKey = ""; paint(); }
