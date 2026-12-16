@@ -48,6 +48,8 @@ const open = (page, sheet, at, coin = "ALGO") => page.goto(`/chart/${coin}/5m?at
 const ready = (page) => page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && document.getElementById("cvPanelPlay"));
 // what the trader can read on a deck day: the panel, the chart's legend and title, the replay's clock and the tab's title
 const seen = (page) => page.evaluate(() => [document.title, "cvPanelPlay", "cvLegend", "rpTime", "cvChart"].map((id, i) => (i ? (document.getElementById(id) || {}).innerText || "" : id)).join(" | ") + " | " + location.href);
+// opens the panel's "More choices and numbers", once: a click on an open one would fold it
+const more = async (panel) => { const d = panel.locator('[data-sec="more"]'); if (!(await d.evaluate((x) => x.open))) await d.locator(":scope > summary").click(); await expect(d).toHaveAttribute("open", ""); };
 const goTo = async (page, t) => { await page.evaluate((x) => ChartView.chart.replay.startAt(x), t); await expect.poll(() => moment(page)).toBe(t); };
 
 test("off by default: the lab's own panel as it was, no cone", async ({ page, app }) => {
@@ -106,6 +108,7 @@ test("a split and a tool read together are a try: named with a reason first, the
   const panel = page.locator("#cvPanelPlay");
   await expect(panel).toContainText("London Sweep, the Asia low taken.");
   // the made up paths sit far from today's price: read by the table only, not by the price near today's
+  await more(panel);
   await panel.locator('[data-pg-near="off"]').click();
   await expect(panel.locator('[data-pg-near="off"]')).toHaveAttribute("aria-pressed", "true");
   await page.locator("#pgSplit").selectOption("bias");
@@ -180,11 +183,16 @@ test("a cell of the Nexus table keeps only the cases that read the same, and two
   const some = await page.evaluate(() => NexusPlayground.page.cone.like);
   if (flat) expect(some).toBe(0); // no case of these was flat on the 4H swing
   else { expect(some).toBeGreaterThan(0); expect(some).toBeLessThan(all); }
-  await expect(panel).toContainText(`${some} cases like this.`);
+  await expect(panel).toContainText(`${some} earlier ${some === 1 ? "day" : "days"} like this.`);
   // a second cell, one that reads with the touch today as every made up case does: a try, nothing read until it is named
+  // each cell says beforehand how many days stay if it is clicked: the count after the click is that number
+  const second0 = await page.evaluate(() => [...document.querySelectorAll("[data-pg-cell]")].find((b) => b.dataset.pgCell !== "4h.swing" && / with the touch/.test(b.getAttribute("aria-label"))).dataset.pgCell);
+  const promised = Number(await panel.locator(`[data-pg-cell="${second0}"]`).getAttribute("data-keep"));
+  await expect(panel.locator(`[data-pg-cell="${second0}"] .pg-keep`)).toHaveText(String(promised));
   const second = await page.evaluate(() => [...document.querySelectorAll("[data-pg-cell]")].map((b) => [b.dataset.pgCell, b.getAttribute("aria-label")]).find(([id, l]) => id !== "4h.swing" && / with the touch/.test(l))[0]);
   await panel.locator(`[data-pg-cell="${second}"]`).click();
   await expect(panel).toContainText("2 conditions together are a try");
+  if (second === second0) await expect.poll(() => page.evaluate(() => NexusPlayground.page.cone.like)).toBe(promised);
   expect(await page.evaluate(() => NexusPlayground.page.drawn)).toBe(false);
   // his reason stays while the replay moves and the panel is painted again
   await page.locator("#pgMixReason").fill("The 4H swing against, the 1H turning");
@@ -213,6 +221,74 @@ test("an address edited to another market reads nothing: the playground needs th
   expect(await page.evaluate(() => NexusPlayground.page.drawn)).toBe(false);
 });
 
+test("the summary says how far days like today went each way, in today's prices, and the chart is simple until asked", async ({ page, app }) => {
+  setUp(app);
+  await page.addInitScript(() => localStorage.setItem("nexusLabPlayground", "on"));
+  await open(page, "t-pg", TOUCH + 6 * M5 - MIN);
+  await ready(page);
+  const panel = page.locator("#cvPanelPlay"), sum = panel.locator("#pgSum");
+  await expect.poll(() => page.evaluate(() => NexusPlayground.page.drawn)).toBe(true);
+  const c = await page.evaluate(() => ({ ...NexusPlayground.page.cone, range: NexusPlayground.page.touch.range }));
+  await expect(sum).toContainText(`${c.like} earlier days looked like today at this point`);
+  await expect(sum).toContainText("All from the 8 markets, on "); // ALGO is not one of the 8: none of the days are its own
+  // the low was taken: further beyond is lower, back toward Asia is higher, each a price of today's chart
+  const dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(c.range)) + 2)), p = (v) => Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const lower = p(c.p0 - c.moves.beyond.mid * c.range), higher = p(c.p0 + c.moves.back.mid * c.range);
+  await expect(sum).toContainText(`Furthest lowerHalf reached ${lower}`);
+  await expect(sum).toContainText(`9 in 10 stayed above ${p(c.p0 - c.moves.beyond.q90 * c.range)}`);
+  await expect(sum).toContainText(`Furthest higherHalf reached ${higher}`);
+  // each price stays on one line with its words (a screenshot at 1440 found "half reached" parted from its price)
+  const lines = await sum.locator(".pg-sum-v, .pg-sum-s").evaluateAll((els) => els.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }));
+  expect(lines.length).toBe(4);
+  expect(lines).toEqual([1, 1, 1, 1]);
+  // the chart: one band, the typical day and its comparison, until Detailed is picked (and kept for the next visit)
+  await expect.poll(() => page.evaluate(() => NexusPlayground.page.legend)).toMatch(/^Grey: where 8 in 10 earlier days went from now/);
+  await expect(panel.locator('[data-sec="more"]')).not.toHaveAttribute("open", "");
+  await more(panel);
+  // under More the sentences keep "9 in 10" and "45 in 100" whole (a screenshot at 1440 found them parted)
+  const far = await panel.locator('[data-sec="far"] .pg-list').textContent();
+  expect(far).toContain("9\u00a0in\u00a010 stayed");
+  expect(far).not.toMatch(/\d in \d/);
+  await panel.locator('[data-pg-detail="on"]').click();
+  await expect.poll(() => page.evaluate(() => NexusPlayground.page.legend)).toMatch(/half in the dark band/);
+  expect(await page.evaluate(() => localStorage.getItem("nexusLabPlayground:detail"))).toBe("on");
+  // too few days like today: the summary says so and what to change, no prices
+  await page.locator("#pgSplit").selectOption("bias");
+  await page.locator("#pgGroup").selectOption("against");
+  await expect(sum).toContainText("Only ");
+  await expect(sum).toContainText("so there is no cone.");
+  await expect(sum).not.toContainText("Half reached");
+});
+
+test("the panel's width follows the grip, by mouse and by keyboard, and is kept for the next visit", async ({ page, app }) => {
+  setUp(app);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("nexusLabPlayground", "on"));
+  await open(page, "t-pg", TOUCH + 6 * M5 - MIN);
+  await ready(page);
+  const side = page.locator("#cvSide"), grip = page.locator("#labGrip");
+  await expect(grip).toBeVisible();
+  const w0 = (await side.boundingBox()).width;
+  expect(Math.round(w0)).toBe(340);
+  const g = await grip.boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2 - 160, g.y + 200, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await side.boundingBox()).width)).toBe(500);
+  expect(await page.evaluate(() => localStorage.getItem("nexusLabSide"))).toBe("500");
+  await grip.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Math.round((await side.boundingBox()).width)).toBe(516);
+  // the chart gives way: the panel never covers the price scale
+  const chart = await page.locator("#cvChart").boundingBox(), s1 = await side.boundingBox();
+  expect(chart.x + chart.width).toBeLessThanOrEqual(s1.x);
+  await page.reload();
+  await expect.poll(async () => Math.round((await page.locator("#cvSide").boundingBox()).width)).toBe(516);
+  await page.locator("#labGrip").dblclick();
+  await expect.poll(async () => Math.round((await page.locator("#cvSide").boundingBox()).width)).toBe(340);
+});
+
 test("a mix too small to read cannot be named: it would spend a try for nothing", async ({ page, app }) => {
   setUp(app);
   await page.addInitScript(() => localStorage.setItem("nexusLabPlayground", "on"));
@@ -220,6 +296,7 @@ test("a mix too small to read cannot be named: it would spend a try for nothing"
   await ready(page);
   const panel = page.locator("#cvPanelPlay");
   await expect(panel.locator(".pg-nx")).toBeVisible();
+  await more(panel);
   await panel.locator('[data-pg-near="off"]').click();
   // the bias against the touch: 80 cases, under the plan's 100, with a cell
   await page.locator("#pgSplit").selectOption("bias");
@@ -228,5 +305,5 @@ test("a mix too small to read cannot be named: it would spend a try for nothing"
   await expect(panel).toContainText("Naming it would spend a try for nothing.");
   await expect(panel.locator("#pgMixName")).toHaveCount(0);
   await expect(panel.locator("#pgMixReason")).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => NexusPlayground.page.legend)).toMatch(/^No cone: \d+\scases?\. It needs 100 on 50\sdays\.$/);
+  await expect.poll(() => page.evaluate(() => NexusPlayground.page.legend)).toMatch(/^No cone: \d+\sdays? like today\. It needs 100 on 50\sdates\.$/);
 });

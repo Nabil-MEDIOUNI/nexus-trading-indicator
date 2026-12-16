@@ -319,7 +319,7 @@
   const icon = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const EMPTY = { off: { icon: "chart", title: "The playground is off", text: "Turn it on to see what the past cases did after a touch like this one." } };
 
-  const S = { on: store(KEY) === "on", scope: store(KEY + ":scope") || "all", anchor: store(KEY + ":anchor") || "now", tool: "", split: "", group: "", data: null, dataKey: "", bars: null, day: null, touch: null, lab: null, tries: null, open: {}, cells: [], near: true, series: null, pick: { story: "back", entry: "alert", stop: "wick", target: "mid" }, deckAnswer: null, reveal: null, locked: null, coin: "" };
+  const S = { on: store(KEY) === "on", scope: store(KEY + ":scope") || "all", anchor: store(KEY + ":anchor") || "now", detail: store(KEY + ":detail") === "on", tool: "", split: "", group: "", data: null, dataKey: "", bars: null, day: null, touch: null, lab: null, tries: null, open: {}, cells: [], near: true, series: null, pick: { story: "back", entry: "alert", stop: "wick", target: "mid" }, deckAnswer: null, reveal: null, locked: null, coin: "" };
   let box = null, canvas = null, cone = null, lastSig = "", raf = 0;
 
   // ---- data
@@ -484,27 +484,61 @@
     recone(t, n);
     let h = `<p class="lab-reading">${esc(text(`${setup}, the ${t.side === "high" ? "Asia high" : "Asia low"} taken. ${t.box === "early" ? `Read from the London open, ${LO()}.` : `Read from the alert, ${hm(t.start)}.`}`))}</p>`;
     h += `<p class="lab-facts pg-now" id="pgNowLine">${esc(text(nowLine(t, n)))}</p>`;
+    if (anchor === "now" && n.mins >= n.nyMins && S.tool) { S.tool = ""; recone(t, n); }
+    // first what he reads in a glance: the summary in prices of today's chart, then the market, then his table
+    h += summaryHtml(t, n, anchor);
     if (!DECK) h += `<div class="pg-row">${seg("scope", S.scope, [["mine", `${S.coin} only`, !mine], ["all", "The 8 markets"]])}</div>`;
-    h += `<p class="lab-why-label" id="pgAnchorLabel">The cone reads from</p><div class="pg-row">${seg("anchor", S.anchor, [["now", "Now"], ["start", t.box === "early" ? "London open" : "The alert"], ["line", "The line"]])}</div>`;
-    if (S.anchor === "now" && !n) h += `<p class="lab-facts">${esc(text("From now begins once a 5m candle has closed after the start. Until then it reads from the start."))}</p>`;
-    h += `<label class="lab-why-label" for="pgSplit">One split of the ledger, as your chart shows it</label><select id="pgSplit"><option value="">Every case</option>${splits.map((s) => `<option value="${s.id}"${s.id === S.split ? " selected" : ""}>${esc(text(s.name))}</option>`).join("")}</select>`;
-    if (sp) h += `<select id="pgGroup" aria-label="The group">${sp.groups.map(([v, w]) => `<option value="${esc(String(v))}"${String(v) === S.group ? " selected" : ""}>${esc(text(w))}</option>`).join("")}</select>`;
+    if (anchor === "now") h += tableHtml(t, n);
+    if (!cone.named) h += mixHtml(cone.mix);
+    // the rest folds under one heading, open by itself while one of its choices is in use
+    let more = `<p class="lab-why-label">The chart</p><div class="pg-row">${seg("detail", S.detail ? "on" : "off", [["off", "Simple"], ["on", "Detailed"]])}</div>`;
+    if (anchor === "now") more += `<p class="lab-why-label">Days like today match</p><div class="pg-row">${seg("near", S.near ? "on" : "off", [["on", "Table and price"], ["off", "Table only"]])}</div>`;
+    more += `<p class="lab-why-label" id="pgAnchorLabel">The cone starts from</p><div class="pg-row">${seg("anchor", S.anchor, [["now", "Now"], ["start", t.box === "early" ? "London open" : "The alert"], ["line", "The line"]])}</div>`;
+    if (S.anchor === "now" && !n) more += `<p class="lab-facts">${esc(text("Now begins once a 5m candle has closed after the start. Until then it starts from the start."))}</p>`;
+    more += `<label class="lab-why-label" for="pgSplit">One split of the ledger</label><select id="pgSplit"><option value="">Every case</option>${splits.map((s) => `<option value="${s.id}"${s.id === S.split ? " selected" : ""}>${esc(text(s.name))}</option>`).join("")}</select>`;
+    if (sp) more += `<select id="pgGroup" aria-label="The group">${sp.groups.map(([v, w]) => `<option value="${esc(String(v))}"${String(v) === S.group ? " selected" : ""}>${esc(text(w))}</option>`).join("")}</select>`;
     if (anchor === "now") {
       const before15 = n.mins < n.nyMins;
-      if (!before15 && S.tool) { S.tool = ""; recone(t, n); }
-      h += tableHtml(t, n);
-      h += `<label class="lab-why-label" for="pgTool">One of your tools, as your chart shows it now</label><select id="pgTool"${before15 ? "" : " disabled"}><option value="">Any</option>${PG.TOOLS.map(([k, w]) => `<option value="${k}:1"${S.tool === `${k}:1` ? " selected" : ""}>${esc(text(`${w}: fired by now`))}</option><option value="${k}:0"${S.tool === `${k}:0` ? " selected" : ""}>${esc(text(`${w}: not yet`))}</option>`).join("")}</select>`;
-      if (!before15) h += `<p class="lab-facts pg-hint">${esc(text(`The tools are read to ${NY()} only.`))}</p>`;
+      more += `<label class="lab-why-label" for="pgTool">One of your tools</label><select id="pgTool"${before15 ? "" : " disabled"}><option value="">Any</option>${PG.TOOLS.map(([k, w]) => `<option value="${k}:1"${S.tool === `${k}:1` ? " selected" : ""}>${esc(text(`${w}: fired by now`))}</option><option value="${k}:0"${S.tool === `${k}:0` ? " selected" : ""}>${esc(text(`${w}: not yet`))}</option>`).join("")}</select>`;
+      if (!before15) more += `<p class="lab-facts pg-hint">${esc(text(`The tools are read to ${NY()} only.`))}</p>`;
     }
-    if (!cone.named) h += mixHtml(cone.mix);
     const gated = `<p class="lab-facts">${esc(text("Name the try above to read these."))}</p>`;
-    h += section("first", "What came first", !cone.named ? gated : anchor === "now" ? firstNowHtml(cone.now, n) : firstHtml(cases, anchor));
-    h += section("cone", "The cone on the chart", coneHtml());
-    h += section("tools", anchor === "now" ? `Your tools in the cases like this, to ${NY()}` : `When your tools fired, to ${NY()}`, !cone.named ? gated : anchor === "now" ? toolsNowHtml(cone.now.like, n) : toolsHtml(cases));
-    h += section("far", anchor === "now" ? "How far price went from here" : "How far price went", !cone.named ? gated : anchor === "now" ? farNowHtml(cone.now, n) : farHtml(cases));
+    more += section("first", "What came first", !cone.named ? gated : anchor === "now" ? firstNowHtml(cone.now, n) : firstHtml(cases, anchor));
+    more += section("cone", "How the cone is drawn", coneHtml());
+    more += section("tools", anchor === "now" ? `Your tools on days like today, to ${NY()}` : `When your tools fired, to ${NY()}`, !cone.named ? gated : anchor === "now" ? toolsNowHtml(cone.now.like, n) : toolsHtml(cases));
+    more += section("far", anchor === "now" ? "How far price went from here" : "How far price went", !cone.named ? gated : anchor === "now" ? farNowHtml(cone.now, n) : farHtml(cases));
+    const busy = !!(S.split || S.tool || !S.near || S.anchor !== "now" || S.detail);
+    h += `<details class="pg-sec pg-more" data-sec="more"${(S.open.more != null ? S.open.more : busy) ? " open" : ""}><summary class="pg-h">More choices and numbers</summary><div class="pg-sec-body">${more}</div></details>`;
     h += section("trade", "Entry, stop and target", tradeHtml(all, cases.length !== all.length || S.scope !== "all" || !!S.tool || S.cells.length > 0));
-    h += `<p class="lab-facts pg-foot">${esc(text("One condition is a look. Two or more are a try, named with your reason. A rule leaves the playground only through the plan's round."))}</p>`;
+    h += `<p class="lab-facts pg-foot">${esc(text("One condition is a look. Two or more together are a try, named with your reason."))}</p>`;
     return h;
+  }
+  // which charts the earlier days come from: his market's own and the other markets', on how many dates
+  function whose(like, days) {
+    if (DECK) return "";
+    if (S.scope === "mine") return `All are ${S.coin}'s own days. `;
+    const own = like.filter((c) => c.mine).length, others = PG.MARKETS.length - (PG.MARKETS.includes(S.coin) ? 1 : 0);
+    return `${PG.MARKETS.includes(S.coin) ? `${own} are ${S.coin}'s own, ${like.length - own} from the other ${others} markets` : `All from the ${others} markets`}, on ${days} different dates. `;
+  }
+  // plain text, escaped, with "9 in 10" and "45 in 100" never parted at a line's end
+  const nb = (x) => esc(text(x)).replace(/(\d) in (\d)/g, "$1\u00a0in\u00a0$2");
+  // a price as today's chart writes it: enough decimals for a tenth of the Asia range
+  function priceOf(v, range) { const dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(range)) + 2)); return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+  // the summary: how many earlier days looked like today, and how far they went each way from here, as prices of today's
+  // chart. Measures only: where to enter, stop or take profit stays his
+  function summaryHtml(t, n, anchor) {
+    const card = (inner) => `<div class="pg-sum" id="pgSum" role="status">${inner}</div>`;
+    if (anchor !== "now" || !cone || !cone.now) return card(`<p class="lab-facts">${esc(text("The summary reads from now. Pick Now under More to see it."))}</p>`);
+    if (!cone.named) return "";
+    const like = cone.now.like, days = PG.daysOf(like);
+    if (!PG.enough(like)) {
+      const tip = S.scope === "mine" ? "Pick The 8 markets for more days." : S.cells.length ? "Click fewer cells, or pick Table only under More." : "Pick Table only under More for more days.";
+      return card(`<p class="lab-reading">${esc(text(`Only ${like.length} earlier ${like.length === 1 ? "day" : "days"} like today`))}</p><p class="lab-facts">${esc(text(`The plan reads ${PG.MIN_CASES} days or more, so there is no cone. ${tip}`))}</p>`);
+    }
+    const m = cone.moves, up = t.side === "high" ? 1 : -1, far = up === 1 ? "higher" : "lower", back = up === 1 ? "lower" : "higher";
+    const at = (v, sign) => priceOf(n.close + sign * up * v * t.range, t.range);
+    const row = (title, x, sign, dirWord) => (x && x.n ? `<li><span class="pg-sum-k">${esc(text(title))}</span><span class="pg-sum-v">${esc(text(`Half reached ${at(x.mid, sign)}`))}</span><span class="pg-sum-s">${nb(`9 in 10 stayed ${dirWord === "higher" ? "below" : "above"} ${at(x.q90, sign)}`)}</span></li>` : "");
+    return card(`<p class="lab-reading">${esc(text(`${like.length} earlier days looked like today at this point`))}</p><p class="lab-facts pg-hint">${esc(text(`${whose(like, days)}From ${priceOf(n.close, t.range)}, by 23:59:`))}</p><ul class="pg-sum-list">${row(`Furthest ${far}`, m.beyond, 1, far)}${row(`Furthest ${back}`, m.back, -1, back)}</ul>`);
   }
   // his Nexus table at this step, as the playground reads it (closed candles, turned to the touch): a click on a cell keeps
   // only the past cases whose table read the same at the same step
@@ -513,18 +547,21 @@
     if (typeof NexusMarket === "undefined") return "";
     if (!n.table) return `<p class="lab-facts pg-hint">${esc(text("Your Nexus table is being read."))}</p>`;
     if (S.sel && S.sel.length && !S.sel[0].table) return `<p class="lab-facts pg-hint">${esc(text("These cases were built before the table. Run the playground's build again to match cells."))}</p>`;
-    const dir = t.side === "high" ? 1 : -1, chart = chartTable();
+    const dir = t.side === "high" ? 1 : -1, chart = chartTable(), likeList = cone && cone.now ? cone.now.like : [];
+    // each cell says how many earlier days stay if it is clicked (or stay now, once clicked): a count, never how they did.
+    // Under the plan's 100 on 50 days the count is faint, so he sees where history is too thin before he clicks
+    const keepOf = (tf, col, v, on) => { const kept = on ? likeList : likeList.filter((c) => PG.cellsOk(c, [{ tf, col, v }], n.k)); return { n: kept.length, ok: PG.enough(kept) }; };
     const cell = (tf, col) => {
       const v = n.table[tf] ? n.table[tf][col] : null, id = `${tf}.${col}`, on = S.cells.includes(id);
       if (v == null) return `<td><span class="pg-cell-none">-</span></td>`;
       const raw = v * dir, word = v === 1 ? "with the touch" : v === -1 ? "against the touch" : "flat";
-      const other = chart && chart[tf] ? chart[tf][col] : undefined, diff = other !== undefined && other !== null && other !== raw;
-      return `<td><button type="button" id="pgc-${tf}-${col}" class="pg-cell ${raw === 1 ? "up" : raw === -1 ? "down" : "flat"}${diff ? " diff" : ""}" data-pg-cell="${id}" aria-pressed="${on}" aria-label="${esc(text(`${TFW[tf]} ${COLW[col]}: ${word}.${diff ? " Your chart shows it otherwise, its candle still forming." : ""} ${on ? "Matched" : "Match it"}`))}">${ARROW[raw]}</button></td>`;
+      const other = chart && chart[tf] ? chart[tf][col] : undefined, diff = other !== undefined && other !== null && other !== raw, k = keepOf(tf, col, v, on);
+      return `<td><button type="button" id="pgc-${tf}-${col}" class="pg-cell ${raw === 1 ? "up" : raw === -1 ? "down" : "flat"}${diff ? " diff" : ""}${k.ok ? "" : " few"}" data-pg-cell="${id}" data-keep="${k.n}" aria-pressed="${on}" aria-label="${esc(text(`${TFW[tf]} ${COLW[col]}: ${word}.${diff ? " Your chart shows it otherwise, its candle still forming." : ""} ${on ? `Matched, ${k.n} days` : `Match it: ${k.n} days stay${k.ok ? "" : ", too few"}`}`))}"><span class="pg-arrow" aria-hidden="true">${ARROW[raw]}</span><span class="pg-keep" aria-hidden="true">${k.n}</span></button></td>`;
     };
     const rows = PG.TABLE_TFS.map((tf) => `<tr><th scope="row">${TFW[tf]}</th>${PG.TABLE_COLS.map((c) => cell(tf, c)).join("")}</tr>`).join("");
     const like = cone && cone.now ? cone.now.like.length : 0;
     const anyDiff = chart && PG.TABLE_TFS.some((tf) => PG.TABLE_COLS.some((c) => { const v = n.table[tf] && n.table[tf][c], o = chart[tf] && chart[tf][c]; return v != null && o != null && o !== v * dir; }));
-    return `<p class="lab-why-label">${esc(text("Your Nexus table on closed candles. Click a cell to keep the cases that read the same"))}</p><table class="pg-nx"><thead><tr><th scope="col">TF</th>${PG.TABLE_COLS.map((c) => `<th scope="col">${COLW[c]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${anyDiff ? `<p class="lab-facts pg-hint">${esc(text("A cell with a dashed edge reads otherwise on your chart: its candle is still forming."))}</p>` : ""}<div class="pg-row">${seg("near", S.near ? "on" : "off", [["on", "Table and price"], ["off", "Table only"]])}</div>${S.cells.length ? `<p class="lab-facts pg-hint" role="status">${esc(text(`${like} ${like === 1 ? "case" : "cases"} like this. `))}<button type="button" class="btn sm ghost" id="pgCellsClear">${icon("i-x")}Clear the cells</button></p>` : ""}`;
+    return `<p class="lab-why-label">${esc(text("Your Nexus table. Each number is how many earlier days stay if you click that cell. Faint: too few to read"))}</p><table class="pg-nx"><thead><tr><th scope="col">TF</th>${PG.TABLE_COLS.map((c) => `<th scope="col">${COLW[c]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>${anyDiff ? `<p class="lab-facts pg-hint">${esc(text("A cell with a dashed edge reads otherwise on your chart: its candle is still forming."))}</p>` : ""}${S.cells.length ? `<p class="lab-facts pg-hint" role="status">${esc(text(`${like} earlier ${like === 1 ? "day" : "days"} like this.`))}<button type="button" class="btn sm ghost" id="pgCellsClear">${icon("i-x")}Clear the cells</button></p>` : ""}`;
   }
   // the chart's own table at its moment, by timeframe: 1 up, -1 down, 0 flat (its forming candle counted)
   function chartTable() {
@@ -543,9 +580,9 @@
       const n = nowOf(S.touch), k = n.k, cells = cone.cells || [], w = S.near ? 25 : Infinity, sel = S.sel || [];
       const alone = cells.map((x) => [`${TFW[x.tf]} ${COLW[x.col]} ${x.v === 1 ? "with the touch" : x.v === -1 ? "against it" : "flat"}`, PG.nowCone(sel, k, n.v, { cells: [x], window: w }).like.length]);
       few = !PG.enough(nc.like);
-      counts = `<ul class="pg-list">${alone.map(([nm, c]) => `<li>${esc(text(`${nm}: ${c} cases alone`))}</li>`).join("")}<li><strong>${esc(text(`Together: ${nc.like.length} cases on ${PG.daysOf(nc.like)} days`))}</strong></li></ul>`;
+      counts = `<ul class="pg-list">${alone.map(([nm, c]) => `<li>${esc(text(`${nm}: ${c} days alone`))}</li>`).join("")}<li><strong>${esc(text(`Together: ${nc.like.length} days on ${PG.daysOf(nc.like)} dates`))}</strong></li></ul>`;
     }
-    const lead = few ? `Too few to read: the plan reads ${PG.MIN_CASES} cases on ${PG.MIN_DAYS} days. Naming it would spend a try for nothing.` : `Name it with your reason to read it.${tr ? ` Tries used: ${used} of ${tr.limit}.` : ""}`;
+    const lead = few ? `Too few to read: the plan reads ${PG.MIN_CASES} or more on ${PG.MIN_DAYS} dates. Naming it would spend a try for nothing.` : `Name it with your reason to read it.${tr ? ` Tries used: ${used} of ${tr.limit}.` : ""}`;
     if (few) return `<div class="pg-gate" role="group" aria-labelledby="pgGateTitle"><p class="lab-reading" id="pgGateTitle">${esc(text(`${mix.length} conditions together are a try`))}</p>${counts}<p class="lab-facts">${esc(text(lead))}</p></div>`;
     return `<div class="pg-gate" role="group" aria-labelledby="pgGateTitle"><p class="lab-reading" id="pgGateTitle">${esc(text(`${mix.length} conditions together are a try`))}</p>${counts}<p class="lab-facts">${esc(text(lead))}</p><label class="lab-why-label" for="pgMixReason">Your reason, before the result (a few words or more)</label><textarea id="pgMixReason" rows="2" spellcheck="true">${esc(S.mixWhy || "")}</textarea><div class="lab-bar"><button type="button" class="btn primary" id="pgMixName" data-mix="${esc(mixName(mix))}">${icon("i-check")}Name it as a try</button></div><p class="lab-said" id="pgMixSaid" role="status">${esc(S.mixSaid || "")}</p></div>`;
   }
@@ -553,7 +590,7 @@
   const OPEN = { first: true, cone: true };
   const section = (id, title, inner) => `<details class="pg-sec" data-sec="${id}"${(S.open[id] != null ? S.open[id] : OPEN[id]) ? " open" : ""}><summary class="pg-h">${esc(text(title))}</summary><div class="pg-sec-body">${inner}</div></details>`;
   function parseGroup(g) { if (g === "true") return true; if (g === "false") return false; if (/^-?\d+$/.test(g)) return Number(g); return g; }
-  function tooFew(n, days, what) { return `<p class="lab-facts pg-few">${esc(text(`Too few to read: ${n} ${n === 1 ? what.replace(/^cases/, "case") : what} on ${days} ${days === 1 ? "day" : "days"}. The plan reads a group from ${PG.MIN_CASES} on ${PG.MIN_DAYS} days.`))}</p>`; }
+  function tooFew(n, days, what) { return `<p class="lab-facts pg-few">${esc(text(`Too few to read: ${n} ${n === 1 ? what.replace(/^days/, "day").replace(/^cases/, "case") : what} on ${days} ${days === 1 ? "date" : "dates"}. The plan reads ${PG.MIN_CASES} or more on ${PG.MIN_DAYS} dates.`))}</p>`; }
   // the cone of the selection at this step: from now, from the start or from the line. Its own work only, no panel, so it
   // keeps the replay's pace (a few milliseconds on 2,300 cases)
   let coneKey = "";
@@ -601,77 +638,77 @@
     const left = n.toNy > 0 ? `${dur(n.toNy)} to ${NY()}, ${dur(n.toEnd)} to 23:59` : `${dur(n.toEnd)} to 23:59`;
     return `At ${hm(n.at)}: ${where}. ${n.mins} minutes after the start, ${left}.`;
   }
+  // the parts under More, in sentences (2026-12-16, the trader: the tables were too hard to read). A share is "in 100", with
+  // where luck alone could put it 90 times in 100, drawn by whole days
+  const luckOf = (s) => { const l = s.luck; return l && Number.isFinite(l.value) ? { v: Math.round(l.value * 100), lo: Number.isFinite(l.low) ? Math.round(l.low * 100) : null, hi: Number.isFinite(l.high) ? Math.round(l.high * 100) : null, n: s.on + s.back } : null; };
+  const shareWords = (s) => { const x = luckOf(s); return x ? `${x.v} in 100 (luck alone: ${x.lo == null ? "not known" : `${x.lo} to ${x.hi}`}), of ${x.n} that got that far` : "not known"; };
+  const inHundred = (s) => { const x = luckOf(s); return x ? `${x.v} in 100` : "not known"; };
+  const ul = (items) => `<ul class="pg-list">${items.filter(Boolean).map((x) => `<li>${nb(x)}</li>`).join("")}</ul>`;
+  const note = (x, cls = "pg-hint") => `<p class="lab-facts ${cls}">${nb(x)}</p>`;
+  const sides = () => (S.touch && S.touch.side === "low" ? { far: "lower", back: "higher" } : { far: "higher", back: "lower" });
+  const bound = (word) => (word === "higher" ? "below" : "above");
   function firstNowHtml(nc, n) {
-    if (!PG.enough(nc.like)) return tooFew(nc.like.length, PG.daysOf(nc.like), "cases like this so far") + `<p class="lab-facts">${esc(text(`Like this: price within a quarter range of today's at the same step${S.tool ? ", and the tool as you read it" : ""}. All cases at the same step: ${nc.all.length}.`))}</p>`;
-    const row = (name, items, h, seed) => {
-      const s = PG.shares(items, h, seed), l = s.luck, lo = l && Number.isFinite(l.low) ? Math.round(l.low * 100) : null, hi = l && Number.isFinite(l.high) ? Math.round(l.high * 100) : null;
-      return `<tr><th scope="row">${esc(text(name))}</th><td>${l && Number.isFinite(l.value) ? Math.round(l.value * 100) : ""}</td><td>${esc(text(lo == null ? "" : `${lo} to ${hi}`))}</td><td>${s.on + s.back}</td></tr>`;
-    };
-    let h = `<p class="lab-facts">${esc(text(`Went on: how many in 100 went a quarter range further beyond before a quarter range back, from now, on the 5m closes. Luck: where that number lands 90 times in 100. ${nc.like.length} cases like this, on ${PG.daysOf(nc.like)} days: price within a quarter range of today's at the same step${S.tool ? ", and the tool as you read it" : ""}.`))}</p>`;
-    const hz = n.mins < n.nyMins ? [["ny", `By ${NY()}`], ["end", "By 23:59"]] : [["end", "By 23:59"]];
-    for (const [k, label] of hz) {
+    if (!PG.enough(nc.like)) return tooFew(nc.like.length, PG.daysOf(nc.like), "days like today so far");
+    const hz = n.mins < n.nyMins ? [["ny", NY()], ["end", "23:59"]] : [["end", "23:59"]];
+    const items = hz.map(([k, at]) => {
       const like = nc.likeRaces.filter((x) => x[k] != null), all = nc.allRaces.filter((x) => x[k] != null);
-      h += `<table class="pg-table"><caption>${esc(text(label))}</caption><thead><tr><th scope="col">Cases</th><th scope="col">Went on</th><th scope="col">Luck</th><th scope="col">Decided</th></tr></thead><tbody>${row("Cases like this", like, k, 3)}${PG.enough(all) ? row("All cases, same step", all, k, 5) : ""}</tbody></table>`;
-    }
-    h += `<p class="lab-facts">${esc(text("Cases like this are picked by where price is now, so a share far from 50 is expected here. Read the leak check from the line."))}</p>`;
-    return h;
+      return `By ${at}: further first on ${shareWords(PG.shares(like, k, 3))}.${PG.enough(all) ? ` Every day at this point, no filter: ${inHundred(PG.shares(all, k, 5))}.` : ""}`;
+    });
+    return note(`From here, which came first: a quarter Asia range ${sides().far}, or a quarter range back toward Asia.`) + ul(items) + note("Days like today are picked by where price is now, so a number far from 50 is expected here.");
   }
-  // the cases like this: which tool had fired by now, and which fired next, a middle how many minutes from now
+  // on the days like today: which tool had fired by now, and which fired later, half of them how many minutes from now
   function toolsNowHtml(like, n) {
-    if (!PG.enough(like)) return tooFew(like.length, PG.daysOf(like), "cases");
-    if (n.mins >= n.nyMins) return `<p class="lab-facts">${esc(text(`The tools are read to ${NY()} only.`))}</p>`;
-    const rows = PG.TOOLS.map(([k, name]) => {
+    if (!PG.enough(like)) return tooFew(like.length, PG.daysOf(like), "days");
+    if (n.mins >= n.nyMins) return note(`The tools are read to ${NY()} only.`, "");
+    const items = PG.TOOLS.map(([k, name]) => {
       const by = like.filter((c) => c.events && c.events[k] != null && c.events[k] <= n.mins).length;
       const later = like.filter((c) => c.events && c.events[k] != null && c.events[k] > n.mins && c.events[k] <= c.ny).map((c) => c.events[k] - n.mins);
-      const mid = PG.quantile(later, 0.5);
-      return `<tr><th scope="row">${esc(text(name))}</th><td>${Math.round((by / like.length) * 100)}</td><td>${Math.round((later.length / like.length) * 100)}</td><td>${esc(text(mid == null ? "-" : `${Math.round(mid)} minutes`))}</td></tr>`;
-    }).join("");
-    return `<table class="pg-table"><thead><tr><th scope="col">In 100 cases like this</th><th scope="col">Fired by now</th><th scope="col">Fired later</th><th scope="col">Middle wait</th></tr></thead><tbody>${rows}</tbody></table>`;
+      const mid = PG.quantile(later, 0.5), pc = (x) => Math.round((x / like.length) * 100);
+      return `${name}: already fired on ${pc(by)} in 100. Fired later on ${pc(later.length)} in 100${mid == null ? "" : `, half of those within ${Math.round(mid)} minutes`}.`;
+    });
+    return note(`On ${like.length} days like today, to ${NY()}:`) + ul(items);
   }
   function firstHtml(cases, anchor) {
     const { own, base } = PG.races(cases, anchor);
-    if (!PG.enough(own)) return tooFew(own.length, PG.daysOf(own), "cases");
-    const row = (name, items, h, seed) => {
-      const s = PG.shares(items, h, seed), l = s.luck, lo = l && Number.isFinite(l.low) ? Math.round(l.low * 100) : null, hi = l && Number.isFinite(l.high) ? Math.round(l.high * 100) : null;
-      return `<tr><th scope="row">${esc(text(name))}</th><td>${l && Number.isFinite(l.value) ? Math.round(l.value * 100) : ""}</td><td>${esc(text(lo == null ? "" : `${lo} to ${hi}`))}</td><td>${s.on + s.back}</td></tr>`;
-    };
-    const rec = own.filter((x) => x.recent), baseName = anchor === "line" ? "A line that means nothing" : "An ordinary minute";
+    if (!PG.enough(own)) return tooFew(own.length, PG.daysOf(own), "days");
+    const rec = own.filter((x) => x.recent), baseName = anchor === "line" ? "a line that means nothing" : "an ordinary minute";
     const warn = ["ny", "end"].some((h) => { const s = PG.shareOf(own, h); return s > 0.7 || s < 0.3; });
-    let h = `<p class="lab-facts">${esc(text(`Went on: how many in 100 went a quarter range on before a quarter range back inside, of the cases decided. Luck: where that number lands 90 times in 100, drawn by whole days. ${own.length} cases on ${PG.daysOf(own)} days.`))}</p>`;
-    for (const [hz, label] of [["ny", `By ${NY()}`], ["end", "By 23:59"]]) {
-      h += `<table class="pg-table"><caption>${esc(text(label))}</caption><thead><tr><th scope="col">Cases</th><th scope="col">Went on</th><th scope="col">Luck</th><th scope="col">Decided</th></tr></thead><tbody>${row("These cases", own, hz, 3)}${PG.enough(rec) ? row("The four recent years", rec, hz, 4) : ""}${PG.enough(base) ? row(baseName, base, hz, 5) : ""}</tbody></table>`;
-    }
-    if (warn) h += `<p class="lab-facts pg-warn">${esc(text("A share above 70 in 100 one way. The plan says: look for a leak first."))}</p>`;
-    return h;
+    const items = [["ny", NY()], ["end", "23:59"]].map(([hz, at]) => `By ${at}: further first on ${shareWords(PG.shares(own, hz, 3))}.${PG.enough(rec) ? ` The four recent years: ${inHundred(PG.shares(rec, hz, 4))}.` : ""}${PG.enough(base) ? ` From ${baseName}: ${inHundred(PG.shares(base, hz, 5))}.` : ""}`);
+    return note(`From ${anchor === "line" ? "the line" : "the start"}, which came first: a quarter Asia range further, or a quarter range back inside. ${own.length} earlier days on ${PG.daysOf(own)} dates.`) + ul(items) + (warn ? note("Above 70 in 100 one way. The plan says: look for a leak first.", "pg-warn") : "");
   }
   function coneHtml() {
     if (cone && !cone.named) return `<p class="lab-facts">${esc(text("Name the try above to draw it."))}</p>`;
-    if (!cone || !cone.enough) return `<p class="lab-facts">${esc(text(`No cone: fewer than ${PG.MIN_CASES} cases on ${PG.MIN_DAYS} days.`))}</p>`;
-    if (!cone.own.length) return `<p class="lab-facts">${esc(text("No cone: fewer than 30 paths."))}</p>`;
+    if (!cone || !cone.enough) return `<p class="lab-facts">${esc(text(`No cone: fewer than ${PG.MIN_CASES} days on ${PG.MIN_DAYS} dates.`))}</p>`;
+    if (!cone.own.length) return `<p class="lab-facts">${esc(text("No cone: fewer than 30 days still running."))}</p>`;
     const base = cone.kind === "now" ? "every case at the same step" : cone.kind === "line" ? "a line that means nothing" : "an ordinary minute";
     const from = cone.kind === "now" ? "the last closed 5m candle" : cone.kind === "line" ? "the line" : "the start";
     const li = (x) => `<li>${esc(text(x))}</li>`;
-    return `<ul class="pg-list">${li("Dark band: half the cases. Light band: 8 in 10. Line: the middle.")}${li(`Dashed: ${base}.`)}${li(`From ${from}, scaled to today's Asia range. ${cone.own.length * 5} minutes long.`)}${li("Faint under 100 paths, ends under 30.")}</ul><p class="lab-facts pg-hint">${esc(text("Checkpoint 1 reads from the line. From the alert or now is a warning only (ledger lines 14 and 16)."))}</p>`;
+    const bands = S.detail ? li("Dark band: half the days. Light band: 8 in 10. Line: the typical day.") : li("Grey: 8 in 10 earlier days stayed inside. Dark line: the typical day. Detailed adds the middle half.");
+    return `<ul class="pg-list">${bands}${li(`Dashed: ${base}. Where the dark line leaves it, your filter made a difference.`)}${li(`From ${from}, scaled to today's Asia range. ${cone.own.length * 5} minutes long.`)}${li("Faint where fewer than 100 days are still running, ends under 30.")}</ul><p class="lab-facts pg-hint">${esc(text("Checkpoint 1 reads from the line. From the alert or now is a warning only (ledger lines 14 and 16)."))}</p>`;
   }
   function toolsHtml(cases) {
-    if (!PG.enough(cases)) return tooFew(cases.length, PG.daysOf(cases), "cases");
+    if (!PG.enough(cases)) return tooFew(cases.length, PG.daysOf(cases), "days");
     const m = moment(), now = S.touch && m != null ? Math.round((m + MIN - S.touch.start) / MIN) : null;
-    const rows = PG.tools(cases).map((x) => `<tr><th scope="row">${esc(text(x.name))}</th><td>${Number.isFinite(x.share) ? Math.round(x.share * 100) : ""}</td><td>${esc(text(x.middle == null ? "" : `${Math.round(x.middle)} minutes`))}</td></tr>`).join("");
-    return `<table class="pg-table"><thead><tr><th scope="col">After the start</th><th scope="col">Fired, in 100</th><th scope="col">Middle</th></tr></thead><tbody>${rows}</tbody></table>${now != null && now >= 0 ? `<p class="lab-facts">${esc(text(`The replay is ${now} minutes after the start.`))}</p>` : ""}`;
+    const items = PG.tools(cases).map((x) => `${x.name}: fired on ${Number.isFinite(x.share) ? Math.round(x.share * 100) : "not known"} in 100 days${x.middle == null ? "" : `, half of them within ${Math.round(x.middle)} minutes of the start`}.`);
+    return note(`On ${cases.length} earlier days, to ${NY()}:`) + ul(items) + (now != null && now >= 0 ? note(`The replay is ${now} minutes after the start.`) : "");
   }
-  // from the step on screen, in the cases like this: the furthest on beyond and back toward Asia, to New York and to 23:59
+  // from the step on screen, on the days like today: how far they went each way, as prices of today's chart
   function farNowHtml(nc, n) {
-    if (!PG.enough(nc.like)) return tooFew(nc.like.length, PG.daysOf(nc.like), "cases like this");
-    const nyStep = Math.round(n.nyMins / 5) - 1, rows = [];
-    if (n.k < nyStep) rows.push([`To ${NY()}`, PG.moves(nc.like, n.k, nyStep)]);
-    rows.push(["To 23:59", PG.moves(nc.like, n.k, Infinity)]);
-    const cellOf = (x) => (x.n ? `${r2(x.mid)}<span class="pg-sub">${esc(text(`9 in 10: ${r2(x.q90)}`))}</span>` : "-");
-    return `<table class="pg-table"><thead><tr><th scope="col"></th><th scope="col">${esc(text("Further beyond"))}</th><th scope="col">${esc(text("Back toward Asia"))}</th></tr></thead><tbody>${rows.map(([w, m]) => `<tr><th scope="row">${esc(text(w))}</th><td>${cellOf(m.beyond)}</td><td>${cellOf(m.back)}</td></tr>`).join("")}</tbody></table><p class="lab-facts pg-hint">${esc(text(`In Asia ranges from here, the middle case and 9 in 10 within. ${nc.like.length} cases like this.`))}</p>`;
+    if (!PG.enough(nc.like)) return tooFew(nc.like.length, PG.daysOf(nc.like), "days like today");
+    const t = S.touch, up = t.side === "high" ? 1 : -1, sd = sides(), at = (v, sign) => priceOf(n.close + sign * up * v * t.range, t.range);
+    const said = (label, m) => [
+      m.beyond.n ? `To ${label}, ${sd.far}: half reached ${at(m.beyond.mid, 1)}. 9 in 10 stayed ${bound(sd.far)} ${at(m.beyond.q90, 1)}.` : null,
+      m.back.n ? `To ${label}, ${sd.back}: half reached ${at(m.back.mid, -1)}. 9 in 10 stayed ${bound(sd.back)} ${at(m.back.q90, -1)}.` : null,
+    ];
+    const nyStep = Math.round(n.nyMins / 5) - 1, items = [];
+    if (n.k < nyStep) items.push(...said(NY(), PG.moves(nc.like, n.k, nyStep)));
+    items.push(...said("23:59", PG.moves(nc.like, n.k, Infinity)));
+    return note(`From ${priceOf(n.close, t.range)}, on ${nc.like.length} days like today. One Asia range today is ${priceOf(t.range, t.range)}.`) + ul(items);
   }
   function farHtml(cases) {
-    if (!PG.enough(cases)) return tooFew(cases.length, PG.daysOf(cases), "cases");
-    const d = PG.distances(cases), w = (x) => (x.n ? `middle ${r2(x.mid)}, 9 in 10 within ${r2(x.q90)}` : "none");
-    return `<ul class="pg-list"><li>${esc(text(`Beyond the line before coming back, in ${d.back.n} cases that came back: ${w(d.back)} Asia ranges.`))}</li><li>${esc(text(`Back inside before going on, in ${d.on.n} cases that went on: ${w(d.on)} Asia ranges.`))}</li><li>${esc(text(`By 23:59, the furthest beyond: ${w(d.beyond)}. The furthest inside: ${w(d.inside)}.`))}</li></ul>`;
+    if (!PG.enough(cases)) return tooFew(cases.length, PG.daysOf(cases), "days");
+    const d = PG.distances(cases), w = (x) => (x.n ? `half within ${r2(x.mid)} Asia ranges, 9 in 10 within ${r2(x.q90)}` : "none");
+    return ul([`Days that came back: beyond the line first by ${w(d.back)} (${d.back.n} days).`, `Days that went on: back inside first by ${w(d.on)} (${d.on.n} days).`, `By 23:59, furthest beyond: ${w(d.beyond)}.`, `By 23:59, furthest inside: ${w(d.inside)}.`]);
   }
   // ---- the trade: Step 5, locked until batch 1 of the setup is traded, and shown only for a mix named as a try
   const WORDS = {
@@ -763,11 +800,12 @@
   // ---- events
   async function onClick(e) {
     if (e.target.closest("#pgSwitch")) return setOn(!S.on);
-    const b = e.target.closest("[data-pg-scope],[data-pg-anchor],[data-pg-near],[data-pg-trade]");
+    const b = e.target.closest("[data-pg-scope],[data-pg-anchor],[data-pg-near],[data-pg-detail],[data-pg-trade]");
     if (b) {
       if (b.dataset.pgScope) { S.scope = b.dataset.pgScope; store(KEY + ":scope", S.scope); }
       if (b.dataset.pgAnchor) { S.anchor = b.dataset.pgAnchor; store(KEY + ":anchor", S.anchor); }
       if (b.dataset.pgNear) S.near = b.dataset.pgNear === "on";
+      if (b.dataset.pgDetail) { S.detail = b.dataset.pgDetail === "on"; store(KEY + ":detail", S.detail ? "on" : "off"); lastSig = ""; }
       if (b.dataset.pgTrade) { keepDeckForm(); S.trade = b.dataset.pgTrade; }
       return paint();
     }
@@ -824,10 +862,17 @@
     if (!show) { if (why && legend.dataset.key !== `why|${why}`) { legend.dataset.key = `why|${why}`; legend.innerHTML = `<span class="pg-key">${esc(text(why))}</span>`; } return; }
     const from = cone.kind === "now" ? "from now" : cone.kind === "line" ? "from the line" : cone.t && cone.t.box === "early" ? "from the London open" : "from the alert";
     const base = cone.kind === "now" ? "all cases at the same step" : cone.kind === "line" ? "a line that means nothing" : "an ordinary minute";
-    const key = `${from}|${base}|${cone.own.length}|${!!cone.moves}|${cone.t && cone.t.side}`;
+    const key = `${from}|${base}|${cone.own.length}|${!!cone.moves}|${cone.t && cone.t.side}|${S.detail}`;
     if (legend.dataset.key === key) return;
     legend.dataset.key = key;
-    legend.innerHTML = `<span class="pg-key"><i class="pg-sw pg-sw-cone" aria-hidden="true"></i>${esc(text(`Past cases ${from}: half in the dark band, 8 in 10 in the light`))}</span><span class="pg-key"><i class="pg-sw pg-sw-base" aria-hidden="true"></i>${esc(text(`Dashed: ${base}`))}</span>${cone.moves ? `<span class="pg-key"><i class="pg-sw pg-sw-tick" aria-hidden="true"></i>${esc(text("Ticks: how far from here, the middle and 9 in 10"))}</span>` : ""}<span class="pg-key"><i class="pg-sw pg-sw-line" aria-hidden="true"></i>${esc(text(`The Asia ${cone.t && cone.t.side === "low" ? "low" : "high"} taken`))}</span>`;
+    const k = (sw, words) => `<span class="pg-key"><i class="pg-sw ${sw}" aria-hidden="true"></i>${esc(text(words))}</span>`;
+    const lineK = k("pg-sw-line", `The Asia ${cone.t && cone.t.side === "low" ? "low" : "high"} taken`);
+    if (!S.detail) {
+      const cmp = cone.kind === "now" ? "the same with no filter" : cone.kind === "line" ? "a line that means nothing" : "an ordinary minute";
+      legend.innerHTML = k("pg-sw-cone", `Grey: where 8 in 10 earlier days went ${from}`) + k("pg-sw-mid", "Dark line: the typical day") + k("pg-sw-base", `Dashed: ${cmp}, to compare`) + lineK;
+      return;
+    }
+    legend.innerHTML = k("pg-sw-cone", `Past cases ${from}: half in the dark band, 8 in 10 in the light`) + k("pg-sw-base", `Dashed: ${base}`) + (cone.moves ? k("pg-sw-tick", "Ticks: how far from here, the middle and 9 in 10") : "") + lineK;
   }
   function ensureCanvas() {
     if (canvas) return canvas;
@@ -852,7 +897,7 @@
     const cv = ensureCanvas(); if (!cv) return;
     if (!show) {
       // on, at a touch, with no cone: the legend says why, where his eyes are
-      const why = S.on && t && t.state === "touch" && cone && (!DECK || S.deckAnswer) ? (cone.now && !PG.enough(cone.now.like) ? `No cone: ${cone.now.like.length} ${cone.now.like.length === 1 ? "case" : "cases"}. It needs ${PG.MIN_CASES} on ${PG.MIN_DAYS} days.` : !cone.named ? "No cone: name the try in the panel." : !cone.enough ? `No cone: ${(S.sel || []).length} cases. It needs ${PG.MIN_CASES} on ${PG.MIN_DAYS} days.` : !cone.own.length ? "No cone: fewer than 30 paths." : "") : "";
+      const why = S.on && t && t.state === "touch" && cone && (!DECK || S.deckAnswer) ? (cone.now && !PG.enough(cone.now.like) ? `No cone: ${cone.now.like.length} ${cone.now.like.length === 1 ? "day" : "days"} like today. It needs ${PG.MIN_CASES} on ${PG.MIN_DAYS} dates.` : !cone.named ? "No cone: name the try in the panel." : !cone.enough ? `No cone: ${(S.sel || []).length} days. It needs ${PG.MIN_CASES} on ${PG.MIN_DAYS} dates.` : !cone.own.length ? "No cone: fewer than 30 days still running." : "") : "";
       if (lastSig !== `none|${why}`) { cv.width = 0; cv.height = 0; lastSig = `none|${why}`; paintLegend(false, why); }
       return;
     }
@@ -860,7 +905,7 @@
     const host = $("cvChart"), w = host.clientWidth - (c.priceScaleWidth ? c.priceScaleWidth() : 0), hgt = c.mainPaneHeight ? c.mainPaneHeight() : host.clientHeight;
     const ref = cone.p0, dir = t.side === "high" ? 1 : -1, range = t.range;
     const X = (i) => xAt(c, cone.x0 + (i + cone.off) * M5), Y = (v) => c.yOfPrice(ref + dir * v * range);
-    const sig = [w, hgt, X(0), X(10), Y(0), Y(1), cone.own.length, cone.base.length, cone.kind, cone.x0, ref, coneKey].join("|");
+    const sig = [w, hgt, X(0), X(10), Y(0), Y(1), cone.own.length, cone.base.length, cone.kind, cone.x0, ref, coneKey, S.detail].join("|");
     if (!force && sig === lastSig) return;
     lastSig = sig;
     const dpr = window.devicePixelRatio || 1;
@@ -876,14 +921,17 @@
     const line = (rows, key, stroke, dash, width) => { g.beginPath(); g.moveTo(x0, y0); rows.forEach((r) => g.lineTo(X(r.i), Y(r[key]))); g.setLineDash(dash); g.lineWidth = width; g.strokeStyle = stroke; g.stroke(); g.setLineDash([]); };
     // the past cases in warm grey, the baseline dashed in a muted ochre: never blue and white (the trader, 15 December)
     const cut = cone.own.findIndex((r) => r.n < 100), firm = cut < 0 ? cone.own : cone.own.slice(0, cut + 1), thin = cut < 0 ? [] : cone.own.slice(cut);
-    band(firm, "p10", "p90", "rgba(120, 113, 108, 0.14)");
-    band(firm, "p25", "p75", "rgba(120, 113, 108, 0.26)");
-    line(firm, "p50", "rgba(68, 64, 60, 0.9)", [], 1.5);
+    // simple (the default): one band of 8 in 10, the typical day, and the typical day to compare it with. Detailed adds the
+    // middle half, the comparison's quarters and the ticks (the trader, 16 December: too many lines and greys to read)
+    const detail = S.detail;
+    band(firm, "p10", "p90", detail ? "rgba(120, 113, 108, 0.14)" : "rgba(120, 113, 108, 0.2)");
+    if (detail) band(firm, "p25", "p75", "rgba(120, 113, 108, 0.26)");
+    line(firm, "p50", "rgba(68, 64, 60, 0.9)", [], detail ? 1.5 : 2);
     if (thin.length > 1) {
       const from = (rows) => { const r = rows[0]; return [X(r.i), r]; };
       const seg = (rows, lo, hi, fill) => { const [x, r] = from(rows); g.beginPath(); g.moveTo(x, Y(r[hi])); rows.forEach((q) => g.lineTo(X(q.i), Y(q[hi]))); for (let k = rows.length - 1; k >= 0; k--) g.lineTo(X(rows[k].i), Y(rows[k][lo])); g.closePath(); g.fillStyle = fill; g.fill(); };
-      seg(thin, "p10", "p90", "rgba(120, 113, 108, 0.06)");
-      seg(thin, "p25", "p75", "rgba(120, 113, 108, 0.11)");
+      seg(thin, "p10", "p90", "rgba(120, 113, 108, 0.08)");
+      if (detail) seg(thin, "p25", "p75", "rgba(120, 113, 108, 0.11)");
       g.beginPath(); g.moveTo(X(thin[0].i), Y(thin[0].p50)); thin.forEach((q) => g.lineTo(X(q.i), Y(q.p50))); g.setLineDash([]); g.lineWidth = 1; g.strokeStyle = "rgba(68, 64, 60, 0.4)"; g.stroke();
     }
     // the line taken, from the Asia open to the day's end, and the moment it was taken
@@ -892,14 +940,14 @@
       const xt = xAt(c, t.known != null ? t.known - M5 / 2 : t.start); // the middle of the 5m candle that took it
       if (xt != null && yl != null) { g.beginPath(); g.arc(xt, yl, 3.5, 0, 2 * Math.PI); g.fillStyle = "rgba(161, 120, 40, 0.9)"; g.fill(); } }
     // from here, each way: the middle case and 9 in 10, as short ticks right of the start
-    if (cone.moves) {
+    if (detail && cone.moves) {
       const tick = (v, sign, strong) => { const y = c.yOfPrice(ref + sign * dir * v * range); if (y == null || !Number.isFinite(v)) return; g.beginPath(); g.moveTo(x0 + 64, y); g.lineTo(x0 + 88, y); g.strokeStyle = strong ? "rgba(68, 64, 60, 0.85)" : "rgba(68, 64, 60, 0.45)"; g.lineWidth = strong ? 1.5 : 1; g.stroke(); g.fillText(v.toFixed(2), x0 + 92, y + 4); }; // right of the indicator's level labels
       g.font = "10px system-ui, sans-serif"; g.fillStyle = "rgba(68, 64, 60, 0.85)";
       const m = cone.moves;
       if (m.beyond.n) { tick(m.beyond.mid, 1, true); tick(m.beyond.q90, 1, false); }
       if (m.back.n) { tick(m.back.mid, -1, true); tick(m.back.q90, -1, false); }
     }
-    if (cone.base.length) { line(cone.base, "p25", "rgba(161, 120, 40, 0.75)", [4, 3], 1); line(cone.base, "p75", "rgba(161, 120, 40, 0.75)", [4, 3], 1); line(cone.base, "p50", "rgba(161, 120, 40, 0.9)", [6, 3], 1.25); }
+    if (cone.base.length) { if (detail) { line(cone.base, "p25", "rgba(161, 120, 40, 0.75)", [4, 3], 1); line(cone.base, "p75", "rgba(161, 120, 40, 0.75)", [4, 3], 1); } line(cone.base, "p50", "rgba(161, 120, 40, 0.9)", [6, 3], detail ? 1.25 : 1.5); }
     // 15:30 and 23:59, where the cone reaches them
     g.font = "11px system-ui, sans-serif"; g.fillStyle = "rgba(68, 64, 60, 0.85)";
     for (const [tm, label] of [[S.clocks.nyOpen, NY()], [S.day.dayEnd, "23:59"]]) {
@@ -913,7 +961,7 @@
   const startLoop = () => { if (S.on && !raf) raf = requestAnimationFrame(loop); };
 
   // what the tests read (cockpit/e2e/lab-playground.spec.js): the cone drawn and the touch read, never changed from outside
-  PG.page = { get cone() { return cone ? { kind: cone.kind, x0: cone.x0, p0: cone.p0, own: cone.own.length, base: cone.base.length, like: cone.now ? cone.now.like.length : null, mix: cone.mix, named: cone.named, enough: cone.enough } : null; }, get cells() { return S.cells.slice(); }, get touch() { return S.touch; }, get drawn() { return lastSig !== "" && !lastSig.startsWith("none"); }, get legend() { return legend && !legend.hidden ? legend.textContent : ""; } };
+  PG.page = { get cone() { return cone ? { kind: cone.kind, x0: cone.x0, p0: cone.p0, own: cone.own.length, base: cone.base.length, like: cone.now ? cone.now.like.length : null, mix: cone.mix, named: cone.named, enough: cone.enough, moves: cone.moves || null } : null; }, get cells() { return S.cells.slice(); }, get touch() { return S.touch; }, get drawn() { return lastSig !== "" && !lastSig.startsWith("none"); }, get legend() { return legend && !legend.hidden ? legend.textContent : ""; } };
 
   // a deck day before its answer: the replay stops half an hour after the touch, so the rest of the day is never seen first.
   // The day's candles are all in the browser already (the deck's limit, PLAYGROUND.md), so the touch is found at once

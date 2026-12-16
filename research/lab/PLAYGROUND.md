@@ -188,6 +188,15 @@ Fixed here, before the first run. A choice he adds later is a new line here and 
   panel under it (it covered Play). Kept: the panel reads the last closed 5m candle, so while playing it is one candle
   behind the replay's clock.
 
+- 2026-12-16. Made simpler to read, at the trader's word ("too many lines and gray areas", "the tables are not human
+  readable"). The chart is Simple by default: one grey band of 8 in 10, the typical day, and the typical day with no
+  filter dashed. Detailed, under More, brings back the middle half, the quarters and the ticks. The panel opens on a
+  summary: how many earlier days looked like today, how many are the coin's own, and how far they went each way as
+  prices of today's chart (half reached, 9 in 10 stayed within). Each table cell shows how many days stay if it is
+  clicked, faint under 100 on 50 dates. The other choices and numbers fold under "More choices and numbers", written as
+  sentences. The lab's side panel takes the width he drags it to (280 to 720 px, kept as `nexusLabSide`). Undo: revert
+  the commit.
+
 ### Limits
 
 - The ordinary route answers for any of the 8 markets and any date before the day asked. It holds every earlier case, so

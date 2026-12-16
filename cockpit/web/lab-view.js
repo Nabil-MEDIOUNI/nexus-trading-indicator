@@ -121,7 +121,31 @@
     }
   }
 
+  // the lab's side panel takes the width he drags it to, kept apart from the watchlist's width on the plain chart
+  // (2026-12-16, the trader: "sidebar should be adjustable in width"). From 768 px wide only: below, the panel sits under
+  // the chart at the page's width
+  const SIDE = { key: "nexusLabSide", min: 280, std: 340, max: 720 };
+  function sideGrip() {
+    const side = $("cvSide"), tab = $("chartTab"); if (!side || !tab || $("labGrip")) return;
+    const clamp = (w) => Math.round(Math.min(SIDE.max, Math.max(SIDE.min, w)));
+    let w = clamp(Number(localStorage.getItem(SIDE.key)) || SIDE.std);
+    const grip = document.createElement("div");
+    Object.assign(grip, { className: "wl-grip lab-grip", id: "labGrip", tabIndex: 0, title: "Drag to resize, double click to reset" });
+    for (const [k, v] of Object.entries({ role: "separator", "aria-orientation": "vertical", "aria-label": "Panel width", "aria-valuemin": SIDE.min, "aria-valuemax": SIDE.max })) grip.setAttribute(k, String(v));
+    const set = (x, save) => { w = clamp(x); tab.style.setProperty("--lab-w", `${w}px`); grip.setAttribute("aria-valuenow", String(w)); if (save) try { localStorage.setItem(SIDE.key, String(w)); } catch (e) { /* storage blocked: kept for this visit */ } };
+    set(w, false);
+    let from = null;
+    grip.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); from = { x: e.clientX, w }; grip.setPointerCapture(e.pointerId); document.body.classList.add("review-resizing"); });
+    grip.addEventListener("pointermove", (e) => { if (from) set(from.w - (e.clientX - from.x), false); }); // on the right: dragging left widens it
+    const end = () => { if (!from) return; from = null; document.body.classList.remove("review-resizing"); set(w, true); window.dispatchEvent(new Event("resize")); };
+    grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
+    grip.addEventListener("dblclick", () => { set(SIDE.std, true); window.dispatchEvent(new Event("resize")); });
+    grip.addEventListener("keydown", (e) => { const d = e.key === "ArrowLeft" ? 16 : e.key === "ArrowRight" ? -16 : 0; if (d) { e.preventDefault(); set(w + d, true); window.dispatchEvent(new Event("resize")); } });
+    side.prepend(grip);
+  }
+
   async function start() {
+    sideGrip();
     if (DECK) { // the playground paints the deck's panel: here only the day, its Start over and what the playground reads
       let deckSheet = null, deckAnswers = {};
       try { const s = await fetch(`/api/lab/sheet?name=${encodeURIComponent(SHEET)}`); deckSheet = s.ok ? await s.json() : null; } catch (e) { deckSheet = null; }

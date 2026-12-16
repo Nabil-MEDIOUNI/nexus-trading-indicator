@@ -991,3 +991,25 @@ html.lab-bridge #main { margin-left: 0 !important; }
   html.lab-bridge[data-tab="chart"] #chartTab > #cvRoot { order: 0; flex: none; height: 62dvh; }
   html.lab-bridge[data-tab="chart"] #chartTab > .cv-side { order: 1; flex: none; position: static; height: auto; max-height: none; border-radius: 0; box-shadow: none; overflow: visible; margin-top: 8px; }
 }
+.pg-legend .pg-sw-mid::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); border-top: 2px solid rgba(68, 64, 60, 0.9); }
+/* the playground's summary: how many earlier days were like today and how far they went each way, in today's prices */
+.pg-panel .pg-sum { margin: 8px 0 16px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.pg-panel .pg-sum > :first-child { margin-top: 0; }
+.pg-panel .pg-sum > :last-child { margin-bottom: 0; }
+.pg-panel .pg-sum-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pg-panel .pg-sum-list li { display: flex; flex-direction: column; gap: 4px; }
+.pg-panel .pg-sum-k { font-weight: 600; }
+.pg-panel .pg-sum-v { font-variant-numeric: tabular-nums; }
+.pg-panel .pg-sum-s { color: var(--ink2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* the lab's side panel at the width he drags it to (lab-view.js sideGrip), never more than 60 in 100 of the page */
+@media (min-width: 768px) {
+  html.lab-bridge[data-tab="chart"] #chartTab#chartTab, html.lab-bridge[data-tab="chart"] #chartTab#chartTab.no-side { grid-template-columns: minmax(0, 1fr) min(var(--lab-w, 340px), 60%); grid-template-areas: "chart side"; column-gap: 8px; }
+  html.lab-bridge[data-tab="chart"] #chartTab#chartTab > .cv-side { position: relative; right: auto; grid-area: side; width: auto; box-shadow: none; z-index: auto; }
+  html.lab-bridge #labGrip { display: block; }
+}
+@media (max-width: 767px) { html.lab-bridge #labGrip { display: none; } }
+/* a cell of the playground's table: its arrow and how many earlier days stay if it is clicked, faint under the plan's 100 */
+.pg-panel .pg-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 0; }
+.pg-panel .pg-cell .pg-keep { font-size: 11px; line-height: 1.2; color: #d1d4dc; font-variant-numeric: tabular-nums; }
+.pg-panel .pg-cell.few .pg-keep { color: #9598a1; }
+.pg-panel .pg-cell.few .pg-arrow { opacity: .5; }
