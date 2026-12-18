@@ -56,7 +56,7 @@
   const addressOf = (e) => Number.isFinite(e.dayStart) && Number.isFinite(e.dayEnd)
     ? `/chart/${e.coin || "DECK"}/5m?at=${iso(Number.isFinite(e.asiaFrom) ? e.asiaFrom : e.dayStart)}&from=${iso(e.dayStart)}&cut=${iso(e.dayEnd - MIN + (BATCH ? PAST : 0))}${BATCH ? `&end=${iso(e.dayEnd - MIN)}` : ""}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`
     : `/chart/${e.coin}/5m?at=${iso(e.cut - MIN)}&cut=${iso(e.cut - MIN)}&lab=${encodeURIComponent(SHEET)}&n=${e.n}`;
-  let sheet = null, answers = {}, cur = null, pick = null, seen = kept("seen") || 0;
+  let sheet = null, answers = {}, drafts = {}, cur = null, pick = null, seen = kept("seen") || 0;
   const hm = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(ms));
   const moment = () => { const c = typeof ChartView !== "undefined" && ChartView.chart; const st = c && c.replay.state(); return st && st.on && Number.isFinite(st.moment) ? st.moment : null; };
   // the trade he drew: the last Long or Short position of the day's drawings
@@ -68,6 +68,35 @@
     const t = drawn();
     el.textContent = text(pick !== "trade" ? "" : t ? tradeLine(t) : "Draw it on the chart with the Long or the Short tool first.");
     const b = $("labSave"); if (b) b.disabled = !pick || (pick === "trade" && !t);
+    autoSave();
+  }
+  // a draft Claude marked to be saved (the trader's word of 18 December 2026: "fill in, click trade, save my answer"): saved
+  // once, as his Save would, with the day's own drawing, as soon as the day is open with its trade drawn. Never over an
+  // answer already saved, never without the drawing a trade needs
+  let autoDone = false;
+  function autoSave() {
+    if (!BATCH || autoDone || !cur || answers[cur.id]) return;
+    const d = drafts[cur.id];
+    if (!d || !d.save || !d.why || !(d.answer === "trade" || d.answer === "no trade")) return;
+    if (d.answer === "trade" && !drawn()) return;
+    const box = $("labWhy"); if (!box || !$("labSave")) return;
+    autoDone = true; pick = d.answer; box.value = d.why;
+    save();
+  }
+  // drafts written while the day is open reach it within seconds: the box takes a new draft only while it is empty or
+  // still holds the draft before, so nothing he typed is replaced
+  async function pollDrafts() {
+    if (!BATCH || !cur || answers[cur.id]) return;
+    try {
+      const r = await fetch(`/api/lab/sheet?name=${encodeURIComponent(`${SHEET}-drafts`)}`);
+      const next = r.ok ? (await r.json()).drafts || {} : {}, was = drafts[cur.id], now = next[cur.id];
+      drafts = next;
+      if (!now || (was && was.why === now.why && was.answer === now.answer && was.save === now.save)) return;
+      const box = $("labWhy");
+      if (box && box.value && (!was || box.value !== was.why)) return;
+      if (now.answer === "trade" || now.answer === "no trade") pick = now.answer;
+      paintBatch();
+    } catch (e) { /* the next round tries again */ }
   }
   function paintPlayed() {
     const m = moment(); if (m != null && m > seen) { seen = m; kept("seen", seen); }
@@ -78,7 +107,7 @@
 
   const nextOf = () => sheet.examples.find((e) => e.n > cur.n && !answers[e.id]) || sheet.examples.find((e) => e.id !== cur.id && !answers[e.id]);
   function paintBatch() {
-    const box = $("cvPanelLab"), list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id];
+    const box = $("cvPanelLab"), list = sheet.examples, done = list.filter((e) => answers[e.id]).length, a = answers[cur.id], draft = drafts[cur.id] && drafts[cur.id].why ? drafts[cur.id] : null;
     const said = a ? `Saved at ${hm(a.moment || a.at)}: ${a.answer === "trade" && a.trade ? tradeLine(a.trade) : "no trade."} Play on to 23:59, the dashed line, to see how it went, and past it if the trade runs longer.` : "";
     box.innerHTML = `
       <div class="cv-panel-head"><h3 id="labTitle" tabindex="-1">Your trade on this day</h3><span class="k">${cur.n} of ${list.length}</span></div>
@@ -89,7 +118,8 @@
       <div class="lab-answer" role="group" aria-label="Your answer">${[["trade", "Trade", "i-check"], ["no trade", "No trade", "i-x"]].map(([v, w, ic]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-lab-answer="${v}" aria-pressed="${pick === v}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#${ic}"/></svg>${w}</button>`).join("")}</div>
       <p class="lab-facts lab-trade" id="labTrade"></p>
       <label class="lab-why-label" for="labWhy">Why, in your words: the confirmation, the stop and the target</label>
-      <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : "")}</textarea>
+      <textarea id="labWhy" rows="4" spellcheck="true">${esc(a ? a.why : draft ? draft.why : "")}</textarea>
+      ${!a && draft ? `<p class="lab-facts" id="labDraft">${esc(text("Written by Claude from what you told it. Read it, change anything, then save."))}</p>` : ""}
       <div class="lab-bar"><button type="button" class="btn primary" id="labSave" disabled><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>${a ? "Save again" : "Save my answer"}</button>${a && nextOf() ? `<a class="btn" id="labNext" href="${esc(addressOf(nextOf()))}"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Open the next day</a>` : ""}</div>
       <p class="lab-said" id="labSaid" role="status">${esc(text(said))}</p>
       <h3 class="lab-list-title">The days, ${done} of ${list.length} answered</h3>
@@ -181,10 +211,15 @@
       sheet = s.ok ? await s.json() : null;
       answers = a.ok ? (await a.json()).answers : {};
     } catch (e) { sheet = null; }
+    // a batch day's why, written by Claude from what he said in the session (2026-12-18, the trader: "from now on I'll be
+    // talking to you here, and you fill the description"): a sheet of drafts beside the batch, put in an empty box only.
+    // He reads it, changes it and saves it himself: nothing is saved for him
+    if (BATCH && sheet) { try { const d = await fetch(`/api/lab/sheet?name=${encodeURIComponent(`${SHEET}-drafts`)}`); drafts = d.ok ? (await d.json()).drafts || {} : {}; } catch (e) { drafts = {}; } }
     if (sheet) {
       const n = Number(q.get("n")) || 1;
       cur = sheet.examples.find((e) => e.n === n) || sheet.examples[0];
       pick = answers[cur.id] ? answers[cur.id].answer : null;
+      if (!pick && BATCH && drafts[cur.id] && (drafts[cur.id].answer === "trade" || drafts[cur.id].answer === "no trade")) pick = drafts[cur.id].answer;
       // a batch day opened at its address of before (cut at 23:59, no day's end): opened again at its address of now, on the
       // same timeframe and moment, so it plays past 23:59 (2026-12-14, the trader: "i still can't go beyond 23:59"). The
       // day's drawings and how far he played are kept in the browser under the sheet and the day, so nothing is lost
@@ -197,6 +232,7 @@
       }
     }
     paint();
+    if (BATCH && sheet) setInterval(pollDrafts, 4000);
     readyOf({ sheet, cur, answers, addressOf, get answersNow() { return answers; } });
     box.addEventListener("click", (e) => {
       // an example of the list opens as a page of its own: the desk changes a page in place for its links (main.js), and the

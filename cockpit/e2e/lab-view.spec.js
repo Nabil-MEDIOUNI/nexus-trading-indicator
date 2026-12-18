@@ -269,3 +269,57 @@ test("a sheet dealt again never hands one day's played moment or drawings to ano
   await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.chart && ChartView.chart.replay.on);
   await expect.poll(() => page.evaluate(() => ChartView.tools.list.map((d) => d.id))).toEqual(["mine"]);
 });
+
+// 2026-12-18, the trader: "from now on I'll be talking to you here, and you fill the description". Claude writes a day's
+// why into a sheet of drafts beside the batch. The panel puts it in an empty box, says who wrote it, and saves nothing
+test("a day's why drafted by Claude fills the empty box with a note, and a saved answer keeps its own words", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = (n) => ({ id: `london-b1-${n}`, n, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" });
+  const dir = path.join(app.dir, "lab");
+  fs.mkdirSync(path.join(dir, "sheets"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "answers"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day(1), day(2)] }));
+  fs.writeFileSync(path.join(dir, "sheets", "5.1-batch1-t-drafts.json"), JSON.stringify({ drafts: { "london-b1-1": { answer: "trade", why: "Short. The 5m swing turned down after the London box." }, "london-b1-2": { answer: "trade", why: "A draft for a day already saved" } } }));
+  fs.writeFileSync(path.join(dir, "answers", "5.1-batch1-t.json"), JSON.stringify({ sheet: "5.1-batch1-t", answers: { "london-b1-2": { answer: "no trade", why: "His own words", at: Date.now() } } }));
+  const url = (n) => `/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=${n}`;
+  await page.goto(url(1));
+  await expect(page.locator("#labWhy")).toHaveValue("Short. The 5m swing turned down after the London box.");
+  await expect(page.locator("#labDraft")).toHaveText("Written by Claude from what you told it. Read it, change anything, then save.");
+  await expect(page.locator('[data-lab-answer="trade"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#labSave")).toBeDisabled(); // a trade still needs its drawing: nothing is saved for him
+  expect(fs.existsSync(path.join(dir, "answers", "5.1-batch1-t.json")) && JSON.parse(fs.readFileSync(path.join(dir, "answers", "5.1-batch1-t.json"), "utf8")).answers["london-b1-1"]).toBeFalsy();
+  await page.goto(url(2));
+  await expect(page.locator("#labWhy")).toHaveValue("His own words");
+  await expect(page.locator("#labDraft")).toHaveCount(0);
+});
+
+// 2026-12-18, the trader: "can't you just fill in, click trade, save my answer from code". A draft marked to be saved is
+// saved once by the open day itself, with the day's own drawing, as his Save would. A draft written while the day is open
+// reaches its box within seconds
+test("a draft marked to be saved is saved with the day's drawing, and a draft written while the day is open reaches it", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = (n) => ({ id: `london-b1-${n}`, n, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" });
+  const dir = path.join(app.dir, "lab"), drafts = path.join(dir, "sheets", "5.1-batch1-t-drafts.json"), saved = path.join(dir, "answers", "5.1-batch1-t.json");
+  fs.mkdirSync(path.join(dir, "sheets"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day(1), day(2)] }));
+  const url = (n) => `/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=${n}`;
+  const t0 = DAY0 + 2 * 3600000;
+  await page.goto("/help");
+  await page.evaluate(({ k, t }) => localStorage.setItem(k, JSON.stringify([{ id: "p1", tool: "short", points: [{ t, p: 0.1 }, { t, p: 0.102 }, { t, p: 0.096 }, { t: t + 3600000, p: 0.1 }], style: {} }])), { k: `nexusLab:5.1-batch1-t:1:ALGO@${iso(DAY0)}:drawings`, t: t0 });
+  // the day is open with its drawing, no draft yet: nothing is saved
+  await page.goto(url(1));
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on);
+  await expect(page.locator("#labWhy")).toHaveValue("");
+  // the draft is written while the day is open
+  fs.writeFileSync(drafts, JSON.stringify({ drafts: { "london-b1-1": { answer: "trade", why: "Short after the 5m swing turned down.", save: true } } }));
+  await expect.poll(() => fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-1"], { timeout: 15000 }).toBeTruthy();
+  const a = JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-1"];
+  expect(a).toMatchObject({ answer: "trade", why: "Short after the 5m swing turned down.", trade: { side: "short", entry: 0.1, stop: 0.102, target: 0.096, time: t0 } });
+  await expect(page.locator("#labSaid")).toContainText("Saved at");
+  // a trade drafted for a day with no drawing waits: nothing is saved without it
+  fs.writeFileSync(drafts, JSON.stringify({ drafts: { "london-b1-2": { answer: "trade", why: "A trade with no drawing yet.", save: true } } }));
+  await page.goto(url(2));
+  await expect(page.locator("#labWhy")).toHaveValue("A trade with no drawing yet.");
+  await page.waitForTimeout(1500);
+  expect(JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-2"]).toBeUndefined();
+});
