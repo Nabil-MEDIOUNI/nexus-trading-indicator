@@ -5,7 +5,7 @@ own answers and drawings show, never a rule the session chose. The facts behind 
 `5.1-batch1-london-read.json` (research/lab/batch-read.js), read again every time you save a day. Nothing here is a try:
 the checklist is named and counted once the 40 days are done.
 
-Updated after day 7 of 40.
+Updated after day 8 of 40.
 
 ## What your trades already say the same way
 
@@ -43,6 +43,20 @@ Day 7 is the first day you named it: the wicks, three sweeps of the same high (0
 range they made, the left of the chart. The chart confirms the three highs (7,974, 8,018, 8,034). Two of these can be
 measured on history without guessing: "two or more sweeps of the same side inside London" and "the 5m CHoCH after the last
 of them". They are candidate lines, named now, counted after the batch.
+
+## Day 8, the facts beside your loss (ETH, 16 September 2020)
+
+- Short at 363.98 at the 5m CHoCH level (10:45), stop 366.96 beyond the sweep's high (366.8, which took P4HH 366.72),
+  target 360.99, just above the London low (360.95). Filled 11:26. Price fell to 361.26 at 12:40, 0.91R your way, 0.27 short
+  of the target, then went up and took the stop at 14:00. -1R. Second time a trade reached 0.8R or more and came back (day 5).
+- PDL 362.5 sat between your entry and your target, at 0.5R. Of the menu, only a target at PDL was reached (+0.49R).
+- The table you named was right: 15m swing, 1H swing, 4H on all three columns and the daily swing all down. What you did
+  not name: the daily internal up and the weekly up on all three columns.
+- The 15m internal flipped six times between 10:45 and 12:30. On day 7 it turned once and held.
+- The London hours stayed inside 360.95 to 366.8, about 1.6 percent, at the bottom of the previous day's fall from 382.48
+  to 362.5. Your own idea from day 5, a range on the higher timeframes, fits this day too.
+- The 5m swing turned down only at 12:35, five minutes before the low. The turn up came at 13:55, and the 15m was up on all
+  three columns at 14:15, before New York.
 
 ## Your questions still open
 
