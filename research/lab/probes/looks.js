@@ -47,7 +47,17 @@ function read(group, label) {
 
 const out = { setup, cases: cases.length, days: PG.daysOf(cases), looks: [] };
 out.looks.push({ split: "every case", groups: [read(cases, "every case")] });
+// the time of day: the hour of the box the alert fell in (London Sweep 08:00 to 11:00, one hour earlier in the weeks the
+// clocks differ), counted from the box's own opening by research/lab/clocks.js
+const { clocksOf } = require("../clocks.js");
+const BOX = { early: "early", london: "london", late: "late" }[setup];
+const hourOf = (c) => Math.floor((c.start - clocksOf(c.date)[BOX].from) / 3600000);
 for (const id of ids) {
+  if (id === "hour") {
+    const hours = [...new Set(cases.map(hourOf))].filter((h) => h >= 0).sort((a, b) => a - b);
+    out.looks.push({ split: "The hour of the box the alert fell in", groups: hours.map((h) => read(cases.filter((c) => hourOf(c) === h), `hour ${h + 1} of the box`)) });
+    continue;
+  }
   const s = PG.splitOf(id);
   if (!s) throw new Error(`no split ${id}`);
   out.looks.push({ split: s.name, groups: s.groups.map(([v, label]) => read(PG.select(cases, { split: id, group: v }), label)) });
