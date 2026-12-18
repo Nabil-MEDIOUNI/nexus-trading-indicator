@@ -5,28 +5,28 @@ own answers and drawings show, never a rule the session chose. The facts behind 
 `5.1-batch1-london-read.json` (research/lab/batch-read.js), read again every time you save a day. Nothing here is a try:
 the checklist is named and counted once the 40 days are done.
 
-Updated after day 6 of 40.
+Updated after day 7 of 40.
 
 ## What your trades already say the same way
 
-| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | So far |
-|---|---|---|---|---|---|---|
-| Trigger | 5m swing your way | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | **The 5m swing turns your way, 5 of 5. A 5m CHoCH alone is not enough** |
-| Entry | Inside a 1m gap | At the 5m break level | At the 5m break level | When price came back | When price came back | After the turn, on the way back |
-| Target | Just before PDL | P4HH, first level at 1R or more | Just before the Asia high | A 1H level | None known | **A known level, 1R or more, a little before it**. Day 5 had none, and you named that as the mistake |
-| The 15m swing at entry | against | against | against | with | against | 4 of 5 still against: you enter before the 15m swing turns |
+| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 7 | So far |
+|---|---|---|---|---|---|---|---|
+| Trigger | 5m swing your way | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | **A 5m CHoCH after three sweeps, the 15m internal turned your way. The 5m swing did not turn** | **The 5m swing, 5 of 6. Day 7 is the first entry on a CHoCH, after three sweeps of the same high** |
+| Entry | Inside a 1m gap | At the 5m break level | At the 5m break level | When price came back | When price came back | When price came back, at the first sweep's high (7,974) | After the turn, on the way back |
+| Target | Just before PDL | P4HH, first level at 1R or more | Just before the Asia high | A 1H level | None known | Near the 1H gap | **A known level, 1R or more, a little before it**. Day 5 had none, and you named that as the mistake |
+| The 15m swing at entry | against | against | against | with | against | against | 5 of 6 still against: you enter before the 15m swing turns |
 
 ## What is not settled yet
 
-| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 |
-|---|---|---|---|---|---|
-| Bias columns you used | 4H swing, Daily internal | Daily and 4H swing | Daily and 4H internal, 1H swing | "most timeframes bullish", traded against them | 4H and "daily" (the daily internal) |
-| Daily swing | against your trade | with | against | with | against |
-| 4H swing | with | with | against | against | with |
-| Stop | beyond the last 5m swing | beyond the last two 5m swings | beyond the sweep's low and P4HL | beyond the 5m swing high, near P4HH | beyond the London low, the second 5m swing |
-| Story | went on after the sweep | reversal | reversal | reversal against 4 bullish timeframes | reversal |
-| Entry time | 09:15 | 12:30 | 14:15 | 11:57 | 13:32 |
-| Result (not counted) | +1.53R | +1.11R | +1.53R | -1R, at most 0.12R your way | -1R after 12.9 hours, at most 0.82R your way |
+| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 7 |
+|---|---|---|---|---|---|---|
+| Bias columns you used | 4H swing, Daily internal | Daily and 4H swing | Daily and 4H internal, 1H swing | "most timeframes bullish", traded against them | 4H and "daily" (the daily internal) | Read as mixed: you named every column right, and traded the lower timeframes against them |
+| Daily swing | against your trade | with | against | with | against | with (up), the trade short against it |
+| 4H swing | with | with | against | against | with | with (down) |
+| Stop | beyond the last 5m swing | beyond the last two 5m swings | beyond the sweep's low and P4HL | beyond the 5m swing high, near P4HH | beyond the London low, the second 5m swing | beyond the London high, the third sweep, also the last 5m swing |
+| Story | went on after the sweep | reversal | reversal | reversal against 4 bullish timeframes | reversal | a quick move back inside a bullish day |
+| Entry time | 09:15 | 12:30 | 14:15 | 11:57 | 13:32 | 12:04 |
+| Result (not counted) | +1.53R | +1.11R | +1.53R | -1R, at most 0.12R your way | -1R after 12.9 hours, at most 0.82R your way | +1.01R in 1.9 hours, at most 0.33R against. The target missed by 2.1 |
 
 ## Ideas you saw after a result, to test after the batch
 
@@ -36,6 +36,13 @@ These are not trades you took. They are written here so they are named before an
 |---|---|---|
 | 5 | Stop beyond the first 5m swing, target a near level | Your second position: target, +1R |
 | 6 | After price nears PDH and a supply zone, it sweeps the last 5m swing high and makes a 5m CHoCH down: short there, stop beyond P4HH, target P4HL. Earlier than your rule, which waits for the 5m swing | CHoCH down at 9,721 known at 14:25. From 9,719: target P4HL at 15:51, +1.36R, 0.19R against. Your rule's 5m swing turned only at 15:55, at 9,623, below P4HL: the move was over |
+
+## What you read that the table does not show
+
+Day 7 is the first day you named it: the wicks, three sweeps of the same high (08:17, 09:14, 10:11, each a little higher), the
+range they made, the left of the chart. The chart confirms the three highs (7,974, 8,018, 8,034). Two of these can be
+measured on history without guessing: "two or more sweeps of the same side inside London" and "the 5m CHoCH after the last
+of them". They are candidate lines, named now, counted after the batch.
 
 ## Your questions still open
 
