@@ -17,7 +17,25 @@
   // from the deck's route, and its panel is the playground's (lab-playground.js). Here: its drawings and Start over only
   const DECK = /^pg-deck-(early|london|late)$/.test(SHEET);
   let readyOf; const ready = new Promise((r) => { readyOf = r; });
-  const kept = (k, v) => { const key = `nexusLab:${SHEET}:${N}:${k}`; try { if (v === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } return null; };
+  // what the page keeps for a day: under the sheet, the day's number and the day itself (its market and the start of its
+  // window), so a sheet dealt again under the same name never hands one day's drawings or played moment to another
+  // (2026-12-18: batch 1 dealt again, its day 3 showed the old day 3's "played to 25 Sep 2018"). A value kept before under
+  // the sheet and number alone is taken over only when it lies inside this day's window.
+  const DAY_TAG = `${decodeURIComponent((location.pathname.split("/")[2] || ""))}@${q.get("from") || q.get("at") || ""}`;
+  const WIN = (() => { const a = Date.parse(q.get("from") || q.get("at") || ""), b = Date.parse(q.get("cut") || ""); return Number.isFinite(a) && Number.isFinite(b) ? [a, b + 60000] : null; })();
+  const inDay = (t) => WIN != null && Number.isFinite(t) && t >= WIN[0] && t <= WIN[1];
+  const fitsDay = (k, v) => k === "seen" ? inDay(v) : k === "drawings" ? Array.isArray(v) && v.every((d) => (d.points || []).every((p) => inDay(p.t))) : false;
+  const kept = (k, v) => {
+    const key = `nexusLab:${SHEET}:${N}:${DAY_TAG}:${k}`;
+    try {
+      if (v !== undefined) { localStorage.setItem(key, JSON.stringify(v)); return null; }
+      const now = localStorage.getItem(key);
+      if (now != null) return JSON.parse(now);
+      const old = JSON.parse(localStorage.getItem(`nexusLab:${SHEET}:${N}:${k}`) || "null");
+      return old != null && fitsDay(k, old) ? old : null;
+    } catch (e) { /* storage blocked */ }
+    return null;
+  };
   let drawings = kept("drawings") || [];
   root.NexusLab = { sheet: SHEET, batch: BATCH, deck: DECK, ready, memory: { load: () => drawings, onChange: (l) => { drawings = l; kept("drawings", l); if (BATCH) paintTrade(); } } };
   const $ = (id) => document.getElementById(id), MIN = 60000;

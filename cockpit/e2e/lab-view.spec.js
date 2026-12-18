@@ -174,7 +174,7 @@ test("a blind batch saves his trade with its moments and drawings, and his chart
   await page.locator('#dtBar [data-tool="horzray"]').click();
   const box = await page.locator("#cvChart").boundingBox();
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
-  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("nexusLab:5.1-batch1-t:1:drawings") || "[]")).length)).toBe(1);
+  await expect.poll(() => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "[]")).length, `nexusLab:5.1-batch1-t:1:ALGO@${iso(DAY0)}:drawings`)).toBe(1);
   // his long, as the position tool saves it
   const t0 = DAY0 + 2 * 3600000;
   await page.evaluate((t) => { const l = NexusLab.memory.load().concat([{ id: "p1", tool: "long", points: [{ t, p: 0.1 }, { t, p: 0.098 }, { t, p: 0.105 }, { t: t + 3600000, p: 0.1 }], style: {} }]); ChartView.tools.setList(l); NexusLab.memory.onChange(l); }, t0);
@@ -238,4 +238,34 @@ test("a batch day at its address of before opens at its address of now, and play
   // Start over: the day's Asia open, though the address opened at 23:59
   await page.locator("#rpRestart").click();
   await expect.poll(() => moment(page)).toBe(DAY0 + 3600000);
+});
+
+// 2026-12-18: batch 1 was dealt again under the same name. Its new day 3 showed the old day 3's "played to 25 Sep 2018",
+// kept in the browser under the sheet and the day's number alone, and could have shown its drawings. What a day keeps is
+// now under the day itself. A value kept before under the number alone is taken over only when it lies inside this day
+test("a sheet dealt again never hands one day's played moment or drawings to another day of the same number", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = (n) => ({ id: `london-b1-${n}`, n, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" });
+  fs.mkdirSync(path.join(app.dir, "lab", "sheets"), { recursive: true });
+  fs.writeFileSync(path.join(app.dir, "lab", "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day(1), day(2)] }));
+  const far = Date.UTC(2018, 8, 25, 17, 40), inside = DAY0 + 2 * 3600000;
+  const url = (n) => `/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=${n}`;
+  await page.goto("/help");
+  await page.evaluate(({ far, inside }) => {
+    // day 1: what the old day 1 of the same number kept, another market's day seven years before
+    localStorage.setItem("nexusLab:5.1-batch1-t:1:seen", JSON.stringify(far));
+    localStorage.setItem("nexusLab:5.1-batch1-t:1:drawings", JSON.stringify([{ id: "old", tool: "horzray", points: [{ t: far, p: 1 }], style: {} }]));
+    // day 2: kept before the change, inside its own day: taken over
+    localStorage.setItem("nexusLab:5.1-batch1-t:2:seen", JSON.stringify(inside));
+    localStorage.setItem("nexusLab:5.1-batch1-t:2:drawings", JSON.stringify([{ id: "mine", tool: "horzray", points: [{ t: inside, p: 0.1 }], style: {} }]));
+  }, { far, inside });
+  await page.goto(url(1));
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.chart && ChartView.chart.replay.on);
+  expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+  await expect(page.locator("#labPlayed")).not.toContainText("Sep");
+  await page.locator("#rpStep").click();
+  await expect(page.locator("#labPlayed")).toHaveText(/^Played to \d\d:\d\d\.$/);
+  await page.goto(url(2));
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.chart && ChartView.chart.replay.on);
+  await expect.poll(() => page.evaluate(() => ChartView.tools.list.map((d) => d.id))).toEqual(["mine"]);
 });
