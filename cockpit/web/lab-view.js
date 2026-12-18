@@ -60,7 +60,8 @@
   const hm = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(new Date(ms));
   const moment = () => { const c = typeof ChartView !== "undefined" && ChartView.chart; const st = c && c.replay.state(); return st && st.on && Number.isFinite(st.moment) ? st.moment : null; };
   // the trade he drew: the last Long or Short position of the day's drawings
-  const drawn = () => { const d = drawings.filter((x) => x.tool === "long" || x.tool === "short").pop(); return d ? { side: d.tool, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p, time: d.points[0].t } : null; };
+  // which: "last" (his Save), or "first", a draft's choice when he drew a second position after the result
+  const drawn = (which = "last") => { const all = drawings.filter((x) => x.tool === "long" || x.tool === "short"), d = which === "first" ? all[0] : all[all.length - 1]; return d ? { side: d.tool, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p, time: d.points[0].t } : null; };
   const fmt = (p) => (Number.isFinite(p) ? (cur && cur.tick > 0 ? p.toFixed(Math.max(0, Math.min(10, Math.round(-Math.log10(cur.tick))))) : String(+p.toPrecision(6))) : "");
   const tradeLine = (t) => `${t.side === "long" ? "Long" : "Short"} at ${fmt(t.entry)}, stop ${fmt(t.stop)}, target ${fmt(t.target)}, ${(Math.abs(t.target - t.entry) / Math.abs(t.entry - t.stop)).toFixed(1)}R, from ${hm(t.time)}.`;
   function paintTrade() {
@@ -78,10 +79,10 @@
     if (!BATCH || autoDone || !cur || answers[cur.id]) return;
     const d = drafts[cur.id];
     if (!d || !d.save || !d.why || !(d.answer === "trade" || d.answer === "no trade")) return;
-    if (d.answer === "trade" && !drawn()) return;
+    if (d.answer === "trade" && !drawn(d.position)) return;
     const box = $("labWhy"); if (!box || !$("labSave")) return;
     autoDone = true; pick = d.answer; box.value = d.why;
-    save();
+    save({ position: d.position === "first" ? "first" : "last" });
   }
   // drafts written while the day is open reach it within seconds: the box takes a new draft only while it is empty or
   // still holds the draft before, so nothing he typed is replaced
@@ -148,12 +149,14 @@
       <ol class="lab-list">${list.map((e) => { const x = answers[e.id]; return `<li${e.id === cur.id ? ' aria-current="true"' : ""}><a href="${esc(addressOf(e))}">${esc(text(`${e.n}. ${e.setupName}, ${kindOf(e)}, ${e.coin}`))}</a><span class="k">${x ? esc(x.answer) : "not yet"}</span></li>`; }).join("")}</ol>`;
   }
 
-  async function save() {
+  // auto: a draft Claude saved, told after he played the day: its moment is how far he had played, never where a reload
+  // put the replay back (2026-12-18, day 4 saved with the Asia open as its moment), and its trade the position it names
+  async function save(auto = null) {
     const why = $("labWhy").value, btn = $("labSave");
     btn.disabled = true;
     paintPlayed();
     const m = moment(), body0 = { sheet: SHEET, id: cur.id, answer: pick, why };
-    if (BATCH) Object.assign(body0, { moment: m != null ? m : seen || undefined, seen: seen || undefined, trade: pick === "trade" ? drawn() : undefined, drawings });
+    if (BATCH) Object.assign(body0, { moment: auto ? seen || m || undefined : m != null ? m : seen || undefined, seen: seen || undefined, trade: pick === "trade" ? drawn(auto ? auto.position : "last") : undefined, drawings });
     try {
       const r = await fetch("/api/lab/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body0) });
       const body = await r.json();

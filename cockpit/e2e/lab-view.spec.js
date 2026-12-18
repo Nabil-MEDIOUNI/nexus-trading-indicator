@@ -316,10 +316,29 @@ test("a draft marked to be saved is saved with the day's drawing, and a draft wr
   const a = JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-1"];
   expect(a).toMatchObject({ answer: "trade", why: "Short after the 5m swing turned down.", trade: { side: "short", entry: 0.1, stop: 0.102, target: 0.096, time: t0 } });
   await expect(page.locator("#labSaid")).toContainText("Saved at");
+  expect(a.moment).toBe(a.seen); // told after he played: the moment is how far he had played, not where the replay stood
   // a trade drafted for a day with no drawing waits: nothing is saved without it
   fs.writeFileSync(drafts, JSON.stringify({ drafts: { "london-b1-2": { answer: "trade", why: "A trade with no drawing yet.", save: true } } }));
   await page.goto(url(2));
   await expect(page.locator("#labWhy")).toHaveValue("A trade with no drawing yet.");
   await page.waitForTimeout(1500);
   expect(JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-2"]).toBeUndefined();
+});
+
+// day 5: he drew the trade he would have taken, then a second one after the result. A draft names the first
+test("a draft that names the first position saves that one, not the one drawn after it", async ({ page, app }) => {
+  const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000;
+  const day = { id: "london-b1-1", n: 1, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" };
+  const dir = path.join(app.dir, "lab"), saved = path.join(dir, "answers", "5.1-batch1-t.json");
+  fs.mkdirSync(path.join(dir, "sheets"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "sheets", "5.1-batch1-t.json"), JSON.stringify({ examples: [day] }));
+  fs.writeFileSync(path.join(dir, "sheets", "5.1-batch1-t-drafts.json"), JSON.stringify({ drafts: { "london-b1-1": { answer: "trade", why: "Long, the first position.", save: true, position: "first" } } }));
+  const t0 = DAY0 + 2 * 3600000, pos = (id, stop, target, t) => ({ id, tool: "long", points: [{ t, p: 0.1 }, { t, p: stop }, { t, p: target }, { t: t + 3600000, p: 0.1 }], style: {} });
+  await page.goto("/help");
+  await page.evaluate(({ k, l }) => localStorage.setItem(k, JSON.stringify(l)), { k: `nexusLab:5.1-batch1-t:1:ALGO@${iso(DAY0)}:drawings`, l: [pos("first", 0.095, 0.11, t0), pos("second", 0.099, 0.102, t0 + 600000)] });
+  await page.goto(`/chart/ALGO/5m?at=${iso(DAY0 + 3600000)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=1`);
+  await expect.poll(() => fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-1"], { timeout: 15000 }).toBeTruthy();
+  const a = JSON.parse(fs.readFileSync(saved, "utf8")).answers["london-b1-1"];
+  expect(a.trade).toMatchObject({ stop: 0.095, target: 0.11, time: t0 });
+  expect(a.drawings.map((d) => d.id)).toEqual(["first", "second"]);
 });
