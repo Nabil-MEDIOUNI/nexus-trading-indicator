@@ -1,5 +1,5 @@
 {
-  "note": "The cases both silence readers are held to (engine/silences.js, server/silences.py). times are BTC's candle minutes after the base, eth (when given) ETH's, from and to the range read in minutes, expect the silences as [first, last] minutes without a candle. A case without eth is the one coin reader (silencesOf, silences_of with minRun), a case with eth the reader of both coins (silencesOfBoth, silences_of_both: 15 minutes of BTC, or 3 of BTC and ETH both).",
+  "note": "The cases both silence readers are held to (engine/silences.js, server/silences.py). times are BTC's candle minutes after the base, eth (when given) ETH's, from and to the range read in minutes, expect the silences as [first, last] minutes without a candle. A case without eth is the one coin reader (silencesOf, silences_of with minRun), a case with eth the reader of both coins (silencesOfBoth, silences_of_both: 15 minutes of BTC, or 3 of BTC and ETH both). others (when given) is every other market's minutes: a silence one of them traded in is dropped (unheard).",
   "base": 1789999980000,
   "cases": [
     { "name": "a gap of 14 minutes is no silence, one of 15 is", "times": [0, 15, 31, 40], "from": 0, "to": 41, "minRun": 15, "expect": [[16, 30]] },
@@ -13,6 +13,10 @@
     { "name": "both coins: in a short BTC gap only the minutes ETH is silent too, 3 or more", "times": [0, 11], "eth": [0, 1, 2, 6, 9, 11], "from": 0, "to": 12, "expect": [[3, 5]] },
     { "name": "both coins: the two rules overlapping, a BTC gap of 15 is one silence whole with ETH trading in it or both silent in part, a both silent gap after it is a second", "times": [0, 20, 21, 25], "eth": [0, 2, 9, 10, 20, 21, 25], "from": 0, "to": 26, "expect": [[1, 19], [22, 24]] },
     { "name": "both coins: a silence of both at the end runs to the range's last minute", "times": [0, 1], "eth": [0, 1], "from": 0, "to": 5, "expect": [[2, 4]] },
-    { "name": "both coins: ETH's minutes outside the range are not read", "times": [0, 5], "eth": [-10, 30], "from": 0, "to": 6, "expect": [[1, 4]] }
+    { "name": "both coins: ETH's minutes outside the range are not read", "times": [0, 5], "eth": [-10, 30], "from": 0, "to": 6, "expect": [[1, 4]] },
+    { "name": "another market trading inside a silence of both coins: no silence (7 June 2019)", "times": [0, 1, 5], "eth": [0, 1, 5], "others": [3], "from": 0, "to": 6, "expect": [] },
+    { "name": "another market trading outside a silence leaves it, and inside a second one drops only that one", "times": [0, 4, 30], "eth": [0, 4, 30], "others": [0, 4, 20], "from": 0, "to": 31, "expect": [[1, 3]] },
+    { "name": "the one coin reader: another market trading in 15 minutes without BTC: no silence", "times": [0, 16], "others": [8], "from": 0, "to": 17, "minRun": 15, "expect": [] },
+    { "name": "another market trading at a silence's last minute drops it, at the minute after keeps it", "times": [0, 4, 8, 12], "eth": [0, 4, 8, 12], "others": [3, 12], "from": 0, "to": 13, "expect": [[5, 7], [9, 11]] }
   ]
 }

@@ -588,7 +588,8 @@ class CandleStore:
             rows = pre + [r for r in rows if r[0] not in have]
         # the exchange's silences (15 minutes or more without a BTC candle in the
         # local history, or 3 or more without a BTC and an ETH candle) are holes of every coin, so a player never decides a
-        # trade across a stop of the exchange. The rule of both coins is read where the history covers ETH too
+        # trade across a stop of the exchange. The rule of both coins is read where the history covers ETH too. A run in which
+        # any other market traded is no stop (silences.unheard, 2026-12-18: a 2019 short's drawing ended at two quiet minutes)
         if tf == "1m" and self.local is not None and end >= asked_from:
             btc_spans = self.local.spans("BTC")
             last = min(end + ms, btc_spans[-1][1] if btc_spans else 0)
@@ -596,7 +597,7 @@ class CandleStore:
                 btc = [
                     r[0] for r in self.local.rows("BTC", "1m", asked_from, last - ms)
                 ]
-                holes += silences.silences_of(btc, asked_from, last)
+                quiet = silences.silences_of(btc, asked_from, last)
                 eth_spans = self.local.spans("ETH")
                 last_eth = min(last, eth_spans[-1][1] if eth_spans else 0)
                 if last_eth > asked_from and not self.local.gaps(
@@ -606,7 +607,13 @@ class CandleStore:
                         r[0]
                         for r in self.local.rows("ETH", "1m", asked_from, last_eth - ms)
                     ]
-                    holes += silences.silences_of_both(btc, eth, asked_from, last_eth)
+                    quiet = [
+                        q for q in quiet if q[1] >= last_eth
+                    ] + silences.silences_of_both(btc, eth, asked_from, last_eth)
+                if quiet:
+                    holes += silences.unheard(
+                        quiet, self.local.traded_in(quiet, ("BTC", "ETH"))
+                    )
         return {
             "coin": coin,
             "tf": tf,

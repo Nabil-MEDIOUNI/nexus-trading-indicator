@@ -343,6 +343,24 @@ class History:
         s = self.spans(coin)
         return s[-1][1] if s else None
 
+    def traded_in(self, runs, skip=()):
+        """For each run [a, b] of minutes, the first minute any market but those in skip has a candle, if one has: one look up
+        a market on its index (pair, t), never a pass over the table. silences.unheard reads it."""
+        out = []
+        with self.lock:
+            for a, b in runs:
+                for coin in PAIRS:
+                    if coin in skip or markets.is_futures_pair(PAIRS[coin]):
+                        continue  # Kraken Futures is another venue: its trades say nothing of the spot exchange
+                    r = self.db.execute(
+                        "SELECT t FROM m1 WHERE pair=? AND t>=? AND t<=? LIMIT 1",
+                        (coin, a, b),
+                    ).fetchone()
+                    if r:
+                        out.append(r[0])
+                        break
+        return sorted(out)
+
     def gaps(self, coin, frm, to):
         """Parts of [frm, to) that no span covers, as [[a, b)]."""
         out, cur = [], frm

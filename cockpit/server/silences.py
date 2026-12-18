@@ -7,6 +7,9 @@ silences_of(times, frm, to, min_run=15) -> [[a, b]]: the open times of the first
 the ends of [frm, to), as the candle store's holes are written. The one coin reader: the 15 minute rule alone.
 silences_of_both(btc, eth, frm, to) -> [[a, b]]: a BTC stretch of 15 minutes or more whole, and in a shorter one the minutes
 where ETH has no candle either, when they run 3 minutes or more. In order, never overlapping.
+unheard(runs, others) -> the runs in which no other market has a candle: others is every other market's 1m open times in
+order. A run another market traded in is no stop of the exchange, only a quiet minute of BTC and ETH (2026-12-18: on 7 June
+2019 BTC and ETH were both quiet from 10:26 to 10:28 UTC while BCH and XRP traded, and a short's drawing stopped there).
 load(db, frm, to) reads BTC's and ETH's minutes over [frm, to) from the history (a sqlite connection, read only) and gives
 silences_of_both. With min_run it reads BTC alone and gives silences_of."""
 
@@ -47,6 +50,16 @@ def silences_of_both(btc, eth, frm, to):
             bisect.bisect_left(eth_in, a) : bisect.bisect_left(eth_in, b + MIN)
         ]
         out += silences_of(inside, a, b + MIN, MIN_BOTH)
+    return out
+
+
+def unheard(runs, others):
+    out = []
+    for a, b in runs:
+        i = bisect.bisect_left(others, a)
+        if i < len(others) and others[i] <= b:
+            continue
+        out.append([a, b])
     return out
 
 

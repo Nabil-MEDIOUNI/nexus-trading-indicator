@@ -34,6 +34,8 @@ class Silences(unittest.TestCase):
                     got = silences.silences_of(
                         times, at(c["from"]), at(c["to"]), c["minRun"]
                     )
+                if "others" in c:
+                    got = silences.unheard(got, [at(m) for m in c["others"]])
                 self.assertEqual(got, [[at(a), at(b)] for a, b in c["expect"]])
 
     def test_load_reads_btc_and_eth(self):
