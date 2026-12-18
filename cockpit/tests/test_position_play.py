@@ -309,6 +309,9 @@ class StoreSilences(unittest.TestCase):
             def gaps(self, coin, frm, to):
                 return []
 
+            def traded_in(self, runs, skip=()):
+                return []  # no other market traded in them
+
             def rows(self, coin, tf, frm, to):
                 # ETH trades every minute, BTC is silent from minute 20 to 39
                 quiet = range(20 * MIN, 40 * MIN) if coin == "BTC" else ()
@@ -351,6 +354,9 @@ class StoreSilences(unittest.TestCase):
             def gaps(self, coin, frm, to):
                 return []
 
+            def traded_in(self, runs, skip=()):
+                return []  # no other market traded in them
+
             def rows(self, coin, tf, frm, to):
                 q = quiet.get(coin, set())
                 return [
@@ -366,6 +372,70 @@ class StoreSilences(unittest.TestCase):
         )
         self.assertEqual(got["holes"], [[10 * MIN, 12 * MIN]])
         self.assertEqual(len(got["candles"]), 60, "the coin's own candles stay")
+
+    def test_a_quiet_run_another_market_traded_in_is_no_hole(self):
+        """2026-12-18, BTC 7 June 2019: BTC and ETH both quiet from 10:26 to 10:28 UTC while BCH and XRP traded. The store
+        gave it as a hole and the trader's short stopped being drawn there. Only a run no other spot market traded in is a stop
+        of the exchange, and the history is asked without BTC and ETH."""
+        import candle_store
+        import tempfile
+
+        quiet = {
+            "BTC": set(range(10, 13)) | set(range(30, 35)),
+            "ETH": set(range(10, 13)) | set(range(30, 35)),
+        }
+        asked = []
+
+        class Local:
+            def spans(self, coin):
+                return [[0, 60 * MIN]]
+
+            def covered_until(self, coin):
+                return 60 * MIN
+
+            def gaps(self, coin, frm, to):
+                return []
+
+            def traded_in(self, runs, skip=()):
+                asked.append((runs, tuple(skip)))
+                return [
+                    11 * MIN
+                ]  # XRP traded at minute 11, nothing traded from 30 to 34
+
+            def rows(self, coin, tf, frm, to):
+                q = quiet.get(coin, set())
+                return [
+                    [t, 1, 1, 1, 1, 1]
+                    for t in range(frm, min(to, 59 * MIN) + 1, MIN)
+                    if t // MIN not in q
+                ]
+
+        tmp = tempfile.mkdtemp(prefix="nexus-silence-")
+        store = candle_store.CandleStore(os.path.join(tmp, "c.sqlite"), local=Local())
+        got = store.get(
+            "BTC", "1m", 0, 59 * MIN, now=10**13, with_forming=False, allow_fetch=False
+        )
+        self.assertEqual(got["holes"], [[30 * MIN, 34 * MIN]])
+        self.assertEqual(asked[0][1], ("BTC", "ETH"))
+
+    def test_the_history_finds_another_market_in_a_run_and_skips_futures(self):
+        import kraken_history
+        import tempfile
+
+        h = kraken_history.History(
+            os.path.join(tempfile.mkdtemp(prefix="nexus-traded-"), "h.sqlite")
+        )
+        fut = next(
+            c
+            for c, p in kraken_history.PAIRS.items()
+            if kraken_history.markets.is_futures_pair(p)
+        )
+        for coin, t in (("BTC", 5 * MIN), ("XRP", 11 * MIN), (fut, 31 * MIN)):
+            h.db.execute("INSERT INTO m1 VALUES (?,?,1,1,1,1,1,1)", (coin, t))
+        runs = [[1 * MIN, 9 * MIN], [10 * MIN, 12 * MIN], [30 * MIN, 34 * MIN]]
+        self.assertEqual(h.traded_in(runs, ("BTC", "ETH")), [11 * MIN])
+        self.assertEqual(h.traded_in(runs), [5 * MIN, 11 * MIN])
+        h.close()
 
 
 class WhatThePlayerAlsoSays(unittest.TestCase):

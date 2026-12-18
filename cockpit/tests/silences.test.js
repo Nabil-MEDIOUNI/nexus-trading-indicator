@@ -12,7 +12,8 @@ const at = (m) => data.base + m * MIN;
 
 for (const c of data.cases) {
   test(c.name, () => {
-    const got = c.eth ? S.silencesOfBoth(c.times.map(at), c.eth.map(at), at(c.from), at(c.to)) : S.silencesOf(c.times.map(at), at(c.from), at(c.to), c.minRun);
+    let got = c.eth ? S.silencesOfBoth(c.times.map(at), c.eth.map(at), at(c.from), at(c.to)) : S.silencesOf(c.times.map(at), at(c.from), at(c.to), c.minRun);
+    if (c.others) got = S.unheard(got, c.others.map(at));
     assert.deepStrictEqual(got, c.expect.map(([a, b]) => [at(a), at(b)]));
   });
 }

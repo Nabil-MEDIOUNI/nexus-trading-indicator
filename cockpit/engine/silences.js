@@ -18,6 +18,9 @@
 //     before the cut kept, one still running cut there and kept only while it is one by then (15 minutes of BTC, or 3 of both
 //     coins), a later one gone
 //   [a, b] are the open times of the first and the last minute without a candle, as the candle store's holes are written.
+//   unheard(runs, others) -> the runs in which no other market has a candle (others: every other market's 1m open times in
+//     order). A run another market traded in is no stop of the exchange, only a quiet minute of BTC and ETH (2026-12-18: on 7
+//     June 2019 both were quiet from 10:26 to 10:28 UTC while BCH and XRP traded, and a short's drawing stopped there)
 //   firstAt(silences, t) -> the first silence that ends at or after minute t ([a, b] with b >= t), or null
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -72,11 +75,15 @@
     return out;
   }
 
+  function unheard(runs, others) {
+    return (runs || []).filter(([a, b]) => { const i = firstIndex(others, a); return !(i < others.length && others[i] <= b); });
+  }
+
   function firstAt(silences, t) {
     let lo = 0, hi = silences.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (silences[m][1] < t) lo = m + 1; else hi = m; }
     return lo < silences.length ? silences[lo] : null;
   }
 
-  return { silencesOf, silencesOfBoth, cutAt, firstAt, MIN_RUN, MIN_BOTH };
+  return { silencesOf, silencesOfBoth, cutAt, firstAt, unheard, MIN_RUN, MIN_BOTH };
 });
