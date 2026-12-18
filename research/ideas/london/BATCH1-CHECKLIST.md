@@ -5,7 +5,7 @@ own answers and drawings show, never a rule the session chose. The facts behind 
 `5.1-batch1-london-read.json` (research/lab/batch-read.js), read again every time you save a day. Nothing here is a try:
 the checklist is named and counted once the 40 days are done.
 
-Updated after day 5 of 40.
+Updated after day 6 of 40.
 
 ## What your trades already say the same way
 
@@ -27,6 +27,15 @@ Updated after day 5 of 40.
 | Story | went on after the sweep | reversal | reversal | reversal against 4 bullish timeframes | reversal |
 | Entry time | 09:15 | 12:30 | 14:15 | 11:57 | 13:32 |
 | Result (not counted) | +1.53R | +1.11R | +1.53R | -1R, at most 0.12R your way | -1R after 12.9 hours, at most 0.82R your way |
+
+## Ideas you saw after a result, to test after the batch
+
+These are not trades you took. They are written here so they are named before any count, and each becomes one try.
+
+| Day | The idea, in your words | What that day did (one day proves nothing) |
+|---|---|---|
+| 5 | Stop beyond the first 5m swing, target a near level | Your second position: target, +1R |
+| 6 | After price nears PDH and a supply zone, it sweeps the last 5m swing high and makes a 5m CHoCH down: short there, stop beyond P4HH, target P4HL. Earlier than your rule, which waits for the 5m swing | CHoCH down at 9,721 known at 14:25. From 9,719: target P4HL at 15:51, +1.36R, 0.19R against. Your rule's 5m swing turned only at 15:55, at 9,623, below P4HL: the move was over |
 
 ## Your questions still open
 
