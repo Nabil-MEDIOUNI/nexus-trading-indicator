@@ -5,30 +5,34 @@ own answers and drawings show, never a rule the session chose. The facts behind 
 `5.1-batch1-london-read.json` (research/lab/batch-read.js), read again every time you save a day. Nothing here is a try:
 the checklist is named and counted once the 40 days are done.
 
-Updated after day 3 of 40.
+Updated after day 5 of 40.
 
 ## What your trades already say the same way
 
-| Line | Day 1 | Day 2 | Day 3 | So far |
-|---|---|---|---|---|
-| Trigger | 5m swing your way | Waited for the 5m swing to turn | Waited for the 5m swing to turn | **The 5m swing turns your way. A 5m CHoCH alone is not enough** |
-| Entry | Inside a 1m gap | At the 5m break level | At the 5m break level | At the level that broke, twice in three |
-| Target | Just before PDL | P4HH, the first level at 1R or more | Just before the Asia high | **The nearest known level that gives 1R or more, a little before it** |
-| The 15m internal at entry | your way | your way | your way | 3 of 3 your way |
-| The 15m swing at entry | against | against | against | 3 of 3 still against: you enter before the 15m swing turns |
+| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | So far |
+|---|---|---|---|---|---|---|
+| Trigger | 5m swing your way | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | Waited for the 5m swing | **The 5m swing turns your way, 5 of 5. A 5m CHoCH alone is not enough** |
+| Entry | Inside a 1m gap | At the 5m break level | At the 5m break level | When price came back | When price came back | After the turn, on the way back |
+| Target | Just before PDL | P4HH, first level at 1R or more | Just before the Asia high | A 1H level | None known | **A known level, 1R or more, a little before it**. Day 5 had none, and you named that as the mistake |
+| The 15m swing at entry | against | against | against | with | against | 4 of 5 still against: you enter before the 15m swing turns |
 
 ## What is not settled yet
 
-| Line | Day 1 | Day 2 | Day 3 |
-|---|---|---|---|
-| Bias columns you used | 4H swing, Daily internal | Daily and 4H swing | Daily and 4H internal, 1H swing |
-| Daily swing | against your trade | with | against |
-| 4H swing | with | with | against |
-| Stop | beyond the last 5m swing | beyond the last two 5m swings | beyond the sweep's low and P4HL |
-| Story | went on after the sweep | reversal after the sweep | reversal after the sweep |
-| Entry time | 09:15 | 12:30 | 14:15 |
+| Line | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 |
+|---|---|---|---|---|---|
+| Bias columns you used | 4H swing, Daily internal | Daily and 4H swing | Daily and 4H internal, 1H swing | "most timeframes bullish", traded against them | 4H and "daily" (the daily internal) |
+| Daily swing | against your trade | with | against | with | against |
+| 4H swing | with | with | against | against | with |
+| Stop | beyond the last 5m swing | beyond the last two 5m swings | beyond the sweep's low and P4HL | beyond the 5m swing high, near P4HH | beyond the London low, the second 5m swing |
+| Story | went on after the sweep | reversal | reversal | reversal against 4 bullish timeframes | reversal |
+| Entry time | 09:15 | 12:30 | 14:15 | 11:57 | 13:32 |
+| Result (not counted) | +1.53R | +1.11R | +1.53R | -1R, at most 0.12R your way | -1R after 12.9 hours, at most 0.82R your way |
 
 ## Your questions still open
+
+0. Day 5: what turned price, the 1H swing, the daily swing or the weekly internal? One day cannot say. Line 1 of the
+   looking session read the daily swing alone on about a thousand London Sweeps: no effect on the side from the alert.
+   Your new idea is measurable: the 4H and the daily swinging in the same place, a range. It joins the candidate lines.
 
 1. Which columns decide the bias: the swings, the internals, or which mix?
 2. The stop: one 5m swing, two, or the sweep's extreme?
