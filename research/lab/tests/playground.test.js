@@ -105,5 +105,5 @@ test("idOf: a case's name says neither its market nor its date, and is the same 
 test("the menu is fixed: 72 trades a case, in its written order", () => {
   assert.equal(G.PLAYS.length, 5 * 2 * 4 + 4 * 2 * 4);
   assert.equal(G.PLAYS[0], "back.alert.wick.mid");
-  assert.deepEqual(G.MARKETS, ["BTC", "ETH", "SOL", "DOT", "XRP", "LTC", "DOGE", "ADA"]);
+  assert.deepEqual(G.MARKETS, ["BTC", "ETH", "SOL", "XRP", "LTC", "DOGE", "ADA"]);
 });

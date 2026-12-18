@@ -124,7 +124,7 @@ test("a split and a tool read together are a try: named with a reason first, the
   await expect(panel).not.toContainText("2 conditions together are a try");
   expect(await page.evaluate(() => NexusPlayground.page.cone.named)).toBe(true);
   await page.locator("#pgTool").selectOption("");
-  // ALGO is not one of the 8: its own scope cannot be picked
+  // ALGO is not one of the 7: its own scope cannot be picked
   await expect(panel.getByRole("button", { name: "ALGO only" })).toBeDisabled();
   // one group of 80 cases on 80 days, under the plan's 100 on 50 days
   await page.locator("#pgGroup").selectOption("against");
@@ -230,7 +230,7 @@ test("the summary says how far days like today went each way, in today's prices,
   await expect.poll(() => page.evaluate(() => NexusPlayground.page.drawn)).toBe(true);
   const c = await page.evaluate(() => ({ ...NexusPlayground.page.cone, range: NexusPlayground.page.touch.range }));
   await expect(sum).toContainText(`${c.like} earlier days looked like today at this point`);
-  await expect(sum).toContainText("All from the 8 markets, on "); // ALGO is not one of the 8: none of the days are its own
+  await expect(sum).toContainText("All from the 7 markets, on "); // ALGO is not one of the 7: none of the days are its own
   // the low was taken: further beyond is lower, back toward Asia is higher, each a price of today's chart
   const dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(c.range)) + 2)), p = (v) => Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const lower = p(c.p0 - c.moves.beyond.mid * c.range), higher = p(c.p0 + c.moves.back.mid * c.range);
@@ -264,7 +264,7 @@ test("the summary says how far days like today went each way, in today's prices,
   await drop.click();
   await expect(panel.locator('[data-pg-near="off"]')).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.evaluate(() => NexusPlayground.page.cone.like)).toBe(promised);
-  // ALGO is not one of the 8, so there is no market of its own to widen from
+  // ALGO is not one of the 7, so there is no market of its own to widen from
   await expect(sum.getByRole("button", { name: /^Add the other/ })).toHaveCount(0);
 });
 

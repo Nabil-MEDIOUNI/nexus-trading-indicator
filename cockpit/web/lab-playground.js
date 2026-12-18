@@ -14,7 +14,7 @@
   else root.NexusPlayground = PG;
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const MARKETS = ["BTC", "ETH", "SOL", "DOT", "XRP", "LTC", "DOGE", "ADA"];
+  const MARKETS = ["BTC", "ETH", "SOL", "XRP", "LTC", "DOGE", "ADA"]; // the London card version 2
   const MIN_CASES = 100, MIN_DAYS = 50, MIN_PATHS = 30; // LAB.md Step 4: a group under 100 cases on 50 days is not shown
   const quantile = (xs, q) => {
     if (!xs.length) return null;
@@ -449,7 +449,7 @@
     if (!S.on) { put(seq, head("") + (typeof emptyState === "function" ? emptyState(EMPTY.off) : "")); return; }
     if (S.locked) { put(seq, head("") + `<p class="lab-facts">${esc(text(S.locked))}</p>`); return; }
     const t = S.touch = await readTouch();
-    put(seq, head(PG.MARKETS.includes(S.coin) ? `${S.coin}. History of earlier days only, never this day.` : `${S.coin} has no cases of its own. The 8 markets are read, earlier days only.`) + (await body(t)));
+    put(seq, head(PG.MARKETS.includes(S.coin) ? `${S.coin}. History of earlier days only, never this day.` : `${S.coin} has no cases of its own. The ${PG.MARKETS.length} markets are read, earlier days only.`) + (await body(t)));
     draw(true);
   }
   function stateWords(t) {
@@ -746,7 +746,7 @@
       return h;
     }
     h += `<p class="lab-facts">${esc(text(`Your reason when you named it: ${named.reason}`))}</p>`;
-    if (narrowed) return h + `<p class="lab-facts">${esc(text("A named trade reads on every case of the 8 markets. Clear the split and the tool and pick the 8 markets to read it: the same trade on a smaller group is a new try."))}</p>`;
+    if (narrowed) return h + `<p class="lab-facts">${esc(text(`A named trade reads on every case of the ${PG.MARKETS.length} markets. Clear the split and the tool and pick the ${PG.MARKETS.length} markets to read it: the same trade on a smaller group is a new try.`))}</p>`;
     const index = S.data.stamp.plays.indexOf(key), s = PG.trades(cases, index);
     if (!s.enough) return h + tooFew(s.fills, s.days, "fills");
     const m = s.mean, luckW = m && Number.isFinite(m.low) ? `${r2(m.low)} to ${r2(m.high)}` : "not known";

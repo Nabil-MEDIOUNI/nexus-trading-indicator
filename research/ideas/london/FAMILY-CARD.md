@@ -3,6 +3,24 @@
 Written on 13 December 2026, from your answers of 12 and 13 December (LAB.md Step 2). Every choice is fixed before any
 count. A change after a result is a new version, with its reason, and the old one stays.
 
+## Version 2, 18 December 2026
+
+Your word of 18 December: "card v2 with seven for counting and four for batch". The reason: you do not trade charts full
+of gaps, and the gap check of 13 December (sheets 2.2) shows which markets are whole.
+
+- **Counting** (the outcome sheets, the cone of the playground, every look and try from now on): the seven markets with
+  the fewest gaps, BTC, ETH, SOL, XRP, DOGE, ADA and LTC. 77 to 99 in 100 of their minutes from 00:00 to 14:30 UTC had a
+  candle in the last Study year. The rest had 73 or fewer.
+- **Your blind batches** (batch 1, 2 and 3): the four whole markets, BTC, ETH, SOL and XRP, on a day whose chart was
+  whole in the month before it: 90 in 100 of the minutes from 00:00 to 14:30 UTC had a candle in the 30 days before.
+  Known before the morning. A market may come back, never on a date already dealt.
+- **Nothing else changes.** The setups, the lines, the touch, the boxes and the labels stay as version 1 wrote them.
+- **What it costs.** Fewer cases. On the facts half, before the usual exclusions: Early Sweep 2,456 on the seven (8,262
+  used on every market), London Sweep 1,064 (3,370 used), Late Sweep 459 (1,521 used).
+- **Version 1** counted every market of your list with a whole Asia session that day. Its sheets of Step 4 stay as they
+  are. Batch 1 of London Sweep as version 1 dealt it, never traded, is kept aside (5.1-batch1-london.v1.json), and none
+  of its days is dealt again.
+
 ## The idea
 
 An Asia line is taken. Then you trade. No side is written: going on or coming back comes out of the count.
@@ -51,7 +69,8 @@ date by itself (`research/lab/clocks.js`).
 
 ## The labels, each shown apart and never a filter
 
-- **Markets.** Every market of your list with a whole Asia session that day. A quiet minute is no hole. A silence of the
+- **Markets.** Version 2: the seven for counting, the four for your batches (above). In each, a market counts on a day
+  with a whole Asia session. Version 1: every market of your list with a whole Asia session that day. A quiet minute is no hole. A silence of the
   exchange is: a morning with one before the touch is unknown, and left out.
 - **Young.** A market's first 90 days after its first trade on Kraken.
 - **Weekend.** A Saturday or Sunday morning, Berlin date.

@@ -37,7 +37,7 @@ together, or one at a time. The choice is one line in the ledger of tries, with 
 
 ### 1. The data: `research/lab/playground.js`
 
-Read only. For each setup (Early, London, Late), every clean case of the 8 markets in the facts half, from
+Read only. For each setup (Early, London, Late), every clean case of the 7 markets (the London card version 2, 18 December 2026) in the facts half, from
 `runs/4-cases.jsonl` (its list, its facts at the touch). Then from the history, the case's own day only, Asia open to
 23:59:
 
@@ -91,9 +91,9 @@ Fixed here, before the first run. A choice he adds later is a new line here and 
   baseline beside it as a dotted outline in a second quiet tone. From the alert, the baseline is the ordinary minute. From
   the line, it is the line that means nothing. Marks at 15:30 and 23:59. Scaled to the day's own Asia range. The cone
   stops where fewer than 30 paths are left.
-- **The scope.** This market, or the 8 markets. Always only days before this one. A market of the lab that is not one of
-  the 8 reads the 8. The cone prints its cases and their days, and at each point how many paths are left: it stops under 30.
-  The 8 markets move together, so every range of luck is drawn by whole days (`luck`, 90 in 100, tail 0.05).
+- **The scope.** This market, or the 7 markets. Always only days before this one. A market of the lab that is not one of
+  the 7 reads the 7. The cone prints its cases and their days, and at each point how many paths are left: it stops under 30.
+  The 7 markets move together, so every range of luck is drawn by whole days (`luck`, 90 in 100, tail 0.05).
 - **Cases like this.** He picks one split of the ledger and one of its groups, as his chart shows it: the bias, a
   timeframe's swing, the line against a timeframe's EMAs, the board of levels, a level taken with the touch, the previous
   day's line. Nothing is picked by itself. Two splits together only once named as a try. The count, the days, and what came first by
@@ -131,7 +131,7 @@ Fixed here, before the first run. A choice he adds later is a new line here and 
 - One 5m candle took both lines: no side, no cone, as the map says.
 - The replay goes back before the touch: the cone goes.
 - A timeframe change: the cone stays at its times.
-- A day of a market outside the 8: the 8 are read, and the panel says why.
+- A day of a market outside the 7: the 7 are read, and the panel says why.
 - A day with no case before it in the scope, or too few: the counts, and no numbers.
 - A blind batch day: the playground opens only once every day of the batch is answered, so his blind record stays his.
 - An Early Sweep day: everything starts at 08:00.
@@ -161,7 +161,7 @@ Fixed here, before the first run. A choice he adds later is a new line here and 
   worked out and drawn at every step, the panel's words at most every 300 ms (every second while playing). The deck's clock
   moved into 2008 (a past date reads as history, a date after today waited on live candles), its prices to three decimals.
 - 2026-12-15. A second fresh review, on the use. Changed: the deck's answer is taken near the touch only and once, a named
-  trade reads on every case of the 8 markets only, the leak warning only on the line and the alert, the tool cleared after
+  trade reads on every case of the 7 markets only, the leak warning only on the line and the alert, the tool cleared after
   15:30, the cone fainter where fewer than 100 paths are left, plainer words. Kept: the deck's history leaves out its own
   date only, so its counts never hint at the era, and it shows only after the answer.
 - 2026-12-15. A code review and an adversarial test. Changed: no trade of the day before (it is held into the morning on
@@ -199,10 +199,13 @@ Fixed here, before the first run. A choice he adds later is a new line here and 
 
 ### Limits
 
-- The ordinary route answers for any of the 8 markets and any date before the day asked. It holds every earlier case, so
+- The ordinary route answers for any of the 7 markets and any date before the day asked. It holds every earlier case, so
   a day of a check week or the blind year could be read by asking for the day after it. The page never does: it asks only
   with the day on its own chart.
 - A market's first 30 days on Kraken are never dealt on the deck.
 - A deck day takes its answer within 30 minutes of the touch, and only once.
 - A cell's reading is the closed candle's. His chart's table counts the candle still forming, so the two can differ until
   it closes. The dot says where.
+- 2026-12-18. The London card version 2: the playground reads 7 markets, BTC, ETH, SOL, XRP, LTC, DOGE and ADA. DOT is
+  left out, for its gaps (73 in 100 minutes or fewer in the last Study year, the sheets 2.2). Its cases are built again
+  on the seven, the files of before moved aside. The practice deck stays as it was dealt, from the 8.

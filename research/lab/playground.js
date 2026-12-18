@@ -1,4 +1,4 @@
-// The lab's playground, its data (research/lab/PLAYGROUND.md, part 1): every clean case of the 8 markets in the facts half
+// The lab's playground, its data (research/lab/PLAYGROUND.md, part 1): every clean case of the 7 markets of the London card version 2 in the facts half
 // of the Study days, from runs/4-cases.jsonl (its list and its facts at the touch), with what price and the trader's tools
 // did after it on the case's own day, and his trades of the menu played by the platform's strict player. Read only: the
 // history is opened read only. Nothing is read of a day after the case but the minutes that end its trades, and never a
@@ -35,7 +35,7 @@ const { clocksOf } = require("./clocks.js");
 const O = require("./outcomes.js");
 
 const MIN = 60000, M5 = 5 * MIN, M15 = 15 * MIN, DAY = 86400000;
-const MARKETS = ["BTC", "ETH", "SOL", "DOT", "XRP", "LTC", "DOGE", "ADA"]; // the trader's word of 15 December 2026
+const MARKETS = ["BTC", "ETH", "SOL", "XRP", "LTC", "DOGE", "ADA"]; // the London card version 2, the trader's word of 18 December 2026
 const SETUPS = ["early", "london", "late"];
 const SEED = 1215; // decided once, 15 December 2026, before the first run
 const PER = 3, NEAR_DAYS = 28, LOOK = 6 * M5; // 28 days before, never after: as many days as the 14 each side of Step 4
@@ -275,7 +275,7 @@ function main(argv) {
   const out = Object.fromEntries(setups.map((s) => [s, []]));
   const counts = { cases: 0, skipped: 0, raceSame: 0, raceDiffers: 0 };
 
-  // the rows of 4-cases.jsonl of the 8 markets, by market
+  // the rows of 4-cases.jsonl of the 7 markets, by market
   const rows = new Map();
   for (const line of fs.readFileSync(casesFile, "utf8").split("\n")) {
     if (!line) continue;
