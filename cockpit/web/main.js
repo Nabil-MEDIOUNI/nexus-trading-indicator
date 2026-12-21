@@ -259,7 +259,7 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest && e.target.closest("a[href]");
   if (!a || a.target || a.hasAttribute("download") || a.origin !== location.origin) return;
   const p = a.pathname;
-  if (p.startsWith("/api/") || /\.[a-z0-9]+$/i.test(p)) return;
+  if (p.startsWith("/api/") || /\.[a-z0-9]+$/i.test(p) || p === "/play") return; // /play: the server deals a day (day_playground.py)
   if (a.getAttribute("href").startsWith("#")) return; // an anchor on the page
   e.preventDefault();
   if (a.href === location.href) return;

@@ -18,7 +18,7 @@
   const MIN = 60000;
   // the page's empty states, each written once (ui-kit.js emptyState draws them)
   const EMPTY = {
-    none: { icon: "book", title: "No trial yet", text: "Bring Claude an idea in your words. The Blind Trial skill writes each step here." },
+    none: { icon: "book", title: "No trial yet", text: "Watch random days. A pattern you know, marked and put in words, becomes a trial here." },
     missing: { icon: "book", title: "There is no trial of that name", text: "It may have another name. All trials are listed on the Trials page.", action: { href: "/trials", label: "All trials" } },
     failed: { icon: "alert", title: "The trial could not be read", text: "The server did not answer. Reload the page to try again." },
     bar: { icon: "lock", title: "The bar is not frozen yet", text: "It is written before any result, then never moved." },
@@ -48,7 +48,8 @@
   function card(title, note, body, attrs = "") { return `<section class="rp-card"${attrs}><div class="rp-card-h"><h3>${esc(title)}</h3>${note ? `<p class="k">${esc(note)}</p>` : ""}</div>${body}</section>`; }
 
   function paintList(el) {
-    const head = `<div class="rp-head"><h2>Trials</h2><span class="k">${esc("Each idea judged on days it never saw, against random entries, then as Kraken accounts under your rules.")}</span></div>`;
+    // the day playground (day-playground.js): random days to watch, where an idea starts
+    const head = `<div class="rp-head"><h2>Trials</h2><span class="k">${esc("Each idea judged on days it never saw, against random entries, then as Kraken accounts under your rules.")}</span><a class="btn" id="trPlay" href="/play"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Watch a random day</a></div>`;
     if (failed) { el.innerHTML = head + emptyState(EMPTY.failed); return; }
     if (!list) { el.innerHTML = head + `<div class="tr-wait" aria-busy="true"><span class="skel-bar" style="width:240px"></span></div>`; return; }
     if (!list.length) { el.innerHTML = head + emptyState(EMPTY.none); return; }
