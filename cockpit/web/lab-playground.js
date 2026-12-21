@@ -1,4 +1,4 @@
-// The lab's playground on the Chart page (research/lab/PLAYGROUND.md): on a lab chart (?lab= in the address), one switch
+// The lab's playground on the Chart page (cockpit/lab/PLAYGROUND.md): on a lab chart (?lab= in the address), one switch
 // shows where this market's past cases went from the touch, beside an ordinary minute, and what his tools did after it.
 // Off, the chart and the lab's panel are as they always were. On a day of the anonymous deck (?lab=pg-deck-<setup>) its panel
 // asks his reading and his trade, then shows the day's result and the same history.
@@ -7,7 +7,7 @@
 // show anything before the touch is known on the chart, show a group under 100 cases on 50 days, show a trade's result for a mix
 // he has not named as a try, or open on a blind batch before every day of it is answered.
 //
-// PG, the counting part, is pure and runs in Node too (research/lab/tests/playground-web.test.js).
+// PG, the counting part, is pure and runs in Node too (cockpit/lab/tests/playground-web.test.js).
 (function (root, factory) {
   const PG = factory();
   if (typeof module === "object" && module.exports) module.exports = PG;
@@ -45,7 +45,7 @@
   // a race's answer as known at a horizon, in minutes from its own start: decided by a minute that closed by then
   const firstAt = (race, horizon) => (!race ? null : race[1] != null && race[1] + 1 <= horizon ? race[0] : "neither");
 
-  // the splits of the ledger (research/ideas/london/LEDGER.md lines 1 to 13), each with its groups, read from a case's facts
+  // the splits of the ledger (docs/research/london/LEDGER.md lines 1 to 13), each with its groups, read from a case's facts
   const TF = { d1: "daily", h4: "4H", h1: "1H", m15: "15m", m5: "5m" };
   const SPLITS = [
     { id: "bias", name: "The bias (daily, 4H, 1H swing)", of: (f) => f.bias, groups: [["with", "With the touch"], ["against", "Against it"], ["mixed", "Mixed"]] },
@@ -125,7 +125,7 @@
     for (let i = k + 1; i <= Math.min(h, p.length - 1); i++) { if (p[i] == null) return "unknown"; const x = p[i] - p[k]; if (x >= d) return "on"; if (x <= -d) return "back"; }
     return "neither";
   }
-  // the Nexus table of a case at every step (research/lab/playground.js tableOf): "w40a150" is 40 steps with the touch, then
+  // the Nexus table of a case at every step (cockpit/lab/playground.js tableOf): "w40a150" is 40 steps with the touch, then
   // 150 against it. Decoded once a case: 1 with, -1 against, 0 flat, 9 no candle yet
   const TABLE_TFS = ["1d", "4h", "1h", "15m", "5m"], TABLE_COLS = ["internal", "swing", "ema"];
   const CODE = { w: 1, a: -1, n: 0, x: 9 };
@@ -245,12 +245,12 @@
     };
   }
 
-  // the session's clock in the browser, as research/lab/clocks.js: New York for the sessions, Berlin for the day
+  // the session's clock in the browser, as cockpit/lab/clocks.js: New York for the sessions, Berlin for the day
   function offsetOf(t, zone) {
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
     return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(t / 60000) * 60000;
   }
-  // a wall time in a zone as a moment, as research/lab/mornings.js zoneInstant: a time in the hour the clock skips (New York,
+  // a wall time in a zone as a moment, as cockpit/lab/mornings.js zoneInstant: a time in the hour the clock skips (New York,
   // 02:00 on the day it moves forward) starts at the first minute after the skip, the same wall time an hour later
   function wall(y, mo, d, h, m, zone, skipped = false) {
     const guess = Date.UTC(y, mo, d, h, m);

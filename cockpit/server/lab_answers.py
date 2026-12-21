@@ -1,4 +1,4 @@
-"""The lab's answers (LAB.md, research/lab): what the trader says on a quick page of the lab, one file a sheet, in the
+"""The lab's answers (LAB.md, cockpit/lab): what the trader says on a quick page of the lab, one file a sheet, in the
 lab's folder of the data home. Nothing else reads or writes there, and no answer touches his data in cockpit/data.
 
   GET  /api/lab/sheet?name=<name>                  a sheet the lab saved (its examples), as the lab wrote it

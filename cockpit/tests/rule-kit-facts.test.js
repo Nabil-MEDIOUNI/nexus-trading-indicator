@@ -116,7 +116,7 @@ test("the Liquidity Swings levels at an early close do not depend on how much la
   assert.ok(seen > 5, `${seen} early closes showed a level`);
 });
 
-// 2026-12-13: a touch at the price takes a session's line (research/ideas/london/FAMILY-CARD.md, item 1). The made up
+// 2026-12-13: a touch at the price takes a session's line (docs/research/london/FAMILY-CARD.md, item 1). The made up
 // history then never takes more than 6 levels in 6 hours, so the list's size is shown here: five days whose every candle
 // sits a little higher than the one before, so every session's low stays open, then one candle under all of them
 test("the levels taken: one candle that takes more than 8 gives the 8 newest, all known at its close", () => {

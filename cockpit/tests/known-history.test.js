@@ -108,7 +108,7 @@ test("every candle of the span is its own minutes, on every timeframe", () => {
 
 // A second reading of which session levels are taken, written here from the candles and the clock alone: the three most
 // recent ended sessions of a kind keep their high and their low open until a later candle outside that session reaches
-// one, at its price or beyond (a touch at the price takes a line, research/ideas/london/FAMILY-CARD.md item 1). In January New York is five hours behind the clock of the candles.
+// one, at its price or beyond (a touch at the price takes a line, docs/research/london/FAMILY-CARD.md item 1). In January New York is five hours behind the clock of the candles.
 const SESSIONS = { Asia: [20, 24], London: [2, 5], NYAM: [9.5, 11], NYLunch: [12, 13], NYPM: [13.5, 16] };
 function secondReading(bars) {
   const out = [];

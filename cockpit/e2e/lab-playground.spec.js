@@ -1,4 +1,4 @@
-// The lab's playground on a lab chart (lab-playground.js, research/lab/PLAYGROUND.md): one switch, off by default and the lab
+// The lab's playground on a lab chart (lab-playground.js, cockpit/lab/PLAYGROUND.md): one switch, off by default and the lab
 // as it was. On, it reads the touch from the chart's own candles, asks the server only for days before this one, draws the
 // cone from the touch and moves it with every step of the replay. On a deck day it never names the market, and shows its
 // history only once the answer is saved.

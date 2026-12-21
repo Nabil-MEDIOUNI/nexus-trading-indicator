@@ -531,7 +531,7 @@ class AppHandler(
             self._json(200, lab_answers.read((q.get("sheet") or [""])[0]))
         elif parsed.path.startswith(
             ("/api/lab/playground", "/api/lab/deck/")
-        ):  # the lab's playground and its deck (research/lab/PLAYGROUND.md)
+        ):  # the lab's playground and its deck (cockpit/lab/PLAYGROUND.md)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
             if parsed.path == "/api/lab/playground":
                 self._json(200, lab_playground.cases(q))

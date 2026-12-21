@@ -1,4 +1,4 @@
-"""The lab's watch on live candles (research/lab/watch.js, LAB.md board line 3.5), started and kept by the trader's desk.
+"""The lab's watch on live candles (cockpit/lab/watch.js, LAB.md board line 3.5), started and kept by the trader's desk.
 
 The desk starts it with its background work and checks it each minute: a watch that is gone, or that has not beaten for
 three minutes, is started again. It runs with no window, reads the history read only and writes to the lab folder only.
@@ -20,9 +20,7 @@ log = logging.getLogger("nexus")
 
 EVERY_S = 60  # the keeper's check
 STALE_MS = 180000  # a watch silent this long is started again (the watch's own lock takes it over then)
-SCRIPT = os.path.join(
-    os.path.dirname(shared.COCKPIT_DIR), "research", "lab", "watch.js"
-)
+SCRIPT = os.path.join(shared.COCKPIT_DIR, "lab", "watch.js")
 _keeper = None
 
 

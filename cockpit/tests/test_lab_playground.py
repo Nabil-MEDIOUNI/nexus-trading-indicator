@@ -1,4 +1,4 @@
-"""The lab's playground (server/lab_playground.py, research/lab/PLAYGROUND.md): the cases the page reads never carry a market,
+"""The lab's playground (server/lab_playground.py, cockpit/lab/PLAYGROUND.md): the cases the page reads never carry a market,
 a date or a day after the chart's, a deck day shows nothing before its answer, and its candles never name its market or
 its date, nor reach past its 23:59. Run with: npm run test:server"""
 

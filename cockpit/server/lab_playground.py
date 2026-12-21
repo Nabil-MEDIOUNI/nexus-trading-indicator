@@ -1,4 +1,4 @@
-"""The lab's playground (research/lab/PLAYGROUND.md): what the page reads of the cases the lab built, and the anonymous deck.
+"""The lab's playground (cockpit/lab/PLAYGROUND.md): what the page reads of the cases the lab built, and the anonymous deck.
 Read only on the history and on the lab's files, but for the trader's named tries and his deck answers, which go to the
 lab's folder of the data home, never to cockpit/data.
 
@@ -69,7 +69,7 @@ SPLIT_IDS = (
 RECENT_FROM = "2021-11-01"  # the four recent years (LAB.md, More words)
 BERLIN = ZoneInfo("Europe/Berlin")
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-LEDGER = os.path.join(REPO, "research", "ideas", "london", "LEDGER.md")
+LEDGER = os.path.join(REPO, "docs", "research", "london", "LEDGER.md")
 SHEET = re.compile(
     r"pg-deck-(early|london|late)"
 )  # used with fullmatch: no trailing newline slips through
@@ -578,7 +578,7 @@ def deck_candles(query):
 
 
 def _asia_open(date):
-    """20:00 in New York on the evening before the morning: the Asia open (research/lab/clocks.js)."""
+    """20:00 in New York on the evening before the morning: the Asia open (cockpit/lab/clocks.js)."""
     ny = ZoneInfo("America/New_York")
     d = datetime.date.fromisoformat(date) - datetime.timedelta(days=1)
     return int(

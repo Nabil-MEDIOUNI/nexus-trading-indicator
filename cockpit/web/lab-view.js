@@ -1,4 +1,4 @@
-// The lab's panel on the Chart page (LAB.md, research/lab): a quick page for one question of the lab, on the Cockpit's
+// The lab's panel on the Chart page (LAB.md, cockpit/lab): a quick page for one question of the lab, on the Cockpit's
 // own chart, its indicators and its replay. It opens only with ?lab=<sheet> in the address, for example
 // /chart/SOL/5m?at=2022-01-03T01:00Z&from=2022-01-02T23:00Z&cut=2022-01-03T22:59Z&lab=3.1-examples&n=21. The replay
 // opens at the Asia open and moves forward and back inside the example's Berlin day only. The panel says what the example is (a clear case, a near miss, a hard
@@ -13,7 +13,7 @@
   const q = new URLSearchParams(location.search), SHEET = q.get("lab");
   if (!SHEET || !/^\/chart\//.test(location.pathname)) return;
   const N = Number(q.get("n")) || 1, BATCH = /^5\.1-batch/.test(SHEET);
-  // a day of the playground's anonymous deck (research/lab/PLAYGROUND.md, part 4): its market is DECK, its candles come
+  // a day of the playground's anonymous deck (cockpit/lab/PLAYGROUND.md, part 4): its market is DECK, its candles come
   // from the deck's route, and its panel is the playground's (lab-playground.js). Here: its drawings and Start over only
   const DECK = /^pg-deck-(early|london|late)$/.test(SHEET);
   let readyOf; const ready = new Promise((r) => { readyOf = r; });

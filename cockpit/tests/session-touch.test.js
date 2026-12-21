@@ -1,4 +1,4 @@
-// A touch at the price ends a session's line (research/ideas/london/FAMILY-CARD.md, item 1, the trader's word): a candle
+// A touch at the price ends a session's line (docs/research/london/FAMILY-CARD.md, item 1, the trader's word): a candle
 // whose high reaches the Asia high exactly takes it, as a candle beyond it does. The chart's lines (engine/nexus-overlay.js)
 // and the market map's events (engine/map-events.js) say the same, as the indicator does (indicator/nexus.pine).
 "use strict";

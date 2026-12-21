@@ -11,7 +11,7 @@
     "background:log": "python cockpit/tools/background.py log",
     "prepare": "husky",
     "test:unit": "node --no-warnings --test \"cockpit/tests/*.test.js\"",
-    "test:lab": "node --no-warnings --test \"research/lab/tests/*.test.js\"",
+    "test:lab": "node --no-warnings --test \"cockpit/lab/tests/*.test.js\"",
     "test:stress": "node --no-warnings --max-old-space-size=4096 --test \"cockpit/tests/stress/*.stress.js\"",
     "test:server": "python -m unittest discover -s cockpit/tests -p \"test_*.py\"",
     "test:e2e": "playwright test",
@@ -25,7 +25,7 @@
     "history": "python cockpit/tools/kraken_history.py",
     "first-load": "python cockpit/tools/first_load.py",
     "rehearse": "python cockpit/tools/rehearse.py",
-    "lab:watch": "node research/lab/watch.js --status"
+    "lab:watch": "node cockpit/lab/watch.js --status"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
