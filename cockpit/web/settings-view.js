@@ -34,14 +34,15 @@
       const s = settings, acc = (s && s.account) || {};
       const watched = (c) => (s && (!s.coins || !s.coins.length || s.coins.includes(c)) ? " checked" : "");
       const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
-      const num = (id, label, unit, v, min, max, step, tip, off) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"${off ? " disabled" : ""}><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      const num = (id, label, unit, v, min, max, step, tip, off) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" data-unit="${unit === "ATR" ? "atr" : "min"}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"${off ? " disabled" : ""}><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
       // a Berlin time of the alert hours: the shared menu, every half hour on the 24 hour clock (the browser's own time
       // field would show AM and PM), and a time saved off the half hours kept as one of its choices
       const HALVES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
       const clock = (id, label, v, tip, off) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><select id="${id}" aria-describedby="${id}H"${off ? " disabled" : ""}>${[...new Set(HALVES.concat(v))].sort().map((t) => `<option${t === v ? " selected" : ""}>${t}</option>`).join("")}</select></div><p class="set-help" id="${id}H">${tip}</p></div>`;
       // the near warning and the alert hours (autolab/questioner/forming.md): his settings, read by the server and by the
-      // node tools (tools/trader-settings.js). A near in ATR of the 5m, set in the file, shows on and is kept until changed
-      const near = s ? s.near : null, nearMin = near && Number.isFinite(near.min) ? near.min : 5, hours = s ? s.alertHours : null;
+      // node tools (tools/trader-settings.js). A near saved in ATR of the 5m shows its own number and unit,
+      // and is saved in that unit
+      const near = s ? s.near : null, nearAtr = !!(near && Number.isFinite(near.atr)), nearMin = nearAtr ? near.atr : near && Number.isFinite(near.min) ? near.min : 5, hours = s ? s.alertHours : null;
       const retired = (s && s.retired) || [];
       return `
       <div class="set-headrow"><h2>Trading</h2><span class="set-saved" id="stNote" role="status" aria-live="polite">Changes save by themselves</span></div>
@@ -52,7 +53,9 @@
           <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only the account's trades speak: one setting up, entered and closed.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
           <label class="set-toggle" for="stNear"><span><b>Warn before an entry</b><span class="k">A second alert when the price comes near a plan's limit, so you have time to set the order.</span></span><input type="checkbox" role="switch" class="set-switch" id="stNear"${near ? " checked" : ""}></label>
           <div class="set-grid set-alert-grid">
-            ${num("stNearMin", "Warn this early", "min", nearMin, 1, 120, 1, "Minutes of travel before the price reaches the limit", !near)}
+            ${nearAtr
+              ? num("stNearMin", "Warn this early", "ATR", nearMin, 0.1, 10, 0.1, "Times the 5 minute ATR before the price reaches the limit", !near)
+              : num("stNearMin", "Warn this early", "min", nearMin, 1, 120, 1, "Minutes of travel before the price reaches the limit", !near)}
           </div>
           <label class="set-toggle" for="stHoursOn"><span><b>Alert hours</b><span class="k">Outside these Berlin hours your phone and this page stay quiet. The bell keeps every alert.</span></span><input type="checkbox" role="switch" class="set-switch" id="stHoursOn"${hours ? " checked" : ""}></label>
           <div class="set-grid set-alert-grid">
@@ -284,9 +287,9 @@
       };
       // the near warning and the alert hours go only once touched: a near in ATR of the 5m from the file stays as it is
       if (touched.near) {
-        const m = +$("stNearMin").value;
-        if ($("stNear").checked && !(m >= 1 && m <= 120)) { $("stNote").textContent = "Warn this early: from 1 to 120 minutes."; return; }
-        body.near = $("stNear").checked ? { min: m } : null;
+        const m = +$("stNearMin").value, atr = $("stNearMin").dataset.unit === "atr";
+        if ($("stNear").checked && !(atr ? m >= 0.1 && m <= 10 : m >= 1 && m <= 120)) { $("stNote").textContent = atr ? "Warn this early: from 0.1 to 10 ATR." : "Warn this early: from 1 to 120 minutes."; return; }
+        body.near = $("stNear").checked ? (atr ? { atr: m } : { min: m }) : null;
       }
       if (touched.hours) {
         const a = $("stHoursFrom").value, z = $("stHoursTo").value;

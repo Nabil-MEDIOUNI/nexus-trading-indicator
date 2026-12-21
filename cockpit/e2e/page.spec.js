@@ -97,6 +97,34 @@ test.describe("the desk", () => {
     await expect(page.locator("#berlinClock")).toHaveText(/^\d\d:\d\d$/);
   });
 
+  test("Settings, Trading: a near warning saved in ATR shows its own number and unit, and a change keeps the unit", async ({ page }) => {
+    const post = (b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
+    const near = () => page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.near));
+    await page.goto(`${SYS}/live?asof=1789806660000`); // a system's part of Settings is opened from inside the system
+    await page.goto("/settings/trading?asof=1789806660000");
+    await expect(page.locator("#setTrading")).toBeVisible();
+    expect(await post({ near: { atr: 1.5 } })).toBe(200);
+    await page.reload();
+    await expect(page.locator("#setTrading")).toBeVisible();
+    const field = page.locator("#stNearMin");
+    await expect(page.locator("#stNear")).toBeChecked();
+    await expect(field).toHaveValue("1.5");
+    await expect(field.locator("xpath=following-sibling::span")).toHaveText("ATR");
+    await field.fill("2.5");
+    await field.blur();
+    await expect(page.locator("#stNote")).toHaveText("Saved.");
+    expect(await near()).toEqual({ atr: 2.5 });
+    expect(await post({ near: { min: 8 } })).toBe(200);
+    await page.reload();
+    await expect(page.locator("#setTrading")).toBeVisible();
+    await expect(field).toHaveValue("8");
+    await expect(field.locator("xpath=following-sibling::span")).toHaveText("min");
+    for (const w of [1440, 1024, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      expect(await hasHorizontalOverflow(page)).toBe(false);
+    }
+  });
+
   test("Settings: what is kept and where, export, clear the browser, delete only on the typed word; privacy, terms, credits", async ({ page }) => {
     // the trader's data and the honest pages; the chart library's attribution (its logo is hidden on the chart)
     await page.goto("/settings?asof=1789806660000"); // home: what every simulation shares (decision 57)
