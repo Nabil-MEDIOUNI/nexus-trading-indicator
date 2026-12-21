@@ -18,8 +18,17 @@ import unittest
 
 import test_server as base  # noqa: F401  (the shared server setup first, never the real cockpit/data)
 
+import importlib
+
+import accounts_api
+import backtest_store
+import live_choices
 import live_guard as LG
+import settings_store
+import shared
+import test_live_choices as LC
 import trader_book as TB
+from http_utils import HttpError
 
 M = 60000
 H = 60 * M
@@ -478,6 +487,120 @@ class EdgeCases(unittest.TestCase):
                     )
 
 
+class ConfirmPerAccount(LC.Base):
+    """Rule 4 and his rule 38: a trade counts only when he confirms it, for the account it was proposed to. A cancel
+    needs the platform's warning and his confirm, on that account."""
+
+    def setUp(self):
+        super().setUp()
+        settings_store.set_settings({"account": {"count": 2}})
+        self.addCleanup(settings_store.set_settings, {"account": {"count": 1}})
+
+    def rows(self):
+        return backtest_store.backtest_trades(shared.REVIEWS_DIR)
+
+    def test_his_setting_says_how_many_accounts_and_is_checked(self):
+        self.assertEqual(settings_store.SETTINGS_DEFAULTS["account"]["count"], 1)
+        self.assertEqual(settings_store.load_settings()["account"]["count"], 2)
+        for bad in (0, 21, 1.5, "2", True):
+            with self.assertRaises(HttpError, msg=bad):
+                settings_store.set_settings({"account": {"count": bad}})
+        self.assertEqual(settings_store.load_settings()["account"]["count"], 2)
+
+    def test_two_alerts_are_proposed_to_two_accounts_and_a_take_names_its_account(self):
+        self.put([LC.live(1), LC.live(2)])
+        bk = accounts_api.book_of(self.rows())
+        a, b_ = "live|BTC|k1|1|1", "live|BTC|k1|2|1"
+        self.assertEqual([bk["marks"][k]["accountId"] for k in (a, b_)], ["1.1", "2.1"])
+        self.assertEqual(
+            live_choices.proposed_accounts(self.rows()), {a: "1.1", b_: "2.1"}
+        )
+        body = {"id": a, "choice": "take", "reason": "Clean setup"}
+        with self.assertRaises(HttpError) as e:
+            live_choices.choose(body)
+        self.assertEqual((e.exception.status, e.exception.code), (400, "bad_request"))
+        with self.assertRaises(HttpError) as e:
+            live_choices.choose(dict(body, account="2.1"))
+        self.assertEqual(e.exception.code, "not_this_account")
+        self.assertEqual(live_choices.load(), [])
+        got = live_choices.choose(dict(body, account="1.1"))
+        self.assertEqual(got["account"], "1.1")
+        got = live_choices.choose(
+            {"id": b_, "choice": "take", "reason": "Other", "account": "2.1"}
+        )
+        self.assertEqual(live_choices.confirmed_accounts(), {a: "1.1", b_: "2.1"})
+        # both fill and play: each counts on its own account only
+        self.put([LC.played(1, -1), LC.played(2, 1.5)])
+        bk = accounts_api.book_of(self.rows(), now_ms=LC.T0 + 9 * H)
+        acct = {x["id"]: [t["id"] for t in x["trades"]] for x in bk["accounts"]}
+        self.assertEqual(acct, {"1.1": [a], "2.1": [b_]})
+        self.assertEqual([x["equityPct"] for x in bk["state"]["lanes"]], [-1.0, 1.5])
+
+    def test_a_cancel_is_on_the_account_he_confirmed_after_the_warning(self):
+        self.put([LC.live(1)])
+        a = "live|BTC|k1|1|1"
+        live_choices.choose(
+            {"id": a, "choice": "take", "reason": "Other", "account": "1.1"}
+        )
+        with self.assertRaises(HttpError) as e:
+            live_choices.cancel({"id": a, "account": "1.1"})
+        self.assertEqual(e.exception.code, "still_valid")
+        self.put(
+            [dict(LC.live(1), live={"state": "expired", "why": "the level broke"})]
+        )
+        warn = live_choices.to_cancel()
+        self.assertEqual([(w["id"], w["account"]) for w in warn], [(a, "1.1")])
+        with self.assertRaises(HttpError) as e:
+            live_choices.cancel({"id": a})
+        self.assertEqual(e.exception.status, 400)
+        with self.assertRaises(HttpError) as e:
+            live_choices.cancel({"id": a, "account": "2.1"})
+        self.assertEqual(e.exception.code, "not_this_account")
+        got = live_choices.cancel({"id": a, "account": "1.1"})
+        self.assertEqual((got["account"], bool(got["cancelledAt"])), ("1.1", True))
+        self.assertEqual(live_choices.confirmed_accounts(), {})
+
+    def test_one_account_needs_no_name_and_keeps_its_own(self):
+        settings_store.set_settings({"account": {"count": 1}})
+        self.put([LC.live(1)])
+        got = LC.take(1)
+        self.assertEqual(got["account"], "1.1")
+
+    def test_his_accounts_hold_over_a_restart(self):
+        self.put([LC.live(1), LC.live(2)])
+        for i, acct in ((1, "1.1"), (2, "2.1")):
+            live_choices.choose(
+                {
+                    "id": f"live|BTC|k1|{i}|1",
+                    "choice": "take",
+                    "reason": "Other",
+                    "account": acct,
+                }
+            )
+        self.put([LC.played(1, 2), LC.played(2, -1)])
+        before = accounts_api.book_of(self.rows(), now_ms=LC.T0 + 9 * H)
+        importlib.reload(live_choices)
+        importlib.reload(accounts_api)
+        after = accounts_api.book_of(self.rows(), now_ms=LC.T0 + 9 * H)
+        self.assertEqual(after["accounts"], before["accounts"])
+        self.assertEqual(after["state"]["lanes"], before["state"]["lanes"])
+
+    def test_the_accounts_page_reads_every_slot(self):
+        self.put([LC.live(1)])
+        live_choices.choose(
+            {
+                "id": "live|BTC|k1|1|1",
+                "choice": "take",
+                "reason": "Other",
+                "account": "1.1",
+            }
+        )
+        got = accounts_api.accounts_api()
+        self.assertEqual(got["state"]["slots"], 2)
+        self.assertEqual(sorted(a["id"] for a in got["accounts"]), ["1.1", "2.1"])
+        self.assertEqual({a["phase"] for a in got["accounts"]}, {"evaluation"})
+
+
 def world(seed, days=40, per_day=10):
     """Random trades in his hours: two setups, both sides, losses of at most 1R, some orders that wait."""
     rnd = random.Random(seed)
@@ -536,6 +659,27 @@ def check_lanes(tc, rows, b, slots):
             tc.assertIn(i, seen)
         else:
             tc.assertNotIn(i, seen)
+    # his rules on each account: 5 a day and 3 a side on the day taken, in his hours, the risk halved at -3 percent
+    for a in b["accounts"]:
+        per, eq = {}, 0.0
+        for t in sorted(a["trades"], key=lambda t: t.get("takenAt", t["orderAt"])):
+            when = t.get("takenAt", t["orderAt"])
+            tc.assertTrue(LG.in_hours(when, HIS["hours"]))
+            day = per.setdefault(TB._day(when), {"n": 0, 1: 0, -1: 0})
+            day["n"] += 1
+            day[t["side"]] += 1
+            tc.assertLessEqual(day["n"], 5)
+            tc.assertLessEqual(day[t["side"]], 3)
+            done = sum(
+                x["pnlPct"]
+                for x in a["trades"]
+                if x.get("exitAt") is not None and x["exitAt"] <= when
+            )
+            tc.assertEqual(
+                t["riskPct"], 0.5 if done <= -3 + 1e-9 else 1.0, (a["id"], t["id"])
+            )
+            eq = done
+        tc.assertGreater(eq, -6 - 1e-9)
 
 
 if __name__ == "__main__":

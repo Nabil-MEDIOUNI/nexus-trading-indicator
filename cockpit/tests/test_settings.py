@@ -65,6 +65,7 @@ class Settings(base.ServerCase):
                 "floorPct": 5,
                 "dayLossPct": 3,  # the firm's daily loss limit, the default when the file has none
                 "startAt": 1792000000000,
+                "count": 1,  # how many accounts at once: one when the file has none
             },
         )
         self.assertEqual(
@@ -77,7 +78,8 @@ class Settings(base.ServerCase):
         with open(path, encoding="utf-8") as f:
             kept = json.load(f)["account"]
         self.assertEqual(
-            sorted(kept), ["dayLossPct", "floorPct", "passPct", "size", "startAt"]
+            sorted(kept),
+            ["count", "dayLossPct", "floorPct", "passPct", "size", "startAt"],
         )
 
     def test_defaults_then_changes_then_refusals(self):
@@ -107,10 +109,11 @@ class Settings(base.ServerCase):
         )
         self.assertEqual(s["account"]["size"], 10000)
         self.assertNotIn("setups", s)
-        # the account holds the firm's numbers and its first day only: a limit of the trader's own is ignored, never an error
+        # the account holds the firm's numbers, its first day and how many accounts at once only: a limit of the
+        # trader's own is ignored, never an error
         self.assertEqual(
             sorted(s["account"]),
-            ["dayLossPct", "floorPct", "passPct", "size", "startAt"],
+            ["count", "dayLossPct", "floorPct", "passPct", "size", "startAt"],
         )
         # the firm's daily loss limit is a setting: saved, read back by the account, a wrong one refused
         status, got = self.api.call(

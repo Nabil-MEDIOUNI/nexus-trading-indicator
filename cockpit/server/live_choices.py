@@ -181,6 +181,32 @@ def proposed_ids(trades=None):
     return accounts_api.proposals_of(live)
 
 
+def proposed_accounts(trades=None):
+    """{id: the account ("k.n")} of each trade the bodyguard proposes now: a take is confirmed for that account."""
+    import accounts_api  # the account reads this module: imported here, not at the top
+
+    trades = _trades() if trades is None else trades
+    live = [x for x in trades if x.get("source") == "live"]
+    return accounts_api.proposal_accounts(live)
+
+
+def confirmed_accounts(items=None):
+    """{id: the account he confirmed it for} of his takes not cancelled. A take from before several accounts names
+    none: the book places it as it would any trade."""
+    items = load() if items is None else items
+    return {
+        x.get("id"): x.get("account")
+        for x in items
+        if x.get("choice") == "take" and not x.get("cancelledAt")
+    }
+
+
+def _slots():
+    import accounts_api
+
+    return accounts_api.book_slots()
+
+
 def confirmed_ids(items=None):
     """The trades he confirmed he took: a take not cancelled. Only these count in his accounts."""
     items = load() if items is None else items
@@ -245,23 +271,38 @@ def choose(body, now=None):
             "too_late",
             "This order has filled. A skip is made while the alert sets up or its order waits.",
         )
-    if choice == "take" and tid not in proposed_ids(trades):
-        raise HttpError(
-            409,
-            "not_proposed",
-            "The bodyguard did not propose this trade, so it cannot be taken.",
-        )
+    acct = None
+    if choice == "take":
+        props = proposed_accounts(trades)
+        if tid not in props:
+            raise HttpError(
+                409,
+                "not_proposed",
+                "The bodyguard did not propose this trade, so it cannot be taken.",
+            )
+        acct = body.get("account")
+        if acct is None and _slots() > 1:
+            raise HttpError(400, "bad_request", "Say which account you took it on.")
+        if acct is None:
+            acct = props[tid]
+        elif acct != props[tid]:
+            raise HttpError(
+                409,
+                "not_this_account",
+                f"The bodyguard proposed this trade to account {props[tid]}, not {acct}.",
+            )
     t = clock.now_ms() if now is None else int(now)
     with _lock:
         items = load()
         old = next((x for x in items if x.get("id") == tid), None)
         if (
             old is not None
-            and (old["choice"], old["reason"], old.get("note"))
+            and (old["choice"], old["reason"], old.get("note"), old.get("account"))
             == (
                 choice,
                 reason,
                 note,
+                acct,
             )
             and not old.get("cancelledAt")
         ):
@@ -283,6 +324,7 @@ def choose(body, now=None):
             "note": note,
             "at": t,
             "late": choice == "take" and _filled(f),  # confirmed after the fill
+            "account": acct,  # the account he took it on (a take), None for a skip
             "facts": _facts(f),
             "record": record(trades, f),
         }
@@ -313,6 +355,17 @@ def cancel(body, now=None):
         if old is None or old.get("choice") != "take":
             raise HttpError(
                 409, "not_taken", "Only an order you confirmed can be cancelled."
+            )
+        acct = body.get("account")
+        if acct is None and _slots() > 1:
+            raise HttpError(
+                400, "bad_request", "Say which account you cancelled it on."
+            )
+        if acct is not None and old.get("account") and acct != old["account"]:
+            raise HttpError(
+                409,
+                "not_this_account",
+                f"You confirmed this order on account {old['account']}, not {acct}.",
             )
         if old.get("cancelledAt"):
             return old  # a double click: kept once
@@ -346,7 +399,14 @@ def to_cancel(trades=None, items=None, now=None):
             continue
         why = warning_of(by_id.get(c["id"]), now)
         if why:
-            out.append({"id": c["id"], "facts": c.get("facts"), "why": why})
+            out.append(
+                {
+                    "id": c["id"],
+                    "account": c.get("account"),
+                    "facts": c.get("facts"),
+                    "why": why,
+                }
+            )
     return out
 
 

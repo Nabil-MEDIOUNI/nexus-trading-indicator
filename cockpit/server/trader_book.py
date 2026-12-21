@@ -457,7 +457,15 @@ def book(items, account=None, now=None, start=None, choose=None, slots=1):
     states = {}
     for lane in lanes:
         states[lane.slot] = judged(lane, now)
-    for f in items:
+    # the forming ones in the order they formed (then by id), so each proposal names the same account at every reading
+    forming = sorted(
+        (f for f in items if not f.get("entry")),
+        key=lambda f: (
+            f.get("formingSince") or f.get("touchAt") or f.get("orderAt") or 0,
+            str(f.get("id")),
+        ),
+    )
+    for f in forming:
         p = f.get("plan") or {}
         live = f.get("live") or {}
         if (
@@ -474,6 +482,10 @@ def book(items, account=None, now=None, start=None, choose=None, slots=1):
             continue
         whys, took = [], None
         tries = order(now)
+        want = pin(f) if pin is not None else None
+        mine = [b_ for b_ in lanes if b_.acct["id"] == want]
+        if mine:  # he confirmed it for this account: it stays proposed there
+            tries = mine
         for i, lane in enumerate(tries):
             s, v = states[lane.slot]
             w = choose.why(f, now, v, "next", last=i == len(tries) - 1)

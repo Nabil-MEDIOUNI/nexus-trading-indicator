@@ -36,6 +36,8 @@ SETTINGS_DEFAULTS = {
         "dayLossPct": 3,  # the firm's daily loss limit, of the balance the day started with
         # the evaluation's first day (its first minute, set by the trader or the account's first day)
         "startAt": None,
+        # how many accounts he runs at once (his rule 13): each new trade goes to a free one, never to two
+        "count": 1,
     },
     "riskPct": 1,  # what a trade risks, so the account can say R in percent
     "coins": [],  # empty: every coin
@@ -199,6 +201,15 @@ def set_settings(body):
                             400, "bad_request", f"Account {k}: {lo} to {hi}."
                         )
                     cur["account"][k] = float(a[k])
+            if "count" in a:
+                v = a["count"]
+                if not shared._is_number(v) or int(v) != v or not 1 <= v <= 20:
+                    raise HttpError(
+                        400,
+                        "bad_request",
+                        "Accounts at once: a whole number from 1 to 20.",
+                    )
+                cur["account"]["count"] = int(v)
             if (
                 "startAt" in a
             ):  # the evaluation's first day, YYYY-MM-DD (from midnight Berlin time) or a minute

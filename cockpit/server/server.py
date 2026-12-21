@@ -647,7 +647,8 @@ class AppHandler(
                     )
                     for f in items
                 ]
-            cur = bk["accounts"][-1]
+            # the account of the first slot now (several at once: each slot is in bk["state"]["lanes"])
+            cur = next(a for a in bk["accounts"] if a["id"] == bk["state"]["accountId"])
             self._json(
                 200,
                 {

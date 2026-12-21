@@ -37,6 +37,13 @@ def book_config():
     }
 
 
+def book_slots():
+    """How many accounts he runs at once, from his settings (1 when not set)."""
+    a = settings_store.load_settings().get("account") or {}
+    v = a.get("count")
+    return int(v) if shared._is_number(v) and 1 <= v <= 20 else 1
+
+
 def book_start(now_ms):
     """The evaluation's first minute: the trader's day, else the book's first day (written then, so the path never resets)."""
     a = settings_store.load_settings().get("account") or {}
@@ -60,12 +67,20 @@ def book_of(items, now_ms=None, confirmed=None, shown=None):
     Live never showed him as "next" is never proposed after the fact (live_shown.py), so a replay after a restart counts
     nothing he was never shown. It only reads the detector's rows and never writes to them.
 
-    confirmed, shown: the ids, else his files'. With neither given and no now_ms (the present), the trades marked "next"
-    now are written to the shown file."""
+    Several accounts at once (his rule 13, `account.count` in his settings): each proposal names the account it goes to,
+    and a trade he confirmed plays on the account he confirmed it for.
+
+    confirmed, shown: the ids (or {id: account}), else his files'. With neither given and no now_ms (the present), the
+    trades marked "next" now are written to the shown file."""
     present = now_ms is None and shown is None
     now_ms = now_ms or clock.now_ms()
     live = [f for f in items if f.get("source") == "live" and not f.get("archived")]
-    ids = live_choices.confirmed_ids() if confirmed is None else set(confirmed)
+    if confirmed is None:
+        ids = live_choices.confirmed_accounts()
+    elif isinstance(confirmed, dict):
+        ids = dict(confirmed)
+    else:
+        ids = set(confirmed)
     seen = live_shown.ids() if shown is None else set(shown)
     bk = live_guard.play_confirmed(
         live,
@@ -75,6 +90,7 @@ def book_of(items, now_ms=None, confirmed=None, shown=None):
         shown=seen,
         now=now_ms,
         start=book_start(now_ms),
+        slots=book_slots(),
     )
     marks = bk["marks"]
     for k in ids:
@@ -110,6 +126,16 @@ def proposals_of(items, now_ms=None):
     bk = book_of(items, now_ms)
     return {
         k for k, v in bk["marks"].items() if v.get("book") in (True, "next", "proposed")
+    }
+
+
+def proposal_accounts(items, now_ms=None):
+    """{id: the account it is proposed to, "k.n"} for the bodyguard's proposals now (as proposals_of)."""
+    bk = book_of(items, now_ms)
+    return {
+        k: v.get("accountId")
+        for k, v in bk["marks"].items()
+        if v.get("book") in (True, "next", "proposed")
     }
 
 
