@@ -255,6 +255,13 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 .accounts-page .ac-table tr.ac-in > td { padding-bottom: 12px; border-bottom: 0; }
 .accounts-page .rp-table th { font-family: var(--font); }
 .accounts-page .ac-table tr.ac-in > td { padding: 8px 12px 12px; } /* the trader: no margin at the left, room above: the trades table even on both sides */
+/* several accounts at once: a card a slot (its account's name and phase on one line), the slots' heads in the table, the
+   parked trades' reasons in words that wrap */
+.accounts-page .ac-lane .rp-k { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.accounts-page .ac-lanes { margin-bottom: 0; }
+.accounts-page .ac-table tr.ac-slot th { padding: 16px 12px 8px; text-align: left; font-weight: 600; }
+.accounts-page .ac-table tr.ac-slot th .k { margin-left: 8px; font-weight: 400; }
+.accounts-page .ac-parked td.ac-why { white-space: normal; min-width: 180px; }
 
 /* 2026-11-08, the trader: "the way the sidebar it looks aweful". The rail as an app sidebar: icon and word side by side, a
    small heading over each of the three groups, Help and Settings at the foot, the page on view tinted with a bar at its edge.

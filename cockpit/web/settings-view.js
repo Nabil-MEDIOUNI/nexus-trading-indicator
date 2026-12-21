@@ -114,6 +114,7 @@
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
             ${num("stDayLoss", "Daily loss limit", "%", acc.dayLossPct == null ? 3 : acc.dayLossPct, 0.1, 100, 0.5, "A day that loses this much ends it. The firm's day starts at 01:30 Berlin, 02:30 in summer")}
+            ${num("stCount", "Accounts at once", "", acc.count || 1, 1, 20, 1, "Each new trade goes to one free account, never to two")}
             <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
           </div>
           <p class="set-sum" id="stSum"></p>
@@ -316,7 +317,7 @@
       const my = ++seq;
       const body = {
         sounds: $("stSounds").checked, paused: $("stPaused").checked, claude: $("stClaude").checked, riskPct: +$("stRisk").value,
-        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
+        account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, count: +$("stCount").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
       };
       // the near warning and the alert hours go only once touched: a near in ATR of the 5m from the file stays as it is

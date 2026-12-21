@@ -148,7 +148,7 @@
     const isToday = todayCohort(Date.now()), nIn = rows.filter((f) => isToday(f) && stepOf(f)[0] === "intrade").length, nSet = rows.filter((f) => stepOf(f)[0] === "forming").length;
     const last = fwd.slice(-20), dayW = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short" });
     const strip = `<div class="dash-strip" role="img" aria-label="${esc(`The last ${last.length} forward trades: ${last.filter((f) => f.result.R > 0).length} won`)}">${last.map((f) => `<i class="${f.result.R > 0 ? "w" : "l"}" data-tip="${esc(`${f.coin} ${f.side === 1 ? "long" : "short"}, ${dayW.format(new Date(f.result.at))}: ${f.result.R > 0 ? "won" : "lost"} ${R(f.result.R)}`)}"></i>`).join("")}${'<i class="sk"></i>'.repeat(Math.max(0, 20 - last.length))}</div>`;
-    const stats = cellA(`Account ${B.account || 1}${since ? `<span class="k"> since ${esc(since)}</span>` : ""}`, '<a class="review-link" href="/accounts">All accounts</a>', `<b class="big ${tone(eq)}">${pct2(eq)}</b>`, `<span class="k">of a +${B.targetPct}% target</span>`,
+    const stats = cellA(`Account ${B.slots > 1 ? esc(B.accountId) : B.account || 1}${since ? `<span class="k"> since ${esc(since)}</span>` : ""}`, '<a class="review-link" href="/accounts">All accounts</a>', `<b class="big ${tone(eq)}">${pct2(eq)}</b>`, `<span class="k">of a +${B.targetPct}% target</span>`,
       [["To the target", `${+(B.targetPct - eq).toFixed(2)}%`], ["Above the floor", `${+(eq - B.floorPct).toFixed(2)}%`, eq - B.floorPct < 2 ? "down" : ""], ["Risk a trade", `${B.riskPct}%`]], '<div class="acct-chart" id="dayAcctChart"></div>')
       + cellB("Today", `<b class="big ${tone(todayPct)}">${pct2(todayPct)}</b>`, "",
         [["Entered today", `${mineToday.length}${openToday ? `, ${openToday} open` : ""}`], ["Closed of them", closedMine.length ? `<span data-tip="${esc(closedMine.map((f) => `${f.coin} ${f.side === 1 ? "long" : "short"}, entered ${hhmm.format(new Date(f.orderAt))}, closed ${dateHhmm.format(new Date(f.result.at)).replace(",", "")}: ${R(f.result.R)}`).join(". "))}">${closedWon} won, ${closedMine.length - closedWon} lost, <span class="${closedR > 0 ? "up" : closedR < 0 ? "down" : ""}">${R(closedR)}</span></span>` : "none yet"], ["The day ends", `${nextDay()}, in ${leftTo(T.nextDay)}`]])
@@ -168,7 +168,9 @@
       : "It runs until its stop or its target is touched.";
     const nexts = all.filter((f) => f.book && f.book.book === "next" && !f.book.skipped).sort((x, y) => rankOf(x) - rankOf(y));
     const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };
-    const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
+    // several accounts at once: each proposal names the account it goes to
+    const acctOf = (f) => (B.slots > 1 && f.book.accountId ? `<span class="pill sm mine-acct">Account ${esc(f.book.accountId)}</span>` : "");
+    const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}${acctOf(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
     const nextNote = !nexts.length ? "" : "Each is in the account once it enters";
     // the bodyguard's rules (Settings, Trading) leave a trade out with its reason in words (server/live_guard.py WHY), and a
     // proposal he skipped shows with his own reason from his calls, as his skip (server/accounts_api.py book_of). Only the
@@ -535,5 +537,5 @@
   // the skeleton at once, not after the first answer
   function show() { shown = true; ticking(true); if (!loaded) skeleton(); load(); clearInterval(timer); let n = 0; timer = setInterval(() => { n++; if (!document.hidden && (openMine().length || n % 3 === 0)) load(); }, 10000); } // every 10 seconds while your trade is open (its close shows at once), else every 30
   function hide() { shown = false; clearInterval(timer); ticking(false); watch(); }
-  root.LiveView = { show, hide, paint, fold, get rows() { return rows; }, _price(c, p) { prices.set(c, p); paintPrices(c); } }; // _price: the tests set a live price
+  root.LiveView = { show, hide, paint, fold, get rows() { return rows; }, get book() { return book; }, _price(c, p) { prices.set(c, p); paintPrices(c); } }; // _price: the tests set a live price
 })(window);

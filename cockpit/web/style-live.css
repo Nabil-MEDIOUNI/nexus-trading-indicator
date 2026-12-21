@@ -596,3 +596,6 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
   #liveTab #dayMine tr.mine-left-sec .sec-note { display: block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); margin: 4px 0 0; white-space: normal; }
   #liveTab #dayMine tr.mine-left-sec .sec-name { position: sticky; left: 16px; }
 }
+/* several accounts at once: the account a proposal goes to, beside its market */
+#dayMine .mine-acct { margin-left: 8px; }
+.day-choices-alert .day-choices-acct { flex: none; }

@@ -92,6 +92,15 @@
 }
 @container acbody (max-width: 859px) {
   #accountsBody .tbl-wrap { overflow: visible; }
+  /* several accounts: a slot's head on its own line, a parked trade's market, side and time on one row, its reason below */
+  .accounts-page #accountsBody .ac-table tr.ac-slot, .accounts-page #accountsBody .ac-table tr.ac-slot th { display: block; }
+  .accounts-page #accountsBody .ac-table tr.ac-slot th { padding: 16px 0 8px; }
+  #accountsBody .ac-parked, #accountsBody .ac-parked > tbody { display: block; width: auto; }
+  #accountsBody .ac-parked > thead { display: none; }
+  .accounts-page #accountsBody .ac-parked tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .accounts-page #accountsBody .ac-parked tr:last-child { border-bottom: 0; }
+  .accounts-page #accountsBody .ac-parked tr > td { height: auto; padding: 0; border: 0; }
+  .accounts-page #accountsBody .ac-parked td.ac-why { grid-column: 1 / -1; min-width: 0; }
   #accountsBody .ac-table, #accountsBody .ac-table > tbody, #accountsBody .ac-trades, #accountsBody .ac-trades > tbody { display: block; width: auto; }
   #accountsBody :is(.ac-table, .ac-trades) > thead, #accountsBody .ac-trades > colgroup { display: none; }
   #accountsBody :is(.ac-table, .ac-trades) td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 2px; color: var(--ink3); font-size: var(--text-xs); font-weight: 500; }

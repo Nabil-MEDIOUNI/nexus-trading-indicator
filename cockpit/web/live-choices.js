@@ -94,6 +94,9 @@
   const t = (s) => attr(plain(s));
   const side = (s) => `<span class="side ${s === 1 ? "buy" : "sell"}">${ic(s === 1 ? "i-arr-up" : "i-arr-down")}${s === 1 ? "Long" : "Short"}</span>`;
   const family = (s) => String(s || "").replace(/ \((forming|near)\)$/, "").split(", ")[0];
+  // the account a proposal goes to, shown only with several accounts at once (Settings, Accounts at once)
+  const several = () => !!(root.LiveView && LiveView.book && LiveView.book.slots > 1);
+  const acctPill = (id) => (id && several() ? `<span class="pill sm day-choices-acct">Account ${attr(id)}</span>` : "");
   const callPill = (c) => (c ? `<span class="pill sm ${c.choice === "take" ? "run" : ""}">${c.choice === "take" ? "Taken" : "Skipped"}</span>` : "");
   function paint() {
     const d = $("dayChoices"); if (!d) return;
@@ -101,8 +104,8 @@
     $("dayChoicesSum").textContent = plain(`${wait.length ? `${wait.length} alert${wait.length === 1 ? "" : "s"} can be chosen now.` : "No alert can be chosen now."} You place every order yourself. A trade counts in your accounts only once you take it here.`);
     // the platform's warnings: an order he confirmed that is no longer valid. He cancels it on Kraken, then says so here
     const xs = (ans && ans.toCancel) || [];
-    const cancels = xs.length ? `<h4 class="day-choices-h">Orders to cancel</h4><ul class="day-choices-open">${xs.map((x) => `<li><button type="button" class="day-choices-alert day-choices-cancel" data-cancel="${attr(x.id)}" aria-pressed="${cancelPick === x.id}"><b>${t((x.facts || {}).coin)}</b>${side((x.facts || {}).side)}<span class="day-choices-why">${t(x.why)}</span></button></li>`).join("")}</ul>` : "";
-    const list = wait.length ? `<h4 class="day-choices-h">Alerts now</h4><ul class="day-choices-open">${wait.map((f) => `<li><button type="button" class="day-choices-alert" data-choose="${attr(f.id)}" aria-pressed="${pick === f.id}"><b>${t(f.coin)}</b>${side(f.side)}<span class="k">${t(family(f.setup))}</span><span class="k">${t(C.toConfirm(f) ? "Filled, not confirmed" : STEP[f.live.state] || "")}</span>${callPill(mine.get(f.id))}</button></li>`).join("")}</ul>` : "";
+    const cancels = xs.length ? `<h4 class="day-choices-h">Orders to cancel</h4><ul class="day-choices-open">${xs.map((x) => `<li><button type="button" class="day-choices-alert day-choices-cancel" data-cancel="${attr(x.id)}" aria-pressed="${cancelPick === x.id}"><b>${t((x.facts || {}).coin)}</b>${side((x.facts || {}).side)}${acctPill(x.account)}<span class="day-choices-why">${t(x.why)}</span></button></li>`).join("")}</ul>` : "";
+    const list = wait.length ? `<h4 class="day-choices-h">Alerts now</h4><ul class="day-choices-open">${wait.map((f) => `<li><button type="button" class="day-choices-alert" data-choose="${attr(f.id)}" aria-pressed="${pick === f.id}"><b>${t(f.coin)}</b>${side(f.side)}<span class="k">${t(family(f.setup))}</span><span class="k">${t(C.toConfirm(f) ? "Filled, not confirmed" : STEP[f.live.state] || "")}</span>${acctPill(f.book && ["next", "proposed"].includes(f.book.book) ? f.book.accountId : null)}${callPill(mine.get(f.id))}</button></li>`).join("")}</ul>` : "";
     const form = pick ? formHtml() : "";
     const rows = C.scoreRows(ans && ans.groups);
     const score = rows.length
@@ -119,7 +122,7 @@
   function formHtml() {
     const f = (rec && rec.facts) || {}, reasons = (ans && ans.reasons) || { take: [], skip: [] };
     if (!rec) return `<div class="day-choices-form" aria-busy="true"><span class="skel-bar" style="width:60%"></span></div>`;
-    const kv = [["Setup", f.setup], ["Step", STEP[f.state] || "-"], ["Level", px(f.level)], ["Entry", px(f.entry)], ["Stop", px(f.stop)], ["Target", px(f.target)], ["Alert at", `${when(f.alertAt)} Berlin`]];
+    const kv = [["Setup", f.setup], ["Step", STEP[f.state] || "-"], ["Level", px(f.level)], ["Entry", px(f.entry)], ["Stop", px(f.stop)], ["Target", px(f.target)], ["Alert at", `${when(f.alertAt)} Berlin`], ...(rec.account && several() ? [["Account", rec.account]] : [])];
     const seg = (name, items, cur, at) => `<div class="review-seg day-choices-seg" role="group" aria-label="${name}">${items.map(([k, w]) => `<button type="button" ${at}="${attr(k)}" aria-pressed="${cur === k}">${t(w)}</button>`).join("")}</div>`;
     const lines = C.recordLines(rec.record);
     // a take only for a trade the bodyguard proposes, a skip only before the fill. After the fill his choice stays
@@ -147,7 +150,7 @@
     if (!pick || busy) return;
     busy = true; paint();
     try {
-      const r = await fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pick, choice: draft.choice, reason: draft.reason, note: draft.note }) });
+      const r = await fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pick, choice: draft.choice, reason: draft.reason, note: draft.note, ...(draft.choice === "take" && rec && rec.account ? { account: rec.account } : {}) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || j.message || r.statusText);
       if (typeof toast === "function") toast(`Saved: ${draft.choice === "take" ? "taken" : "skipped"}, ${draft.reason}`, false);
@@ -157,12 +160,14 @@
     } catch (e) { if (typeof toast === "function") toast(`Not saved: ${e.message}`, true); }
     busy = false; paint();
   }
-  // his word that he cancelled the order on Kraken: the take stays in the record and leaves his accounts
+  // his word that he cancelled the order on Kraken: the take stays in the record and leaves his accounts. With several
+  // accounts it names the account he confirmed it on
+  const cancelAcct = () => { const x = ((ans && ans.toCancel) || []).find((c) => c.id === cancelPick); return (x && x.account) || null; };
   async function cancelled() {
     if (!cancelPick || busy) return;
     busy = true; paint();
     try {
-      const r = await fetch("/api/live/choices/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cancelPick }) });
+      const r = await fetch("/api/live/choices/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: cancelPick, ...(cancelAcct() ? { account: cancelAcct() } : {}) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || j.message || r.statusText);
       if (typeof toast === "function") toast("Saved: the order is cancelled", false);
