@@ -15,10 +15,13 @@
 //                  the window, from the one that took the line, that closes back inside ({ at, knownAt, close }) or null.
 //                  takenBefore: the first candle between the two sessions that traded past the line, or null. dir: the way a
 //                  turn would go (-1 after the high is taken). cisd: below, searched from takenAt to the window's end.
-//   cisd(bars, fromIdx, dir, { until, maxBack }) -> { at, knownAt, dir, line, runFrom, extreme, extremeAt, close } or null:
-//                  the change in state of delivery after a sweep. The extreme since fromIdx, the run of candles of the
-//                  sweep's way that made it (the last such candle at or before the extreme, back to the first of its run),
-//                  and the first later candle whose close is past the run's first open (dir 1: above it). A doji ends a run.
+//   cisd(bars, fromIdx, dir, { until, maxBack, smallBody }) -> { at, knownAt, dir, line, runFrom, extreme, extremeAt, close }
+//                  or null: the change in state of delivery after a sweep. The extreme since fromIdx, the run of candles of
+//                  the sweep's way that made it (the last such candle at or before the extreme, back to the first of its
+//                  run), and the first later candle whose close is past the run's first open (dir 1: above it). A doji ends
+//                  a run. One small opposite candle inside a run does not (a body under smallBody times the median body of
+//                  the run, CISD_DEFAULTS). A run that ends before fromIdx counts only when its first open is past the
+//                  extreme, and the extreme's own candle is never its CISD.
 //   rangeQuality(ranges, { lookback, wide, narrow, minHistory }) -> the ranges with { width, median, ratio, tooWide,
 //                  tooNarrow, closePos }: the width against the median of the `lookback` complete ranges of its kind before
 //                  it. Numbers to name, not rules (RANGE_DEFAULTS). null while fewer than minHistory came before.
@@ -77,10 +80,27 @@
     return null;
   }
 
-  const isUp = (b) => b.close > b.open, isDown = (b) => b.close < b.open;
+  const median = (xs) => { const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const isUp = (b) => b.close > b.open, isDown = (b) => b.close < b.open, body = (b) => Math.abs(b.close - b.open);
+  // L3 Smart Risk draws his CISD line at the first open of a run that holds one small red candle (FRAMES3 row 9). Small is a
+  // body under smallBody times the median body of the run's own candles, fixed before any data.
+  const CISD_DEFAULTS = Object.freeze({ maxBack: 10, smallBody: 0.5 });
+  // the first candle of the run that ends at `end`: back through the sweep's way, carrying one small opposite candle
+  function runStart(bars, end, ofSweep, against, smallBody) {
+    let first = end;
+    while (first > 0 && ofSweep(bars[first - 1])) first--;
+    const k = first - 1; // the candle that ended the run
+    if (k < 1 || !against(bars[k]) || !ofSweep(bars[k - 1])) return first;
+    let wider = k - 1;
+    while (wider > 0 && ofSweep(bars[wider - 1])) wider--;
+    const bodies = [];
+    for (let j = wider; j <= end; j++) if (j !== k) bodies.push(body(bars[j]));
+    return body(bars[k]) < smallBody * median(bodies) ? wider : first;
+  }
   function cisd(bars, fromIdx, dir, o = {}) {
-    const until = o.until == null ? Infinity : o.until, maxBack = o.maxBack == null ? 10 : o.maxBack;
-    const ofSweep = dir > 0 ? isDown : isUp; // a low is swept by down candles, a high by up candles
+    const until = o.until == null ? Infinity : o.until, maxBack = o.maxBack == null ? CISD_DEFAULTS.maxBack : o.maxBack;
+    const smallBody = o.smallBody == null ? CISD_DEFAULTS.smallBody : o.smallBody;
+    const ofSweep = dir > 0 ? isDown : isUp, against = dir > 0 ? isUp : isDown; // a low is swept by down candles
     let ext = -1;
     for (let i = fromIdx; i < bars.length && bars[i].time < until; i++) {
       const b = bars[i];
@@ -88,9 +108,10 @@
       let end = ext;
       while (end >= 0 && ext - end <= maxBack && !ofSweep(bars[end])) end--;
       if (end < 0 || ext - end > maxBack || i <= end) continue;
-      let first = end;
-      while (first > 0 && ofSweep(bars[first - 1])) first--;
-      const line = bars[first].open;
+      const first = runStart(bars, end, ofSweep, against, smallBody), line = bars[first].open;
+      // A run found before the search start did not make the search's extreme (V1-b, FRAMES3 row 8). It counts only when
+      // its first open is past that extreme, and never with the extreme's own candle as its CISD.
+      if (end < fromIdx && (i === ext || (dir > 0 ? line <= bars[ext].low : line >= bars[ext].high))) continue;
       if (dir > 0 ? b.close > line : b.close < line) {
         return { at: b.time, knownAt: b.time + (o.tfMs || (bars[1] ? bars[1].time - bars[0].time : 0)), dir, line, runFrom: bars[first].time, extreme: dir > 0 ? bars[ext].low : bars[ext].high, extremeAt: bars[ext].time, close: b.close };
       }
@@ -125,7 +146,6 @@
     return out;
   }
 
-  const median = (xs) => { const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   function rangeQuality(ranges, opts) {
     const o = Object.assign({}, RANGE_DEFAULTS, opts), seen = {};
     return ranges.map((r) => {
@@ -175,5 +195,5 @@
     return { dir, risk, roomR: line ? Math.abs(line.y - entry) / risk : Infinity, line };
   }
 
-  return { KEYS, RANGE_DEFAULTS, windowOf, sessionRanges, sessionSweeps, cisd, rangeQuality, previousCandle, previousLines, levelsAt, room };
+  return { KEYS, RANGE_DEFAULTS, CISD_DEFAULTS, windowOf, sessionRanges, sessionSweeps, cisd, rangeQuality, previousCandle, previousLines, levelsAt, room };
 });

@@ -112,6 +112,56 @@ test("CISD: after the sweep, the first close past the open of the run of candles
   assert.strictEqual(S.cisd(atLine, BARS.findIndex((b) => b.time === at(7, 22)), -1, { until: at(7, 30) }), null);
 });
 
+// Bars read off the teachers' frames by eye (autolab/theses/FRAMES3/note.md rows 8 and 9), one every 15 minutes.
+const Q = 15 * MIN, q = (i, o, h, l, c) => ({ time: i * Q, open: o, high: h, low: l, close: c });
+// L3 Smart Risk, EURUSD: a run of green candles with one small red inside it, the green sweep candle (4), then the fall. His
+// CISD line is 1.1571, the open of the run's first green candle (1), and the close under it comes at candle 13.
+const L3 = [
+  q(0, 1.159, 1.1592, 1.156, 1.1571), q(1, 1.1571, 1.1588, 1.1563, 1.1585), q(2, 1.1585, 1.1612, 1.1583, 1.1611),
+  q(3, 1.1612, 1.1614, 1.1605, 1.1609), q(4, 1.1608, 1.16245, 1.1606, 1.162), q(5, 1.162, 1.1622, 1.1612, 1.1615),
+  q(6, 1.1615, 1.16235, 1.1598, 1.1605), q(7, 1.1605, 1.1607, 1.1591, 1.1593), q(8, 1.1594, 1.1596, 1.159, 1.1595),
+  q(9, 1.159, 1.1591, 1.1575, 1.1578), q(10, 1.1578, 1.158, 1.1573, 1.1579), q(11, 1.158, 1.1597, 1.1578, 1.1595),
+  q(12, 1.1595, 1.1597, 1.1585, 1.1588), q(13, 1.1588, 1.159, 1.1565, 1.1567),
+];
+// V1-b, US 100 from 03:15 New York: a down run at 03:15 to 03:30 before the window, up candles to the window's first candle
+// (05:00, index 7), then four down candles 05:15 to 06:00 from the line 29,528.6, the 06:15 wick to 29,479.7 and the close
+// above the line at 07:15 (index 16, 29,542.5). His stop is the 06:15 wick.
+const V1B = [
+  q(0, 29481, 29484, 29466, 29470), q(1, 29470, 29472, 29450, 29455), q(2, 29455, 29470, 29453, 29468),
+  q(3, 29468, 29482, 29466, 29480), q(4, 29480, 29492, 29478, 29490), q(5, 29490, 29498, 29488, 29496),
+  q(6, 29496, 29502, 29494, 29500), q(7, 29500, 29530, 29490, 29528.6), q(8, 29528.6, 29532, 29510, 29512),
+  q(9, 29512, 29514, 29495, 29500), q(10, 29500, 29502, 29488, 29492), q(11, 29492, 29494, 29482, 29485),
+  q(12, 29485, 29500, 29479.7, 29497), q(13, 29497, 29512, 29495, 29510), q(14, 29510, 29513, 29501, 29505),
+  q(15, 29505, 29522, 29503, 29520), q(16, 29520, 29545, 29518, 29542.5),
+];
+
+test("CISD: a run carries one small opposite candle, so the line is the teacher's (L3 Smart Risk)", () => {
+  // Before this fix the run ended at the small red candle 3: the line was 1.1608 and the CISD fired at candle 6
+  const c = S.cisd(L3, 4, -1, { tfMs: Q });
+  assert.deepStrictEqual([c.at, c.line, c.runFrom, c.extreme, c.extremeAt, c.close], [13 * Q, 1.1571, 1 * Q, 1.16245, 4 * Q, 1.1567]);
+  // small is a body under half the median body of the run's own candles: a red body of 8 pips is not small, the run ends
+  const big = L3.map((b, i) => (i === 3 ? Object.assign({}, b, { close: 1.16, low: 1.1598 }) : b));
+  assert.deepStrictEqual([S.cisd(big, 4, -1, { tfMs: Q }).at, S.cisd(big, 4, -1, { tfMs: Q }).line], [6 * Q, 1.1608]);
+  // the size is a number a card can name: with none, no candle is small
+  assert.strictEqual(S.cisd(L3, 4, -1, { tfMs: Q, smallBody: 0 }).line, 1.1608);
+  assert.strictEqual(S.CISD_DEFAULTS.smallBody, 0.5);
+  // only one: a second small red further back ends the run there
+  const two = L3.map((b, i) => (i === 1 ? Object.assign({}, b, { close: 1.157 }) : i === 0 ? q(0, 1.1565, 1.1572, 1.156, 1.1571) : b));
+  assert.strictEqual(S.cisd(two, 4, -1, { tfMs: Q }).line, 1.1585);
+});
+
+test("CISD: a run before the search start never makes its first candle its own CISD (V1-b)", () => {
+  // Before this fix a search from the window's first candle (05:00) found the down run of 03:15 before it and returned the
+  // 05:00 candle itself, the line 29,481 under its own low. The teacher's CISD is the close above 29,528.6 at 07:15.
+  const c = S.cisd(V1B, 7, 1, { tfMs: Q });
+  assert.deepStrictEqual([c.at, c.line, c.runFrom, c.extreme, c.extremeAt, c.close], [16 * Q, 29528.6, 8 * Q, 29479.7, 12 * Q, 29542.5]);
+  // a hammer: the first candle of the search wicks under a down run before it and closes above the run's open. It is its
+  // own extreme, so it is not its own CISD. The next close above the line is.
+  const hammer = [q(0, 101, 101.2, 99.8, 100), q(1, 100, 101.6, 99, 101.5), q(2, 101.5, 102.2, 101.2, 102)];
+  const h = S.cisd(hammer, 1, 1, { tfMs: Q });
+  assert.deepStrictEqual([h.at, h.line, h.extreme], [2 * Q, 101, 99]);
+});
+
 test("range skip: too wide or too narrow against the median of the earlier ranges of its kind", () => {
   // 8 Asia ranges, widths 2, 2, 2, 2, 2, then 5 (wide), 0.5 (narrow), 2.2 (fit)
   const widths = [2, 2, 2, 2, 2, 5, 0.5, 2.2];
@@ -210,4 +260,25 @@ test("no lookahead: ranges, sweeps, CISDs and range checks known at a cut are th
     }
     assert.ok(seen > 0, `${n}m the walk held sweeps to compare`);
   }
+});
+
+test("no lookahead: a CISD cut at each candle from the take to its own close is null before it and the same after it", () => {
+  const all = walk(8 * 1440, MIN, 21, Date.UTC(2026, 2, 2));
+  let seen = 0;
+  for (const n of [1, 5, 15]) {
+    const bars = n === 1 ? all : agg(all, n), ms = n * MIN, idx = (t) => bars.findIndex((b) => b.time === t);
+    for (const [a, b] of [["Asia", "London"], ["London", "NYAM"], ["NYAM", "NYPM"]]) {
+      for (const x of S.sessionSweeps(bars, ms, { swept: a, window: b })) {
+        if (!x.cisd) continue;
+        seen++;
+        const from = idx(x.takenAt), at = idx(x.cisd.at), o = { until: x.windowTo, tfMs: ms };
+        for (let cut = from + 1; cut <= Math.min(at + 1, from + 40); cut++) {
+          const c = S.cisd(bars.slice(0, cut), from, x.dir, o);
+          assert.deepStrictEqual(c, cut > at ? x.cisd : null, `${n}m ${a} ${x.side} cut ${cut - from} after the take`);
+        }
+        if (at + 1 > from + 40) assert.deepStrictEqual(S.cisd(bars.slice(0, at + 1), from, x.dir, o), x.cisd);
+      }
+    }
+  }
+  assert.ok(seen > 10, "the walk holds CISDs");
 });
