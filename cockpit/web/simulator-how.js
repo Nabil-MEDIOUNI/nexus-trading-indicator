@@ -230,7 +230,7 @@
 
   const can = () => sim && sim.status === "locked";
   const tradeLink = (t) => `<a href="/simulator/${esc(sim.id)}/days/${esc(t.round)}">Day ${t.day}, ${SIDE[t.side]}</a>`;
-  const nameForm = (kind, id, no) => `<form class="sim-naming" data-name="${kind}:${esc(id)}"><label>Name<input name="name" maxlength="40" required autocomplete="off"></label><div class="review-btns"><button type="submit" class="btn primary">Name it</button><button type="button" class="btn" data-how="${kind}:${esc(id)}:decline">${no}</button></div></form>`;
+  const nameForm = (kind, id, no) => `<form class="sim-naming" data-name="${kind}:${esc(id)}"><label>Name<input name="name" maxlength="40" required autocomplete="off" value="${val(drafts[`name:${kind}:${id}`] || "")}"></label><div class="review-btns"><button type="submit" class="btn primary">Name it</button><button type="button" class="btn" data-how="${kind}:${esc(id)}:decline">${no}</button></div></form>`;
 
   function lineHtml(x) {
     const ev = `Rests on ${plural(x.trades, "trade", "trades")}, ${plural(x.passes, "pass", "passes")}`;
@@ -513,7 +513,9 @@
       return answer(() => API().point(sim.id, li.dataset.round, li.dataset.trade, to, API().newKey()), token);
     }
   });
-  document.addEventListener("input", (e) => { // his words on a condition, kept through the repaints of a count
+  document.addEventListener("input", (e) => { // his unsent words, kept through the repaints of a count or an answer
+    const n = e.target.closest && e.target.closest("#simHowBox .sim-naming[data-name]");
+    if (n) drafts[`name:${n.dataset.name}`] = e.target.value;
     const f = e.target.closest && e.target.closest("#simHowBox .sim-correct[data-cond]");
     if (f) drafts[f.dataset.cond] = e.target.value;
     const g = e.target.closest && e.target.closest("#simHowBox .sim-correct[data-mine]");
@@ -523,7 +525,10 @@
     const f = e.target;
     if (!el || !el.contains(f)) return;
     e.preventDefault();
-    if (f.dataset.name) { const [kind, id] = f.dataset.name.split(":"); return answer(() => API().howDo(sim.id, kind, id, "name", { name: f.name.value }, API().newKey()), token); }
+    if (f.dataset.name) {
+      const at = f.dataset.name, [kind, id] = at.split(":");
+      return answer(() => API().howDo(sim.id, kind, id, "name", { name: f.name.value }, API().newKey()), token).then((ok) => { if (ok) delete drafts[`name:${at}`]; });
+    }
     if (f.dataset.rename) return answer(() => API().howDo(sim.id, "setups", f.dataset.rename, null, { name: f.name.value }, API().newKey()), token);
     if (f.dataset.cond) {
       const at = f.dataset.cond, [kind, id] = at.split(":");

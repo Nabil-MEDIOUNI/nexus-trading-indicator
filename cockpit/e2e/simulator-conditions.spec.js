@@ -23,10 +23,14 @@ test("a kept line becomes a condition he keeps or corrects, his bar comes first,
   const how = page.locator("#simHow");
   await how.getByRole("button", { name: "Read my days" }).click();
   const line = (start) => how.locator(".sim-line").filter({ has: page.locator(".sim-line-w", { hasText: start }) });
-  for (const start of KEEP) await line(start).getByRole("button", { name: "Keep it" }).click();
+  for (const start of KEEP.slice(0, -1)) await line(start).getByRole("button", { name: "Keep it" }).click();
   const setups = page.locator("#simSetups");
   const prop = setups.locator(".sim-how-setup").filter({ hasText: "Proposed" }).first();
   await prop.getByLabel("Name").fill("London sweep long");
+  // a name typed, then the page repaints with the next answer: the name he typed stays
+  await line(KEEP[KEEP.length - 1]).getByRole("button", { name: "Keep it" }).click();
+  await expect(line(KEEP[KEEP.length - 1]).getByRole("button", { name: "Turn it into a condition" })).toBeVisible();
+  await expect(prop.getByLabel("Name")).toHaveValue("London sweep long");
   await prop.getByRole("button", { name: "Name it" }).click();
   const setup = setups.locator(".sim-how-setup", { has: page.locator("h4", { hasText: "London sweep long" }) });
   await expect(setup.locator("h5", { hasText: "Its check" })).toBeVisible();
