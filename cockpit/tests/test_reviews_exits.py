@@ -219,3 +219,129 @@ class AStopEntry(unittest.TestCase):
         self.assertNotEqual(
             got["exit"], "not triggered"
         )  # a sell limit at 100.0 fills on a trade above it
+
+
+R_ROW = {
+    "id": "live|BTC|r|1|long",
+    "coin": "BTC",
+    "tf": "5m",
+    "side": 1,
+    "kz": "NYAM",
+    "setup": "R, New York open range breakout",
+    "orderAt": AT,
+    "entry": 100.5,
+    "stop": 99.0,
+    "target": 103.5,
+    "order": 100.5,
+    "stopEntry": True,
+    "targetR": 2,
+    "expiresAt": AT + 10 * M,
+    "filledAt": AT + M,
+    "live": {"state": "active", "since": AT + M},
+    "source": "live",
+}
+
+
+class AStopEntryRow(unittest.TestCase):
+    """A stop entry's row keeps what the strict player needs (the import), and the server settles it from its order as the
+    backtest does (outcome_from_minutes), never as a market entry at the order's minute."""
+
+    def test_the_import_keeps_a_stop_entrys_four_fields(self):
+        got = backtest_store._backtest_trade(R_ROW)
+        self.assertEqual(
+            {k: got.get(k) for k in ("stopEntry", "order", "targetR", "expiresAt")},
+            {
+                "stopEntry": True,
+                "order": 100.5,
+                "targetR": 2.0,
+                "expiresAt": AT + 10 * M,
+            },
+        )
+        self.assertEqual(got["filledAt"], AT + M)
+        # a row that says stopEntry without its order keeps none of them
+        half = dict(R_ROW)
+        del half["order"]
+        got = backtest_store._backtest_trade(half)
+        for k in ("stopEntry", "order", "targetR", "expiresAt", "filledAt"):
+            self.assertNotIn(k, got)
+        # a market entry has none either
+        got = backtest_store._backtest_trade(dict(SHORT, live={"state": "active"}))
+        self.assertNotIn("stopEntry", got)
+
+    def test_a_stop_entry_is_played_from_its_order_as_the_backtest_plays_it(self):
+        # a buy stop at 100.5, stop 99 (risk 1.5), target 2R from the fill, ordered at AT, cancelled at AT + 10 minutes
+        f = {
+            "side": 1,
+            "orderAt": AT,
+            "entry": 100.5,
+            "order": 100.5,
+            "stop": 99.0,
+            "target": 103.5,
+            "stopEntry": True,
+            "targetR": 2,
+            "expiresAt": AT + 10 * M,
+            "live": {"state": "active"},
+        }
+        rows = [
+            [AT, 100, 100.4, 99.8, 100.2, 1],  # under the order: no fill
+            [
+                AT + M,
+                100.3,
+                100.6,
+                100.2,
+                100.5,
+                1,
+            ],  # fills at 100.5, the target counts from the next minute
+            [
+                AT + 2 * M,
+                100.5,
+                103.6,
+                100.4,
+                103.5,
+                1,
+            ],  # through the target by more than a tick
+        ]
+        got = backtest_store.outcome_from_minutes(f, rows, AT + 3 * M, 0.01)
+        self.assertEqual(
+            (got["exit"], got["at"], got["R"], got["filledAt"]),
+            ("target", AT + 2 * M, 2, AT + M),
+        )
+        # a minute that opens past the order fills at its open, the target 2R from there (100.7 + 2 x 1.7 = 104.1)
+        gap = [rows[0], [AT + M, 100.7, 104.2, 100.6, 104.0, 1]]
+        got = backtest_store.outcome_from_minutes(
+            dict(f, entry=100.7, target=104.1), gap, AT + 2 * M, 0.01
+        )
+        self.assertEqual((got["exit"], got["R"]), ("target", 2))
+        # nothing reaches the order before it expires: no trade is said
+        late = [rows[0], [AT + 10 * M, 100.3, 100.6, 100.2, 100.5, 1]]
+        got = backtest_store.outcome_from_minutes(f, late, AT + 11 * M, 0.01)
+        self.assertTrue(got is None or got["exit"] is None, got)
+
+    def test_the_server_settles_an_imported_stop_entry_with_the_backtests_r(self):
+        # played as a market entry it would fill at 99.5, the open of the order's minute, and end at 8R. The backtest's
+        # stop entry fills at 100.5 and ends at 2R
+        d = base.server.shared.REVIEWS_DIR
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):
+            if f.endswith((".json", ".jsonl")):
+                os.remove(os.path.join(d, f))
+        rows = [
+            [AT, 99.5, 99.9, 99.4, 99.8, 1],  # under the order
+            [AT + M, 100.0, 100.6, 99.9, 100.5, 1],  # the buy stop fills at 100.5
+            [
+                AT + 2 * M,
+                100.5,
+                103.6,
+                100.4,
+                103.5,
+                1,
+            ],  # 2R from the fill (103.5) traded through
+        ]
+        backtest_store.import_backtest_trades(d, [R_ROW], source="live")
+        ended = backtest_store.settle_live(
+            d, lambda coin, a, z: [r for r in rows if a <= r[0] <= z], now=AT + 3 * M
+        )
+        self.assertEqual(ended, [R_ROW["id"]])
+        got = backtest_store.backtest_trades(d)[0]
+        self.assertEqual((got["result"]["exit"], got["result"]["R"]), ("target", 2))
+        self.assertEqual(got["filledAt"], AT + M)

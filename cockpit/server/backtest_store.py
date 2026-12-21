@@ -223,6 +223,29 @@ def _plan(p, side):
     return out or None
 
 
+def _stop_entry(x):
+    """A stop entry's own fields, kept only when all four are real: stopEntry, order, targetR and expiresAt. filledAt
+    too once it filled. Any other row has none of them."""
+    if not (
+        x.get("stopEntry") is True
+        and _num(x.get("order"))
+        and x["order"] > 0
+        and _num(x.get("targetR"))
+        and x["targetR"] > 0
+        and _num(x.get("expiresAt"))
+    ):
+        return {}
+    out = {
+        "stopEntry": True,
+        "order": float(x["order"]),
+        "targetR": float(x["targetR"]),
+        "expiresAt": int(x["expiresAt"]),
+    }
+    if _num(x.get("filledAt")):
+        out["filledAt"] = int(x["filledAt"])
+    return out
+
+
 def _backtest_trade(x):
     """One backtest trade from the finder, checked: the coin, the timeframe, the killzone, the position, the facts as words."""
     if not isinstance(x, dict):
@@ -332,6 +355,10 @@ def _backtest_trade(x):
         "plan": _plan(x.get("plan"), x.get("side"))
         if live and live["state"] in ("forming", "near")  # a near row carries its level
         else None,
+        # a stop entry (a buy stop above the price, a sell stop below it): its order's price, its target in R from the
+        # fill and the minute its order is cancelled, what the strict player needs to play it as the backtest does
+        # (outcome_from_minutes), and the minute it filled, which the choosing reads (live_choosing.py)
+        **_stop_entry(x),
         "study": _text(x.get("study") or "", 400),
         # the second look: Claude's view of the order, as the import gave it
         "claude": (
@@ -758,21 +785,44 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     if not (entry and stop and target) or side not in (1, -1):
         return None
     start = int(f["orderAt"])
+    # a stop entry is played from its order, at the order's price, whatever state the detector gave it: the backtest's
+    # own rule (position_result.play_strict stop_entry), never a market entry at the order's minute
+    stop_entry = f.get("stopEntry") is True
     # a limit: an order that waits (state "entry"), or one that filled as a limit (state "active", order "limit")
     lv = f.get("live") or {}
-    market = lv.get("state") != "entry" and lv.get("order") != "limit"
+    market = (
+        not stop_entry and lv.get("state") != "entry" and lv.get("order") != "limit"
+    )
+    price = (f.get("order") or entry) if stop_entry else entry
+    target_r = f.get("targetR") if stop_entry else None
+    expires = f.get("expiresAt") if stop_entry else None
     holes = list(getattr(rows, "holes", ()) if holes is None else holes)
     tick = tick or position_result.tick_of_rows(rows)
     if not tick:
         return None
     got = position_result.play_strict(
-        rows, side, start, entry, stop, target, market, holes, tick, None
+        rows,
+        side,
+        start,
+        price,
+        stop,
+        None if target_r else target,
+        market,
+        holes,
+        tick,
+        target_r,
+        expires_at=expires,
+        stop_entry=stop_entry,
     )
     filled = None
     for r in rows:
         if r[0] < start:
             continue
-        if market or ((r[3] < entry) if side == 1 else (r[2] > entry)):
+        if stop_entry:
+            hit = (r[2] >= price) if side == 1 else (r[3] <= price)
+        else:
+            hit = market or ((r[3] < entry) if side == 1 else (r[2] > entry))
+        if hit:
             filled = int(r[0])
             break
     if got["exit"] in ("stop", "target"):
