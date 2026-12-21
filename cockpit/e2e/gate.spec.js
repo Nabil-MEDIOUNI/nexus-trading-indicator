@@ -8,7 +8,7 @@ const S = require("./status-helpers");
 const AT = Date.UTC(2026, 11, 13, 20, 10);
 const N = S.COINS.length;
 // the Simulator and Search lead the rail, a system's pages follow (shown once a system exists)
-const RAIL = ["railSimulator", "railSearch", "railLive", "railChart", "railReviews", "railForward", "railBacktest", "railStatistics", "railImprove", "railAccounts"];
+const RAIL = ["railSimulator", "railSearch", "railTrials", "railLive", "railChart", "railReviews", "railForward", "railBacktest", "railStatistics", "railImprove", "railAccounts"];
 const ask = (page) => page.evaluate(() => DeskStatus.ask());
 
 test("until every market is ready only Help and Settings open, and the page asked opens by itself once it is", async ({ page }) => {

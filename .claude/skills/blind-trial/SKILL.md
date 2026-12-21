@@ -18,7 +18,7 @@ step's answer as JSON. He follows the trial on the Trials page (`/trials/<id>`),
 
 ## Before anything
 
-1. Read `docs/lab-facts.md` (until it is there, `docs/research/`). An idea already tried the same way is never tried
+1. Read `docs/lab-facts.md`, the facts of what was already tried. An idea already tried the same way is never tried
    again. Say which past result it is closest to.
 2. His rules for the accounts come from his settings (`guard` in `cockpit/data/settings.json`: one trade at a time, a day
    stop at -1R, 5 trades a day, 3 a side, entries 08:00 to 22:00 Berlin). When his settings hold none, give them in the

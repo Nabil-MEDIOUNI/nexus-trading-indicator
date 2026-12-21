@@ -43,7 +43,7 @@ test.describe("home with no system", () => {
     for (const [url, panel] of [["/simulator", "#simulatorTab"], ["/simulator/new", "#simulatorTab"], ["/settings", "#settingsTab"], ["/help", "#helpTab"], ["/chart", "#chartTab"]]) {
       await page.goto(`${url}?asof=${ASOF}`);
       await expect(page.locator(panel), url).toBeVisible();
-      expect(await shownRail(page), url).toEqual(["Simulator", "Search", "Chart", "Help", "Settings"]);
+      expect(await shownRail(page), url).toEqual(["Simulator", "Search", "Trials", "Chart", "Help", "Settings"]);
       // the clock, the bell and the shortcuts. Today's session only on the Chart, never the detector's state, Pause or the account
       await expect.poll(() => shownTop(page), url).toEqual(url === "/chart" ? ["deskStatus", "kzPill", ...HOME_TOP.slice(1)] : HOME_TOP);
       await expect(page.locator("#liveChip"), url).toBeHidden();
@@ -105,7 +105,7 @@ test.describe("home with no system", () => {
 test.describe("home, a system exists", () => {
   test("home stays home: the system's pages wait inside it, its notifications reach him anywhere", async ({ page }) => {
     await page.goto(`/simulator?asof=${ASOF}`);
-    expect(await shownRail(page)).toEqual(["Simulator", "Search", "Chart", "Help", "Settings"]);
+    expect(await shownRail(page)).toEqual(["Simulator", "Search", "Trials", "Chart", "Help", "Settings"]);
     await expect.poll(() => shownTop(page)).toEqual(HOME_TOP);
     expect(await bellFilters(page)).toEqual(["", "unread", "setup", "trade", "alert"]);
     await page.goto(`/chart?asof=${ASOF}`);
@@ -121,7 +121,7 @@ test.describe("inside a system", () => {
   test("its pages carry its rail, the detector's state, Pause and the account, and today's session", async ({ page }) => {
     await page.goto(`${SYS}/live?asof=${ASOF}`);
     await expect(page.locator("#liveTab")).toBeVisible();
-    expect(await shownRail(page)).toEqual(["Simulator", "Search", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve", "Help", "Settings"]);
+    expect(await shownRail(page)).toEqual(["Simulator", "Search", "Trials", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve", "Help", "Settings"]);
     expect(await bellFilters(page)).toEqual(["", "unread", "setup", "trade", "alert"]);
     await expect.poll(() => shownTop(page)).toEqual(expect.arrayContaining(["deskStatus", "kzPill", "top-status", "pauseBtn", "alertsBtn", "shortcutsBtn"]));
     await expect(page.locator("#liveChip")).toBeVisible();
@@ -215,7 +215,7 @@ test.describe("an address of nothing", () => {
       await expect(page.locator(".empty-state"), p).toContainText("Page not found");
       await expect(page.locator(".empty-state a"), p).toHaveText("Simulator");
       await expect(page.locator("#rail [aria-current=page]"), p).toHaveCount(0); // nothing lit: this is no page of the rail
-      expect(await shownRail(page), p).toEqual(["Simulator", "Search", "Chart", "Help", "Settings"]);
+      expect(await shownRail(page), p).toEqual(["Simulator", "Search", "Trials", "Chart", "Help", "Settings"]);
       await expect(page).toHaveTitle(/Page not found/);
     }
     await page.locator(".empty-state a").click();
