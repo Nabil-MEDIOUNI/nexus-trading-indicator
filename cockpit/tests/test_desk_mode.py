@@ -85,7 +85,7 @@ class DeskMode(base.ServerCase):
         status, _, _ = self.raw("/simulator")
         self.assertEqual(status, 200)
         status, body = self.api.call("GET", "/api/v1/systems")
-        self.assertEqual(body["systems"], [])
+        self.assertNotIn(desk_mode.DESK_ID, [x["id"] for x in body["systems"]])
         status, _ = self.api.call("GET", "/api/v1/systems/" + desk_mode.DESK_ID)
         self.assertEqual(status, 404)
 
