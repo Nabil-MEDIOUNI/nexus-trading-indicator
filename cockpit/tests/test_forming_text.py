@@ -76,7 +76,7 @@ class Words(unittest.TestCase):
                 for s in got:
                     self.assertEqual(reviews_replies.plain_text(s), s, c["name"])
                     self.assertNotRegex(s, r"[;\u2012-\u2015]|[Ff]ee")
-        self.assertEqual(n, 4)
+        self.assertEqual(n, 6)
 
     def test_a_row_of_no_card_keeps_its_words(self):
         f = dict(card(), plan={"need5": 100.0})
@@ -358,6 +358,53 @@ class Defaults(unittest.TestCase):
             self.assertEqual(len(pushed), 1, "inside the hours it rings")
             notify.deliver("Test", "x", kind="test", due=night, wait=True)
             self.assertEqual(len(pushed), 2, "the test alert always goes")
+
+
+class StopEntry(unittest.TestCase):
+    """NEAR7 (setups/near7): one stop order a session. Its alerts say a stop order, never a limit."""
+
+    def row(self, **o):
+        f = {
+            "coin": "ETH",
+            "side": -1,
+            "setup": "NEAR7",
+            "entry": 3412.5,
+            "stop": 3440.25,
+            "target": 3357.0,
+            "stopEntry": True,
+            "order": 3412.5,
+            "live": {"state": "entry", "since": 1797687480000},
+        }
+        f.update(o)
+        return f
+
+    def test_an_order_that_stands_is_a_stop_order(self):
+        self.assertEqual(
+            notify._said(self.row(), "enter"),
+            "ETH short: a stop order stands at 3412.5",
+        )
+        limit = self.row(stopEntry=None)
+        self.assertEqual(
+            notify._said(limit, "enter"), "ETH short: a limit order stands at 3412.5"
+        )
+        filled = self.row(live={"state": "active", "since": 1797687540000})
+        self.assertEqual(notify._said(filled, "enter"), "ETH short: entered at 3412.5")
+
+    def test_the_forming_card_of_a_stop_order(self):
+        f = self.row(
+            live={"state": "forming", "since": 1797687300000},
+            plan={
+                "key": "stop",
+                "expected": True,
+                "entry": 3412.5,
+                "stop": 3440.25,
+                "target": 3357.0,
+            },
+        )
+        self.assertTrue(notify.one_order(f))
+        self.assertEqual(
+            notify.forming_title(f, "next"), "ETH short: set a sell stop at 3412.5"
+        )
 
 
 if __name__ == "__main__":

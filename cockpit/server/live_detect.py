@@ -104,6 +104,9 @@ class Detector(threading.Thread):
         # minutes up to date (seconds: the page waits), "detecting" while the run back reads them (the page shows its rows, which
         # the server already ended from the fresh minutes)
         self.phase = "candles" if self.woke_at else None
+        # the moments a setup asked a run at (tools/detect-live.js wake: an order minute), ms, from the last run. The next
+        # one past is run 20 seconds after its minute, once the keeper stored that minute (wake_due)
+        self.wakes = []
 
     def stop(self):
         self._halt.set()
@@ -165,6 +168,16 @@ class Detector(threading.Thread):
                 self.log(f"the notification failed: {e}")
         return changed
 
+    def wake_due(self, now):
+        """The wake to run now (ms) or None: the first asked moment whose minute closed 20 seconds ago or more. Moments
+        already past by more than a 5m cycle are dropped (the 5m run read them)."""
+        now_ms = now * 1000
+        self.wakes = [t for t in self.wakes if now_ms - t < self.cycle * 1000]
+        for t in self.wakes:
+            if now_ms >= t + 20_000:
+                return t
+        return None
+
     def near_due(self, now):
         """The next near read: 20 seconds after the next minute, when the keeper has stored the minute that closed."""
         return now - (now % 60) + 20 + (60 if now % 60 >= 20 else 0)
@@ -224,6 +237,11 @@ class Detector(threading.Thread):
         trades = got.get("trades") if isinstance(got, dict) else None
         if not isinstance(trades, list):
             raise RuntimeError("the detector printed no trades")
+        self.wakes = sorted(
+            int(t)
+            for t in (got.get("wake") or [])
+            if isinstance(t, (int, float)) and not isinstance(t, bool)
+        )
         for e in (got.get("errors") or [])[:3]:
             self.log(f"live detection skipped a coin: {e}")
         if self.keep:
@@ -361,6 +379,25 @@ class Detector(threading.Thread):
                     nxt = self.due(self.clock())
             elif self.woke_at and now >= self.retry_at and self.catch_up():
                 nxt = self.due(self.clock())
+            elif self.wake_due(now) is not None:
+                at = self.wake_due(now)
+                self.wakes = [t for t in self.wakes if t != at]
+                until = self.clock() + 40
+                while (
+                    not self._halt.is_set()
+                    and self.clock() < until
+                    and not self.ready(at)
+                ):
+                    self._halt.wait(min(2.0, self.tick))
+                try:
+                    self.once()
+                except Exception as e:  # noqa: BLE001 (the next cycle tries again)
+                    self.log(
+                        f"live detection at an order minute failed: {str(e)[-300:]}"
+                    )
+                    self.last_error = str(e)[-300:]
+                    self.last_error_at = int(self.clock() * 1000)
+                    self.record(ok=False, error=self.last_error)
             elif now >= nxt:
                 nxt = self.due(now)
                 self.wait_ready(now)

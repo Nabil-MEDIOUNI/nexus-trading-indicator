@@ -158,7 +158,8 @@
     const row = (f, cells) => `<tr data-id="${esc(f.id)}" data-coin="${esc(f.coin)}" tabindex="0" aria-label="${esc(`${f.coin} ${sideW(f)}, open the trade`)}">${cells}</tr>`;
     const yours = open.map((f) => { const [p, r, g] = liveCells(f), tn = toneOf(f); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td class="mono">${sinceCell(f.orderAt)}</td><td class="num">${px(f.entry)}</td><td class="num">${px(f.stop)}</td><td class="num">${px(f.target)}</td><td class="num live">${p}</td><td class="num live">${r}</td><td class="live">${g}</td>`).replace("<tr ", `<tr${tn ? ` class="${tn}"` : ""} `); }).join("");
     const st = open[0] && open[0].live && open[0].live.state;
-    const yourNote = !open.length ? "" : st === "entry" ? `A limit order stands at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
+    const yourNote = !open.length ? "" : st === "entry" && open[0].stopEntry === true ? `A stop order stands at ${esc(px(open[0].entry))}. It fills when price trades to it.`
+      : st === "entry" ? `A limit order stands at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
       : "It runs until its stop or its target is touched.";
     const nexts = all.filter((f) => f.book && f.book.book === "next").sort((x, y) => rankOf(x) - rankOf(y));
     const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };

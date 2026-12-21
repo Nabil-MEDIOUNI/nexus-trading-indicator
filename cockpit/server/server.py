@@ -623,6 +623,9 @@ class AppHandler(
                     "archived",
                     "book",  # in the account, or next
                     "shownLate",
+                    "stopEntry",  # a stop entry's order, so its alert and its note say a stop order (setups/near7)
+                    "order",
+                    "expiresAt",
                 )
                 items = [{k: f.get(k) for k in keep} for f in items]
             elif (q.get("lean") or [""])[0] == "1":

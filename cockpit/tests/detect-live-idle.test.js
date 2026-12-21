@@ -61,3 +61,27 @@ test("each setup's trades get the detector's id and source, and a trade fired wh
   assert.ok(/Another trade of this coin is open: First/.test(out[1].facts.slice(-1)[0].text));
   assert.strictEqual(out[0].busy, undefined, "the first trade is not labelled");
 });
+
+test("a setup's wakeAt becomes the detector's wake: within a day, soonest first, once each, a broken one ignored", () => {
+  const now = 1797687300000, H = 3600000;
+  const setups = [
+    { setup: { key: "a" }, mod: { scan: () => [], wakeAt: ({ now: n }) => [n + 3 * 60000, n - 1, n + 30 * H, n + 3 * 60000] } },
+    { setup: { key: "b" }, mod: { scan: () => [], wakeAt: () => [now + H] } },
+    { setup: { key: "c" }, mod: { scan: () => [], wakeAt: () => { throw new Error("no"); } } },
+    { setup: { key: "d" }, mod: { scan: () => [] } },
+  ];
+  assert.deepStrictEqual(D.wakeOf(setups, now), [now + 3 * 60000, now + H]);
+});
+
+test("a coin's candles say how far its minutes are stored, so a setup can wait for a minute not stored yet", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE m1 (pair TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL); CREATE TABLE span (pair TEXT, t0 INTEGER, t1 INTEGER)");
+  db.prepare("INSERT INTO span VALUES ('BTC', 0, ?)").run(1797687300000);
+  const T = require("../tools/history-candles.js"), load = T.load;
+  T.load = () => [];
+  try {
+    assert.strictEqual(D.candlesOf(db, "BTC", 1797687300000 + 5 * 60000).storedTo, 1797687300000);
+    assert.strictEqual(D.candlesOf(db, "BTC", 1797687300000 - 60000).storedTo, 1797687300000 - 60000, "never past now");
+  } finally { T.load = load; db.close(); }
+});

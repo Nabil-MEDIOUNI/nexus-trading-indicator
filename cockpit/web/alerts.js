@@ -272,7 +272,7 @@ const NexusAlerts = (function () {
         const r = done ? f.result.R : 0;
         // the trader: "improve the alerts content": what happened, with the prices and the minute
         const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "-"), pl = f.plan || {}, way = f.side === 1 ? "above" : "below";
-        const title = (step === "next" || step === "near") && card ? FT.title(f, step) : step === "next" ? `${who}: setting up` : step === "closed" ? `${who}: ${r > 0 ? "won" : "lost"} ${r > 0 ? "+" : ""}${r.toFixed(2)}R` : st === "entry" ? `${who}: a limit order stands at ${px(f.entry)}` : `${who}: entered at ${px(f.entry)}`;
+        const title = (step === "next" || step === "near") && card ? FT.title(f, step) : step === "next" ? `${who}: setting up` : step === "closed" ? `${who}: ${r > 0 ? "won" : "lost"} ${r > 0 ? "+" : ""}${r.toFixed(2)}R` : st === "entry" ? `${who}: a ${f.stopEntry === true ? "stop" : "limit"} order stands at ${px(f.entry)}` : `${who}: entered at ${px(f.entry)}`;
         const eq = j.book && Number.isFinite(j.book.equityPct) ? ` Account ${j.book.equityPct > 0 ? "+" : ""}${+j.book.equityPct.toFixed(2)}%.` : "";
         const detail = (step === "next" || step === "near") && card ? FT.detail(f, step, fam) : step === "next" ? `${pl.need5 > 0 ? `When a 5m candle closes ${way} ${px(pl.need5)}. ` : pl.need15 > 0 ? `When a 15m candle closes ${way} ${px(pl.need15)}. ` : ""}${fam}`
           : step === "closed" ? `${r > 0 ? "The target" : "The stop"} ${px(r > 0 ? f.target : f.stop)} was touched at ${hm.format(new Date(f.result.at))} Berlin.${eq}`

@@ -33,8 +33,10 @@ test("each case says exactly its words, plain", () => {
   }
 });
 
-test("a one-order card is a limit plan with its three levels, nothing else", () => {
+test("a one-order card is a limit or a stop order plan with its three levels, nothing else", () => {
   assert.ok(FT.oneOrder(CASES[0].row));
+  assert.ok(FT.oneOrder({ plan: { key: "stop", entry: 2, stop: 1, target: 4 } }), "a stop entry (setups/near7)");
+  assert.ok(!FT.oneOrder({ plan: { key: "market", entry: 2, stop: 1, target: 4 } }));
   assert.ok(!FT.oneOrder({ plan: { need5: 1 } }));
   assert.ok(!FT.oneOrder({ plan: { key: "limit", entry: 1, stop: 1, target: 2 } }), "no risk, no card");
   assert.ok(!FT.oneOrder({}));

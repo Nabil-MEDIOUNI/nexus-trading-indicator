@@ -2,6 +2,7 @@
 // link and every address. This file: the Live page, its account, its windows, its rows, its footer and Today's log.
 const { test, expect, ASOF, expectNoViolations, SYS } = require("./fixtures");
 const { AT, OPEN_AT, FAM, live, SEED, seed, home, path, current, setAcct } = require("./desk-helpers");
+const { near7Rows } = require("./near7-helpers");
 
 test.describe("the desk", () => {
   test("Live lists only the open trades, grouped by family, each step in words; a row opens its own trade at its own address", async ({ page }) => {
@@ -356,6 +357,37 @@ test.describe("the desk", () => {
     expect(got[0][0]).toBe("ALGO long: price near the buy limit at 0.0975");
     expect(got[0][1]).toMatch(/^Price 0\.0977 is about 4 minutes away, 0\.5 ATR of the 5m\. Stop 0\.0965/);
     expect(await said()).toEqual(got); // once
+  });
+
+  test("NEAR7: at the range close the nearest coin rings with its sell stop, stop and target, every candidate is listed, then its stop order stands", async ({ page }) => {
+    // the trader: the alert about 5 minutes before entry with level, stop and target, so he places the order himself
+    await home(page); await seed(page);
+    const T = AT + 1800000, closes = { BTC: 100.1, ETH: 99.85 };
+    expect(await setAcct(page, { account: { startAt: new Date(AT - 86400000).toISOString().slice(0, 10) } })).toBe(200); // the account runs that day
+    // Live lists the setups the program knows (a family with a record): one NEAR7 trade closed the day before gives it one
+    const known = live({ id: "live|ADA|near7|W|2026-09-18|-1", coin: "ADA", setup: "NEAR7", kz: "London", orderAt: T - 864e5, touchAt: null, entry: 0.5, stop: 0.51, target: 0.48, result: { exit: "target", R: 2, at: T - 864e5 + 3600000 }, live: { state: "closed", since: T - 864e5 } });
+    const put = (rows) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), known, ...rows], source: "live" });
+    const said = () => page.evaluate(async () => { await NexusAlerts.pollLive(); return NexusAlerts.inbox.filter((x) => /^(ETH|BTC|SOL|XRP|DOGE|ADA|LTC) (long|short)/.test(x.text)).map((x) => [x.text, x.detail]); });
+    expect(await put([])).toBe(200);
+    await home(page);
+    await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
+    const forming = near7Rows(T, closes, T);
+    expect(forming.length).toBe(7); // every coin of the seven is eligible here
+    expect(await put(forming)).toBe(200);
+    const first = await said();
+    expect(first.length).toBe(1); // one alert a session: the nearest now
+    expect(first[0][0]).toBe("ETH short: set a sell stop at 99.7501");
+    expect(first[0][1]).toMatch(/^Stop 100\.25, target 98\.7501, 2R to target\. Plan formed at \d\d:\d\d Berlin, stands until \d\d:\d\d at the latest\. NEAR7$/);
+    await home(page);
+    await expect(page.locator('#dayFilter [data-step="forming"]')).toHaveText("Setting up 8"); // the seed's one and the seven
+    // three minutes later the order stands on the coin nearest then, the others end with that reason
+    const order = near7Rows(T, closes, T + 3 * 60000);
+    expect(await put(order)).toBe(200);
+    const after = await said();
+    // the forming alert left the bell with its forming row (an alert never opens a page that shows nothing), the order rings
+    expect(after).toEqual([["ETH short: a stop order stands at 99.7501", expect.stringMatching(/^Stop 100\.25, target 98\.7501\./)]]);
+    await home(page);
+    await expect(page.locator('#dayFilter [data-step="forming"]')).toHaveText("Setting up 1");
   });
 
   test("Live's cards hold the windows between the killzones too, in the day's order", async ({ page }) => {

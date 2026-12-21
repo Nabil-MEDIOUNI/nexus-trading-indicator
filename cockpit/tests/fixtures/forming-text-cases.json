@@ -20,6 +20,16 @@
       "name": "near at one minute, with no end known",
       "row": { "coin": "SOL", "side": 1, "setup": "Sweep", "plan": { "key": "limit", "expected": true, "entry": 182.4, "stop": 181.2, "target": 185.4, "formedAt": 1797687300000, "nearMin": 0.4, "nearPrice": 182.55 } },
       "near": ["SOL long: price near the buy limit at 182.4", "Price 182.55 is about 1 minute away. Stop 181.2, target 185.4, 2.5R to target. Plan formed at 14:35 Berlin. Sweep"]
+    },
+    {
+      "name": "a sell stop formed at a range close, standing until its order minute (setups/near7)",
+      "row": { "coin": "ETH", "side": -1, "setup": "NEAR7", "plan": { "key": "stop", "expected": true, "entry": 3412.5, "stop": 3440.25, "target": 3357, "formedAt": 1797687300000, "readAt": 1797687300000, "endsBy": 1797687480000 } },
+      "next": ["ETH short: set a sell stop at 3412.5", "Stop 3440.25, target 3357, 2R to target. Plan formed at 14:35 Berlin, stands until 14:38 at the latest. NEAR7"]
+    },
+    {
+      "name": "a buy stop near its level",
+      "row": { "coin": "BTC", "side": 1, "setup": "NEAR7", "plan": { "key": "stop", "expected": true, "entry": 97250, "stop": 96900, "target": 97950, "formedAt": 1797687300000, "nearMin": 1.6, "nearPrice": 97210 } },
+      "near": ["BTC long: price near the buy stop at 97250", "Price 97210 is about 2 minutes away. Stop 96900, target 97950, 2R to target. Plan formed at 14:35 Berlin. NEAR7"]
     }
   ]
 }

@@ -4,7 +4,7 @@
 // setting), a second alert says how far it is. A plan read again on a new day says where it moved from. Word for word
 // the same as the server's (server/notify.py, forming_title and forming_detail): tests/forming-text.test.js and
 // tests/test_forming_text.py hold both to one list of exact strings.
-//   NexusFormingText.oneOrder(row)               true for a row whose plan is a limit with its three levels
+//   NexusFormingText.oneOrder(row)               true for a row whose plan is a limit or a stop order with its three levels
 //   NexusFormingText.title(row, step)            step "next" (it formed) or "near"
 //   NexusFormingText.detail(row, step, family)
 (function (root, factory) {
@@ -21,13 +21,14 @@
   };
   function oneOrder(f) {
     const p = (f && f.plan) || {};
-    return p.key === "limit" && ok(p.entry) && ok(p.stop) && ok(p.target) && p.entry !== p.stop;
+    return (p.key === "limit" || p.key === "stop") && ok(p.entry) && ok(p.stop) && ok(p.target) && p.entry !== p.stop;
   }
   const who = (f) => `${f.coin} ${f.side === 1 ? "long" : "short"}`;
-  const order = (f) => (f.side === 1 ? "buy" : "sell");
+  // a limit, or a stop entry (a buy stop above the price, a sell stop below it: setups/near7)
+  const order = (f) => `${f.side === 1 ? "buy" : "sell"} ${f.plan.key === "stop" ? "stop" : "limit"}`;
   function title(f, step) {
     const p = f.plan;
-    return step === "near" ? `${who(f)}: price near the ${order(f)} limit at ${px(p.entry)}` : `${who(f)}: set a ${order(f)} limit at ${px(p.entry)}`;
+    return step === "near" ? `${who(f)}: price near the ${order(f)} at ${px(p.entry)}` : `${who(f)}: set a ${order(f)} at ${px(p.entry)}`;
   }
   function detail(f, step, family) {
     const p = f.plan, out = [];

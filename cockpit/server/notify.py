@@ -502,20 +502,22 @@ _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 def one_order(f):
-    """A row whose plan is a limit with its three levels: its alert names them."""
+    """A row whose plan is a limit or a stop order with its three levels: its alert names them."""
     p = (f or {}).get("plan") or {}
     return (
-        p.get("key") == "limit"
+        p.get("key") in ("limit", "stop")
         and all(_ok(p.get(k)) for k in ("entry", "stop", "target"))
         and p["entry"] != p["stop"]
     )
 
 
 def forming_title(f, step):
-    p, order = f["plan"], "buy" if f.get("side") == 1 else "sell"
+    p = f["plan"]
+    # a limit, or a stop entry (a buy stop above the price, a sell stop below it: setups/near7)
+    order = f"{'buy' if f.get('side') == 1 else 'sell'} {'stop' if p.get('key') == 'stop' else 'limit'}"
     if step == "near":
-        return f"{_who(f)}: price near the {order} limit at {_px1(p['entry'])}"
-    return f"{_who(f)}: set a {order} limit at {_px1(p['entry'])}"
+        return f"{_who(f)}: price near the {order} at {_px1(p['entry'])}"
+    return f"{_who(f)}: set a {order} at {_px1(p['entry'])}"
 
 
 def forming_detail(f, step, family):
@@ -556,7 +558,8 @@ def _said(f, k):
         return f"{_who(f)}: setting up"
     if k == "enter":
         st = (f.get("live") or {}).get("state")
-        return f"{_who(f)}: {'a limit order stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
+        kind = "a stop order" if f.get("stopEntry") is True else "a limit order"
+        return f"{_who(f)}: {kind + ' stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
     if k == "closed":
         r = f["result"]["R"]
         return f"{_who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
