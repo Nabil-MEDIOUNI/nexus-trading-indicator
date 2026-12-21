@@ -178,6 +178,8 @@ class CleanGround(TC.CoursesBase):
             n
             for n in named
             if "//" not in n
+            and n
+            != "desk.js"  # made by the server (desk_mode.py), tested in test_desk_mode.py
             and not os.path.isfile(os.path.join(COCKPIT, "web", n))
             and not os.path.isfile(
                 os.path.join(COCKPIT, n)
