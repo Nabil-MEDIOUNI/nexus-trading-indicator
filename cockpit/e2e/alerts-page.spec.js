@@ -2,7 +2,7 @@
 // says so with each request of the live list (ring=<its id>), never on its first one, and tells the server at once when it
 // becomes hidden. Then the server rings the computer itself (its /api/live/status says pageRings false). A hidden page plays
 // no sound and shows no desktop notification.
-const { test, expect, openApp } = require("./fixtures");
+const { test, expect, openApp, ASOF } = require("./fixtures");
 
 const rings = (page) => page.evaluate(async () => (await (await fetch("/api/live/status", { cache: "no-store" })).json()).pageRings);
 // the page as Chrome shows it when its tab is in the background: hidden, with the visibilitychange event
@@ -55,4 +55,34 @@ test("a hidden page plays no sound for a price alert, the server rings the compu
   });
   await expect.poll(() => page.evaluate(() => NexusAlerts.list.filter((a) => a.firedAt).length)).toBe(1);
   expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before);
+});
+
+test("outside his alert hours the page plays no sound for his trades, as his phone stays quiet, and the bell still says it", async ({ page }) => {
+  // one rule for the page and the server (web/alert-hours.js, server/notify.py held_outside_hours)
+  const at = ASOF - 2 * 3600000;
+  await openApp(page);
+  await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
+  const api = (path, body) => page.evaluate(([p, b]) => fetch(p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), [path, body]);
+  // hours that leave this minute out, then hours that hold it: Berlin times read from the page's own clock
+  const hours = (inside) => page.evaluate((i) => {
+    const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const hm = (t) => f.format(new Date(t));
+    return i ? { from: hm(Date.now() - 3600000), to: hm(Date.now() + 3600000) } : { from: hm(Date.now() + 3600000), to: hm(Date.now() + 7200000) };
+  }, inside);
+  const mk = (c, k) => ({ id: `live|${c}|forming|${k}|1|London: Asia low break`, coin: c, tf: "5m", side: 1, kz: "London", setup: "London: Asia low break (forming)", orderAt: at + k, touchAt: at + k, entry: null, stop: null, target: null, facts: [], plan: { level: 1, need5: 1.01, entry: 1.01, stop: 0.99, target: 1.04, expected: true, key: "L1" }, live: { state: "forming", since: at + k } });
+  expect(await api("/api/settings", { riskPct: 0.5, alertHours: await hours(false) })).toBe(200);
+  await page.evaluate(() => NexusAlerts.loadSettings());
+  await page.evaluate(() => NexusAlerts.pollLive()); // the first check is what was there already
+  const before = await page.evaluate(() => NexusAlerts.sounded);
+  expect(await api("/api/backtest/trades/import", { trades: [mk("BTC", 1)], source: "live" })).toBe(200);
+  await page.evaluate(() => NexusAlerts.pollLive());
+  expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /^BTC long: setting up$/.test(x.text)).length), "the bell says it").toBe(1);
+  expect(await page.evaluate(() => NexusAlerts.sounded), "no sound outside the hours").toBe(before);
+  // inside his hours the next one sounds
+  expect(await api("/api/settings", { alertHours: await hours(true) })).toBe(200);
+  await page.evaluate(() => NexusAlerts.loadSettings());
+  expect(await api("/api/backtest/trades/import", { trades: [mk("BTC", 1), mk("ETH", 2)], source: "live" })).toBe(200);
+  await page.evaluate(() => NexusAlerts.pollLive());
+  expect(await page.evaluate(() => NexusAlerts.inbox.filter((x) => /^ETH long: setting up$/.test(x.text)).length)).toBe(1);
+  expect(await page.evaluate(() => NexusAlerts.sounded)).toBe(before + 1);
 });

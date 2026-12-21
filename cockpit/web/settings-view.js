@@ -34,7 +34,14 @@
       const s = settings, acc = (s && s.account) || {};
       const watched = (c) => (s && (!s.coins || !s.coins.length || s.coins.includes(c)) ? " checked" : "");
       const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
-      const num = (id, label, unit, v, min, max, step, tip) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      const num = (id, label, unit, v, min, max, step, tip, off) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(v)}" aria-describedby="${id}H"${off ? " disabled" : ""}><span aria-hidden="true">${unit}</span></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      // a Berlin time of the alert hours: the shared menu, every half hour on the 24 hour clock (the browser's own time
+      // field would show AM and PM), and a time saved off the half hours kept as one of its choices
+      const HALVES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+      const clock = (id, label, v, tip, off) => `<div class="field set-num"><label for="${id}">${label}</label><div class="set-unit"><select id="${id}" aria-describedby="${id}H"${off ? " disabled" : ""}>${[...new Set(HALVES.concat(v))].sort().map((t) => `<option${t === v ? " selected" : ""}>${t}</option>`).join("")}</select></div><p class="set-help" id="${id}H">${tip}</p></div>`;
+      // the near warning and the alert hours (autolab/questioner/forming.md): his settings, read by the server and by the
+      // node tools (tools/trader-settings.js). A near in ATR of the 5m, set in the file, shows on and is kept until changed
+      const near = s ? s.near : null, nearMin = near && Number.isFinite(near.min) ? near.min : 5, hours = s ? s.alertHours : null;
       const retired = (s && s.retired) || [];
       return `
       <div class="set-headrow"><h2>Trading</h2><span class="set-saved" id="stNote" role="status" aria-live="polite">Changes save by themselves</span></div>
@@ -43,6 +50,15 @@
         <section class="set-card" aria-labelledby="stAlertsH">
           <div class="set-card-h">${ic("i-bell")}<div><h3 id="stAlertsH">Alerts</h3><p>Your trades say so in the bell and with a toast. Every other detection stays silent.</p></div></div>
           <label class="set-toggle" for="stSounds"><span><b>Sound</b><span class="k">Only the account's trades speak: one setting up, entered and closed.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSounds"${s.sounds ? " checked" : ""}></label>
+          <label class="set-toggle" for="stNear"><span><b>Warn before an entry</b><span class="k">A second alert when the price comes near a plan's limit, so you have time to set the order.</span></span><input type="checkbox" role="switch" class="set-switch" id="stNear"${near ? " checked" : ""}></label>
+          <div class="set-grid set-alert-grid">
+            ${num("stNearMin", "Warn this early", "min", nearMin, 1, 120, 1, "Minutes of travel before the price reaches the limit", !near)}
+          </div>
+          <label class="set-toggle" for="stHoursOn"><span><b>Alert hours</b><span class="k">Outside these Berlin hours your phone and this page stay quiet. The bell keeps every alert.</span></span><input type="checkbox" role="switch" class="set-switch" id="stHoursOn"${hours ? " checked" : ""}></label>
+          <div class="set-grid set-alert-grid">
+            ${clock("stHoursFrom", "From", hours ? hours.from : "08:00", "Berlin time", !hours)}
+            ${clock("stHoursTo", "To", hours ? hours.to : "22:00", "Berlin time, the end not inside", !hours)}
+          </div>
           <label class="set-toggle" for="stPaused"><span><b>Pause the system</b><span class="k">The detector looks for nothing new until you resume. Open trades still close by themselves.</span></span><input type="checkbox" role="switch" class="set-switch" id="stPaused"${s.paused ? " checked" : ""}></label>
         </section>
         <section class="set-card" aria-labelledby="stClaudeH">
@@ -256,6 +272,9 @@
     const count = () => { const n = form.querySelectorAll('input[name="coin"]:checked').length; $("stCoinsN").textContent = `${n} of ${COINS().length}.`; };
     sum(); count();
     let seq = 0;
+    const touched = { near: false, hours: false };
+    // a switch off greys its fields: they keep their value for the day it is turned on again
+    const greys = () => { $("stNearMin").disabled = !$("stNear").checked; $("stHoursFrom").disabled = $("stHoursTo").disabled = !$("stHoursOn").checked; };
     async function save() {
       const my = ++seq;
       const body = {
@@ -263,6 +282,17 @@
         account: { size: +$("stSize").value, passPct: +$("stPass").value, floorPct: +$("stFloor").value, dayLossPct: +$("stDayLoss").value, ...($("stStart").value ? { startAt: $("stStart").value } : {}) }, // the firm's numbers and the account's first day
         coins: [...form.querySelectorAll('input[name="coin"]:checked')].map((i) => i.value),
       };
+      // the near warning and the alert hours go only once touched: a near in ATR of the 5m from the file stays as it is
+      if (touched.near) {
+        const m = +$("stNearMin").value;
+        if ($("stNear").checked && !(m >= 1 && m <= 120)) { $("stNote").textContent = "Warn this early: from 1 to 120 minutes."; return; }
+        body.near = $("stNear").checked ? { min: m } : null;
+      }
+      if (touched.hours) {
+        const a = $("stHoursFrom").value, z = $("stHoursTo").value;
+        if ($("stHoursOn").checked && (!a || !z || a === z)) { $("stNote").textContent = "Alert hours: two different Berlin times."; return; }
+        body.alertHours = $("stHoursOn").checked ? { from: a, to: z } : null;
+      }
       if (!body.coins.length) { $("stNote").textContent = "Pick one coin at least."; return; }
       if (body.coins.length === COINS().length) body.coins = []; // all of them: saved as every coin, new coins included
       $("stNote").textContent = "Saving";
@@ -275,7 +305,12 @@
       } catch (err) { if (my === seq) $("stNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
     }
     form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
-    form.addEventListener("change", (e) => { if (e.target.name === "coin") count(); save(); }); // a switch or a chip at once, a number when its field is left
+    form.addEventListener("change", (e) => {
+      if (e.target.name === "coin") count();
+      if (e.target.id === "stNear" || e.target.id === "stNearMin") touched.near = true;
+      if (/^stHours/.test(e.target.id)) touched.hours = true;
+      greys(); save();
+    }); // a switch or a chip at once, a number when its field is left
     form.addEventListener("input", (e) => { if (e.target.type === "number") sum(); });
     form.addEventListener("click", async (e) => {
       if (e.target.closest("#stAll")) { form.querySelectorAll('input[name="coin"]').forEach((i) => { i.checked = true; }); count(); save(); return; }

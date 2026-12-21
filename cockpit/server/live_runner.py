@@ -313,6 +313,12 @@ DETECT_SUMMARY_S = 900  # the terminal's line about the detector: after the firs
 _tally = {"runs": 0, "since": None, "states": {}, "first": True}
 
 
+def after_near():
+    """A near warning found between two runs went on its row: the alerts read the account at once."""
+    if shared.NOTIFIER is not None:
+        shared.NOTIFIER.after_book(*accounts_api.book_now())
+
+
 def after_detection(rows):
     """After each detector run: the alerts, then the log. Each run is a debug line in the file. The terminal hears from
     the detector after its first run and then once every 15 minutes, with what the runs found (2026-11-06: a quiet terminal
@@ -446,6 +452,11 @@ class HistoryWork(threading.Thread):
                 after=after_detection,  # the alerts (only the trader's own trades, with no page open) and the log's summary
                 paused=lambda: bool(settings_store.load_settings().get("paused")),
                 ready=market_candles.history_ready,
+                # the near warning at the minute: told at once, and only read while the trader wants one
+                told=after_near,
+                near_wanted=lambda: (
+                    settings_store.load_settings().get("near") is not None
+                ),
             )
             shared.DETECTOR.start()
             FastSettle(

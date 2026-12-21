@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import os
+import re
 import subprocess
 import threading
 import time
@@ -289,18 +290,24 @@ def with_minute(title, at_ms):
     return f"{hm(at_ms)} {title}"
 
 
+_HM = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
+
+
+def _minute_of(s):
+    m = _HM.fullmatch(s) if isinstance(s, str) else None
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
 def held_outside_hours(due_ms, hours):
     """Why the phone stays quiet for an alert due at this minute: outside the trader's alert hours ({"from": "08:00",
-    "to": "22:00"}, Berlin, the end not inside, a span may pass midnight), else None. No hours: never held."""
+    "to": "22:00"}, Berlin, the end not inside, a span may pass midnight), else None. No hours, or hours it cannot read:
+    never held. The page's chime keeps the same rule, word for word (web/alert-hours.js): tests/test_alert_hours.py and
+    tests/alert-hours.test.js hold both to one list of cases."""
     if not isinstance(hours, dict):
         return None
     a, z = hours.get("from"), hours.get("to")
-    try:
-        lo = int(a[:2]) * 60 + int(a[3:5])
-        hi = int(z[:2]) * 60 + int(z[3:5])
-    except (TypeError, ValueError):
-        return None
-    if lo == hi:
+    lo, hi = _minute_of(a), _minute_of(z)
+    if lo is None or hi is None or lo == hi:
         return None
     hm_ = hm(due_ms)
     m = int(hm_[:2]) * 60 + int(hm_[3:])

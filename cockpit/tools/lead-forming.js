@@ -2,7 +2,7 @@
 // the one reader (tools/condition-reader.js) on the stored history, with the trader's near setting, and for each market:
 //   plans     the plans it formed (a plan read again on a new day counts again: it is a new order to set)
 //   market    the plans whose entry was already through the price when they formed: no warning can come before them
-//   warned    the fills that had a near first, and the minutes from the near close to the fill minute (median, and the
+//   warned    the fills that had a near first, and the minutes from the near minute's close to the fill minute (median, and the
 //             share at 3 minutes or more)
 //   false     the near warnings whose plan never filled (called off, read again or still standing at the end)
 //   missed    the fills with no near before them

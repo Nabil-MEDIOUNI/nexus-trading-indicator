@@ -313,6 +313,14 @@ function minutes(h, a, z) {
   return typeof x.candles.minutes === "function" && end > a ? x.candles.minutes(a, end) : [];
 }
 
+// the minutes up to t may be read from here (t at most the cap): a reader that looks between two closes, at the minutes
+// closed by the moment it is read at (the near warning, tools/condition-reader.js)
+function reach(h, t) {
+  const x = src(h);
+  if (!(t <= x.cap)) throw new Error("nothing may be read after the moment it is read at");
+  if (handles.has(h)) x.cursor = Math.max(x.cursor, t);
+}
+
 // the last n 5m candles closed at or before t, oldest first: never a candle after the moment it is read at
 function recent(h, t, n) {
   const x = src(h);
@@ -324,4 +332,4 @@ function recent(h, t, n) {
 // the latest moment a handle may be read at (Infinity for raw candles)
 const capOf = (h) => src(h).cap;
 
-module.exports = { closes, at, trade, minutes, recent, kzOf, handle, fork, capOf, berlin, TF_MS };
+module.exports = { closes, at, trade, minutes, recent, reach, kzOf, handle, fork, capOf, berlin, TF_MS };

@@ -5,7 +5,9 @@ One run at a time, four minutes at most., the trader: "I closed my laptop and wh
 have the system miss the trades it could have detected". The loop ticks every 15 seconds on the wall clock: a jump of the wall
 clock is a wake, and then the detector waits for the keeper to bring every coin's minutes up to date (two minutes at most) and
 runs at once, reading back to its last run (14 days at most). Every minute, and after each run, the server ends the open trades
-itself from the stored minutes (settle, backtest_store.settle_live). `status()` says when it last ran and whether it is catching up."""
+itself from the stored minutes (settle, backtest_store.settle_live). `status()` says when it last ran and whether it is catching up.
+Between two runs, 20 seconds after each minute, it reads only the markets of a one-order plan that waits on its near warning
+(near_once), so the warning rings at the minute the price came near and not at the next 5m close."""
 
 import json
 import os
@@ -37,6 +39,9 @@ class Detector(threading.Thread):
         after=None,
         paused=None,
         ready=None,
+        near_run=None,
+        told=None,
+        near_wanted=None,
     ):
         super().__init__(daemon=True, name="live-detector")
         # what the server lets in of a run's rows (a retired family's new rows out, a setup's trades from before it ran
@@ -52,6 +57,11 @@ class Detector(threading.Thread):
         # 1.27573): a run on the clock read a coin whose last minute the keeper had not stored yet. A run waits until every coin's
         # minutes reach the 5m close it reads (ready(ms)), 90 seconds at most; the detector never reads past a coin's minutes
         self.ready = ready or (lambda at: True)
+        # the near warning at the minute (autolab/questioner/forming.md): a run of the markets that wait on a near only
+        # (the tests feed a fake), the alerts told after a near went on a row, and whether the trader wants a near at all
+        self._near_run = near_run or self._node_near
+        self.told = told
+        self.near_wanted = near_wanted or (lambda: True)
         self.script = os.path.join(cockpit_dir, "tools", "detect-live.js")
         self.reviews_dir = reviews_dir
         self.cycle = cycle
@@ -115,6 +125,49 @@ class Detector(threading.Thread):
         if r.returncode != 0:
             raise RuntimeError((r.stderr or r.stdout or "")[-300:])
         return json.loads(r.stdout or "{}")
+
+    def _node_near(self, coins):
+        """The detector on these markets only, read to this moment: the minutes closed since the last 5m close too."""
+        r = subprocess.run(
+            [
+                node_path.node(),
+                "--no-warnings",
+                self.script,
+                "--coins",
+                ",".join(coins),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+        )
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout or "")[-300:])
+        return json.loads(r.stdout or "{}")
+
+    def near_once(self):
+        """One read of the markets whose one-order plan waits on its near warning. A near found goes on its row at once
+        (backtest_store.set_near) and the alerts are told. Returns the ids changed."""
+        coins = backtest_store.near_coins(self.reviews_dir)
+        if not coins or not self.near_wanted():
+            return []
+        got = self._near_run(coins)
+        trades = got.get("trades") if isinstance(got, dict) else None
+        if not isinstance(trades, list):
+            raise RuntimeError("the detector printed no trades")
+        if self.keep:
+            trades = self.keep(trades)
+        changed = backtest_store.set_near(self.reviews_dir, trades)
+        if changed and self.told:
+            try:
+                self.told()
+            except Exception as e:  # a notification never stops detection
+                self.log(f"the notification failed: {e}")
+        return changed
+
+    def near_due(self, now):
+        """The next near read: 20 seconds after the next minute, when the keeper has stored the minute that closed."""
+        return now - (now % 60) + 20 + (60 if now % 60 >= 20 else 0)
 
     def _read_mark(self):
         try:
@@ -277,6 +330,7 @@ class Detector(threading.Thread):
         before = self.clock()
         # a server that starts after a gap catches up at once (woke_at set in __init__); one restarted a moment ago runs on
         nxt = self.due(before)
+        near_nxt = self.near_due(before)
         settled = before
         while not self._halt.is_set():
             if self._halt.wait(self.tick):
@@ -317,6 +371,12 @@ class Detector(threading.Thread):
                     self.last_error = str(e)[-300:]
                     self.last_error_at = int(self.clock() * 1000)
                     self.record(ok=False, error=self.last_error)
+            if not self.woke_at and now >= near_nxt:
+                near_nxt = self.near_due(self.clock())
+                try:
+                    self.near_once()
+                except Exception as e:  # noqa: BLE001 (the next minute tries again)
+                    self.log(f"the near check failed: {str(e)[-300:]}")
             if now - settled >= 60:
                 settled = now
                 self._settle()

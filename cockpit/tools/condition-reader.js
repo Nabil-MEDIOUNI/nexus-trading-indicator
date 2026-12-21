@@ -41,10 +41,13 @@
 // A plan whose entry is already through the price at its forming close (a buy limit at or above the close) is a market
 // plan: `atMarket`, it fills at the next minute and nothing can warn before it. `endsBy` is the latest it stands: the first
 // close of a later Berlin day inside the windows, where it is read again (a fill or a cancel ends it sooner).
-// Near (the trader's setting, docs: FORMING): at a 5m close while a plan stands and the price is still on its side of the
-// entry, within `min` minutes of travel (the distance over the last 12 5m candles' mean range a minute) or within `atr`
-// times the ATR of the 5m (the mean true range of the last 14), the reader says `near` once a plan. Never after its fill,
-// never for a market plan. A setting the trader gives, never a part of the setup: the same plans and fills with or without it
+// Near (the trader's setting, docs: FORMING): at a minute's close while a plan stands and the price is still on its side of
+// the entry, within `min` minutes of travel (the distance over the last 12 5m candles' mean range a minute) or within `atr`
+// times the ATR of the 5m (the mean true range of the last 14), both from the 5m candles closed by that minute, the reader
+// says `near` once a plan, at that minute's close. The 1m candles are read where they exist, so a warning never waits for
+// the 5m close (autolab/questioner/forming.md). Without them, at the 5m close. A run cut between two closes reads the
+// minutes closed by its cut. Never after its fill, never for a market plan. A setting the trader gives, never a part of
+// the setup: the same plans and fills with or without it
 // A fill happens only when the price trades through the entry: a buy when a minute's low goes under it, at the lower of
 // that minute's open and the entry. A plan that still stands at the first close of the next Berlin day inside the windows
 // is called off there and forms again as a new plan, its levels read again from what its steps kept.
@@ -228,7 +231,7 @@ function levels(s, chart, kept) {
 }
 
 // ---------------------------------------------------------------- near
-const ATR_N = 14, TRAVEL_N = 12, M5 = 5 * 60000, HOUR = 3600000, DAY = 86400000;
+const ATR_N = 14, TRAVEL_N = 12, MIN = 60000, M5 = 5 * MIN, HOUR = 3600000, DAY = 86400000;
 // the trader's near setting as the reader takes it: { min } or { atr }, a positive number, else null (no near event)
 function nearSetting(x) {
   if (!x || typeof x !== "object") return null;
@@ -296,15 +299,33 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false, near: 
     return true;
   };
   // the near event: once a plan, while it stands, never for a market plan
+  const within = (x) => (near.atr != null ? x.atr != null && x.atr <= near.atr : x.minutes != null && x.minutes <= near.min);
+  const waitsNear = () => !!(near && state.plan && state.plan.near == null && !state.plan.atMarket);
   const nearCheck = (t, price) => {
     const p = state.plan;
-    if (!near || !p || p.near != null || p.atMarket) return;
+    if (!waitsNear()) return;
     const x = distanceOf(h, t, price, p.entry, dir);
     if (!x || !(x.distance > 0)) return;
-    if (near.atr != null ? x.atr != null && x.atr <= near.atr : x.minutes != null && x.minutes <= near.min) {
+    if (within(x)) {
       p.near = t;
       events.push({ kind: "near", t, known: t, plan: p.id, ...x });
     }
+  };
+  // the minutes of a plan that waits on its near, each read at its close, before `end` (a 5m close, or the cut) and
+  // before the minute that fills it
+  const nearMinutes = (mins, end) => {
+    for (const m of mins) {
+      if (!waitsNear() || m.t + MIN > end || (dir > 0 ? m.l < state.plan.entry : m.h > state.plan.entry)) return;
+      nearCheck(m.t + MIN, m.c);
+    }
+  };
+  // can a minute of this candle be near: its farthest reach toward the entry, read with the candles closed before it
+  // (each minute closed inside it reads those). Its minutes' closes are never nearer than its reach, so none of them is
+  // near when the reach is not. Only a candle that can be is read minute by minute
+  const mayBeNear = (t, bar) => {
+    if (!waitsNear()) return false;
+    const reachPx = dir > 0 ? bar.low : bar.high, x = distanceOf(h, t - 1, reachPx, state.plan.entry, dir);
+    return !!x && (!(x.distance > 0) || within(x));
   };
   for (const { t, bar } of K.closes(h, from, to)) {
     index += 1;
@@ -314,9 +335,12 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false, near: 
     if (inner.size) Object.defineProperty(chart, "ideaAt", { value: (idea) => ideaAt(idea, t), enumerable: false });
     if (state.plan) {
       const p = state.plan, a = Math.max(prev ?? p.at, p.at);
-      // a 5m candle is its own minutes: its minutes are read only when the candle itself trades through the entry
-      const through = dir > 0 ? bar.low < p.entry : bar.high > p.entry;
-      const fill = through ? K.minutes(h, a, t).find((m) => m.t >= a && m.t < t && (dir > 0 ? m.l < p.entry : m.h > p.entry)) : null;
+      // a 5m candle is its own minutes: its minutes are read only when the candle itself trades through the entry, or
+      // when one of them can be near
+      const through = dir > 0 ? bar.low < p.entry : bar.high > p.entry, maybe = mayBeNear(t, bar);
+      const mins = through || maybe ? K.minutes(h, a, t).filter((m) => m.t >= a && m.t < t) : [];
+      if (maybe) nearMinutes(mins, t - MIN); // the candle's last minute closes with it: read at the close below
+      const fill = through ? mins.find((m) => (dir > 0 ? m.l < p.entry : m.h > p.entry)) : null;
       if (fill) {
         events.push({ kind: "entry", t: fill.t, known: t, plan: p.id, price: dir > 0 ? Math.min(fill.o, p.entry) : Math.max(fill.o, p.entry) });
         state.plan = null; reset();
@@ -341,6 +365,11 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false, near: 
       else { state.step += 1; state.since = index; }
     }
     prev = t;
+  }
+  // a run cut between two closes: the minutes closed by the cut, for the near warning of the plan that stands
+  if (waitsNear()) {
+    const a = Math.max(prev ?? state.plan.at, state.plan.at);
+    if (to > a) { K.reach(h, to); nearMinutes(K.minutes(h, a, to).filter((m) => m.t >= a), to); }
   }
   return { events, state: JSON.parse(JSON.stringify(state)) };
 }

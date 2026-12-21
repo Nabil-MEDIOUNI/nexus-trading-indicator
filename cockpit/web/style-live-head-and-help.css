@@ -159,6 +159,9 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
    number fields keep 44px on the right for their unit), the icon at the field's right edge */
 .set-unit input[type="date"] { padding-right: 8px; padding-left: 10px; font-family: var(--font); font-size: var(--text-sm); font-variant-numeric: tabular-nums; } /* the page's font: the whole date and its icon fit the column */
 .set-unit input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 4px; cursor: pointer; }
+.set-alert-grid { margin: 12px 0; } /* the near warning's minutes and the alert hours, each under its switch */
+.set-grid > .set-num select { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; } /* the alert hours' menus fill their column */
+.set-num :is(input, select):disabled { background-color: var(--bg); color: var(--ink3); cursor: not-allowed; } /* a switch off greys its fields, as a review form greys its own */
 /* the trader: "there's an extra scrolling behavior in the page": a hidden label (.sr, absolute) inside Live's scrolling area
    escaped it (the area was not its positioning box) and stretched the page below a short window. The scrolling areas hold
    what they scroll. */

@@ -453,6 +453,55 @@ test.describe("the old address and the Plan", () => {
     expect(mine).toEqual(twin);
   });
 
+  test("Settings, Trading: the near warning and the alert hours save and come back, the page's alerts read them", async ({ page }) => {
+    // autolab/questioner/forming.md: his word, warned about 5 minutes before a trade enters, and his phone quiet from 22:00 to 08:00 Berlin
+    const saved = () => page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => [j.settings.near, j.settings.alertHours]));
+    await page.goto(`${SYS}/live?asof=1789806660000`);
+    await page.goto("/settings/trading?asof=1789806660000");
+    await expect(page.locator("#setTrading")).toBeVisible();
+    // his defaults, shown as they are
+    await expect(page.locator("#stNear")).toBeChecked();
+    await expect(page.locator("#stNearMin")).toHaveValue("5");
+    await expect(page.locator("#stHoursOn")).toBeChecked();
+    await expect(page.locator("#stHoursFrom")).toHaveValue("08:00");
+    await expect(page.locator("#stHoursTo")).toHaveValue("22:00");
+    for (const [id, words] of [["stNearMin", "Warn this early"], ["stHoursFrom", "From"], ["stHoursTo", "To"]]) await expect(page.locator(`label[for="${id}"]`)).toHaveText(words);
+    // a number saves when its field is left, a time when it is picked, on the 24 hour clock
+    await page.locator("#stNearMin").fill("8");
+    await page.locator("#stNearMin").press("Tab");
+    await expect.poll(saved).toEqual([{ min: 8 }, { from: "08:00", to: "22:00" }]);
+    await page.locator("#stHoursFrom").selectOption("07:30");
+    await page.locator("#stHoursTo").selectOption("23:30");
+    await expect.poll(saved).toEqual([{ min: 8 }, { from: "07:30", to: "23:30" }]);
+    await expect(page.locator("#stNote")).toHaveText("Saved.");
+    expect(await page.evaluate(() => NexusAlerts.settings.alertHours)).toEqual({ from: "07:30", to: "23:30" }); // the chime's rule reads them
+    // a switch off: saved as off, its fields greyed and kept
+    await page.locator("#stNear").uncheck();
+    await page.locator("#stHoursOn").uncheck();
+    await expect.poll(saved).toEqual([null, null]);
+    await expect(page.locator("#stNearMin")).toBeDisabled();
+    await expect(page.locator("#stHoursFrom")).toBeDisabled();
+    await page.reload();
+    await expect(page.locator("#stNear")).not.toBeChecked();
+    await expect(page.locator("#stHoursOn")).not.toBeChecked();
+    await expect(page.locator("#stNearMin")).toBeDisabled();
+    // on again: the fields come back with his defaults
+    await page.locator("#stNear").check();
+    await page.locator("#stHoursOn").check();
+    await expect.poll(saved).toEqual([{ min: 5 }, { from: "08:00", to: "22:00" }]);
+    // a time the server refuses never saves: two equal times
+    await page.locator("#stHoursTo").selectOption("08:00");
+    await expect(page.locator("#stNote")).toHaveText("Alert hours: two different Berlin times.");
+    expect(await saved()).toEqual([{ min: 5 }, { from: "08:00", to: "22:00" }]);
+    // the same look as the account's numbers, and every control inside its card
+    const look = (sel) => page.locator(sel).evaluate((e) => { const s = getComputedStyle(e); return [s.height, s.fontSize, s.borderRadius, s.borderTopColor]; });
+    expect(await look("#stNearMin")).toEqual(await look("#stRisk"));
+    expect(await look("#stHoursFrom")).toEqual(await look("#stRisk"));
+    expect(await page.locator("#stHoursFrom option").allTextContents()).toContain("13:00"); // never AM or PM
+    const spill = await page.evaluate(() => { const el = document.querySelector("#stAlertsH").closest(".set-card"), card = el.getBoundingClientRect(); return [...el.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > card.right + 0.5 || r.left < card.left - 0.5); }).map((e) => e.id || e.className); });
+    expect(spill).toEqual([]);
+  });
+
   test("Statistics: by year, killzone, coin, timeframe, weekday and after a loss, on the backtest", async ({ page }) => {
     await page.goto(`${SYS}/statistics?asof=1789806660000`);
     const at = 1789806660000, post = (b) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);

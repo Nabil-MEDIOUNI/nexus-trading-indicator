@@ -12,6 +12,7 @@
 const NexusAlerts = (function () {
   const $ = (id) => document.getElementById(id);
   const FT = window.NexusFormingText; // a one-order card's words, the server's own (web/forming-text.js)
+  const AH = window.NexusAlertHours; // the trader's alert hours, the server's own rule (web/alert-hours.js)
   let list = [], feed = null, lastPrice = new Map(), loaded = false, dlgCoin = null;
   const api = async (method, path, body) => {
     const r = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -306,18 +307,22 @@ const NexusAlerts = (function () {
   function announce(fresh) {
     // a close or an entry of your own trade is its own desktop notification (its tag is the trade), with its own sound
     const own = fresh.filter((x) => x.step === "closed" || x.step === "enter");
+    // outside the trader's alert hours (Settings, 08:00 to 22:00 Berlin by default) the page plays no sound and its
+    // notifications come silent, as the server keeps his phone quiet (server/notify.py held_outside_hours). The bell and
+    // the toast still say it
+    const quiet = !!AH.held(Date.now(), settings.alertHours);
     const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next" || x.step === "near") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // only the trader's own trades speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
     if (document.hidden) return; // the server rings the computer for a hidden page
     if (own.length && window.Notification && Notification.permission === "granted") for (const x of own) {
-      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed" }); n.onclick = () => { window.focus(); location.assign(SystemPath.withPrefix(x.href)); }; } catch (e) { /* not allowed here */ }
+      try { const n = new Notification(x.title, { body: x.fam, tag: `nexus-${x.id}-${x.step}`, requireInteraction: x.step === "closed", silent: quiet }); n.onclick = () => { window.focus(); location.assign(SystemPath.withPrefix(x.href)); }; } catch (e) { /* not allowed here */ }
     }
     if (!own.length && window.Notification && Notification.permission === "granted") {
       try { const n = new Notification(head, { body, tag: "nexus-setups", renotify: false, silent: true }); n.onclick = () => { window.focus(); if (one) location.assign(SystemPath.withPrefix(fresh[0].href)); else openInbox(); }; } catch (e) { /* not allowed here */ }
     }
     const now = Date.now(), loud = own.length > 0; // your own trade's close or entry always sounds
-    if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }
+    if ((loud || now - lastSound >= QUIET_MS) && settings.sounds !== false && !quiet) { lastSound = now; chime(fresh.find((x) => x.step === "closed") || own[0] || fresh[0]); }
   }
   // a sound for each kind: a rising two notes for a win, a low one for a loss, a bright one for an entry
   function chime(x) {

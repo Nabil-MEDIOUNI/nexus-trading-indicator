@@ -476,10 +476,14 @@ test.describe("the desk", () => {
         const left = (el) => Math.round(el.getBoundingClientRect().left);
         // in each card the description starts where its first control starts (an empty state is centred, not a control)
         const cards = [...document.querySelectorAll("#setTrading .set-card")].map((c) => { const p = c.querySelector(".set-card-h p"), ctl = c.querySelector(".set-toggle, .set-chips, .set-grid, .set-retired"); return ctl ? left(p) - left(ctl) : 0; });
-        // the inputs that share a row share their top
-        const tops = [...document.querySelectorAll(".set-grid .set-num input")].map((i) => ({ top: Math.round(i.getBoundingClientRect().top), bottom: Math.round(i.getBoundingClientRect().bottom), left: left(i) }));
-        const rows = {}; for (const t of tops) { const k = Object.keys(rows).find((y) => Math.abs(y - t.top) < 30); (rows[k || t.top] = rows[k || t.top] || []).push(t.top); }
-        return { cards, spread: Object.values(rows).map((r) => Math.max(...r) - Math.min(...r)), over: document.documentElement.scrollWidth - innerWidth };
+        // the fields that share a row of a grid share their top (each grid on its own: two cards side by side are not one row)
+        const spread = [];
+        for (const g of document.querySelectorAll(".set-grid")) {
+          const tops = [...g.querySelectorAll(".set-num :is(input, select)")].map((i) => Math.round(i.getBoundingClientRect().top));
+          const rows = {}; for (const t of tops) { const k = Object.keys(rows).find((y) => Math.abs(y - t) < 30); (rows[k || t] = rows[k || t] || []).push(t); }
+          spread.push(...Object.values(rows).map((r) => Math.max(...r) - Math.min(...r)));
+        }
+        return { cards, spread, over: document.documentElement.scrollWidth - innerWidth };
       });
       expect(r.cards, `${width}px`).toEqual(r.cards.map(() => 0));
       // the date field shows its whole date with the calendar icon at its right edge (it had the number fields' room for a unit)

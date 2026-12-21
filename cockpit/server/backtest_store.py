@@ -896,6 +896,63 @@ def open_coins(reviews_dir):
     return out
 
 
+# ---- the near warning at the minute (autolab/questioner/forming.md): between two 5m runs the detector reads, every minute,
+# only the markets of a one-order plan that waits on its near (live_detect.Detector.near_once), and its near goes on the
+# stored row at once, so its alert rings at the minute the price came near and not at the next 5m close.
+_NEAR_KEYS = ("nearAt", "nearMin", "nearAtr", "nearPrice")
+
+
+def _waits_near(x):
+    p = x.get("plan") or {}
+    return (
+        x.get("source") == "live"
+        and (x.get("live") or {}).get("state") == "forming"
+        and p.get("key") == "limit"
+        and not p.get("atMarket")
+        and not p.get("nearAt")
+    )
+
+
+def near_coins(reviews_dir):
+    """The markets with a one-order plan that waits on its near warning, in order."""
+    out = []
+    for x in backtest_trades(reviews_dir):
+        if _waits_near(x) and x.get("coin") and x["coin"] not in out:
+            out.append(x["coin"])
+    return out
+
+
+def set_near(reviews_dir, items):
+    """Puts the near a run between two closes found on the stored rows that wait on it: the same row (its id), the same
+    reading of its plan (readAt). Nothing else of a row changes. The next 5m run reads the same near with the same reader
+    (tools/condition-reader.js), so the two agree. Returns the ids changed."""
+    fresh = {}
+    for x in items or []:
+        p = (x or {}).get("plan") if isinstance(x, dict) else None
+        if isinstance(p, dict) and _num(p.get("nearAt")) and p["nearAt"] > 0:
+            fresh[x.get("id")] = p
+    if not fresh:
+        return []
+    with _lock:
+        rows, changed = backtest_trades(reviews_dir), []
+        for i, x in enumerate(rows):
+            p = fresh.get(x.get("id"))
+            if p is None or not _waits_near(x):
+                continue
+            if p.get("readAt") != (x.get("plan") or {}).get("readAt"):
+                continue  # read again since: the next 5m run brings its own
+            plan = dict(x["plan"])
+            plan["nearAt"] = int(p["nearAt"])
+            for k in _NEAR_KEYS[1:]:
+                if _num(p.get(k)):
+                    plan[k] = float(p[k])
+            rows[i] = dict(x, plan=plan)
+            changed.append(x["id"])
+        if changed:
+            _write_backtest_trades(reviews_dir, rows)
+    return changed
+
+
 def settle_live(reviews_dir, minutes, now=None):
     """The trader: "it shows trades that already closed as still in trade": the server ends every open forward trade itself
     from the stored 1m candles (minutes(coin, from, to) -> rows), whatever the detector last said and however old the trade

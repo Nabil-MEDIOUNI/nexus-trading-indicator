@@ -1,0 +1,170 @@
+{
+  "about": "The alert hours rule, the page (web/alert-hours.js) and the server (server/notify.py held_outside_hours) held to the same cases. at: ms. held: the words when it stays quiet, null when it rings.",
+  "cases": [
+    {
+      "name": "winter, a minute before the hours start",
+      "at": 1797663540000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": "Outside your alert hours, 08:00 to 22:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "winter, the first minute inside",
+      "at": 1797663600000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": null
+    },
+    {
+      "name": "winter, the last minute inside",
+      "at": 1797713940000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": null
+    },
+    {
+      "name": "winter, the end is not inside",
+      "at": 1797714000000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": "Outside your alert hours, 08:00 to 22:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "summer, the first minute inside",
+      "at": 1782885600000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": null
+    },
+    {
+      "name": "summer, a minute before",
+      "at": 1782885540000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": "Outside your alert hours, 08:00 to 22:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "summer, the end",
+      "at": 1782936000000,
+      "hours": {
+        "from": "08:00",
+        "to": "22:00"
+      },
+      "held": "Outside your alert hours, 08:00 to 22:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "the day the clocks go forward, 03:30 Berlin",
+      "at": 1774747800000,
+      "hours": {
+        "from": "03:00",
+        "to": "04:00"
+      },
+      "held": null
+    },
+    {
+      "name": "the day the clocks go back, the second 02:30 Berlin",
+      "at": 1792891800000,
+      "hours": {
+        "from": "02:00",
+        "to": "03:00"
+      },
+      "held": null
+    },
+    {
+      "name": "a span past midnight, inside after midnight",
+      "at": 1797723000000,
+      "hours": {
+        "from": "22:00",
+        "to": "06:00"
+      },
+      "held": null
+    },
+    {
+      "name": "a span past midnight, inside before midnight",
+      "at": 1797714900000,
+      "hours": {
+        "from": "22:00",
+        "to": "06:00"
+      },
+      "held": null
+    },
+    {
+      "name": "a span past midnight, outside at midday",
+      "at": 1797681600000,
+      "hours": {
+        "from": "22:00",
+        "to": "06:00"
+      },
+      "held": "Outside your alert hours, 22:00 to 06:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "a span past midnight, its end",
+      "at": 1797742800000,
+      "hours": {
+        "from": "22:00",
+        "to": "06:00"
+      },
+      "held": "Outside your alert hours, 22:00 to 06:00 Berlin. Kept in the list of alerts for the morning."
+    },
+    {
+      "name": "no hours: every hour",
+      "at": 1797645600000,
+      "hours": null,
+      "held": null
+    },
+    {
+      "name": "the same minute twice: every hour",
+      "at": 1797645600000,
+      "hours": {
+        "from": "08:00",
+        "to": "08:00"
+      },
+      "held": null
+    },
+    {
+      "name": "a time it cannot read: every hour",
+      "at": 1797645600000,
+      "hours": {
+        "from": "8:00",
+        "to": "22:00"
+      },
+      "held": null
+    },
+    {
+      "name": "an hour that does not exist: every hour",
+      "at": 1797645600000,
+      "hours": {
+        "from": "24:00",
+        "to": "22:00"
+      },
+      "held": null
+    },
+    {
+      "name": "not a span: every hour",
+      "at": 1797645600000,
+      "hours": "08:00 to 22:00",
+      "held": null
+    },
+    {
+      "name": "a time with seconds it cannot read: every hour",
+      "at": 1797642000000,
+      "hours": {
+        "from": "08:00:00",
+        "to": "22:00"
+      },
+      "held": null
+    }
+  ]
+}

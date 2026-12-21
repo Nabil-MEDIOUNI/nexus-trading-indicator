@@ -366,37 +366,50 @@ test("near: off by default, and with it the same plans, fills and cancels, plus 
   }
 });
 
-test("near: at a close while the plan stands, on its side of the entry, within the setting, and the first such close", () => {
-  let seen = 0;
+test("near: at the close of the first minute while the plan stands, on its side of the entry, within the setting", () => {
+  // the 1m candles are read where they exist: a warning never waits for the 5m close (autolab/questioner/forming.md)
+  let seen = 0, between = 0;
   for (const coin of built.markets) {
     for (const near of [{ min: 60 }, { atr: 15 }]) { // the planted history drifts slowly: an hour of travel is near
       const got = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO, near }).events;
       for (const n of nearOf(got)) {
         seen += 1;
+        if (n.t % M5) between += 1;
         const [forming, ...rest] = planOf(got, n.plan), end = rest.find((e) => e.kind !== "near");
         assert.strictEqual(forming.kind, "forming");
         assert.ok(n.t >= forming.t, "never before its forming close");
+        assert.strictEqual(n.known, n.t, "known at the close of its minute");
         if (end) assert.ok(n.t <= end.t && n.known <= end.known, "never after its fill or its cancel");
         assert.ok(n.distance > 0, "the price is still on its side of the entry");
-        const x = R.distanceOf(K.handle(whole[coin], TO), n.t, K.at(K.handle(whole[coin], TO), n.t).price, forming.entry, 1);
+        // worked out from the minutes, never from the reader: each minute's close from the forming close on, read with
+        // the 5m candles closed by then
+        const h = K.handle(whole[coin], TO), at = (u) => (u === forming.t ? K.at(h, u).price : minutes(coin, u - MIN, u)[0].c);
+        const x = R.distanceOf(h, n.t, at(n.t), forming.entry, 1);
         assert.ok(near.min ? x.minutes <= near.min : x.atr <= near.atr, "within the setting");
-        assert.ok(Math.abs(x.distance - n.distance) < 1e-9, "the distance said is the distance");
-        // every close before it while the plan stood was farther
-        for (let t = forming.t; t < n.t; t += M5) {
-          const y = R.distanceOf(K.handle(whole[coin], TO), t, K.at(K.handle(whole[coin], TO), t).price, forming.entry, 1);
-          if (y && y.distance > 0 && (near.min ? y.minutes : y.atr) != null) assert.ok(near.min ? y.minutes > near.min : y.atr > near.atr, `farther at ${new Date(t).toISOString()}`);
+        assert.ok(Math.abs(x.distance - n.distance) < 1e-9, "the distance said is the distance at that minute's close");
+        // every minute before it while the plan stood was farther
+        for (let u = forming.t; u < n.t; u += MIN) {
+          const y = R.distanceOf(h, u, at(u), forming.entry, 1);
+          if (y && y.distance > 0 && (near.min ? y.minutes : y.atr) != null) assert.ok(near.min ? y.minutes > near.min : y.atr > near.atr, `farther at ${new Date(u).toISOString()}`);
         }
       }
     }
   }
   assert.ok(seen > 0, "the planted history gives near events");
+  assert.ok(between > 0, "some come between two 5m closes, where a 5m read would have been late");
+});
+
+test("near: without the 1m candles, at the 5m close as before", () => {
+  const coin = built.markets[0], near = { min: 60 }, bare = { ...whole[coin], minutes: undefined };
+  const got = R.run(K.handle(bare, TO), sweep([]), { from: FROM, to: TO, near }).events;
+  assert.ok(nearOf(got).length > 0 && nearOf(got).every((n) => n.t % M5 === 0));
 });
 
 test("near: a run cut at any moment equals the whole run up to that moment", () => {
   const coin = "BTC", near = { min: 60 };
   const all = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO, near });
   for (const n of nearOf(all.events).slice(0, 6)) {
-    for (const cut of [n.t - M5, n.t, n.t + M5]) {
+    for (const cut of [n.t - M5, n.t - MIN, n.t, n.t + MIN, n.t + M5]) {
       const part = R.run(K.handle(candles(coin, cut), cut), sweep([]), { from: FROM, to: cut, near });
       assert.deepStrictEqual(part.events, all.events.filter((e) => e.known <= cut), `cut at ${new Date(cut).toISOString()}`);
     }

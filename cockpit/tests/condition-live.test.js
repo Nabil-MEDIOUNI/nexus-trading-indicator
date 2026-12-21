@@ -78,12 +78,13 @@ test("an order waiting and an order filled are two states: forming until the fil
 test("the near warning reaches Live's row: its minute, how far in minutes and ATR, and the price then", () => {
   const near = { min: 60 }, all = R.run(K.handle(candles("BTC", built.to, true), built.to), LIMIT, { from: built.from, to: built.to, near }).events;
   const n = all.find((e) => e.kind === "near"), f = all.find((e) => e.kind === "forming" && e.plan === n.plan);
-  assert.strictEqual(scanAt(LIMIT, n.t - M5, near).find((x) => x.orderAt === f.t).plan.nearAt, undefined, "not before its close");
+  assert.strictEqual(scanAt(LIMIT, n.t - MIN, near).find((x) => x.orderAt === f.t).plan.nearAt, undefined, "not before its minute closed");
+  // Live reads it at the minute it closed, between two 5m closes too (the server's minute check, live_detect.py)
   const row = scanAt(LIMIT, n.t, near).find((x) => x.orderAt === f.t);
   assert.strictEqual(row.plan.nearAt, n.t);
   assert.strictEqual(row.plan.nearMin, n.minutes);
   assert.strictEqual(row.plan.nearAtr, n.atr);
-  assert.ok(Math.abs(row.plan.nearPrice - K.at(K.handle(candles("BTC", built.to), built.to), n.t).price) < 1e-9, "the close it was read at");
+  assert.ok(Math.abs(row.plan.nearPrice - ask.get("BTC", n.t - MIN, n.t).c) < 1e-9, "the close of the minute it was read at");
 });
 
 test("a market plan is marked on its row, and a plan read again on a new day says where it moved from", () => {
