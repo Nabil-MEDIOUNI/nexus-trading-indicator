@@ -1,4 +1,4 @@
-// The judge of Claude's translations (docs/simulator/plan-additions.md A11): two conditions are the same when they do the
+// The judge of Claude's translations (docs/build/plan-additions.md A11): two conditions are the same when they do the
 // same on a test world, never when their words read alike. A step part (context, point of interest, an entry with its
 // trigger) is run as a whole setup by the reader: the same windows, on a buy and on a sell. A level (entry, stop, target)
 // gives the same price at 600 sampled closes, on both sides. An invalidation holds at the same closes. A CANNOT is right

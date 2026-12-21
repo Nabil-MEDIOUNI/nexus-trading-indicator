@@ -7,7 +7,7 @@ const path = require("path");
 const fs = require("fs");
 const { allow, kindOf } = require("../guard.js");
 
-const split = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "docs/simulator/split.json"), "utf8"));
+const split = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "docs/build/split.json"), "utf8"));
 const at = (s) => Date.parse(s + "T00:00:00Z");
 const week = (s) => [at(s), at(s) + 7 * 86400000];
 const recentCheck = split.weeks.check.find((w) => w >= "2022-01-01");

@@ -1,4 +1,4 @@
-// Charts that look like this one (docs/simulator/plan-additions.md A10): the shape of the candles closed before a cursor,
+// Charts that look like this one (docs/build/plan-additions.md A10): the shape of the candles closed before a cursor,
 // found again across Study. The distance is the matrix profile's (the Keogh group): each window's closes scaled to the
 // same size (its mean taken out, divided by its spread), then the Euclidean distance between two such windows.
 // A shape search only proposes examples: it is never a condition, a filter or a part of a setup.

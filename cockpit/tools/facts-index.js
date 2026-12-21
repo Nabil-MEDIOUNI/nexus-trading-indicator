@@ -1,4 +1,4 @@
-// The facts index of the search (docs/simulator/plan-additions.md A5): for each market and timeframe, what the engine says
+// The facts index of the search (docs/build/plan-additions.md A5): for each market and timeframe, what the engine says
 // of its candles, worked out once and kept, so a search or a count never works it out again. It holds what the rule kit
 // would compute (tools/rule-kit.js prep) and is costly to: the events of engine/map-events.js and the Liquidity Swings
 // levels, stored compressed. The EMA series is cheap to work out and large to store, so the kit works it out (measured

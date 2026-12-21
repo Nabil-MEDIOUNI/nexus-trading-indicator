@@ -1,4 +1,4 @@
-// One condition from the search to Live (docs/simulator/plan-additions.md A8, a8-001): for one condition, the windows the
+// One condition from the search to Live (docs/build/plan-additions.md A8, a8-001): for one condition, the windows the
 // search finds on a span, the plans the backtest plays on it, and the windows the live detector finds when that span is
 // replayed minute by minute are the same, one for one, with the same entry, stop and target. Live sees each window at
 // the minute its candle closes, never sooner. Two conditions: a session sweep, and a short on the 1H swing leg's fib

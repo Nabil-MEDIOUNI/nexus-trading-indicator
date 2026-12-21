@@ -7,7 +7,7 @@
 //   the pauses       for each market, the stretches of 15 minutes or more of the week with no candle in any of the
 //                    weeks read: a market that stops each night or each weekend. Spot coins that are only quiet do not
 //                    show, because some week trades in those minutes
-//   the split        docs/simulator/split.json: Study and Check weeks, recent and older, the blind year, the newest days
+//   the split        docs/build/split.json: Study and Check weeks, recent and older, the blind year, the newest days
 //
 //   node cockpit/lab/history-sheet.js [--out FILE] [--weeks N]
 "use strict";
@@ -74,7 +74,7 @@ function main(argv) {
   }
 
   // ---- the split
-  const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/simulator/split.json"), "utf8"));
+  const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/build/split.json"), "utf8"));
   const recentW = (list) => list.filter((w) => Date.parse(w + "T00:00:00Z") >= RECENT_FROM).length;
   const sheetSplit = {
     seed: split.seed, from: split.from,

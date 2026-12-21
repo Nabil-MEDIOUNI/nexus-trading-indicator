@@ -28,7 +28,7 @@ Use this register for actual questions the trader brings. Keep the trader's orig
 
 Start with the trader's words or drawing and a new ID. Capture the question even if the entry, stop and target are undecided. When confirmed, save the rule version, eligible history, report location and next open question. A new idea goes into this register and the journal. Generic Search screens keep their action labels and layout across ideas.
 
-[Open the shared idea workspace and R001 mock cases](../../research/ideas/README.md).
+[Open the shared idea workspace and R001 mock cases](README.md).
 
 ## Agree the clocks before measuring an idea
 

@@ -161,7 +161,7 @@ def lineage(c, sid, seen=None):
 
 def window(locked_on, months, watched_from):
     """The exam's two dates, cut where the days he watched live begin. The split's Exam (PLAN.md Chapter 2,
-    docs/simulator/split.json) once it is over by today, the same for every setup whatever its lock's day: a window
+    docs/build/split.json) once it is over by today, the same for every setup whatever its lock's day: a window
     counted back from an older lock would cut through Study and Check weeks (the review of Chapter 2, H2). Otherwise, as
     before the split, `months` back from the lock's day to it (a test server's split holds its Exam in years to come)."""
     import history_split

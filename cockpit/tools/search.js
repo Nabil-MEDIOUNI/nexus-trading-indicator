@@ -1,4 +1,4 @@
-// The search (docs/simulator/plan-additions.md A5): plain code over the engine's facts, no AI, no hindsight, the same
+// The search (docs/build/plan-additions.md A5): plain code over the engine's facts, no AI, no hindsight, the same
 // answer every time. A condition is run by the one reader (tools/condition-reader.js) on the candles and the facts index
 // (tools/facts-index.js), so a window it finds is a window the backtest and Live find.
 //
@@ -93,7 +93,7 @@ const windowsOf = (events) => events.filter((e) => e.kind === "forming" && !e.ag
 const pick = (e, coin) => ({ coin, t: e.t, entry: e.entry, stop: e.stop, target: e.target });
 
 // a part of the history given (PLAN.md Chapter 2): only windows that open in it and stay in it for `hold` count. `split`
-// is his (docs/simulator/split.json) unless a test world gives its own
+// is his (docs/build/split.json) unless a test world gives its own
 function partFilter(part, hold, split) {
   if (part == null) return () => true;
   if (!H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);

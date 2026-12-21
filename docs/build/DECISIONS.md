@@ -174,7 +174,7 @@ later entry says otherwise.
 - Undo: revert the commit.
 
 ### 2026-11-26. The review of Chapter 3, first part
-- Question: a fresh review found 14 problems (docs/simulator/reviews/chapter-3.md).
+- Question: a fresh review found 14 problems (docs/build/reviews/chapter-3.md).
 - Choice: an edge case is a window in the first or last 15 minutes of the session it opens in, whatever the idea is
   bound to. Each reading of a condition has a number: examples, verdicts and the confirmation name it, a set is judged
   once, and the count needs the reading he confirmed, standing now and losing none of his examples. His changed words
@@ -270,7 +270,7 @@ later entry says otherwise.
 - Undo: revert the commit.
 
 ### 2026-11-25. The review of Chapter 2, acted on
-- Question: a fresh review found 15 problems (docs/simulator/reviews/chapter-2.md).
+- Question: a fresh review found 15 problems (docs/build/reviews/chapter-2.md).
 - Choice: fixed now. H1: a backtest's run id carries its part, the split's hash and the hold, so a run made before the
   split is never served as the Check backtest. H2: the Exam is the split's Exam for every lock once that Exam is over by
   today. H3: the count route takes a part (study, check or exam, Study by default) and refuses any other, and the tests
@@ -299,7 +299,7 @@ later entry says otherwise.
 - Question: the server's tests deal days of a made up history dated 2024, half of which his split puts in Check. And the
   Exam's window was counted back from each setup's lock.
 - Choice: a test server reads a test split (NEXUS_SPLIT_FILE, tests/fixtures/split-all-study.json, every week Study up
-  to 2030) and backtests with no part (NEXUS_BACKTEST_PART empty). His server reads docs/simulator/split.json and
+  to 2030) and backtests with no part (NEXUS_BACKTEST_PART empty). His server reads docs/build/split.json and
   backtests on Check. The Exam is the split's Exam once it is over by the lock's day (on his server, always), cut where he
   began to watch live. On a test server, whose split holds its Exam in 2030, the window of before stands.
 - Reason: the rule is tested where it is the subject (tests/test_split_routes.py with splits of its own,
@@ -314,7 +314,7 @@ later entry says otherwise.
   Check by turns. The week of 2025-10-27, which straddles the Exam's start, belongs to no part, and so do the days from
   2026-11-01 to the build day 2026-11-25. Every market of a day is in the same part.
 - Reason: PLAN.md Chapter 2's rules, the Exam months of conflicts.md 13, and no week cut in two.
-- Source: PLAN.md Chapter 2. docs/simulator/split.json, tests/history-split.test.js.
+- Source: PLAN.md Chapter 2. docs/build/split.json, tests/history-split.test.js.
 - Undo: write the file again with other dates: nothing has been counted on it yet.
 
 ### 2026-11-25. How the search counts and finds examples (A5)
@@ -374,7 +374,7 @@ later entry says otherwise.
   the engine's own readers (swings, gaps) and the strict player, on 8 seeds. Shape 4 (one idea as a condition of
   another) takes its key from the others' keys when the scout of A5 exists.
 - Reason: an exact count needs a world where nothing but the plants can match.
-- Source: docs/simulator/plan-additions.md A1. tests/test-world-shapes.test.js.
+- Source: docs/build/plan-additions.md A1. tests/test-world-shapes.test.js.
 - Undo: drop the shapes kind from tools/test-world/markets.js.
 
 ### 2026-11-25. Which tools read the test world's clock
@@ -395,7 +395,7 @@ later entry says otherwise.
   Kraken's page says. His own limits (the day stop at -1R, 5 trades a day, 3 on one side) run on the Berlin day from
   midnight. The bodyguard is built to it.
 - Reason: his word. Each rule is measured against the day it is checked on.
-- Source: FROM-ME.md, 2026-11-25. PLAN.md Chapter 9. docs/simulator/plan-additions.md A14.
+- Source: FROM-ME.md, 2026-11-25. PLAN.md Chapter 9. docs/build/plan-additions.md A14.
 - Undo: only by his word.
 - Note: A14's sentence "it is never changed by the build" and the account memory's "day from midnight Berlin" are
   overridden by this later word of his, for the firm's 3 percent rule only. trader_book.py changes to it in Chapter 11,
@@ -407,11 +407,11 @@ later entry says otherwise.
 - Choice: results stay in R everywhere. The size on an alert and the balance he enters are facts of his account, shown
   where the additions name them and nowhere else. No result, gate or report is turned into money. Fees are never shown.
 - Reason: the additions win where they say more, and they name only those two places.
-- Source: docs/simulator/plan-additions.md A13 and A14. CLAUDE.md, Writing.
+- Source: docs/build/plan-additions.md A13 and A14. CLAUDE.md, Writing.
 - Undo: hide the size and the balance.
 
 ### 2026-11-25. The plan additions are part of the plan (his decision)
-- Question: how docs/simulator/plan-additions.md (A1 to A15) stands beside PLAN.md.
+- Question: how docs/build/plan-additions.md (A1 to A15) stands beside PLAN.md.
 - Choice: his, in FROM-ME.md on 2026-11-25. PLAN.md stays unchanged. Where the additions say more than PLAN.md, they win.
   Their 23 Done when lines are items a1-001 to a15-001 in PROGRESS.json. The build order follows their Order section.
   When the product asks him something on the idea card (which leg, which reading), that is the product working. The
@@ -426,7 +426,7 @@ later entry says otherwise.
   mock chat is part 4.
 - Choice: the mock chat is built with parts 1 and 2, before A2, A5, A8 and A11. The translation set of A11 needs it.
 - Reason: the Order names it, and A11 is measured with the mock chat.
-- Source: docs/simulator/plan-additions.md, Order and A11.
+- Source: docs/build/plan-additions.md, Order and A11.
 - Undo: move the mock chat after A11 in the build order.
 
 ### 2026-11-25. A name that differs only by letter case or by spaces at its ends
@@ -490,9 +490,9 @@ later entry says otherwise.
 
 ### 2026-11-25. Where the Chapter 0 and 1 preparation files live
 - Question: "How to work" puts inventory.md, answers.md, conflicts.md and cleanup.md in the simulator folder. Chapter 1 puts
-  inventory, answers and conflicts in docs/simulator/.
-- Options: the simulator folder, or docs/simulator/.
-- Choice: docs/simulator/ for all four, as Chapter 1 names the paths exactly. inventory.md there holds both the plans of
+  inventory, answers and conflicts in docs/build/.
+- Options: the simulator folder, or docs/build/.
+- Choice: docs/build/ for all four, as Chapter 1 names the paths exactly. inventory.md there holds both the plans of
   Chapter 0 and the sweep of Chapter 1.
 - Reason: one place, the more exact instruction wins.
 - Source: PLAN.md, Chapter 1, "Write three files".
@@ -662,3 +662,73 @@ Source: docs/simulator-design.md, "Decision log", as of commit 6d9f4444. Where P
 | 61 | The honesty checks as built (phase 9). The exam ledger is one file beside the simulations, keyed by a hash of the conditions, each setup with its line of descent (every version, every setup merged into it): an exam is refused when any of it spent months that overlap, so the same months are never taken twice by a later version, a rename, a merge or a second simulation. The months are spent the moment the exam starts. Mine or not mine draws 20 trades of the version's backtest with the run's seed, shows each without its levels or result, takes each mark for good, and shows the totals only once every one is marked. Its chart link sets the page's now at the order (asof) and cuts the replay there. A variant moves an offset by 0.05, a target by 0.25R, a wait, a time or a compared number by a tenth. A try is a fingerprint that produced a number (a count, a backtest, a variant), summed a family over every setup ever under it | Totals after each mark. A chart that can play on. One ledger a simulation | A total that changes with each mark gives each trade's result away. A chart that plays on shows the result. A ledger a simulation lets a second simulation take the same months again |
 | 62 | The pages as their wireframes, with no dead end (phase 10, asked 2026-11-24). A simulation's page is one surface: the four steps, How you trade beside Your days, Your setups as a table, the trades that fit no setup, what the system cannot check yet. Correct it opens the workshop (/how): his lines, the setups to name, the trades to point. Each setup has its own page, and Mine or not mine its own page, one trade at a time. A simulation is renamed, archived and taken out again, deleted and restored: a delete keeps every event on disk, Settings restores it. One from an earlier build is renamed, archived or deleted like any other. Every page is held to the layout rules in a test (e2e/layout-rules.js) at 1280 and 390. A sample's mark is his across simulations. A cut chart's candles stand as they were at the cut (the candle route's cut) | Everything on one long page. A simulation from before kept read only and untouchable. A real delete | He could not find what to do next, and an untouchable simulation was a dead end. A real delete loses what cannot be rebuilt |
 | 63 | The bodyguard as built (phase 11). The two rules of CLAUDE.md changed on his word on 2026-11-24. server/simulator_guard.py chooses above trader_book.py, which plays the shorter list it is given: only setups in the state Earned, one trade at a time, two at one moment to the stronger record (its average R on the history before its exam). Every trade left out is logged with its reason and its average R. A state is his word: on watch once its backtest ran, earned once it passed its exam, back to learning any time. An account starts on every day of the backtest's span, each played on a window of the trades after it that doubles until its first account ends before the window does: the same answer as the whole list, ten years in 23 s. Against no choice, shuffled orders (5th to 95th in a hundred) and the choice set on older years tested on later ones. Make it a system writes a release: each earned setup at its locked version | The book choosing by itself. A state set by numbers alone | The book stays one dumb player of the firm's limits. A state is his word, against his bar |
+
+## Answers to the questions the plan left open
+
+Every question PLAN.md leaves open, answered by the order of "How to work": the code, his files, the plan's default, the
+best public source. "assumed" marks an answer that came from neither the code nor him. 
+
+| Question | Answer | Source |
+|---|---|---|
+| His markets, as saved today | The 73 markets of his Kraken prop list: 66 coins and 7 futures. One list every part reads | code: cockpit/engine/markets.js. CLAUDE.md |
+| His session windows and their times | The engine's seven windows of the day: Asia 02:00 to 06:00, London 08:00 to 11:00, After London 11:00 to 15:30, NY AM 15:30 to 17:00, NY midday 17:00 to 19:30, NY PM 19:30 to 22:00, After NY PM 22:00 to 02:00, Berlin time. They follow the clock the Nexus indicator anchors them to, one hour earlier in Berlin in the weeks the US and Europe change clocks apart | code: tools/rule-kit.js kzOf, engine/market.js, web/simulator-view.js WINDOWS. CLAUDE.md, Writing |
+| What each style sets today | The timeframe a day opens on: scalping 5m, day trading 15m, swing 1H. A trade's style label by how long it was held: scalping under 60 minutes, day trading the same Berlin day or within 24 hours, swing longer. No maximum holding time and no step of its own: a day is stepped candle by candle on the chart | code: web/simulator-view.js STYLES, engine/holding-style.js |
+| What the simulator saves, and which of his past simulator trades were blind | Each simulation is an event log (events.jsonl): the day dealt, moves, positions placed, filled and closed, the talk, drawings, the end of the day. On his desk: "London reversals" (an earlier build), 4 days dealt, 23 positions placed, 17 filled, 23 closed, 55 lines said. Every one was served blind: the earlier build hid the market, the date and the price level on a dealt day. They are kept, marked blind, and their days are seen. "Day Trading": one day dealt, nothing placed, deleted by him and kept on disk | code: server/simulator_events.py, simulator_rounds.py. His desk data, read only on 2026-11-25 |
+| His 27 reviewed trades | Not on this machine: the Reviews store was cleared before 2026-11-23, and no copy exists. Their days cannot be marked seen. The desk's own seen dates are kept | his data, read only (earlier ledger R5, R21) |
+| Trade management | Stop or target only: no partial exit, no move to break even. Version 1 | code: server/position_result.py play_strict. His saved trades show neither |
+| Entry types | At the price now (the next minute's open), and a limit that waits for the price to trade through it. No stop entry: none of his saved trades or drawings uses one | code: simulator_rounds positions (market, plan). Plan default |
+| Hiding the market's name, the date and the price level in blind windows | Yes. Already done: the name and the date hidden until the day is done, the times shifted by a hidden amount, and the prices scaled so the day's first price reads 100 (a scale, never a shift, so every ratio stays true) | code: simulator_rounds.py view, shift_of. Plan default |
+| Batch of 40 decisions, session limit of 20 windows | 40 and 20 | PLAN.md, its defaults are his defaults (How to work) |
+| Gate 3 | Agreement on 80 percent of windows, over two batches in a row | PLAN.md, its defaults are his defaults |
+| Gate 4 | +0.20R a trade, 300 trades, 150 days | PLAN.md, its defaults are his defaults |
+| Gate 5 | Accounts passed at least twice accounts failed | PLAN.md, its defaults are his defaults |
+| Gate 6 | 50 forward trades and 8 weeks | PLAN.md, its defaults are his defaults |
+| The exact Exam year dates | 2025-11-01 to 2026-10-31: the last 12 full calendar months before the build day 2026-11-25. Forward is every day from 2026-11-26. The 25 days between them belong to no part: never served blind, never in a backtest. Conflict 13 | PLAN.md Chapter 2. conflicts.md 13 |
+| Which pages move or merge | Decided in Chapter 12 and logged in DESIGN.md. Every old route keeps working | to be answered in Chapter 12 |
+| His next idea after London sweeps Asia | Left empty. Only he names ideas | PLAN.md |
+| docs/trading-rules.md | Missing from the repo. In its place: the firm's three limits (+10 percent passes, the static floor at -6 percent, a day losing 3 percent of its start) and riskPct in settings.json, and his own rules as PLAN.md Chapter 9 states them: 1 percent risk, the day stops at -1R, at most 5 trades a day, 3 on the same side, one trade open, risk halves once the account is down 3 percent. His own rules are his settings in cockpit/data, never fixed in the code | PLAN.md Chapter 9 (My rules), CLAUDE.md, cockpit/data/settings.json |
+
+## The five checks of Chapter 1, by test
+
+| Check | Answer today | Test | What it means later |
+|---|---|---|---|
+| 1. Can a blind request return anything from after the cursor? | No. Every GET a blind day answers, the candles of all seven timeframes asked past the cursor, the answers to a move and a position, and both talk prompts are the same when the history after the cursor is wild, also when it was wild before the setup was locked and the day dealt (a seal is worked out at the deal) | test_simulator_leak.py | The windows of an idea (Chapter 4) keep this test |
+| 2. What the chat receives, and its cut | The day with its name and date hidden, prices from 100, the candles closed by the cursor, the talk so far, the position and how it stands. No picture on the simulator's talk (the Reviews page still sends one, conflict 3). The cut holds: check 1 covers both prompts | test_chapter1_checks.WhatTheChatReceives, test_simulator_leak.py | Chapter 5 gives the chat the engine's data at the cursor |
+| 3. The strict player | A minute touching the stop and the target counts the stop. A limit fills only on a trade through its price, a touch is not a fill. A limit past its end time is not triggered. There is no close at a set time: a trade cut short is "open" with no R | test_chapter1_checks.TheStrictPlayer | Chapter 4 adds the time exit at the max holding time |
+| 4. What a take and a skip save | A take saves its order (side, entry, stop, target), its moment and its grade (A, B or C), in round.placed, then its fill and close. A skip is a day ended with no position: it cannot end without a one line why, and keeps pass and why. No event of its own | test_chapter1_checks.WhatATakeAndASkipSave | Chapter 4's record adds the why as the first chat message, the drawings and the engine's entry state at commit, the limit's end time and the cursor minute, and a skip of one window rather than of a whole day. The plan's grades are A+ and A: Chapter 4 decides how the A, B, C of before map onto them |
+| 5. The same R on every page | Yes for the simulator: a stopped trade reads -1R on the day, the simulation and the first page | test_chapter1_checks.TheSameREverywhere | The system pages (Reviews, Statistics, Accounts) are checked when Chapter 10 puts the simulator's trades on them |
+
+## Conflicts between the code and the plan
+
+Each place where the code, or an earlier decision, and PLAN.md disagree. What we decided about his account and Kraken
+always stands. For the rest, PLAN.md wins.
+
+| # | The code or earlier decision | PLAN.md | Decision | Reason |
+|---|---|---|---|---|
+| 1 | Windows come from random blind days (simulator_rounds deal) | Windows come from the scout of a confirmed idea | The serving, the blind view, commit, reveal and the talk are kept. Their source becomes the idea's windows. Random dealing stays for his data of before, never extended | Read this first: keep every part that still fits, change where windows come from |
+| 2 | Claude opens each trade's story by itself (the talk starts with Claude) | Claude only on demand, for named jobs. The cycle works with AI off | Claude speaks only when he asks. The opening question becomes a button | Chapter 5 and step 14 |
+| 3 | Claude reads a picture of the chart (chart-view picture, the Reviews talk) | Claude never judges a chart from a picture | The picture is no longer sent. Claude gets the engine's data at the cursor | Read this first, "You never judge a chart from a picture" |
+| 4 | Setups are grouped from the lines read out of the talk | Groups come from the claims of his trades, named by him | The lines machinery is reused to hold claims. Grouping follows Chapter 5 and 6 | Reuse before you build |
+| 5 | The exam's 12 months are worked out from each setup's lock date | The history is split once when a simulation is made: Study, Check, Exam, Forward | The split is written at creation. The exam ledger keeps working on the Exam part | Chapter 2. The ledger's rule (months spent once) still holds |
+| 6 | A setup is learning, on watch or earned (phase 11) | The stages of the road and its six gates, then graduated and approved | The road's names win. The states map onto them: learning is before Gate 3, on watch Gate 4 to 5, earned is graduated | One name for one thing |
+| 7 | His bars are written a setup at a time on its page | Every gate is a number written in a pre-run file before its test | His bars become the pre-run file of each gate | Rules of the work: a gate is written before its test |
+| 8 | The bodyguard: earned setups only, one trade at a time (phase 11) | His account rules (Chapter 9): 1 percent risk, one trade open, 5 a day, 3 on the same side, the day stops at -1R, risk halves once down 3 percent, refused breaches recorded | Kept, and extended with the limits of Chapter 11 as his settings | His account rules always stand |
+| 9 | The Reviews page holds only his own trades (2026-10-05) | Each live loss fills the Reviews page | Live losses join the Reviews page, marked as the system's | Chapter 10. A newer instruction of his |
+| 10 | A style sets only the timeframe a day opens on | A style sets the timeframes he decides on and the longest a trade may stay open | Extended, the old field kept | Chapter 2 |
+| 11 | No choice of markets: every market is dealt | A simulation has his markets | Each simulation picks from his 73. His list itself never changes | Chapter 2. His market list stands |
+| 12 | The plan names docs/trading-rules.md | The file does not exist | His rules are read from CLAUDE.md, settings.json and memory (answers.md) | The file is missing |
+| 13 | The exam's 12 months are counted back from the same day of the month (simulator_rounds.sealed_from: 2025-11-25 to 2026-11-24) | Exam is "the last 12 full months before the build day", Forward "every day after the build day" | Exam is 2025-11-01 to 2026-10-31. The days from 2026-11-01 to the build day belong to no part: never served blind, never tested. sealed_from follows the split in Chapter 2 | PLAN.md wins on the split. A gap between the tested past and the live future keeps a trade that spans the border out of both, as the purge and embargo of a walk forward test do (Lopez de Prado, Advances in Financial Machine Learning, chapter 7) |
+| 14 | trader_book.py turns the account's day at midnight Berlin for every limit | Kraken's daily loss from the balance at 00:30 UTC (Chapter 9) | His decision, 2026-11-25: Kraken's 3 percent on the 00:30 UTC day, his own limits on the Berlin day. The bodyguard is built to it | His word (DECISIONS.md) |
+
+## Conflicts between Update 1 and what was decided before it
+
+Update 1, step 6: what the session already decided about the idea search stays, and the update fills what is missing.
+Each difference, with the side kept.
+
+| Where | Update 1 says | Decided before | Kept |
+|---|---|---|---|
+| Confirming with examples | Round 1: 3 clear cases. Round 2: 3 near misses and 2 edge cases. Confirmed at 8 of 8 | One set of clear, near and edge cases from Study, judged together, confirmed at 8 of 8 (Chapter 3, c3-002) | Before. The update adds a first round of 3 clear cases as a fast check of the reading, built with U1-1 |
+| A blind window and the facts | "In a blind window, Paths are computed without that window's own day" | Study's dates are split by a fixed hash: the facts read one half, windows are served only from the other (the review of Chapter 4, H1) | Before: it holds the update's rule and more, no served day is ever in any fact |
+| Windows from one calendar day | At most 2 from one calendar day | A day served once is seen: at most 1 | Before: stricter, leaks nothing (logged after the review of Chapter 4, L6) |
+| The facts' comparison | Three comparisons on every figure: a normal moment, the same move without the idea, a level moved at random | One comparison: a random minute of the same session window (Chapter 3) | The update: the two missing comparisons are added with U1-1. The random minute stays as the first |
+| The grade | (Chapter 4: A+ or A) | A, B or C | Pending: with Chapter 5's commit form, as logged after the review of Chapter 4 (L4) |

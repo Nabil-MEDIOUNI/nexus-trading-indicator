@@ -51,7 +51,7 @@ function main(argv) {
   const out = argv.includes("--out") ? argv[argv.indexOf("--out") + 1] : null;
   const file = process.env.NEXUS_KRAKEN_DB || HISTORY_DB;
   const db = new DatabaseSync(file, { readOnly: true });
-  const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/simulator/split.json"), "utf8"));
+  const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/build/split.json"), "utf8"));
   const examFrom = Date.parse(split.exam.from + "T00:00:00Z");
   const since = argv.includes("--from") ? Date.parse(argv[argv.indexOf("--from") + 1] + "T00:00:00Z") : RECENT_FROM;
   const study = split.weeks.study.map((w) => Date.parse(w + "T00:00:00Z")).filter((t) => t >= since && t + WEEK <= examFrom);

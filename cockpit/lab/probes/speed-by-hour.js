@@ -21,7 +21,7 @@ const { zoneParts } = require("../mornings.js");
 const MIN = 60000, HOUR = 3600000, WEEK = 7 * 86400000;
 const coins = process.argv.slice(2).length ? process.argv.slice(2) : ["BTC", "ETH", "SOL", "XRP"];
 const db = new DatabaseSync(process.env.NEXUS_KRAKEN_DB || HISTORY_DB, { readOnly: true });
-const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/simulator/split.json"), "utf8"));
+const split = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/build/split.json"), "utf8"));
 const examFrom = Date.parse(split.exam.from + "T00:00:00Z");
 const weeks = split.weeks.study.map((w) => Date.parse(w + "T00:00:00Z")).filter((t) => t >= RECENT_FROM && t + WEEK <= examFrom);
 const rowsOf = db.prepare("SELECT t, h, l FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");

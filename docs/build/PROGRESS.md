@@ -5,11 +5,11 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 
 ## Must know
 
-- The [trader experience plan](docs/simulator/trader-experience.md) gives first-launch history status its own gate (H1). Keep the active item in place. Review the X1 to X6 journeys with the chapters that own them and track new evidence independently of older passes.
+- The [trader experience plan](trader-experience.md) gives first-launch history status its own gate (H1). Keep the active item in place. Review the X1 to X6 journeys with the chapters that own them and track new evidence independently of older passes.
 
-- Search UX is planned in [Search starts on the chart](docs/simulator/search-experience.md). Finish the active item in its existing order. Use this plan before expanding Search. The speed benchmark and existing tracker results keep their status.
+- Search UX is planned in [Search starts on the chart](search-experience.md). Finish the active item in its existing order. Use this plan before expanding Search. The speed benchmark and existing tracker results keep their status.
 
-- Each A section's whole text in docs/simulator/plan-additions.md is its spec, not only its Done when lines. The rules
+- Each A section's whole text in docs/build/plan-additions.md is its spec, not only its Done when lines. The rules
   no item tests yet are listed in reviews/plan-additions.md (point 6). Before an A section is called done, its reviewer
   checks those rules too: the days shown while searching are marked seen, a fact sheet split counts as a try, a window
   across the Study border is never served, a trade under 1R is a recorded skip, each year on its own, and the rest.
@@ -26,7 +26,7 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - PLAN.md saved from the build prompt, .claude/loop.md written, the 5 minute task scheduled.
 - PROGRESS.json: 131 items from every "Done when", the test world's worlds, traders, runs, page questions, faults and
   laws, the layout tests and the known-answer tests. All failing.
-- Chapter 0, step 1: plans brought together (docs/simulator/inventory.md Part 1). docs/simulator-plan.md removed
+- Chapter 0, step 1: plans brought together (docs/build/inventory.md Part 1). docs/simulator-plan.md removed
   (118643b9), its last edits committed first (e3983abb). Old trackers moved to ~/.agents/handoff/until-done/_retired.
 - Chapter 0, step 3: the folder set up (c5439807).
 - Chapter 0, step 2: the skill written beside the old one (~/.agents/skills/until-done-next: SKILL.md, checks/,
@@ -62,7 +62,7 @@ items is PROGRESS.json, the plan is PLAN.md, the choices are DECISIONS.md.
 - Next: part 2, the mock clock (one clock for server, engine and page, a test that fails on a read of the system time
   outside it, jump, run fast, stop).
 
-## Build order (rewritten 2026-11-25 from docs/simulator/plan-additions.md, Order)
+## Build order (rewritten 2026-11-25 from docs/build/plan-additions.md, Order)
 
 The simulator stays usable at every step. Each step reuses what the inventory marks "exists" or "half", never rebuilds it.
 
@@ -82,7 +82,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 
 ## Log, 2026-11-25 afternoon
 
-- His note in FROM-ME.md (2026-11-25) applied: steps 0 to 6. The additions are docs/simulator/plan-additions.md, their
+- His note in FROM-ME.md (2026-11-25) applied: steps 0 to 6. The additions are docs/build/plan-additions.md, their
   23 items a1-001 to a15-001, the build order above, his day decision in DECISIONS.md. A fresh review found them applied
   faithfully (reviews/plan-additions.md) and six smaller points, fixed. FROM-ME.md cleared to his one line.
 - The mock clock: the server (3dedc1bd, the whole server suite 783 OK) and the page (e72ff956). In the test world every
@@ -132,7 +132,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
   and the gate numbers.
 - c2-001 passes: a new simulation in four steps and a summary (name, windows, style, markets from his list), filled in
   from his last one, by keyboard. Copy, pause, resume, retire and bring back from its menu.
-- The fresh review of Chapter 2 (docs/simulator/reviews/chapter-2.md) found 15 problems. H1 to H3, M1, M3, M5, L1 to L3
+- The fresh review of Chapter 2 (docs/build/reviews/chapter-2.md) found 15 problems. H1 to H3, M1, M3, M5, L1 to L3
   and L7 are fixed (DECISIONS.md). M4, M2 and L6 are the items c2-005, c2-006 and c2-007.
 - c2-005 passes: Create opens the simulation's page, its settings change there until day 1.
 - c2-006 passes: a simulation's account plays on the copy of his rules saved with it.
@@ -165,7 +165,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - a1-002 passes: a shape 2 idea from his sentence to a count of every planted leg.
 - a4-001 passes: a case he says it missed gets the failed part, by how much, and the change.
 - a3-001 passes: an idea from his drawing to a confirmed condition, no sentence typed. Chapter 3's items all pass.
-- The fresh review of Chapter 3 (docs/simulator/reviews/chapter-3.md) found 14 problems. Fixed: H1 (edge cases of an
+- The fresh review of Chapter 3 (docs/build/reviews/chapter-3.md) found 14 problems. Fixed: H1 (edge cases of an
   idea of any time of day), H2 (a confirmation tied to its reading, a set judged once, his changed words), M1, M2 (the
   facts in their own session and inside Study), M3 (the answer hidden and shuffled), M5 (one path from a sentence to a
   count), M6 (a refusal keeps his work, focus on the next action), L2 (a fresh seed).
@@ -186,7 +186,7 @@ The simulator stays usable at every step. Each step reuses what the inventory ma
 - c4-004 passes: a scripted batch of 40 with every record complete. A result now saves the worst and the best
   point in R and the stop in percent, and a take freezes the engine's entry state beside it (server only).
 - For HANDOFF.md: his own first batch of windows is a step there.
-- The Chapter 4 review (docs/simulator/reviews/chapter-4.md): 1 high, 7 medium, 6 low. Fixed: H1 (the facts read half of
+- The Chapter 4 review (docs/build/reviews/chapter-4.md): 1 high, 7 medium, 6 low. Fixed: H1 (the facts read half of
   Study, the windows are served from the other half), M1 to M7, L1, L2, L3, L5, L6. L4 (the grade A+ or A) waits for
   Chapter 5's commit form, which rebuilds the grade. One window a calendar day stays (stricter than the plan's two).
 - fix-002 passes: a day stepped into a quiet stretch stands at its latest candle.
@@ -236,7 +236,7 @@ UPDATE-1.md beside PLAN.md wins where the two differ. 43 items added to PROGRESS
 9. U1-9, the test world as each part lands: c16-003 (every stress test), c17-001 (the week at the desk on 20 seeds),
    c17-002 (five tasks by a fresh reviewer), c17-003 (every measure on the full-size world).
 
-The Chapter 5 review (docs/simulator/reviews/chapter-5.md, 3 high, 8 medium, 6 low) is closed: fixed but L1's
+The Chapter 5 review (docs/build/reviews/chapter-5.md, 3 high, 8 medium, 6 low) is closed: fixed but L1's
 snapshot, L2 and L4, logged. c5-003 is open again until c16-002. With an idea from the form (Claude off), c5-003 passes again.
 Next: U1-1, c16-001 (from a sentence to confirmed examples, a count, paths and a plain backtest).
 Paths, piece 1 of 4: tools/paths.js, the pure part (a path in yardsticks, the fan, which came first with the stop first

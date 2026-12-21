@@ -1,4 +1,4 @@
-"""The translation set and its score (docs/simulator/plan-additions.md A11, tools/test-world/translation-score.py): a
+"""The translation set and its score (docs/build/plan-additions.md A11, tools/test-world/translation-score.py): a
 translator that answers each statement with its right condition scores every one, and a translator that does not is
 judged by what its conditions find, each miss with its reason. Run with: npm run test:server"""
 

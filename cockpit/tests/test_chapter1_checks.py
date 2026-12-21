@@ -1,6 +1,6 @@
 """The five checks of PLAN.md Chapter 1, run as tests. The first (no answer from after the cursor) is test_simulator_leak.py.
 These are the other four, each pinned to what the code does today, so a change shows. What each answer means for the
-later chapters is written in docs/simulator/answers.md. Run with: npm run test:server"""
+later chapters is written in docs/build/DECISIONS.md, Answers. Run with: npm run test:server"""
 
 import json
 import os

@@ -1,4 +1,4 @@
-"""The one split of the history (PLAN.md Chapter 2), read from docs/simulator/split.json: the part a moment belongs to.
+"""The one split of the history (PLAN.md Chapter 2), read from docs/build/split.json: the part a moment belongs to.
 tools/history-split.js writes the file and reads it the same way (tests/history-split.test.js holds the two equal).
 
     part_of(ms) -> "study" | "check" | "exam" | "forward" | None
@@ -15,7 +15,7 @@ FILE = os.environ.get("NEXUS_SPLIT_FILE") or os.path.join(
     "..",
     "..",
     "docs",
-    "simulator",
+    "build",
     "split.json",
 )
 PARTS = ("study", "check", "exam", "forward")
@@ -57,7 +57,7 @@ def reset():
         "..",
         "..",
         "docs",
-        "simulator",
+        "build",
         "split.json",
     )
 

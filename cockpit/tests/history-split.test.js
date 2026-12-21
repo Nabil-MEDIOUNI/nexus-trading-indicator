@@ -1,4 +1,4 @@
-// The one split of the history (tools/history-split.js, docs/simulator/split.json, PLAN.md Chapter 2): every whole week
+// The one split of the history (tools/history-split.js, docs/build/split.json, PLAN.md Chapter 2): every whole week
 // before the Exam in exactly one of Study and Check, half and half inside each quarter, the file the seed's own answer,
 // the borders where the plan puts them, and the server's reader (server/history_split.py) equal to this one.
 "use strict";

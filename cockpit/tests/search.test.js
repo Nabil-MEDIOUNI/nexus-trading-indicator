@@ -1,4 +1,4 @@
-// The search (tools/search.js, docs/simulator/plan-additions.md A5): its count is the reader's own full run, with or
+// The search (tools/search.js, docs/build/plan-additions.md A5): its count is the reader's own full run, with or
 // without the facts index, its examples are windows of that count from as many markets as it can within the budget, and
 // a count is kept by its fingerprint, stopped when asked, and never kept half done.
 "use strict";

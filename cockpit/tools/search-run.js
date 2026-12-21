@@ -1,4 +1,4 @@
-// A long search run over the trader's history, detached (docs/simulator/plan-additions.md A5, a5-002): the facts index of
+// A long search run over the trader's history, detached (docs/build/plan-additions.md A5, a5-002): the facts index of
 // every market, then the count of one condition over the span, each market logged with its time. The history is opened
 // read only. The index and the log go under the data home, never into the repo or the history.
 //

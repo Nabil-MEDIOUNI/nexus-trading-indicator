@@ -1,6 +1,6 @@
 // A simulator condition, run by the live detector (tools/detect-live.js, a setup of setups.json whose module is this
 // file): the same reader as the search (tools/search.js) and the backtest (tools/scout.js), so Live finds the windows
-// they find (docs/simulator/plan-additions.md A8, tests/slow/one-condition.test.js).
+// they find (docs/build/plan-additions.md A8, tests/slow/one-condition.test.js).
 //
 // A setup of setups.json: { key, name, module: "cockpit/tools/condition-live.js", condition: <the reader's setup>, since }
 //   since    the moment the system went live. The condition is read from there, as its backtest reads it, never from the

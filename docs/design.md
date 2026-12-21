@@ -1,7 +1,7 @@
 # Design
 
-Every design decision: what changed, before and after screenshots (design/), the reason and the principle or source.
-One page per commit. A note in FROM-ME.md overrides any decision here.
+The look of the Cockpit: the decisions that stand, each with its reason or its source. CLAUDE.md holds the rules
+every change is checked against. Screenshots are never kept in git.
 
 ## Standing decisions
 
@@ -28,7 +28,3 @@ Taken before PLAN.md, by the trader or with him. None is undone by accident.
 - Tabular figures on numbers only, numbers right aligned.
 - The layout check (cockpit/e2e/layout-rules.js) and the platform sweep (platform-layout.spec.js) hold every page at 320,
   390, 768, 1280, 1536 by 864 and 1920.
-
-## Changes
-
-## Rejected

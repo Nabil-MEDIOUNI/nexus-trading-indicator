@@ -1,4 +1,4 @@
-"""A condition written by him, part by part, and counted, with Claude switched off (docs/simulator/plan-additions.md A5,
+"""A condition written by him, part by part, and counted, with Claude switched off (docs/build/plan-additions.md A5,
 a5-003). The reader checks what he writes and says it back. Claude is never asked: a stand-in that fails on any call
 and logs it shows no call at all. Run with: npm run test:server"""
 

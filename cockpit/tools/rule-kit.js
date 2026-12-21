@@ -212,7 +212,7 @@ function legOf(a, b) {
   return { high, low, half: (high + low) / 2, dir, at: b.at, size: ((high - low) / (dir < 0 ? high : low)) * 100 };
 }
 
-// A leg at a chosen pivot length (docs/simulator/plan-additions.md A2): the swing leg of the engine's swing structure
+// A leg at a chosen pivot length (docs/build/plan-additions.md A2): the swing leg of the engine's swing structure
 // (engine/market.js swingStructureSeries, a pivot known at the close of the candle that confirms it), or the internal leg
 // (a high or low with `pivot` candles each side, by the engine's own rule: an equal value on the left still makes a pivot,
 // on the right it does not, known when the last of those candles closes). Read once a run over every candle: a pivot is

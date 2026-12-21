@@ -1,6 +1,6 @@
 # R001. London reaches an untouched Asia level
 
-[Canonical research question, unresolved choices and report requirements](../../../docs/simulator/trader-research-ideas.md). Status: draft. No measured returns.
+[Canonical research question, unresolved choices and report requirements](../trader-research-ideas.md). Status: draft. No measured returns.
 
 ## Mock cases for discussion
 

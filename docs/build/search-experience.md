@@ -1,6 +1,6 @@
 # Search starts on the chart
 
-This update changes how the trader uses Search. It supplements [Update 1](../../UPDATE-1.md), Chapter 16, and takes precedence over the Search page layout in [A9 and A10](plan-additions.md). Finish the current platform item in its existing order. Plan this work as a separate Search improvement before expanding the Search surface again. The current speed benchmark keeps its own status and budgets.
+This update changes how the trader uses Search. It supplements [Update 1](UPDATE-1.md), Chapter 16, and takes precedence over the Search page layout in [A9 and A10](plan-additions.md). Finish the current platform item in its existing order. Plan this work as a separate Search improvement before expanding the Search surface again. The current speed benchmark keeps its own status and budgets.
 
 ## One chart, two ways to start
 
@@ -28,6 +28,14 @@ Show whether Search is waiting for a definition, finding candidates, counting, o
 
 Use this review method at later chapter checkpoints too. Start from a task the trader actually wants to finish, walk it on the running desk, and check that the next action and its result are clear without an explanation. Log specific gaps with a reproduction and an acceptance check. Route each gap to the relevant feature without reopening unrelated work.
 
-Use the [trader research register](trader-research-ideas.md) for new ideas, agent-assisted statistics and the unseen-idea acceptance check.
+Use the [trader research register](../research/trader-research-ideas.md) for new ideas, agent-assisted statistics and the unseen-idea acceptance check.
 
-[Search evidence and Monte Carlo chart acceptance checks](search-evidence.md).
+## Evidence on the Search chart
+
+Chapter 16 already covers blinded confirmation, filters and counts, historical bands, baselines and a try ledger. Chapter 17 covers frozen versions on the live chart. Add these acceptance checks to those journeys.
+
+1. Keep the original drawing or words alongside the interpretation. Selecting a clause highlights the anchor and time it became knowable. Show an accepted case and a near miss differing on that clause, with the future hidden. An unfamiliar trader can correct the rule on the chart and return to the same result. Sketches can describe geometry or market events; demonstrate differing interpretations before choosing. This adapts interactive visual queries and comparisons from [zenvisage](https://people.eecs.berkeley.edu/~adityagp/papers/zenvisage-vldb.pdf).
+2. Show the outcome count and denominator, distinct days, eligible market/date coverage, exclusions, matched baseline and difference in percentage points. Include uncertainty and ambiguous order. A trader can inspect cases behind the summary. Record every outcome-informed slice or parameter change in the existing try ledger. Selecting the best among many backtests can inflate apparent performance. [Bailey et al.](https://www.davidhbailey.com/dhbpapers/backtest-prob.pdf)
+3. Label historical bands by horizon and number of contributing cases. Pointwise coverage at 30 minutes cannot answer how often a whole path stayed inside. Supplement the existing leave-one-year-out diagnostic with chronological calibration: fit on earlier eligible data only, purge overlapping outcome windows and evaluate later periods at each horizon. Report observed coverage and band width; retain all sealed-history rules. Suppress stale or insufficiently supported overlays. [Hyndman and Athanasopoulos](https://otexts.com/fpp3/tscv.html)
+4. In a separate Monte Carlo scenario view, answer a question about a frozen system, such as drawdown or account breaches. Resample blocks of days with all markets together, replay position and account rules, and disclose block length, seed, simulation count and sensitivity. If using parametric paths, label the fitted model, volatility, tails and fitting period. Extra simulated paths cannot increase the observed sample. Show actual past cases separately from simulated account outcomes. Never infer an entry, stop or target from a band edge.
+5. Verify a null world, regime shift, scarce cases and a future-data perturbation. Toggling scenarios must leave signals and fills identical. A stop or target proposed by the trader becomes a versioned execution rule and needs fill assumptions, costs and held-out checks. A reviewer should distinguish a historical observation, a scenario probability and an executable level using the chart alone.

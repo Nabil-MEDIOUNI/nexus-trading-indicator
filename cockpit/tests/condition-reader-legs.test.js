@@ -1,4 +1,4 @@
-// The facts the idea shapes need (docs/simulator/plan-additions.md A2): the swing leg and the internal leg at a chosen
+// The facts the idea shapes need (docs/build/plan-additions.md A2): the swing leg and the internal leg at a chosen
 // pivot length, each known from the close that confirms it, and a fib level at any ratio of a leg, extensions included.
 // A known-answer test on the shapes world, a no-lookahead test at random moments, and the grammar.
 "use strict";

@@ -417,9 +417,9 @@ Sweep, in this order
 - The real spacing, colour, type and border values in cockpit/web/. Chapter 13 needs them.
 
 Write three files
-- docs/simulator/inventory.md: one table. For each step of my cycle and each stage of the road: exists, half exists or missing, the file, and the gap.
-- docs/simulator/answers.md: every question this document leaves open that the code or our session already answers, with the answer and where you found it. The last section of this document lists them.
-- docs/simulator/conflicts.md: each place where the code and this plan disagree, with both sides, your decision and its reason.
+- docs/build/inventory.md: one table. For each step of my cycle and each stage of the road: exists, half exists or missing, the file, and the gap.
+- docs/build/DECISIONS.md (Answers): every question this document leaves open that the code or our session already answers, with the answer and where you found it. The last section of this document lists them.
+- docs/build/DECISIONS.md (Conflicts): each place where the code and this plan disagree, with both sides, your decision and its reason.
 
 Check these five things with tests, not by reading
 - During a blind window, can any request return a candle, a level, an event or a chat answer from after the cursor? Try every API route.
@@ -514,7 +514,7 @@ Edge cases
 
 Done when
 - I can create, copy, pause and retire a simulation from the page, with the keyboard.
-- docs/simulator/split.json holds the seed, the dates and the week lists.
+- docs/build/split.json holds the seed, the dates and the week lists.
 - A test proves every data route refuses dates outside the part it was given.
 - A test proves a frozen field cannot change after the first window is served.
 
@@ -1573,7 +1573,7 @@ Reviewer asks: pick a seed and replay one run. Are the numbers the same? Name a 
 
 ## Open questions: answer every one yourself
 
-Go through this list during the sweep of Chapter 1 and answer every item, in the order of sources given in "How to work": the code, my files, this document's default, then the best public source. Write each answer in docs/simulator/answers.md with where it came from, and mark it "assumed" when it did not come from the code or from me. The assumed ones go into HANDOFF.md.
+Go through this list during the sweep of Chapter 1 and answer every item, in the order of sources given in "How to work": the code, my files, this document's default, then the best public source. Write each answer in docs/build/DECISIONS.md (Answers) with where it came from, and mark it "assumed" when it did not come from the code or from me. The assumed ones go into HANDOFF.md.
 - ☐ My markets: the list I really trade, as saved today.
 - ☐ My session windows and their times, as the engine has them.
 - ☐ What each style sets today: the timeframes I decide on, the max holding time, the simulator's step.

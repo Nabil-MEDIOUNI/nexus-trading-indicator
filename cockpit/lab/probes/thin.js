@@ -3,7 +3,7 @@ const path=require("path"),fs=require("fs");const ROOT=process.argv[2];
 const {DatabaseSync}=require("node:sqlite");const {MARKETS}=require(ROOT+"/cockpit/engine/markets.js");
 const {HISTORY_DB}=require(ROOT+"/cockpit/tools/data-home.js");const {zoneInstant}=require(ROOT+"/cockpit/lab/mornings.js");
 const {RECENT_FROM}=require(ROOT+"/cockpit/lab/guard.js");const {tickOf}=require(ROOT+"/cockpit/tools/scout.js");
-const split=JSON.parse(fs.readFileSync(ROOT+"/docs/simulator/split.json"));const DAY=864e5,W=7*DAY,ex=Date.parse(split.exam.from);
+const split=JSON.parse(fs.readFileSync(ROOT+"/docs/build/split.json"));const DAY=864e5,W=7*DAY,ex=Date.parse(split.exam.from);
 const weeks=split.weeks.study.map(w=>Date.parse(w+"T00:00:00Z")).filter(t=>t>=RECENT_FROM&&t+W<=ex);
 const db=new DatabaseSync(HISTORY_DB,{readOnly:true});const q=db.prepare("SELECT t,o,h,l,c FROM m1 WHERE pair=? AND t>=? AND t<?");
 let all=0,thin=0;const per=[];

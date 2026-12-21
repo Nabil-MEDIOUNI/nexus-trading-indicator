@@ -1,4 +1,4 @@
-// The facts index of the search (tools/facts-index.js, docs/simulator/plan-additions.md A5): the kit reads the same facts
+// The facts index of the search (tools/facts-index.js, docs/build/plan-additions.md A5): the kit reads the same facts
 // from it as from the live engine, at 1,000 random moments, without working them out again. It is built read only from a
 // history, and an index made by another engine is not used.
 "use strict";

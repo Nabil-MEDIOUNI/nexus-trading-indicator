@@ -1,4 +1,4 @@
-// The Search page (docs/simulator/plan-additions.md A9): ask the history with no simulation open, carry an idea into one.
+// The Search page (docs/build/plan-additions.md A9): ask the history with no simulation open, carry an idea into one.
 // Its server reads a split of its own, Study and Check by turns each week, so the page's Study only rule meets real Check
 // days of the test history. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/search.spec.js
 const H = require("./simulator-helpers");

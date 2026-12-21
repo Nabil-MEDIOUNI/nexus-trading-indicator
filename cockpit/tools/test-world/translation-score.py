@@ -1,4 +1,4 @@
-"""The score of Claude's translations (docs/simulator/plan-additions.md A11): each statement of the translation set is asked
+"""The score of Claude's translations (docs/build/plan-additions.md A11): each statement of the translation set is asked
 through the server's own way (simulator_conditions.ask, then proposal, which the reader checks), and each answer is
 judged by what it finds (translation-judge.js). The score is the share judged the same, with every miss and its reason.
 

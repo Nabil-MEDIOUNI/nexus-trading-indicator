@@ -1,4 +1,4 @@
-// Ideas of every shape (docs/simulator/plan-additions.md A1, a1-001): each shape's scout, the reader's windows mode on its
+// Ideas of every shape (docs/build/plan-additions.md A1, a1-001): each shape's scout, the reader's windows mode on its
 // condition, finds exactly the windows its known-answer world planted, opened at the right close and never earlier.
 //   shape 1  a session level event: London takes the Asia low, untouched since Asia (the edge world's markers)
 //   shape 2  a higher timeframe state: a 1H swing leg down of 4 percent or more, one window a leg (the shapes world)

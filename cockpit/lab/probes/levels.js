@@ -2,7 +2,7 @@
 const ROOT=process.argv[2],fs=require("fs");
 const {DatabaseSync}=require("node:sqlite");const {HISTORY_DB}=require(ROOT+"/cockpit/tools/data-home.js");
 const {zoneInstant}=require(ROOT+"/cockpit/lab/mornings.js");const {RECENT_FROM}=require(ROOT+"/cockpit/lab/guard.js");
-const split=JSON.parse(fs.readFileSync(ROOT+"/docs/simulator/split.json"));const DAY=864e5,W=7*DAY,ex=Date.parse(split.exam.from);
+const split=JSON.parse(fs.readFileSync(ROOT+"/docs/build/split.json"));const DAY=864e5,W=7*DAY,ex=Date.parse(split.exam.from);
 const weeks=split.weeks.study.map(w=>Date.parse(w+"T00:00:00Z")).filter(t=>t>=RECENT_FROM&&t+W<=ex);
 const db=new DatabaseSync(HISTORY_DB,{readOnly:true});const q=db.prepare("SELECT max(h) h,min(l) l FROM m1 WHERE pair=? AND t>=? AND t<?");
 let n=0,beyondPD=0,both=0,hiBeyond=0,loBeyond=0,inside=0;

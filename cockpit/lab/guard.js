@@ -1,5 +1,5 @@
 // The lab's guard (LAB.md Step 1): before a lab script reads an outcome, what price did after an event, it asks the guard
-// whether its step may read that span. Built on the one split (cockpit/tools/history-split.js, docs/simulator/split.json).
+// whether its step may read that span. Built on the one split (cockpit/tools/history-split.js, docs/build/split.json).
 // A fact known at a close, such as a count of cases or an Asia line, is not an outcome, and the guard is not asked.
 //
 //   Study weeks       every step may read their outcomes

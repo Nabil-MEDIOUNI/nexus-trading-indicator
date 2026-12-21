@@ -1,5 +1,5 @@
 {
- "about": "The translation set of docs/simulator/plan-additions.md A11: his statements (his words, measured in phase 13a on 2026-11-24), each with its right condition, or null where the engine has no fact for it and the right answer is CANNOT. A translation is judged by what it finds (tools/test-world/translation-judge.js), never by its words. Test data: it holds no trade and no result.",
+ "about": "The translation set of docs/build/plan-additions.md A11: his statements (his words, measured in phase 13a on 2026-11-24), each with its right condition, or null where the engine has no fact for it and the right answer is CANNOT. A translation is judged by what it finds (tools/test-world/translation-judge.js), never by its words. Test data: it holds no trade and no result.",
  "items": [
   {
    "id": "c1",

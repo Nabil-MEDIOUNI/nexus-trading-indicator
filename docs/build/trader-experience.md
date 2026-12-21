@@ -1,6 +1,6 @@
 # Trader experience and release checks
 
-This plan extends Chapters 12 to 17 of [PLAN.md](../../PLAN.md) and [UPDATE-1.md](../../UPDATE-1.md). Read it with [Search starts on the chart](search-experience.md). Finish the active item in its existing order. Add the checks below to their owning work when it is scheduled. Earlier passes keep their original meaning. Each new check needs its own evidence.
+This plan extends Chapters 12 to 17 of [PLAN.md](PLAN.md) and [UPDATE-1.md](UPDATE-1.md). Read it with [Search starts on the chart](search-experience.md). Finish the active item in its existing order. Add the checks below to their owning work when it is scheduled. Earlier passes keep their original meaning. Each new check needs its own evidence.
 
 ## What the audit found
 

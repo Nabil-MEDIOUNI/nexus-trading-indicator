@@ -1,4 +1,4 @@
-// The known-answer worlds of the idea shapes (tools/test-world/markets.js kind "shapes", docs/simulator/plan-additions.md
+// The known-answer worlds of the idea shapes (tools/test-world/markets.js kind "shapes", docs/build/plan-additions.md
 // A1). Every planted structure is read back through the engine's own readers, and the engine finds no other one of the
 // idea's size: so a scout of each shape can later be held to find exactly the planted windows, opened at the right
 // minute. Each plant's trade plays to its planted end with the engine's strict player.

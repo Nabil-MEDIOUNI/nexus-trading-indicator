@@ -40,7 +40,7 @@
    "kind": "done when",
    "item": "The three files exist, and every conflict has a decision and a reason.",
    "passes": true,
-   "note": "docs/simulator/inventory.md, answers.md, conflicts.md: 12 conflicts, each decided with a reason"
+   "note": "docs/build/inventory.md, answers.md, conflicts.md: 12 conflicts, each decided with a reason"
   },
   {
    "id": "c1-002",
@@ -56,7 +56,7 @@
    "kind": "done when",
    "item": "No chapter starts by rebuilding something the inventory marks \"exists\".",
    "passes": true,
-   "note": "Checked for Chapter 2 against docs/simulator/inventory.md (docs/simulator/reviews/chapter-2.md, Nothing rebuilt): every change extends what exists, the new files are what the inventory marks missing. Every later chapter's review checks it again"
+   "note": "Checked for Chapter 2 against docs/build/inventory.md (docs/build/reviews/chapter-2.md, Nothing rebuilt): every change extends what exists, the new files are what the inventory marks missing. Every later chapter's review checks it again"
   },
   {
    "id": "c2-001",
@@ -70,9 +70,9 @@
    "id": "c2-002",
    "chapter": 2,
    "kind": "done when",
-   "item": "docs/simulator/split.json holds the seed, the dates and the week lists.",
+   "item": "docs/build/split.json holds the seed, the dates and the week lists.",
    "passes": true,
-   "note": "docs/simulator/split.json: seed 20261125, history from 2013-10-07, 315 Study and 314 Check weeks dealt inside each quarter, Exam 2025-11-01 to 2026-10-31, Forward from 2026-11-26. tools/history-split.js writes it, server/history_split.py reads it, tests/history-split.test.js holds both equal at 2,000 moments"
+   "note": "docs/build/split.json: seed 20261125, history from 2013-10-07, 315 Study and 314 Check weeks dealt inside each quarter, Exam 2025-11-01 to 2026-10-31, Forward from 2026-11-26. tools/history-split.js writes it, server/history_split.py reads it, tests/history-split.test.js holds both equal at 2,000 moments"
   },
   {
    "id": "c2-003",

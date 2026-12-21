@@ -10,7 +10,7 @@
 //             fading   the strong push before the Exam year only, nothing planted from it on
 //             hostile  the edge world with every hard case switched on
 //             shapes   a quiet world (small noise, no drift) where only planted structures pass an idea's size rule,
-//                      for the known-answer test of each idea shape (docs/simulator/plan-additions.md A1): shape 1 the
+//                      for the known-answer test of each idea shape (docs/build/plan-additions.md A1): shape 1 the
 //                      marker above, shape 2 a 1H leg down of about 6 percent and its pullback to 0.5, shape 3 a 5m gap
 //                      of at least 0.5 percent in a rise and its retest. Each plant's outcome is planted too. The
 //                      answer key is `shapes`
