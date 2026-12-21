@@ -31,7 +31,7 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     /* the lab's bridge (lab-view.js): a chart opened for one question of the lab shows the chart and the question only */
-    if (/^\/chart\//.test(path) && /[?&]lab=/.test(location.search)) d.classList.add("lab-bridge");
+    if (/^\/chart\//.test(path) && /[?&](lab|trial)=/.test(location.search)) d.classList.add("lab-bridge"); /* a trial on the chart (trial-chart.js) has the lab's focused layout */
     /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab"), oldTabs = { reports: "statistics" }; /* the tab names of an old /#tab= address */
@@ -41,18 +41,18 @@
     var sysM = path.match(/^\/systems\/(c_[a-z0-9]{6,24})(?=\/|$)/), sys = sysM ? sysM[1] : "";
     if (sys) { d.classList.add("on-system", "in-system"); d.dataset.system = sys; path = path.slice(sysM[0].length); if (!path || path === "/") path = "/live"; }
     else { var seen = ""; try { seen = sessionStorage.getItem("nexusInSystem") || ""; } catch (e) { /* storage blocked */ } if (seen && /^\/(chart|settings|help)(\/|$)/.test(path)) { d.classList.add("in-system"); d.dataset.system = seen; } } /* a tool opened from a system keeps its rail (system-path.js) */
-    var pages = { "/simulator": "simulator", "/": "simulator", "/chart": "chart", "/settings": "settings", "/help": "help" };
+    var pages = { "/simulator": "simulator", "/trials": "trials", "/": "simulator", "/chart": "chart", "/settings": "settings", "/help": "help" };
     if (sys) { pages["/live"] = "live"; pages["/forward"] = pages["/backtest"] = pages["/reviews"] = "reviews"; pages["/statistics"] = pages["/stats"] = "statistics"; pages["/improve"] = "improve"; pages["/accounts"] = "accounts"; pages["/review"] = pages["/backtest/found"] = pages["/backtest/setups"] = "reviews"; } /* with the old names main.js still opens (PATH_VIEW, PAGE_ALIAS) */
     var tradePage = !!sys && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
     if (path.indexOf("/simulator/") === 0) pages[path] = "simulator"; /* a simulation, its days, a new one */
-    d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && /^(chart|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : path.indexOf("/help/") === 0 ? "help" : path.indexOf("/chart/") === 0 ? "chart" : "simulator");
-    var areas = { simulator: "simulator", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings", help: "help" };
+    d.dataset.tab = tradePage ? "reviews" : (path === "/" && tb && /^(chart|settings)$/.test(tb) ? tb : pages[path]) || (path.indexOf("/settings/") === 0 ? "settings" : path.indexOf("/help/") === 0 ? "help" : path.indexOf("/chart/") === 0 ? "chart" : path.indexOf("/trials/") === 0 ? "trials" : "simulator");
+    var areas = { simulator: "simulator", trials: "trials", live: "live", forward: "forward", backtest: "backtest", reviews: "reviews", chart: "chart", statistics: "statistics", improve: "improve", accounts: "accounts", settings: "settings", help: "help" };
     var fwd = path === "/forward" || path.indexOf("/forward/") === 0, bkt = /^\/backtest/.test(path);
     d.dataset.area = d.dataset.tab === "reviews" ? (path.indexOf("/live/") === 0 ? "live" : fwd ? "forward" : bkt ? "backtest" : "reviews") : areas[d.dataset.tab] || "simulator";
     /* an address of nothing: the Simulator's panel says so, and no rail item is lit (main.js, nowhere) */
     var sysPages = /^\/(live|forward|backtest|reviews|statistics|improve|accounts|trade|stats|review)(\/|$)/;
     var simPath = /^\/simulator(\/(new|start|(levels|days|path)(\/.*)?|c_[a-z0-9]{6,24}(\/.*)?))?\/?$/; /* the Simulator's own addresses, as main.js reads them */
-    if (sys ? !sysPages.test(path) : !/^\/($|simulator(\/|$)|chart(\/|$)|settings(\/|$)|help(\/|$))/.test(location.pathname) || (location.pathname.indexOf("/simulator/") === 0 && !simPath.test(location.pathname))) { d.dataset.tab = "simulator"; d.dataset.area = ""; }
+    if (sys ? !sysPages.test(path) : !/^\/($|simulator(\/|$)|trials\/?$|trials\/[a-z0-9-]{1,48}\/?$|chart(\/|$)|settings(\/|$)|help(\/|$))/.test(location.pathname) || (location.pathname.indexOf("/simulator/") === 0 && !simPath.test(location.pathname))) { d.dataset.tab = "simulator"; d.dataset.area = ""; }
     if (d.dataset.tab === "reviews" || /^\/simulator\/c_[a-z0-9]+\/days\//.test(path)) d.classList.add("review-on"); // its full-width layout from the first frame (a Simulator day has the Reviews frame)
     /* 2026-11-18, the trader: the rail has two states, its icons only (the default) or open with the names, and only his click
        on the fold button changes it (remembered as "full" or "mini"). No page and no width folds or opens it. A phone shows its
@@ -161,6 +161,7 @@
       <p class="rail-h" id="railHLearn">Learn</p>
       <a class="rail-btn" id="railSimulator" aria-label="Simulator" href="/simulator"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sim"/></svg><span>Simulator</span></a>
       <a class="rail-btn" id="railSearch" aria-label="Search" href="/search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span>Search</span></a>
+      <a class="rail-btn" id="railTrials" aria-label="Trials" href="/trials"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><span>Trials</span></a>
       <a class="rail-btn" id="railChart" aria-label="Chart" href="/chart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chart"/></svg><span>Chart</span></a>
     </div>
     <!-- 2026-11-21, docs/simulator.md: a graduated system's pages, shown only while one of them is on screen (the
@@ -419,6 +420,10 @@
 
     <section id="simulatorTab" class="statistics-page simulator-page" role="tabpanel" aria-label="Simulator" hidden>
       <div id="simulatorBody"></div>
+    </section>
+
+    <section id="trialsTab" class="statistics-page accounts-page trials-page" role="tabpanel" aria-label="Trials" hidden>
+      <div id="trialsBody"></div>
     </section>
 
     <section id="improveTab" class="statistics-page improve-page" role="tabpanel" aria-label="Improve" hidden>
@@ -707,6 +712,7 @@
   <script src="/chart-view.js"></script>
   <script src="/lab-view.js"></script>
   <script src="/lab-playground.js"></script>
+  <script src="/trial-chart.js"></script>
   <script src="/chart-desk.js"></script>
   <script src="/reviews-core.js"></script>
   <script src="/reviews-backtest.js"></script>
@@ -723,6 +729,7 @@
   <script src="/statistics-view.js"></script>
   <script src="/account-chart.js"></script>
   <script src="/accounts-view.js"></script>
+  <script src="/trials-view.js"></script>
   <script src="/improve-view.js"></script>
   <script src="/simulator-api.js"></script>
   <script src="/simulator-day.js"></script>

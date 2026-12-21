@@ -1027,3 +1027,54 @@ html.lab-bridge #main { margin-left: 0 !important; }
 .set-guard .set-toggle { margin-top: 8px; }
 .set-guard-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .set-guard-acts .btn[hidden] { display: none; }
+
+/* the Trials page (trials-view.js) and a trial on the chart (trial-chart.js): the Accounts page's cards, tiles and tables */
+.trials-page .tr-head { display: grid; gap: 8px; justify-items: start; }
+.trials-page .tr-head h2 { margin: 0; overflow-wrap: anywhere; }
+.trials-page .tr-back { margin-bottom: 16px; }
+.trials-page .tr-head .tr-back { margin-bottom: 0; }
+.trials-page .tr-name { display: grid; gap: 4px; min-width: 0; }
+.trials-page .tr-name .k { overflow-wrap: anywhere; }
+.trials-page .tr-table td:first-child { max-width: 480px; }
+.trials-page tr[data-href] { cursor: pointer; }
+.trials-page tr[data-href]:hover td { background: var(--hover, rgba(127, 127, 127, 0.08)); }
+.trials-page .tr-road { list-style: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; }
+.trials-page .tr-step { display: flex; gap: 8px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface); min-width: 0; }
+.trials-page .tr-step[data-state="passed"] { border-color: color-mix(in srgb, var(--pos) 45%, var(--line)); }
+.trials-page .tr-step[data-state="failed"] { border-color: color-mix(in srgb, var(--neg) 45%, var(--line)); }
+.trials-page .tr-step-n { font-variant-numeric: tabular-nums; color: var(--ink2); align-self: start; height: 1lh; }
+.trials-page .tr-step-b { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.trials-page .tr-step-name { font-weight: 600; overflow-wrap: anywhere; }
+.trials-page .tr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.trials-page .tr-grid > .rp-card + .rp-card { margin-top: 0; }
+.trials-page .tr-card { display: grid; gap: 12px; margin: 0; }
+.trials-page .tr-card dt { font-size: var(--text-xs); color: var(--ink2); margin-bottom: 4px; }
+.trials-page .tr-card dd { margin: 0; overflow-wrap: anywhere; }
+.trials-page .tr-said { font-weight: 600; white-space: pre-wrap; }
+.trials-page .tr-hash { font-size: var(--text-xs); word-break: break-all; }
+.trials-page .tr-reasons, .trials-page .tr-drawn { margin: 12px 0 0; padding-left: 16px; display: grid; gap: 4px; }
+.trials-page .tr-apart { margin: 0; }
+.trials-page .tr-exs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trials-page .tr-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.trials-page .tr-ex:first-child { border-top: 0; }
+.trials-page .tr-ex-n { font-variant-numeric: tabular-nums; color: var(--ink2); }
+.trials-page .tr-ex-b { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.trials-page .tr-ex-why { overflow-wrap: anywhere; }
+.trials-page .review-seg { margin-bottom: 12px; }
+.trials-page .tr-trades-wrap { max-height: 480px; overflow: auto; }
+.trials-page .side.buy { color: var(--pos); } .trials-page .side.sell { color: var(--neg); }
+.trials-page .side .ic { vertical-align: -2px; margin-right: 4px; }
+.trials-page .tr-proof { max-width: 420px; }
+.trials-page .ac-chart { margin: 0 0 8px; }
+.trials-page .tr-wait { padding: 16px 0; }
+@media (max-width: 1279px) { .trials-page .tr-road { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1023px) { .trials-page .tr-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .trials-page .tr-road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trials-page .hide-narrow { display: none; }
+  .trials-page .rp-card .tbl-wrap { overflow-x: auto; }
+}
+.trial-panel .tr-fan { display: block; width: 100%; height: auto; margin: 8px 0; color: var(--ink2); }
+.trial-panel .tr-legend { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: var(--text-xs); }
+.trial-panel .tr-key { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+.trial-panel .tr-trade-kv { margin: 0 0 12px; }

@@ -48,7 +48,7 @@ const ChartView = (function () {
   }
   let pendingAt = null, cut = null, replayFrom = null, dayEnd = null; // cut: the moment a chart may never be played past. replayFrom: the first it may go back to. dayEnd: the day's last minute, marked
   { const a = fromAddress(); if (a) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (a.cut) { cut = a.cutAt; window.NexusCut = a.cutAt; replayFrom = a.from; dayEnd = a.end; } } } // every candle asked from now on stands as it was at the cut
-  const save = () => { if (review || sim) return; try { if (!/[?&]lab=/.test(location.search)) localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
+  const save = () => { if (review || sim) return; try { if (!/[?&](lab|trial)=/.test(location.search)) localStorage.setItem(KEY, JSON.stringify(view)); } catch (e) { /* storage blocked */ } writeAddress(); if (typeof paintTitle === "function") paintTitle(); };
 
   $("cvCoin").innerHTML = WATCHLIST.map((c) => `<option value="${c}">${c}USD</option>`).join("");
   $("cvCoin").value = view.coin;

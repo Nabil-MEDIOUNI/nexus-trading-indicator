@@ -24,7 +24,7 @@
 
   // ---- the right rail and its panels
   const side = $("cvSide"), tab = $("chartTab"), rail = $("cvRail");
-  const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan", lab: "cvPanelLab" }; // lab: the lab's panel, only with ?lab= in the address (lab-view.js)
+  const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan", lab: "cvPanelLab", trial: "cvPanelTrial" }; // lab: the lab's panel, only with ?lab= in the address (lab-view.js)
   let panel = "watchlist";
   // the Live trades panel's empty states, each written once (ui-kit.js emptyState draws them, the Alerts panel's is NexusAlerts.EMPTY)
   const EMPTY = {
@@ -55,7 +55,7 @@
   if (rail) rail.addEventListener("click", (e) => { const b = e.target.closest("button[data-panel]"); if (b) showPanel(b.dataset.panel); });
   document.addEventListener("nexus-context", () => { if (sysPanel(panel) && !inSystem()) showPanel("watchlist"); }); // home again: the system's panel gives way
   // a narrow window opens the chart with the side closed, as TradingView does; the rail opens a panel
-  if (window.innerWidth < 1280 && !root.NexusLab) showPanel("watchlist");
+  if (window.innerWidth < 1280 && !root.NexusLab && !root.NexusTrial) showPanel("watchlist");
   // a phone (2026-11-08, round 2): the panel is a sheet over the chart. Its close button, a coin picked in the watchlist or a
   // trade shown on the chart, and a tap outside the sheet close it, so the chart is in view again
   const phone = window.matchMedia("(max-width: 767px)");
