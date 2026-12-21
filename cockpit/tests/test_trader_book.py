@@ -113,8 +113,10 @@ class EveryTradeIsPlayed(unittest.TestCase):
         bare = dict(forming(4, "XRP"), plan={"level": 1.0})
         rows = [t(1, "BTC", 0), forming(1, "BTC"), forming(2, "ETH"), wide, bare]
         b = TB.book(rows, ONE, now=DAY0 + 20 * M)
-        self.assertEqual(b["marks"][rows[1]["id"]], {"book": "next", "risk": 1.0})
-        self.assertEqual(b["marks"][rows[2]["id"]], {"book": "next", "risk": 1.0})
+        # each names the account it would go to: one account, so the first
+        acct = {"account": 1, "slot": 1, "accountId": "1.1"}
+        self.assertEqual(b["marks"][rows[1]["id"]], dict(book="next", risk=1.0, **acct))
+        self.assertEqual(b["marks"][rows[2]["id"]], dict(book="next", risk=1.0, **acct))
         self.assertNotIn(wide["id"], b["marks"])
         self.assertNotIn(bare["id"], b["marks"])
 

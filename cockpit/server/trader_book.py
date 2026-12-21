@@ -90,23 +90,63 @@ def _exit(f):
     )
 
 
-class _Book:
-    """The account in time order: its closed trades folded into the balance and the day once, its open trades kept, an
-    account that reaches its target, its floor or the daily loss limit closed and the next one started at that minute."""
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
-    def __init__(self, cfg, start=0):
+
+def fill_at(f):
+    """The minute an entered trade's order filled, or None while it still waits. A row that says nothing of its fill was
+    filled at its order (a market entry)."""
+    for v in (f.get("filledAt"), (f.get("result") or {}).get("filledAt")):
+        if _num(v):
+            return v
+    lv = f.get("live") or {}
+    if lv.get("state") == "entry" and not _num((f.get("result") or {}).get("R")):
+        return None
+    if lv.get("state") in ("active", "closed") and _num(lv.get("since")):
+        return lv["since"]
+    return f.get("orderAt")
+
+
+def placeable(f, t):
+    """True when a parked trade can still be placed at minute t: its order has not filled yet and its order time has not
+    passed. Never a stale one."""
+    if (f.get("live") or {}).get("state") == "expired":
+        return False
+    filled = fill_at(f)
+    if filled is not None and filled <= t:
+        return False
+    for v in ((f.get("plan") or {}).get("endsBy"), f.get("expiresAt")):
+        if _num(v) and v <= t:
+            return False
+    return True
+
+
+class _Book:
+    """One account slot in time order: its closed trades folded into the balance and the day once, its open trades kept,
+    an account that reaches its target, its floor or the daily loss limit closed and the next one started at that minute.
+    The next one after a pass is the funded account (a payout at the target), after a fail a new evaluation."""
+
+    def __init__(self, cfg, start=0, slot=1):
         self.cfg = cfg
+        self.slot = slot
         self.open = []  # (trade, risk, account) still running
         self.eq = 0.0
         self.day_eq = {}  # the balance each day started with (percent over the account's start)
         self.pnl_by_day = {}
         self.count = 0
-        self.accounts = [self._new(1, start)]
+        self.idle = start  # the minute its last trade ended: the account that waited longest takes a new trade
+        self.fresh = []  # the accounts started since the book last looked: (minute, passed before)
+        self.held = []  # the trades proposed to it and not confirmed yet: (trade, until)
+        self.accounts = [self._new(1, start, slot, "evaluation")]
 
     @staticmethod
-    def _new(n, start):
+    def _new(n, start, slot=1, phase="evaluation"):
         return {
             "n": n,
+            "slot": slot,
+            "id": f"{slot}.{n}",
+            "phase": phase,  # "evaluation", or "funded" after a pass
             "start": start,
             "end": None,
             "result": None,
@@ -121,19 +161,27 @@ class _Book:
     def acct(self):
         return self.accounts[-1]
 
-    def take(self, f, r):
+    def take(self, f, r, t=None):
         self.open.append((f, r, self.acct["n"]))
         self.count += 1
-        self.acct["trades"].append(
-            {
-                "id": f.get("id"),
-                "coin": f.get("coin"),
-                "side": f.get("side"),
-                "setup": f.get("setup"),
-                "orderAt": f.get("orderAt"),
-                "riskPct": r,
-            }
-        )
+        t_ = {
+            "id": f.get("id"),
+            "coin": f.get("coin"),
+            "side": f.get("side"),
+            "setup": f.get("setup"),
+            "orderAt": f.get("orderAt"),
+            "riskPct": r,
+        }
+        if t is not None and t != f.get("orderAt"):
+            t_["takenAt"] = t  # a parked trade the next account took
+        self.acct["trades"].append(t_)
+
+    def busy(self):
+        n = self.acct["n"]
+        return any(m == n for _, _, m in self.open)
+
+    def reserved(self, t):
+        return any(f.get("orderAt", t) <= t < until for f, until in self.held)
 
     def _settle(self, f, r, n, x):
         pnl = f["result"]["R"] * r
@@ -146,6 +194,7 @@ class _Book:
         ):  # an account already ended: its last trade settles into it alone
             a["equityPct"] = round(a["equityPct"] + pnl, 4)
             return
+        self.idle = max(self.idle, x)
         d = firm_day(x)
         self.day_eq.setdefault(d, self.eq)
         self.eq += pnl
@@ -164,7 +213,10 @@ class _Book:
         )
         if by:
             a.update(end=x, result="passed" if by == "target" else "failed", endedBy=by)
-            self.accounts.append(self._new(a["n"] + 1, x))
+            # a pass starts the funded account on the same rules, a fail a new evaluation
+            phase = "funded" if by == "target" else "evaluation"
+            self.accounts.append(self._new(a["n"] + 1, x, self.slot, phase))
+            self.fresh.append((x, by == "target"))
             self.eq = 0.0
             self.day_eq = {}
             self.pnl_by_day = {}
@@ -182,6 +234,8 @@ class _Book:
         return {
             "t": t,
             "account": n,
+            "slot": self.slot,
+            "accountId": self.acct["id"],
             "equity": self.eq,
             "dayStartEq": self.day_eq.get(firm_day(t), self.eq),
             "openRisk": sum(r for _, r, m in self.open if m == n),
@@ -210,22 +264,54 @@ class _Book:
             "risk": self.cfg["riskPct"],
         }
 
+    def summary(self, now, s):
+        """This slot's account now, for the page."""
+        return {
+            "slot": self.slot,
+            "account": self.acct["n"],
+            "accountId": self.acct["id"],
+            "phase": self.acct["phase"],
+            "start": self.acct["start"],
+            "equityPct": round(s["equity"], 4),
+            "riskPct": s["risk"],
+            "today": {
+                "resultPct": round(s["day"], 4),
+                "lostPct": round(s["lost"], 4),
+            },
+            "open": sum(1 for _ in self.open if _[2] == self.acct["n"]),
+            "openIds": [f["id"] for f, _, m in self.open if m == self.acct["n"]],
+            "idleSince": self.idle,
+            "taken": self.count,
+        }
 
-def book(items, account=None, now=None, start=None, choose=None):
-    """{"marks": {id: {"book": True | "next" | "left", "risk": r, "account": n}}, "state": {...}, "accounts": [...]} for
-    the live trades.
 
-    Every trade entered (an entry price, its order minute) is in the account from its order minute, in the order they
-    entered (two of the same minute by their id). A forming one with its expected position (not wide) is
-    marked "next": it enters the account when it enters. `start`: the first account's first minute.
+# a reason the rules give that ends the search: the trade is the trader's to confirm on this account, or Live never showed it
+_FINAL = ("proposed", "unshown")
+
+
+def book(items, account=None, now=None, start=None, choose=None, slots=1):
+    """{"marks": {id: {"book": True | "next" | "left" | "proposed", "risk": r, "account": n, "slot": k, "accountId":
+    "k.n"}}, "state": {...}, "accounts": [...]} for the live trades.
+
+    `slots`: how many accounts he runs at once (his rule 13), 1 by default. Each slot holds one account at a time, on its
+    own balance and its own firm's day. Every trade entered (an entry price, its order minute) goes, in the order they
+    entered (two of the same minute by their id), to the free account that has waited longest: the one whose last trade
+    ended first. Never to two accounts. When no account takes it because each has a trade open, it is parked
+    (`parked`: True, and listed in the state with its reason). When an account passes, its slot starts the funded account
+    at that minute, and that account is offered the parked trades that can still be placed (placeable), oldest first.
+    A forming one with its expected position (not wide) is marked "next" on the account it would go to. `start`: the
+    first account's first minute.
 
     `choose`: the choosing above the book (the bodyguard, live_guard.py), or None for every trade. It is asked
-    `choose.risk(view)` for the risk of a trade and `choose.why(f, t, view, kind)` ("entered" or "next") for the reason it
-    leaves a trade out, None to take it. `view` is the account at minute t, read only. A trade it leaves out is marked
-    "left" with its reason and is never played. The book itself still knows no limit but the firm's three."""
+    `choose.risk(view)` for the risk of a trade and `choose.why(f, t, view, kind, last)` ("entered" or "next") for the
+    reason this account leaves a trade out, None to take it. `last` is True on the last account the trade can go to.
+    `choose.pin(f)`, when it has one, names the account he confirmed a trade for ("k.n"). `view` is the account at minute
+    t, read only. A trade every account leaves out is marked "left" with the reason of the account that waited longest
+    and is never played. The book itself still knows no limit but the firm's three."""
     cfg = settings(account)
     start = start or 0
-    b = _Book(cfg, start)
+    slots = max(1, int(slots or 1))
+    lanes = [_Book(cfg, start, k + 1) for k in range(slots)]
     entered = sorted(
         (
             f
@@ -238,28 +324,139 @@ def book(items, account=None, now=None, start=None, choose=None):
         key=lambda f: (f["orderAt"], str(f.get("id"))),
     )
     marks = {}
-    for f in entered:
-        s = b.state(f["orderAt"])
+    parked = []  # the trades no account could take because each had a trade open, oldest first
+    pinned = []  # the trades he confirmed for an account of a slot that has not started yet
+    pin = getattr(choose, "pin", None)
+
+    def judged(lane, t):
+        s = lane.state(t)
         if choose is not None:
-            v = b.view(f["orderAt"], s)
-            s["risk"] = choose.risk(v)
-            v["risk"] = s["risk"]
-            why = choose.why(f, f["orderAt"], v, "entered")
-            if why:
-                marks[f["id"]] = {
-                    "book": "left",
-                    "why": why,
-                    "risk": s["risk"],
-                    "account": b.acct["n"],
-                }
-                continue
-        b.take(f, s["risk"])
-        marks[f["id"]] = {"book": True, "risk": s["risk"], "account": b.acct["n"]}
+            v = lane.view(t, s)
+            s["risk"] = v["risk"] = choose.risk(v)
+            return s, v
+        return s, None
+
+    def mark(lane, f, book_, r, **more):
+        out = {
+            "book": book_,
+            "risk": r,
+            "account": lane.acct["n"],
+            "slot": lane.slot,
+            "accountId": lane.acct["id"],
+        }
+        out.update(more)
+        marks[f["id"]] = out
+
+    def order(t):
+        """The slots in the order a new trade is offered: a free one first, one not held by a proposal, then the one that
+        waited longest."""
+        return sorted(
+            lanes, key=lambda b_: (b_.busy(), b_.reserved(t), b_.idle, b_.slot)
+        )
+
+    def offer(f, t, kind, tries):
+        """Offers trade f at minute t to each slot of `tries` in turn. Returns (slot, why) of the slot that takes it
+        (why None) or keeps it as a proposal, else (None, the reasons)."""
+        whys = []
+        for i, lane in enumerate(tries):
+            s, v = judged(lane, t)
+            if choose is None:
+                return lane, None, s
+            w = choose.why(f, t, v, kind, last=i == len(tries) - 1)
+            if w is None or w in _FINAL:
+                return lane, w, s
+            whys.append((lane, w, s))
+        return None, whys, None
+
+    def enter(f, t, from_parked=None):
+        """Trade f entered (or offered from the parked list) at minute t. Returns True when an account took it or holds it
+        as a proposal."""
+        want = pin(f) if pin is not None else None
+        tries = order(t)
+        if want:
+            slot, _, n = str(want).partition(".")
+            lane = (
+                lanes[int(slot) - 1]
+                if slot.isdigit() and 1 <= int(slot) <= slots
+                else None
+            )
+            if lane is not None and n.isdigit():
+                if int(n) > lane.acct["n"]:
+                    pinned.append(
+                        (f, want)
+                    )  # confirmed for an account of this slot that starts later
+                    return True
+                if int(n) == lane.acct["n"]:
+                    tries = [lane]
+        lane, w, s = offer(f, t, "entered", tries)
+        if lane is not None and w is None:
+            lane.take(f, s["risk"], t)
+            more = {"fromParked": t} if from_parked else {}
+            mark(lane, f, True, s["risk"], **more)
+            return True
+        if (
+            lane is not None and w == "unshown"
+        ):  # Live never showed it to him: never proposed after the fact
+            mark(lane, f, "left", s["risk"], why=w)
+            return True
+        if (
+            lane is not None
+        ):  # his to confirm on this account: the account is held while the trade may still be his
+            end = _exit(f)
+            lane.held.append((f, end if end is not None else float("inf")))
+            mark(lane, f, "proposed", s["risk"])
+            return True
+        if from_parked:
+            return False
+        first_lane, first_why, s0 = w[0]
+        busy = any(x == "open" for _, x, _ in w)
+        why = "open" if busy else first_why
+        out = {
+            "book": "left",
+            "why": why,
+            "risk": s0["risk"],
+            "account": first_lane.acct["n"],
+        }
+        if busy:
+            out["parked"] = True
+            parked.append(f)
+        marks[f["id"]] = out
+        return False
+
+    def settle(t):
+        """Every slot settled to minute t. An account that started (a pass or a fail) is first given the trades he
+        confirmed for it, then after a pass the parked trades that can still be placed, in time order."""
+        while True:
+            fresh = []
+            for lane in lanes:
+                lane.state(t)
+                fresh += [(x, lane.slot, won, lane) for x, won in lane.fresh]
+                lane.fresh = []
+            if not fresh:
+                return
+            for x, _, won, lane in sorted(fresh, key=lambda e: (e[0], e[1])):
+                aid = lane.acct["id"] if lane.acct["start"] == x else None
+                for f, want in [p for p in pinned if p[1] == aid]:
+                    pinned.remove((f, want))
+                    enter(f, x)
+                if not won:
+                    continue
+                for f in list(parked):
+                    if not placeable(f, x):
+                        continue
+                    if enter(f, x, from_parked=True):
+                        parked.remove(f)
+
+    for f in entered:
+        settle(f["orderAt"])
+        enter(f, f["orderAt"])
     now = now if now is not None else (max((f["orderAt"] for f in entered), default=0))
-    s = b.state(now)
-    if choose is not None:
-        v = b.view(now, s)
-        s["risk"] = v["risk"] = choose.risk(v)
+    settle(now)
+    for f, _ in pinned:
+        marks[f["id"]] = {"book": "left", "why": "notStarted", "risk": cfg["riskPct"]}
+    states = {}
+    for lane in lanes:
+        states[lane.slot] = judged(lane, now)
     for f in items:
         p = f.get("plan") or {}
         live = f.get("live") or {}
@@ -270,15 +467,35 @@ def book(items, account=None, now=None, start=None, choose=None):
             or p.get("wide")
         ):
             continue
-        why = choose.why(f, now, v, "next") if choose is not None else None
-        if why:
-            marks[f["id"]] = {"book": "left", "why": why, "risk": s["risk"]}
+        if choose is None:
+            lane = order(now)[0]
+            lane.held.append((f, float("inf")))
+            mark(lane, f, "next", states[lane.slot][0]["risk"])
             continue
-        marks[f["id"]] = {"book": "next", "risk": s["risk"]}
+        whys, took = [], None
+        tries = order(now)
+        for i, lane in enumerate(tries):
+            s, v = states[lane.slot]
+            w = choose.why(f, now, v, "next", last=i == len(tries) - 1)
+            if w is None:
+                took = lane
+                break
+            whys.append((lane, w, s))
+        if took is not None:
+            took.held.append((f, float("inf")))
+            mark(took, f, "next", states[took.slot][0]["risk"])
+            continue
+        first_why, s0 = whys[0][1], whys[0][2]
+        why = "open" if any(x == "open" for _, x, _ in whys) else first_why
+        marks[f["id"]] = {"book": "left", "why": why, "risk": s0["risk"]}
+    one = lanes[0]
+    s = states[1][0]
     state = {
-        "start": b.acct["start"],
+        "start": one.acct["start"],
         "firstStart": start,
-        "account": b.acct["n"],
+        "account": one.acct["n"],
+        "accountId": one.acct["id"],
+        "phase": one.acct["phase"],
         "equityPct": round(s["equity"], 4),
         "targetPct": cfg["targetPct"],
         "floorPct": cfg["floorPct"],
@@ -293,8 +510,19 @@ def book(items, account=None, now=None, start=None, choose=None):
             "resultPct": round(s["day"], 4),
             "lostPct": round(s["lost"], 4),  # of the balance the day started with
         },
-        "open": len(b.open),
-        "openIds": [f["id"] for f, _, _ in b.open],
-        "taken": b.count,
+        "open": sum(len(b_.open) for b_ in lanes),
+        "openIds": [f["id"] for b_ in lanes for f, _, _ in b_.open],
+        "taken": sum(b_.count for b_ in lanes),
+        "slots": slots,
+        "lanes": [lane.summary(now, states[lane.slot][0]) for lane in lanes],
+        # the trades parked because every account had a trade open, never taken since: each with its reason
+        "parked": [
+            {"id": f["id"], "why": marks[f["id"]]["why"], "orderAt": f.get("orderAt")}
+            for f in parked
+        ],
     }
-    return {"marks": marks, "state": state, "accounts": b.accounts}
+    accounts = sorted(
+        (a for b_ in lanes for a in b_.accounts),
+        key=lambda a: (a["start"], a["slot"], a["n"]),
+    )
+    return {"marks": marks, "state": state, "accounts": accounts}

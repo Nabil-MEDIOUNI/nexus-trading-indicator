@@ -10,8 +10,8 @@ before.
   earned      a list of setups: a trade of any other setup is never proposed (None: every setup the detector watches)
   oneAtATime  a new trade only once the trade before has closed
   dayStopR    his day stop in R: a trade is proposed only while one more loss cannot take his day past -dayStopR R.
-              His day is the Berlin day. The day counts every closed trade that ended in it, of any account, and the
-              risk still open
+              His day is the Berlin day. The day counts every closed trade of the account that ended in it, and the
+              risk still open. Each account keeps its own day, his count of trades and his sides too
   maxDay      at most this many trades a Berlin day, counted on the day of their order
   maxSide     at most this many trades a Berlin day on one side
   halfAtPct   the risk is halved while the account's balance is at or below this (for example -3)
@@ -62,6 +62,7 @@ WHY = {
     "stopWide": "Its stop is further from the entry than your widest stop.",
     "size": "Its size needs more leverage than Kraken allows on this market.",
     "unshown": "Live never showed it to you before it entered.",
+    "notStarted": "You confirmed it for an account that has not started.",
 }
 
 
@@ -153,7 +154,7 @@ class Guard:
             if self.rules[k] is None:
                 self.rules[k] = True
         self.base = float(risk_pct)
-        self.taken = []  # (trade, risk)
+        self.taken = []  # (trade, risk, account id, the minute it was taken)
 
     def risk(self, v):
         h = self.rules["halfAtPct"]
@@ -161,11 +162,15 @@ class Guard:
             return self.base / 2
         return self.base
 
-    def _today(self, t):
-        """His Berlin day at minute t: the closed result in percent, and the trades ordered in it."""
+    def _today(self, t, acct="1.1"):
+        """His Berlin day at minute t on one account: the closed result in percent, and the trades taken in it. Each
+        account keeps its own day (his rule 13), as the lab's chain() does: the funded account after a pass, or the new
+        evaluation after a fail, starts its day at zero."""
         d = trader_book._day(t)
         closed, n, sides = 0.0, 0, {}
-        for f, r in self.taken:
+        for f, r, k, when in self.taken:
+            if k != acct:
+                continue
             res = f.get("result") or {}
             at = res.get("at")
             if (
@@ -175,17 +180,17 @@ class Guard:
                 and trader_book._day(at) == d
             ):
                 closed += res["R"] * r
-            if trader_book._day(f["orderAt"]) == d and f["orderAt"] <= t:
+            if trader_book._day(when) == d and when <= t:
                 n += 1
                 sides[_side(f)] = sides.get(_side(f), 0) + 1
         return closed, n, sides
 
-    def why(self, f, t, v, kind):
+    def why(self, f, t, v, kind, last=True):
         """The key of the reason a trade is left out at minute t, or None to take it (`kind`: "entered" or "next"). A trade
         entered and taken is kept for his day."""
         w = self.judge(f, t, v, kind)
         if w is None and kind == "entered":
-            self.taken.append((f, v["risk"]))
+            self.taken.append((f, v["risk"], v.get("accountId", "1.1"), t))
         return w
 
     def judge(self, f, t, v, kind):
@@ -215,7 +220,7 @@ class Guard:
         if ru["oneAtATime"] and mine:
             return "open"
         r = v["risk"]
-        closed, n, sides = self._today(t)
+        closed, n, sides = self._today(t, v.get("accountId", "1.1"))
         if (
             _num(ru["dayStopR"])
             and closed - v["openRisk"] - r < -ru["dayStopR"] * r - EPS
@@ -293,13 +298,14 @@ def check(rules):
     return out
 
 
-def play(items, account=None, rules=None, now=None, start=None):
-    """trader_book.book with the bodyguard's rules above it. No rules: the book alone, every trade taken."""
+def play(items, account=None, rules=None, now=None, start=None, slots=1):
+    """trader_book.book with the bodyguard's rules above it. No rules: the book alone, every trade taken. `slots`: how
+    many accounts at once."""
     if rules is None:
-        return trader_book.book(items, account, now=now, start=start)
+        return trader_book.book(items, account, now=now, start=start, slots=slots)
     cfg = trader_book.settings(account)
     g = Guard(rules, cfg["riskPct"])
-    return trader_book.book(items, account, now=now, start=start, choose=g)
+    return trader_book.book(items, account, now=now, start=start, choose=g, slots=slots)
 
 
 class Confirmed:
@@ -313,36 +319,60 @@ class Confirmed:
 
     def __init__(self, guard, confirmed, shown):
         self.guard = guard
-        self.confirmed = set(confirmed or ())
+        # {id: the account he confirmed it for ("k.n"), or None when he did not say (one account)}
+        self.confirmed = (
+            dict(confirmed)
+            if isinstance(confirmed, dict)
+            else {k: None for k in (confirmed or ())}
+        )
         self.shown = set(shown or ())
 
     def risk(self, v):
         return self.guard.risk(v) if self.guard is not None else v["risk"]
 
-    def why(self, f, t, v, kind):
+    def pin(self, f):
+        """The account he confirmed trade f for, or None."""
+        return self.confirmed.get(f.get("id"))
+
+    def why(self, f, t, v, kind, last=True):
         w = self.guard.judge(f, t, v, kind) if self.guard is not None else None
         if kind != "entered":
             return w
         if f.get("id") in self.confirmed:
-            if self.guard is not None:
-                self.guard.taken.append((f, v["risk"]))
-            return None
+            # he took it: on the account he named, else on the first account the rules allow, else the last one offered
+            if w is None or last or self.pin(f):
+                if self.guard is not None:
+                    self.guard.taken.append(
+                        (f, v["risk"], v.get("accountId", "1.1"), t)
+                    )
+                return None
+            return w
         if w:
             return w
         return "proposed" if f.get("id") in self.shown else "unshown"
 
 
 def play_confirmed(
-    items, account=None, rules=None, confirmed=(), shown=(), now=None, start=None
+    items,
+    account=None,
+    rules=None,
+    confirmed=(),
+    shown=(),
+    now=None,
+    start=None,
+    slots=1,
 ):
     """The book of his confirmed trades with the bodyguard's proposals marked. A mark is True (his trade, played), "next"
-    (a forming proposal), "proposed" (entered, proposed and shown, not confirmed: never counted) or "left" with `why`."""
+    (a forming proposal), "proposed" (entered, proposed and shown, not confirmed: never counted) or "left" with `why`.
+    A proposal names the account it is proposed to. `confirmed`: the ids he confirmed, or {id: account} with the account
+    he confirmed each for."""
     cfg = trader_book.settings(account)
     g = Guard(rules, cfg["riskPct"]) if rules is not None else None
-    bk = trader_book.book(
-        items, account, now=now, start=start, choose=Confirmed(g, confirmed, shown)
+    return trader_book.book(
+        items,
+        account,
+        now=now,
+        start=start,
+        choose=Confirmed(g, confirmed, shown),
+        slots=slots,
     )
-    for k, m in bk["marks"].items():
-        if m.get("book") == "left" and m.get("why") == "proposed":
-            bk["marks"][k] = {"book": "proposed", "risk": m["risk"], "account": None}
-    return bk
