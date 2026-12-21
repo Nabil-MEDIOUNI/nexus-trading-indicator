@@ -91,7 +91,7 @@ function stopEntryCase(c) {
   const base = stopEntry.base, tr = c.trade;
   const bars = c.rows.map((r) => ({ time: base + r[0] * MIN, open: r[1], high: r[2], low: r[3], close: r[4] }));
   const holes = c.holes.map(([a, b]) => [base + a * MIN, base + b * MIN]);
-  const trade = { side: tr.side, entryTime: base + Math.round(tr.entryTime * MIN), entry: tr.entry, stop: tr.stop, target: tr.target, targetR: tr.targetR, market: !!tr.market, cancelOnTarget: !!tr.cancelOnTarget, expiresAt: tr.expiresAt != null ? base + tr.expiresAt * MIN : null, stopEntry: !!tr.stopEntry };
+  const trade = { side: tr.side, entryTime: base + Math.round(tr.entryTime * MIN), entry: tr.entry, stop: tr.stop, target: tr.target, targetR: tr.targetR, market: !!tr.market, cancelOnTarget: !!tr.cancelOnTarget, expiresAt: tr.expiresAt != null ? base + tr.expiresAt * MIN : null, stopEntry: !!tr.stopEntry, slipPct: tr.slipPct };
   const want = Object.assign({}, c.expect);
   if (want.at != null) want.at = base + want.at * MIN;
   if (want.from != null) want.from = base + want.from * MIN;

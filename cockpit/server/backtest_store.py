@@ -218,9 +218,44 @@ def _plan(p, side):
                 out[k] = float(p[k])
         if p.get("atMarket") is True:
             out["atMarket"] = True
+        # one order a session whose coin is decided at its order minute (setups/near7): the minute it is decided and every
+        # candidate, nearest first, each with its buy and its sell price. Its alert names them (web/forming-text.js)
+        cands = _candidates(p.get("candidates"))
+        if cands and _num(p.get("decideAt")) and p["decideAt"] > 0:
+            out["decideAt"] = int(p["decideAt"])
+            out["candidates"] = cands
     elif isinstance(p.get("noPos"), str) and p["noPos"].strip():
         out["noPos"] = p["noPos"].strip()[:200]  # why no variant gives a position yet
     return out or None
+
+
+def _candidates(c):
+    """A plan's candidates: at most 20, each a coin with its side (1 or -1) and its buy price above its sell price."""
+    if not isinstance(c, list):
+        return []
+    out = []
+    for x in c[:20]:
+        if not isinstance(x, dict):
+            continue
+        coin, b, s = x.get("coin"), x.get("buy"), x.get("sell")
+        if (
+            isinstance(coin, str)
+            and 0 < len(coin) <= 12
+            and x.get("side") in (1, -1)
+            and not isinstance(x.get("side"), bool)
+            and _num(b)
+            and _num(s)
+            and b > s > 0
+        ):
+            out.append(
+                {
+                    "coin": coin,
+                    "side": int(x["side"]),
+                    "buy": float(b),
+                    "sell": float(s),
+                }
+            )
+    return out
 
 
 def _stop_entry(x):
@@ -244,6 +279,13 @@ def _stop_entry(x):
     if _num(x.get("filledAt")):
         out["filledAt"] = int(x["filledAt"])
     return out
+
+
+def _slip(x):
+    """A setup's own slip in percent of the price, a side (setups/near7 gives 0.02, as its lab run plays it), kept only when
+    it is a real number above 0 and at most 1. The strict player reads it (outcome_from_minutes). Any other row has none."""
+    v = x.get("slipPct")
+    return {"slipPct": float(v)} if _num(v) and 0 < v <= 1 else {}
 
 
 def _backtest_trade(x):
@@ -359,6 +401,8 @@ def _backtest_trade(x):
         # fill and the minute its order is cancelled, what the strict player needs to play it as the backtest does
         # (outcome_from_minutes), and the minute it filled, which the choosing reads (live_choosing.py)
         **_stop_entry(x),
+        # the setup's own slip, which the strict player plays (outcome_from_minutes)
+        **_slip(x),
         "study": _text(x.get("study") or "", 400),
         # the second look: Claude's view of the order, as the import gave it
         "claude": (
@@ -773,7 +817,8 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     (live state "active", order "limit"), is a limit, filled at the first minute that
     trades through it. The stop counts on a touch and fills at the worse of the stop and the minute's open, the target on a
     trade through by one tick, a minute reaching both counts the stop. A minute the store has no candle for (holes, or
-    rows.holes) is never read as a quiet market: the trade waits there. no time exit. tick: the coin's tick, else read
+    rows.holes) is never read as a quiet market: the trade waits there. no time exit. A row's slipPct (the setup's own slip,
+    setups/near7) makes its fill and a stop exit that much worse. tick: the coin's tick, else read
     from the rows. Returns {exit, at, R, filledAt}: exit None while a filled trade runs, "no trade" when the fill is already
     beyond its stop or target, None while the order waits."""
     side, entry, stop, target = (
@@ -813,6 +858,7 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
         target_r,
         expires_at=expires,
         stop_entry=stop_entry,
+        slip_pct=_slip(f).get("slipPct", 0.0),
     )
     filled = None
     for r in rows:

@@ -121,6 +121,27 @@
    "rows": [[0, 99.5, 100.2, 99.4, 100.1], [1, 100.1, 100.6, 99.8, 100.4]],
    "holes": [],
    "expect": { "exit": "open", "R": null, "at": null, "mins": null }
+  },
+  {
+   "name": "a setup's slip (setups/near7): the buy stop fills 0.5 percent worse, its 2R target sits further, a stop exit fills 0.5 percent worse",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100.0, "stop": 99.0, "targetR": 2.0, "stopEntry": true, "slipPct": 0.5 },
+   "rows": [[0, 99.5, 100.2, 99.4, 100.1], [1, 100.1, 103.0, 100.0, 102.9], [2, 102.9, 103.0, 98.9, 99.2]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.33, "at": 2, "mins": 2 }
+  },
+  {
+   "name": "the same order with no slip reaches its target on the second minute",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100.0, "stop": 99.0, "targetR": 2.0, "stopEntry": true },
+   "rows": [[0, 99.5, 100.2, 99.4, 100.1], [1, 100.1, 103.0, 100.0, 102.9], [2, 102.9, 103.0, 98.9, 99.2]],
+   "holes": [],
+   "expect": { "exit": "target", "R": 2.0, "at": 1, "mins": 1 }
+  },
+  {
+   "name": "a sell stop past at the open with a slip fills at the open less the slip, and a stop past at an open fills at that open plus the slip",
+   "trade": { "side": -1, "entryTime": 0, "entry": 100.0, "stop": 101.0, "targetR": 1.0, "stopEntry": true, "slipPct": 0.5 },
+   "rows": [[0, 99.5, 99.6, 99.0, 99.2], [1, 101.2, 101.3, 100.9, 101.1]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.353, "at": 1, "mins": 1 }
   }
  ]
 }

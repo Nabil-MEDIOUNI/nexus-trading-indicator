@@ -98,6 +98,9 @@
   // is at or below it), at its price, or at the minute's open when that open is already past it (the worse of the two). The
   // target counts from the fill minute when the fill was at its open, else from the next one, as for a limit. Off unless
   // asked for, nothing else changes (tests/fixtures/position-play-stop-entry-cases.json holds both players to it).
+  // slipPct: a setup's own slip in percent of the price, a side, the twin of play_strict's slip_pct (setups/near7: 0.02). The
+  // fill is that much worse, the risk and a targetR are measured from it, a stop exit fills that much worse too, the target
+  // at its price. Left out, nothing changes.
   const EPS = 0.02; // in ticks: float noise, far under any real price step (the same in server/position_result.py)
   function playStrict(bars, trade, holes, tick) {
     if (!(tick > 0)) throw new Error("the strict mode needs the coin's tick");
@@ -127,6 +130,7 @@
           best = best == null ? fav : side === 1 ? Math.max(best, fav) : Math.min(best, fav);
           continue;
         }
+        if (trade.slipPct) fill = fill * (1 + side * trade.slipPct / 100);
         filledAt = t; risk = side * (fill - stop);
         if (!(risk > 0)) return noTrade("fill beyond the stop");
         target = trade.targetR != null ? fill + side * trade.targetR * risk : trade.target;
@@ -136,7 +140,8 @@
       const hitStop = side === 1 ? b.low <= stop : b.high >= stop;
       const hitTarget = t >= from && (side === 1 ? b.high - target >= thr : target - b.low >= thr);
       if (hitStop || hitTarget) {
-        const price = hitStop ? (side === 1 ? Math.min(stop, b.open) : Math.max(stop, b.open)) : target;
+        let price = hitStop ? (side === 1 ? Math.min(stop, b.open) : Math.max(stop, b.open)) : target;
+        if (hitStop && trade.slipPct) price = price * (1 - side * trade.slipPct / 100);
         return { exit: hitStop ? "stop" : "target", R: round3((side * (price - fill)) / risk), at: t, mins: roundHalfEven((t - filledAt) / MIN) };
       }
     }

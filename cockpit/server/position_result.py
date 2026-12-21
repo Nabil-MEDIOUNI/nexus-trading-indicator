@@ -68,6 +68,7 @@ def play_strict(
     expires_at=None,
     stop_entry=False,
     info=None,
+    slip_pct=0.0,
 ):
     """The strict mode (tests/fixtures/position-play-strict-cases.json), the rules
     the backtest, the forward test and the accounts play by, the twin of engine/position-play.js playStrict. Only minutes from
@@ -81,7 +82,10 @@ def play_strict(
     tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit). stop_entry: the order is a stop
     entry, not a limit: it fills on the first minute that touches its price from the other side (a buy stop at or above it, a
     sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (an entry
-    when price trades back through a level). Off by default, nothing else changes. info: a dict the caller gives to learn more
+    when price trades back through a level). Off by default, nothing else changes. slip_pct: a setup's own slip in percent
+    of the price, a side (setups/near7: 0.02, as its lab run plays it). The fill is that much worse, the risk and a target_r
+    are measured from it, and a stop exit fills that much worse too. The target fills at its price. 0 by default: every
+    other setup plays as before. info: a dict the caller gives to learn more
     than the result, never read here: "fill" and "filled_at" once the order filled, and "touched" when a minute reached a
     limit's price without trading through it while it waited."""
     if not tick or tick <= 0:
@@ -120,6 +124,8 @@ def play_strict(
                     best = max(best, fav) if side == 1 else min(best, fav)
                 continue
             filled_at = t
+            if slip_pct:
+                fill = fill * (1 + side * slip_pct / 100)
             if info is not None:
                 info["fill"], info["filled_at"] = fill, t
             risk = side * (fill - stop)
@@ -144,6 +150,8 @@ def play_strict(
         if hit_stop or hit_target:
             if hit_stop:
                 price = min(stop, o) if side == 1 else max(stop, o)
+                if slip_pct:
+                    price = price * (1 - side * slip_pct / 100)
             else:
                 price = target
             return {

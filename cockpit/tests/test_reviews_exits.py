@@ -317,6 +317,43 @@ class AStopEntryRow(unittest.TestCase):
         got = backtest_store.outcome_from_minutes(f, late, AT + 11 * M, 0.01)
         self.assertTrue(got is None or got["exit"] is None, got)
 
+    def test_a_setups_own_slip_is_kept_and_played_and_no_other_row_has_one(self):
+        # setups/near7 gives slipPct 0.02, as its lab run plays it: the import keeps it, the strict player reads it
+        got = backtest_store._backtest_trade(dict(R_ROW, slipPct=0.02))
+        self.assertEqual(got["slipPct"], 0.02)
+        self.assertNotIn("slipPct", backtest_store._backtest_trade(R_ROW))
+        for bad in (0, -0.02, 1.5, "0.02", True, float("nan")):
+            self.assertNotIn(
+                "slipPct", backtest_store._backtest_trade(dict(R_ROW, slipPct=bad))
+            )
+        # a buy stop at 100, stop 99, 2R from the fill. With a 0.5 percent slip it fills at 100.5 (risk 1.5, target 103.5),
+        # so the 103 high that ends it at +2R without a slip does not reach its target, and the stop at 99 fills at 98.505
+        f = {
+            "side": 1,
+            "orderAt": AT,
+            "entry": 100.0,
+            "order": 100.0,
+            "stop": 99.0,
+            "target": 102.0,
+            "stopEntry": True,
+            "targetR": 2,
+            "expiresAt": AT + 10 * M,
+            "live": {"state": "active"},
+        }
+        rows = [
+            [AT, 99.5, 100.2, 99.4, 100.1, 1],
+            [AT + M, 100.1, 103.0, 100.0, 102.9, 1],
+            [AT + 2 * M, 102.9, 103.0, 98.9, 99.2, 1],
+        ]
+        plain = backtest_store.outcome_from_minutes(f, rows, AT + 3 * M, 0.1)
+        self.assertEqual((plain["exit"], plain["R"]), ("target", 2))
+        slipped = backtest_store.outcome_from_minutes(
+            dict(f, slipPct=0.5), rows, AT + 3 * M, 0.1
+        )
+        self.assertEqual(
+            (slipped["exit"], slipped["R"], slipped["at"]), ("stop", -1.33, AT + 2 * M)
+        )
+
     def test_the_server_settles_an_imported_stop_entry_with_the_backtests_r(self):
         # played as a market entry it would fill at 99.5, the open of the order's minute, and end at 8R. The backtest's
         # stop entry fills at 100.5 and ends at 2R

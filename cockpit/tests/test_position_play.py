@@ -206,6 +206,8 @@ def random_stop_entry_cases(n, seed):
             tr["target"] = round(entry + side * rng.randint(2, 30) * 0.1, 1)
         if rng.random() < 0.2:
             tr["expiresAt"] = rng.randint(0, len(rows)) * MIN
+        if i % 4 == 3:
+            tr["slipPct"] = rng.choice((0.02, 0.05, 0.5))  # a setup's own slip
         holes = []
         if rng.random() < 0.15 and len(rows) > 3:
             a = rng.randrange(1, len(rows))
@@ -240,6 +242,7 @@ def py_strict(case):
         cancel_on_target=bool(tr.get("cancelOnTarget")),
         expires_at=tr.get("expiresAt"),
         stop_entry=bool(tr.get("stopEntry")),
+        slip_pct=tr.get("slipPct") or 0.0,
     )
 
 
@@ -289,6 +292,13 @@ class StopEntryCases(unittest.TestCase):
             seen,
             {"target", "stop", "open", "not triggered", "no trade", "unknown"},
         )
+        # and with a setup's slip, ending both ways
+        slipped = {
+            r["exit"]
+            for c, r in zip(cases, py)
+            if c["trade"].get("stopEntry") and c["trade"].get("slipPct")
+        }
+        self.assertTrue({"target", "stop"} <= slipped, slipped)
 
 
 class StoreSilences(unittest.TestCase):
