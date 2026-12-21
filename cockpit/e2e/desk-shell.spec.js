@@ -210,8 +210,16 @@ test.describe("the desk", () => {
     await page.goto(`/settings?asof=${ASOF}`);
     const chip = page.locator("#stCoins .set-chip").first();
     await expect(chip).toBeVisible(); // drawn once Settings has its answers: later on a slow machine (CI, 10 December 2026)
+    // the Alerts card grew (the near warning, the alert hours) and put the chips below the fold at 900 px:
+    // elementFromPoint only sees the viewport, so the chip is brought into it first
+    await chip.scrollIntoViewIfNeeded();
     const box = await chip.boundingBox();
-    expect(await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor, { x: box.x + box.width - 6, y: box.y + box.height / 2 })).toBe("pointer");
+    const hit = await page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y), c = document.querySelector("#stCoins .set-chip"); return { inChip: !!el && c.contains(el), cursor: el ? getComputedStyle(el).cursor : null }; }, { x: box.x + box.width - 6, y: box.y + box.height / 2 });
+    expect(hit).toEqual({ inChip: true, cursor: "pointer" });
+    const input = chip.locator("input");
+    const was = await input.isChecked();
+    await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
+    await expect(input).toBeChecked({ checked: !was });
   });
 
   test("every line is single: no two borders on top of each other on any page, dialog or scrolled list, at three widths", async ({ page }) => {
