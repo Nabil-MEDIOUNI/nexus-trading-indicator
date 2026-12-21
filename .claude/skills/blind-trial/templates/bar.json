@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "oneAtATime": true,
+    "dayStopR": 1,
+    "maxDay": 5,
+    "maxSide": 3,
+    "hours": { "from": "08:00", "to": "22:00" }
+  }
+}

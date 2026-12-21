@@ -1,0 +1,14 @@
+{
+  "name": "Example: the 4H internal leg, back to its half in London",
+  "said": "Write the trader's idea here, word for word.",
+  "why": "One sentence: who is on the other side, and why price should do this.",
+  "setup": {
+    "side": "short",
+    "bind": { "windows": ["London"], "weekdays": [1, 2, 3, 4, 5] },
+    "cancel": [],
+    "steps": [{ "checks": [{ "ref": { "fact": "session" }, "is": "London" }] }],
+    "entry": { "ref": { "tf": "4h", "fact": "leg", "kind": "internal" }, "fib": 0.5 },
+    "stop": { "ref": { "tf": "4h", "fact": "leg", "kind": "internal" }, "fib": 1.05 },
+    "target": { "ref": { "tf": "4h", "fact": "leg", "kind": "internal" }, "fib": -0.236 }
+  }
+}
