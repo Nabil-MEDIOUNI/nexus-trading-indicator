@@ -130,8 +130,8 @@ function market(db, coin, setup, opts) {
     // a trade is kept when it forms in the part and the style's longest hold from there stays in it (PLAN.md Chapter 2,
     // the purging step). The hold is known before the outcome: whether a trade is kept never depends on how it ended
     const sp = split || H.load(), within = (tr) => H.inPart(part, tr.formed, hold != null ? hold : Math.max(0, (tr.at || tr.filled) - tr.formed + 1), sp);
-    const kept = trades.filter(within);
-    purged = trades.length - kept.length; // dropped by the purging step: its hold would cross into another part
+    const mine = trades.filter((tr) => H.partOf(tr.formed, sp) === part), kept = mine.filter(within);
+    purged = mine.length - kept.length; // dropped by the purging step: formed in the part, its hold would cross into another part
     trades.length = 0;
     trades.push(...kept);
   }
