@@ -247,7 +247,8 @@ a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .set-unit span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ink2); font-size: var(--text-xs); pointer-events: none; }
 .set-help { margin: 4px 0 0; color: var(--ink2); font-size: 11px; line-height: 1.35; }
 .set-sum { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); color: var(--ink); font-size: var(--text-xs); line-height: 1.5; }
-.set-sum:empty { display: none; } /* a status line with nothing to say takes no room */
+.set-sum:empty { display: none; }
+.set-sim-show { margin-bottom: 16px; } /* the Simulator switch above the list of simulations (settings-view.js) */ /* a status line with nothing to say takes no room */
 .set-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .set-chip { position: relative; display: inline-flex; cursor: pointer; }
 /* the trader, 2026-10-24: "Coins watched don't have cursors pointer": every label that holds a checkbox or a radio is clicked */
