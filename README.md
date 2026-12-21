@@ -17,6 +17,10 @@ Everything is measured in R. Every clock time is Berlin time.
 - `cockpit/web/`: the page.
 - `cockpit/tools/`: the detector, the candle loader, the history keeper, the TradingView tools, the parity and stress tools.
 - `cockpit/setups/setups.json`: the setups the detector runs, each read by the module it names. It starts as `{"setups": []}`.
+- `cockpit/lab/`: the lab's scripts that count an idea on the history, its watch on live candles and its playground.
+- `cockpit/tests/` and `cockpit/e2e/`: the unit and server tests, and the browser tests.
+- `docs/`: notes for people. `simulator.md` and `simulator-design.md` say how the Simulator works and why, `design.md` holds
+  the look's standing decisions, `build/` the Simulator's build plan, tracker and decision log, `research/` the trader's ideas.
 
 ## Install
 
