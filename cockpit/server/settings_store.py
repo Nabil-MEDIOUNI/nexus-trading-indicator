@@ -54,6 +54,9 @@ SETTINGS_DEFAULTS = {
     # his day for the phone: outside these Berlin hours an alert does not ring his phone (notify.held_outside_hours).
     # None: every hour
     "alertHours": {"from": "08:00", "to": "22:00"},
+    # the bodyguard's rules on what Live proposes and the account takes (live_guard.py: earned, oneAtATime, dayStopR,
+    # maxDay, maxSide, halfAtPct, hours, fitLimits). His own, so never set here: None, the book takes every trade
+    "guard": None,
 }
 
 
@@ -229,6 +232,13 @@ def set_settings(body):
             cur["near"] = check_near(body["near"])
         if "alertHours" in body:
             cur["alertHours"] = check_alert_hours(body["alertHours"])
+        if "guard" in body:
+            import live_guard
+
+            try:
+                cur["guard"] = live_guard.check(body["guard"])
+            except ValueError as e:
+                raise HttpError(400, "bad_request", str(e)) from None
         if "retired" in body:
             s = body["retired"] if isinstance(body["retired"], list) else None
             if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):

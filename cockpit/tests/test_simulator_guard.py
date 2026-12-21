@@ -58,6 +58,38 @@ class Choosing(unittest.TestCase):
         taken, _ = G.choose(trades, STATES, RECORDS, one_at_a_time=False)
         self.assertEqual([x["id"] for x in taken], ["1", "3", "4"])
 
+    def test_a_setup_with_no_record_ranks_below_one_with_a_record_of_0_or_less(self):
+        # bodyguard-deep: a missing record counted as 0 and outranked a setup whose record is below 0
+        trades = [t("1", "a", 0, 1, 2), t("2", "c", 0, 1, 2)]
+        taken, left = G.choose(trades, {"a": "earned", "c": "earned"}, {"a": -0.2})
+        self.assertEqual(([x["id"] for x in taken], left[0]["why"]), (["1"], "ranked"))
+        taken, _ = G.choose(trades, {"a": "earned", "c": "earned"}, {"a": 0.0})
+        self.assertEqual([x["id"] for x in taken], ["1"])
+
+    def test_a_trade_still_running_at_the_end_keeps_the_account_busy(self):
+        # bodyguard-deep: a running trade was neither taken nor marked busy, so a later trade was taken beside it
+        running = dict(t("1", "a", 0, 1, 2), exit="open", R=None, at=None)
+        later = t("2", "a", 5 * H, 1, 2)
+        taken, left = G.choose([running, later], STATES, RECORDS)
+        self.assertEqual(
+            (taken, [(x["id"], x["why"]) for x in left]), ([], [("2", "open")])
+        )
+        taken, _ = G.choose([running, later], STATES, RECORDS, one_at_a_time=False)
+        self.assertEqual([x["id"] for x in taken], ["2"])
+
+    def test_his_rules_above_the_book_on_history(self):
+        # a loss, then a trade the same day: his day stop leaves it out, the book alone takes it
+        day = G.trader_book.day_start(1768000000000) + 9 * H
+        trades = [t("1", "a", day, 1, -1), t("2", "a", day + 3 * H, 1, 11)]
+        starts = [day - H]
+        alone = G.accounts(trades, starts)
+        ruled = G.accounts(trades, starts, None, {"dayStopR": 1})
+        self.assertEqual((alone["passed"], ruled["passed"]), (1, 0))
+        first = G.live_guard.play(
+            G._items(trades), None, {"dayStopR": 1}, now=day + DAY, start=day - H
+        )
+        self.assertEqual(first["marks"]["2"]["why"], "dayStop")
+
     def test_no_setup_earned_takes_nothing_and_leaves_every_trade_with_its_reason(self):
         trades = [t("1", "b", 0, 1, 2), t("2", "b", 2 * H, 1, -1)]
         taken, left = G.choose(trades, {"b": "watch"}, {})
@@ -166,9 +198,9 @@ class States(TE.ExamBase):
         seen = []
         real = G.accounts
 
-        def spy(trades, starts, settings=None):
+        def spy(trades, starts, settings=None, guard=None):
             seen.append(settings)
-            return real(trades, starts, settings)
+            return real(trades, starts, settings, guard)
 
         G.accounts = spy
         self.addCleanup(setattr, G, "accounts", real)

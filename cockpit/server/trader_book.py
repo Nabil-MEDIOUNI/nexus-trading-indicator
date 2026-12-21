@@ -157,6 +157,22 @@ class _Book:
         start_eq = self.day_eq.get(d, self.eq)
         return max(0.0, (start_eq - self.eq) * 100.0 / (100.0 + start_eq))
 
+    def view(self, t, s):
+        """What the choosing above may read at minute t, after state(t): the balance, the balance the firm's day started
+        with, the risk still open in this account and every open trade (trade, risk, account). A copy: it changes
+        nothing."""
+        n = self.acct["n"]
+        return {
+            "t": t,
+            "account": n,
+            "equity": self.eq,
+            "dayStartEq": self.day_eq.get(_day(t), self.eq),
+            "openRisk": sum(r for _, r, m in self.open if m == n),
+            "open": list(self.open),
+            "cfg": dict(self.cfg),
+            "risk": s["risk"],
+        }
+
     def state(self, t):
         """The account at minute t (t never goes back): its balance and today's result."""
         due = sorted(
@@ -178,13 +194,18 @@ class _Book:
         }
 
 
-def book(items, account=None, now=None, start=None):
-    """{"marks": {id: {"book": True | "next", "risk": r, "account": n}}, "state": {...}, "accounts": [...]} for the
-    live trades.
+def book(items, account=None, now=None, start=None, choose=None):
+    """{"marks": {id: {"book": True | "next" | "left", "risk": r, "account": n}}, "state": {...}, "accounts": [...]} for
+    the live trades.
 
     Every trade entered (an entry price, its order minute) is in the account from its order minute, in the order they
     entered (two of the same minute by their id). A forming one with its expected position (not wide) is
-    marked "next": it enters the account when it enters. `start`: the first account's first minute."""
+    marked "next": it enters the account when it enters. `start`: the first account's first minute.
+
+    `choose`: the choosing above the book (the bodyguard, live_guard.py), or None for every trade. It is asked
+    `choose.risk(view)` for the risk of a trade and `choose.why(f, t, view, kind)` ("entered" or "next") for the reason it
+    leaves a trade out, None to take it. `view` is the account at minute t, read only. A trade it leaves out is marked
+    "left" with its reason and is never played. The book itself still knows no limit but the firm's three."""
     cfg = settings(account)
     start = start or 0
     b = _Book(cfg, start)
@@ -202,10 +223,26 @@ def book(items, account=None, now=None, start=None):
     marks = {}
     for f in entered:
         s = b.state(f["orderAt"])
+        if choose is not None:
+            v = b.view(f["orderAt"], s)
+            s["risk"] = choose.risk(v)
+            v["risk"] = s["risk"]
+            why = choose.why(f, f["orderAt"], v, "entered")
+            if why:
+                marks[f["id"]] = {
+                    "book": "left",
+                    "why": why,
+                    "risk": s["risk"],
+                    "account": b.acct["n"],
+                }
+                continue
         b.take(f, s["risk"])
         marks[f["id"]] = {"book": True, "risk": s["risk"], "account": b.acct["n"]}
     now = now if now is not None else (max((f["orderAt"] for f in entered), default=0))
     s = b.state(now)
+    if choose is not None:
+        v = b.view(now, s)
+        s["risk"] = v["risk"] = choose.risk(v)
     for f in items:
         p = f.get("plan") or {}
         live = f.get("live") or {}
@@ -215,6 +252,10 @@ def book(items, account=None, now=None, start=None):
             or not p.get("expected")
             or p.get("wide")
         ):
+            continue
+        why = choose.why(f, now, v, "next") if choose is not None else None
+        if why:
+            marks[f["id"]] = {"book": "left", "why": why, "risk": s["risk"]}
             continue
         marks[f["id"]] = {"book": "next", "risk": s["risk"]}
     state = {

@@ -18,6 +18,7 @@ import datetime as _dt
 import json
 import random
 
+import live_guard
 import trader_book
 
 LEFT = {
@@ -59,8 +60,13 @@ def choose(trades, states, records, one_at_a_time=True):
                 left.append({**t, "why": "state"})
         if not earned:
             continue
+        # a setup with no record yet ranks below every setup with one, a record of 0 or less included
         earned.sort(
-            key=lambda t: (-(records.get(t.get("setup")) or 0), str(t.get("id")))
+            key=lambda t: (
+                records.get(t.get("setup")) is None,
+                -(records.get(t.get("setup")) or 0),
+                str(t.get("id")),
+            )
         )
         best, rest = earned[0], earned[1:]
         for t in rest:
@@ -69,7 +75,10 @@ def choose(trades, states, records, one_at_a_time=True):
             left.append({**best, "why": "open"})
             continue
         if not _ended(best):
-            continue  # still running when the history ends: its result is not known, it is neither taken nor left
+            # still running when the history ends: its result is not known, it is neither taken nor left. The account
+            # holds it to the end, so no later trade is taken beside it
+            busy_until = float("inf")
+            continue
         taken.append(best)
         busy_until = best["at"]
     return taken, left
@@ -108,9 +117,9 @@ def _items(trades):
     ]
 
 
-def accounts(trades, starts, settings=None):
+def accounts(trades, starts, settings=None, guard=None):
     """An account started on each of the start moments, played forward on the trades it would really have met by
-    trader_book.book (the daily limit included). Each start counts once: passed, ended at the floor, ended on a day's
+    trader_book.book (the daily limit included), with his own rules above it when `guard` holds them (live_guard.py). Each start counts once: passed, ended at the floor, ended on a day's
     loss, or still open at the end of the history."""
     import bisect
 
@@ -140,7 +149,7 @@ def accounts(trades, starts, settings=None):
             end_of_window = (
                 max(f["result"]["at"] for f in mine) + 1
             )  # every exit of the window played
-            first = trader_book.book(mine, settings, now=end_of_window, start=s)[
+            first = live_guard.play(mine, settings, guard, now=end_of_window, start=s)[
                 "accounts"
             ][0]
             if (first.get("endedBy") and first["end"] < s + span) or z >= len(
@@ -295,6 +304,7 @@ def account(c):
     key = (
         c["id"],
         tuple(sorted((rules or {}).items())),
+        json.dumps((c.get("rules") or {}).get("guard"), sort_keys=True),
         tuple(earned),
         tuple(
             sorted(
@@ -319,7 +329,8 @@ def account(c):
         span = [t["filled"] for t in trades if t.get("filled") is not None]
         first, last = trader_book.day_start(min(span)), max(span)
         starts = list(range(first, last, trader_book.DAY))
-        mine = accounts(taken, starts, rules)
+        guard = (c.get("rules") or {}).get("guard")
+        mine = accounts(taken, starts, rules, guard)
         free = against_no_choice(
             [t for t in trades if t["setup"] in states], starts, rules
         )

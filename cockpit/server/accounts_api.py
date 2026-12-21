@@ -8,6 +8,7 @@ import time
 
 import clock
 
+import live_guard
 import trader_book
 import reviews_store
 import backtest_store
@@ -47,12 +48,13 @@ def book_start(now_ms):
 
 
 def book_of(items, now_ms=None):
-    """The account over the live trades: the marks, the state and every account.
-    It only reads the detector's rows and never writes to them."""
+    """The account over the live trades: the marks, the state and every account. The bodyguard's rules (his `guard`
+    setting, live_guard.py) choose what it proposes and takes. It only reads the detector's rows and never writes to them."""
     now_ms = now_ms or clock.now_ms()
-    return trader_book.book(
+    return live_guard.play(
         [f for f in items if f.get("source") == "live" and not f.get("archived")],
         book_config(),
+        settings_store.load_settings().get("guard"),
         now=now_ms,
         start=book_start(now_ms),
     )

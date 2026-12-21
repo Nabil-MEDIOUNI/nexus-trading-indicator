@@ -138,7 +138,10 @@ def _his_rules():
     got = settings_store.load_settings()
     a = got.get("account") or {}
     return {k: a.get(k) for k in ("size", "passPct", "floorPct", "dayLossPct")} | {
-        "riskPct": got.get("riskPct")
+        "riskPct": got.get("riskPct"),
+        "guard": got.get(
+            "guard"
+        ),  # the bodyguard's rules (live_guard.py), None for none
     }
 
 
