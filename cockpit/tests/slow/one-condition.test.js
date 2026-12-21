@@ -19,6 +19,7 @@ const CL = require("../../tools/condition-live.js");
 const R = require("../../tools/condition-reader.js");
 const K = require("../../tools/rule-kit.js");
 const X = require("../../tools/facts-index.js");
+const TS = require("../../tools/trader-settings.js");
 
 const MIN = 60000, DAY = 86400000;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-test-one-condition-"));
@@ -34,7 +35,7 @@ function oneForOne(world, coin, condition, a, b, index) {
     const c = X.candles(db, coin, warm, b), q = db.prepare("SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t");
     c.minutes = (x, z) => q.all(coin, x, Math.min(z, b));
     if (index) c.facts = X.load(index, coin, warm, b);
-    const events = R.run(K.handle(c, b), condition, { from: warm, to: b }).events;
+    const events = R.run(K.handle(c, b), condition, { from: warm, to: b, near: TS.nearOf() }).events;
     const all = events.filter((e) => e.kind === "forming" && !e.again);
     const plans = events.filter((e) => e.kind === "forming"); // a plan read again at a new day's first close too
     assert.strictEqual(counted.markets[coin].windows, all.length, "the count is these windows");
@@ -49,13 +50,21 @@ function oneForOne(world, coin, condition, a, b, index) {
     // Live: the detector run at every minute, each run reading only what was closed by its minute
     // the system went live at the span's warm start: Live reads the condition from there, as the backtest does
     const setups = [{ setup: { key: "c1", name: "one condition", module: "cockpit/tools/condition-live.js", condition, since: warm }, mod: CL }];
-    const firstSeen = new Map();
+    const firstSeen = new Map(), nearSeen = new Map();
     for (let now = a; now < b; now += MIN) {
       for (const tr of D.scan(coin, D.candlesOf(db, coin, now), now, now - MIN, setups)) {
         assert.ok(tr.orderAt <= now, "nothing from after the minute it is read at");
         if (tr.orderAt >= a && !firstSeen.has(tr.orderAt)) firstSeen.set(tr.orderAt, { now, tr });
+        const nAt = tr.plan && tr.plan.nearAt;
+        if (nAt && nAt >= a && !nearSeen.has(nAt)) nearSeen.set(nAt, now);
       }
     }
+    // the near warning (autolab/questioner/forming.md, change 1): Live first sees each near of the backtest's reading at
+    // the minute its candle closed, and sees no other
+    const nears = events.filter((e) => e.kind === "near" && e.t >= a);
+    assert.deepStrictEqual([...nearSeen.keys()].sort((x, y) => x - y), nears.map((e) => e.t), "Live's near warnings are the reader's");
+    for (const [t, now] of nearSeen) assert.strictEqual(now, t, `the near of ${new Date(t).toISOString()} seen at its close`);
+    for (const tr of scout.trades) { const n = events.find((e) => e.kind === "near" && e.plan === events.find((f) => f.kind === "forming" && f.t === tr.formed && f.entry === tr.entry)?.plan); assert.strictEqual(tr.nearAt ?? null, n ? n.t : null, "the backtest's trade carries the same near"); }
     assert.deepStrictEqual([...firstSeen.keys()].sort((x, y) => x - y), searched.map((e) => e.t), "Live's windows are the search's, one for one");
     for (const e of searched) {
       const { now, tr } = firstSeen.get(e.t);
@@ -65,7 +74,7 @@ function oneForOne(world, coin, condition, a, b, index) {
     // every trade of the backtest in the span is a filled trade in Live's last read, with its levels and fill minute
     const last = D.scan(coin, D.candlesOf(db, coin, b), b, b - MIN, setups);
     for (const tr of scout.trades.filter((x) => x.filled >= a)) {
-      assert.ok(last.some((x) => x.live.state === "entry" && x.live.since === tr.filled && x.entry === tr.entry && x.stop === tr.stop), `Live holds the backtest's trade filled at ${new Date(tr.filled).toISOString()}`);
+      assert.ok(last.some((x) => x.live.state === "active" && x.live.order === (condition.entry.at === "close" ? undefined : "limit") && x.live.since === tr.filled && x.entry === tr.entry && x.stop === tr.stop), `Live holds the backtest's trade filled at ${new Date(tr.filled).toISOString()}`);
     }
     return searched.length;
   } finally {

@@ -47,6 +47,13 @@ SETTINGS_DEFAULTS = {
     "pausedSince": None,
     # the folder that keeps a copy of the newest backup set (desk_backup.py): Google Drive, an outside drive, a share
     "backupCopyTo": None,
+    # the forming alert (autolab/questioner/forming.md), his word (19 Dec 2026): warned about 5 minutes before a trade
+    # enters. near: {"min": minutes of travel} or {"atr": times the ATR of the 5m}, None for no near warning. The node
+    # tools read the same default (tools/trader-settings.js)
+    "near": {"min": 5},
+    # his day for the phone: outside these Berlin hours an alert does not ring his phone (notify.held_outside_hours).
+    # None: every hour
+    "alertHours": {"from": "08:00", "to": "22:00"},
 }
 
 
@@ -76,6 +83,45 @@ def check_copy_folder(v):
             "Backup copy: that is the folder of the backups themselves. Choose another folder.",
         )
     return v
+
+
+def check_near(v):
+    """The near warning: {"min": 1 to 120} minutes of travel, {"atr": 0.1 to 10} times the ATR of the 5m, or None (off)."""
+    if v is None:
+        return None
+    if isinstance(v, dict) and len(v) == 1:
+        ((k, x),) = v.items()
+        if k == "min" and shared._is_number(x) and 1 <= float(x) <= 120:
+            return {"min": float(x)}
+        if k == "atr" and shared._is_number(x) and 0.1 <= float(x) <= 10:
+            return {"atr": float(x)}
+    raise HttpError(
+        400,
+        "bad_request",
+        "Near warning: minutes of travel from 1 to 120, or times the ATR of the 5m from 0.1 to 10, or off.",
+    )
+
+
+def check_alert_hours(v):
+    """The phone's hours: {"from": "HH:MM", "to": "HH:MM"} Berlin, two different minutes, or None (every hour)."""
+    if v is None:
+        return None
+    ok = (
+        isinstance(v, dict)
+        and set(v) == {"from", "to"}
+        and all(
+            isinstance(v[k], str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v[k])
+            for k in ("from", "to")
+        )
+        and v["from"] != v["to"]
+    )
+    if not ok:
+        raise HttpError(
+            400,
+            "bad_request",
+            "Alert hours: from and to as two Berlin times, for example 08:00 and 22:00, or every hour.",
+        )
+    return {"from": v["from"], "to": v["to"]}
 
 
 _settings_lock = threading.Lock()
@@ -179,6 +225,10 @@ def set_settings(body):
 
             if desk_backup.KEEPER is not None:  # looked at now, not in ten minutes
                 desk_backup.KEEPER.wake()
+        if "near" in body:
+            cur["near"] = check_near(body["near"])
+        if "alertHours" in body:
+            cur["alertHours"] = check_alert_hours(body["alertHours"])
         if "retired" in body:
             s = body["retired"] if isinstance(body["retired"], list) else None
             if s is None or len(s) > 200 or any(not isinstance(x, str) for x in s):

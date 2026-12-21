@@ -1,0 +1,25 @@
+{
+  "about": "The alert of a one-order card, word for word (web/forming-text.js and server/notify.py hold to it). Times are ms, Berlin is UTC+1 in December.",
+  "cases": [
+    {
+      "name": "a buy limit formed, standing until the next day",
+      "row": { "coin": "BTC", "side": 1, "setup": "Pullback limit", "plan": { "key": "limit", "expected": true, "entry": 97250, "stop": 96900, "target": 97950, "formedAt": 1797687300000, "readAt": 1797687300000, "endsBy": 1797753900000 } },
+      "next": ["BTC long: set a buy limit at 97250", "Stop 96900, target 97950, 2R to target. Plan formed at 14:35 Berlin, stands until 09:05 on 20 Dec at the latest. Pullback limit"]
+    },
+    {
+      "name": "the same plan near its level",
+      "row": { "coin": "BTC", "side": 1, "setup": "Pullback limit", "plan": { "key": "limit", "expected": true, "entry": 97250, "stop": 96900, "target": 97950, "formedAt": 1797687300000, "readAt": 1797687300000, "endsBy": 1797753900000, "nearAt": 1797690000000, "nearMin": 4.2, "nearAtr": 0.63, "nearPrice": 97400 } },
+      "near": ["BTC long: price near the buy limit at 97250", "Price 97400 is about 4 minutes away, 0.6 ATR of the 5m. Stop 96900, target 97950, 2R to target. Plan formed at 14:35 Berlin, stands until 09:05 on 20 Dec at the latest. Pullback limit"]
+    },
+    {
+      "name": "a sell limit read again on a new day, ending the same day",
+      "row": { "coin": "ETH", "side": -1, "setup": "", "plan": { "key": "limit", "expected": true, "entry": 3412.5, "stop": 3440.25, "target": 3350.1, "formedAt": 1797670800000, "readAt": 1797753900000, "endsBy": 1797714000000, "movedFrom": 3398.75 } },
+      "next": ["ETH short: set a sell limit at 3412.5", "Plan moved from 3398.75 to 3412.5. Stop 3440.25, target 3350.1, 2.25R to target. Plan formed at 10:00 Berlin, stands until 22:00 at the latest."]
+    },
+    {
+      "name": "near at one minute, with no end known",
+      "row": { "coin": "SOL", "side": 1, "setup": "Sweep", "plan": { "key": "limit", "expected": true, "entry": 182.4, "stop": 181.2, "target": 185.4, "formedAt": 1797687300000, "nearMin": 0.4, "nearPrice": 182.55 } },
+      "near": ["SOL long: price near the buy limit at 182.4", "Price 182.55 is about 1 minute away. Stop 181.2, target 185.4, 2.5R to target. Plan formed at 14:35 Berlin. Sweep"]
+    }
+  ]
+}

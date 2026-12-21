@@ -313,7 +313,15 @@ function minutes(h, a, z) {
   return typeof x.candles.minutes === "function" && end > a ? x.candles.minutes(a, end) : [];
 }
 
+// the last n 5m candles closed at or before t, oldest first: never a candle after the moment it is read at
+function recent(h, t, n) {
+  const x = src(h);
+  if (!(t <= x.cap)) throw new Error("nothing may be read after the moment it is read at");
+  const b5 = x.candles.b5 || [], k = closedCount(b5, TF_MS["5m"], t);
+  return b5.slice(Math.max(0, k - n), k);
+}
+
 // the latest moment a handle may be read at (Infinity for raw candles)
 const capOf = (h) => src(h).cap;
 
-module.exports = { closes, at, trade, minutes, kzOf, handle, fork, capOf, berlin, TF_MS };
+module.exports = { closes, at, trade, minutes, recent, kzOf, handle, fork, capOf, berlin, TF_MS };

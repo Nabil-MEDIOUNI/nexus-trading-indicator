@@ -7,7 +7,7 @@
 //
 //   const S = require("./scout.js");
 //   S.market(db, coin, setup, { from, to, sets, seed, budget }) -> { coin, trades, formings, days, sets: { done, sums, counts } }
-//     trades  [{ formed, filled, side, entry, stop, target, exit, R, at, mins, year, window }], their minutes read only up to `to`
+//     trades  [{ formed, filled, side, entry, stop, target, exit, R, at, mins, year, window, nearAt }], their minutes read only up to `to`
 //     sets    the baseline's sums of R a set, and how many trades each holds, for as many sets as the budget allowed
 //   S.rng(seed)   the seeded random numbers (mulberry32)
 "use strict";
@@ -17,6 +17,7 @@ const K = require("./rule-kit.js");
 const T = require("./history-candles.js");
 const P = require("../engine/position-play.js");
 const H = require("./history-split.js");
+const TS = require("./trader-settings.js");
 
 const MIN = 60000, M5 = 5 * MIN, DAY = 86400000;
 
@@ -94,10 +95,15 @@ function thinOf(pre, M, silences, a, z) {
   return (silences || []).some(([sa, sb]) => sa < z && sb >= a);
 }
 
-function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 60000, part, split, hold, silences }) {
+function market(db, coin, setup, opts) {
+  const { from, to, sets = 1000, seed = 1, budget = 60000, part, split, hold, silences } = opts;
   if (part != null && !H.PARTS.includes(part)) throw new Error(`"${part}" is not a part of the history`);
   const c = candlesOf(db, coin, from, to);
-  const run = R.run(K.handle(c, to), setup, { from, to });
+  // the near warning as the trader set it (tools/trader-settings.js): Live reads the same, so each trade carries the
+  // near Live would have rung for it (nearAt), and its plans and fills are the same with or without it
+  const near = opts.near === undefined ? TS.nearOf() : opts.near;
+  const run = R.run(K.handle(c, to), setup, { from, to, near });
+  const nearAt = new Map(run.events.filter((e) => e.kind === "near").map((e) => [e.plan, e.t]));
   const M = minutesOf(db, coin, from, to);
   // the day before the span, for the clean minutes of a window that forms on its first day
   const pre = db.prepare("SELECT t FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t").all(coin, from - DAY, from).map((r) => r.t);
@@ -111,7 +117,7 @@ function market(db, coin, setup, { from, to, sets = 1000, seed = 1, budget = 600
     // its expiry: the style's longest hold when the job gives one (known before the outcome), else its own end
     const end = Math.min(to, hold != null ? p.t + hold : (got.at || e.t) + 60000);
     const thin = thinOf(pre, M, silences, p.t - DAY, Math.max(end, p.t + 60000));
-    trades.push({ formed: p.t, filled: e.t, side: setup.side, entry: p.entry, stop: p.stop, target: p.target, ...got, year: yearOf(p.t), window: K.kzOf(p.t), ...(thin ? { thin: true } : {}) });
+    trades.push({ formed: p.t, filled: e.t, side: setup.side, entry: p.entry, stop: p.stop, target: p.target, ...got, year: yearOf(p.t), window: K.kzOf(p.t), ...(thin ? { thin: true } : {}), ...(nearAt.has(e.plan) ? { nearAt: nearAt.get(e.plan) } : {}) });
   }
   const dayList = [...new Set(c.b5.filter((b) => b.time >= from && b.time < to).map((b) => K.berlin(b.time + M5).day))];
   const daysByYear = {};

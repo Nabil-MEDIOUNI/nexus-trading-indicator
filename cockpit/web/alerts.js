@@ -11,6 +11,7 @@
 //   document event "nexus-alerts"    after any change (the chart and the bell listen)
 const NexusAlerts = (function () {
   const $ = (id) => document.getElementById(id);
+  const FT = window.NexusFormingText; // a one-order card's words, the server's own (web/forming-text.js)
   let list = [], feed = null, lastPrice = new Map(), loaded = false, dlgCoin = null;
   const api = async (method, path, body) => {
     const r = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -256,22 +257,27 @@ const NexusAlerts = (function () {
           continue;
         }
         // the trader: "only for the real trades forming/enter/close I'm taking": setting up (Next), entered, closed
-        const done = !!(f.result && Number.isFinite(f.result.R));
-        const step = b === "next" && st === "forming" ? "next" : b === true && (st === "active" || st === "entry") && !done ? "enter" : b === true && done ? "closed" : null;
-        if (!step) continue;
-        const key = `${f.id}|${step}`; if (seenLive.has(key)) continue;
-        seenLive.add(key);
+        const done = !!(f.result && Number.isFinite(f.result.R)), pn = f.plan || {}, card = FT.oneOrder(f);
+        // a market plan (its entry already through the price when it formed) says nothing before it enters. A one-order
+        // card with the near warning says it once more when the price comes near (server/notify.py live_steps)
+        const steps = b === "next" && st === "forming" ? (pn.atMarket ? [] : pn.nearAt && card ? ["next", "near"] : ["next"]) : b === true && (st === "active" || st === "entry") && !done ? ["enter"] : b === true && done ? ["closed"] : [];
+        // a plan read again is told again, its near once a reading (server/notify.py step_key)
+        const keyOf = (k) => (k === "near" ? `${f.id}|near|${pn.readAt || ""}` : k === "next" && Number.isFinite(pn.movedFrom) && pn.readAt ? `${f.id}|next|${pn.readAt}` : `${f.id}|${k}`);
+        const news = steps.filter((k) => !seenLive.has(keyOf(k)));
+        news.forEach((k) => seenLive.add(keyOf(k)));
+        if (!news.length) continue;
+        const step = news.includes("near") ? "near" : news[0]; // a plan that formed near is told once, by its near alert
         if (liveFirst || !watched(f)) continue; // what was already there when the page opened is not news
         const r = done ? f.result.R : 0;
         // the trader: "improve the alerts content": what happened, with the prices and the minute
         const px = (p) => (Number.isFinite(p) ? String(+(+p).toPrecision(6)) : "-"), pl = f.plan || {}, way = f.side === 1 ? "above" : "below";
-        const title = step === "next" ? `${who}: setting up` : step === "closed" ? `${who}: ${r > 0 ? "won" : "lost"} ${r > 0 ? "+" : ""}${r.toFixed(2)}R` : st === "entry" ? `${who}: a limit order stands at ${px(f.entry)}` : `${who}: entered at ${px(f.entry)}`;
+        const title = (step === "next" || step === "near") && card ? FT.title(f, step) : step === "next" ? `${who}: setting up` : step === "closed" ? `${who}: ${r > 0 ? "won" : "lost"} ${r > 0 ? "+" : ""}${r.toFixed(2)}R` : st === "entry" ? `${who}: a limit order stands at ${px(f.entry)}` : `${who}: entered at ${px(f.entry)}`;
         const eq = j.book && Number.isFinite(j.book.equityPct) ? ` Account ${j.book.equityPct > 0 ? "+" : ""}${+j.book.equityPct.toFixed(2)}%.` : "";
-        const detail = step === "next" ? `${pl.need5 > 0 ? `When a 5m candle closes ${way} ${px(pl.need5)}. ` : pl.need15 > 0 ? `When a 15m candle closes ${way} ${px(pl.need15)}. ` : ""}${fam}`
+        const detail = (step === "next" || step === "near") && card ? FT.detail(f, step, fam) : step === "next" ? `${pl.need5 > 0 ? `When a 5m candle closes ${way} ${px(pl.need5)}. ` : pl.need15 > 0 ? `When a 15m candle closes ${way} ${px(pl.need15)}. ` : ""}${fam}`
           : step === "closed" ? `${r > 0 ? "The target" : "The stop"} ${px(r > 0 ? f.target : f.stop)} was touched at ${hm.format(new Date(f.result.at))} Berlin.${eq}`
           : `Stop ${px(f.stop)}, target ${px(f.target)}.`;
         const href = (step === "closed" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(f.id);
-        const kind = step === "next" ? "forming" : step === "closed" ? (r > 0 ? "won" : "lost") : st === "entry" ? "entry" : "active";
+        const kind = step === "next" || step === "near" ? "forming" : step === "closed" ? (r > 0 ? "won" : "lost") : st === "entry" ? "entry" : "active";
         pushInbox(kind, title, href, detail);
         fresh.push({ title, fam: detail, href, step, kind, id: f.id });
       }
@@ -300,7 +306,7 @@ const NexusAlerts = (function () {
   function announce(fresh) {
     // a close or an entry of your own trade is its own desktop notification (its tag is the trade), with its own sound
     const own = fresh.filter((x) => x.step === "closed" || x.step === "enter");
-    const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // only the trader's own trades speak
+    const one = fresh.length === 1, head = one ? fresh[0].title : fresh.every((x) => x.step === "next" || x.step === "near") ? `${fresh.length} trades to take` : `${fresh.length} updates on your trades`; // only the trader's own trades speak
     const body = one ? fresh[0].fam : fresh.slice(0, 4).map((x) => x.title.replace(/ forming$/, "")).join(", ") + (fresh.length > 4 ? ` and ${fresh.length - 4} more` : "");
     if (typeof toast === "function") toast(`${head}: ${body}`, false);
     if (document.hidden) return; // the server rings the computer for a hidden page

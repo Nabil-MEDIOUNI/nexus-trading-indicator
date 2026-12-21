@@ -336,6 +336,28 @@ test.describe("the desk", () => {
     expect(left).toEqual(["a close stays", "still setting up"]);
   });
 
+  test("a one-order card rings in the page with its level, stop and target, then once more when the price comes near, and never for a market plan", async ({ page }) => {
+    // the trader (19 Dec 2026): about 5 minutes before a trade enters, warned with the level, the stop and the target
+    await home(page); await seed(page); await home(page);
+    await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
+    const T = AT + 1800000, plan = { key: "limit", expected: true, level: 0.0975, entry: 0.0975, stop: 0.0965, target: 0.0995, formedAt: T, readAt: T, endsBy: T + 3600000 };
+    const card = live({ id: "live|ALGO|card|9|1", setup: "Pullback limit", side: 1, orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan, live: { state: "forming", since: T } });
+    const atMarket = live({ id: "live|ALGO|mkt|9|1", setup: "Pullback limit", side: 1, orderAt: T, touchAt: null, entry: null, stop: null, target: null, plan: { ...plan, atMarket: true }, live: { state: "forming", since: T } });
+    const put = (rows) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), ...rows], source: "live" });
+    const said = () => page.evaluate(async () => { await NexusAlerts.pollLive(); return NexusAlerts.inbox.filter((x) => /ALGO long/.test(x.text)).map((x) => [x.text, x.detail]); });
+    expect(await put([card, atMarket])).toBe(200);
+    const want = (await page.evaluate((f) => [NexusFormingText.title(f, "next"), NexusFormingText.detail(f, "next", "Pullback limit")], { ...card, plan }));
+    expect(want[0]).toBe("ALGO long: set a buy limit at 0.0975");
+    expect(want[1]).toMatch(/^Stop 0\.0965, target 0\.0995, 2R to target\. Plan formed at \d\d:\d\d Berlin, stands until \d\d:\d\d( on \d+ \w+)? at the latest\. Pullback limit$/);
+    expect(await said()).toEqual([want]);
+    expect(await put([{ ...card, plan: { ...plan, nearAt: T + 600000, nearMin: 4, nearAtr: 0.5, nearPrice: 0.0977 } }, atMarket])).toBe(200);
+    const got = await said();
+    expect(got.length).toBe(2);
+    expect(got[0][0]).toBe("ALGO long: price near the buy limit at 0.0975");
+    expect(got[0][1]).toMatch(/^Price 0\.0977 is about 4 minutes away, 0\.5 ATR of the 5m\. Stop 0\.0965/);
+    expect(await said()).toEqual(got); // once
+  });
+
   test("Live's cards hold the windows between the killzones too, in the day's order", async ({ page }) => {
     // the trader: "what about the timing in between? we have trades that are open then"
     await home(page); await seed(page);

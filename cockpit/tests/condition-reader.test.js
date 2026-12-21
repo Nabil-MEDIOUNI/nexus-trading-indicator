@@ -349,3 +349,79 @@ test("an idea inside a condition goes in a check only: in a keep or in once it i
   assert.match(R.problems({ ...base, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }], keep: { x: { idea: inner, field: "at" } } }] }, [], { windowsOnly: true }).join(" "), /goes in a check/);
   assert.match(R.problems({ ...base, steps: [{ checks: [{ ref: { fact: "session" }, is: "London" }] }], once: { idea: inner, field: "at" } }, [], { windowsOnly: true }).join(" "), /goes in a check/);
 });
+
+// ---------------------------------------------------------------- near and the market plan (autolab/questioner/forming.md, changes 1 and 2)
+const planOf = (events, id) => events.filter((e) => e.plan === id);
+const nearOf = (events) => events.filter((e) => e.kind === "near");
+
+test("near: off by default, and with it the same plans, fills and cancels, plus one near a plan at most", () => {
+  for (const coin of built.markets) {
+    const plain = R.run(K.handle(whole[coin], TO), sweep(NY_OPENS), { from: FROM, to: TO }).events;
+    assert.strictEqual(nearOf(plain).length, 0, "no near event without the setting");
+    for (const near of [{ min: 5 }, { min: 30 }, { atr: 1 }, { atr: 3 }]) {
+      const got = R.run(K.handle(whole[coin], TO), sweep(NY_OPENS), { from: FROM, to: TO, near }).events;
+      assert.deepStrictEqual(got.filter((e) => e.kind !== "near"), plain, `${coin} ${JSON.stringify(near)}: the same events beside the near ones`);
+      for (const id of new Set(got.map((e) => e.plan))) assert.ok(planOf(got, id).filter((e) => e.kind === "near").length <= 1, "once a plan");
+    }
+  }
+});
+
+test("near: at a close while the plan stands, on its side of the entry, within the setting, and the first such close", () => {
+  let seen = 0;
+  for (const coin of built.markets) {
+    for (const near of [{ min: 60 }, { atr: 15 }]) { // the planted history drifts slowly: an hour of travel is near
+      const got = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO, near }).events;
+      for (const n of nearOf(got)) {
+        seen += 1;
+        const [forming, ...rest] = planOf(got, n.plan), end = rest.find((e) => e.kind !== "near");
+        assert.strictEqual(forming.kind, "forming");
+        assert.ok(n.t >= forming.t, "never before its forming close");
+        if (end) assert.ok(n.t <= end.t && n.known <= end.known, "never after its fill or its cancel");
+        assert.ok(n.distance > 0, "the price is still on its side of the entry");
+        const x = R.distanceOf(K.handle(whole[coin], TO), n.t, K.at(K.handle(whole[coin], TO), n.t).price, forming.entry, 1);
+        assert.ok(near.min ? x.minutes <= near.min : x.atr <= near.atr, "within the setting");
+        assert.ok(Math.abs(x.distance - n.distance) < 1e-9, "the distance said is the distance");
+        // every close before it while the plan stood was farther
+        for (let t = forming.t; t < n.t; t += M5) {
+          const y = R.distanceOf(K.handle(whole[coin], TO), t, K.at(K.handle(whole[coin], TO), t).price, forming.entry, 1);
+          if (y && y.distance > 0 && (near.min ? y.minutes : y.atr) != null) assert.ok(near.min ? y.minutes > near.min : y.atr > near.atr, `farther at ${new Date(t).toISOString()}`);
+        }
+      }
+    }
+  }
+  assert.ok(seen > 0, "the planted history gives near events");
+});
+
+test("near: a run cut at any moment equals the whole run up to that moment", () => {
+  const coin = "BTC", near = { min: 60 };
+  const all = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO, near });
+  for (const n of nearOf(all.events).slice(0, 6)) {
+    for (const cut of [n.t - M5, n.t, n.t + M5]) {
+      const part = R.run(K.handle(candles(coin, cut), cut), sweep([]), { from: FROM, to: cut, near });
+      assert.deepStrictEqual(part.events, all.events.filter((e) => e.known <= cut), `cut at ${new Date(cut).toISOString()}`);
+    }
+  }
+});
+
+test("a plan whose entry is already through the price is a market plan, with no near event, and one below it stands", () => {
+  const coin = built.markets[0], near = { min: 1e9 }; // every standing plan is near at once
+  const limit = R.run(K.handle(whole[coin], TO), sweep([]), { from: FROM, to: TO, near }).events;
+  const formed = limit.filter((e) => e.kind === "forming");
+  assert.ok(formed.length > 0 && formed.every((e) => !e.atMarket), "a buy limit under the close forms and stands");
+  for (const f of formed) assert.strictEqual(planOf(limit, f.plan)[1].kind, "near", "near at its forming close with the widest setting");
+  const above = R.run(K.handle(whole[coin], TO), sweep([], 50), { from: FROM, to: TO, near }).events; // a buy limit 50 percent over the low
+  const mk = above.filter((e) => e.kind === "forming");
+  assert.ok(mk.length > 0 && mk.every((e) => e.atMarket === true), "a buy limit over the close is a market plan");
+  assert.strictEqual(nearOf(above).length, 0, "a market plan has no near event");
+  for (const f of mk) assert.ok(f.entry > K.at(K.handle(whole[coin], TO), f.t).price);
+});
+
+test("a plan says the latest it stands: the first close of a later Berlin day inside its windows", () => {
+  const got = R.run(K.handle(whole.BTC, TO), sweep([], -3, -4), { from: FROM, to: TO }).events;
+  const formed = got.filter((e) => e.kind === "forming");
+  for (let i = 0; i + 1 < formed.length; i++) {
+    const again = got.find((e) => e.kind === "cancel" && e.plan === formed[i].plan && e.why === "day");
+    if (again) assert.strictEqual(formed[i].endsBy, again.t, "it is read again exactly then");
+  }
+  assert.ok(formed.some((f) => got.some((e) => e.kind === "cancel" && e.plan === f.plan && e.why === "day")));
+});

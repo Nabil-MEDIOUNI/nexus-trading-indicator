@@ -8,6 +8,7 @@ NEXUS_NOTIFY=0 turns it off."""
 
 import json
 import logging
+import math
 import os
 import subprocess
 import threading
@@ -288,6 +289,36 @@ def with_minute(title, at_ms):
     return f"{hm(at_ms)} {title}"
 
 
+def held_outside_hours(due_ms, hours):
+    """Why the phone stays quiet for an alert due at this minute: outside the trader's alert hours ({"from": "08:00",
+    "to": "22:00"}, Berlin, the end not inside, a span may pass midnight), else None. No hours: never held."""
+    if not isinstance(hours, dict):
+        return None
+    a, z = hours.get("from"), hours.get("to")
+    try:
+        lo = int(a[:2]) * 60 + int(a[3:5])
+        hi = int(z[:2]) * 60 + int(z[3:5])
+    except (TypeError, ValueError):
+        return None
+    if lo == hi:
+        return None
+    hm_ = hm(due_ms)
+    m = int(hm_[:2]) * 60 + int(hm_[3:])
+    inside = lo <= m < hi if lo < hi else (m >= lo or m < hi)
+    if inside:
+        return None
+    return f"Outside your alert hours, {a} to {z} Berlin. Kept in the list of alerts for the morning."
+
+
+def _alert_hours():
+    try:
+        import settings_store
+
+        return settings_store.load_settings().get("alertHours")
+    except Exception:  # noqa: BLE001 - settings that cannot be read hold nothing back
+        return None
+
+
 def deliver(
     title,
     body,
@@ -348,7 +379,17 @@ def deliver(
                     "why": quiet_why or "A visible page rings it.",
                 }
             )
-        ways.append(phone_push(title, body, due_s=start))
+        # the trader's alert hours (Settings, 08:00 to 22:00 Berlin by default): outside them his phone gets nothing,
+        # the line says it was held. The test alert always goes
+        held = (
+            held_outside_hours(due, _alert_hours())
+            if kind in ("trade", "summary")
+            else None
+        )
+        if held:
+            ways.append({"way": "phone", "state": "held", "at": None, "why": held})
+        else:
+            ways.append(phone_push(title, body, due_s=start))
         return write_down(
             {
                 "due": due,
@@ -418,7 +459,92 @@ def _who(f):
     return f"{f.get('coin')} {'long' if f.get('side') == 1 else 'short'}"
 
 
+# ---- a one-order card (autolab/questioner/forming.md, change 3): a plan of tools/condition-live.js is one limit order he
+# sets himself. Word for word the page's (web/forming-text.js): tests/fixtures/forming-text-cases.json holds both.
+def _ok(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _js_num(v):
+    """A number as the page writes it (JavaScript's String): 2 not 2.0."""
+    v = float(v)
+    return str(int(v)) if v.is_integer() and abs(v) < 1e21 else repr(v)
+
+
+def _px1(p):
+    return _js_num(float(f"{float(p):.6g}"))
+
+
+def _round(x, n):
+    return math.floor(x * 10**n + 0.5) / 10**n
+
+
+def _berlin(t):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    d = datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/Berlin"))
+    return {
+        "hm": d.strftime("%H:%M"),
+        "date": f"{d.day} {_MONTHS[d.month - 1]}",
+        "ymd": (d.year, d.month, d.day),
+    }
+
+
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def one_order(f):
+    """A row whose plan is a limit with its three levels: its alert names them."""
+    p = (f or {}).get("plan") or {}
+    return (
+        p.get("key") == "limit"
+        and all(_ok(p.get(k)) for k in ("entry", "stop", "target"))
+        and p["entry"] != p["stop"]
+    )
+
+
+def forming_title(f, step):
+    p, order = f["plan"], "buy" if f.get("side") == 1 else "sell"
+    if step == "near":
+        return f"{_who(f)}: price near the {order} limit at {_px1(p['entry'])}"
+    return f"{_who(f)}: set a {order} limit at {_px1(p['entry'])}"
+
+
+def forming_detail(f, step, family):
+    p, out = f["plan"], []
+    if step == "near" and _ok(p.get("nearPrice")) and _ok(p.get("nearMin")):
+        m = max(1, int(math.floor(p["nearMin"] + 0.5)))
+        atr = (
+            f", {_js_num(_round(p['nearAtr'], 1))} ATR of the 5m"
+            if _ok(p.get("nearAtr"))
+            else ""
+        )
+        out.append(
+            f"Price {_px1(p['nearPrice'])} is about {m} {'minute' if m == 1 else 'minutes'} away{atr}."
+        )
+    if _ok(p.get("movedFrom")):
+        out.append(f"Plan moved from {_px1(p['movedFrom'])} to {_px1(p['entry'])}.")
+    r = _round(abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2)
+    out.append(
+        f"Stop {_px1(p['stop'])}, target {_px1(p['target'])}, {_js_num(r)}R to target."
+    )
+    if _ok(p.get("formedAt")):
+        a = _berlin(p["formedAt"])
+        z = _berlin(p["endsBy"]) if _ok(p.get("endsBy")) else None
+        until = ""
+        if z:
+            on = "" if z["ymd"] == a["ymd"] else f" on {z['date']}"
+            until = f", stands until {z['hm']}{on} at the latest"
+        out.append(f"Plan formed at {a['hm']} Berlin{until}.")
+    if family:
+        out.append(family)
+    return " ".join(out)
+
+
 def _said(f, k):
+    if k in ("next", "near") and one_order(f):
+        return forming_title(f, k)
     if k == "next":
         return f"{_who(f)}: setting up"
     if k == "enter":
@@ -433,6 +559,8 @@ def _said(f, k):
 # the trader: "improve the alerts content": each says what happened, with its prices and minute
 def _detail(f, k, acct=None):
     fam = _family(f.get("setup"))
+    if k in ("next", "near") and one_order(f):
+        return forming_detail(f, k, fam)
     if k == "enter":
         return f"Stop {_px(f.get('stop'))}, target {_px(f.get('target'))}. {fam}"
     if k == "closed":
@@ -450,9 +578,41 @@ STEP_OLD_MS = (
 RUN_MS = 300000  # the detector's run, on the 5m close
 
 
+def step_key(f, k):
+    """What a step is told once by: a plan read again on a new day is told again (it moved), its near once a reading."""
+    p = f.get("plan") or {}
+    if k == "near":
+        return f"{f['id']}|near|{p.get('readAt') or ''}"
+    if k == "next" and _ok(p.get("movedFrom")) and p.get("readAt"):
+        return f"{f['id']}|next|{p['readAt']}"
+    return f"{f['id']}|{k}"
+
+
+def live_steps(f):
+    """The steps a row of the account says (the trader: "only for the real trades forming/enter/close I'm taking"):
+    setting up (Next), near its level (a one-order card with the near warning), entered, closed. A market plan (its
+    entry already through the price when it formed) says nothing before it enters: no warning can come before it."""
+    b = (f.get("book") or {}).get("book")
+    st = (f.get("live") or {}).get("state")
+    p = f.get("plan") or {}
+    closed = isinstance((f.get("result") or {}).get("R"), (int, float))
+    if b == "next" and st == "forming":
+        if p.get("atMarket"):
+            return []
+        return ["next", "near"] if p.get("nearAt") and one_order(f) else ["next"]
+    if b is True and st in ("active", "entry") and not closed:
+        return ["enter"]
+    if b is True and closed:
+        return ["closed"]
+    return []
+
+
 def step_time(f, k, now_ms):
-    """When the step happened: the close's minute, the entry's, the start of the forming state (else when its row
-    first showed). Unknown: now."""
+    """When the step happened: the close's minute, the entry's, the near close, the start of the forming state (else when
+    its row first showed). Unknown: now."""
+    if k == "near":
+        t = (f.get("plan") or {}).get("nearAt")
+        return int(t) if isinstance(t, (int, float)) else now_ms
     if k == "closed":
         t = (f.get("result") or {}).get("at")
     elif k == "enter":
@@ -545,7 +705,7 @@ class Notifier:
         if now - t > STEP_OLD_MS:
             return "It is older than 15 minutes.", False
         close = now - now % RUN_MS
-        if k in ("next", "enter") and not self.ready(f.get("coin"), close):
+        if k in ("next", "near", "enter") and not self.ready(f.get("coin"), close):
             return (
                 f"Its market's candles do not reach the 5m close of {hm(close)} yet.",
                 True,
@@ -560,17 +720,7 @@ class Notifier:
             return None
         # the trader: "alerts from now should be only for the real trades forming/enter/close I'm taking": setting up
         # (Next), entered and closed, of the trades in the account. Every other detection is silent.
-        steps = []
-        for f in items or []:
-            b = (f.get("book") or {}).get("book")
-            st = (f.get("live") or {}).get("state")
-            closed = isinstance((f.get("result") or {}).get("R"), (int, float))
-            if b == "next" and st == "forming":
-                steps.append((f, "next"))
-            elif b is True and st in ("active", "entry") and not closed:
-                steps.append((f, "enter"))
-            elif b is True and closed:
-                steps.append((f, "closed"))
+        steps = [(f, k) for f in items or [] for k in live_steps(f)]
         acct = ((bk or {}).get("state") or {}).get("equityPct")
         now = int(self.clock() * 1000)
         w = self.wake() or {}
@@ -581,7 +731,7 @@ class Notifier:
             seen = seen or set()
             new = []
             for f, k in steps:
-                key = f"{f['id']}|{k}"
+                key = step_key(f, k)
                 if key in seen:
                     continue
                 if first:  # what is there at the very start is not news
@@ -607,6 +757,9 @@ class Notifier:
                         why=why,
                     )
             self._write(seen)
+            # a plan that formed already near its level is told once, by its near alert (it says the whole plan)
+            near_ids = {f["id"] for f, k in new if k == "near"}
+            new = [(f, k) for f, k in new if not (k == "next" and f["id"] in near_ids)]
             told = None
             if new:
                 told = self._tell(new, acct, now)
@@ -624,7 +777,7 @@ class Notifier:
         else:
             title = (
                 f"{len(new)} trades to take"
-                if all(k == "next" for _, k in new)
+                if all(k in ("next", "near") for _, k in new)
                 else f"{len(new)} updates on your trades"
             )
             body = ", ".join(_said(f, k) for f, k in new[:4]) + (

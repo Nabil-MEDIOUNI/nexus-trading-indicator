@@ -12,7 +12,9 @@
 //     the close its last step holds, one a market a Berlin day. The backtest and Live never pass it
 //     An idea may say `once`: a ref whose value names its window, one window a value (one a leg: the leg's moment),
 //     instead of one a day (plan-additions A1, how often)
-//     events  in order: { kind: "forming", t, known, plan, entry, stop, target }
+//   R.run(handle, setup, { from, to, near: { min } | { atr } })   also a near event (below)
+//     events  in order: { kind: "forming", t, known, plan, entry, stop, target, endsBy, atMarket? }
+//                       { kind: "near", t, known, plan, distance, atr, minutes } (only with `near`)
 //                       { kind: "entry", t (the fill minute), known, plan, price }
 //                       { kind: "cancel", t, known, plan, why: "cancel" | "day" }
 //     state   what the reader remembers at `to`: the step it waits on, what its steps kept, the plan that stands
@@ -36,6 +38,13 @@
 // A ref:      { fact } (t, session, price) | { tf, fact } (a timeframe's fact, its `field` of an object, or the first item
 //             of a list that matches `where`) | { kept, field } (what an earlier step kept). The leg also at a chosen
 //             pivot length: { tf, fact: "leg", kind: "swing" | "internal", pivot: candles } (plan-additions A2)
+// A plan whose entry is already through the price at its forming close (a buy limit at or above the close) is a market
+// plan: `atMarket`, it fills at the next minute and nothing can warn before it. `endsBy` is the latest it stands: the first
+// close of a later Berlin day inside the windows, where it is read again (a fill or a cancel ends it sooner).
+// Near (the trader's setting, docs: FORMING): at a 5m close while a plan stands and the price is still on its side of the
+// entry, within `min` minutes of travel (the distance over the last 12 5m candles' mean range a minute) or within `atr`
+// times the ATR of the 5m (the mean true range of the last 14), the reader says `near` once a plan. Never after its fill,
+// never for a market plan. A setting the trader gives, never a part of the setup: the same plans and fills with or without it
 // A fill happens only when the price trades through the entry: a buy when a minute's low goes under it, at the lower of
 // that minute's open and the entry. A plan that still stands at the first close of the next Berlin day inside the windows
 // is called off there and forms again as a new plan, its levels read again from what its steps kept.
@@ -214,10 +223,42 @@ function levels(s, chart, kept) {
   if (entry == null || stop == null || !(dir * (entry - stop) > 0)) return null;
   const target = "r" in s.target ? entry + dir * s.target.r * Math.abs(entry - stop) : level(s.target, chart, kept, s.side);
   if (target == null || !(dir * (target - entry) > 0)) return null;
-  return { entry, stop, target };
+  // a limit that is already through the price is a market order: it fills at once, no warning can come before it
+  return { entry, stop, target, ...(chart.price != null && !(dir * (chart.price - entry) > 0) ? { atMarket: true } : {}) };
 }
 
-function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
+// ---------------------------------------------------------------- near
+const ATR_N = 14, TRAVEL_N = 12, M5 = 5 * 60000, HOUR = 3600000, DAY = 86400000;
+// the trader's near setting as the reader takes it: { min } or { atr }, a positive number, else null (no near event)
+function nearSetting(x) {
+  if (!x || typeof x !== "object") return null;
+  if (Number.isFinite(x.min) && x.min > 0) return { min: x.min };
+  if (Number.isFinite(x.atr) && x.atr > 0) return { atr: x.atr };
+  return null;
+}
+// how far a close stands from an entry on the plan's side: the price distance, in ATR of the 5m, in minutes of travel
+function distanceOf(h, t, price, entry, dir) {
+  const bars = K.recent(h, t, ATR_N + 1);
+  if (bars.length < 2 || price == null) return null;
+  let tr = 0;
+  for (let i = 1; i < bars.length; i++) { const b = bars[i], c = bars[i - 1].close; tr += Math.max(b.high - b.low, Math.abs(b.high - c), Math.abs(b.low - c)); }
+  const atr = tr / (bars.length - 1), last = bars.slice(-TRAVEL_N), perMin = last.reduce((a, b) => a + (b.high - b.low), 0) / last.length / 5;
+  const distance = dir * (price - entry);
+  return { distance, atr: atr > 0 ? distance / atr : null, minutes: perMin > 0 ? distance / perMin : null };
+}
+// the latest a plan formed at t stands: the first 5m close of a later Berlin day that is inside the setup's windows
+function endsByOf(s, t) {
+  const day = berlin(t).day, windows = new Set(s.bind.windows), weekdays = new Set(s.bind.weekdays);
+  let x = Math.max(Math.ceil(t / M5) * M5, Math.floor(((day + 1) * DAY - 2 * HOUR) / M5) * M5);
+  for (let i = 0; i < 9 * 288; i++, x += M5) {
+    const b = berlin(x);
+    if (b.day !== day && windows.has(K.kzOf(x)) && weekdays.has(b.weekday)) return x;
+  }
+  return null;
+}
+
+function run(h, s, { from, to, formingsOnly = false, windowsOnly = false, near: nearRaw = null }) {
+  const near = nearSetting(nearRaw);
   const bad = problems(s, [], { windowsOnly });
   if (bad.length) throw new Error(`the setup cannot be read: ${bad.join(". ")}`);
   if (to > K.capOf(h)) throw new Error("nothing may be read after the moment it is read at");
@@ -248,10 +289,22 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
     if (!lv) { reset(); return false; }
     state.n += 1;
     state.plan = { id: `${t}-${state.n}`, at: t, day: berlin(t).day, ...lv };
-    events.push({ kind: "forming", t, known: t, plan: state.plan.id, ...lv, ...(again ? { again: true } : {}) });
-    if (formingsOnly) { state.plan = null; reset(); return true; } // the count: where it would have appeared, never what came after
-    if (s.entry.at === "close") { events.push({ kind: "entry", t, known: t, plan: state.plan.id, price: lv.entry }); state.plan = null; reset(); }
+    if (formingsOnly) { events.push({ kind: "forming", t, known: t, plan: state.plan.id, ...lv, ...(again ? { again: true } : {}) }); state.plan = null; reset(); return true; } // the count: where it would have appeared, never what came after
+    events.push({ kind: "forming", t, known: t, plan: state.plan.id, ...lv, endsBy: endsByOf(s, t), ...(again ? { again: true } : {}) });
+    if (s.entry.at === "close") { events.push({ kind: "entry", t, known: t, plan: state.plan.id, price: lv.entry }); state.plan = null; reset(); return true; }
+    nearCheck(t, chart.price);
     return true;
+  };
+  // the near event: once a plan, while it stands, never for a market plan
+  const nearCheck = (t, price) => {
+    const p = state.plan;
+    if (!near || !p || p.near != null || p.atMarket) return;
+    const x = distanceOf(h, t, price, p.entry, dir);
+    if (!x || !(x.distance > 0)) return;
+    if (near.atr != null ? x.atr != null && x.atr <= near.atr : x.minutes != null && x.minutes <= near.min) {
+      p.near = t;
+      events.push({ kind: "near", t, known: t, plan: p.id, ...x });
+    }
   };
   for (const { t, bar } of K.closes(h, from, to)) {
     index += 1;
@@ -275,6 +328,7 @@ function run(h, s, { from, to, formingsOnly = false, windowsOnly = false }) {
         state.plan = null;
         form(t, chart, true);
       }
+      if (state.plan) nearCheck(t, chart.price);
       if (state.plan || !bound) { prev = t; continue; }
       if (events.length && events[events.length - 1].known === t) { prev = t; continue; } // one thing a close
     }
@@ -413,4 +467,4 @@ function assemble({ side, bind, lines }) {
 
 const VERSION = 1; // the reader's own version: a change of what it finds is a new number (a lock names it)
 
-module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, level, holds, value, VERSION };
+module.exports = { problems, partProblems, keeps, run, berlin, say, assemble, level, holds, value, nearSetting, distanceOf, endsByOf, VERSION };

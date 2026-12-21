@@ -208,6 +208,16 @@ def _plan(p, side):
             out["wide"] = (
                 True  # its stop is past 3 percent, no trade by the rules, drawn so the trader sees why
             )
+        # a one-order card (tools/condition-live.js): when it formed, when its levels were read, the latest it stands,
+        # its near warning, where a plan read again moved from, and a market plan (no warning before it)
+        for k in ("formedAt", "readAt", "endsBy", "nearAt"):
+            if _num(p.get(k)) and p[k] > 0:
+                out[k] = int(p[k])
+        for k in ("nearMin", "nearAtr", "nearPrice", "movedFrom"):
+            if _num(p.get(k)):
+                out[k] = float(p[k])
+        if p.get("atMarket") is True:
+            out["atMarket"] = True
     elif isinstance(p.get("noPos"), str) and p["noPos"].strip():
         out["noPos"] = p["noPos"].strip()[:200]  # why no variant gives a position yet
     return out or None
@@ -242,6 +252,9 @@ def _backtest_trade(x):
         in ("near", "forming", "expired", "entry", "active", "closed")
         else None
     )
+    if live and live["state"] == "active" and raw.get("order") == "limit":
+        # in the trade through a limit placed at its order (tools/condition-live.js): played as a limit from the order
+        live["order"] = "limit"
     if live and live["state"] == "expired":
         # a setup that ended without a trade, said by the detector with its reason and its end
         if _num(raw.get("expiredAt")):
@@ -521,8 +534,17 @@ def import_backtest_trades(reviews_dir, items, source="backtest", system=None):
                 ):
                     out.append(was)
                     continue
+                # a one-order card read again on a new day (its plan's readAt changed): the new levels are the plan
+                # now, where it moved from said on the row and in its alert (autolab/questioner/forming.md, change 3)
+                if (
+                    xp.get("readAt")
+                    and wp.get("readAt")
+                    and xp["readAt"] != wp["readAt"]
+                    and xp.get("entry")
+                ):
+                    x = dict(x, plan=dict(xp, movedAt=reviews_files._now()))
                 # the trader: "The positions are gone again": a later run that gives no position ends the row as well
-                if wp.get("entry") and not wp.get(
+                elif wp.get("entry") and not wp.get(
                     "wide"
                 ):  # a wide one is no trade: the next run may give the real one
                     side = x.get("side") or 0
@@ -720,7 +742,8 @@ def coin_tick(coin, minutes, before):
 def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     """Task 2.10: how a system trade went, played by the strict player of the backtest (position_result.play_strict), on the 1m
     candles [[t, o, h, l, c, v], ...] from its order. A trade in at its order (live state "active") is a market entry, filled
-    at the open of the order's minute. An order that waits (live state "entry") is a limit, filled at the first minute that
+    at the open of the order's minute. An order that waits (live state "entry"), or one the detector saw fill as a limit
+    (live state "active", order "limit"), is a limit, filled at the first minute that
     trades through it. The stop counts on a touch and fills at the worse of the stop and the minute's open, the target on a
     trade through by one tick, a minute reaching both counts the stop. A minute the store has no candle for (holes, or
     rows.holes) is never read as a quiet market: the trade waits there. no time exit. tick: the coin's tick, else read
@@ -735,7 +758,9 @@ def outcome_from_minutes(f, rows, now, tick=None, holes=None):
     if not (entry and stop and target) or side not in (1, -1):
         return None
     start = int(f["orderAt"])
-    market = (f.get("live") or {}).get("state") != "entry"
+    # a limit: an order that waits (state "entry"), or one that filled as a limit (state "active", order "limit")
+    lv = f.get("live") or {}
+    market = lv.get("state") != "entry" and lv.get("order") != "limit"
     holes = list(getattr(rows, "holes", ()) if holes is None else holes)
     tick = tick or position_result.tick_of_rows(rows)
     if not tick:
