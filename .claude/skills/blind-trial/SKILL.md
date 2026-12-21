@@ -1,6 +1,6 @@
 ---
 name: blind-trial
-description: Puts one trading idea of the trader on trial, judged on days it never saw. Use it when he brings an idea in his own words ("I have an idea", "test this setup", "does this hold"), and whenever an idea must be checked over years of history and shown as Kraken prop accounts. One idea, frozen before any result, run once with Live's own code, against random entries, on Study weeks, then Check weeks, then the exam year, with the proof that his account rules held. Every step is one command of cockpit/tools/trial.js, and he follows it on the Trials page.
+description: Puts one trading idea of the trader on trial, judged on days it never saw. Use it when he brings an idea in his own words ("I have an idea", "test this setup", "does this hold"), and whenever an idea must be checked over years of history and shown as Kraken prop accounts. One idea, frozen before any result, run once with Live's own code, against random entries, on Study weeks, then Check weeks, then the exam year, with the proof that his account rules held. It starts from a moment he marked in the day playground, put in pieces that the code must find on his own day. Every step is one command of cockpit/tools/trial.js, and he follows it on the Trials page.
 ---
 
 # Blind Trial
@@ -26,6 +26,31 @@ step's answer as JSON. He follows the trial on the Trials page (`/trials/<id>`),
    one order a trade, the stop beyond the level, the target at least 1R at a level.
 3. Only his 7 markets, the ones with no gaps: BTC, ETH, SOL, XRP, DOGE, ADA and LTC. The runner refuses any other.
 4. The trial's folder is `%LOCALAPPDATA%/nexus-trading-indicator/trials/<id>/`. Nothing of a trial goes into git.
+
+## Before the card: from his eye (the day playground)
+
+His word, 21 Dec 2026: he picks the setups, and the platform's code proves them. "I want to trust my platform code." The AI
+only helps put his words into a card. It never judges a trade, never picks one, and never stands in for the code.
+
+1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, 00:00 to
+   23:59 Berlin, the date hidden. When he sees a pattern he knows, he marks the moment with a note. His marks and every day
+   he watched are in `cockpit/data/playground/` (`marks.jsonl`, `days.jsonl`).
+2. **Read the mark back to him.** Open the same day and moment on the Cockpit chart. Say in trading words what is on the
+   chart at the mark, and ask him only what the chart cannot say.
+3. **Describe it in pieces.** One question at a time, in this order: the context (higher timeframe, session, bias), the
+   trigger, the confirmation, the entry, the stop, the target, and what would make him skip it. Write each piece in his
+   words.
+4. **Match each piece to a fact the engine measures** (`echo '{"do":"catalogue"}' | node cockpit/tools/condition-cli.js`):
+   a sweep, a change of character, an FVG, a session's high or low, an EMA. A piece with no fact is marked "eye only".
+   Say so plainly: the code cannot see it yet. Building that fact into the engine is platform work, tested against his
+   marks, before the trial goes on. Never replace an eye only piece by a guess.
+5. **The code on his own day.** Write the card (step 1 below, not yet run) and run it on the marked day alone, as Live
+   would: `{"do":"calls","setups":[setup],"days":[{"coin","from","to"}]}` into `condition-cli.js`, the day from its
+   Berlin 00:00 to 24:00. It must place his trade: the entry in the same leg, the stop beyond the same level. Show him
+   where it fired on the chart. A miss changes the card's words, free until the bar is frozen. After 3 misses, stop and say
+   which piece the code does not see.
+
+Only then does the trial start. Its examples (step 3) are new days he never watched.
 
 ## The trial, in eight steps
 
@@ -59,8 +84,9 @@ step after it has run, and every later step is refused if the card or the bar ch
 
 ### 3. Does the code see what he sees? (Armstrong's judgmental bootstrapping)
 
-- `node cockpit/tools/trial.js examples <id>` deals up to 8 windows of the Study weeks once: 3 clear ones, 3 near misses
-  and 2 hard ones (a card of one check has no near miss).
+- `node cockpit/tools/trial.js examples <id>` deals up to 18 windows of the Study weeks once: 10 clear ones (his "10 more
+  trades like it"), 5 near misses and 3 hard ones (a card of one check has no near miss). Never on a day he watched in
+  the playground.
 - He answers each on the Trials page: the Cockpit chart opens at the example, cut at its moment, so what came next is
   hidden, with Yes and No and his why. Or `node cockpit/tools/trial.js answer <id> <n> yes|no [why]` with his words.
 - At every yes the card is confirmed. A no fixes the card's words, never a number: the count is refused, and the change

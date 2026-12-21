@@ -396,3 +396,17 @@ test("a short stress: the planted edge passes the Study bar, the world with none
   assert.strictEqual(edge.passed, true, JSON.stringify(edge));
   assert.strictEqual(none.passed, false, JSON.stringify(none));
 });
+
+test("the examples are 10 clear cases with near misses and hard ones, never on a day he watched in the playground", () => {
+  // his word, 21 Dec 2026: "bring 10 more trades like it and we verify them"
+  assert.deepStrictEqual(T.WANT, { clear: 10, near: 5, edge: 3 });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-watched-"));
+  try {
+    const settingsFile = path.join(dir, "settings.json");
+    assert.deepStrictEqual(T.watchedDates({ settingsFile }), []); // none watched yet
+    fs.mkdirSync(path.join(dir, "playground"));
+    fs.writeFileSync(path.join(dir, "playground", "days.jsonl"), JSON.stringify({ coin: "BTC", date: "2024-03-05" }) + "\n" + JSON.stringify({ coin: "ETH", date: "2024-03-07" }) + "\n{\"cut");
+    fs.writeFileSync(path.join(dir, "playground", "marks.jsonl"), JSON.stringify({ coin: "BTC", date: "2024-03-05", moment: 1 }) + "\n" + JSON.stringify({ coin: "SOL", date: "2024-04-01", moment: 2 }) + "\n");
+    assert.deepStrictEqual(T.watchedDates({ settingsFile }).sort(), ["2024-03-05", "2024-03-07", "2024-04-01"]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

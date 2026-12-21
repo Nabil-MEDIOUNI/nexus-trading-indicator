@@ -8,7 +8,7 @@
 //
 //   node cockpit/tools/trial.js new <id> <card.json>        card.json: { name, said, why, setup, markets? }
 //   node cockpit/tools/trial.js bar <id> [bar.json]         the bar, frozen with its SHA-256 and time
-//   node cockpit/tools/trial.js examples <id>               8 Study windows: 3 clear, 3 near misses, 2 hard ones
+//   node cockpit/tools/trial.js examples <id>               18 Study windows: 10 clear, 5 near misses, 3 hard ones
 //   node cockpit/tools/trial.js answer <id> <n> yes|no [why]
 //   node cockpit/tools/trial.js count <id>                  the windows of the Study weeks, and the paths for the examples
 //   node cockpit/tools/trial.js study <id>                  the scout on the Study weeks with its random baseline
@@ -231,15 +231,29 @@ function firstMinutes(ctx, markets) {
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- 3. the examples and his answers
+// his word (21 Dec 2026): "see if it's able to bring 10 more trades like it and we verify them". 10 clear cases, and near
+// misses and hard ones beside them, so his no is measured as much as his yes
+const WANT = { clear: 10, near: 5, edge: 3 };
+// the Berlin dates he already watched in the day playground (server/day_playground.py): never dealt to him again as an example
+function watchedDates(ctx) {
+  const dir = ctx.settingsFile ? path.dirname(ctx.settingsFile) : process.env.NEXUS_JOURNAL_DIR || path.join(__dirname, "..", "data");
+  const out = new Set();
+  for (const f of ["days.jsonl", "marks.jsonl"]) {
+    let text = "";
+    try { text = fs.readFileSync(path.join(dir, "playground", f), "utf8"); } catch (e) { continue; } // none watched yet
+    for (const line of text.split("\n")) { try { const r = JSON.parse(line); if (r && r.date) out.add(r.date); } catch (e) { /* a line cut short */ } }
+  }
+  return [...out];
+}
 function examples(ctx, id) {
   const st = state(ctx, id);
   frozen(st);
   if (st.files.examples) refuse("The examples were dealt once. Dealing them again would pick among them.");
   const { setup } = st.card, span = spanOf(ctx, "study");
   const idea = { side: setup.side, bind: setup.bind, steps: setup.steps };
-  const got = S.ideaExamples({ history: ctx.history, index: null, idea, parts: setup.steps.map((_, i) => `step ${i + 1}`), markets: st.card.markets, from: span.from, to: span.to, part: "study", split: ctx.split, seed: st.bar.seed, budgetMs: ctx.budget || 120000 });
+  const got = S.ideaExamples({ history: ctx.history, index: null, idea, parts: setup.steps.map((_, i) => `step ${i + 1}`), markets: st.card.markets, from: span.from, to: span.to, part: "study", split: ctx.split, seed: st.bar.seed, budgetMs: ctx.budget || 120000, want: WANT, excludeDates: watchedDates(ctx) });
   const list = [...got.clear.map((e) => ({ ...e, kind: "clear" })), ...got.near.map((e) => ({ ...e, kind: "near" })), ...got.edge.map((e) => ({ ...e, kind: "hard" }))].map((e, i) => ({ n: i + 1, coin: e.coin, t: e.t, kind: e.kind, ...(e.failed != null ? { failed: e.failed } : {}) }));
-  write(st.dir, FILES.examples, { at: new Date().toISOString(), list, wanted: 8 });
+  write(st.dir, FILES.examples, { at: new Date().toISOString(), list, wanted: WANT.clear + WANT.near + WANT.edge });
   return { dealt: list.length, kinds: { clear: got.clear.length, near: got.near.length, hard: got.edge.length } };
 }
 function answer(ctx, id, n, said, why = "") {
@@ -641,4 +655,4 @@ if (require.main === module) {
     process.stderr.write(`Failed: ${e && e.stack ? e.stack : e}\n`); process.exit(1);
   });
 }
-module.exports = { main, context, newTrial, version, bar, examples, answer, count, study, check, accounts, exam, status, list, system, state, numbersOf, studyVerdict, unseenVerdict, deflatedSharpe, cardRuleProblems, bookItems, playBook, sha, cardBody, Refused, MARKETS, STEPS, BAR, MAX_VERSION };
+module.exports = { main, context, newTrial, version, bar, examples, watchedDates, WANT, answer, count, study, check, accounts, exam, status, list, system, state, numbersOf, studyVerdict, unseenVerdict, deflatedSharpe, cardRuleProblems, bookItems, playBook, sha, cardBody, Refused, MARKETS, STEPS, BAR, MAX_VERSION };
