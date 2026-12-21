@@ -586,6 +586,31 @@ class ConfirmPerAccount(LC.Base):
         self.assertEqual(after["accounts"], before["accounts"])
         self.assertEqual(after["state"]["lanes"], before["state"]["lanes"])
 
+    def test_the_top_bar_names_its_account_and_counts_today_on_it_only(self):
+        import live_runner
+        from unittest import mock
+
+        self.put([LC.live(1), LC.live(2)])
+        for i, acct in ((1, "1.1"), (2, "2.1")):
+            live_choices.choose(
+                {
+                    "id": f"live|BTC|k1|{i}|1",
+                    "choice": "take",
+                    "reason": "Other",
+                    "account": acct,
+                }
+            )
+        self.put([LC.played(1, 1.5), LC.played(2, -1)])
+        live_runner._brief.update(at=0.0, v=None)
+        self.addCleanup(live_runner._brief.update, at=0.0, v=None)
+        with mock.patch.object(accounts_api.clock, "now_ms", lambda: LC.T0 + 3 * H):
+            got = live_runner.account_brief()
+        # account 1.1 is +1.5% and made +1.5% today. The -1% of account 2.1 is not in its today
+        self.assertEqual(
+            (got["id"], got["slots"], got["equityPct"], got["todayPct"]),
+            ("1.1", 2, 1.5, 1.5),
+        )
+
     def test_the_record_shown_before_a_take_names_its_account(self):
         self.put([LC.live(1), LC.live(2)])
         got = [live_choices.record_of(f"live|BTC|k1|{i}|1") for i in (1, 2)]

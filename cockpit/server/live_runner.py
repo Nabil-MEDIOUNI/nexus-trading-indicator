@@ -269,15 +269,20 @@ def account_brief():
     st = bk["state"]
     # the trader, 2026-10-24: today is the trades that STARTED today, wherever they close (their result at the risk each took)
     d0 = st["today"].get("dayStart") or 0
+    # several accounts at once: the top bar shows the first slot's account, by its name, and today counts its trades only
+    many = (st.get("slots") or 1) > 1
     today_pct = sum(
         (f.get("result") or {}).get("R") * ((f.get("book") or {}).get("risk") or 0)
         for f in items
         if (f.get("book") or {}).get("book") is True
+        and (not many or (f.get("book") or {}).get("accountId") == st["accountId"])
         and (f.get("orderAt") or 0) >= d0
         and isinstance((f.get("result") or {}).get("R"), (int, float))
     )
     v = {
         "n": st["account"],
+        "id": st.get("accountId"),
+        "slots": st.get("slots") or 1,
         "equityPct": st["equityPct"],
         "targetPct": st["targetPct"],
         "floorPct": st["floorPct"],

@@ -118,7 +118,10 @@
         const eq = document.getElementById("topAcctEq"), dy = document.getElementById("topAcctDay");
         eq.textContent = pc(a.equityPct); eq.className = tone(a.equityPct);
         dy.textContent = pc(a.todayPct); dy.className = tone(a.todayPct);
-        ta.dataset.tip = `Account ${a.n}: ${pc(a.equityPct)}, ${+(a.targetPct - a.equityPct).toFixed(2)}% to the target, ${+(a.equityPct - a.floorPct).toFixed(2)}% above the floor. Today ${pc(a.todayPct)}. Open your accounts`;
+        // several accounts at once: the bar shows the first slot's account and says which (each is on the Accounts page)
+        const name = a.slots > 1 && a.id ? `Account ${a.id}` : "Account", lbl = ta.querySelector(".l");
+        if (lbl && lbl.textContent !== name) lbl.textContent = name;
+        ta.dataset.tip = `${a.slots > 1 && a.id ? `Account ${a.id}, the first of your ${a.slots} accounts` : `Account ${a.n}`}: ${pc(a.equityPct)}, ${+(a.targetPct - a.equityPct).toFixed(2)}% to the target, ${+(a.equityPct - a.floorPct).toFixed(2)}% above the floor. Today ${pc(a.todayPct)}. Open your accounts`;
       }
     }
   }
