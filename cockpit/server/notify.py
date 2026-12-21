@@ -594,8 +594,7 @@ def _said(f, k):
         return f"{_who(f)}: setting up"
     if k == "enter":
         st = (f.get("live") or {}).get("state")
-        kind = "a stop order" if f.get("stopEntry") is True else "a limit order"
-        return f"{_who(f)}: {kind + ' stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
+        return f"{_who(f)}: {_order_kind(f) + ' stands at' if st == 'entry' else 'entered at'} {_px(f.get('entry'))}"
     if k == "closed":
         r = f["result"]["R"]
         return f"{_who(f)}: {'won' if r > 0 else 'lost'} {r:+.2f}R"
@@ -680,6 +679,11 @@ def wake_state():
     }
 
 
+def _order_kind(f):
+    """A standing order named by its kind: a stop entry is a stop order, any other a limit order."""
+    return "a stop order" if f.get("stopEntry") is True else "a limit order"
+
+
 def away_text(ended, touched, now_items):
     """The one summary after a break: what ended during it, the price alerts it touched, and what stands now."""
     first = [
@@ -697,7 +701,8 @@ def away_text(ended, touched, now_items):
             now.append(f"{_who(f)} is setting up")
         elif st == "entry":
             now.append(
-                f"{_who(f)} has a limit order at {_px(f.get('entry'))} since {_hm(f.get('orderAt'))}"
+                f"{_who(f)} has {_order_kind(f)} at {_px(f.get('entry'))}"
+                + (f" since {_hm(f['orderAt'])}" if f.get("orderAt") else "")
             )
         else:
             now.append(f"{_who(f)} is open since {_hm(f.get('orderAt'))}")

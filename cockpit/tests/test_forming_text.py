@@ -436,6 +436,14 @@ class StopEntry(unittest.TestCase):
         filled = self.row(live={"state": "active", "since": 1797687540000})
         self.assertEqual(notify._said(filled, "enter"), "ETH short: entered at 3412.5")
 
+    def test_the_summary_after_a_break_names_the_order_by_its_kind(self):
+        stop = notify.away_text([], [], [self.row(orderAt=None)])
+        self.assertIn("ETH short has a stop order at 3412.5", stop)
+        self.assertNotIn("limit", stop)
+        self.assertNotIn("since", stop)  # no order time known, none made up
+        limit = notify.away_text([], [], [self.row(stopEntry=None, orderAt=None)])
+        self.assertIn("ETH short has a limit order at 3412.5", limit)
+
     def test_the_forming_card_of_a_stop_order(self):
         f = self.row(
             live={"state": "forming", "since": 1797687300000},
