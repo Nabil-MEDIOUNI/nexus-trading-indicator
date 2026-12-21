@@ -30,6 +30,11 @@
       "name": "a buy stop near its level",
       "row": { "coin": "BTC", "side": 1, "setup": "NEAR7", "plan": { "key": "stop", "expected": true, "entry": 97250, "stop": 96900, "target": 97950, "formedAt": 1797687300000, "nearMin": 1.6, "nearPrice": 97210 } },
       "near": ["BTC long: price near the buy stop at 97250", "Price 97210 is about 2 minutes away. Stop 96900, target 97950, 2R to target. Plan formed at 14:35 Berlin. NEAR7"]
+    },
+    {
+      "name": "one stop order a session whose coin is decided at its order minute: every candidate nearest first, both prices, not decided yet (setups/near7)",
+      "row": { "coin": "ETH", "side": -1, "setup": "NEAR7", "plan": { "key": "stop", "expected": true, "entry": 3412.5, "stop": 3440.25, "target": 3357, "formedAt": 1797687300000, "readAt": 1797687300000, "endsBy": 1797687480000, "decideAt": 1797687480000, "candidates": [{ "coin": "ETH", "side": -1, "buy": 3440.25, "sell": 3412.5 }, { "coin": "BTC", "side": 1, "buy": 97250, "sell": 96900 }, { "coin": "SOL", "side": -1, "buy": 182.4, "sell": 181.2 }] } },
+      "next": ["3 coins for one stop order at 14:38 Berlin, the coin not decided yet", "Nearest its edge now: ETH sell 3412.5 or buy 3440.25, BTC buy 97250 or sell 96900, SOL sell 181.2 or buy 182.4. The stop is the coin's other price, the target 2R from the fill. Plan formed at 14:35 Berlin, stands until 14:38 at the latest. NEAR7"]
     }
   ]
 }

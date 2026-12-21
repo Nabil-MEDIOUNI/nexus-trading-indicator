@@ -76,7 +76,7 @@ class Words(unittest.TestCase):
                 for s in got:
                     self.assertEqual(reviews_replies.plain_text(s), s, c["name"])
                     self.assertNotRegex(s, r"[;\u2012-\u2015]|[Ff]ee")
-        self.assertEqual(n, 6)
+        self.assertEqual(n, 7)
 
     def test_a_row_of_no_card_keeps_its_words(self):
         f = dict(card(), plan={"need5": 100.0})
@@ -239,6 +239,52 @@ class OrderStates(unittest.TestCase):
             "atMarket",
         ):
             self.assertEqual(p[k], near["plan"][k], k)
+
+    def test_the_store_keeps_the_candidates_and_the_alert_names_them(self):
+        # setups/near7: one stop order a session, the coin decided at its order minute. The plan that rings carries every
+        # candidate nearest first with both prices, and the alert says the coin is not decided yet
+        good = [
+            {"coin": "BTC", "side": 1, "buy": 100.2, "sell": 99.0},
+            {"coin": "ETH", "side": -1, "buy": 3440.25, "sell": 3412.5},
+        ]
+        bad = [
+            {"coin": "SOL", "side": 1, "buy": 99.0, "sell": 100.2},  # buy under sell
+            {"coin": "XRP", "side": True, "buy": 2.1, "sell": 2.0},
+            {"coin": "", "side": 1, "buy": 2.1, "sell": 2.0},
+            "ADA",
+        ]
+        f = self.row(entry=None, stop=None, target=None)
+        f["plan"] = dict(
+            f["plan"],
+            key="stop",
+            entry=100.2,
+            stop=99.0,
+            target=102.6,
+            decideAt=FORMED + 3 * MIN,
+            candidates=good + bad,
+        )
+        backtest_store.import_backtest_trades(self.dir, [f], "live")
+        got = self.stored()
+        self.assertEqual(got["plan"]["candidates"], good)
+        self.assertEqual(got["plan"]["decideAt"], FORMED + 3 * MIN)
+        self.assertEqual(
+            notify._said(got, "next"),
+            "2 coins for one stop order at 14:38 Berlin, the coin not decided yet",
+        )
+        self.assertTrue(
+            notify._detail(got, "next").startswith(
+                "Nearest its edge now: BTC buy 100.2 or sell 99, ETH sell 3412.5 or buy 3440.25. "
+                "The stop is the coin's other price, the target 2R from the fill."
+            ),
+            notify._detail(got, "next"),
+        )
+        # without the minute that decides, no candidates are kept and the alert names the one card as before
+        shutil.rmtree(self.dir)
+        del f["plan"]["decideAt"]
+        backtest_store.import_backtest_trades(self.dir, [f], "live")
+        got = self.stored()
+        self.assertNotIn("candidates", got["plan"])
+        self.assertEqual(notify._said(got, "next"), "BTC long: set a buy stop at 100.2")
 
     def test_a_plan_read_again_takes_its_new_levels_and_says_where_it_moved_from(self):
         backtest_store.import_backtest_trades(self.dir, [self.row()], "live")

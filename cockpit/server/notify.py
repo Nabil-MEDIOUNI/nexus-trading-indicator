@@ -511,8 +511,28 @@ def one_order(f):
     )
 
 
+def _cands(p):
+    """A plan's candidates (setups/near7: the order goes to one of them at decideAt, not decided when it rings), or []."""
+    c = p.get("candidates")
+    if not (isinstance(c, list) and c and _ok(p.get("decideAt"))):
+        return []
+    return [
+        x
+        for x in c
+        if isinstance(x, dict)
+        and isinstance(x.get("coin"), str)
+        and _ok(x.get("buy"))
+        and _ok(x.get("sell"))
+    ]
+
+
 def forming_title(f, step):
     p = f["plan"]
+    c = _cands(p)
+    if step == "next" and c:
+        kind = "stop" if p.get("key") == "stop" else "limit"
+        coins = "coin" if len(c) == 1 else "coins"
+        return f"{len(c)} {coins} for one {kind} order at {_berlin(p['decideAt'])['hm']} Berlin, the coin not decided yet"
     # a limit, or a stop entry (a buy stop above the price, a sell stop below it: setups/near7)
     order = f"{'buy' if f.get('side') == 1 else 'sell'} {'stop' if p.get('key') == 'stop' else 'limit'}"
     if step == "near":
@@ -535,9 +555,25 @@ def forming_detail(f, step, family):
     if _ok(p.get("movedFrom")):
         out.append(f"Plan moved from {_px1(p['movedFrom'])} to {_px1(p['entry'])}.")
     r = _round(abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2)
-    out.append(
-        f"Stop {_px1(p['stop'])}, target {_px1(p['target'])}, {_js_num(r)}R to target."
-    )
+    c = _cands(p)
+    if step == "next" and c:
+
+        def one(x):
+            b, s = f"buy {_px1(x['buy'])}", f"sell {_px1(x['sell'])}"
+            return (
+                f"{x['coin']} {b} or {s}"
+                if x.get("side") == 1
+                else f"{x['coin']} {s} or {b}"
+            )
+
+        out.append(f"Nearest its edge now: {', '.join(one(x) for x in c)}.")
+        out.append(
+            f"The stop is the coin's other price, the target {_js_num(r)}R from the fill."
+        )
+    else:
+        out.append(
+            f"Stop {_px1(p['stop'])}, target {_px1(p['target'])}, {_js_num(r)}R to target."
+        )
     if _ok(p.get("formedAt")):
         a = _berlin(p["formedAt"])
         z = _berlin(p["endsBy"]) if _ok(p.get("endsBy")) else None

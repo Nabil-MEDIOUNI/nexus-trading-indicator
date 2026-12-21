@@ -169,6 +169,31 @@ test("forming at the range close names every eligible coin with its order, then 
   assert.match(ended.live.why, /BTC stood nearer its edge, so the one order went to BTC long/);
 });
 
+test("the alert at the range close names every candidate nearest first with both its prices, and the order is one of them", () => {
+  // the trader's rule 14: the forming alert with level, stop and target. The coin is decided at 09:18, so the one row that
+  // rings carries every coin that can still get the order, and the order 3 minutes later is one of their prices
+  const specs = { BTC: calm(100.1, { p2: 100.12, p3: 100.15 }), ETH: calm(99.85, { p1: 99.9, p2: 100, p3: 100.05 }) };
+  const atT = scanAll(specs, SES.T), ring = atT.filter((r) => r.plan.expected);
+  assert.strictEqual(ring.length, 1, "one alert a session");
+  const p = ring[0].plan;
+  assert.strictEqual(p.decideAt, SES.O, "decided at the order minute");
+  assert.strictEqual(p.candidates.length, atT.length, "every forming coin is a candidate");
+  assert.deepStrictEqual(p.candidates.slice(0, 2), [{ coin: "ETH", side: -1, buy: buyOf(100.2), sell: sellOf(99.8) }, { coin: "BTC", side: 1, buy: buyOf(100.2), sell: sellOf(99.8) }], "nearest first, each with its side now");
+  assert.strictEqual(new Set(p.candidates.map((c) => c.coin)).size, p.candidates.length, "each coin once");
+  for (const r of atT.filter((x) => !x.plan.expected)) assert.strictEqual(r.plan.candidates, undefined, "the others stay silent");
+  const order = scanAll(specs, SES.O).find((r) => r.live.state === "entry"), c = p.candidates.find((x) => x.coin === order.coin);
+  assert.strictEqual(order.side === 1 ? c.buy : c.sell, order.order, "the order's price was named at the close");
+  assert.strictEqual(order.side === 1 ? c.sell : c.buy, order.stop, "and its stop, the coin's other price");
+});
+
+test("every row carries the card's slip, 0.02 percent a side, and a setup can set it off", () => {
+  const rows = scanAll(BASE, SES.O);
+  assert.ok(rows.length > 1 && rows.every((r) => r.slipPct === 0.02));
+  const w = world(BASE, SES.O);
+  const off = N.scan({ coin: "ETH", candles: w.candles("ETH"), now: SES.O, since: SES.T, setup: { key: "near7-off", rules: { slipPct: 0 } }, market: w.market });
+  assert.ok(off.length && off.every((r) => !("slipPct" in r)));
+});
+
 test("nothing is decided before every coin's order minute is stored, and the decision never changes after", () => {
   const w = world(BASE, SES.O), early = N.decide(SES, (c) => Object.assign(w.candles(c), { storedTo: c === "LTC" ? SES.O - MIN : SES.O }), SES.O);
   assert.strictEqual(early.decided, false, "LTC's last minute is not stored yet");

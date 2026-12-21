@@ -359,7 +359,7 @@ test.describe("the desk", () => {
     expect(await said()).toEqual(got); // once
   });
 
-  test("NEAR7: at the range close the nearest coin rings with its sell stop, stop and target, every candidate is listed, then its stop order stands", async ({ page }) => {
+  test("NEAR7: at the range close one alert names every candidate with its prices and says the coin is not decided yet, then its stop order stands", async ({ page }) => {
     // the trader: the alert about 5 minutes before entry with level, stop and target, so he places the order himself
     await home(page); await seed(page);
     const T = AT + 1800000, closes = { BTC: 100.1, ETH: 99.85 };
@@ -367,7 +367,7 @@ test.describe("the desk", () => {
     // Live lists the setups the program knows (a family with a record): one NEAR7 trade closed the day before gives it one
     const known = live({ id: "live|ADA|near7|W|2026-09-18|-1", coin: "ADA", setup: "NEAR7", kz: "London", orderAt: T - 864e5, touchAt: null, entry: 0.5, stop: 0.51, target: 0.48, result: { exit: "target", R: 2, at: T - 864e5 + 3600000 }, live: { state: "closed", since: T - 864e5 } });
     const put = (rows) => page.evaluate((x) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), { trades: [...Object.values(SEED), known, ...rows], source: "live" });
-    const said = () => page.evaluate(async () => { await NexusAlerts.pollLive(); return NexusAlerts.inbox.filter((x) => /^(ETH|BTC|SOL|XRP|DOGE|ADA|LTC) (long|short)/.test(x.text)).map((x) => [x.text, x.detail]); });
+    const said = () => page.evaluate(async () => { await NexusAlerts.pollLive(); return NexusAlerts.inbox.filter((x) => /^((ETH|BTC|SOL|XRP|DOGE|ADA|LTC) (long|short)|\d coins? for one stop order)/.test(x.text)).map((x) => [x.text, x.detail]); });
     expect(await put([])).toBe(200);
     await home(page);
     await page.evaluate(() => NexusAlerts.pollLive()); // what is there when the page opens is not news
@@ -375,9 +375,11 @@ test.describe("the desk", () => {
     expect(forming.length).toBe(7); // every coin of the seven is eligible here
     expect(await put(forming)).toBe(200);
     const first = await said();
-    expect(first.length).toBe(1); // one alert a session: the nearest now
-    expect(first[0][0]).toBe("ETH short: set a sell stop at 99.7501");
-    expect(first[0][1]).toMatch(/^Stop 100\.25, target 98\.7501, 2R to target\. Plan formed at \d\d:\d\d Berlin, stands until \d\d:\d\d at the latest\. NEAR7$/);
+    expect(first.length).toBe(1); // one alert a session
+    // the coin is decided at the order minute (the nearest now was the coin ordered about 1 time in 5 on the facts half):
+    // the alert says so and names every candidate nearest first, with both its prices
+    expect(first[0][0]).toMatch(/^7 coins for one stop order at \d\d:\d\d Berlin, the coin not decided yet$/);
+    expect(first[0][1]).toMatch(/^Nearest its edge now: ETH sell 99\.7501 or buy 100\.25, BTC buy 100\.25 or sell 99\.7501, SOL sell 99\.7501 or buy 100\.25, (\w+ sell 99\.7501 or buy 100\.25, ){3}LTC sell 99\.7501 or buy 100\.25\. The stop is the coin's other price, the target 2R from the fill\. Plan formed at \d\d:\d\d Berlin, stands until \d\d:\d\d at the latest\. NEAR7$/);
     await home(page);
     await expect(page.locator('#dayFilter [data-step="forming"]')).toHaveText("Setting up 8"); // the seed's one and the seven
     // three minutes later the order stands on the coin nearest then, the others end with that reason

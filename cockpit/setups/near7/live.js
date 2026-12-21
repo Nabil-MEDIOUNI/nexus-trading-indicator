@@ -14,9 +14,13 @@
 //
 // What the trader sees, as the detector replays it at any moment:
 //   from the range close to the order minute   "forming": every coin eligible if the order were placed now (P read at the
-//                                               last range minute). The nearest carries its level, stop and target and
-//                                               rings, so he can prepare the order about 3 minutes before it is due. The
-//                                               others are listed with their edge, silent
+//                                               last range minute). The nearest rings once for the session: its plan
+//                                               carries every candidate, ranked by nearness now, each with its buy stop
+//                                               and its sell stop (each the other's stop, the target 2R from the fill),
+//                                               and the order minute that decides. The coin is not decided at the close:
+//                                               on the facts half the nearest then was the coin ordered 1 time in 5, the
+//                                               first three 1 time in 2, and the list held it every time (port/parity.json
+//                                               rank). The others are listed with their edge, silent
 //   from the order minute                       "entry": the stop order stands. "active" from the minute it filled
 //   75 minutes after the range close unfilled   "expired", with the reason
 //   a forming coin that was not the one chosen  "expired", with the coin that was chosen
@@ -43,6 +47,9 @@ const DEFAULTS = Object.freeze({
   floorAtr5: 1,
   capAtr1h: 3,
   targetR: 2,
+  // the card's slip, 0.02 percent a side (run.js SLIP1): each row carries it and the platform's strict player plays it
+  // (server/position_result.py slip_pct), so the forward test and Live measure R as the lab did
+  slipPct: 0.02,
   warm5Hours: 20,
   warm1hHours: 72,
 });
@@ -207,9 +214,11 @@ function factsOf(d, e, rules, at, el) {
 function rowsOf(coin, d, rules) {
   const { ses } = d, out = [];
   const key = (side) => `${ses.name}|${ses.date}|${side}`;
-  const base = (e) => ({ side: dirOf(e.side), orderAt: ses.O, tf: "5m", kz: K.kzOf(ses.O), stopEntry: true, order: e.side === "long" ? e.buy : e.sell, targetR: rules.targetR, expiresAt: ses.E });
+  const base = (e) => Object.assign({ side: dirOf(e.side), orderAt: ses.O, tf: "5m", kz: K.kzOf(ses.O), stopEntry: true, order: e.side === "long" ? e.buy : e.sell, targetR: rules.targetR, expiresAt: ses.E }, rules.slipPct > 0 ? { slipPct: rules.slipPct } : {});
+  // every coin that can still get the order, nearest first, each with both its stop orders (the side can change by the order minute)
+  const candidates = () => (d.elForming || []).slice().sort((x, y) => x.distPct - y.distPct || x.rangePct - y.rangePct).map((e) => ({ coin: e.coin, side: dirOf(e.side), buy: e.buy, sell: e.sell }));
   // forming: every coin eligible at the range close, each with the order it would get (the coin ordered at the order minute
-  // was on this list in every session of the facts half, but the nearest one here was it in about 1 of 10: autolab/theses/NEAR7/port)
+  // was on this list in every session of the facts half, but the nearest one here was it about 1 time in 5: autolab/theses/NEAR7/port/parity.json)
   const mine = (d.elForming || []).filter((e) => e.coin === coin);
   const rank = (e) => 1 + d.elForming.filter((x) => x.distPct < e.distPct || (x.distPct === e.distPct && x.rangePct < e.rangePct)).length;
   if (!d.decided) {
@@ -219,7 +228,7 @@ function rowsOf(coin, d, rules) {
       out.push(Object.assign(base(f), {
         key: key(f.side), entry: null, stop: null, target: null, facts,
         // only the nearest now carries its position and rings (one alert a session, not one a coin): the others are listed
-        plan: Object.assign({ key: "stop", level: f.side === "long" ? d.read[coin].o.hi : d.read[coin].o.lo }, f === d.forming ? { expected: true, entry: level, stop, target: pos.target, formedAt: ses.T, readAt: ses.T, endsBy: ses.O } : {}),
+        plan: Object.assign({ key: "stop", level: f.side === "long" ? d.read[coin].o.hi : d.read[coin].o.lo }, f === d.forming ? { expected: true, entry: level, stop, target: pos.target, formedAt: ses.T, readAt: ses.T, endsBy: ses.O, decideAt: ses.O, candidates: candidates() } : {}),
         live: { state: "forming", since: ses.T },
       }));
     }
