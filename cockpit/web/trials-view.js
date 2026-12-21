@@ -10,6 +10,7 @@
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
   const dt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const Rs = (x) => (x == null ? "" : `${x > 0 ? "+" : ""}${(+x).toFixed(2)}R`);
+  const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
   const tone = (x) => (x > 0 ? "up" : x < 0 ? "down" : "");
   const ic = (id) => `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const NIL = '<span class="nil" aria-label="none">-</span>';
@@ -20,10 +21,13 @@
     none: { icon: "book", title: "No trial yet", text: "Bring Claude an idea in your words. The Blind Trial skill writes each step here." },
     missing: { icon: "book", title: "There is no trial of that name", text: "It may have another name. All trials are listed on the Trials page.", action: { href: "/trials", label: "All trials" } },
     failed: { icon: "alert", title: "The trial could not be read", text: "The server did not answer. Reload the page to try again." },
+    bar: { icon: "lock", title: "The bar is not frozen yet", text: "It is written before any result, then never moved." },
     examples: { icon: "chart", title: "No examples yet", text: "The examples are dealt once the bar is frozen." },
     noExamples: { icon: "chart", title: "No example was found", text: "The Study weeks hold no window of this card." },
-    numbers: { icon: "stats", title: "Not run yet", text: "The numbers show once this step has run." },
-    trades: { icon: "list", title: "No trade yet", text: "The trades show once the Study backtest has run." },
+    count: { icon: "stats", title: "Not counted yet", text: "The count runs once you have answered every example." },
+    study: { icon: "stats", title: "No Study backtest yet", text: "The Study backtest runs once the count reached the bar." },
+    check: { icon: "stats", title: "The Check weeks are not run yet", text: "They run once, after the Study passed." },
+    exam: { icon: "lock", title: "The exam year is closed", text: "It opens once, on your word, after the accounts passed." },
     noTrades: { icon: "list", title: "No trade in this part", text: "The card found no trade that ended in these weeks." },
     accounts: { icon: "wallet", title: "No accounts yet", text: "The accounts are played once the Check weeks have passed." },
   };
@@ -57,14 +61,14 @@
   }
   function reasons(f) { return f && f.reasons && f.reasons.length ? `<ul class="tr-reasons">${f.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""; }
   function numbers(name, f, note) {
-    if (!f) return card(name, note, emptyState(EMPTY.numbers), ` data-part="${name}"`);
+    if (!f) return "";
     if (f.windows != null && f.trades == null) {
       const young = Object.values(f.young || {}).map((y) => `<li>${esc(y.note)}</li>`).join("");
       return card(name, note, `<div class="rp-tiles">${tile("Windows", String(f.windows), `${f.marketDays} market days`)}</div>${reasons(f)}${young ? `<ul class="tr-reasons">${young}</ul>` : ""}`, ` data-part="${name}"`);
     }
     const r = f.random, a = f.apart || {};
     const tiles = [
-      tile("Trades", String(f.trades), `on ${f.days} days, won ${f.won}`),
+      tile("Trades", String(f.trades), `on ${many(f.days, "day", "days")}, won ${f.won}`),
       tile("R a trade", Rs(f.R), f.winRate != null ? `won ${Math.round(100 * f.winRate)} percent` : "", tone(f.R)),
       r ? tile("Random entries", Rs(r.R), `beaten in ${r.beat} of ${r.sets} sets`) : "",
       r ? tile("Better than chance", Rs(r.diff), `t ${r.tDays} by whole days`, tone(r.diff)) : "",
@@ -78,7 +82,8 @@
   function examples(d) {
     const ex = d.examples || [];
     const st = d.steps.find((s) => s.step === "examples");
-    if (!ex.length) return card("Does the code see what you see?", "", emptyState(st.state === "not run" ? EMPTY.examples : EMPTY.noExamples), ' id="trExamples"');
+    if (st.state === "not run") return "";
+    if (!ex.length) return card("Does the code see what you see?", "", emptyState(EMPTY.noExamples), ' id="trExamples"');
     const rows = ex.map((e) => {
       const a = e.answer ? `<span class="pill sm ${e.answer === "yes" ? "pos" : "neg"}">${e.answer === "yes" ? "Yes" : "No"}</span>` : `<span class="pill sm">Not answered</span>`;
       return `<li class="tr-ex" data-n="${e.n}"><span class="tr-ex-n">${e.n}</span><span class="tr-ex-b"><span class="tr-ex-kind">${esc(KIND[e.kind] || e.kind)}${e.failed != null ? `<span class="k">, it fails ${esc(e.failed)}</span>` : ""}</span>${e.why ? `<span class="k tr-ex-why">${esc(e.why)}</span>` : ""}</span>${a}<a class="btn sm" href="${esc(exampleHref(e))}">${ic("i-chart")}${e.answer ? "Look again" : "Open and answer"}</a></li>`;
@@ -90,14 +95,14 @@
     if (!has.check && part === "check") part = "study";
     const seg = `<div class="review-seg" role="group" aria-label="Which weeks">${["study", "check"].filter((p) => p === "study" || has.check).map((p) => `<button type="button" class="${p === part ? "on" : ""}" aria-pressed="${p === part}" data-part-pick="${p}">${p === "study" ? "Study weeks" : "Check weeks"}</button>`).join("")}</div>`;
     const rows = (T[part] || []);
-    if (!has.study) return card("The trades", "", emptyState(EMPTY.trades), ' id="trTrades"');
+    if (!has.study) return "";
     if (!rows.length) return card("The trades", "In date order, never by result.", seg + emptyState(EMPTY.noTrades), ' id="trTrades"');
     const body = rows.map((t, k) => `<tr class="tr-trade" data-href="${esc(tradeHref(part, k, t))}" tabindex="0"><td><b>${esc(t.coin)}</b></td><td><span class="side ${t.side === "long" ? "buy" : "sell"}">${ic(t.side === "long" ? "i-arr-up" : "i-arr-down")}${t.side === "long" ? "Long" : "Short"}</span></td><td class="mono" data-l="Entered">${t.filled ? esc(dt.format(new Date(t.filled))) : NIL}</td><td class="hide-narrow" data-l="Ended">${esc(t.exit === "target" ? "Target" : t.exit === "stop" ? "Stop" : t.exit === "open" ? "Still open" : "Not filled")}${t.thin ? ' <span class="pill sm">Missing minutes</span>' : ""}</td><td class="num ${tone(t.R)}">${t.R != null ? Rs(t.R) : t.valuedR != null ? `${Rs(t.valuedR)} so far` : NIL}</td></tr>`).join("");
-    return card("The trades", `In date order, never by result. ${rows.length} trades. Open one to see it on the chart.`, `${seg}<div class="tbl-wrap tr-trades-wrap"><table class="rp-table tr-trades"><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Entered</th><th scope="col" class="hide-narrow">Ended</th><th scope="col" class="num">Result</th></tr></thead><tbody>${body}</tbody></table></div>`, ' id="trTrades"');
+    return card("The trades", `In date order, never by result. ${many(rows.length, "trade", "trades")}. Open one to see it on the chart.`, `${seg}<div class="tbl-wrap tr-trades-wrap"><table class="rp-table tr-trades"><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Entered</th><th scope="col" class="hide-narrow">Ended</th><th scope="col" class="num">Result</th></tr></thead><tbody>${body}</tbody></table></div>`, ' id="trTrades"');
   }
   function accounts(d) {
     const a = d.accounts;
-    if (!a) return card("The accounts", "", emptyState(EMPTY.accounts), ' id="trAccounts"');
+    if (!a) return "";
     const m = a.shuffled || {}, r = a.real || {}, p = m.daysToPass;
     const tiles = [
       tile("Passed", String(m.passed), `over ${m.runs} orders`, "up"),
@@ -107,7 +112,7 @@
       tile("Worst drawdown", `${m.worstPct}%`, "the lowest balance of any account"),
     ].join("");
     const first = (r.accounts || [])[0];
-    const chart = first ? `<div class="ac-chart" id="trAcChart"></div><p class="k">${esc(`In the real order: ${r.passed} passed, ${r.failed} failed, ${r.payouts} payouts. The first account's path is drawn.`)}</p>` : "";
+    const chart = first ? `<div class="ac-chart" id="trAcChart"></div><p class="k">${esc(`In the real order: ${r.passed} passed, ${r.failed} failed, ${r.unfinished || 0} still running at the end, ${r.payouts} payouts. The first account's path is drawn.`)}</p>` : "";
     return card("The accounts", "The Check trades as Kraken accounts under your rules, in their own order and in shuffled orders.", `<div class="rp-tiles">${tiles}</div>${chart}${reasons(a)}`, ' id="trAccounts"');
   }
   function proof(d) {
@@ -130,19 +135,24 @@
     const rules = b ? Object.entries(b.rules || {}).map(([k, v]) => (RULE[k] ? RULE[k](v) : null)).filter(Boolean).join(", ") : "";
     const barBody = b
       ? `<dl class="tr-card"><div><dt>Frozen</dt><dd>${esc(dt.format(new Date(b.frozenAt)))}</dd></div><div><dt>Its hash</dt><dd class="mono tr-hash">${esc(b.hash)}</dd></div><div><dt>Enough</dt><dd>${esc(`${b.enough.trades} trades on ${b.enough.days} days of the Study weeks`)}</dd></div><div><dt>Better than chance</dt><dd>${esc(`beats random entries in ${b.chance.beatIn} of ${b.chance.sets} sets, t of ${b.chance.tDays} by whole days`)}</dd></div><div><dt>No lucky stretch</dt><dd>${esc(`no month above ${Math.round(100 * b.luck.monthShareMax)} percent of the profit, most years positive`)}</dd></div><div><dt>Unseen days</dt><dd>${esc(`R a trade above 0, its ${b.unseen.range} in 100 range clear of 0, at least ${Math.round(100 * b.unseen.studyShare)} percent of the Study`)}</dd></div><div><dt>Your rules</dt><dd>${esc(`${rules || "none"}. From ${b.rulesFrom === "settings" ? "your settings" : "the bar"}. Risk ${b.account.riskPct} percent a trade.`)}</dd></div></dl>`
-      : emptyState({ icon: "lock", title: "The bar is not frozen yet", text: "It is written before any result, then never moved." });
+      : "";
+    // one empty state on the page: the next step, while the trial goes on (a failed or too rare step ends it)
+    const ended = d.steps.some((s) => s.state === "failed" || s.state === "too rare");
+    const next = ended ? null : d.steps.find((s) => s.state === "not run");
+    const nextBox = next && EMPTY[next.step] ? `<section class="rp-card tr-next" id="trNext" data-step="${next.step}">${emptyState(EMPTY[next.step])}</section>` : "";
     el.innerHTML = head + road(d.steps)
-      + `<div class="tr-grid">${card("The card", "", cardBody, ' id="trCard"')}${card("The bar", "", barBody, ' id="trBar"')}</div>`
+      + `<div class="tr-grid${b ? "" : " tr-grid-one"}">${card("The card", "", cardBody, ' id="trCard"')}${b ? card("The bar", "", barBody, ' id="trBar"') : ""}</div>`
       + examples(d)
       + numbers("The count", d.count, "The windows of the Study weeks on your markets.")
       + numbers("Study", d.study, "The scout on the Study weeks, beside random entries of the same market, window and side.")
       + numbers("Check", d.check, "The same frozen card on the Check weeks, run once.")
       + trades(d) + accounts(d) + proof(d)
-      + numbers("The exam", d.exam, "The exam year, opened once on your word.");
+      + numbers("The exam", d.exam, "The exam year, opened once on your word.")
+      + nextBox;
     const first = d.accounts && d.accounts.real && d.accounts.real.accounts && d.accounts.real.accounts[0];
     if (first && window.NexusAccountChart) {
       const pts = first.trades.filter((x) => Number.isFinite(x.pnlPct) && x.exitAt).map((x) => [x.exitAt, x.pnlPct]);
-      NexusAccountChart.draw($("trAcChart"), { start: first.start, now: first.end || (pts.length ? pts[pts.length - 1][0] : first.start), points: pts, floorPct: -6, targetPct: 10, height: 180, endLabel: first.end ? "end" : "last trade" });
+      NexusAccountChart.draw($("trAcChart"), { start: first.start, now: first.end || (pts.length ? pts[pts.length - 1][0] : first.start), points: pts, floorPct: b && b.account ? b.account.floorPct : -6, targetPct: b && b.account ? b.account.targetPct : 10, height: 180, endLabel: first.end ? "end" : "last trade" });
     }
   }
   function paint() {

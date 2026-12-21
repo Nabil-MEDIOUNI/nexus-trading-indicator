@@ -89,26 +89,35 @@ test.describe("the Trials page", () => {
 
       await page.goto(`/trials?asof=${ASOF}`);
       await expect(page.locator("#trialsBody .tr-row")).toHaveCount(4);
+      // a very long idea keeps its row short: his words on two lines at most, the whole text on the trial's page
+      const tall = await page.locator("#trialsBody .tr-row").evaluateAll((rows) => Math.max(...rows.map((r) => r.getBoundingClientRect().height)));
+      expect(tall).toBeLessThan(w < 768 ? 260 : 140);
       await fits(page); await shot(page, `list-${w}`);
 
       await page.goto(`/trials/fresh?asof=${ASOF}`);
       await expect(page.locator(".tr-step")).toHaveCount(8);
       await expect(page.locator('.tr-step[data-step="bar"]')).toHaveAttribute("data-state", "not run");
-      await expect(page.locator("#trBar .empty-state-title")).toHaveText("The bar is not frozen yet");
-      await expect(page.locator("#trExamples .empty-state-title")).toHaveText("No examples yet");
-      await expect(page.locator("#trTrades .empty-state-title")).toHaveText("No trade yet");
-      await expect(page.locator("#trAccounts .empty-state-title")).toHaveText("No accounts yet");
+      // one empty state on the screen: the next step's
+      await expect(page.locator("#trialsBody .empty-state")).toHaveCount(1);
+      await expect(page.locator("#trNext .empty-state-title")).toHaveText("The bar is not frozen yet");
+      await expect(page.locator("#trBar, #trExamples, #trTrades, #trAccounts")).toHaveCount(0);
       await fits(page); await shot(page, `fresh-${w}`);
 
       await page.goto(`/trials/rare?asof=${ASOF}`);
       await expect(page.locator('.tr-step[data-step="count"]')).toHaveAttribute("data-state", "too rare");
       await expect(page.locator('[data-part="The count"] .tr-reasons')).toContainText("No fail of the idea");
       await expect(page.locator("#trExamples .empty-state-title")).toHaveText("No example was found");
+      await expect(page.locator("#trialsBody .empty-state")).toHaveCount(1); // the trial ended: no next step
       await fits(page);
 
       await page.goto(`/trials/failed?asof=${ASOF}`);
       await expect(page.locator('.tr-step[data-step="study"]')).toHaveAttribute("data-state", "failed");
       await expect(page.locator('[data-part="Study"] .tr-reasons')).toContainText("40 of 100 sets");
+      await expect(page.locator("#trialsBody .empty-state")).toHaveCount(0);
+      await expect(page.locator('[data-part="Study"] .rp-tile').first()).toContainText("on 1 day, won 0");
+      // every tile's label stays inside its tile
+      const spill = await page.locator("#trialsBody .rp-tile .rp-k").evaluateAll((ks) => ks.filter((k) => k.scrollWidth > k.clientWidth + 1 || k.getBoundingClientRect().right > k.parentElement.getBoundingClientRect().right - 8).length);
+      expect(spill).toBe(0);
       await fits(page); await shot(page, `failed-${w}`);
 
       await page.goto(`/trials/long-card?asof=${ASOF}`);
@@ -140,6 +149,9 @@ test.describe("the Trials page", () => {
     await expect(page.locator("#trAcChart svg, #trAcChart canvas").first()).toBeVisible();
     await expect(page.locator("#trProof")).toContainText("Refused outside your hours");
     await expect(page.locator("#trProof .tr-drawn li")).toHaveCount(1);
+    await expect(page.locator("#trAccounts")).toContainText("In the real order: 0 passed, 0 failed, 1 still running at the end, 0 payouts.");
+    await expect(page.locator("#trialsBody .empty-state")).toHaveCount(1);
+    await expect(page.locator("#trNext .empty-state-title")).toHaveText("The exam year is closed");
     await fits(page);
     await shot(page, "full-1440");
     // a trade opens on the chart with its position

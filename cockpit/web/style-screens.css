@@ -1034,7 +1034,7 @@ html.lab-bridge #main { margin-left: 0 !important; }
 .trials-page .tr-back { margin-bottom: 16px; }
 .trials-page .tr-head .tr-back { margin-bottom: 0; }
 .trials-page .tr-name { display: grid; gap: 4px; min-width: 0; }
-.trials-page .tr-name .k { overflow-wrap: anywhere; }
+.trials-page .tr-name .k, .trials-page .tr-name b { overflow-wrap: anywhere; }
 .trials-page .tr-table td:first-child { max-width: 480px; }
 .trials-page tr[data-href] { cursor: pointer; }
 .trials-page tr[data-href]:hover td { background: var(--hover, rgba(127, 127, 127, 0.08)); }
@@ -1078,3 +1078,8 @@ html.lab-bridge #main { margin-left: 0 !important; }
 .trial-panel .tr-legend { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: var(--text-xs); }
 .trial-panel .tr-key { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
 .trial-panel .tr-trade-kv { margin: 0 0 12px; }
+.trials-page .tr-grid-one { grid-template-columns: minmax(0, 1fr); }
+.trials-page .tr-next { margin-top: 16px; }
+.trials-page .tr-name .k, .trials-page .tr-name b { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.trials-page .rp-tile { min-width: 0; }
+.trials-page .rp-tile .rp-k { white-space: normal; overflow-wrap: anywhere; }
