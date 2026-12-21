@@ -6,7 +6,7 @@
 //     size    tiny (2 markets, 30 days, the fast tier), small (6 markets, 1 year), full (12 markets, 5 years)
 //     kind    null     noise with a realistic shape, nothing planted
 //             edge     after each marker event a push is planted: the trade of the marker wins with the chance that
-//                      gives +0.50R a trade (strength "strong") or +0.20R ("subtle")
+//                      gives +0.50R a trade (strength "strong") or +0.20R ("subtle"), or a number: the chance a planted trade wins (1.3/3 gives about +0.30R at 2R)
 //             fading   the strong push before the Exam year only, nothing planted from it on
 //             hostile  the edge world with every hard case switched on
 //             shapes   a quiet world (small noise, no drift) where only planted structures pass an idea's size rule,
@@ -386,7 +386,7 @@ function watchMarker(m, t, session, b, planting, strength, rng, markers, unit) {
     const entry = close, stop = ys ? entry - 0.5 * ys : entry * (1 - RISK), target = ys ? entry + ys : entry * (1 + 2 * RISK);
     const marker = { coin: m.pair, t: t + MIN, entry: round(entry), stop: round(stop), target: round(target), planted: null };
     if (planting && !busy) {
-      const win = rng.next() < (WIN[strength] || WIN.strong);
+      const win = rng.next() < (typeof strength === "number" ? strength : WIN[strength] || WIN.strong);
       marker.planted = win ? "win" : "loss";
       const to = win ? target : stop, other = win ? stop : target;
       // a yardstick plant lands in 10 to 30 minutes, inside the window Paths follows a case through (to the window's end)
