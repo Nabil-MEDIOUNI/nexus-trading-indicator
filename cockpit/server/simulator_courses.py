@@ -3233,12 +3233,20 @@ def _systems(method, rest, read_body=lambda: b""):
             "A system is read. It comes from a simulation.",
             headers={"Allow": "GET"},
         )
+    import desk_mode  # the desk system while the Simulator is hidden (desk_mode.py)
+
+    desk = [desk_mode.entry()] if desk_mode.on() else []
     if not rest:
         return (
             200,
             {},
-            {"systems": [x for x in light_list() if x["status"] == "graduated"]},
+            {
+                "systems": desk
+                + [x for x in light_list() if x["status"] == "graduated"]
+            },
         )
+    if desk and rest[0] == desk_mode.DESK_ID:
+        return 200, {}, desk[0]
     c = course(rest[0]) if re.fullmatch(COURSE_ID, rest[0]) else None
     if not c or c["status"] != "graduated":
         raise Problem(

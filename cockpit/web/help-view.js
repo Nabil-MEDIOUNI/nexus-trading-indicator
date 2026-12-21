@@ -13,7 +13,8 @@
   const HOME_PARTS = [["simulator", "The Simulator", ""], ["chart", "The Chart", "chart"]];
   const SYS_PARTS = [["cycle", "The cycle", "cycle"], ["do", "What to do", "what-to-do"], ["parts", "Scout and bodyguard", "scout-and-bodyguard"]];
   const sysNow = () => (root.SystemPath ? SystemPath.inside() : "");
-  const partsNow = () => (sysNow() ? SYS_PARTS.concat(HOME_PARTS) : HOME_PARTS);
+  const desk = () => !!root.NEXUS_DESK; // the desk without the Simulator (server/desk_mode.py): no Simulator part, /help opens The cycle
+  const partsNow = () => (sysNow() ? SYS_PARTS.concat(HOME_PARTS) : HOME_PARTS).filter(([k]) => !(desk() && k === "simulator"));
   const PARTS = SYS_PARTS.concat(HOME_PARTS); // every part, for the addresses
   const MOVED = { simulator: "" }; // an address of before, forwarded to the part's own
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -46,7 +47,7 @@
     if (Object.prototype.hasOwnProperty.call(MOVED, rest)) { rest = MOVED[rest]; history.replaceState(history.state, "", `/help${rest ? "/" + rest : ""}${location.search}`); }
     // a part that is not here (a system's part at home, a part of nothing): Help's first page, /help
     const here = rest.startsWith("setup/") ? !!sysNow() : partsNow().some(([, , s]) => s === rest);
-    if (!here) { if (/^\/help\/./.test(location.pathname)) history.replaceState(history.state, "", `/help${location.search}`); return { part: "simulator" }; } // only Help's own address is rewritten
+    if (!here) { if (/^\/help\/./.test(location.pathname)) history.replaceState(history.state, "", `/help${location.search}`); return { part: desk() ? "cycle" : "simulator" }; } // only Help's own address is rewritten
     if (rest.startsWith("setup/")) return { setup: rest.slice(6) };
     const p = partsNow().find(([, , s]) => s === rest) || HOME_PARTS[0];
     return { part: p[0] };
@@ -66,7 +67,7 @@
       nav.innerHTML = (sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}
         <h2 class="rs-shelf" id="helpSetupsH" hidden>Setups by rank</h2>
         <div class="help-find" hidden><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
-        <div id="helpList" class="help-list" role="list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.map(link).join("");
+        <div id="helpList" class="help-list" role="list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.filter(([k]) => !(desk() && k === "simulator")).map(link).join("");
       nav.dataset.system = sys;
       if (sys && !(root.SystemPath && SystemPath.name(sys)) && root.SystemPath) SystemPath.ready().then(() => { if (shown && SystemPath.name(sys)) { nav.innerHTML = ""; paintNav(partNow()); } });
     }

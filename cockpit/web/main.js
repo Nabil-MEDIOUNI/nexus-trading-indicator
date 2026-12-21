@@ -155,7 +155,7 @@ function paintGated(ready) {
 // gate). A first answer that says ready changes nothing: start() opens the page once (a page opened twice broke a replay)
 if (window.DeskStatus) DeskStatus.onReady((ready, first) => { paintGated(ready); if (!first || !ready) readHash(); });
 $("rail").addEventListener("keydown", (e) => {
-  const keys = ["simulator", "search", "trials", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => inSystem() || !SYSTEM_AREAS.includes(k)), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
+  const keys = ["simulator", "search", "trials", "chart", "live", "reviews", "backtest", "forward", "accounts", "statistics", "improve"].filter((k) => (inSystem() || !SYSTEM_AREAS.includes(k)) && !(window.NEXUS_DESK && (k === "simulator" || k === "search"))), i = Math.max(0, keys.indexOf(areaOf(viewNow()))), m = keys.length; // the rail's order, its visible entries
   const n = e.key === "ArrowDown" ? (i + 1) % m : e.key === "ArrowUp" ? (i + m - 1) % m : e.key === "Home" ? 0 : e.key === "End" ? m - 1 : -1;
   if (n < 0) return;
   e.preventDefault(); showView(AREAS[keys[n]].views[0][0]); $(AREAS[keys[n]].btn).focus();
@@ -199,6 +199,13 @@ function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   applying = true;
   try {
+    // the desk without the Simulator (server/desk_mode.py): home, the Simulator's and Search's addresses, and a system page's
+    // address of before open in the desk system, as the server forwards them
+    if (window.NEXUS_DESK && !(window.SystemPath && SystemPath.system())) {
+      const q = location.pathname.replace(/\/+$/, "") || "/";
+      const to = q === "/" || q === "/search" || q === "/simulator" || q.startsWith("/simulator/") ? "/live" : window.SystemPath && SystemPath.isPage(q) ? q : "";
+      if (to) history.replaceState(history.state, "", `/systems/${window.NEXUS_DESK}${to}${location.search}`);
+    }
     if (window.SystemPath) SystemPath.paint();
     const sysPath = window.SystemPath ? SystemPath.path() : location.pathname;
     // a system page's address with no system on screen and none known (system-path.js prefixes it when one is): the Simulator,

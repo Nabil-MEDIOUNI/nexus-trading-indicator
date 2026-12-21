@@ -14,7 +14,27 @@
   ];
   const SYS_PARTS = [["trading", "Trading"]];
   const sysNow = () => (window.SystemPath ? SystemPath.inside() : "");
-  const partsNow = () => (sysNow() ? SYS_PARTS.concat(HOME_PARTS) : HOME_PARTS);
+  // the desk without the Simulator (server/desk_mode.py, 21 Dec 2026): no Simulator part while it is hidden
+  const homeParts = () => HOME_PARTS.filter(([k]) => !(window.NEXUS_DESK && k === "simulator"));
+  const partsNow = () => (sysNow() ? SYS_PARTS.concat(homeParts()) : homeParts());
+  // the one switch that shows or hides the Simulator and Search. A change opens the desk again, in its new frame
+  const simCard = (on) => `<section class="set-card" aria-labelledby="stSimH">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sim"/></svg><div><h3 id="stSimH">Simulator</h3><p>Hidden until a full system exists. Your simulations are kept.</p></div></div>
+          <label class="set-toggle" for="stSim"><span><b>Show the Simulator and Search</b><span class="k">On, they come back to the rail and the Simulator is home. Off, home is Live.</span></span><input type="checkbox" role="switch" class="set-switch" id="stSim"${on ? " checked" : ""}></label>
+          <p class="set-sum" id="stSimNote" role="status" aria-live="polite"></p>
+        </section>`;
+  function wireSimSwitch() {
+    const box = $("stSim"); if (!box) return;
+    box.addEventListener("change", async (e) => {
+      e.stopPropagation();
+      $("stSimNote").textContent = "Saving";
+      try {
+        const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ simulator: box.checked }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.message || j.error || "Not saved");
+        location.assign(box.checked ? "/simulator" : "/settings/trading");
+      } catch (err) { box.checked = !box.checked; $("stSimNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
+    });
+  }
   const NAV_IC = { simulator: "i-sim", trading: "i-zap", data: "i-download", privacy: "i-book", terms: "i-note", about: "i-info" }; // the menu with icons
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(window.NexusText ? NexusText.plainText(s) : s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -101,6 +121,7 @@
           <div class="set-card-h">${ic("i-zap")}<div><h3 id="stClaudeH">Claude</h3><p>Claude talks a trade through with you and reads your trades. Off, everything else works without it.</p></div></div>
           <label class="set-toggle" for="stClaude"><span><b>Ask Claude</b><span class="k">Off: no talk, and you pick your claims from lists instead of writing your why.</span></span><input type="checkbox" role="switch" class="set-switch" id="stClaude"${s.claude !== false ? " checked" : ""}></label>
         </section>
+        ${simCard(!!s.simulator)}
         <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
           <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
         </section>
@@ -182,6 +203,7 @@
     simulator: () => `
       <h2>Simulator</h2>
       <p class="set-lead">Your simulations and what you told each one when it started.</p>
+      <div class="set-cards set-sim-show">${simCard(true)}</div>
       <div id="setSim" aria-busy="true"><p class="k">Reading your simulations.</p></div>`,
     privacy: () => `
       <h2>Privacy</h2>
@@ -226,7 +248,7 @@
     const part = partNow(), sys = sysNow();
     const link = ([k, t]) => `<a href="/settings/${k}" data-part="${k}"${k === part ? ' aria-current="page"' : ""}><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${NAV_IC[k]}"/></svg>${t}</a>`;
     const sysName = sys ? (window.SystemPath && SystemPath.name(sys)) || "This system" : "";
-    const navHtml = sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}<h2 class="rs-shelf">Everywhere</h2>${HOME_PARTS.map(link).join("")}` : HOME_PARTS.map(link).join("");
+    const navHtml = sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}<h2 class="rs-shelf">Everywhere</h2>${homeParts().map(link).join("")}` : homeParts().map(link).join("");
     if (sys && !(window.SystemPath && SystemPath.name(sys)) && window.SystemPath) SystemPath.ready().then(() => { if (SystemPath.name(sys) && el.isConnected && !$("settingsTab").hidden) render(); });
     el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${navHtml}</nav><article class="set-body">${BODY[part]()}</article></div>`;
     setTitle(partsNow().find(([k]) => k === part)[1], "Settings");
@@ -234,7 +256,7 @@
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
     if (part === "trading") { wireTrading(); wireFresh(); wireGuard(); }
-    if (part === "simulator") wireSim();
+    if (part === "simulator") { wireSim(); wireSimSwitch(); }
   }
   const STYLE_NAME = { scalp: "Scalping", day: "Day trading", swing: "Swing trading" };
   const SESSION_NAME = { asia: "Asia", london: "London", after_london: "After London", ny_am: "NY AM", ny_midday: "NY midday", ny_pm: "NY PM", after_ny_pm: "After NY PM" };
@@ -343,7 +365,9 @@
       } catch (err) { if (my === seq) $("stNote").textContent = "Not saved: " + (window.NexusText ? NexusText.plainText(err.message) : err.message); }
     }
     form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+    wireSimSwitch(); // its own save, never with the trading form's
     form.addEventListener("change", (e) => {
+      if (e.target.id === "stSim") return;
       if (e.target.name === "coin") count();
       if (e.target.id === "stNear" || e.target.id === "stNearMin") touched.near = true;
       if (/^stHours/.test(e.target.id)) touched.hours = true;

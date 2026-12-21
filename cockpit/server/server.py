@@ -70,6 +70,7 @@ import settings_store
 import chart_drawings
 import price_alerts
 import simulator_courses
+import desk_mode
 import static_files
 import claude_runner
 import reviews_api
@@ -711,6 +712,39 @@ class AppHandler(
                 {
                     "Location": _capitals(parsed.path)
                     + ("?" + parsed.query if parsed.query else ""),
+                    "Cache-Control": "no-store",
+                },
+            )
+        elif parsed.path == "/desk.js":
+            # the mode of the desk, read by index.html before its first paint (desk_mode.py)
+            self._send(
+                200,
+                {
+                    "Content-Type": "text/javascript; charset=utf-8",
+                    "Cache-Control": "no-store",
+                },
+                desk_mode.script().encode("utf-8"),
+            )
+        elif desk_mode.on() and (
+            desk_mode.home_of(parsed.path)
+            or parsed.path.rstrip("/") in OLD_PAGES
+            or parsed.path.startswith(OLD_PAGE_TREES)
+            or (
+                (parsed.path == "/systems" or parsed.path.startswith("/systems/"))
+                and not SYSTEM_PAGE.match(parsed.path)
+            )
+        ):
+            # the Simulator hidden: home and the addresses of before lead to the desk system's pages, with their query
+            to = desk_mode.home_of(parsed.path) or (
+                "/systems/" + desk_mode.DESK_ID + parsed.path
+                if parsed.path.rstrip("/") in OLD_PAGES
+                or parsed.path.startswith(OLD_PAGE_TREES)
+                else desk_mode.HOME
+            )
+            self._send(
+                302,
+                {
+                    "Location": to + ("?" + parsed.query if parsed.query else ""),
                     "Cache-Control": "no-store",
                 },
             )

@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="/style-live.css?v=13">
 <link rel="stylesheet" href="/style-live-head-and-help.css?v=13">
 <link rel="stylesheet" href="/style-screens.css?v=13">
+<script src="/desk.js"></script><!-- the desk without the Simulator: its mode before the first paint (server/desk_mode.py) -->
 <script>
 /* Runs before the first paint: the address bar decides which tab and list the first frame shows. */
 (function () {
@@ -40,7 +41,7 @@
        live at /systems/<id>/live and the others (system-path.js), read here without the prefix */
     var sysM = path.match(/^\/systems\/(c_[a-z0-9]{6,24})(?=\/|$)/), sys = sysM ? sysM[1] : "";
     if (sys) { d.classList.add("on-system", "in-system"); d.dataset.system = sys; path = path.slice(sysM[0].length); if (!path || path === "/") path = "/live"; }
-    else { var seen = ""; try { seen = sessionStorage.getItem("nexusInSystem") || ""; } catch (e) { /* storage blocked */ } if (seen && /^\/(chart|settings|help)(\/|$)/.test(path)) { d.classList.add("in-system"); d.dataset.system = seen; } } /* a tool opened from a system keeps its rail (system-path.js) */
+    else { var seen = ""; try { seen = sessionStorage.getItem("nexusInSystem") || ""; } catch (e) { /* storage blocked */ } if (seen && /^\/(chart|settings|help)(\/|$)/.test(path)) { d.classList.add("in-system"); d.dataset.system = seen; } else if (window.NEXUS_DESK) { d.classList.add("in-system"); d.dataset.system = window.NEXUS_DESK; } } /* a tool opened from a system keeps its rail (system-path.js) */
     var pages = { "/simulator": "simulator", "/trials": "trials", "/": "simulator", "/chart": "chart", "/settings": "settings", "/help": "help" };
     if (sys) { pages["/live"] = "live"; pages["/forward"] = pages["/backtest"] = pages["/reviews"] = "reviews"; pages["/statistics"] = pages["/stats"] = "statistics"; pages["/improve"] = "improve"; pages["/accounts"] = "accounts"; pages["/review"] = pages["/backtest/found"] = pages["/backtest/setups"] = "reviews"; } /* with the old names main.js still opens (PATH_VIEW, PAGE_ALIAS) */
     var tradePage = !!sys && /^\/(trade|review|backtest\/trade|forward\/trade|live\/trade)\/./.test(path);
@@ -490,18 +491,18 @@
       </div>
       <div data-help-pane="cycle" hidden>
       <header class="help-intro"><p class="help-kicker">How it works</p><h2 tabindex="-1">The cycle</h2>
-      <p class="help-lead">You teach the system in the Simulator. A system has its own pages: Live, Backtest and Forward. Everything is in R.</p></header>
+      <p class="help-lead sim-only">You teach the system in the Simulator. A system has its own pages: Live, Backtest and Forward. Everything is in R.</p><p class="help-lead desk-only">An idea is judged in Trials. A setup that holds runs in Live, Backtest and Forward. Everything is in R.</p></header>
       <!--, the trader: "I expected the dialogue to have a diagram showing a cycle ... how the system works": the loop as a
            ring of five steps, two facts in the middle. 2026-11-08, the trader: "have better layout and diagram": the picture is
            drawn at the size it shows (its words read at 13 to 16px), each step under it carries the number of its box -->
-      <figure class="help-cycle" aria-label="The loop: the Simulator, the backtest, live, forward, review and improve, and back to the Simulator">
+      <figure class="help-cycle" aria-label="The loop: the first step, the backtest, live, forward, review and improve, and back to the start">
         <div class="help-pic">
         <svg class="hc hc-ring" viewBox="0 0 760 372" role="img" aria-hidden="true" focusable="false">
           <defs><marker id="hcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           <ellipse class="hc-track" cx="380" cy="200" rx="262" ry="160"/>
           <g class="hc-arrows"><path d="M496.3 56.6 A262 160 0 0 1 600.8 113.9" marker-end="url(#hcArrow)"/><path d="M641.3 188.1 A262 160 0 0 1 594.4 292.0" marker-end="url(#hcArrow)"/><path d="M417.7 358.3 A262 160 0 0 1 342.3 358.3" marker-end="url(#hcArrow)"/><path d="M165.6 292.0 A262 160 0 0 1 118.7 188.1" marker-end="url(#hcArrow)"/><path d="M159.2 113.9 A262 160 0 0 1 263.7 56.6" marker-end="url(#hcArrow)"/></g>
           <g class="hc-mid" transform="translate(380,194)"><text y="-10">Every trade in R</text><text class="hc-s" y="14">nothing moves by itself</text></g>
-          <g class="hc-node" transform="translate(380,40)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">1</text><text class="hc-t" x="-68" y="-5">Simulator</text><text class="hc-s" x="-68" y="16">it learns how you trade</text></g>
+          <g class="hc-node" transform="translate(380,40)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">1</text><g class="sim-only"><text class="hc-t" x="-68" y="-5">Simulator</text><text class="hc-s" x="-68" y="16">it learns how you trade</text></g><g class="desk-only"><text class="hc-t" x="-68" y="-5">Trials</text><text class="hc-s" x="-68" y="16">an idea judged blind</text></g></g>
           <g class="hc-node" transform="translate(629,151)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">2</text><text class="hc-t" x="-68" y="-5">Backtest</text><text class="hc-s" x="-68" y="16">every past day</text></g>
           <g class="hc-node" transform="translate(534,329)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">3</text><text class="hc-t" x="-68" y="-5">Live</text><text class="hc-s" x="-68" y="16">every trade it enters</text></g>
           <g class="hc-node" transform="translate(226,329)"><rect x="-112" y="-33" width="224" height="66" rx="12"/><circle class="hc-badge" cx="-90" cy="0" r="12"/><text class="hc-bn" x="-90" y="5">4</text><text class="hc-t" x="-68" y="-5">Forward</text><text class="hc-s" x="-68" y="16">each trade to its end</text></g>
@@ -510,7 +511,7 @@
         <svg class="hc hc-col" viewBox="0 0 340 470" role="img" aria-hidden="true" focusable="false">
           <defs><marker id="hcArrowCol" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           <g class="hc-arrows"><path d="M140 61 V87" marker-end="url(#hcArrowCol)"/><path d="M140 147 V173" marker-end="url(#hcArrowCol)"/><path d="M140 233 V259" marker-end="url(#hcArrowCol)"/><path d="M140 319 V345" marker-end="url(#hcArrowCol)"/><path d="M273 375 H326 V31 H273.5" marker-end="url(#hcArrowCol)"/></g>
-          <g class="hn-node" transform="translate(8,2)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">1</text><text class="hc-t" x="46" y="25">Simulator</text><text class="hc-s" x="46" y="44">it learns how you trade</text></g>
+          <g class="hn-node" transform="translate(8,2)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">1</text><g class="sim-only"><text class="hc-t" x="46" y="25">Simulator</text><text class="hc-s" x="46" y="44">it learns how you trade</text></g><g class="desk-only"><text class="hc-t" x="46" y="25">Trials</text><text class="hc-s" x="46" y="44">an idea judged blind</text></g></g>
           <g class="hn-node" transform="translate(8,88)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">2</text><text class="hc-t" x="46" y="25">Backtest</text><text class="hc-s" x="46" y="44">every past day</text></g>
           <g class="hn-node" transform="translate(8,174)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">3</text><text class="hc-t" x="46" y="25">Live</text><text class="hc-s" x="46" y="44">every trade it enters</text></g>
           <g class="hn-node" transform="translate(8,260)"><rect x="0" y="0" width="264" height="58" rx="12"/><circle class="hc-badge" cx="24" cy="29" r="12"/><text class="hc-bn" x="24" y="34">4</text><text class="hc-t" x="46" y="25">Forward</text><text class="hc-s" x="46" y="44">each trade to its end</text></g>
@@ -519,7 +520,7 @@
         </svg>
         </div>
         <ol class="hc-steps">
-          <li><b>Simulator.</b> You trade past days blind and say why you took each trade. Each day you finish is kept.</li>
+          <li class="sim-only"><b>Simulator.</b> You trade past days blind and say why you took each trade. Each day you finish is kept.</li><li class="desk-only"><b>Trials.</b> One idea, frozen before any result, is judged on days it never saw and against random entries. Only an idea that holds becomes a setup.</li>
           <li><b>Backtest.</b> The Backtest page holds a system's trades on past days.</li>
           <li><b>Live.</b> The detector runs every setup on every coin, every five minutes. It starts paused, and you start it. Every trade it enters counts.</li>
           <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
@@ -529,7 +530,8 @@
       <div class="help-cols">
       <section><h3 class="help-h">On the rail</h3>
       <ul class="help-pages">
-        <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your simulations: the days you trade and what each one learned</span></li>
+        <li class="desk-only"><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-lock"/></svg></span><b>Trials</b><span>Each idea judged on days it never saw</span></li>
+        <li class="sim-only"><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your simulations: the days you trade and what each one learned</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-settings"/></svg></span><b>Settings</b><span>Your data and the account</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-help"/></svg></span><b>Help</b><span>This page</span></li>

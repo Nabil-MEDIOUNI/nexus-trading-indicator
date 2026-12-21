@@ -65,7 +65,7 @@
     if (id && id !== last) { last = id; keep("nexusSystem", id); }
     if (id && id !== visited) { visited = id; keep("nexusInSystem", id); }
     if (!id && visited && HOME.test(location.pathname)) { visited = ""; keep("nexusInSystem", ""); }
-    const inside = id || (visited && TOOL.test(location.pathname) ? visited : "");
+    const inside = id || (visited && TOOL.test(location.pathname) ? visited : "") || window.NEXUS_DESK || ""; // the desk without the Simulator: every page in its system (server/desk_mode.py)
     d.classList.toggle("on-system", !!id);
     d.classList.toggle("in-system", !!inside);
     if (inside) d.dataset.system = inside; else delete d.dataset.system;

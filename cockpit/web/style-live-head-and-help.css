@@ -498,6 +498,12 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   html.in-system .rail.more-open #settingsBtn { margin-bottom: 6px; }
   .rail .rail-btn[aria-current="page"], .rail #railMore[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   html.in-system .rail:has(#railChart[aria-current="page"], #railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStatistics[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"]) #railMore { color: var(--accent); font-weight: 600; }
+  /* the desk without the Simulator (server/desk_mode.py, 21 Dec 2026): Chart, Live, Reviews, Backtest and More in the bar,
+     Trials in the sheet with the other six */
+  html.desk-mode.in-system .rail #railChart { display: flex; grid-row: 4; grid-column: span 6; min-width: 0; height: 48px; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 0 2px; font-size: 11px; font-weight: 500; }
+  html.desk-mode.in-system .rail.more-open #railTrials { display: flex; grid-column: span 10; min-width: 0; height: 48px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 12px; font-size: 14px; }
+  html.desk-mode.in-system .rail:has(#railChart[aria-current="page"]):not(:has(#railForward[aria-current="page"], #railAccounts[aria-current="page"], #railStatistics[aria-current="page"], #railImprove[aria-current="page"], #helpBtn[aria-current="page"])) #railMore { color: inherit; font-weight: 500; }
+  html.desk-mode.in-system .rail:has(#railTrials[aria-current="page"]) #railMore { color: var(--accent); font-weight: 600; }
 }
 
 /* 2026-11-08, round 2: Live on a phone is one column that scrolls with the page, no box of its own scrolls up and down. The

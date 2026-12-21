@@ -24,6 +24,8 @@ os.environ["NEXUS_JOURNAL_DIR"] = TMP
 # the split itself names its own)
 # with every week Study there is no Check to backtest on: the scout's tests run with no part, as before the split
 os.environ["NEXUS_BACKTEST_PART"] = ""
+# the Simulator shown by default, as before the desk mode (desk_mode.py). test_desk_mode.py turns it off
+os.environ.setdefault("NEXUS_SIMULATOR", "1")
 os.environ["NEXUS_SPLIT_FILE"] = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "fixtures", "split-all-study.json"
 )

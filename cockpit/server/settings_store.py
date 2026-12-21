@@ -59,6 +59,9 @@ SETTINGS_DEFAULTS = {
     # the bodyguard's rules on what Live proposes and the account takes (live_guard.py: earned, oneAtATime, dayStopR,
     # maxDay, maxSide, halfAtPct, hours, fitLimits). His own, so never set here: None, the book takes every trade
     "guard": None,
+    # the trader, 21 Dec 2026: the Simulator and Search hidden until a full system exists. Off, every page opens in the
+    # desk system (desk_mode.py). A test server keeps the Simulator by default (NEXUS_SIMULATOR=1)
+    "simulator": os.environ.get("NEXUS_SIMULATOR") == "1",
 }
 
 
@@ -181,6 +184,8 @@ def set_settings(body):
             cur["paused"] = now
         if "claude" in body:
             cur["claude"] = bool(body["claude"])
+        if "simulator" in body:
+            cur["simulator"] = bool(body["simulator"])
         if "riskPct" in body:
             r = body["riskPct"]
             if not shared._is_number(r) or not 0.1 <= float(r) <= 5:
