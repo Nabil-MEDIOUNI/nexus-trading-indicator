@@ -118,7 +118,7 @@
    "holes": [],
    "expect": {
     "exit": "target",
-    "R": 2.333,
+    "R": 1.75,
     "at": 2,
     "mins": 1
    }
@@ -599,7 +599,7 @@
    "holes": [],
    "expect": {
     "exit": "target",
-    "R": 2.333,
+    "R": 1.75,
     "at": 1,
     "mins": 0
    }

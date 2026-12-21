@@ -147,9 +147,9 @@ class StrictCases(unittest.TestCase):
             position_result.play([], 1, 0, 100, 98, None, strict=True, tick=0.1)
 
 
-def stop_entry_cases():
+def stop_entry_cases(name="position-play-stop-entry-cases.json"):
     with open(
-        os.path.join(HERE, "fixtures", "position-play-stop-entry-cases.json"),
+        os.path.join(HERE, "fixtures", name),
         encoding="utf-8",
     ) as f:
         data = json.load(f)
@@ -299,6 +299,23 @@ class StopEntryCases(unittest.TestCase):
             if c["trade"].get("stopEntry") and c["trade"].get("slipPct")
         }
         self.assertTrue({"target", "stop"} <= slipped, slipped)
+
+
+class RTypedCases(unittest.TestCase):
+    """R on the typed risk (fixtures/position-play-r-typed-cases.json, ADA 2020-09-03 in autolab/theses/ROADA/run.md): a
+    limit that gapped to near its stop cost tens of R when R was measured on the fill's distance to the stop. Both players
+    are held to the same cases."""
+
+    def test_every_r_typed_case(self):
+        for case in stop_entry_cases("position-play-r-typed-cases.json"):
+            with self.subTest(case["name"]):
+                self.assertEqual(py_strict(case), case["expect"])
+
+    def test_the_chart_player_gives_the_same(self):
+        cases = stop_entry_cases("position-play-r-typed-cases.json")
+        for case, got in zip(cases, js_strict(cases)):
+            with self.subTest(case["name"]):
+                self.assertEqual(got, case["expect"])
 
 
 class StoreSilences(unittest.TestCase):

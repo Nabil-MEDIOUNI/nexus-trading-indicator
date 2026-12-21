@@ -1,0 +1,56 @@
+{
+ "note": "R is measured on the typed risk (2026-12-20, ADA 2020-09-03 in autolab/theses/ROADA/run.md). A person sizes a limit or a stop entry on the order he types, entry to stop, before it fills. So R is side times (exit minus fill) over side times (entry minus stop). A fill that gapped past the entry changes the price the trade starts from, never the size. A limit that gaps to near its stop then loses a little, a stop entry that gaps over its entry loses a little more than 1R, and nothing loses tens of R. A market entry has no typed price: its risk is from its fill, as before. A targetR still sets the target from the fill, so the trades are the same and only their R changes. A setup's slipPct makes the fill and the stop exit worse and never the typed risk. Both players are held to these cases (tests/position-play.test.js, tests/test_position_play.py). Times are minutes after the base minute, rows are [minute, open, high, low, close].",
+ "base": 1789999980000,
+ "tick": 0.01,
+ "cases": [
+  {
+   "name": "a long limit gapped to one tick above its stop, then its stop gapped: -0.11R on the typed risk, never -11R",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "target": 102 },
+   "rows": [[0, 100.5, 100.6, 100.2, 100.3], [1, 99.01, 99.05, 99.01, 99.03], [2, 98.9, 98.95, 98.8, 98.85]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -0.11, "at": 2, "mins": 1 }
+  },
+  {
+   "name": "the same limit with a 0.02 percent slip and its stop at its price: -0.05R, never -1.664R",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "target": 102, "slipPct": 0.02 },
+   "rows": [[0, 100.5, 100.6, 100.2, 100.3], [1, 99.01, 99.05, 99.01, 99.03], [2, 99.02, 99.03, 98.99, 99]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -0.05, "at": 2, "mins": 1 }
+  },
+  {
+   "name": "a short limit gapped to one tick under its stop, then its stop gapped: -0.21R, never -21R",
+   "trade": { "side": -1, "entryTime": 0, "entry": 100, "stop": 101, "target": 98 },
+   "rows": [[0, 99.5, 99.8, 99.4, 99.6], [1, 100.99, 100.99, 100.95, 100.97], [2, 101.2, 101.3, 101.1, 101.2]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -0.21, "at": 2, "mins": 1 }
+  },
+  {
+   "name": "a long limit filled at its price with a 0.02 percent slip: the slip costs on the typed risk, -1.04R",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "target": 102, "slipPct": 0.02 },
+   "rows": [[0, 100.2, 100.3, 99.9, 100.1], [1, 100, 100, 98.9, 99]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.04, "at": 1, "mins": 1 }
+  },
+  {
+   "name": "a long stop entry gapped over its entry, then stopped: -1.5R on the typed risk, not -1R",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "target": 103, "stopEntry": true },
+   "rows": [[0, 99.5, 99.8, 99.4, 99.7], [1, 100.5, 100.7, 100.4, 100.6], [2, 100, 100.1, 98.9, 99]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.5, "at": 2, "mins": 1 }
+  },
+  {
+   "name": "a long stop entry gapped over its entry with a target of 2R: the target stays 2 fill risks from the fill, 3R on the typed risk",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "targetR": 2, "stopEntry": true },
+   "rows": [[0, 99.5, 99.8, 99.4, 99.7], [1, 100.5, 100.7, 100.4, 100.6], [2, 100.6, 103.7, 100.5, 103.6]],
+   "holes": [],
+   "expect": { "exit": "target", "R": 3, "at": 2, "mins": 1 }
+  },
+  {
+   "name": "a market entry has no typed price: its risk is from its fill, -1R",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100, "stop": 99, "targetR": 2, "market": true },
+   "rows": [[0, 100.5, 100.6, 100.4, 100.5], [1, 100, 100.1, 98.9, 99]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1, "at": 1, "mins": 1 }
+  }
+ ]
+}

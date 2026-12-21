@@ -209,7 +209,7 @@ class AStopEntry(unittest.TestCase):
         self.assertEqual(
             got["exit"], "target"
         )  # filled at 99.5, risk 1.5, the target 98.0 reached by a tick in the same minute
-        self.assertEqual(got["R"], 1.0)
+        self.assertEqual(got["R"], 1.5)  # 1.5 over the typed risk of 1
 
     def test_without_it_the_same_order_is_a_limit_as_before(self):
         rows = [(0, 101.0, 101.5, 100.5, 101.0)]
@@ -306,12 +306,13 @@ class AStopEntryRow(unittest.TestCase):
             (got["exit"], got["at"], got["R"], got["filledAt"]),
             ("target", AT + 2 * M, 2, AT + M),
         )
-        # a minute that opens past the order fills at its open, the target 2R from there (100.7 + 2 x 1.7 = 104.1)
+        # a minute that opens past the order fills at its open, the target 2R from there (100.7 + 2 x 1.7 = 104.1). R is
+        # on the typed risk, the order to its stop: 3.4 over 1.5
         gap = [rows[0], [AT + M, 100.7, 104.2, 100.6, 104.0, 1]]
         got = backtest_store.outcome_from_minutes(
             dict(f, entry=100.7, target=104.1), gap, AT + 2 * M, 0.01
         )
-        self.assertEqual((got["exit"], got["R"]), ("target", 2))
+        self.assertEqual((got["exit"], got["R"]), ("target", 2.267))
         # nothing reaches the order before it expires: no trade is said
         late = [rows[0], [AT + 10 * M, 100.3, 100.6, 100.2, 100.5, 1]]
         got = backtest_store.outcome_from_minutes(f, late, AT + 11 * M, 0.01)
@@ -327,7 +328,8 @@ class AStopEntryRow(unittest.TestCase):
                 "slipPct", backtest_store._backtest_trade(dict(R_ROW, slipPct=bad))
             )
         # a buy stop at 100, stop 99, 2R from the fill. With a 0.5 percent slip it fills at 100.5 (risk 1.5, target 103.5),
-        # so the 103 high that ends it at +2R without a slip does not reach its target, and the stop at 99 fills at 98.505
+        # so the 103 high that ends it at +2R without a slip does not reach its target, and the stop at 99 fills at 98.505.
+        # R on the typed risk of 1: -1.995
         f = {
             "side": 1,
             "orderAt": AT,
@@ -351,7 +353,7 @@ class AStopEntryRow(unittest.TestCase):
             dict(f, slipPct=0.5), rows, AT + 3 * M, 0.1
         )
         self.assertEqual(
-            (slipped["exit"], slipped["R"], slipped["at"]), ("stop", -1.33, AT + 2 * M)
+            (slipped["exit"], slipped["R"], slipped["at"]), ("stop", -1.995, AT + 2 * M)
         )
 
     def test_the_server_settles_an_imported_stop_entry_with_the_backtests_r(self):

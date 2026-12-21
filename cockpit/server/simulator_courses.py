@@ -2128,6 +2128,7 @@ def _settle(cid, rid):
             ran_to,
             res["exit"],
             res.get("R"),
+            entry=pos["entry"] if plan else None,
         )
     elif S._num(pos.get("entry")) and pos["entry"]:
         # a plan that never filled keeps its stop distance too, from its entry (the review of Chapter 4, L6)
@@ -2146,16 +2147,21 @@ def _settle(cid, rid):
     return course(cid)
 
 
-def excursions(rows, side, fill, filled_at, stop, until, exit_, R=None):
+def excursions(rows, side, fill, filled_at, stop, until, exit_, R=None, entry=None):
     """What PLAN.md Chapter 4 saves with a result beside its R: the worst point against him and the best point for him, in R,
     and the stop's distance in percent of the fill. From the fill's minute to the minute it ended in, never a point that
     may not have been his (the review of Chapter 4, M3, M4, L1):
       the fill's minute adds no best when the fill was not its open (a limit filled inside it: its high may have come first)
       the last minute of a stop or a target adds no best past the exit: the best of a target is its own R at least
       a stop's worst is its own R: at the stop, or past it through a gap
+    entry: a plan's typed entry. Its R is on the typed risk, entry to stop, as play_strict measures the result, so a plan
+    that gapped to near its stop has no worst point of tens of R. Left out, the risk is from the fill
     """
     risk = abs(fill - stop)
     if not risk:
+        return {}
+    sized = abs(entry - stop) if entry is not None else risk
+    if not sized:
         return {}
     worst = best = 0.0
     for x in rows:
@@ -2164,9 +2170,9 @@ def excursions(rows, side, fill, filled_at, stop, until, exit_, R=None):
         hi, lo = (x[2], x[3]) if side == 1 else (-x[3], -x[2])
         inside = x[0] == filled_at and abs(x[1] - fill) > 1e-12
         ended = x[0] == until and exit_ in ("stop", "target")
-        worst = min(worst, (lo - side * fill) / risk)
+        worst = min(worst, (lo - side * fill) / sized)
         if not (inside or ended):
-            best = max(best, (hi - side * fill) / risk)
+            best = max(best, (hi - side * fill) / sized)
     if exit_ == "stop" and isinstance(R, (int, float)):
         worst = R
     if exit_ == "target" and isinstance(R, (int, float)):

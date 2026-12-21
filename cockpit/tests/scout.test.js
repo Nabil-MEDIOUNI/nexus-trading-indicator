@@ -40,7 +40,8 @@ test("every planted setup is a trade: filled at the evening's open away, its tar
       const fill = d.evening.to; // the open away: under the entry, filled at that open
       assert.strictEqual(tr.filled, d.evening.at, `${coin} ${i}: the fill's minute`);
       assert.strictEqual(tr.exit, "target", `${coin} ${i}`);
-      assert.ok(Math.abs(tr.R - Math.round(((target - fill) / (fill - stop)) * 1000) / 1000) < 0.0011, `${coin} ${i}: R ${tr.R}`);
+      // R on the typed risk, entry to stop: the gap to the open moves the fill, never the size (fixtures/position-play-r-typed-cases.json)
+      assert.ok(Math.abs(tr.R - Math.round(((target - fill) / (entry - stop)) * 1000) / 1000) < 0.0011, `${coin} ${i}: R ${tr.R}`);
       // the target's minute: the first after the fill whose high is through it
       const after = minutes.all(coin, d.evening.at + MIN, d.start + 2 * H.DAY).find((m) => m.h > target);
       assert.strictEqual(tr.at, after.t, `${coin} ${i}: the target's minute`);

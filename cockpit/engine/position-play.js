@@ -90,7 +90,9 @@
   // the stop or the target is "no trade" with its why. The stop counts on a touch from the fill minute on and fills at the
   // worse of the stop and the minute's open. The target counts on a trade through by one tick, from the fill minute when the
   // fill was at its open, else from the next one (the order inside the fill minute is not known). A minute touching both counts
-  // the stop. trade.targetR sets the target from the fill instead of trade.target. R is measured on the risk from the fill.
+  // the stop. trade.targetR sets the target from the fill instead of trade.target. R is measured on the typed risk, entry to stop,
+  // as a person sizes the order before it fills (ADA 2020-09-03, autolab/theses/ROADA/run.md: a limit that gapped to near its
+  // stop came to -63R on the fill's distance). A market entry has no typed price: its risk is from its fill.
   // The order's own rules, each asked for on the trade: cancelOnTarget (the best price from the order to the minute before the
   // fill already a tick through the target: "cancelled"), expiresAt (minutes from it on no longer fill a limit).
   // stopEntry: the order is a stop entry, not a limit, the twin of position_result.play_strict's stop_entry. It fills on the first
@@ -99,8 +101,8 @@
   // target counts from the fill minute when the fill was at its open, else from the next one, as for a limit. Off unless
   // asked for, nothing else changes (tests/fixtures/position-play-stop-entry-cases.json holds both players to it).
   // slipPct: a setup's own slip in percent of the price, a side, the twin of play_strict's slip_pct (setups/near7: 0.02). The
-  // fill is that much worse, the risk and a targetR are measured from it, a stop exit fills that much worse too, the target
-  // at its price. Left out, nothing changes.
+  // fill is that much worse, a targetR is measured from it, a stop exit fills that much worse too, the target at its price.
+  // The typed risk stays entry to stop. Left out, nothing changes.
   const EPS = 0.02; // in ticks: float noise, far under any real price step (the same in server/position_result.py)
   function playStrict(bars, trade, holes, tick) {
     if (!(tick > 0)) throw new Error("the strict mode needs the coin's tick");
@@ -109,7 +111,7 @@
     const none = { exit: "not triggered", R: null, at: null, mins: null };
     const noTrade = (why) => ({ exit: "no trade", why, R: null, at: null, mins: null });
     const blind = blindFrom(holes, entryTime), thr = tick * (1 - EPS);
-    let fill = null, filledAt = null, from = null, risk = null, target = null, best = null;
+    let fill = null, filledAt = null, from = null, risk = null, target = null, best = null, sized = null;
     for (const b of list) {
       const t = b.time;
       if (t < entryTime) continue;
@@ -133,6 +135,8 @@
         if (trade.slipPct) fill = fill * (1 + side * trade.slipPct / 100);
         filledAt = t; risk = side * (fill - stop);
         if (!(risk > 0)) return noTrade("fill beyond the stop");
+        sized = market ? risk : side * (trade.entry - stop); // the risk the size was typed on
+        if (!(sized > 0)) return noTrade("entry beyond the stop");
         target = trade.targetR != null ? fill + side * trade.targetR * risk : trade.target;
         if (!(side * (target - fill) > 0)) return noTrade("fill beyond the target");
         if (trade.cancelOnTarget && best != null && side * (best - target) >= thr) return { exit: "cancelled", why: "the target reached before the fill", R: null, at: null, mins: null };
@@ -142,7 +146,7 @@
       if (hitStop || hitTarget) {
         let price = hitStop ? (side === 1 ? Math.min(stop, b.open) : Math.max(stop, b.open)) : target;
         if (hitStop && trade.slipPct) price = price * (1 - side * trade.slipPct / 100);
-        return { exit: hitStop ? "stop" : "target", R: round3((side * (price - fill)) / risk), at: t, mins: roundHalfEven((t - filledAt) / MIN) };
+        return { exit: hitStop ? "stop" : "target", R: round3((side * (price - fill)) / sized), at: t, mins: roundHalfEven((t - filledAt) / MIN) };
       }
     }
     if (blind != null) return unknown(blind);

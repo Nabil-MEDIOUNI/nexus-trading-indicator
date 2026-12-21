@@ -357,12 +357,15 @@ def open_position(c):
 
 
 def filled_r(p):
-    """The target's R from the fill, or None before the fill or when the fill is beyond the stop or the target."""
+    """The target's R from the fill, or None before the fill or when the fill is beyond the stop or the target. A plan is
+    sized on its typed entry and stop, so its R is on that risk, as play_strict measures the result (a plan that gapped to
+    near its stop is not a target of tens of R). A position placed at the price is sized on its fill."""
     if "fill" not in p:
         return None
     side = 1 if p["side"] == "long" else -1
     risk, reward = side * (p["fill"] - p["stop"]), side * (p["target"] - p["fill"])
-    return round(reward / risk, 2) if risk > 0 and reward > 0 else None
+    sized = side * (p["entry"] - p["stop"]) if p.get("plan") else risk
+    return round(reward / sized, 2) if risk > 0 and reward > 0 and sized > 0 else None
 
 
 def shown_price(c, p, v):
@@ -572,7 +575,8 @@ def view(c, rid, r):
                     abs(p["target"] - p["entry"]) / abs(p["entry"] - p["stop"]), 2
                 ),
                 # what it filled at (the open of the minute after it was placed, as the strict player fills) and the
-                # target's R from that fill, once that minute has closed. The result's R is measured from the fill
+                # target's R from that fill, once that minute has closed. The result's R is from the fill, on the risk
+                # the position was sized on (a plan's typed entry to its stop)
                 "fill": shown_price(c, p, p["fill"]) if "fill" in p else None,
                 "filled_at": p["filled_at"] + s if "filled_at" in p else None,
                 "filled_r": filled_r(p),

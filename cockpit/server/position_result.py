@@ -77,14 +77,17 @@ def play_strict(
     is already beyond it. A fill already beyond the stop or the target is "no trade" with its why. The stop counts on a
     touch from the fill minute on and fills at the worse of the stop and the minute's open. The target counts on a trade
     through by one tick, from the fill minute when the fill was at its open, else from the next one. A minute touching both
-    counts the stop. target_r sets the target from the fill instead of target. R is measured on the risk from the fill. The
+    counts the stop. target_r sets the target from the fill instead of target. R is measured on the typed risk, entry to
+    stop, as a person sizes the order before it fills (ADA 2020-09-03, autolab/theses/ROADA/run.md: a limit that gapped to
+    near its stop came to -63R on the fill's distance). A market entry has no typed price: its risk is from its fill. The
     order's own rules, each asked for: cancel_on_target (the best price from the order to the minute before the fill already a
     tick through the target: cancelled), expires_at (minutes from it on no longer fill a limit). stop_entry: the order is a stop
     entry, not a limit: it fills on the first minute that touches its price from the other side (a buy stop at or above it, a
     sell stop at or below it), at the worse of its price and the minute's open, as the stop exit does (an entry
     when price trades back through a level). Off by default, nothing else changes. slip_pct: a setup's own slip in percent
-    of the price, a side (setups/near7: 0.02, as its lab run plays it). The fill is that much worse, the risk and a target_r
-    are measured from it, and a stop exit fills that much worse too. The target fills at its price. 0 by default: every
+    of the price, a side (setups/near7: 0.02, as its lab run plays it). The fill is that much worse, a target_r is
+    measured from it, and a stop exit fills that much worse too. The target fills at its price. The typed risk stays entry
+    to stop. 0 by default: every
     other setup plays as before. info: a dict the caller gives to learn more
     than the result, never read here: "fill" and "filled_at" once the order filled, and "touched" when a minute reached a
     limit's price without trading through it while it waited."""
@@ -131,6 +134,11 @@ def play_strict(
             risk = side * (fill - stop)
             if not risk > 0:
                 return no_trade("fill beyond the stop")
+            sized = (
+                risk if market else side * (entry - stop)
+            )  # the risk the size was typed on
+            if not sized > 0:
+                return no_trade("entry beyond the stop")
             if target_r is not None:
                 target = fill + side * target_r * risk
             if not side * (target - fill) > 0:
@@ -156,7 +164,7 @@ def play_strict(
                 price = target
             return {
                 "exit": "stop" if hit_stop else "target",
-                "R": round(side * (price - fill) / risk, 3),
+                "R": round(side * (price - fill) / sized, 3),
                 "at": t,
                 "mins": round((t - filled_at) / MIN),
             }

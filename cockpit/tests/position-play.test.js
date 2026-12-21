@@ -136,3 +136,17 @@ test("strict without a target, or with minutes that have no open, is refused", (
   assert.throws(() => P.play([], { side: 1, entryTime: 0, entry: 100, stop: 98 }, [], { strict: true, tick: 0.1 }), /target/);
   assert.throws(() => P.play([{ time: 0, high: 101, low: 99, close: 100 }], { side: 1, entryTime: 0, entry: 100, stop: 98, target: 103 }, [], { strict: true, tick: 0.1 }), /open/);
 });
+
+// R on the typed risk (fixtures/position-play-r-typed-cases.json, ADA 2020-09-03 in autolab/theses/ROADA/run.md): a limit that
+// gapped to near its stop cost tens of R when R was measured on the fill's distance. tests/test_position_play.py holds the
+// server's player to the same cases.
+const rTyped = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "position-play-r-typed-cases.json"), "utf8"));
+for (const c of rTyped.cases) {
+  test(`R typed: ${c.name}`, () => {
+    const base = rTyped.base, tr = c.trade;
+    const bars = c.rows.map((r) => ({ time: base + r[0] * MIN, open: r[1], high: r[2], low: r[3], close: r[4] }));
+    const trade = { side: tr.side, entryTime: base + Math.round(tr.entryTime * MIN), entry: tr.entry, stop: tr.stop, target: tr.target, targetR: tr.targetR, market: !!tr.market, stopEntry: !!tr.stopEntry, slipPct: tr.slipPct };
+    const want = Object.assign({}, c.expect, { at: base + c.expect.at * MIN });
+    assert.deepStrictEqual(P.play(bars, trade, [], { strict: true, tick: rTyped.tick }), want);
+  });
+}

@@ -87,10 +87,10 @@ class OpenAtThePrice(unittest.TestCase):
 class TargetFromTheFillMinute(unittest.TestCase):
     def test_a_limit_filled_on_a_gap_counts_its_target_in_the_fill_minute(self):
         # a buy limit at 100: the minute opens at 99 (a gap through it) and fills there, then trades 110.6 (the target
-        # 110 by more than a tick) in the same minute. The next minute would stop it
+        # 110 by more than a tick) in the same minute. The next minute would stop it. R on the typed risk: 11 over 5
         rows = [row(0, 99, 110.6, 98.5, 110), row(1, 110, 110.2, 94, 95)]
         got = strict(rows, 1, 100, 95, 110)
-        self.assertEqual((got["exit"], got["R"], got["mins"]), ("target", 2.75, 0))
+        self.assertEqual((got["exit"], got["R"], got["mins"]), ("target", 2.2, 0))
 
 
 class CancelOnTarget(unittest.TestCase):

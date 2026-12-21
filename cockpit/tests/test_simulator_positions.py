@@ -624,5 +624,38 @@ class PlayingFromMidnight(Playing):
     DAY_FROM = 0
 
 
+class RTypedPlan(unittest.TestCase):
+    """A plan is sized on its typed entry and stop (fixtures/position-play-r-typed-cases.json, ADA 2020-09-03 in
+    autolab/theses/ROADA/run.md). Its target's R and its worst and best points are on that risk, as its result is. A plan
+    that gapped to one tick above its stop never shows tens of R."""
+
+    def test_the_target_r_of_a_gapped_plan_is_on_its_typed_risk(self):
+        p = {
+            "side": "long",
+            "plan": True,
+            "entry": 100.0,
+            "stop": 99.0,
+            "target": 102.0,
+            "fill": 99.01,
+        }
+        self.assertEqual(S.filled_r(p), 2.99)  # (102 - 99.01) / (100 - 99), never 299
+        placed = dict(p, plan=False, entry=100.0, fill=100.2)
+        self.assertEqual(
+            S.filled_r(placed), 1.5
+        )  # placed at the price: sized on its fill, as before
+
+    def test_the_worst_point_of_a_gapped_plan_is_on_its_typed_risk(self):
+        M = 60000
+        rows = [
+            [0, 99.01, 99.05, 99.01, 99.03, 1.0],
+            [M, 98.9, 98.95, 98.8, 98.85, 1.0],
+        ]
+        got = C.excursions(rows, 1, 99.01, 0, 99.0, M, "stop", -0.11, entry=100.0)
+        self.assertEqual((got["worst_R"], got["best_R"]), (-0.11, 0.04))
+        self.assertEqual(
+            got["stop_pct"], 0.01
+        )  # the stop's distance stays in percent of the fill
+
+
 if __name__ == "__main__":
     unittest.main()

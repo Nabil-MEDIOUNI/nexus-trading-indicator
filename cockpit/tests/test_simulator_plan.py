@@ -424,7 +424,8 @@ class EdgeCases(KnownDays):
         c, r, d = self.day("taken")
         e = d["evening"]
         self.to(1250, "m1")
-        # planned 0.1 under the last close, filled 0.2 under it at the open away: the risk is from the fill
+        # planned 0.1 under the last close, filled 0.2 under it at the open away: the result is from the fill, on the
+        # typed risk (the plan's entry to its stop, 0.3), as a person sizes it
         self.plan(
             "p1", "long", e["from"] - 0.1, e["from"] - 0.4, e["from"] + 0.02, 1250
         )
@@ -433,7 +434,7 @@ class EdgeCases(KnownDays):
         )  # back up to the last close by minute 1320, then on: through the target
         res = got["positions"][0]["result"]
         self.assertEqual(res["exit"], "target")
-        self.assertAlmostEqual(res["R"], (0.2 + 0.02) / (0.4 - 0.2), places=2)
+        self.assertAlmostEqual(res["R"], (0.2 + 0.02) / (0.4 - 0.1), places=2)
 
     def test_a_target_the_price_is_already_past_makes_the_plan_void_at_its_fill(self):
         c, r, d = self.day("taken")
