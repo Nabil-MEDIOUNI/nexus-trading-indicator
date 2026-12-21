@@ -34,6 +34,7 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   let shown = false, lastPath = "", token = 0, busy = false;
+  let retiredOpen = false; // the Retired fold, open or closed, kept across a redraw of the list
   let list = null, archived = [], sim = null, days = []; // his simulations, and the one on screen with its days
   const frame = (on) => document.documentElement.classList.toggle("review-on", on); // the Reviews page's full width layout, for a day
   const body = () => $("simulatorBody");
@@ -120,7 +121,9 @@
     const table = (rows, id, label) => `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${label}"><table class="rp-table" id="${id}"><caption class="sr">${label}</caption><thead><tr><th scope="col">Simulation</th><th scope="col">Style</th><th scope="col" class="num">Days</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Passes</th><th scope="col" class="num">Result</th><th scope="col">The system is</th><th scope="col"><span class="sr">Its next day</span></th></tr></thead>`
       + `<tbody>${rows.map(row).join("")}</tbody></table></div>`;
     const head = `<div class="rp-head sim-head"><h2>Simulator</h2><a class="btn" href="/simulator/new">${ic("plus", "sm")}<span>New simulation</span></a></div>`;
-    const old = archived.length ? `<details class="rp-card sim-list sim-archived"><summary>${ic("down", "sm sim-chev")}<b>Retired</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Retired")}</details>` : "";
+    // the Retired fold keeps the state he left it in when the list is drawn again (IDEAS.md of 2026-11-25): an action on a
+    // retired row keeps its row, and its menu button, in view
+    const old = archived.length ? `<details class="rp-card sim-list sim-archived"${retiredOpen ? " open" : ""}><summary>${ic("down", "sm sim-chev")}<b>Retired</b><span class="k">${plural(archived.length, "simulation", "simulations")}</span></summary>${table(archived, "simArchived", "Retired")}</details>` : "";
     if (!list.length) { body().innerHTML = head + daysWait() + emptyState(EMPTY.none) + old; return; }
     body().innerHTML = head + daysWait() + `<div class="rp-card sim-list">${table(list, "simList", "Your simulations")}</div>` + old;
   }
@@ -153,11 +156,14 @@
     // a question he says no to gives focus back to the menu button it came from, not to the closed menu
     const back = () => { const b = document.querySelector(`[data-more="${CSS.escape(id)}"]`); if (b) b.focus(); };
     // after the list is drawn again: its own menu button, or the one now at its place (a row deleted), or New simulation
-    const seen = () => [...document.querySelectorAll("#simulatorBody [data-more]")].filter((b) => b.offsetParent);
+    // a button inside the closed Retired fold keeps an offsetParent but cannot take focus: it is not seen
+    const seen = () => [...document.querySelectorAll("#simulatorBody [data-more]")].filter((b) => b.offsetParent && !b.closest("details:not([open])"));
     const at = seen().findIndex((b) => b.dataset.more === id);
     const after = () => {
       const now = seen(), own = now.find((b) => b.dataset.more === id);
-      const b = own || now[Math.min(Math.max(at, 0), now.length - 1)] || document.querySelector('#simulatorBody a[href="/simulator/new"]');
+      // a row that moved into a closed Retired fold: the fold's own line, where it now is
+      const fold = !own && archived.some((y) => y.id === id) ? document.querySelector("#simulatorBody .sim-archived:not([open]) > summary") : null;
+      const b = own || fold || now[Math.min(Math.max(at, 0), now.length - 1)] || document.querySelector('#simulatorBody a[href="/simulator/new"]');
       if (b) b.focus();
     };
     let body_ = {};
@@ -1047,11 +1053,15 @@
     const m = $("simRowMenu");
     if (m && m.dataset.for && !e.target.closest("#simRowMenu, [data-more]")) closeMenu();
   });
-  document.addEventListener("keydown", (e) => {
+  // the Retired fold's state, kept for the next drawing of the list (toggle does not bubble: caught on the way down)
+  document.addEventListener("toggle", (e) => { if (e.target.matches && e.target.matches(".sim-archived")) retiredOpen = e.target.open; }, true);
+  // on the way down, so a key the open menu takes reaches no other handler of the page
+  window.addEventListener("keydown", (e) => {
     const m = $("simRowMenu"); if (!m || !m.matches(":popover-open, [data-open]")) return;
     // Escape, and Tab out of the menu, close it and give focus back to its button: Tab then goes on from there
     if (e.key === "Escape" || (e.key === "Tab" && m.contains(document.activeElement))) {
-      if (e.key === "Tab") e.preventDefault();
+      e.preventDefault();
+      if (e.key === "Escape") e.stopImmediatePropagation(); // the menu's Escape is its own: no other handler of the page acts on it
       const b = document.querySelector(`[data-more="${m.dataset.for}"]`); closeMenu(); if (b) b.focus();
     }
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && m.contains(document.activeElement)) {
@@ -1059,7 +1069,7 @@
       const items = [...m.querySelectorAll(".menu-item")], i = items.indexOf(document.activeElement);
       items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
     }
-  });
+  }, true);
   document.addEventListener("submit", (e) => {
     if (e.target.id === "simNewForm") { e.preventDefault(); return create(); }
     if (e.target.id === "simSetForm") { e.preventDefault(); return saveSettings(); }

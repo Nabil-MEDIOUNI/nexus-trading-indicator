@@ -69,6 +69,43 @@ test("copy, pause, resume, retire and bring back a simulation with the keyboard"
   await expect(row("London mornings")).toHaveCount(1);
 });
 
+// the Retired fold keeps its state across a redraw, and focus stays on the row it acted on (found 2026-11-25)
+test("an action on a retired row keeps the Retired fold open and its own menu button focused, Escape stays in the menu", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  for (const [name, key] of [["Kept one", "fold-a"], ["Old one", "fold-b"], ["Older one", "fold-c"]]) {
+    expect((await post(page, "/api/v1/courses", { name, style: "swing", sessions: ["london"] }, key)).status).toBe(201);
+  }
+  await page.goto(`/simulator?asof=${ASOF}`);
+  await choose(page, "Old one", "Retire");
+  await choose(page, "Older one", "Retire");
+  const fold = page.locator(".sim-archived");
+  // retiring a row leaves it closed, and focus goes to the fold's own line, where the row now is
+  await expect(fold).not.toHaveAttribute("open", "");
+  await expect(fold.locator("summary")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(fold).toHaveAttribute("open", "");
+  await choose(page, "Old one", "Rename");
+  await expect(page.locator("#simRename")).toBeVisible();
+  await page.locator("#simRenameName").fill("Old one renamed");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#simArchived").getByRole("link", { name: "Old one renamed", exact: true })).toBeVisible();
+  await expect(fold, "the fold is still open after the redraw").toHaveAttribute("open", "");
+  await expect(page.getByRole("button", { name: "More for Old one renamed" })).toBeFocused();
+  // Escape closes the menu and reaches nothing else: the page stays where it is
+  let other = 0;
+  await page.exposeFunction("otherEscape", () => { other++; });
+  await page.evaluate(() => document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.otherEscape(); }));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#simRowMenu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#simRowMenu")).toBeHidden();
+  await expect(page.getByRole("button", { name: "More for Old one renamed" })).toBeFocused();
+  await page.waitForTimeout(100);
+  expect(other, "no other Escape handler of the page acts").toBe(0);
+  await expect(page).toHaveURL(/\/simulator\?/);
+});
+
 // focus walks forward with Tab to the element, then Enter or Space acts on it
 async function tabTo(page, locator, key = "Enter") {
   for (let i = 0; i < 120 && !(await locator.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
