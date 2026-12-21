@@ -14,9 +14,15 @@ from unittest import mock
 
 import test_server as base  # the shared server setup first, never the real cockpit/data
 
+import accounts_api
 import backtest_store
+import live_choices
+import live_shown
 import reviews_store
 import server
+import settings_store
+import shared
+import test_live_choices as LC
 
 
 def as_dump_wrote_it(value, indent):
@@ -225,6 +231,75 @@ class TheReviewTradesAreNeverTheOldOnes(base.ServerCase):
         ) as res:
             self.assertIsNone(res.headers["Content-Encoding"])
             self.assertEqual(res.read(), fresh)
+
+
+class TheBookIsNeverTheOldOne(LC.Base):
+    """accounts_api keeps the present book until the rows, his choices, the shown trades or his settings change, or the
+    minute turns: write, then read gives the new value."""
+
+    def setUp(self):
+        super().setUp()
+        settings_store.set_settings({"account": {"count": 2}})
+        self.addCleanup(settings_store.set_settings, {"account": {"count": 1}})
+        accounts_api._book_kept.clear()
+        self.now = LC.T0 + 30 * LC.H
+        tick = mock.patch.object(accounts_api.clock, "now_ms", lambda: self.now)
+        tick.start()
+        self.addCleanup(tick.stop)
+        self.played = 0
+        real = accounts_api.live_guard.play_confirmed
+
+        def counted(*a, **k):
+            self.played += 1
+            return real(*a, **k)
+
+        guard = mock.patch.object(accounts_api.live_guard, "play_confirmed", counted)
+        guard.start()
+        self.addCleanup(guard.stop)
+
+    def book(self):
+        return accounts_api.book_of(backtest_store.backtest_trades(shared.REVIEWS_DIR))
+
+    def test_each_file_and_the_minute_give_a_new_book_and_a_read_between_keeps_it(self):
+        self.put([LC.live(1), LC.live(2)])
+        a = "live|BTC|k1|1|1"
+        self.book()  # the first reading writes the shown trades: their file changes once
+        n = self.played
+        first = self.book()
+        self.assertEqual(self.played, n)  # kept: nothing changed
+        self.assertEqual(first, self.book())
+        self.assertEqual(first["marks"][a]["accountId"], "1.1")
+        # a caller that changes its copy never reaches the next caller
+        first["marks"][a]["book"] = "changed in memory only"
+        self.assertEqual(self.book()["marks"][a]["book"], "next")
+        # his choice
+        live_choices.choose(
+            {"id": a, "choice": "take", "reason": "Other", "account": "1.1"}
+        )
+        self.assertTrue(self.book()["marks"][a].get("confirmed"))
+        # his settings
+        settings_store.set_settings({"account": {"count": 3}})
+        self.assertEqual(self.book()["state"]["slots"], 3)
+        # the rows
+        self.put([LC.played(1, 1.5), LC.live(2)])
+        lanes = self.book()["state"]["lanes"]
+        self.assertEqual(lanes[0]["equityPct"], 1.5)
+        # the shown trades
+        n = self.played
+        live_shown.add(["live|BTC|k1|99|1"], self.now)
+        self.book()
+        self.assertEqual(self.played, n + 1)
+        # the minute
+        self.now += 60000
+        self.book()
+        self.assertEqual(self.played, n + 2)
+        self.book()
+        self.assertEqual(self.played, n + 2)
+        # a reading of another minute or other ids is never kept
+        accounts_api.book_of(
+            backtest_store.backtest_trades(shared.REVIEWS_DIR), now_ms=self.now
+        )
+        self.assertEqual(self.played, n + 3)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ account it played, and a fresh start."""
 
 import logging
 import os
+import pickle
 import shutil
 import time
 
@@ -75,6 +76,56 @@ def book_of(items, now_ms=None, confirmed=None, shown=None):
     present = now_ms is None and shown is None
     now_ms = now_ms or clock.now_ms()
     live = [f for f in items if f.get("source") == "live" and not f.get("archived")]
+    key = _book_key(live, now_ms) if present and confirmed is None else None
+    hit = _book_kept.get("book")
+    if key is not None and hit and hit[0] == key:
+        return pickle.loads(hit[1])
+    out = _book_of(live, now_ms, confirmed, shown, present)
+    if key is not None:
+        # kept only when its files stood still while it was played. The shown file it wrote itself is read again
+        after = _book_key(live, now_ms)
+        if after[:2] + after[3:] == key[:2] + key[3:]:
+            _book_kept["book"] = (after, pickle.dumps(out, pickle.HIGHEST_PROTOCOL))
+    return out
+
+
+# The present book is played by every Live and Accounts read and by each take: it is kept until one of its files changes
+# (the rows, his choices, the trades Live showed, his settings) or the minute turns. Every caller gets its own copy.
+_book_kept = {}
+
+
+def _stamp(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size, st.st_ino)
+
+
+def _book_key(live, now_ms):
+    """What the present book is built on: its files' stamps, the minute and the rows it was given (their id and state)."""
+    return (
+        _stamp(backtest_store._backtest_trades_path(shared.REVIEWS_DIR)),
+        _stamp(live_choices._path()),
+        _stamp(live_shown._path()),
+        _stamp(settings_store.SETTINGS_FILE),
+        int(now_ms) // 60000,
+        hash(
+            tuple(
+                (
+                    f.get("id"),
+                    (f.get("live") or {}).get("state"),
+                    f.get("entry"),
+                    (f.get("result") or {}).get("R"),
+                    str(f.get("plan")),
+                )
+                for f in live
+            )
+        ),
+    )
+
+
+def _book_of(live, now_ms, confirmed, shown, present):
     if confirmed is None:
         ids = live_choices.confirmed_accounts()
     elif isinstance(confirmed, dict):
@@ -174,7 +225,26 @@ def accounts_api():
                 )
             )
         out.append(dict(a, trades=trades))
-    return {"accounts": out[::-1], "state": bk["state"]}
+    # each parked trade with its market and its reason in words, as the page shows it
+    parked = []
+    for p in bk["state"].get("parked") or []:
+        f = by_id.get(p["id"]) or {}
+        why = (
+            "Every account had a trade open."
+            if p.get("why") == "open"
+            else live_guard.WHY.get(p.get("why"))
+        )
+        parked.append(
+            dict(
+                p,
+                coin=f.get("coin"),
+                side=f.get("side"),
+                tf=f.get("tf"),
+                family=setup_trades.setup_family(f.get("setup")),
+                whyText=reviews_replies.plain_text(why) if why else None,
+            )
+        )
+    return {"accounts": out[::-1], "state": dict(bk["state"], parked=parked)}
 
 
 def start_fresh(body):

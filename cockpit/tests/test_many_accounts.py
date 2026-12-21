@@ -24,6 +24,7 @@ import accounts_api
 import backtest_store
 import live_choices
 import live_guard as LG
+import live_shown
 import settings_store
 import shared
 import test_live_choices as LC
@@ -585,6 +586,13 @@ class ConfirmPerAccount(LC.Base):
         self.assertEqual(after["accounts"], before["accounts"])
         self.assertEqual(after["state"]["lanes"], before["state"]["lanes"])
 
+    def test_the_record_shown_before_a_take_names_its_account(self):
+        self.put([LC.live(1), LC.live(2)])
+        got = [live_choices.record_of(f"live|BTC|k1|{i}|1") for i in (1, 2)]
+        self.assertEqual(
+            [(r["proposed"], r["account"]) for r in got], [(True, "1.1"), (True, "2.1")]
+        )
+
     def test_the_accounts_page_reads_every_slot(self):
         self.put([LC.live(1)])
         live_choices.choose(
@@ -599,6 +607,35 @@ class ConfirmPerAccount(LC.Base):
         self.assertEqual(got["state"]["slots"], 2)
         self.assertEqual(sorted(a["id"] for a in got["accounts"]), ["1.1", "2.1"])
         self.assertEqual({a["phase"] for a in got["accounts"]}, {"evaluation"})
+
+    def test_the_accounts_page_shows_each_parked_trade_with_its_market_and_reason(self):
+        # one at a time, and both accounts hold a trade he took: a third alert that enters finds no free account
+        settings_store.set_settings({"guard": {"oneAtATime": True}})
+        self.addCleanup(settings_store.set_settings, {"guard": None})
+        self.put([LC.live(1), LC.live(2)])
+        for i, acct in ((1, "1.1"), (2, "2.1")):
+            live_choices.choose(
+                {
+                    "id": f"live|BTC|k1|{i}|1",
+                    "choice": "take",
+                    "reason": "Other",
+                    "account": acct,
+                }
+            )
+        held = lambda i: LC.live(  # noqa: E731
+            i,
+            entry=101.0,
+            stop=99.0,
+            target=104.0,
+            live={"state": "active", "since": LC.T0 + i * H},
+        )
+        self.put([held(1), held(2), held(3)])
+        live_shown.add(["live|BTC|k1|3|1"], LC.T0)  # Live showed it to him
+        parked = accounts_api.accounts_api()["state"]["parked"]
+        self.assertEqual(
+            [(p["id"], p["coin"], p["side"], p["whyText"]) for p in parked],
+            [("live|BTC|k1|3|1", "BTC", 1, "Every account had a trade open.")],
+        )
 
 
 def world(seed, days=40, per_day=10):

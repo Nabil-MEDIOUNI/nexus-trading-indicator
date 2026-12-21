@@ -498,12 +498,15 @@ def record_of(tid):
     )
     if f is None:
         raise HttpError(404, "not_found", "No such alert on Live.")
+    props = proposed_accounts(trades)
     return {
         "id": tid,
         "facts": _facts(f),
         "record": record(trades, f),
         # a take is offered only for a trade the bodyguard proposes, a skip only while it is open
-        "proposed": tid in proposed_ids(trades),
+        "proposed": tid in props,
+        # the account it is proposed to ("k.n"): a take names it
+        "account": props.get(tid),
         "filled": _filled(f),
     }
 
