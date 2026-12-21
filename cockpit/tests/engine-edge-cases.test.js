@@ -10,6 +10,8 @@ const M = require("../engine/market.js");
 const FVG = require("../engine/fvg.js");
 const SR = require("../engine/sr-channels.js");
 const LQ = require("../engine/liquidity-swings.js");
+const XS = require("../engine/external-swing.js");
+const SW = require("../engine/session-sweep.js");
 
 const MIN = 60000, HOUR = 60 * MIN;
 // a seeded random walk of n candles of `ms` from t0 (mulberry32)
@@ -31,6 +33,7 @@ const SERIES = {
   ema: (b) => M.emaChannelSeries(b, 14, 8).map((x) => [x.state, x.slow, x.fast]),
   internal: (b) => M.internalStructureSeries(b, 1).map((x) => (x ? [x.state, x.event ? x.dir : 0] : null)),
   swing: (b) => Array.from(M.swingStructureSeries(b, 10), (x) => (x ? [x.bias, x.trend] : null)),
+  external: (b) => Array.from(XS.externalStructure(b), (x) => x.bias),
 };
 
 test("every series takes empty and one candle input without throwing, and returns one value per candle", () => {
@@ -42,6 +45,11 @@ test("every series takes empty and one candle input without throwing, and return
   assert.deepStrictEqual(FVG.fvgs(walk(2), 5 * MIN), []);
   assert.deepStrictEqual(LQ.liquiditySwings([]).levels, []);
   assert.deepStrictEqual(SR.srChannels(walk(3)), []);
+  assert.deepStrictEqual(SW.sessionRanges([], 5 * MIN), []);
+  assert.deepStrictEqual(SW.sessionSweeps([], 5 * MIN, { swept: "Asia", window: "London" }), []);
+  assert.deepStrictEqual(SW.rangeQuality([]), []);
+  assert.deepStrictEqual(SW.levelsAt(0, {}), []);
+  assert.deepStrictEqual(XS.externalStructure([]).swings, []);
 });
 
 test("flat prices: RSI is defined (100, as TradingView's ta.rsi when nothing fell), no gap, no channel, no NaN anywhere", () => {
@@ -54,6 +62,9 @@ test("flat prices: RSI is defined (100, as TradingView's ta.rsi when nothing fel
   }
   assert.deepStrictEqual(FVG.fvgs(b, 5 * MIN), []);
   assert.ok(M.emaChannelSeries(b, 14, 8).every((x) => x.state === 0 && x.slow === 100 && x.fast === 100));
+  // a flat market sweeps nothing (a wick to the tick takes nothing) and its ranges have no width to compare
+  assert.deepStrictEqual(SW.sessionSweeps(b, 5 * MIN, { swept: "Asia", window: "London" }), []);
+  assert.ok(SW.rangeQuality(SW.sessionRanges(b, 5 * MIN)).every((r) => r.ratio === null && r.closePos === null));
 });
 
 test("a huge spike (a bad tick 50 times the price) gives no Infinity or NaN, and RSI stays within 0 and 100", () => {

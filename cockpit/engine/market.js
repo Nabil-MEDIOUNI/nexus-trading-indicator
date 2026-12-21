@@ -151,21 +151,33 @@ function swingStructureSeries(bars, pivLen) {
 // Internal structure (ChoCH / BOS) — ported from f_market_structure_dir
 // ----------------------------------------------------------------------------
 
+// Like TradingView's ta.pivothigh / ta.pivotlow: an equal value on the left side still makes a pivot, on the right side it
+// does not (checked against the indicator on BTC 5m, 2026-09-24: two equal lows, the later one is the pivot).
+function pivotHighAt(bars, i, len) { if (i - len < 0 || i + len >= bars.length) return null; const h = bars[i].high; for (let k = i - len; k < i; k++) if (bars[k].high > h) return null; for (let k = i + 1; k <= i + len; k++) if (bars[k].high >= h) return null; return h; }
+function pivotLowAt(bars, i, len) { if (i - len < 0 || i + len >= bars.length) return null; const l = bars[i].low; for (let k = i - len; k < i; k++) if (bars[k].low < l) return null; for (let k = i + 1; k <= i + len; k++) if (bars[k].low <= l) return null; return l; }
+
+// The pivots the internal structure breaks, each known `len` candles after it (confirmedAt, an index): [{ idx, side, price,
+// confirmedAt }] in the order they became known, the high before the low when one candle is both.
+function pivotPoints(bars, len) {
+  const out = [];
+  for (let i = len; i < bars.length; i++) {
+    const c = i - len, ph = pivotHighAt(bars, c, len), pl = pivotLowAt(bars, c, len);
+    if (ph !== null) out.push({ idx: c, side: "high", price: ph, confirmedAt: i });
+    if (pl !== null) out.push({ idx: c, side: "low", price: pl, confirmedAt: i });
+  }
+  return out;
+}
+
 function internalStructureSeries(bars, cbLength) {
   const n = bars.length;
   const out = new Array(n).fill(0);
   let upperIdx = -1, lowerIdx = -1;
   let upperVal = null, lowerVal = null, upperCrossed = false, lowerCrossed = false, os = 0, prevOs = 0, prevClose = null;
 
-  // Like TradingView's ta.pivothigh / ta.pivotlow: an equal value on the left side still makes a pivot, on the right side it
-  // does not (checked against the indicator on BTC 5m, 2026-09-24: two equal lows, the later one is the pivot).
-  function pivotHighAt(i) { if (i - cbLength < 0 || i + cbLength >= n) return null; const h = bars[i].high; for (let k = i - cbLength; k < i; k++) if (bars[k].high > h) return null; for (let k = i + 1; k <= i + cbLength; k++) if (bars[k].high >= h) return null; return h; }
-  function pivotLowAt(i) { if (i - cbLength < 0 || i + cbLength >= n) return null; const l = bars[i].low; for (let k = i - cbLength; k < i; k++) if (bars[k].low < l) return null; for (let k = i + 1; k <= i + cbLength; k++) if (bars[k].low <= l) return null; return l; }
-
   for (let i = 0; i < n; i++) {
     const confirmIdx = i - cbLength;
     if (confirmIdx >= 0) {
-      const ph = pivotHighAt(confirmIdx), pl = pivotLowAt(confirmIdx);
+      const ph = pivotHighAt(bars, confirmIdx, cbLength), pl = pivotLowAt(bars, confirmIdx, cbLength);
       if (ph !== null) { upperVal = ph; upperIdx = confirmIdx; upperCrossed = false; }
       if (pl !== null) { lowerVal = pl; lowerIdx = confirmIdx; lowerCrossed = false; }
     }
@@ -222,7 +234,7 @@ function rsiSeries(bars, len = 14) {
   return out;
 }
 
-if (typeof window !== "undefined") window.NexusMarket = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours, KRAKEN_PAIRS, WATCHLIST };
+if (typeof window !== "undefined") window.NexusMarket = { rsiSeries, swingStructureSeries, internalStructureSeries, pivotPoints, emaChannelSeries, sessionOf, tagSessions, nyOffsetHours, KRAKEN_PAIRS, WATCHLIST };
 if (typeof module !== "undefined") {
-  module.exports = { rsiSeries, swingStructureSeries, internalStructureSeries, emaChannelSeries, KRAKEN_PAIRS, WATCHLIST, sessionOf, tagSessions, nyOffsetHours };
+  module.exports = { rsiSeries, swingStructureSeries, internalStructureSeries, pivotPoints, emaChannelSeries, KRAKEN_PAIRS, WATCHLIST, sessionOf, tagSessions, nyOffsetHours };
 }
