@@ -115,7 +115,7 @@
     const el = $("dayAcct"); if (!el) return;
     const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
     const head = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-since"><col class="c-trig"><col class="c-px"><col class="c-px"><col class="c-px"><col class="c-r"><col class="c-prog"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col">Progress</th></tr></thead>`;
-    const sec = (name, icon, note) => `<tr class="sec"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
+    const sec = (name, icon, note, cls) => `<tr class="sec${cls ? ` ${cls}` : ""}"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
     // a section with no trade holds a quiet hyphen: the detections' table below says when nothing is detected at all
     const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-nil"><span>${t}</span></td></tr>`;
     // the trader: "a feeling of dashboard with charts and cards ... reduce duplication", then "you can do way better and
@@ -166,18 +166,22 @@
     const yourNote = !open.length ? "" : st === "entry" && open[0].stopEntry === true ? `A stop order stands at ${esc(px(open[0].entry))}. It fills when price trades to it.`
       : st === "entry" ? `A limit order stands at ${esc(px(open[0].entry))}. It fills only if price comes back to it.`
       : "It runs until its stop or its target is touched.";
-    const nexts = all.filter((f) => f.book && f.book.book === "next").sort((x, y) => rankOf(x) - rankOf(y));
+    const nexts = all.filter((f) => f.book && f.book.book === "next" && !f.book.skipped).sort((x, y) => rankOf(x) - rankOf(y));
     const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };
     const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
     const nextNote = !nexts.length ? "" : "Each is in the account once it enters";
-    // the bodyguard's rules (Settings, Trading) leave a trade out with its reason in words (server/live_guard.py WHY). Only
-    // the ones still open show, each once, and the section shows only when there is one
+    // the bodyguard's rules (Settings, Trading) leave a trade out with its reason in words (server/live_guard.py WHY), and a
+    // proposal he skipped shows with his own reason from his calls, as his skip (server/accounts_api.py book_of). Only the
+    // ones still open show, each once, and the section shows only when there is one
     const plain = (t) => (window.NexusText ? NexusText.plainText(t) : t);
-    const lefts = oneReading(all.filter((f) => f.book && f.book.book === "left" && f.book.whyText && !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state)));
-    const leftRows = lefts.map((f) => row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td colspan="${MINE_COLS - 3}" class="mine-why">${esc(plain(f.book.whyText))}</td>`).replace("<tr ", '<tr class="mine-left" ')
-      + `<tr class="mine-why-row"><td colspan="${MINE_COLS}"><span>${esc(plain(f.book.whyText))}</span></td></tr>`).join(""); // the reason on its own line on a phone
+    const leftWhy = (f) => (f.book.skipped ? f.book.skipText : f.book.whyText);
+    const lefts = oneReading(all.filter((f) => f.book && ((f.book.book === "left" && f.book.whyText) || (f.book.skipped && f.book.skipText)) && !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state)));
+    const leftRows = lefts.map((f) => row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td colspan="${MINE_COLS - 3}" class="mine-why">${esc(plain(leftWhy(f)))}</td>`).replace("<tr ", `<tr class="mine-left" data-by="${f.book.skipped ? "skip" : "rules"}" `)
+      + `<tr class="mine-why-row"><td colspan="${MINE_COLS}"><span>${esc(plain(leftWhy(f)))}</span></td></tr>`).join(""); // the reason on its own line on a phone
+    const bySkip = lefts.some((f) => f.book.skipped), byRules = lefts.some((f) => !f.book.skipped);
+    const leftNote = bySkip && byRules ? "Some by your rules, the others skipped by you" : bySkip ? "You skipped these" : "Your rules do not propose these";
     el.innerHTML = `<div class="acct-stats acct-dash">${stats}${choices}</div>
-      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}${leftRows ? sec("Left out", "i-stop", "Your rules do not propose these") + leftRows : ""}</tbody></table></div>`;
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}${leftRows ? sec("Left out", "i-stop", leftNote, "mine-left-sec") + leftRows : ""}</tbody></table></div>`;
     if (root.NexusAccountChart) NexusAccountChart.draw($("dayAcctChart"), { start: B.start, now: Date.now(), points: B.path || [], floorPct: B.floorPct, targetPct: B.targetPct, height: 96, label: `Account ${B.account || 1}: ${pct2(eq)} since ${since}, the floor at ${B.floorPct}%, the target at +${B.targetPct}%` });
   }
   // the panel's prices and the open trade's R, live from Kraken's price

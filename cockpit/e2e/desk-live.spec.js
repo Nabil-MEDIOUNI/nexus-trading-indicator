@@ -766,6 +766,51 @@ test.describe("his choices on the alerts", () => {
     }
   });
 
+  test("a proposal he skipped shows under Left out with his own reason, as his skip and never the rules'", async ({ page }) => {
+    await home(page); await seed(page);
+    expect(await setAcct(page, { account: { startAt: new Date(AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    const st = await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ guard: { maxStopPct: 3 } }) }).then((r) => r.status));
+    expect(st).toBe(200);
+    const plan = (stop) => ({ level: 0.0952, entry: 0.0955, stop, target: 0.097, expected: true });
+    const wide = live({ id: "live|ALGO|w|8|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 600000, touchAt: OPEN_AT + 600000, entry: null, stop: null, target: null, plan: plan(0.09), live: { state: "forming", since: OPEN_AT + 600000 } });
+    const fine = live({ id: "live|ALGO|f|9|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 700000, touchAt: OPEN_AT + 700000, entry: null, stop: null, target: null, plan: plan(0.0945), live: { state: "forming", since: OPEN_AT + 700000 } });
+    const imp = (trades) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades, source: "live" });
+    expect(await imp([wide, fine])).toBe(200);
+    await home(page);
+    const mine = page.locator("#dayMine");
+    await expect(mine.locator(`tr[data-id="${fine.id}"]:not(.mine-left)`)).toHaveCount(1); // proposed, in Next
+    const said = await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "skip", reason: "News ahead", note: "CPI at 14:30; stay out" }) }).then((r) => r.status), fine.id);
+    expect(said).toBe(200);
+    await home(page);
+    // out of Next, under Left out with his reason and his note, marked as his skip. The rules' own row keeps its reason
+    await expect(mine.locator(`tr[data-id="${fine.id}"]:not(.mine-left)`)).toHaveCount(0);
+    const skipped = mine.locator(`tr.mine-left[data-id="${fine.id}"]`);
+    await expect(skipped).toHaveAttribute("data-by", "skip");
+    await expect(skipped.locator("td.mine-why")).toHaveText("Your skip: News ahead. CPI at 14:30. Stay out");
+    const ruled = mine.locator(`tr.mine-left[data-id="${wide.id}"]`);
+    await expect(ruled).toHaveAttribute("data-by", "rules");
+    await expect(ruled.locator("td.mine-why")).toHaveText("Its stop is further from the entry than your widest stop.");
+    await expect(mine.locator("tr.sec").last()).toContainText("Left out");
+    await expect(mine.locator("tr.sec").last().locator(".sec-note")).toHaveText("Some by your rules, the others skipped by you");
+    expect(await page.locator("#dayAcct").evaluate((el) => el.textContent.includes(";"))).toBe(false);
+    for (const w of [1440, 1024, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await skipped.scrollIntoViewIfNeeded();
+      const reason = w < 768 ? skipped.locator("xpath=following-sibling::tr[1]").locator("td > span") : skipped.locator("td.mine-why");
+      await expect(reason).toBeVisible();
+      await expect(reason).toHaveText("Your skip: News ahead. CPI at 14:30. Stay out");
+      const why = await reason.boundingBox(), wrap = await page.locator("#dayAcct .tbl-wrap").boundingBox();
+      expect(why.x).toBeGreaterThanOrEqual(0);
+      expect(why.x + why.width).toBeLessThanOrEqual(w + 0.5);
+      expect(why.y + why.height).toBeLessThanOrEqual(wrap.y + wrap.height + 0.5);
+      if (process.env.SHOTS_DIR) await page.locator("#dayAcct").screenshot({ path: `${process.env.SHOTS_DIR}/live-skip-${w}.png` }); // to be read and judged
+      // the section's note sits inside the table and clear of the section's name
+      const sec = mine.locator("tr.sec").last(), nm = await sec.locator(".sec-name").boundingBox(), nt = await sec.locator(".sec-note").boundingBox();
+      expect(nt.x + nt.width).toBeLessThanOrEqual(w + 0.5);
+      expect(nt.y >= nm.y + nm.height - 0.5 || nt.x >= nm.x + nm.width + 7.5).toBe(true);
+    }
+  });
+
   for (const w of [1440, 1024, 390]) test(`the choices cell and dialog fit at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await home(page); await seed(page); await home(page);

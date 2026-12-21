@@ -590,4 +590,9 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
   #liveTab #dayMine tr.mine-why-row td { padding: 0 16px 12px; text-align: left; color: var(--ink2); font-size: var(--text-sm); }
   #liveTab #dayMine tr.mine-why-row td > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
   #liveTab #dayMine td.mine-why { display: none; }
+  /* Left out's note goes under its name, held on screen and wrapping, never cut at the screen's edge. Only this section,
+     which the skeleton never draws, so the skeleton keeps the loaded page's height */
+  #liveTab #dayMine tr.mine-left-sec td { padding-top: 8px; padding-bottom: 8px; }
+  #liveTab #dayMine tr.mine-left-sec .sec-note { display: block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); margin: 4px 0 0; white-space: normal; }
+  #liveTab #dayMine tr.mine-left-sec .sec-name { position: sticky; left: 16px; }
 }

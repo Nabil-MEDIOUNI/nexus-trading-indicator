@@ -651,6 +651,74 @@ class TheRoutes(test_server.ServerCase, Base):
         self.assertEqual(code, 409)
 
 
+def skip(i, now=None, reason="News ahead", note=""):
+    return live_choices.choose(
+        {"id": f"live|BTC|k1|{i}|1", "choice": "skip", "reason": reason, "note": note},
+        now=now,
+    )
+
+
+class TheSkips(Base):
+    """A proposal he skipped is marked with his own reason from his calls, as his skip and never as a reason of the
+    bodyguard's, so Live can list it under Left out and every real decision of his is kept."""
+
+    def rows(self):
+        return backtest_store.backtest_trades(shared.REVIEWS_DIR)
+
+    def test_a_skipped_proposal_carries_his_reason_and_note_as_his_skip(self):
+        self.put([live(1), live(2)])
+        bk = accounts_api.book_of(self.rows(), now_ms=T0 + H)
+        self.assertEqual(
+            {v["book"] for v in bk["marks"].values()}, {"next"}
+        )  # both proposed
+        skip(1, now=T0 + H + 5, note="CPI at 14:30; stay out")
+        bk = accounts_api.book_of(self.rows(), now_ms=T0 + H + 6)
+        m = bk["marks"]["live|BTC|k1|1|1"]
+        self.assertEqual(m["book"], "next")  # still the bodyguard's proposal
+        self.assertEqual(
+            m["skipped"],
+            {
+                "reason": "News ahead",
+                "note": "CPI at 14:30. Stay out",
+                "at": T0 + H + 5,
+            },
+        )
+        self.assertEqual(m["skipText"], "Your skip: News ahead. CPI at 14:30. Stay out")
+        self.assertNotIn("whyText", m)
+        self.assertNotIn("skipped", bk["marks"]["live|BTC|k1|2|1"])
+        # it fills: still his skip, never counted
+        self.put([played(1, -1), live(2)])
+        bk = accounts_api.book_of(
+            self.rows(), now_ms=T0 + 5 * H, shown={"live|BTC|k1|1|1"}
+        )
+        m = bk["marks"]["live|BTC|k1|1|1"]
+        self.assertEqual((m["book"], m["skipText"]), ("proposed", m["skipText"]))
+        self.assertEqual(bk["accounts"][-1]["trades"], [])
+
+    def test_a_skip_he_changes_to_a_take_is_no_longer_a_skip(self):
+        self.put([live(1)])
+        skip(1, now=T0 + H)
+        take(1, now=T0 + H + 1)
+        m = accounts_api.book_of(self.rows(), now_ms=T0 + H + 2)["marks"][
+            "live|BTC|k1|1|1"
+        ]
+        self.assertEqual((m["book"], m.get("confirmed")), ("next", True))
+        self.assertNotIn("skipped", m)
+
+    def test_a_trade_his_rules_leave_out_keeps_the_rules_reason_even_when_skipped(self):
+        settings_store.set_settings({"guard": {"maxStopPct": 1}})
+        try:
+            self.put([live(1)])  # its stop is about 2 percent from the entry
+            skip(1, now=T0 + H, reason="Level in the way")
+            m = accounts_api.book_of(self.rows(), now_ms=T0 + H + 1)["marks"][
+                "live|BTC|k1|1|1"
+            ]
+            self.assertEqual((m["book"], m["why"]), ("left", "stopWide"))
+            self.assertNotIn("skipped", m)
+        finally:
+            settings_store.set_settings({"guard": None})
+
+
 class TheOrder(Base):
     """Run first, the trader book's test once left an empty setups file behind: every live trade then read as archived and
     each test here found no alert on Live. The tests here hold in any order."""

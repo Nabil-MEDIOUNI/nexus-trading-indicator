@@ -84,6 +84,20 @@ def book_of(items, now_ms=None, confirmed=None, shown=None):
         if v.get("book") == "left" and v.get("why") in live_guard.WHY:
             # why the bodyguard leaves it out, in words the page shows as they are
             v["whyText"] = reviews_replies.plain_text(live_guard.WHY[v["why"]])
+    # the proposals he skipped, with his own reason from his calls: shown as his skip, never as the bodyguard's reason
+    for c in live_choices.load():
+        v = marks.get(c.get("id"))
+        if (
+            c.get("choice") != "skip"
+            or not v
+            or v.get("book") not in ("next", "proposed")
+        ):
+            continue
+        reason, note = str(c.get("reason") or ""), str(c.get("note") or "").strip()
+        v["skipped"] = {"reason": reason, "note": note, "at": c.get("at")}
+        v["skipText"] = reviews_replies.plain_text(
+            f"Your skip: {reason}." + (f" {note}" if note else "")
+        )
     if present:
         live_shown.add([k for k, v in marks.items() if v.get("book") == "next"], now_ms)
     unconfirmed = [k for k, v in marks.items() if v.get("book") == "proposed"]
