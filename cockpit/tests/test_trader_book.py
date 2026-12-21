@@ -301,7 +301,10 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             json.dump(rows, f)
         sdir = os.path.dirname(server.shared.SETUPS_FILE)
         os.makedirs(sdir, exist_ok=True)
-        if not os.path.exists(server.shared.SETUPS_FILE):
+        # a setups file that holds no setup archives every live trade (setup_trades.archived): one made here is taken
+        # away at the end, or the tests after this one (test_live_choices) find no alert on Live
+        made_setups = not os.path.exists(server.shared.SETUPS_FILE)
+        if made_setups:
             with open(server.shared.SETUPS_FILE, "w", encoding="utf-8") as f:
                 json.dump({"setups": []}, f)
         files = [path, server.shared.SETUPS_FILE]
@@ -323,6 +326,8 @@ class TheScoutIsNeverWritten(unittest.TestCase):
             self.assertEqual(digest(), before)
         finally:
             os.remove(path)
+            if made_setups:
+                os.remove(server.shared.SETUPS_FILE)
 
 
 class PauseAndStartFresh(unittest.TestCase):

@@ -651,5 +651,26 @@ class TheRoutes(test_server.ServerCase, Base):
         self.assertEqual(code, 409)
 
 
+class TheOrder(Base):
+    """Run first, the trader book's test once left an empty setups file behind: every live trade then read as archived and
+    each test here found no alert on Live. The tests here hold in any order."""
+
+    def test_the_trader_books_test_leaves_no_setups_file_behind(self):
+        import test_trader_book
+
+        had = os.path.exists(shared.SETUPS_FILE)
+        suite = unittest.defaultTestLoader.loadTestsFromTestCase(
+            test_trader_book.TheScoutIsNeverWritten
+        )
+        got = unittest.TextTestRunner(stream=open(os.devnull, "w")).run(suite)
+        self.assertTrue(got.wasSuccessful())
+        self.assertEqual(os.path.exists(shared.SETUPS_FILE), had)
+        Base.setUp(self)  # its own data away again, the setups file left as it is
+        self.put([live(1)], [back(0, 1.5)])
+        self.assertEqual(
+            live_choices.record_of("live|BTC|k1|1|1")["id"], "live|BTC|k1|1|1"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
