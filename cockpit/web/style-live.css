@@ -578,3 +578,16 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 .acct-s .skel-bar, #dayMine .skel-bar { display: inline-block; height: 10px; vertical-align: middle; } /* a grey bar inside a line keeps the line's height */
 .review-items .row3 .review-setup-t { color: var(--ink2); font-variant-numeric: tabular-nums; } /* how long the setup took to set up, from the level taken to the entry */
 
+/* a trade the bodyguard leaves out: its reason in words, in the panel's quiet ink, wrapping inside its cell */
+#dayMine tr.mine-left td { color: var(--ink2); }
+#dayMine td.mine-why { white-space: normal; font-size: var(--text-sm); }
+/* on a phone the table scrolls sideways: the reason goes on its own line under its row, held on screen, and its own cell
+   is left out */
+#dayMine tr.mine-why-row { display: none; }
+@media (max-width: 767px) {
+  #liveTab #dayMine tr.mine-why-row { display: table-row; }
+  #liveTab #dayMine tr.mine-left td { border-bottom: 0; }
+  #liveTab #dayMine tr.mine-why-row td { padding: 0 16px 12px; text-align: left; color: var(--ink2); font-size: var(--text-sm); }
+  #liveTab #dayMine tr.mine-why-row td > span { display: inline-block; position: sticky; left: 16px; max-width: calc(100vw - 2 * var(--gutter) - 34px); white-space: normal; }
+  #liveTab #dayMine td.mine-why { display: none; }
+}

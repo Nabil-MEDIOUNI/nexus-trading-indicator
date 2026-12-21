@@ -646,7 +646,8 @@ def live_steps(f):
         if p.get("atMarket"):
             return []
         return ["next", "near"] if p.get("nearAt") and one_order(f) else ["next"]
-    if b is True and st in ("active", "entry") and not closed:
+    # a proposal that entered is said too, so he can confirm it: it counts only once he does (accounts_api.book_of)
+    if b in (True, "proposed") and st in ("active", "entry") and not closed:
         return ["enter"]
     if b is True and closed:
         return ["closed"]

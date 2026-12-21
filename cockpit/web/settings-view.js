@@ -26,6 +26,39 @@
   const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
   // the page's empty state, written once (ui-kit.js emptyState draws it)
   const EMPTY = { retired: { icon: "stop", title: "No retired setup", text: "A setup retired on its page in Backtest shows here, with a button to detect it again.", action: { label: "Open Backtest", href: "/backtest" } } };
+  // the bodyguard's rules (server/live_guard.py): his own, so none is applied until he saves them. While none is saved the
+  // card offers the numbers of his plan (rule 6 of his word, 19 and 20 Dec 2026, his widest stop and the size check as the
+  // lab plays them), to change before he saves. An empty number is a rule off
+  const GUARD_OFFER = { oneAtATime: true, dayStopR: 1, maxDay: 5, maxSide: 3, halfAtPct: -3, hours: { from: "08:00", to: "22:00" }, maxStopPct: 3, sizeFit: true, fitLimits: true };
+  const guardOf = (g) => (g ? Object.assign({ fitLimits: true, sizeFit: true }, g) : GUARD_OFFER);
+  function guardCard(saved, num, clock) {
+    const g = guardOf(saved), val = (v) => (v == null ? "" : v);
+    const sw = (id, title, text, on) => `<label class="set-toggle" for="${id}"><span><b>${title}</b><span class="k">${text}</span></span><input type="checkbox" role="switch" class="set-switch" id="${id}"${on ? " checked" : ""}></label>`;
+    const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
+    return `<form class="set-card set-guard" id="setGuard" novalidate aria-labelledby="gdH">
+        <div class="set-card-h">${ic("i-lock")}<div><h3 id="gdH">Your bodyguard rules</h3><p>Live proposes only the trades these rules allow, and says why it leaves one out. Nothing changes until you save. An empty number is no limit.</p></div></div>
+        ${sw("gdOne", "One trade at a time", "A new trade only once the one before has closed.", g.oneAtATime)}
+        <div class="set-grid set-alert-grid">
+          ${num("gdDayStop", "Day stop", "R", val(g.dayStopR), 0.1, 100, 0.1, "Stop for the day when one more loss would pass this")}
+          ${num("gdMaxDay", "Trades a day", "", val(g.maxDay), 1, 100, 1, "Counted on the Berlin day of the order")}
+          ${num("gdMaxSide", "On one side", "", val(g.maxSide), 1, 100, 1, "Trades a day on one side")}
+          ${num("gdHalf", "Halve the risk at", "%", g.halfAtPct == null ? "" : -g.halfAtPct, 0.1, 99, 0.5, "A loss of the account this deep halves the risk")}
+          ${num("gdStop", "Widest stop", "%", val(g.maxStopPct), 0.1, 100, 0.1, "A stop further from the entry is no trade")}
+        </div>
+        ${sw("gdHoursOn", "Trading hours", "Only an order inside these Berlin hours is proposed.", !!g.hours)}
+        <div class="set-grid set-alert-grid">
+          ${clock("gdFrom", "From", g.hours ? g.hours.from : "08:00", "Berlin time", !g.hours)}
+          ${clock("gdTo", "To", g.hours ? g.hours.to : "22:00", "Berlin time, the end not inside", !g.hours)}
+        </div>
+        ${sw("gdSize", "The size must fit", "No trade when its size needs more leverage than Kraken allows on the market.", g.sizeFit !== false)}
+        ${sw("gdFit", "The stop must fit the firm's limits", "No trade when its stop would reach the floor or pass the day's loss line.", g.fitLimits !== false)}
+        <p class="set-sum" id="gdNote" role="status" aria-live="polite">${saved ? "Saved. Live proposes only what these rules allow." : "Not saved yet. These are the numbers of your plan. Until you save, Live proposes every trade."}</p>
+        <div class="set-guard-acts">
+          <button type="submit" class="btn" id="gdSave"${saved ? " hidden" : ""}>${ic("i-check")}<span>Save my rules</span></button>
+          <button type="button" class="btn" id="gdOff"${saved ? "" : " hidden"}>${ic("i-x")}<span>Turn my rules off</span></button>
+        </div>
+      </form>`;
+  }
   const BODY = {
     // the trader: "the settings look awful, do better on the layout and the content". Four cards, each with what it changes
     // in one line: the sound, the account (with what its numbers mean in USD), the coins watched (chips), the setups retired.
@@ -80,7 +113,7 @@
             ${num("stRisk", "Risk a trade", "%", s.riskPct, 0.1, 5, 0.1, "1R, the loss when a stop is hit")}
             ${num("stPass", "Target", "%", acc.passPct, 1, 100, 0.5, "The gain that passes the evaluation")}
             ${num("stFloor", "Floor", "%", acc.floorPct, 1, 100, 0.5, "The loss that ends it")}
-            ${num("stDayLoss", "Daily loss limit", "%", acc.dayLossPct == null ? 3 : acc.dayLossPct, 0.1, 100, 0.5, "A day that loses this much ends it. The day starts at 00:00 Berlin")}
+            ${num("stDayLoss", "Daily loss limit", "%", acc.dayLossPct == null ? 3 : acc.dayLossPct, 0.1, 100, 0.5, "A day that loses this much ends it. The firm's day starts at 01:30 Berlin, 02:30 in summer")}
             <div class="field set-num set-wide"><label for="stStart">Evaluation started</label><div class="set-unit"><input id="stStart" type="date" value="${esc(acc.startAt ? new Date(acc.startAt).toISOString().slice(0, 10) : "")}" aria-describedby="stStartH"></div><p class="set-help" id="stStartH">Your account on Live counts from this day</p></div>
           </div>
           <p class="set-sum" id="stSum"></p>
@@ -92,6 +125,7 @@
         </div>
         <button type="submit" id="stSave" hidden>Save</button>
       </form>
+      ${guardCard(s.guard, num, clock)}
       <div class="set-cards set-cards-2 set-fresh">
         <section class="set-card set-action-card danger" id="setFreshCard">
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
@@ -198,7 +232,7 @@
     const nav = el.querySelector(".set-nav"); scrollFade(nav, nav.querySelector('[aria-current="page"]')); // a phone: one row that scrolls sideways
     if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
-    if (part === "trading") { wireTrading(); wireFresh(); }
+    if (part === "trading") { wireTrading(); wireFresh(); wireGuard(); }
     if (part === "simulator") wireSim();
   }
   const STYLE_NAME = { scalp: "Scalping", day: "Day trading", swing: "Swing trading" };
@@ -321,6 +355,45 @@
       const next = (settings.retired || []).filter((x) => x !== u.dataset.unretire);
       try { const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retired: next }) }), j = await r.json(); if (!r.ok) throw new Error(j.message || "Not saved"); settings = j.settings; document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } })); render(); } catch (err) { $("stNote").textContent = "Not saved: " + err.message; }
     });
+  }
+  // the bodyguard's card saves only on its button (the rest of the page saves by itself): nothing reaches his settings until
+  // he says so
+  function wireGuard() {
+    const f = $("setGuard"); if (!f || f.dataset.wired) return; f.dataset.wired = "1";
+    const note = $("gdNote"), save = $("gdSave"), off = $("gdOff");
+    const tell = (t) => { note.textContent = window.NexusText ? NexusText.plainText(t) : t; };
+    const greys = () => { $("gdFrom").disabled = $("gdTo").disabled = !$("gdHoursOn").checked; };
+    const numOf = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+    const body = () => {
+      const half = numOf("gdHalf");
+      return Object.assign({}, settings && settings.guard && settings.guard.earned ? { earned: settings.guard.earned } : {}, {
+        oneAtATime: $("gdOne").checked, dayStopR: numOf("gdDayStop"), maxDay: numOf("gdMaxDay"), maxSide: numOf("gdMaxSide"),
+        halfAtPct: half == null ? null : -half, maxStopPct: numOf("gdStop"),
+        hours: $("gdHoursOn").checked ? { from: $("gdFrom").value, to: $("gdTo").value } : null,
+        sizeFit: $("gdSize").checked, fitLimits: $("gdFit").checked,
+      });
+    };
+    async function send(guard) {
+      tell("Saving");
+      try {
+        const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guard }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.message || j.error || "Not saved");
+        settings = j.settings;
+        document.dispatchEvent(new CustomEvent("nexus-settings", { detail: { settings } }));
+        render();
+        const n = $("gdNote"); if (n) n.textContent = guard ? "Saved. Live proposes only what these rules allow." : "Your rules are off. Live proposes every trade. The numbers of your plan are offered again.";
+      } catch (err) { tell("Not saved: " + err.message); }
+    }
+    f.addEventListener("input", () => { save.hidden = false; tell("Changed. Save to use these rules."); });
+    f.addEventListener("change", () => { greys(); save.hidden = false; tell("Changed. Save to use these rules."); });
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const g = body();
+      if (g.hours && g.hours.from === g.hours.to) { tell("Trading hours: two different Berlin times."); return; }
+      for (const k of ["dayStopR", "maxDay", "maxSide", "halfAtPct", "maxStopPct"]) if (g[k] != null && !Number.isFinite(g[k])) { tell("A number is not a number. Fix it or leave it empty."); return; }
+      send(g);
+    });
+    off.addEventListener("click", () => send(null));
   }
   function say(t) { const n = $("setNote"); if (n) n.textContent = t; }
   // the Backups card: the Backup row of the status (one fact, read from the server), and the folder of the copy

@@ -264,6 +264,7 @@ PERSONAL_REVIEWS_FILES = (
     "trades.json",
     "trades-log.jsonl",
     "system-notes.json",
+    "live-choices.json",
 )
 
 
@@ -294,13 +295,13 @@ def _courses_export():
 
 def export_data():
     reviews = {}
-    for name in ("trades.json", "system-notes.json"):
+    for name in ("trades.json", "system-notes.json", "live-choices.json"):
         reviews[name.rsplit(".", 1)[0]] = shared.read_json_file(
             os.path.join(shared.REVIEWS_DIR, name), []
         )
     return {
         "exportedAt": clock.now_ms(),
-        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, and every simulation with its days, drawings, positions, reasons, setups and words. The market data is public and not in it.",
+        "about": "Everything the Nexus Cockpit keeps about you: the reviews with their talks and versions, what the system missed, your take or skip of each Live alert, and every simulation with its days, drawings, positions, reasons, setups and words. The market data is public and not in it.",
         "review": reviews,
         "simulator": {"courses": _courses_export()},
     }

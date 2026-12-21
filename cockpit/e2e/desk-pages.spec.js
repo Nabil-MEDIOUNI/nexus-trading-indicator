@@ -1,7 +1,7 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: Statistics, Accounts, Improve, Help and Settings.
 const { test, expect, ASOF, SYS } = require("./fixtures");
-const { AT, FAM, live, BACK, seed, home, path, current, IMPROVE_FULL, setAcct } = require("./desk-helpers");
+const { AT, FAM, live, BACK, SEED, seed, shownFirst, home, path, current, IMPROVE_FULL, setAcct } = require("./desk-helpers");
 
 test.describe("the desk", () => {
   test("Settings: every coin shows checked when none is picked, the setups list is gone, a save keeps what is checked", async ({ page }) => {
@@ -243,6 +243,10 @@ test.describe("the desk", () => {
   test("the Accounts page: the running account's tiles and path, every account, a row folds open to its trades under their own header, from the rail", async ({ page }) => {
     await home(page); await seed(page);
     expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    // a trade counts in his account only once he confirms it (20 Dec 2026): the test confirms the trade in progress itself,
+    // shown to him first as a proposal
+    await shownFirst(page, Object.values(SEED), [SEED.open.id]);
+    expect(await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Other" }) }).then((r) => r.status), SEED.open.id)).toBe(200);
     await home(page);
     await page.locator("#railAccounts").click();
     await expect.poll(() => path(page)).toBe("/accounts");
@@ -321,6 +325,63 @@ test.describe("the desk", () => {
     expect(after).toEqual({ live: 0, other: before.other });
     const start = await page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.account.startAt));
     expect(start).toBeGreaterThan(AT); // a new account from now (the server's clock)
+  });
+
+  test("Settings, Trading: his bodyguard rules offered from his plan, saved only on his word, changed and turned off", async ({ page }) => {
+    const guard = () => page.evaluate(() => fetch("/api/settings").then((r) => r.json()).then((j) => j.settings.guard));
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
+    await page.goto(`/settings/trading?asof=${ASOF}`);
+    const card = page.locator("#setGuard");
+    // his plan's numbers are offered, and nothing is written to his settings
+    await expect(card.locator("#gdDayStop")).toHaveValue("1");
+    await expect(card.locator("#gdMaxDay")).toHaveValue("5");
+    await expect(card.locator("#gdMaxSide")).toHaveValue("3");
+    await expect(card.locator("#gdHalf")).toHaveValue("3");
+    await expect(card.locator("#gdStop")).toHaveValue("3");
+    await expect(card.locator("#gdOne")).toBeChecked();
+    await expect(card.locator("#gdHoursOn")).toBeChecked();
+    await expect(card.locator("#gdFrom")).toHaveValue("08:00");
+    await expect(card.locator("#gdTo")).toHaveValue("22:00");
+    await expect(card.locator("#gdNote")).toContainText("Not saved yet");
+    await expect(card.locator("#gdOff")).toBeHidden(); // nothing to turn off
+    // a change elsewhere on the page saves by itself, and never his rules
+    await page.locator("#stSounds").click();
+    await expect(page.locator("#stNote")).toHaveText("Saved.");
+    expect(await guard()).toBeNull();
+    // he changes one number and saves
+    await card.locator("#gdMaxDay").fill("4");
+    await card.locator("#gdMaxDay").blur();
+    expect(await guard()).toBeNull();
+    await card.locator("#gdSave").click();
+    await expect(card.locator("#gdNote")).toHaveText("Saved. Live proposes only what these rules allow.");
+    expect(await guard()).toEqual({ oneAtATime: true, dayStopR: 1, maxDay: 4, maxSide: 3, halfAtPct: -3, maxStopPct: 3, hours: { from: "08:00", to: "22:00" }, sizeFit: true, fitLimits: true });
+    await expect(page.locator("#setGuard #gdSave")).toBeHidden(); // saved and unchanged: no action
+    // an empty number is no limit
+    await page.locator("#gdMaxSide").fill("");
+    await page.locator("#gdSave").click();
+    await expect(page.locator("#gdNote")).toHaveText("Saved. Live proposes only what these rules allow.");
+    expect((await guard()).maxSide).toBeNull();
+    // a bad number is refused by the server with its reason, and his rules stay
+    await page.locator("#gdMaxDay").fill("0");
+    await page.locator("#gdSave").click();
+    await expect(page.locator("#gdNote")).toContainText("Not saved: maxDay: a whole number from 1 to 100.");
+    expect((await guard()).maxDay).toBe(4);
+    await page.goto(`/settings/trading?asof=${ASOF}`);
+    await page.locator("#gdOff").click();
+    await expect(page.locator("#gdNote")).toContainText("Your rules are off");
+    expect(await guard()).toBeNull();
+  });
+
+  for (const w of [1440, 1024, 390]) test(`Settings, Trading: the bodyguard card fits at ${w}px`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 1000 });
+    await page.goto(`${SYS}/live?asof=${ASOF}`);
+    await page.goto(`/settings/trading?asof=${ASOF}`);
+    const card = page.locator("#setGuard");
+    await expect(card.locator("#gdDayStop")).toHaveValue("1");
+    const out = await page.evaluate(() => { const o = document.querySelector("#setGuard").getBoundingClientRect(); return [...document.querySelectorAll("#setGuard input, #setGuard select, #setGuard .btn, #setGuard label, #setGuard p")].filter((e) => e.offsetParent).filter((e) => { const r = e.getBoundingClientRect(); return r.left < o.left - 0.5 || r.right > o.right + 0.5; }).map((e) => e.id || e.className); });
+    expect(out).toEqual([]);
+    await card.scrollIntoViewIfNeeded();
+    if (process.env.SHOTS_DIR) await card.screenshot({ path: `${process.env.SHOTS_DIR}/guard-${w}.png` }); // to be read and judged
   });
 
   test("Settings, Your data: the Backups card is its facts one a line, the extra copy's folder chosen, changed or stopped on its line", async ({ page }) => {

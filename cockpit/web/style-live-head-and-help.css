@@ -43,14 +43,14 @@
 /* narrower: the account on its own row, today and the forward test side by side, then one under the other (these override the
    five tiles' rules by being more specific) */
 @media (max-width: 1279px) {
-  .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .acct-stats.acct-dash { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .acct-dash .acct-s:nth-child(n) { grid-column: auto; border-left: 0; border-top: 0; }
   .acct-dash .acct-s.acct-main { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
-  .acct-dash .acct-s:nth-child(3) { border-left: 1px solid var(--line); }
+  .acct-dash .acct-s:nth-child(n + 3) { border-left: 1px solid var(--line); }
 }
 @media (max-width: 560px) {
   .acct-stats.acct-dash { grid-template-columns: minmax(0, 1fr); }
-  .acct-dash .acct-s:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
+  .acct-dash .acct-s:nth-child(n + 3) { border-left: 0; border-top: 1px solid var(--line); }
 }
 html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in its own head */
 .acct-dash .acct-line .k { white-space: normal; overflow: visible; text-overflow: clip; }
@@ -533,7 +533,7 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   #liveTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1), #liveTab .kz-cards .kz:nth-last-child(-n + 4):nth-child(4n + 1) ~ .kz { border-bottom: 0; }
 }
 @media (min-width: 1280px) {
-  .acct-stats.acct-dash { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr); }
+  .acct-stats.acct-dash { grid-template-columns: minmax(0, 3fr) repeat(3, minmax(0, 2fr)); }
   .acct-dash .acct-s:nth-child(n) { grid-column: auto; border-top: 0; border-bottom: 0; }
   .acct-dash .acct-s.acct-main { grid-column: auto; }
   .acct-dash .acct-s + .acct-s { border-left: 1px solid var(--line); }
@@ -732,3 +732,28 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
 /* ---- Device round 4 (2026-11-08): Forward, Accounts, Statistics and Improve on every device. The tile rows, cards and
    tables follow the width they get (a container), so the rail's names on or off change nothing. ---- */
 
+
+/* his choices on the alerts (live-choices.js): the dialog where he takes or skips one with its setup's record in view, and
+   his choices scored in R */
+.day-choices-dlg { width: min(720px, calc(100vw - 32px)); }
+.day-choices-h { margin: 16px 0 8px; font-size: var(--text-sm); font-weight: 600; }
+.day-choices-open, .day-choices-past { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.day-choices-alert { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.day-choices-alert:hover { background: var(--hover); }
+.day-choices-alert[aria-pressed="true"] { border-color: var(--accent); }
+.day-choices-alert:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.day-choices-alert .k, .day-choices-past .k { font-size: var(--text-xs); color: var(--ink2); }
+.day-choices-form { display: grid; gap: 12px; padding: 12px 0 0; }
+.day-choices-form .dash-kv { margin: 0; }
+.day-choices-rec { display: grid; gap: 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: var(--text-xs); }
+.day-choices-rec p { margin: 0; color: var(--ink2); }
+.day-choices-seg { flex-wrap: wrap; }
+.day-choices-seg button { flex: 1 0 auto; }
+.day-choices-note { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--ink2); }
+.day-choices-score th[scope="row"] { text-align: left; font-weight: 600; }
+.day-choices-past li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--text-xs); }
+.day-choices-who { display: inline-flex; align-items: center; gap: 8px; }
+.day-choices-why { color: var(--ink2); min-width: 0; overflow-wrap: anywhere; }
+.day-choices-r { font-variant-numeric: tabular-nums; font-weight: 600; }
+.day-choices-r .pos { color: var(--pos); } .day-choices-r .neg { color: var(--neg); }
+@media (max-width: 560px) { .day-choices-past li { grid-template-columns: auto minmax(0, 1fr) auto; } .day-choices-why { grid-column: 1 / -1; } }

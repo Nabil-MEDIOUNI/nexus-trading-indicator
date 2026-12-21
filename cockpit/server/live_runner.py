@@ -66,7 +66,8 @@ def mine_open(items):
     return [
         f
         for f in items
-        if (f.get("book") or {}).get("book") is True
+        if (f.get("book") or {}).get("book")
+        in (True, "proposed")  # his, or proposed and not yet confirmed
         and f.get("entry")
         and not (f.get("result") or {}).get("exit")
         and (f.get("live") or {}).get("state") in ("active", "entry")

@@ -1,7 +1,7 @@
 // The desk of Live (home), Forward, Backtest, Reviews, Chart, Statistics, Settings and How it works. Every page, every
 // link and every address. This file: the Live page, its account, its windows, its rows, its footer and Today's log.
 const { test, expect, ASOF, expectNoViolations, SYS } = require("./fixtures");
-const { AT, OPEN_AT, FAM, live, SEED, seed, home, path, current, setAcct } = require("./desk-helpers");
+const { AT, OPEN_AT, FAM, live, SEED, seed, shownFirst, home, path, current, setAcct } = require("./desk-helpers");
 const { near7Rows } = require("./near7-helpers");
 
 test.describe("the desk", () => {
@@ -112,13 +112,15 @@ test.describe("the desk", () => {
     expect(await set({ riskPct: 0.5, account: { startAt: new Date(OPEN_AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
     const first = live({ id: `live|ALGO|L1|${OPEN_AT}|-1`, setup: `${FAM}, 5m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT, touchAt: OPEN_AT - 600000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT } });
     const busy = live({ id: `live|ALGO|L2|${OPEN_AT + 900000}|-1`, setup: `${FAM}, 15m entry, stop past the sweep, 1.5R`, kz: "London", orderAt: OPEN_AT + 900000, touchAt: OPEN_AT + 300000, entry: 0.0965, stop: 0.0978, target: 0.0945, live: { state: "active", since: OPEN_AT + 900000 } });
-    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [...Object.values(SEED), first, busy], source: "live" })).toBe(200);
+    await shownFirst(page, [...Object.values(SEED), first, busy], [first.id, busy.id]); // Live showed both setting up
+    // the trader, 20 Dec 2026: a trade counts as his only once he confirms it. This test confirms the first one itself
+    expect(await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Clean setup" }) }).then((r) => r.status), first.id)).toBe(200);
     await home(page);
     // the panel (the trader: "use the same rows style instead of text ... in a minified way", the account "better than just
     // text"): the account in tiles, the book's one trade as a row of the table's look, with what to do in its header
     const acct = page.locator("#dayAcct");
     // the head as a dashboard: the account with its path, today's result, the forward test
-    await expect(acct.locator(".acct-dash .l")).toHaveText([/^Account 1/, "Today", "Forward test"]);
+    await expect(acct.locator(".acct-dash .l")).toHaveText([/^Account 1/, "Today", "Forward test", "Your choices"]);
     // the firm's numbers and the risk a trade, and no limit of the trader's own
     await expect(acct.locator(".acct-main .dash-figs .k")).toHaveText(["To the target", "Above the floor", "Risk a trade"]);
     await expect(acct).not.toContainText(/one at a time|limit|halved|Stopped/);
@@ -136,7 +138,8 @@ test.describe("the desk", () => {
     await expect(page.locator(`#dayTable tr[data-id="${first.id}"]`)).toHaveCount(0);
     // the second ALGO trade, which the system does not take (one trade per coin at a time), is not on Live, as Forward
     // leaves it out; Setting up shut
-    await expect(page.locator(`#dayTable tr[data-id="${busy.id}"]`)).toHaveCount(0);
+    // since 20 Dec 2026 it is a proposal he did not confirm: shown among the detections, never in Your trade
+    await expect(page.locator(`#dayMine tr[data-id="${busy.id}"]`)).toHaveCount(0);
     const tog = page.locator('#dayTable [data-sec-toggle="forming"]');
     await expect(tog).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(`#dayTable tr[data-id="${SEED.forming.id}"]`)).toHaveCount(0);
@@ -472,7 +475,7 @@ test.describe("the desk", () => {
     expect(await setAcct(page, { account: { startAt: new Date(AT - 3 * 86400000).toISOString().slice(0, 10) } })).toBe(200);
     await home(page);
     const acct = page.locator("#dayAcct .acct-dash");
-    await expect(acct.locator(".l")).toHaveText([/^Account 1/, "Today", "Forward test"]);
+    await expect(acct.locator(".l")).toHaveText([/^Account 1/, "Today", "Forward test", "Your choices"]);
     await expect(acct.locator("#dayAcctChart svg path")).toHaveCount(1); // the path
     await expect(acct.locator("#dayAcctChart svg line")).toHaveCount(4); // the target, zero, the floor, the pointer's line
     await expect(acct.locator(".meter, .dash-meter")).toHaveCount(0); // no day limit of the trader's own
@@ -481,7 +484,7 @@ test.describe("the desk", () => {
     await expect(acct.locator(".acct-s").nth(2).locator("dd").last()).toHaveText("every detection, taken or not");
     // every value of a cell on one right edge
     const edges = await acct.locator(".dash-kv dd").evaluateAll((dds) => [...new Set(dds.map((d) => `${d.closest(".acct-s").className}|${Math.round(d.getBoundingClientRect().right)}`))].length);
-    expect(edges).toBe(2);
+    expect(edges).toBe(3); // today, the forward test and your choices
     // a window not open yet says "-", not No trades (the trader)
     const cards = await page.locator("#dayKz .kz").evaluateAll((ks) => ks.map((k) => [k.className, k.querySelector(".c").textContent.trim()]));
     for (const [cls, txt] of cards) if (/upcoming/.test(cls)) expect(txt).toBe("-");
@@ -617,5 +620,166 @@ test.describe("the desk", () => {
     });
     expect(r.perRow).toBe(4);
     expect(r.lines).toBe(1);
+  });
+});
+
+// the trader, 20 Dec 2026: "When you say no, the no is back tested. When you say yes, it is also back tested." He places
+// every order himself: Live keeps his take or skip of each alert with its reason, shows the setup's record while he
+// chooses, and scores his choices in R against the setup's whole list once they play (live-choices.js, server/live_choices.py)
+test.describe("his choices on the alerts", () => {
+  test("he skips an alert with its record in view, the row says so, and the skip is scored in R once the trade plays", async ({ page }) => {
+    await home(page); await seed(page); await home(page);
+    const cell = page.locator("#dayAcct .acct-choices");
+    await expect(cell.locator(".big")).toHaveText("No choice yet");
+    await expect(cell.locator(".k").first()).toHaveText("1 alert to choose"); // the forming row, not the one in trade
+    await cell.locator("#dayChoicesBtn").click();
+    const dlg = page.locator("#dayChoices");
+    await expect(dlg).toBeVisible();
+    await expect(page.locator("#dayChoicesTitle")).toBeFocused();
+    await expect(dlg.locator(".empty-state-title")).toHaveText("No choice yet");
+    await expect(dlg.locator("#dayChoicesBtns .btn")).toHaveCount(0); // nothing to save yet: no action
+    await expect(dlg.locator("[data-choose]")).toHaveCount(1);
+    await dlg.locator(`[data-choose="${SEED.forming.id}"]`).click();
+    // the record read from the backtest: two trades of the family, +1.5R and -1R
+    const rec = dlg.locator(".day-choices-rec");
+    await expect(rec.locator("b")).toHaveText("Its family's record (no backtest trade carries this setup's key)");
+    await expect(rec.locator("p")).toHaveText(["Backtest: 2 trades, 1 won, mean +0.25R. The mean stands between -1.81R and +2.31R 90 times in 100.", "Forward test: no closed trade yet."]);
+    await expect(dlg.locator(".day-choices-form dd").first()).toHaveText("London: Asia high or low break (forming)");
+    await dlg.locator('[data-choice="skip"]').click();
+    await expect(dlg.locator("#dayChoicesBtns .btn")).toHaveCount(0); // a reason first
+    await dlg.locator('[data-reason="Level in the way"]').click();
+    await dlg.locator("#dayChoicesNote").fill("The Asia high sits right above");
+    await dlg.locator("#dayChoicesSave").click();
+    await expect(dlg.locator(".day-choices-past li")).toHaveCount(1);
+    await expect(dlg.locator(".day-choices-past li")).toContainText("Level in the way. The Asia high sits right above");
+    await expect(dlg.locator(".day-choices-past .day-choices-r")).toHaveText("Open");
+    await expect(dlg.locator('.day-choices-score tr[data-group="skipped"] td').first()).toHaveText("1");
+    await expect(dlg.locator(".empty-state")).toHaveCount(0); // one state at a time
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#liveTab .day-call")).toHaveCount(0); // the table's rows show facts only: his choice is in the dialog
+    await expect(cell.locator(".big")).toHaveText("1 choice");
+    await expect(cell.locator("dd").nth(1)).toHaveText("1, none closed yet");
+    // kept with the alert's facts from the server's own row
+    const ans = await page.evaluate(() => fetch("/api/live/choices").then((r) => r.json()));
+    expect([ans.calls[0].choice, ans.calls[0].facts.coin, ans.calls[0].facts.side, ans.calls[0].record.backtest.n]).toEqual(["skip", "ALGO", 1, 2]);
+    // an alert already in trade is past the choice
+    const late = await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Other" }) }).then((r) => r.status), SEED.open.id);
+    expect(late).toBe(409);
+    // the trade plays without him and loses: his skip kept a full R out
+    const lost = { ...SEED.forming, entry: 0.095, stop: 0.094, target: 0.0965, result: { exit: "stop", R: -1, at: ASOF - 600000 }, live: { state: "closed", since: SEED.forming.orderAt } };
+    expect(await page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades: [SEED.open, lost], source: "live" })).toBe(200);
+    await home(page);
+    await expect(cell.locator("dd").nth(1)).toHaveText("1, -1.00R");
+    await expect(cell.locator("dd").nth(1)).toHaveClass(/down/);
+    await expect(cell.locator("dd").nth(2)).toHaveText("1, -1.00R"); // every alert of the family since: this one
+    await expect(cell.locator(".k").first()).toHaveText("No alert waits");
+    await cell.locator("#dayChoicesBtn").click();
+    await expect(dlg.locator(".day-choices-past .day-choices-r")).toHaveText("-1.00R");
+    await expect(dlg.locator('.day-choices-score tr[data-group="skipped"] td').nth(4)).toHaveText("-1.00R");
+    await expectNoViolations(page, "Your choices");
+  });
+
+  test("he takes the bodyguard's proposal, it counts as his trade only then, and an order no longer valid is cancelled after the warning", async ({ page }) => {
+    await home(page); await seed(page);
+    expect(await setAcct(page, { account: { startAt: new Date(AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    // a setup forming with its expected position: the bodyguard proposes it (Next)
+    const plan = { level: 0.0952, entry: 0.0955, stop: 0.0945, target: 0.097, expected: true };
+    const next = live({ id: "live|ALGO|p|9|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 600000, touchAt: OPEN_AT + 600000, entry: null, stop: null, target: null, plan, live: { state: "forming", since: OPEN_AT + 600000 } });
+    const imp = (trades) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades, source: "live" });
+    // the trade now in progress set up first, so Live showed it to him as a proposal
+    const setUp = { ...SEED.open, entry: null, stop: null, target: null, plan: { level: 0.0965, entry: 0.0968, stop: 0.0978, target: 0.0953, expected: true }, live: { state: "forming", since: OPEN_AT - 600000 } };
+    expect(await imp([setUp, next])).toBe(200);
+    await home(page);
+    await expect(page.locator(`#dayMine tr[data-id="${SEED.open.id}"]`)).toHaveCount(1); // in Next
+    expect(await imp([SEED.open, next])).toBe(200);
+    await home(page);
+    // the trade in progress was never confirmed: it is not his
+    await expect(page.locator(`#dayMine tr[data-id="${SEED.open.id}"]`)).toHaveCount(0);
+    const cell = page.locator("#dayAcct .acct-choices");
+    await cell.locator("#dayChoicesBtn").click();
+    const dlg = page.locator("#dayChoices");
+    await dlg.locator(`[data-choose="${next.id}"]`).click();
+    await expect(dlg.locator("[data-choice]")).toHaveText(["Take", "Skip"]);
+    await dlg.locator('[data-choice="take"]').click();
+    await dlg.locator('[data-reason="Level holds"]').click();
+    // a double click saves it once
+    await dlg.locator("#dayChoicesSave").dblclick();
+    await expect(dlg.locator(".day-choices-past li")).toHaveCount(1);
+    const ans = await page.evaluate(() => fetch("/api/live/choices").then((r) => r.json()));
+    expect(ans.calls.map((c) => [c.id, c.choice, c.was || null])).toEqual([[next.id, "take", null]]);
+    await page.keyboard.press("Escape");
+    // the setup ends without a trade: the platform warns him to cancel his order
+    expect(await imp([SEED.open, { ...next, live: { state: "expired", since: next.orderAt, why: "The window ended" } }])).toBe(200);
+    await home(page);
+    await expect(cell.locator(".k .down")).toHaveText("1 order to cancel");
+    await cell.locator("#dayChoicesBtn").click();
+    await expect(dlg.locator("[data-cancel]")).toContainText("The setup ended without a trade: The window ended. Cancel your order.");
+    await expect(dlg.locator("#dayChoicesCancelled")).toHaveCount(0); // the action shows once he picks the order
+    await dlg.locator(`[data-cancel="${next.id}"]`).click();
+    await dlg.locator("#dayChoicesCancelled").click();
+    await expect(dlg.locator("[data-cancel]")).toHaveCount(0);
+    await expect(dlg.locator('.day-choices-score tr[data-group="cancelled"] td').first()).toHaveText("1");
+    await page.keyboard.press("Escape");
+    await expect(cell.locator(".k").first()).not.toContainText("to cancel");
+    // a trade he takes late, after it filled, counts from then on: Your trade shows it
+    expect(await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Other" }) }).then((r) => r.json()), SEED.open.id)).toMatchObject({ call: { late: true } });
+    await home(page);
+    await expect(page.locator(`#dayMine tr[data-id="${SEED.open.id}"]`)).toHaveCount(1);
+    // a trade that entered while Live never showed it (a restart, a detector catching up) is never his to take late
+    const unseen = live({ id: "live|ALGO|u|7|-1", kz: "London", setup: SEED.open.setup, orderAt: OPEN_AT + 60000, touchAt: OPEN_AT + 60000, entry: 0.0968, stop: 0.0978, target: 0.0953, live: { state: "active", since: OPEN_AT + 60000 } });
+    expect(await imp([SEED.open, next, unseen])).toBe(200);
+    const no = await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Other" }) }).then(async (r) => [r.status, (await r.json()).code]), unseen.id);
+    expect(no).toEqual([409, "not_proposed"]);
+  });
+
+  test("a trade his rules leave out shows under Left out with the reason in words, and is never proposed", async ({ page }) => {
+    await home(page); await seed(page);
+    expect(await setAcct(page, { account: { startAt: new Date(AT - 86400000).toISOString().slice(0, 10) } })).toBe(200);
+    const st = await page.evaluate(() => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ guard: { maxStopPct: 3 } }) }).then((r) => r.status));
+    expect(st).toBe(200);
+    const plan = (stop) => ({ level: 0.0952, entry: 0.0955, stop, target: 0.097, expected: true });
+    const wide = live({ id: "live|ALGO|w|8|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 600000, touchAt: OPEN_AT + 600000, entry: null, stop: null, target: null, plan: plan(0.09), live: { state: "forming", since: OPEN_AT + 600000 } });
+    const fine = live({ id: "live|ALGO|f|9|1", side: 1, kz: "London", setup: "London: Asia high or low break (forming)", orderAt: OPEN_AT + 700000, touchAt: OPEN_AT + 700000, entry: null, stop: null, target: null, plan: plan(0.0945), live: { state: "forming", since: OPEN_AT + 700000 } });
+    const imp = (trades) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades, source: "live" });
+    expect(await imp([wide, fine])).toBe(200);
+    await home(page);
+    const mine = page.locator("#dayMine");
+    await expect(mine.locator(`tr[data-id="${fine.id}"]:not(.mine-left)`)).toHaveCount(1); // in Next
+    const left = mine.locator(`tr.mine-left[data-id="${wide.id}"]`);
+    await expect(left.locator("td.mine-why")).toHaveText("Its stop is further from the entry than your widest stop.");
+    await expect(mine.locator("tr.sec").last()).toContainText("Left out");
+    // the bodyguard does not propose it, so it cannot be taken
+    const no = await page.evaluate((id) => fetch("/api/live/choices", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, choice: "take", reason: "Other" }) }).then((r) => r.status), wide.id);
+    expect(no).toBe(409);
+    for (const w of [1440, 1024, 390]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await left.scrollIntoViewIfNeeded();
+      // the reason in words is on screen at every width: its own cell, or under the market on a phone
+      const reason = w < 768 ? left.locator("xpath=following-sibling::tr[1]").locator("td > span") : left.locator("td.mine-why");
+      await expect(reason).toBeVisible();
+      await expect(reason).toHaveText("Its stop is further from the entry than your widest stop.");
+      const why = await reason.boundingBox(), wrap = await page.locator("#dayAcct .tbl-wrap").boundingBox();
+      expect(why.x).toBeGreaterThanOrEqual(0);
+      expect(why.x + why.width).toBeLessThanOrEqual(w + 0.5);
+      expect(why.y + why.height).toBeLessThanOrEqual(wrap.y + wrap.height + 0.5);
+      if (process.env.SHOTS_DIR) await page.locator("#dayAcct").screenshot({ path: `${process.env.SHOTS_DIR}/live-left-${w}.png` }); // to be read and judged
+    }
+  });
+
+  for (const w of [1440, 1024, 390]) test(`the choices cell and dialog fit at ${w}px`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 900 });
+    await home(page); await seed(page); await home(page);
+    const cell = page.locator("#dayAcct .acct-choices");
+    await expect(cell.locator(".big")).toHaveText("No choice yet");
+    const inside = (sel, box) => page.evaluate(([s, b]) => { const o = document.querySelector(b).getBoundingClientRect(); return [...document.querySelectorAll(s)].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return r.left >= o.left - 0.5 && r.right <= o.right + 0.5; }); }, [sel, box]);
+    expect(await inside("#dayAcct .acct-choices *", "#dayAcct .acct-choices")).toBe(true);
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/live-${w}.png` });
+    await cell.locator("#dayChoicesBtn").click();
+    await page.locator(`#dayChoices [data-choose="${SEED.forming.id}"]`).click();
+    await page.locator('#dayChoices [data-choice="skip"]').click(); // the longer list of reasons
+    await page.locator('#dayChoices [data-reason="Already in a trade"]').click();
+    await expect(page.locator("#dayChoicesSave")).toBeVisible();
+    expect(await inside("#dayChoices button, #dayChoices input, #dayChoices dd", "#dayChoices")).toBe(true);
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/choices-${w}.png` }); // to be read and judged
   });
 });

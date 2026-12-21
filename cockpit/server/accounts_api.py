@@ -10,11 +10,14 @@ import clock
 
 import live_guard
 import trader_book
+import live_choices
+import live_shown
 import reviews_store
 import backtest_store
 import shared
 import settings_store
 import reviews_api
+import reviews_replies
 import setup_trades
 import statistics_api
 from http_utils import HttpError
@@ -47,17 +50,53 @@ def book_start(now_ms):
     return int(day)
 
 
-def book_of(items, now_ms=None):
-    """The account over the live trades: the marks, the state and every account. The bodyguard's rules (his `guard`
-    setting, live_guard.py) choose what it proposes and takes. It only reads the detector's rows and never writes to them."""
+def book_of(items, now_ms=None, confirmed=None, shown=None):
+    """The account over the live trades: the marks, the state and every account.
+
+    The bodyguard (his `guard` setting, live_guard.py) chooses what it proposes. The trader, 20 Dec 2026: "a trade only
+    counted when confirmed manually so we can track real trades i took". His accounts, their passes and their fails play
+    only the trades he confirmed (live_choices.py), and the bodyguard judges each proposal against them. A trade it
+    proposed and he did not confirm is marked "proposed" (entered) or "next" (forming), shown and never counted. A trade
+    Live never showed him as "next" is never proposed after the fact (live_shown.py), so a replay after a restart counts
+    nothing he was never shown. It only reads the detector's rows and never writes to them.
+
+    confirmed, shown: the ids, else his files'. With neither given and no now_ms (the present), the trades marked "next"
+    now are written to the shown file."""
+    present = now_ms is None and shown is None
     now_ms = now_ms or clock.now_ms()
-    return live_guard.play(
-        [f for f in items if f.get("source") == "live" and not f.get("archived")],
+    live = [f for f in items if f.get("source") == "live" and not f.get("archived")]
+    ids = live_choices.confirmed_ids() if confirmed is None else set(confirmed)
+    seen = live_shown.ids() if shown is None else set(shown)
+    bk = live_guard.play_confirmed(
+        live,
         book_config(),
         settings_store.load_settings().get("guard"),
+        confirmed=ids,
+        shown=seen,
         now=now_ms,
         start=book_start(now_ms),
     )
+    marks = bk["marks"]
+    for k in ids:
+        if k in marks:
+            marks[k]["confirmed"] = True
+    for v in marks.values():
+        if v.get("book") == "left" and v.get("why") in live_guard.WHY:
+            # why the bodyguard leaves it out, in words the page shows as they are
+            v["whyText"] = reviews_replies.plain_text(live_guard.WHY[v["why"]])
+    if present:
+        live_shown.add([k for k, v in marks.items() if v.get("book") == "next"], now_ms)
+    unconfirmed = [k for k, v in marks.items() if v.get("book") == "proposed"]
+    state = dict(bk["state"], proposed=len(unconfirmed))
+    return {"marks": marks, "state": state, "accounts": bk["accounts"]}
+
+
+def proposals_of(items, now_ms=None):
+    """The bodyguard's proposals now: the ids it would have him take (forming "next", entered "proposed", or already his)."""
+    bk = book_of(items, now_ms)
+    return {
+        k for k, v in bk["marks"].items() if v.get("book") in (True, "next", "proposed")
+    }
 
 
 def book_now():

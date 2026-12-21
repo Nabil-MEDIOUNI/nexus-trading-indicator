@@ -23,6 +23,15 @@ async function seed(page) {
   expect(await post({ trades: Object.values(SEED), source: "live" })).toBe(200);
   expect(await post({ trades: BACK, source: "backtest" })).toBe(200);
 }
+// Live shows a trade as a proposal before it enters, so he can confirm it after (server/live_shown.py). The live list
+// `rows` is put in with the trades `ids` setting up first, read once as Live reads it, then put back as it is
+async function shownFirst(page, rows, ids) {
+  const post = (trades) => page.evaluate((b) => fetch("/api/backtest/trades/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), { trades, source: "live" });
+  const setUp = (f) => ({ ...f, entry: null, stop: null, target: null, result: null, plan: { level: f.entry, entry: f.entry, stop: f.stop, target: f.target, expected: true }, live: { state: "forming", since: f.orderAt - 600000 } });
+  expect(await post(rows.map((f) => (ids.includes(f.id) ? setUp(f) : f)))).toBe(200);
+  expect(await page.evaluate(() => fetch("/api/backtest/trades?live=1&brief=1").then((r) => r.status))).toBe(200);
+  expect(await post(rows)).toBe(200);
+}
 async function home(page) { await page.goto(`${SYS}/live?asof=${ASOF}`); await expect(page.locator("h1")).toBeVisible(); }
 const path = (page) => page.evaluate(() => decodeURIComponent(SystemPath.path())); // the address as the page's code knows it (system-path.js)
 const current = (page) => page.locator('#rail [aria-current="page"]');
@@ -40,4 +49,4 @@ const IMPROVE_FULL = {
 // the account's settings, saved through the server
 const setAcct = (page, b) => page.evaluate((x) => fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status), b);
 
-module.exports = { AT, OPEN_AT, FAM, live, SEED, BACK, seed, home, path, current, IMPROVE_FULL, setAcct };
+module.exports = { AT, OPEN_AT, FAM, live, SEED, BACK, seed, shownFirst, home, path, current, IMPROVE_FULL, setAcct };

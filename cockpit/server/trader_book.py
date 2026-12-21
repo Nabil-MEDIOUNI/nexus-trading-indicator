@@ -7,7 +7,11 @@ Each trade risks `riskPct` percent of the account's start and ends at R times it
 account is kept with its trades (the Accounts page). It knows no other limit and picks no trade.
 
 The detector, the forward test and the backtest (the scout) keep every trade and never read this module. It only reads
-their rows and never writes to them. The day is the Berlin calendar day, from midnight to midnight.
+their rows and never writes to them. The firm's day, for its daily loss limit, turns at 00:30 UTC (01:30 Berlin in
+winter, 02:30 in summer): Kraken's program rules, read 20 December 2026 at kraken.com/legal/program-rules, "It is a
+percentage-based calculation from your balance at 12:30AM/0030 UTC. This calculation takes place every day at
+12:30AM/0030 UTC", and "your balance excludes open positions". The trader's own day (`day_start`, `next_day`, the
+bodyguard's day in live_guard.py) stays the Berlin calendar day, from midnight to midnight.
 
 One function for the page (Live), the alerts and the Accounts page.
 All amounts are in percent of the account's start.
@@ -49,6 +53,19 @@ def _day(t):
             _days.clear()
         d = _days[k] = _dt.datetime.fromtimestamp(k * 3600, BERLIN).date().toordinal()
     return d
+
+
+FIRM_DAY_TURN = 30 * 60000  # the firm's day turns at 00:30 UTC
+
+
+def firm_day(t):
+    """The firm's day of minute t (a number that grows by one a day): it turns at 00:30 UTC."""
+    return (int(t) - FIRM_DAY_TURN) // DAY
+
+
+def firm_day_start(t):
+    """The minute (ms) the firm's day of t started (00:30 UTC)."""
+    return firm_day(t) * DAY + FIRM_DAY_TURN
 
 
 def day_start(t):
@@ -129,7 +146,7 @@ class _Book:
         ):  # an account already ended: its last trade settles into it alone
             a["equityPct"] = round(a["equityPct"] + pnl, 4)
             return
-        d = _day(x)
+        d = firm_day(x)
         self.day_eq.setdefault(d, self.eq)
         self.eq += pnl
         self.pnl_by_day[d] = self.pnl_by_day.get(d, 0.0) + pnl
@@ -166,7 +183,7 @@ class _Book:
             "t": t,
             "account": n,
             "equity": self.eq,
-            "dayStartEq": self.day_eq.get(_day(t), self.eq),
+            "dayStartEq": self.day_eq.get(firm_day(t), self.eq),
             "openRisk": sum(r for _, r, m in self.open if m == n),
             "open": list(self.open),
             "cfg": dict(self.cfg),
@@ -188,8 +205,8 @@ class _Book:
             self.open = [o for i, o in enumerate(self.open) if i not in gone]
         return {
             "equity": self.eq,
-            "day": self.pnl_by_day.get(_day(t), 0.0),
-            "lost": self.day_lost(_day(t)),
+            "day": self.pnl_by_day.get(firm_day(t), 0.0),
+            "lost": self.day_lost(firm_day(t)),
             "risk": self.cfg["riskPct"],
         }
 
@@ -270,6 +287,9 @@ def book(items, account=None, now=None, start=None, choose=None):
         "today": {
             "dayStart": day_start(now) if now else None,
             "nextDay": next_day(now) if now else None,
+            # the firm's day, for its daily loss limit: from 00:30 UTC
+            "firmDayStart": firm_day_start(now) if now else None,
+            "firmNextDay": firm_day_start(now) + DAY if now else None,
             "resultPct": round(s["day"], 4),
             "lostPct": round(s["lost"], 4),  # of the balance the day started with
         },

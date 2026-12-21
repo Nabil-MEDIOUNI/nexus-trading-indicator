@@ -1186,6 +1186,7 @@ FRESH_FILES = (
     "detector-runs.jsonl",
     "notified.json",
     "system-notes.json",
+    "live-shown.json",
 )
 
 

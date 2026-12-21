@@ -499,6 +499,80 @@ class Settings(unittest.TestCase):
                 LG.check(bad)
 
 
+def sized(o, entry, stop, coin="BTC", R=None, end=None):
+    """An entered trade with its stop, for the size check and the widest stop."""
+    return dict(row(o, R, end, coin=coin), entry=entry, stop=stop)
+
+
+class SizeAndWidestStop(unittest.TestCase):
+    """As the lab does (autolab/bodyguard.js): a stop further than his widest is no trade, and a size that needs more
+    leverage than Kraken allows on the market is no trade. The size is the risk in percent over the stop in percent."""
+
+    def test_a_stop_further_than_his_widest_is_never_proposed(self):
+        wide = sized(D, 100.0, 96.0)  # 4 percent
+        ok = sized(D + 60 * M, 100.0, 97.5)  # 2.5 percent
+        b = LG.play([wide, ok], ONE, {"maxStopPct": 3})
+        self.assertEqual(marks(b, [wide, ok]), [("left", "stopWide"), (True, None)])
+        # off when he has not set it
+        b = LG.play([wide, ok], ONE, {})
+        self.assertEqual([m for m, _ in marks(b, [wide, ok])], [True, True])
+
+    def test_a_size_that_needs_more_leverage_than_the_market_allows_is_never_proposed(
+        self,
+    ):
+        # 1 percent risk on a 0.05 percent stop is 20 times the account: BTC allows 10
+        tight = sized(D, 100.0, 99.95)
+        # 1 percent on 0.1 percent is exactly 10: it fits
+        edge = sized(D + 60 * M, 100.0, 99.9)
+        b = LG.play([tight, edge], ONE, {})
+        self.assertEqual(marks(b, [tight, edge]), [("left", "size"), (True, None)])
+        # ETH allows 5: 1 percent on 0.1 percent does not fit there
+        eth = sized(D + 120 * M, 100.0, 99.9, coin="ETH")
+        self.assertEqual(marks(LG.play([eth], ONE, {}), [eth]), [("left", "size")])
+        # a market not in the list gets 2, the lowest
+        odd = sized(D, 100.0, 99.6, coin="NOTACOIN")
+        self.assertEqual(marks(LG.play([odd], ONE, {}), [odd]), [("left", "size")])
+        self.assertEqual(LG.leverage_of("NOTACOIN"), 2)
+        # he can turn it off
+        b = LG.play([tight], ONE, {"sizeFit": False})
+        self.assertEqual(marks(b, [tight]), [(True, None)])
+
+    def test_the_halved_risk_is_the_size_it_is_checked_at(self):
+        # three losses take the balance to -3: the risk halves to 0.5, and 0.5 on 0.06 percent fits BTC's 10 (8.3)
+        losses = [
+            row(
+                D - 3 * 1440 * M + i * 1440 * M,
+                -1,
+                D - 3 * 1440 * M + i * 1440 * M + 5 * M,
+            )
+            for i in range(3)
+        ]
+        tight = sized(D, 100.0, 99.94)
+        b = LG.play(losses + [tight], ONE, {"halfAtPct": -3})
+        self.assertEqual(b["marks"][tight["id"]]["book"], True)
+        self.assertEqual(b["marks"][tight["id"]]["risk"], 0.5)
+        b = LG.play(losses + [tight], ONE, {})
+        self.assertEqual(b["marks"][tight["id"]]["why"], "size")
+
+    def test_a_forming_proposal_is_checked_on_its_plan(self):
+        f = dict(
+            forming(), coin="BTC", plan={"expected": True, "entry": 100.0, "stop": 96.0}
+        )
+        b = LG.play([f], ONE, {"maxStopPct": 3}, now=D)
+        self.assertEqual(
+            b["marks"][f["id"]], {"book": "left", "why": "stopWide", "risk": 1.0}
+        )
+
+    def test_his_settings_are_checked(self):
+        self.assertEqual(
+            LG.check({"maxStopPct": 3, "sizeFit": False}),
+            {"maxStopPct": 3.0, "sizeFit": False},
+        )
+        for bad in ({"maxStopPct": 0}, {"maxStopPct": "3"}, {"sizeFit": 1}):
+            with self.assertRaises(ValueError):
+                LG.check(bad)
+
+
 class LiveReadsHisSetting(unittest.TestCase):
     def test_the_live_book_plays_his_guard_setting_and_refuses_a_bad_one(self):
         import accounts_api
@@ -509,10 +583,13 @@ class LiveReadsHisSetting(unittest.TestCase):
         settings_store.set_settings({"account": {"startAt": TB.day_start(D)}})
         loss = dict(row(D, -1, D + 30 * M), source="live")
         nxt = dict(row(D + 60 * M), source="live")
-        b = accounts_api.book_of([loss, nxt], now_ms=D + 90 * M)
-        self.assertIs(b["marks"][nxt["id"]]["book"], True)
+        # he confirmed the loss, Live showed him the next one: with no rules it is proposed, with his day stop it is not
+        mine = dict(confirmed={loss["id"]}, shown={loss["id"], nxt["id"]})
+        b = accounts_api.book_of([loss, nxt], now_ms=D + 90 * M, **mine)
+        self.assertIs(b["marks"][loss["id"]]["book"], True)
+        self.assertEqual(b["marks"][nxt["id"]]["book"], "proposed")
         settings_store.set_settings({"guard": {"dayStopR": 1}})
-        b = accounts_api.book_of([loss, nxt], now_ms=D + 90 * M)
+        b = accounts_api.book_of([loss, nxt], now_ms=D + 90 * M, **mine)
         self.assertEqual(b["marks"][nxt["id"]]["why"], "dayStop")
         with self.assertRaises(HttpError):
             settings_store.set_settings({"guard": {"maxDay": -1}})

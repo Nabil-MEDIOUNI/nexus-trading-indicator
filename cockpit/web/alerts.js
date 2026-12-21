@@ -261,7 +261,7 @@ const NexusAlerts = (function () {
         const done = !!(f.result && Number.isFinite(f.result.R)), pn = f.plan || {}, card = FT.oneOrder(f);
         // a market plan (its entry already through the price when it formed) says nothing before it enters. A one-order
         // card with the near warning says it once more when the price comes near (server/notify.py live_steps)
-        const steps = b === "next" && st === "forming" ? (pn.atMarket ? [] : pn.nearAt && card ? ["next", "near"] : ["next"]) : b === true && (st === "active" || st === "entry") && !done ? ["enter"] : b === true && done ? ["closed"] : [];
+        const steps = b === "next" && st === "forming" ? (pn.atMarket ? [] : pn.nearAt && card ? ["next", "near"] : ["next"]) : (b === true || b === "proposed") && (st === "active" || st === "entry") && !done ? ["enter"] : b === true && done ? ["closed"] : [];
         // a plan read again is told again, its near once a reading (server/notify.py step_key)
         const keyOf = (k) => (k === "near" ? `${f.id}|near|${pn.readAt || ""}` : k === "next" && Number.isFinite(pn.movedFrom) && pn.readAt ? `${f.id}|next|${pn.readAt}` : `${f.id}|${k}`);
         const news = steps.filter((k) => !seenLive.has(keyOf(k)));
@@ -276,7 +276,7 @@ const NexusAlerts = (function () {
         const eq = j.book && Number.isFinite(j.book.equityPct) ? ` Account ${j.book.equityPct > 0 ? "+" : ""}${+j.book.equityPct.toFixed(2)}%.` : "";
         const detail = (step === "next" || step === "near") && card ? FT.detail(f, step, fam) : step === "next" ? `${pl.need5 > 0 ? `When a 5m candle closes ${way} ${px(pl.need5)}. ` : pl.need15 > 0 ? `When a 15m candle closes ${way} ${px(pl.need15)}. ` : ""}${fam}`
           : step === "closed" ? `${r > 0 ? "The target" : "The stop"} ${px(r > 0 ? f.target : f.stop)} was touched at ${hm.format(new Date(f.result.at))} Berlin.${eq}`
-          : `Stop ${px(f.stop)}, target ${px(f.target)}.`;
+          : `Stop ${px(f.stop)}, target ${px(f.target)}.${b === "proposed" ? " Not yet confirmed: it counts as yours once you confirm it under Your choices on Live." : ""}`;
         const href = (step === "closed" ? "/forward/trade/" : "/live/trade/") + encodeURIComponent(f.id);
         const kind = step === "next" || step === "near" ? "forming" : step === "closed" ? (r > 0 ? "won" : "lost") : st === "entry" ? "entry" : "active";
         pushInbox(kind, title, href, detail);

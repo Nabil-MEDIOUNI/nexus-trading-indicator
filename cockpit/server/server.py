@@ -78,6 +78,7 @@ import setup_trades
 import statistics_api
 import accounts_api
 import live_runner
+import live_choices
 import first_load_state
 import lab_answers
 import lab_playground
@@ -441,6 +442,11 @@ class AppHandler(
                 self._json(200, live_runner.day_log((q.get("day") or [None])[0]))
             except ValueError:
                 raise HttpError(400, "bad_request", "Send the day as YYYY-MM-DD.")
+        elif parsed.path == "/api/live/choices":  # his calls on the alerts, scored in R
+            self._json(200, live_choices.answer())
+        elif parsed.path == "/api/live/choices/record":  # the record shown on one alert
+            q = urllib.parse.parse_qs(parsed.query)
+            self._json(200, live_choices.record_of((q.get("id") or [""])[0]))
         elif (
             parsed.path == "/api/live/status"
         ):  # when the detector last ran, whether it is catching up
@@ -767,6 +773,14 @@ class AppHandler(
         ):  # his reading and his trade on a deck day
             status_api.refuse_other_site(self.headers)
             return self._json(200, lab_playground.save_answer(self.read_json_body()))
+        if (
+            parsed.path == "/api/live/choices/cancel"
+        ):  # his word that he cancelled an order
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, {"call": live_choices.cancel(self.read_json_body())})
+        if parsed.path == "/api/live/choices":  # his take or skip of one alert
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, {"call": live_choices.choose(self.read_json_body())})
         if parsed.path == "/api/alerts":
             self._json(200, {"alert": price_alerts.set_alert(self.read_json_body())})
         elif parsed.path == "/api/settings":

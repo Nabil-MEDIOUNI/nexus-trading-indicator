@@ -67,6 +67,10 @@ class BacktestTrades(base.ServerCase):
         self.post("/api/backtest/trades/import", {"trades": [fast], "source": "live"})
         server.settings_store.set_settings({"account": {"startAt": AT - 86400000}})
         server.statistics_api._MEMO.clear()
+        # a trade counts in his account only once he confirmed it (live_choices.py): this test confirmed it when it ran
+        server.live_choices._write(
+            [{"id": fast["id"], "choice": "take", "reason": "Other", "at": AT}]
+        )
         self.assertTrue(all("style" not in f for f in self.listed()))
         got = self.api.call("GET", "/api/statistics/trades")[1]["trades"]
         self.assertTrue(got and all("style" not in t for t in got))

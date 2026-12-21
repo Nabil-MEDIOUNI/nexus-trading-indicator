@@ -126,7 +126,10 @@
     const kv = (rows) => `<dl class="dash-kv">${rows.map(([k, v, cls]) => `<div><dt>${k}</dt><dd class="${cls || ""}">${v}</dd></div>`).join("")}</dl>`;
     const cellA = (title, link, big, side, figs, chart) => `<div class="acct-s acct-main"><span class="acct-top"><span class="l">${title}</span>${link}</span><span class="acct-line">${big}${side}</span><div class="dash-figs">${figs.map(([k, v, cls]) => `<div><span class="k">${k}</span><b class="${cls || ""}">${v}</b></div>`).join("")}</div>${chart}</div>`;
     const cellB = (title, big, pic, rows) => `<div class="acct-s"><span class="l">${title}</span><span class="acct-line">${big}</span>${pic}${kv(rows)}</div>`;
-    const dashSk = `<div class="acct-stats acct-dash" aria-busy="true">${cellA("Account", '<span class="review-link">All accounts</span>', `<b class="big">${sk(80)}</b>`, `<span class="k">${sk(90)}</span>`, [["To the target", sk(50)], ["Above the floor", sk(50)], ["Risk a trade", sk(70)]], '<div class="acct-chart"></div>')}${cellB("Today", `<b class="big">${sk(60)}</b>`, "", [["Entered today", sk(40)], ["Closed of them", sk(90)], ["The day ends", sk(80)]])}${cellB("Forward test", `<b class="big">${sk(80)}</b><span class="k">${sk(90)}</span>`, `<div class="dash-strip">${'<i class="sk"></i>'.repeat(20)}</div>`, [["In trade now", sk(20)], ["Setting up", sk(20)], ["Counted", sk(90)]])}</div>`;
+    // the trader, 20 Dec 2026: "When you say no, the no is back tested": his take or skip of each alert, scored in R
+    // (live-choices.js). Its button opens the dialog where he chooses with the setup's record in view
+    const cellC = (big, sub, rows) => `<div class="acct-s acct-choices"><span class="acct-top"><span class="l">Your choices</span><button type="button" class="review-link" id="dayChoicesBtn">Take or skip</button></span><span class="acct-line"><b class="big">${big}</b><span class="k">${sub}</span></span>${kv(rows)}</div>`;
+    const dashSk = `<div class="acct-stats acct-dash" aria-busy="true">${cellA("Account", '<span class="review-link">All accounts</span>', `<b class="big">${sk(80)}</b>`, `<span class="k">${sk(90)}</span>`, [["To the target", sk(50)], ["Above the floor", sk(50)], ["Risk a trade", sk(70)]], '<div class="acct-chart"></div>')}${cellB("Today", `<b class="big">${sk(60)}</b>`, "", [["Entered today", sk(40)], ["Closed of them", sk(90)], ["The day ends", sk(80)]])}${cellB("Forward test", `<b class="big">${sk(80)}</b><span class="k">${sk(90)}</span>`, `<div class="dash-strip">${'<i class="sk"></i>'.repeat(20)}</div>`, [["In trade now", sk(20)], ["Setting up", sk(20)], ["Counted", sk(90)]])}${cellC(sk(90), sk(110), [["Taken", sk(60)], ["Skipped, what they did", sk(60)], ["Every alert", sk(60)]])}</div>`;
     if (!loaded || !book) { // the loaded panel's own pieces, grey until known (the layout never moves)
       el.innerHTML = `${dashSk}
         <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody aria-busy="true">${sec("Your trade", "i-check", sk(260))}${empty(sk(200))}${sec("Next", "i-hourglass", sk(260))}${empty(sk(200))}</tbody></table></div>`;
@@ -151,6 +154,8 @@
         [["Entered today", `${mineToday.length}${openToday ? `, ${openToday} open` : ""}`], ["Closed of them", closedMine.length ? `<span data-tip="${esc(closedMine.map((f) => `${f.coin} ${f.side === 1 ? "long" : "short"}, entered ${hhmm.format(new Date(f.orderAt))}, closed ${dateHhmm.format(new Date(f.result.at)).replace(",", "")}: ${R(f.result.R)}`).join(". "))}">${closedWon} won, ${closedMine.length - closedWon} lost, <span class="${closedR > 0 ? "up" : closedR < 0 ? "down" : ""}">${R(closedR)}</span></span>` : "none yet"], ["The day ends", `${nextDay()}, in ${leftTo(T.nextDay)}`]])
       + cellB("Forward test", `<b class="big">${fwd.length ? `${Math.round((100 * fwdWon) / fwd.length)}% won` : "No trade yet"}</b><span class="k">${fwd.length} trade${fwd.length === 1 ? "" : "s"}, <span class="${fwdR > 0 ? "up" : fwdR < 0 ? "down" : ""}">${fwdR > 0 ? "+" : ""}${fwdR.toFixed(1)}R</span></span>`, strip,
         [["In trade now", String(nIn)], ["Setting up", String(nSet)], ["Counted", "every detection, taken or not"]]);
+    const ch = root.NexusChoices ? NexusChoices.cell(NexusChoices.answer, rows.filter(NexusChoices.canChoose).length) : null;
+    const choices = ch ? cellC(esc(ch.big), ch.warn ? `<span class="down">${esc(ch.sub)}</span>` : esc(ch.sub), ch.rows.map(([k, v, cls]) => [k, esc(v), cls])) : "";
     // the trader, 2026-10-24: "ranking for my trades and the next trades": each row with its setup's rank (Next is ordered by it)
     const rankBadge = (f) => { const fm = fams.get(family(f.setup)); return fm ? `<span class="day-rank" data-tip="${esc(`${family(f.setup)}: rank ${fm.rank} of the setups, by its backtest and forward record`)}">#${fm.rank}</span> ` : ""; };
     const mkt = (f) => `${rankBadge(f)}<span class="day-mkt"><b>${esc(f.coin)}</b><span class="k">/USD</span><span class="tf">${esc(f.tf || "")}</span></span>`;
@@ -165,8 +170,14 @@
     const trig = (f) => { const pl = f.plan || {}, w = f.side === 1 ? "above" : "below", t = pl.need5 > 0 ? `5m close ${w} ${px(pl.need5)}` : pl.need15 > 0 ? `15m close ${w} ${px(pl.need15)}` : "the turn's close"; return `<span class="mine-trig">${esc(t)}</span>`; };
     const nextRows = nexts.map((f) => { const pl = f.plan || {}, p = prices.get(f.coin); return row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td class="num">${trig(f)}</td><td class="num">${pl.stop > 0 ? px(pl.stop) : NIL}</td><td class="num">${pl.target > 0 ? px(pl.target) : NIL}</td><td class="num live">${Number.isFinite(p) ? px(p) : NIL}</td><td class="num">${NIL}</td><td>${stepsHtml(f)}</td>`); }).join("");
     const nextNote = !nexts.length ? "" : "Each is in the account once it enters";
-    el.innerHTML = `<div class="acct-stats acct-dash">${stats}</div>
-      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}</tbody></table></div>`;
+    // the bodyguard's rules (Settings, Trading) leave a trade out with its reason in words (server/live_guard.py WHY). Only
+    // the ones still open show, each once, and the section shows only when there is one
+    const plain = (t) => (window.NexusText ? NexusText.plainText(t) : t);
+    const lefts = oneReading(all.filter((f) => f.book && f.book.book === "left" && f.book.whyText && !(f.result && Number.isFinite(f.result.R)) && f.live && ["forming", "near", "entry", "active"].includes(f.live.state)));
+    const leftRows = lefts.map((f) => row(f, `<td>${mkt(f)}</td><td>${side(f)}</td><td>${esc(KZ[f.kz] || f.kz || "")}</td><td colspan="${MINE_COLS - 3}" class="mine-why">${esc(plain(f.book.whyText))}</td>`).replace("<tr ", '<tr class="mine-left" ')
+      + `<tr class="mine-why-row"><td colspan="${MINE_COLS}"><span>${esc(plain(f.book.whyText))}</span></td></tr>`).join(""); // the reason on its own line on a phone
+    el.innerHTML = `<div class="acct-stats acct-dash">${stats}${choices}</div>
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}${leftRows ? sec("Left out", "i-stop", "Your rules do not propose these") + leftRows : ""}</tbody></table></div>`;
     if (root.NexusAccountChart) NexusAccountChart.draw($("dayAcctChart"), { start: B.start, now: Date.now(), points: B.path || [], floorPct: B.floorPct, targetPct: B.targetPct, height: 96, label: `Account ${B.account || 1}: ${pct2(eq)} since ${since}, the floor at ${B.floorPct}%, the target at +${B.targetPct}%` });
   }
   // the panel's prices and the open trade's R, live from Kraken's price
@@ -193,8 +204,9 @@
   }
   async function load() {
     try {
-      const [a, b] = await Promise.all([
+      const [a, , b] = await Promise.all([
         fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()),
+        root.NexusChoices && NexusChoices.load ? NexusChoices.load() : null, // his choices, for the head's cell and the rows
         fams.size ? null : fetch("/api/setups/records", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
       ]);
       if (b && b.families) fams = new Map(b.families.map((x) => [x.family, x]));

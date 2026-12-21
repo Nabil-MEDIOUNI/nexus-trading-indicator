@@ -10,8 +10,8 @@ import trader_book as TB
 
 M = 60000
 DAY0 = (
-    TB.day_start(1792000000000) + 60 * M
-)  # an hour into a day (from midnight Berlin time)
+    TB.firm_day_start(1792000000000) + 60 * M
+)  # an hour into a firm's day (from 00:30 UTC)
 
 
 def t(i, coin, start, R=None, end=None, side=1):
@@ -80,7 +80,15 @@ class EveryTradeIsPlayed(unittest.TestCase):
         for gone in ("brake", "".join(("max", "Open"))):
             self.assertNotIn(gone, st)
         self.assertEqual(
-            sorted(st["today"]), ["dayStart", "lostPct", "nextDay", "resultPct"]
+            sorted(st["today"]),
+            [
+                "dayStart",
+                "firmDayStart",
+                "firmNextDay",
+                "lostPct",
+                "nextDay",
+                "resultPct",
+            ],
         )
 
     def test_old_settings_keys_are_ignored(self):
@@ -112,20 +120,43 @@ class EveryTradeIsPlayed(unittest.TestCase):
 
 
 class PassAndFloor(unittest.TestCase):
-    """The day from midnight Berlin, an account that reaches its target or its floor closed and the next one started at
+    """The firm's day from 00:30 UTC, an account that reaches its target or its floor closed and the next one started at
     that minute."""
 
-    def test_the_day_starts_at_midnight_berlin(self):
-        mid = TB.next_day(DAY0)  # the next midnight in Berlin
-        self.assertEqual(TB._day(mid - 1) + 1, TB._day(mid))
-        loss = t(1, "BTC", (mid - 30 * M - DAY0) // M, -1, (mid - 10 * M - DAY0) // M)
-        nxt = t(2, "ETH", (mid + 10 * M - DAY0) // M)
+    def test_the_firms_day_turns_at_00_30_utc(self):
+        # Kraken's program rules, read 20 December 2026: "This calculation takes place every day at 12:30AM/0030 UTC"
+        turn = TB.firm_day_start(DAY0) + TB.DAY  # the next 00:30 UTC
+        self.assertEqual(turn % TB.DAY, 30 * M)
+        self.assertEqual(TB.firm_day(turn - 1) + 1, TB.firm_day(turn))
+        loss = t(1, "BTC", (turn - 30 * M - DAY0) // M, -1, (turn - 10 * M - DAY0) // M)
+        nxt = t(2, "ETH", (turn + 10 * M - DAY0) // M)
         b = TB.book([loss, nxt], ONE)
-        self.assertEqual(b["state"]["today"]["dayStart"], mid)
+        self.assertEqual(b["state"]["today"]["firmDayStart"], turn)
+        self.assertEqual(b["state"]["today"]["firmNextDay"], turn + TB.DAY)
         self.assertEqual(
             b["state"]["today"]["resultPct"], 0.0
-        )  # the loss is yesterday's
+        )  # the loss is the firm's day before
         self.assertEqual(b["state"]["equityPct"], -1.0)
+
+    def test_a_loss_after_berlin_midnight_and_before_00_30_utc_is_the_firms_day_before(
+        self,
+    ):
+        # two losses before Berlin midnight and one after it, all before 00:30 UTC: one firm's day of 3 percent ends the
+        # account. On the Berlin day they would be two days (2 and 1) and the account would go on
+        turn = TB.firm_day_start(DAY0) + TB.DAY
+        mid = TB.next_day(turn - 3 * 60 * M)  # the Berlin midnight before that turn
+        self.assertLess(mid, turn)
+        self.assertNotEqual(TB._day(mid - M), TB._day(turn - M))  # two Berlin days
+        rows = [
+            t(1, "BTC", (mid - 50 * M - DAY0) // M, -1, (mid - 40 * M - DAY0) // M),
+            t(2, "ETH", (mid - 30 * M - DAY0) // M, -1, (mid - 20 * M - DAY0) // M),
+            t(3, "SOL", (mid + 5 * M - DAY0) // M, -1, (mid + 10 * M - DAY0) // M),
+        ]
+        self.assertTrue(rows[2]["result"]["at"] < turn)
+        b = TB.book(rows, ONE, now=turn - M)
+        a0 = b["accounts"][0]
+        self.assertEqual((a0["result"], a0["endedBy"]), ("failed", "dayLoss"))
+        self.assertEqual(a0["end"], rows[2]["result"]["at"])
 
     def test_an_account_that_passes_closes_and_the_next_starts(self):
         wins = [
@@ -156,7 +187,7 @@ class PassAndFloor(unittest.TestCase):
     def test_a_day_that_loses_the_daily_limit_ends_the_account_and_the_next_starts(
         self,
     ):
-        # three losses of 1 percent in one Berlin day: the day lost 3 percent of the balance it started with
+        # three losses of 1 percent in one firm's day: the day lost 3 percent of the balance it started with
         rows = [t(i, "BTC", i * 30, -1, i * 30 + 5) for i in range(5)]
         b = TB.book(rows, ONE, now=LATE)
         a0 = b["accounts"][0]
@@ -172,7 +203,9 @@ class PassAndFloor(unittest.TestCase):
         self.assertEqual(b["state"]["today"]["lostPct"], 2.0)
 
     def test_the_daily_loss_is_measured_from_the_balance_the_day_started_with(self):
-        mid = (TB.next_day(DAY0) - DAY0) // M  # minutes to the next Berlin midnight
+        mid = (
+            TB.firm_day_start(DAY0) + TB.DAY - DAY0
+        ) // M  # minutes to the next 00:30 UTC
         # the day before: two losses (2 percent, under the limit). The new day: two wins, then losses
         before = [
             t(i, "BTC", mid - 200 + i * 30, -1, mid - 190 + i * 30) for i in range(2)

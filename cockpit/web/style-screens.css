@@ -1013,3 +1013,8 @@ html.lab-bridge #main { margin-left: 0 !important; }
 .pg-panel .pg-cell .pg-keep { font-size: 11px; line-height: 1.2; color: #d1d4dc; font-variant-numeric: tabular-nums; }
 .pg-panel .pg-cell.few .pg-keep { color: #9598a1; }
 .pg-panel .pg-cell.few .pg-arrow { opacity: .5; }
+/* the bodyguard's rules: one card under the Trading cards, its own Save at its foot (the rest of the page saves by itself) */
+.set-guard { margin-top: 12px; }
+.set-guard .set-toggle { margin-top: 8px; }
+.set-guard-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.set-guard-acts .btn[hidden] { display: none; }

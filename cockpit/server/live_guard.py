@@ -19,6 +19,10 @@ before.
               hours
   fitLimits   (on unless set false) a trade whose stop would take the account to the firm's floor or past the firm's day
               line is not proposed. The halved risk is the risk it is checked at
+  maxStopPct  his widest stop, in percent of the entry (for example 3): a trade whose stop is further is not proposed
+  sizeFit     (on unless set false) a trade whose size needs more leverage than Kraken allows on its market (the risk in
+              percent divided by the stop in percent, against the market's leverage in engine/markets.js) is not
+              proposed. A market not in the list gets 2, the lowest
 
 A forming trade whose order time has passed (its plan's `endsBy`, or the row's `expiresAt`) is never proposed: it is
 stale, whatever the rules.
@@ -40,7 +44,10 @@ KEYS = (
     "halfAtPct",
     "hours",
     "fitLimits",
+    "maxStopPct",
+    "sizeFit",
 )
+LEVERAGE_OTHER = 2
 
 WHY = {
     "earned": "The setup has not earned its place.",
@@ -52,7 +59,40 @@ WHY = {
     "maxSide": "Today already has your number of trades on this side.",
     "floor": "Its stop would take the account to the firm's floor.",
     "dayLine": "Its stop would take today past the firm's daily loss line.",
+    "stopWide": "Its stop is further from the entry than your widest stop.",
+    "size": "Its size needs more leverage than Kraken allows on this market.",
+    "unshown": "Live never showed it to you before it entered.",
 }
+
+
+def _pos(f, k):
+    v = f.get(k)
+    if _num(v) and v > 0:
+        return float(v)
+    v = (f.get("plan") or {}).get(k)
+    return float(v) if _num(v) and v > 0 else None
+
+
+def stop_pct(f):
+    """The stop's distance from the entry, in percent of the entry, or None when either is not known."""
+    e, s = _pos(f, "entry"), _pos(f, "stop")
+    if e is None or s is None or e == s:
+        return None
+    return abs(e - s) * 100.0 / e
+
+
+_leverage = None
+
+
+def leverage_of(coin):
+    """Kraken's leverage on the market, read from the one list of markets. A market not in it gets the lowest, 2."""
+    global _leverage
+    if _leverage is None:
+        import markets
+
+        _leverage = {m["coin"]: m.get("leverage") for m in markets.MARKETS}
+    v = _leverage.get(coin)
+    return v if _num(v) and v > 0 else LEVERAGE_OTHER
 
 
 def _num(v):
@@ -109,8 +149,9 @@ class Guard:
 
     def __init__(self, rules, risk_pct):
         self.rules = {k: (rules or {}).get(k) for k in KEYS}
-        if self.rules["fitLimits"] is None:
-            self.rules["fitLimits"] = True
+        for k in ("fitLimits", "sizeFit"):
+            if self.rules[k] is None:
+                self.rules[k] = True
         self.base = float(risk_pct)
         self.taken = []  # (trade, risk)
 
@@ -140,7 +181,15 @@ class Guard:
         return closed, n, sides
 
     def why(self, f, t, v, kind):
-        """The key of the reason a trade is left out at minute t, or None to take it (`kind`: "entered" or "next")."""
+        """The key of the reason a trade is left out at minute t, or None to take it (`kind`: "entered" or "next"). A trade
+        entered and taken is kept for his day."""
+        w = self.judge(f, t, v, kind)
+        if w is None and kind == "entered":
+            self.taken.append((f, v["risk"]))
+        return w
+
+    def judge(self, f, t, v, kind):
+        """The reason a trade would be left out at minute t, or None. It changes nothing."""
         ru = self.rules
         if ru["earned"] is not None and f.get("setup") not in ru["earned"]:
             return "earned"
@@ -153,6 +202,15 @@ class Guard:
             when = t
         if ru["hours"] and not in_hours(when, ru["hours"]):
             return "hours"
+        sp = stop_pct(f)
+        if _num(ru["maxStopPct"]) and sp is not None and sp > ru["maxStopPct"] + EPS:
+            return "stopWide"
+        if (
+            ru["sizeFit"]
+            and sp is not None
+            and v["risk"] / sp > leverage_of(f.get("coin")) + EPS
+        ):
+            return "size"
         mine = [o for o in v["open"] if o[2] == v["account"]]
         if ru["oneAtATime"] and mine:
             return "open"
@@ -175,8 +233,6 @@ class Guard:
             s = v["dayStartEq"]
             if (s - low) * 100.0 / (100.0 + s) >= cfg["dayLossPct"] - EPS:
                 return "dayLine"
-        if kind == "entered":
-            self.taken.append((f, r))
         return None
 
 
@@ -186,7 +242,7 @@ def check(rules):
         return None
     if not isinstance(rules, dict) or set(rules) - set(KEYS):
         raise ValueError(
-            "Your rules: earned, oneAtATime, dayStopR, maxDay, maxSide, halfAtPct, hours and fitLimits."
+            "Your rules: earned, oneAtATime, dayStopR, maxDay, maxSide, halfAtPct, hours, fitLimits, maxStopPct and sizeFit."
         )
     out = {}
     for k, v in rules.items():
@@ -196,7 +252,7 @@ def check(rules):
             if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
                 raise ValueError("Earned setups: a list of setup names.")
             out[k] = list(v)
-        elif k in ("oneAtATime", "fitLimits"):
+        elif k in ("oneAtATime", "fitLimits", "sizeFit"):
             if not isinstance(v, bool):
                 raise ValueError(f"{k}: true or false.")
             out[k] = v
@@ -207,6 +263,10 @@ def check(rules):
         elif k == "dayStopR":
             if not _num(v) or not 0 < v <= 100:
                 raise ValueError("Day stop: more than 0 R, at most 100.")
+            out[k] = float(v)
+        elif k == "maxStopPct":
+            if not _num(v) or not 0 < v <= 100:
+                raise ValueError("Widest stop: more than 0 percent, at most 100.")
             out[k] = float(v)
         elif k == "halfAtPct":
             if not _num(v) or not -100 < v < 0:
@@ -240,3 +300,49 @@ def play(items, account=None, rules=None, now=None, start=None):
     cfg = trader_book.settings(account)
     g = Guard(rules, cfg["riskPct"])
     return trader_book.book(items, account, now=now, start=start, choose=g)
+
+
+class Confirmed:
+    """The choosing on Live: the bodyguard's rules (a Guard, or None for no rules) over his own word. The book plays only
+    the trades he confirmed (live_choices.py, his rule 38), and each proposal is judged against them, so his day, his
+    count and his open trade are his real ones.
+
+    An entered trade he confirmed is played at the risk in force, whatever the rules now say: he took it. An entered trade
+    he did not confirm is left out: "proposed" when the rules would take it and Live showed it to him as "next" before it
+    entered, "unshown" when Live never did (a replay after a restart), else the rules' reason."""
+
+    def __init__(self, guard, confirmed, shown):
+        self.guard = guard
+        self.confirmed = set(confirmed or ())
+        self.shown = set(shown or ())
+
+    def risk(self, v):
+        return self.guard.risk(v) if self.guard is not None else v["risk"]
+
+    def why(self, f, t, v, kind):
+        w = self.guard.judge(f, t, v, kind) if self.guard is not None else None
+        if kind != "entered":
+            return w
+        if f.get("id") in self.confirmed:
+            if self.guard is not None:
+                self.guard.taken.append((f, v["risk"]))
+            return None
+        if w:
+            return w
+        return "proposed" if f.get("id") in self.shown else "unshown"
+
+
+def play_confirmed(
+    items, account=None, rules=None, confirmed=(), shown=(), now=None, start=None
+):
+    """The book of his confirmed trades with the bodyguard's proposals marked. A mark is True (his trade, played), "next"
+    (a forming proposal), "proposed" (entered, proposed and shown, not confirmed: never counted) or "left" with `why`."""
+    cfg = trader_book.settings(account)
+    g = Guard(rules, cfg["riskPct"]) if rules is not None else None
+    bk = trader_book.book(
+        items, account, now=now, start=start, choose=Confirmed(g, confirmed, shown)
+    )
+    for k, m in bk["marks"].items():
+        if m.get("book") == "left" and m.get("why") == "proposed":
+            bk["marks"][k] = {"book": "proposed", "risk": m["risk"], "account": None}
+    return bk
