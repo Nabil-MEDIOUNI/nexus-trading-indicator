@@ -44,3 +44,24 @@ test("no lookahead: a level's times known at a close stay the same when later ca
     }
   }
 });
+
+test("a hole between the last two candles moves no knownAt: the step is the timeframe's own, never the gap of the last two", () => {
+  const all = bars.slice(0, 300), gap = all.filter((_, i) => i !== 200 && i !== 201);
+  const NOCAP = { limit: 1e9 };
+  const full = LS.liquiditySwings(gap, NOCAP);
+  const flat = LS.liquiditySwings(all, NOCAP);
+  // the last two candles of the cut straddle the hole
+  const at = gap.findIndex((b) => b.time === all[202].time);
+  assert.ok(gap[at].time - gap[at - 1].time > step, "the last two candles straddle the hole");
+  let compared = 0;
+  for (let i = at; i < gap.length; i++) {
+    const t = gap[i].time + step, cut = LS.liquiditySwings(gap.slice(0, i + 1), NOCAP);
+    const known = (r) => r.levels.filter((l) => l.knownAt <= t && l.shownAt != null && l.shownAt <= t).map((l) => [l.t1, l.knownAt, l.shownAt]);
+    assert.deepStrictEqual(known(cut), known(full), `close ${i}`);
+    compared++;
+  }
+  assert.ok(compared > 50);
+  // the same candles without the hole give the same stamps for the levels both lists hold
+  const stamp = new Map(flat.levels.map((l) => [l.t1, l.knownAt]));
+  for (const l of full.levels) if (stamp.has(l.t1) && l.knownAt - l.t1 === L * step + step) assert.strictEqual(l.knownAt, stamp.get(l.t1));
+});

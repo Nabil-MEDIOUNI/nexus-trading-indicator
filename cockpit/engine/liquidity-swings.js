@@ -37,7 +37,10 @@
   function liquiditySwings(candles, settings) {
     const st = Object.assign({}, SETTINGS, settings || {}), c = candles, L = st.length;
     if (!c || c.length < 2 * L + 2) return { zones: [], levels: [], labels: [], areas: [] };
-    const step = c[c.length - 1].time - c[c.length - 2].time;
+    // the timeframe's own step: the smallest gap between two candles. A hole (a missing hour) widens one gap, never the smallest,
+    // so a close stamped from it never moves when later candles arrive
+    let step = Infinity;
+    for (let k = 1; k < c.length; k++) { const g = c[k].time - c[k - 1].time; if (g > 0 && g < step) step = g; }
     const timeAt = (x) => (x < c.length ? c[x].time : c[c.length - 1].time + (x - (c.length - 1)) * step);
     const zones = [], levels = [], labels = [];
 
