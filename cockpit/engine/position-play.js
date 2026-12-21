@@ -88,7 +88,7 @@
   // fills at the open of the first of them. A limit fills on the first that trades through it (strictly beyond its price, so a
   // limit off the tick grid fills on one real trade through), at its price, or at the minute's open when that open is already beyond it. A fill already beyond
   // the stop or the target is "no trade" with its why. The stop counts on a touch from the fill minute on and fills at the
-  // worse of the stop and the minute's open. The target counts on a trade through by one tick, from the fill minute when the
+  // worse of the stop and the minute's open, at its price on the fill minute (that open came before the fill). The target counts on a trade through by one tick, from the fill minute when the
   // fill was at its open, else from the next one (the order inside the fill minute is not known). A minute touching both counts
   // the stop. trade.targetR sets the target from the fill instead of trade.target. R is measured on the typed risk, entry to stop,
   // as a person sizes the order before it fills (ADA 2020-09-03, autolab/theses/ROADA/run.md: a limit that gapped to near its
@@ -144,7 +144,10 @@
       const hitStop = side === 1 ? b.low <= stop : b.high >= stop;
       const hitTarget = t >= from && (side === 1 ? b.high - target >= thr : target - b.low >= thr);
       if (hitStop || hitTarget) {
-        let price = hitStop ? (side === 1 ? Math.min(stop, b.open) : Math.max(stop, b.open)) : target;
+        // a stop is a market order once touched (Kraken: it may fill worse than its price). A later minute that opens past
+        // it fills at that open. On the fill minute the open came before the fill, so the stop fills at its price.
+        const past = t !== filledAt && (side === 1 ? b.open < stop : b.open > stop);
+        let price = hitStop ? (past ? b.open : stop) : target;
         if (hitStop && trade.slipPct) price = price * (1 - side * trade.slipPct / 100);
         return { exit: hitStop ? "stop" : "target", R: round3((side * (price - fill)) / sized), at: t, mins: roundHalfEven((t - filledAt) / MIN) };
       }

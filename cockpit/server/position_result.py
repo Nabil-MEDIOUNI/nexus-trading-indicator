@@ -75,7 +75,8 @@ def play_strict(
     the entry moment on are read. A market entry fills at the open of the first of them. A limit fills on the first that trades
     through it (strictly beyond its price, so a limit off the tick grid fills on one real trade through), at its price, or at the minute's open when that open
     is already beyond it. A fill already beyond the stop or the target is "no trade" with its why. The stop counts on a
-    touch from the fill minute on and fills at the worse of the stop and the minute's open. The target counts on a trade
+    touch from the fill minute on and fills at the worse of the stop and the minute's open, at its price on the fill minute
+    (that open came before the fill). The target counts on a trade
     through by one tick, from the fill minute when the fill was at its open, else from the next one. A minute touching both
     counts the stop. target_r sets the target from the fill instead of target. R is measured on the typed risk, entry to
     stop, as a person sizes the order before it fills (ADA 2020-09-03, autolab/theses/ROADA/run.md: a limit that gapped to
@@ -157,7 +158,10 @@ def play_strict(
         )
         if hit_stop or hit_target:
             if hit_stop:
-                price = min(stop, o) if side == 1 else max(stop, o)
+                # a stop is a market order once touched (Kraken: it may fill worse than its price). A later
+                # minute that opens past it fills at that open. On the fill minute the open came before the fill.
+                past = t != filled_at and (o < stop if side == 1 else o > stop)
+                price = o if past else stop
                 if slip_pct:
                     price = price * (1 - side * slip_pct / 100)
             else:

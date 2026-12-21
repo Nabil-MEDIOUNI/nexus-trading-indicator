@@ -142,6 +142,27 @@
    "rows": [[0, 99.5, 99.6, 99.0, 99.2], [1, 101.2, 101.3, 100.9, 101.1]],
    "holes": [],
    "expect": { "exit": "stop", "R": -2.703, "at": 1, "mins": 1 }
+  },
+  {
+   "name": "a buy stop whose fill minute opened below its stop: the stop fills at its price, the open came before the fill",
+   "trade": { "side": 1, "entryTime": 0, "entry": 100.0, "stop": 98.0, "target": 104.0, "stopEntry": true },
+   "rows": [[0, 97.0, 100.2, 96.8, 97.5]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.0, "at": 0, "mins": 0 }
+  },
+  {
+   "name": "a sell stop whose fill minute opened above its stop: the stop fills at its price, the open came before the fill",
+   "trade": { "side": -1, "entryTime": 0, "entry": 100.0, "stop": 102.0, "target": 96.0, "stopEntry": true },
+   "rows": [[0, 103.0, 103.2, 99.8, 102.5]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.0, "at": 0, "mins": 0 }
+  },
+  {
+   "name": "a sell stop filled, then a later minute opens above its stop: the stop fills at that open",
+   "trade": { "side": -1, "entryTime": 0, "entry": 100.0, "stop": 102.0, "target": 96.0, "stopEntry": true },
+   "rows": [[0, 100.5, 100.6, 99.8, 100.0], [1, 103.0, 103.5, 102.8, 103.2]],
+   "holes": [],
+   "expect": { "exit": "stop", "R": -1.5, "at": 1, "mins": 1 }
   }
  ]
 }
