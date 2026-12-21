@@ -3240,10 +3240,7 @@ def _systems(method, rest, read_body=lambda: b""):
         return (
             200,
             {},
-            {
-                "systems": desk
-                + [x for x in light_list() if x["status"] == "graduated"]
-            },
+            {"systems": desk + [x for x in light_list() if x["status"] == "graduated"]},
         )
     if desk and rest[0] == desk_mode.DESK_ID:
         return 200, {}, desk[0]

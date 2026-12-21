@@ -520,7 +520,7 @@
         </svg>
         </div>
         <ol class="hc-steps">
-          <li class="sim-only"><b>Simulator.</b> You trade past days blind and say why you took each trade. Each day you finish is kept.</li><li class="desk-only"><b>Trials.</b> One idea, frozen before any result, is judged on days it never saw and against random entries. Only an idea that holds becomes a setup.</li>
+          <li><span class="sim-only"><b>Simulator.</b> You trade past days blind and say why you took each trade. Each day you finish is kept.</span><span class="desk-only"><b>Trials.</b> One idea, frozen before any result, is judged on days it never saw and against random entries. Only an idea that holds becomes a setup.</span></li>
           <li><b>Backtest.</b> The Backtest page holds a system's trades on past days.</li>
           <li><b>Live.</b> The detector runs every setup on every coin, every five minutes. It starts paused, and you start it. Every trade it enters counts.</li>
           <li><b>Forward.</b> A live trade that reaches its stop or its target is the forward test. A wick is enough.</li>
@@ -530,8 +530,7 @@
       <div class="help-cols">
       <section><h3 class="help-h">On the rail</h3>
       <ul class="help-pages">
-        <li class="desk-only"><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-lock"/></svg></span><b>Trials</b><span>Each idea judged on days it never saw</span></li>
-        <li class="sim-only"><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-sim"/></svg></span><b>Simulator</b><span>Your simulations: the days you trade and what each one learned</span></li>
+        <li><span class="help-ic" aria-hidden="true"><svg class="ic sim-only" focusable="false"><use href="#i-sim"/></svg><svg class="ic desk-only" focusable="false"><use href="#i-lock"/></svg></span><b><span class="sim-only">Simulator</span><span class="desk-only">Trials</span></b><span><span class="sim-only">Your simulations: the days you trade and what each one learned</span><span class="desk-only">Each idea judged on days it never saw</span></span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-chart"/></svg></span><b>Chart</b><span>The chart and your alerts</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-settings"/></svg></span><b>Settings</b><span>Your data and the account</span></li>
         <li><span class="help-ic" aria-hidden="true"><svg class="ic" focusable="false"><use href="#i-help"/></svg></span><b>Help</b><span>This page</span></li>

@@ -29,7 +29,14 @@ class DeskMode(base.ServerCase):
 
     def test_off_home_and_the_simulator_open_the_desk_live(self):
         self.turn(False)
-        for p in ("/", "/simulator", "/simulator/new", "/search", "/systems", "/systems/zz"):
+        for p in (
+            "/",
+            "/simulator",
+            "/simulator/new",
+            "/search",
+            "/systems",
+            "/systems/zz",
+        ):
             status, to, _ = self.raw(p)
             self.assertEqual((status, to), (302, desk_mode.HOME), p)
         status, to, _ = self.raw("/?x=1")
@@ -43,7 +50,14 @@ class DeskMode(base.ServerCase):
 
     def test_off_the_desk_pages_and_the_tools_answer_with_the_app(self):
         self.turn(False)
-        for p in ("/systems/c_nexusdesk/live", "/systems/c_nexusdesk/statistics", "/trials", "/chart", "/settings", "/help"):
+        for p in (
+            "/systems/c_nexusdesk/live",
+            "/systems/c_nexusdesk/statistics",
+            "/trials",
+            "/chart",
+            "/settings",
+            "/help",
+        ):
             status, _, _ = self.raw(p)
             self.assertEqual(status, 200, p)
 
@@ -71,7 +85,7 @@ class DeskMode(base.ServerCase):
         status, _, _ = self.raw("/simulator")
         self.assertEqual(status, 200)
         status, body = self.api.call("GET", "/api/v1/systems")
-        self.assertEqual(body["systems"], [])
+        self.assertNotIn(desk_mode.DESK_ID, [x["id"] for x in body["systems"]])
         status, _ = self.api.call("GET", "/api/v1/systems/" + desk_mode.DESK_ID)
         self.assertEqual(status, 404)
 

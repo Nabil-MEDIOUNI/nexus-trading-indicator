@@ -44,6 +44,8 @@ def home_of(path):
     if not on():
         return None
     p = path.rstrip("/") or "/"
-    if p in ("/", "/simulator", "/search", "/systems") or path.startswith("/simulator/"):
+    if p in ("/", "/simulator", "/search", "/systems") or path.startswith(
+        "/simulator/"
+    ):
         return HOME
     return None
