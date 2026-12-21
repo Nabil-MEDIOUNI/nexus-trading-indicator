@@ -239,7 +239,7 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 .accounts-page .ac-table > thead th { border-bottom: 1px solid var(--line); }
 .accounts-page .ac-table tr.ac-row td { height: 44px; }
 .accounts-page .ac-table th:nth-child(5), .accounts-page .ac-table td:nth-child(5) { padding-left: 24px; } /* Result clear of Days */
-.accounts-page :is(.ac-table, .ac-trades) td.mono { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.accounts-page :is(.ac-table, .ac-trades, .ac-parked) td.mono { font-family: var(--font); font-variant-numeric: tabular-nums; }
 .accounts-page .ac-table tr.ac-in > td { padding: 0 12px 16px 32px; background: transparent; }
 .accounts-page .ac-trades { border-radius: 10px; }
 .accounts-page .ac-trades thead th { background: var(--bg); padding-top: 9px; padding-bottom: 9px; }

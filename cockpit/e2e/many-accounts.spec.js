@@ -109,6 +109,11 @@ test("two accounts: proposals name their account, a wrong account is refused, a 
   await expect(page.locator('#accountsBody tr.ac-row[data-acc="1.1"] .pill')).toHaveText("Daily loss limit");
   await expect(page.locator('#accountsBody tr.ac-row[data-acc="2.1"] .pill')).toHaveText("Running");
   await expect(page.locator("#acParked")).toHaveCount(0); // nothing parked: the section shows only when one is
+  // each card's account starts the day its own row does: 1.2 the day 1.1 failed
+  for (const id of ["1.2", "2.1"]) {
+    const since = await lanes.filter({ hasText: `Account ${id}` }).locator("dd").last().textContent();
+    await expect(page.locator(`#accountsBody tr.ac-row[data-acc="${id}"] td[data-l="Started"]`)).toHaveText(since);
+  }
   for (const w of [1440, 1024, 390]) {
     await page.setViewportSize({ width: w, height: 900 });
     expect(await outside(page, "#accountsBody", ".rp-card, .rp-tile"), `Accounts at ${w}px`).toEqual([]);
@@ -117,31 +122,65 @@ test("two accounts: proposals name their account, a wrong account is refused, a 
 });
 
 const H = 3600000;
-const lane = (slot, id, eq, open) => ({ slot, account: 1, accountId: id, phase: slot === 2 ? "funded" : "evaluation", start: ASOF - 5 * 24 * H, equityPct: eq, riskPct: 1, today: { resultPct: 0, lostPct: 0 }, open: open.length, openIds: open, taken: 2 });
-const tr = (id, coin, R) => ({ id, coin, tf: "5m", side: 1, family: "London", orderAt: ASOF - 3 * H, exitAt: R == null ? null : ASOF - H, R, pnlPct: R });
+// a made up answer that could be real: each card's account starts when its row in Every account does, a pass holds the
+// trades that made its +10.2%
+const lane = (slot, id, eq, start, open) => ({ slot, account: +id.split(".")[1], accountId: id, phase: slot === 2 ? "funded" : "evaluation", start, equityPct: eq, riskPct: 1, today: { resultPct: 0, lostPct: 0 }, open: open.length, openIds: open, taken: 2 });
+const tr = (id, coin, R, at = ASOF - 3 * H) => ({ id, coin, tf: "5m", side: 1, family: "London", orderAt: at, exitAt: R == null ? null : at + 2 * H, R, pnlPct: R });
+const S1 = ASOF - 5 * 24 * H, S21 = ASOF - 9 * 24 * H, S22 = ASOF - 2 * 24 * H;
 const ANSWER = {
-  state: { slots: 2, targetPct: 10, floorPct: -6, dayLossPct: 3, today: { dayStart: ASOF - 5 * H }, lanes: [lane(1, "1.1", 1.5, ["o1"]), lane(2, "2.2", 0.5, ["o2"])], parked: [{ id: "p1", why: "open", orderAt: ASOF - H, coin: "SOL", side: -1, tf: "5m", family: "London", whyText: "Every account had a trade open." }] },
+  state: { slots: 2, targetPct: 10, floorPct: -6, dayLossPct: 3, today: { dayStart: ASOF - 5 * H }, lanes: [lane(1, "1.1", 1.5, S1, ["o1"]), lane(2, "2.2", 0, S22, ["o2"])], parked: [{ id: "p1", why: "open", orderAt: ASOF - H, coin: "SOL", side: -1, tf: "5m", family: "London", whyText: "Every account had a trade open." }] },
   accounts: [
-    { id: "2.2", slot: 2, n: 2, phase: "funded", start: ASOF - 2 * 24 * H, end: null, result: null, equityPct: 0.5, peakPct: 0.5, lowPct: 0, trades: [tr("o2", "ETH", null)] },
-    { id: "1.1", slot: 1, n: 1, phase: "evaluation", start: ASOF - 5 * 24 * H, end: null, result: null, equityPct: 1.5, peakPct: 1.5, lowPct: 0, trades: [tr("c1", "BTC", 1.5), tr("o1", "XRP", null)] },
-    { id: "2.1", slot: 2, n: 1, phase: "evaluation", start: ASOF - 9 * 24 * H, end: ASOF - 2 * 24 * H, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -1, trades: [] },
+    { id: "2.2", slot: 2, n: 2, phase: "funded", start: S22, end: null, result: null, equityPct: 0, peakPct: 0, lowPct: 0, trades: [tr("o2", "ETH", null)] },
+    { id: "1.1", slot: 1, n: 1, phase: "evaluation", start: S1, end: null, result: null, equityPct: 1.5, peakPct: 1.5, lowPct: 0, trades: [tr("c1", "BTC", 1.5), tr("o1", "XRP", null)] },
+    { id: "2.1", slot: 2, n: 1, phase: "evaluation", start: S21, end: S22, result: "passed", equityPct: 10.2, peakPct: 10.2, lowPct: -1, trades: [tr("w1", "BTC", -1, S21 + 24 * H), tr("w2", "ETH", 4.5, S21 + 48 * H), tr("w3", "SOL", 6.7, S22 - 4 * H)] },
   ],
 };
+// the top bar's account as the server would give it for this answer: account 1.1, the first slot's
+async function routeAnswer(page) {
+  await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ANSWER }));
+  await page.route(/\/api\/live\/status$/, async (r) => { const res = await r.fetch(), j = await res.json(); await r.fulfill({ json: { ...j, account: { n: 1, id: "1.1", slots: 2, equityPct: 1.5, targetPct: 10, floorPct: -6, dayLossPct: 3, todayPct: 0, open: 2 } } }); });
+}
 
 test("the Accounts page lists a parked trade with its market and its reason, inside its card at every width", async ({ page }) => {
   // the answer made up in the browser (nothing is written): two accounts busy and one trade parked
-  await page.route(/\/api\/accounts$/, (r) => r.fulfill({ json: ANSWER }));
+  await routeAnswer(page);
   await page.goto(`${SYS}/accounts?asof=${ASOF}`);
   const lanes = page.locator("#acLanes .ac-lane");
   await expect(lanes.locator(".rp-k")).toHaveText([/Account 1\.1\s*Evaluation/, /Account 2\.2\s*Funded/]);
   await expect(lanes.locator("dd").nth(2)).toHaveText("XRP long");
   await expect(page.locator("#acParked tbody tr td")).toHaveText(["SOL5m", "Short", /\S/, "Every account had a trade open."]);
   await expect(page.locator("#accountsBody tr.ac-row .ac-name")).toHaveText(["Account 1.1", "Account 2.2", "Account 2.1"]);
+  // each fact once and in agreement: a card's account starts the day its row does (the lead read 14 Sept on the card of an
+  // account that started 17 Sept), a pass counts the trades that made it
+  for (const id of ["1.1", "2.2"]) {
+    const since = await lanes.filter({ hasText: `Account ${id}` }).locator("dd").last().textContent();
+    await expect(page.locator(`#accountsBody tr.ac-row[data-acc="${id}"] td[data-l="Started"]`)).toHaveText(since);
+  }
+  const passed = page.locator('#accountsBody tr.ac-row[data-acc="2.1"]');
+  await expect(passed.locator('td[data-l="Trades"]')).toHaveText("3");
+  await expect(passed.locator('td[data-l="Won"]')).toHaveText("67%");
+  // the top bar names the account it shows, and its balance is that card's
+  const top = page.locator("#topAcct");
+  await expect(top.locator(".l").first()).toHaveText("Account 1.1");
+  await expect(top.locator("#topAcctEq")).toHaveText("+1.50%");
+  await expect(lanes.first().locator(".rp-v")).toHaveText("+1.5%");
+  // a parked trade's time in the same face as every other date of the page
+  const face = (q) => page.locator(q).first().evaluate((e) => getComputedStyle(e).fontFamily);
+  expect(await face("#acParked tbody td:nth-child(3)")).toBe(await face('#accountsBody tr.ac-row td[data-l="Started"]'));
   for (const w of [1440, 1024, 390]) {
     await page.setViewportSize({ width: w, height: 900 });
     expect(await outside(page, "#accountsBody", ".rp-card, .rp-tile"), `Accounts at ${w}px`).toEqual([]);
     expect(await page.evaluate(() => [...document.querySelectorAll("#accountsBody *")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map((e) => `${e.tagName}.${e.className}`).slice(0, 4)), `${w}px`).toEqual([]);
   }
+  // on a phone the page scrolls past the bar at the bottom: the last card ends above it
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.wheel(0, 20000);
+  await page.waitForTimeout(300);
+  const [cardEnd, barTop] = await page.evaluate(() => {
+    const cards = document.querySelectorAll("#accountsBody > .rp-card"), bar = document.querySelector("#rail").getBoundingClientRect();
+    return [cards[cards.length - 1].getBoundingClientRect().bottom, bar.top];
+  });
+  expect(cardEnd).toBeLessThanOrEqual(barTop);
 });
 
 test("Settings: how many accounts at once, 1 to 20, in the shared number field, saved by itself", async ({ page }) => {
