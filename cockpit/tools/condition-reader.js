@@ -126,8 +126,11 @@ function checkProblems(c, where, kept) {
   for (const k of ["is", "isnt"]) if (k in c && !out.length) out.push(...valueProblems(c.ref, c[k], where));
   if ("op" in c) { // the key, not its value: an "op" of null was let through and broke the reading (c16-s12)
     if (!Object.hasOwn(OPS, c.op)) out.push(`${where}: "${c.op}" is not a comparison`);
-    if (typeof c.than === "number") { if (!Number.isFinite(c.than)) out.push(`${where}: the number is not a number`); }
-    else out.push(...refProblems(c.than, where, kept));
+    // a compared value may differ by side, as the header says: each side is checked as its own value
+    for (const than of isSide(c.than) ? [c.than.long, c.than.short] : [c.than]) {
+      if (typeof than === "number") { if (!Number.isFinite(than)) out.push(`${where}: the number is not a number`); }
+      else out.push(...refProblems(than, where, kept));
+    }
   }
   if ("within" in c && !(Number.isFinite(c.within) && c.within > 0)) out.push(`${where}: within takes a time in ms`);
   // within reads a moment: on a whole record or a price it never holds, so it is refused (c16-s02, the same hole as c16-s12)
@@ -206,7 +209,8 @@ function holds(c, chart, kept, side) {
   if ("is" in c) return v === bySide(c.is, side);
   if ("isnt" in c) return v !== bySide(c.isnt, side);
   if ("within" in c) return typeof v === "number" && chart.t - v <= c.within;
-  const w = typeof c.than === "number" ? c.than : value(c.than, chart, kept, side);
+  const than = bySide(c.than, side);
+  const w = typeof than === "number" ? than : value(than, chart, kept, side);
   return typeof v === "number" && typeof w === "number" && OPS[c.op](v, w);
 }
 function level(l, chart, kept, side) {
@@ -390,9 +394,15 @@ const fieldName = (f) => FIELDS[f] || f;
 // the same thing on both sides is said once: "up", never "up on a buy and up on a sell"
 const once = (x) => (isSide(x) && x.long === x.short ? x.long : x);
 const refOnce = (r) => (r ? { ...r, ...("field" in r && { field: once(r.field) }), ...(r.where && { where: Object.fromEntries(Object.entries(r.where).map(([k, v]) => [k, once(v)])) }) } : r);
+// a ref whose `where` names another value on each side, read for one side: its two readings are said apart
+const twoSided = (r) => !!r && !!r.where && Object.values(r.where).some((v) => isSide(v));
+const refFor = (r, side) => ({ ...r, ...(r.where && { where: Object.fromEntries(Object.entries(r.where).map(([k, v]) => [k, bySide(v, side)])) }), ...("field" in r && { field: bySide(r.field, side) }) });
+const bothSides = (sayIt, r) => `${sayIt(refFor(r, "long"))} on a buy and ${sayIt(refFor(r, "short"))} on a sell`;
 function sayRef(ref) {
   if (!ref) return "";
   const r = refOnce(ref);
+  if (twoSided(r)) return bothSides(sayRef, r);
+  if ("kept" in r && isSide(r.field)) return bothSides(sayRef, r);
   if (isSide(r.field)) return `${sayRef({ ...r, field: null })}, its ${fieldName(r.field.long)} on a buy and its ${fieldName(r.field.short)} on a sell`;
   if ("kept" in r) return r.field ? `the ${FIELDS[r.field] || r.field} of ${r.kept}` : r.kept;
   if (TOP.includes(r.fact)) return r.field ? `${r.fact === "day" ? "the" : "the weekly"} ${FIELDS[r.field] || r.field}`.replace("the weekly swingBias", "the weekly swing direction").replace("the weekly internal", "the weekly direction of the last CHoCH or BOS").replace("the high", "today's high").replace("the low", "today's low") : NAMES[r.fact];
@@ -407,6 +417,7 @@ const OP_WORDS = { ">": "above", "<": "below", ">=": "at or above", "<=": "at or
 const anyParts = (c) => ("any" in c ? c.any.flatMap(anyParts) : [c]);
 function sayCheck(c) {
   if ("any" in c) return `either ${anyParts(c).map(sayCheck).join(", or ")}`;
+  if (twoSided(refOnce(c.ref))) return bothSides((ref) => sayCheck({ ...c, ref }), refOnce(c.ref));
   const a = sayRef(c.ref);
   if ("exists" in c) {
     const r = refOnce(c.ref) || {}, w = r.where || {}, lvl = r.tf && [w.key, w.side].filter(Boolean).join(" ");
@@ -417,7 +428,10 @@ function sayCheck(c) {
   if ("is" in c) return `${a} is ${sayValue(c.is, c.ref)}`;
   if ("isnt" in c) return `${a} is not ${sayValue(c.isnt, c.ref)}`;
   if ("within" in c) return `${a} was in the last ${Math.round(c.within / 60000)} minutes`;
-  return `${a} is ${OP_WORDS[c.op]} ${typeof c.than === "number" ? c.than : sayRef(c.than)}`;
+  const than = once(c.than);
+  const sayThan = (x) => (typeof x === "number" ? String(x) : sayRef(x));
+  if (isSide(than)) return `${a} is ${OP_WORDS[c.op]} ${sayThan(than.long)} on a buy and ${sayThan(than.short)} on a sell`;
+  return `${a} is ${OP_WORDS[c.op]} ${sayThan(than)}`;
 }
 function sayLevel(l, name) {
   if (!l) return "";

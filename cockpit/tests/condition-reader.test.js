@@ -287,6 +287,28 @@ test("a value with the same thing on both sides is said once", () => {
   assert.strictEqual(step({ ref: { tf: "1H", fact: "swingBias" }, is: { long: 1, short: 0 } }), "First, the 1H swing direction is up on a buy and neither on a sell.");
 });
 
+test("two different sides are said apart, never as [object Object] (IDEAS.md of 2026-11-25, kept on archive/notes-2026-12)", () => {
+  const step = (c) => R.say({ steps: [{ checks: [c] }] });
+  assert.strictEqual(step({ ref: { tf: "5m", fact: "taken", where: { key: "Asia", side: { long: "low", short: "high" } } }, exists: true }), "First, the 5m Asia low was taken on a buy and the 5m Asia high was taken on a sell.");
+  assert.strictEqual(step({ ref: { kept: "leg", field: { long: "low", short: "high" } }, op: ">", than: 5 }), "First, the low of leg on a buy and the high of leg on a sell is above 5.");
+  assert.strictEqual(step({ ref: { fact: "price" }, op: ">", than: { long: { tf: "15m", fact: "leg", field: "high" }, short: { tf: "15m", fact: "leg", field: "low" } } }), "First, the price is above the 15m last leg, its high on a buy and the 15m last leg, its low on a sell.");
+  assert.strictEqual(step({ ref: { fact: "price" }, op: "<", than: { long: 3, short: 4 } }), "First, the price is below 3 on a buy and 4 on a sell.");
+  for (const s of ["5m Asia [object", "undefined"]) assert.ok(!step({ ref: { tf: "5m", fact: "taken", where: { key: "Asia", side: { long: "low", short: "high" } } }, exists: true }).includes(s));
+});
+test("a compared value a side is checked and read for the setup's own side, as the header says", () => {
+  const t = FROM + 9 * H.DAY + 10 * H.HOUR;
+  const s = (than) => ({
+    side: "long", bind: { windows: ["London", "Out1", "NYAM", "Out2", "NYPM", "Out3", "Asia"], weekdays: [1, 2, 3, 4, 5, 6, 7] },
+    steps: [{ checks: [{ ref: { fact: "day", field: "high" }, op: ">", than }] }],
+    entry: { at: "close" }, stop: { ref: { fact: "day", field: "prevLow" }, pct: -1 }, target: { r: 2 }, cancel: [],
+  });
+  assert.deepStrictEqual(R.problems(s({ long: 0, short: { tf: "15m", fact: "leg", field: "low" } })), []);
+  assert.match(R.problems(s({ long: 0, short: { fact: "nothing" } })).join(), /"nothing" is not a fact/);
+  const run = (than) => R.run(K.handle(whole.BTC, TO), s(than), { from: t - M5, to: t }).events.map((e) => e.kind);
+  assert.deepStrictEqual(run({ long: 0, short: 1e15 }), run(0), "a buy reads its own side: the same as the plain value");
+  assert.deepStrictEqual(run({ long: 1e15, short: 0 }), [], "a buy never reads the sell's value");
+});
+
 // ---------------------------------------------------------------- an idea's windows (PLAN.md Chapter 3)
 // the planted sweep as an idea: its steps only, no side, no entry, stop or target
 const IDEA = { bind: { windows: ["London", "Out1"], weekdays: [1, 2, 3, 4, 5] }, steps: sweep([]).steps };
