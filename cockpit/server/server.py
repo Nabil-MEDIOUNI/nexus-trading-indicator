@@ -82,6 +82,7 @@ import live_choices
 import first_load_state
 import lab_answers
 import lab_playground
+import trials_api
 import desk_backup
 import status_api
 from http_utils import HttpError
@@ -545,6 +546,20 @@ class AppHandler(
                 self._json(200, lab_playground.reveal(q.get("sheet"), q.get("n")))
             else:
                 self._json(404, {"error": "not_found"})
+        elif parsed.path == "/api/trials" or parsed.path.startswith(
+            "/api/trials/"
+        ):  # the Trials page: a Blind Trial's folder, read only (trials_api.py)
+            status_api.refuse_other_site(self.headers)
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+            parts = parsed.path.split("/")[3:]
+            if parsed.path == "/api/trials":
+                self._json(200, trials_api.trials())
+            elif len(parts) == 1:
+                self._json(200, trials_api.trial(parts[0]))
+            elif len(parts) == 2 and parts[1] == "paths":
+                self._json(200, trials_api.paths(parts[0], q.get("n")))
+            else:
+                self._json(404, {"error": "not found", "code": "not_found"})
         elif parsed.path == "/api/reviews/trades":
             self._json_ready(200, *reviews_api.reviews_trades_answer())
         elif parsed.path == "/api/reviews/flags":
@@ -725,7 +740,9 @@ class AppHandler(
                 "/help",
                 "/chart",
                 "/settings",
+                "/trials",  # the Trials page (trials_api.py)
             )
+            or parsed.path.startswith("/trials/")  # one trial
             or parsed.path.startswith(
                 "/systems/"
             )  # a graduated system's pages: Live, Backtest, Forward, Reviews, Statistics, Improve, Accounts
@@ -774,6 +791,16 @@ class AppHandler(
         ):  # his reading and his trade on a deck day
             status_api.refuse_other_site(self.headers)
             return self._json(200, lab_playground.save_answer(self.read_json_body()))
+        trial_answer = re.fullmatch(
+            r"/api/trials/([a-z0-9-]{1,48})/answer", parsed.path
+        )
+        if (
+            trial_answer
+        ):  # his yes or no on a trial's example (trials_api.py, through tools/trial.js)
+            status_api.refuse_other_site(self.headers)
+            return self._json(
+                200, trials_api.answer(trial_answer.group(1), self.read_json_body())
+            )
         if (
             parsed.path == "/api/live/choices/cancel"
         ):  # his word that he cancelled an order
