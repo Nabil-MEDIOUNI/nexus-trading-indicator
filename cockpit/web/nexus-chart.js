@@ -592,14 +592,14 @@
       el.appendChild(shot);
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => shot.remove())));
     }
-    async function loadOlder() {
+    async function loadOlder(most = PAGE) {
       // 2026-11-18: only to the candles of the load in progress. While a load swaps the candles, the ones on the chart are the
       // coin's before (the stress run: DOGE's weekly candles got ETH's older ones in front, out of order)
       if (state.loadingOlder || state.done || !state.bars.length || state.barsSeq !== state.seq) return;
       state.loadingOlder = true;
       const seq = state.seq, ms = TF_MS[state.tf], first = state.bars[0].time;
       try {
-        const { bars } = await fetchCandles(state.coin, state.tf, first - Math.min(PAGE, 4900) * ms, first - 1, false);
+        const { bars } = await fetchCandles(state.coin, state.tf, first - Math.min(most, 4900) * ms, first - 1, false);
         if (seq !== state.seq || state.barsSeq !== seq || !state.bars.length || state.bars[0].time !== first) return; // another load, or other candles meanwhile
         // the start of the coin's history: like TradingView, the chart stops at its oldest candle instead of scrolling into nothing
         if (!bars.length) { state.done = true; chart.timeScale().applyOptions({ fixLeftEdge: true }); return; }
@@ -1231,6 +1231,33 @@
       let i = 0; while (i < b.length - 1 && b[i + 1].time <= t) i++;
       const r = chart.timeScale().getVisibleLogicalRange(), w = r ? r.to - r.from : 120, o = base();
       chart.timeScale().setVisibleLogicalRange({ from: o + i - w / 2, to: o + i + w / 2 });
+    };
+    // older candles until the chart holds this moment (a link to an old drawing). False: the history starts later, or another
+    // load began. It stops after 30 s, so a Kraken that does not answer never holds the page
+    self.reach = async (t) => {
+      const seq = state.seq, stop = Date.now() + 30000, has = () => seq === state.seq && state.bars.length > 0 && state.bars[0].time <= t;
+      while (!has() && seq === state.seq && state.bars.length && !state.done && Date.now() < stop) {
+        if (state.loadingOlder) { await new Promise((ok) => setTimeout(ok, 30)); continue; }
+        try { await loadOlder(4900); } catch (e) { return false; }
+      }
+      return has();
+    };
+    // a span of time brought into view: nothing moves when it is in view already, else it stands in the middle, at the zoom he
+    // has unless it needs more room. A moment after the last candle has its slots ahead (a drawing reaches there)
+    self.showSpan = (t1, t2) => {
+      const b = state.bars, r = chart.timeScale().getVisibleLogicalRange(); if (!b.length || !r) return;
+      const ms = TF_MS[state.tf], o = base(), n = b.length - 1, w = r.to - r.from, edge = w * 0.03;
+      const at = (t) => { if (t < b[0].time) return (t - b[0].time) / ms; if (t >= b[n].time) return n + (t - b[n].time) / ms; const x = self.barAt(t); return state.idx.get(x.time) + Math.min(1, (t - x.time) / ms); };
+      const from = o + at(Math.min(t1, t2)), to = o + at(Math.max(t1, t2)); if (from >= r.from + edge && to <= r.to - edge) return;
+      const W = Math.max(w, (to - from) * 1.3), mid = (from + to) / 2;
+      chart.timeScale().setVisibleLogicalRange({ from: mid - W / 2, to: mid + W / 2 });
+    };
+    // the price scale stretched until these prices are on it. Prices in view already move nothing
+    self.showPrices = (prices) => {
+      const h = chart.panes()[0].getHeight(), ys = prices.map((p) => series.priceToCoordinate(p)); if (ys.every((y) => y != null && y > 12 && y < h - 12)) return;
+      const ps = chart.priceScale("right"), v = ps.getVisibleRange(); if (!v) return;
+      const lo = Math.min(v.from, ...prices), hi = Math.max(v.to, ...prices), pad = (hi - lo) * 0.08;
+      ps.setVisibleRange({ from: lo - pad > 0 ? lo - pad : lo * 0.9, to: hi + pad });
     };
     // the last `ms` of the loaded candles fill the view (the bottom bar's ranges); null fits everything
     self.showLast = (ms) => {

@@ -16,7 +16,7 @@ and none of them imports this one:
   shared.py          the paths, the detector, the notifier, the map, the port
   market_candles.py  the candle store and its reads
   settings_store.py  the settings, the trader's data         chart_drawings.py  the Chart page's drawings
-  price_alerts.py    the price alerts
+  price_alerts.py    the price alerts                        drawing_templates.py  his own drawing templates
   static_files.py    the page's files, hot reload            claude_runner.py   one call of Claude
   trade_picture.py   what Claude is shown of a trade         reviews_api.py     the Reviews page's trades
   reviews_ask.py     the trader's questions to Claude
@@ -68,6 +68,7 @@ import shared
 import market_candles
 import settings_store
 import chart_drawings
+import drawing_templates
 import price_alerts
 import simulator_courses
 import desk_mode
@@ -493,6 +494,8 @@ class AppHandler(
                     lambda _d: setup_trades.similar_trades((q.get("id") or [""])[0])
                 ),
             )
+        elif parsed.path == "/api/drawings/templates":
+            self._json(200, drawing_templates.load())
         elif parsed.path == "/api/drawings":
             coin = (urllib.parse.parse_qs(parsed.query).get("coin") or [""])[0]
             self._json(
@@ -937,6 +940,12 @@ class AppHandler(
             if not isinstance(body.get("pause"), bool):
                 raise HttpError(400, "bad_request", "Send pause, true or false.")
             self._json(200, first_load_state.set_paused(body["pause"]))
+        elif parsed.path == "/api/drawings/templates":
+            self._json(200, drawing_templates.save(self.read_json_body()))
+        elif parsed.path == "/api/drawings/templates/delete":
+            self._json(200, drawing_templates.delete(self.read_json_body()))
+        elif parsed.path == "/api/drawings/templates/restore":
+            self._json(200, drawing_templates.restore(self.read_json_body()))
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
             if "drawings" in d:  # the whole list

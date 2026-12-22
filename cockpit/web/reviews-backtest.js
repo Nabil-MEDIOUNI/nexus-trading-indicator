@@ -478,6 +478,7 @@
     note(s) { RV.hint(s); },
     state: () => ({ locked: true, submitted: false }),
     drawings() {}, position() {}, positionOff() {}, ready() {}, candles() {},
+    keeps: false, // what he draws here is not kept, so it has no link (chart-view.js)
   };
   // a lean row (a backtest trade listed without its facts and study) is read whole once, when it is opened
   async function wholeBacktestTrade(id) {

@@ -61,7 +61,7 @@
     if (whereTimer) return; // the one on its way says the moment of when it goes
     whereTimer = setTimeout(() => { whereTimer = 0; post("where", { coin, from: FROM, moment: now, tf: (ChartView.view || {}).tf }).catch(() => { /* the next step says it */ }); }, 700);
   }
-  root.NexusPlay = { coin, from: FROM, memory, onReplay, get now() { return now; }, get skill() { return skill.slice(); }, get mine() { return mine.slice(); } };
+  root.NexusPlay = { coin, from: FROM, memory, onReplay, get now() { return now; }, get loaded() { return box.loaded; }, get skill() { return skill.slice(); }, get mine() { return mine.slice(); } };
 
   async function readSkill() {
     try {

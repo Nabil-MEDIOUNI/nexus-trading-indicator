@@ -62,6 +62,9 @@ located in the chart".
    His drawings and every day he watched are in `cockpit/data/playground/`.
 2. **Read the moment back to him.** `playground.py where`, then say in trading words what is on the chart at that
    moment, and draw it on his day. Ask him only what the chart cannot say.
+   A trade he drew is a trade he took, with confidence. Never ask whether he placed it blind, whether he saw what came
+   next, or anything like it, and never second guess his stop or target before he has told how he found the trade.
+   He tells it his way first: listen, then confirm each piece against the candles and the engine's facts.
 3. **Describe it in pieces.** One question at a time, in this order: the context (higher timeframe, session, bias), the
    trigger, the confirmation, the entry, the stop, the target, and what would make him skip it. Write each piece in his
    words. Draw each piece on his day as it is agreed, so he sees that Claude reads it as he does.

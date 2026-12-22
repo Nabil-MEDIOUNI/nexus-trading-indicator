@@ -47,7 +47,7 @@ for (const seed of [22, 1111, 7]) {
         const { sel } = await read(); if (!sel) continue;
         may = [sel]; const op = pick(["template", "color", "width", "text", "settings", "cancel", "lock", "hide", "delete", "arrow", "copy", "drag"]); what = op;
         const has = (s) => page.locator(s).count(), set = (s, v) => page.locator(s).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); }, v);
-        if (op === "template") { const o = await page.locator("#dtTpl option").evaluateAll((l) => l.map((x) => x.value || (x.textContent !== "Template" ? x.textContent : "")).filter(Boolean)); await set("#dtTpl", pick(o)); }
+        if (op === "template") { const o = await page.locator("#dtTpl option").evaluateAll((l) => l.map((x) => x.value || (x.textContent !== "Template" ? x.textContent : "")).filter((v) => v && !/^__(save|delete|restore)$/.test(v))); await set("#dtTpl", pick(o)); } // the looks, never the dialogs
         else if (op === "color" && (await has("#dtColor"))) await set("#dtColor", pick(["#112233", "#aa5500", "#00aa88"]));
         else if (op === "width" && (await has("#dtWidth"))) await set("#dtWidth", String(1 + Math.floor(rnd() * 4)));
         else if (op === "text" && (await has("#dtText"))) await set("#dtText", `note ${i}`);

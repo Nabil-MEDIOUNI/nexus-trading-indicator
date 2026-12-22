@@ -113,6 +113,9 @@
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
     <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="m14.622 17.897-10.68-2.913"/><path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z"/><path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
     <symbol id="i-stats" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
     <symbol id="i-sim" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/></symbol>
@@ -475,7 +478,8 @@
       <section class="rp-card help-card" aria-labelledby="helpChartUseH"><div class="rp-card-h"><h3 id="helpChartUseH">The chart</h3></div>
         <p>Pick a market in the watchlist and a timeframe from 1 minute to a month. The Nexus indicator draws the structure, the CHoCH and the BOS, the EMA channel, the sessions, the levels of earlier days, the fair value gaps and the liquidity swings. RSI and S/R channels stay off until you switch them on.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpChartDrawH"><div class="rp-card-h"><h3 id="helpChartDrawH">Drawing and the replay</h3></div>
-        <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it, and Shift and Space play it backward.</p></section>
+        <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it, and Shift and Space play it backward.</p>
+        <p>A right click on a drawing opens its own menu. Template opens the saved looks at its side, and a click puts one on that drawing. Save as template, at the foot of that list, keeps the look of this one under a name you type there, and every chart lists it. The bin beside a template asks first, and your drawings keep their look. Copy link to this drawing copies an address that opens the same chart with that drawing selected.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpChartAlertH"><div class="rp-card-h"><h3 id="helpChartAlertH">Price alerts</h3></div>
         <p>A right click on the chart sets an alert at that price. The bell at the top lists them. An alert rings once, when the price reaches its level.</p></section>
       <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
@@ -713,6 +717,7 @@
   <script src="/live-choices.js"></script>
   <script src="/live-view.js"></script>
   <script src="/draw-tools.js"></script>
+  <script src="/chart-menu.js"></script>
   <script src="/chart-view.js"></script>
   <script src="/lab-view.js"></script>
   <script src="/lab-playground.js"></script>

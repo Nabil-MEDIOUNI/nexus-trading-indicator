@@ -12,6 +12,10 @@
 //   ui.memory { load(coin) -> list, onChange(list) }: drawings kept in memory, never loaded from or saved to the server (a Reviews
 //   trade's position and notes, reviews-view.js, which saves them with the trade); tools.setList(list) replaces them;
 //   tools.setMemory(memory or null, coin) switches between a trade's drawings and the coin's saved ones at runtime
+//   tools.at(clientX, clientY) the drawing under a place of the page, or null. tools.pick(d) selects it. tools.wear(d, name) puts
+//   a template on that one. tools.saveTemplate(d, name) and tools.deleteTemplate(d, name): his own templates
+//   ui.templates(d, naming) opens the list of templates of the right click menu (chart-view.js)
+//   ui.link(d) copies the link to a drawing, ui.canLink(d) says whether the page has one (chart-view.js)
 const DrawTools = (function () {
   const BULL = "#22ab94", BEAR = "#f7525f";
   // ---- the trader's saved defaults (TradingView linetool* settings)
@@ -43,6 +47,43 @@ const DrawTools = (function () {
     },
     fib: {}, long: {}, short: {}, measure: {},
   };
+  // ---- his own templates (the trader, 22 Dec 2026: "select/add template ... deleting template with confirmation"). They are his
+  // data, kept by the desk (server/drawing_templates.py), the same list on every chart. A built in one he takes off the list is
+  // hidden there and can come back. A template is copied into a drawing when it is put on, so changing or deleting it never
+  // changes a drawing.
+  const Templates = (function () {
+    let own = {}, hidden = {}, known = false, asking = false;
+    const heard = [], same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    function take(j) { const was = JSON.stringify([own, hidden]); own = j.own || {}; hidden = j.hidden || {}; known = true; if (JSON.stringify([own, hidden]) !== was) for (const fn of heard) fn(); }
+    async function read() {
+      if (asking) return;
+      asking = true;
+      try { const r = await fetch("/api/drawings/templates", { cache: "no-store" }); if (!r.ok) throw new Error(String(r.status)); take(await r.json()); }
+      catch (e) { if (!known) setTimeout(read, 3000); } // not read yet: asked again. A later look has the last list
+      asking = false;
+    }
+    async function post(path, body) {
+      const r = await fetch(`/api/drawings/templates${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || `the desk answered ${r.status}`), { taken: r.status === 409 });
+      take(j); return j;
+    }
+    const builtIn = (tool, name) => Object.keys(TEMPLATES[tool] || {}).some((n) => same(n, name));
+    // the list of a tool: the built in ones first, less the hidden ones and those he replaced by his own, then his
+    function listOf(tool) {
+      const his = own[tool] || [], off = (n) => (hidden[tool] || []).some((x) => same(x, n)) || his.some((x) => same(x.name, n));
+      return Object.keys(TEMPLATES[tool] || {}).filter((n) => !off(n)).map((name) => ({ name, style: TEMPLATES[tool][name], own: false })).concat(his.map((x) => ({ name: x.name, style: x.style, own: true })));
+    }
+    window.addEventListener("focus", () => { if (known) read(); }); // saved or deleted on another page meanwhile
+    return {
+      read, listOf, builtIn, find: (tool, name) => listOf(tool).find((x) => same(x.name, name)) || null,
+      hiddenOf: (tool) => (hidden[tool] || []).filter((n) => builtIn(tool, n) && !(own[tool] || []).some((x) => same(x.name, n))).length,
+      heard: (fn) => heard.push(fn),
+      save: (tool, name, style, replace) => post("", { tool, name, style, replace }),
+      remove: (tool, name) => post("/delete", { tool, name, hide: builtIn(tool, name) }),
+      restore: (tool) => post("/restore", { tool }),
+    };
+  })();
   const POINTS = { horzray: 1, path: Infinity, rect: 2, fib: 2, long: 1, short: 1, measure: 2 };
   // the settings of each tool, like TradingView's dialog: [path in the style, label, type]
   const FIELDS = {
@@ -651,9 +692,11 @@ const DrawTools = (function () {
       }
       return { end: Math.max(tEnd, fill ? fill.t2 : 0), fill, labels };
     }
+    // a position's right handle sits on the edge he sees: where the zones are painted to, never the drawn width in the middle of
+    // the box (the trader, 22 Dec 2026). It moves on with the trade, live and in a replay
     function handlesOf(d) {
       if (d.tool === "long" || d.tool === "short") {
-        const xa = xAt(d.points[0].t), xb = d.points[3] ? xAt(d.points[3].t) : xa + 120;
+        const xa = xAt(d.points[0].t), xb = xAt(positionLook(d).end);
         return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
       }
       return d.points.map((pt, i) => Object.assign(px(pt), { i }));
@@ -890,7 +933,12 @@ const DrawTools = (function () {
           const e = Math.min(hi, Math.max(lo, pt.p)), end = drag.orig[3].t, t0 = Math.min(pt.t, end - nc.tfMs());
           d.points = drag.orig.map((q, i) => (i === 3 ? { t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
         }
-        else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
+        else if (drag.handle === 3) {
+          // the box always reaches as far as the trade went, so the edge stops there: a pull further left gives the shortest box
+          // there is, and one already drawn shorter than its trade stays as it was
+          const L = positionLook(d), least = Math.max(drag.orig[0].t + nc.tfMs(), L.fill ? L.fill.t2 : 0), had = drag.orig[3] ? drag.orig[3].t : least;
+          d.points[3] = { t: pt.t > least ? pt.t : Math.min(had, least), p: d.points[0].p };
+        }
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: onItsSide(d, drag.handle, pt.p) };
       } else d.points[drag.handle] = pt;
       // the crosshair sits on what is in hand, as TradingView pins it: a dot in hand (a position's entry, stop, target or right
@@ -904,7 +952,7 @@ const DrawTools = (function () {
     // it has to still appear"): the layer captures the pointer for the drag, so the chart gets no mouse move and drops its
     // crosshair; the layer tells the chart where it stands instead, at the candle under the pointer and the pointer's price.
     // a position's dot as a point: the entry, stop and target dots sit at the left edge's time, the right dot at the entry's price
-    const handleAt = (d, i) => (i === 3 ? { t: d.points[3].t, p: d.points[0].p } : { t: d.points[0].t, p: d.points[i].p });
+    const handleAt = (d, i) => (i === 3 ? { t: positionLook(d).end, p: d.points[0].p } : { t: d.points[0].t, p: d.points[i].p });
     const showCrosshairAt = (pane, q) => {
       try {
         if (!q || q.p == null) return;
@@ -961,7 +1009,7 @@ const DrawTools = (function () {
     }
     document.addEventListener("keydown", (e) => {
       // the chart wherever it is shown (the Chart tab or Reviews: 2026-10-04 Delete did nothing in Reviews, the Chart tab was hidden)
-      if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog"))) return;
+      if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog, [role=menu]"))) return;
       if (dlg.open) return; // its settings are open: the keys are the dialog's
       if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
@@ -1027,7 +1075,7 @@ const DrawTools = (function () {
     // so the chart's own arrow keys (the replay's Shift+Right) never see the press.
     document.addEventListener("keydown", (e) => {
       if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || !selected || draft || drag || dlg.open || e.altKey || el.offsetParent === null) return;
-      if (e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog, [role=menu], [contenteditable=true]")) return; // an open menu has its own arrows
       e.preventDefault(); e.stopImmediatePropagation();
       if (selected.locked || selected.hidden) return;
       moveBy(selected, e.key, e.shiftKey ? 10 : 1);
@@ -1098,11 +1146,12 @@ const DrawTools = (function () {
     function paintMenu() {
       const m = ui.menu;
       if (!selected) { m.hidden = true; m.innerHTML = ""; return; }
-      const d = selected, names = Object.keys(TEMPLATES[d.tool] || {}), lk = lineKey(d);
+      const d = selected, names = Templates.listOf(d.tool), on = worn(d), lk = lineKey(d);
       m.hidden = false;
       m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
         `<span class="dt-div" aria-hidden="true"></span>` +
-        (names.length ? `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${d.template ? esc(d.template) : "Template"}</option><option value="__default">Default</option>${names.map((n) => `<option>${esc(n)}</option>`).join("")}<option value="__reset">Reset default</option></select>` : `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">Template</option><option value="__default">Default</option><option value="__reset">Reset default</option></select>`) +
+        `<label class="sr" for="dtTpl">Template</label><select id="dtTpl" data-tip="Template"><option value="">${on ? esc(on.name) : "Template"}</option><option value="__default">Default</option>${names.map((x) => `<option value="${escRaw(x.name)}">${esc(x.name)}</option>`).join("")}<option value="__reset">Reset default</option>` +
+        `<option value="__save">Save as template</option>${names.length ? '<option value="__delete">Delete a template</option>' : ""}${Templates.hiddenOf(d.tool) ? '<option value="__restore">Bring back built in ones</option>' : ""}</select>` +
         (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
         (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
         (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
@@ -1110,6 +1159,7 @@ const DrawTools = (function () {
         (d.style.text !== undefined ? `<label class="sr" for="dtText">Text</label><input type="text" id="dtText" value="${esc(d.style.text || "")}" placeholder="Text" size="8">` : "") +
         `<span class="dt-div" aria-hidden="true"></span>` +
         `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
+        (ui.link && ui.canLink(d) ? `<button type="button" class="dt-icon dt-plain" id="dtLink" aria-label="Copy link to this drawing" data-tip="Copy link">${icon("link")}</button>` : "") +
         `<button type="button" class="dt-icon dt-plain" id="dtLock" aria-pressed="${!!d.locked}" aria-label="${d.locked ? "Unlock" : "Lock"}" data-tip="${d.locked ? "Unlock" : "Lock"}"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="8" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="${d.locked ? "M6 8V6a3 3 0 0 1 6 0v2" : "M6 8V6a3 3 0 0 1 5.8-1"}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         `<button type="button" class="dt-icon dt-plain" id="dtHide" aria-label="Hide" data-tip="Hide"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg></button>` +
         `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="${d.locked ? "Locked. Unlock it to delete it" : "Delete"}"${d.locked ? ' aria-disabled="true"' : ""}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
@@ -1156,31 +1206,73 @@ const DrawTools = (function () {
     });
     ui.menu.addEventListener("change", (e) => {
       const d = selected; if (!d) return;
-      const before = snapshot(), lk = lineKey(d), nextWas = mine()[d.tool] || null, reset = e.target.id === "dtTpl" && e.target.value === "__reset";
-      if (e.target.id === "dtTpl" && e.target.value) {
-        if (reset) { d.style = Object.assign(clone(DEFAULTS[d.tool]), d.style.text ? { text: d.style.text } : {}); d.template = null; } // this one, and the next new one
-        else {
-          const tpl = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
-          d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}); // a template's own text wins, else the drawing keeps its text
-          d.template = e.target.value === "__default" ? null : e.target.value;
-        }
+      if (e.target.id === "dtTpl") {
+        const v = e.target.value, ask = { __save: (x) => ui.templates(x, true), __delete: (x) => ui.templates(x), __restore: restoreTemplates }[v]; // the list of the right click menu: one place to save and delete
+        if (ask) { paintMenu(); ask(d); } else if (v) wear(d, v);
+        return;
       }
+      const before = snapshot(), lk = lineKey(d), nextWas = mine()[d.tool] || null;
       if (e.target.id === "dtColor" && lk) d.style[lk] = withAlpha(e.target.value, Math.max(alphaOf(d.style[lk]), lk === "border" && alphaOf(d.style[lk]) === 0 ? 1 : 0));
       if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
       if (e.target.id === "dtWidth") d.style.width = +e.target.value;
       if (e.target.id === "dtDash") d.style.dash = +e.target.value;
       if (e.target.id === "dtText") d.style.text = e.target.value;
       if (["dtColor", "dtFill", "dtWidth", "dtDash"].includes(e.target.id)) d.template = null; // changed by hand: no longer the template's look
-      if (reset) saveMine(d.tool, null); else if (e.target.id !== "dtText") forNext(d);
+      if (e.target.id !== "dtText") forNext(d);
       commit(before, [d.tool, nextWas]); paintMenu();
     });
     ui.menu.addEventListener("click", (e) => {
       if (!selected) return;
       if (e.target.closest("#dtDel")) { if (selected.locked) sayLocked(selected); else askRemove(selected); }
       else if (e.target.closest("#dtSet")) openSettings(selected);
-      else if (e.target.closest("#dtLock")) { const before = snapshot(); selected.locked = !selected.locked; commit(before); paintMenu(); }
-      else if (e.target.closest("#dtHide")) { const before = snapshot(); selected.hidden = true; const d = selected; selected = null; commit(before); paintMenu(); d && redraw(); }
+      else if (e.target.closest("#dtLink")) ui.link(selected);
+      else if (e.target.closest("#dtLock")) lock(selected);
+      else if (e.target.closest("#dtHide")) hide(selected);
     });
+    function lock(d) { const before = snapshot(); d.locked = !d.locked; commit(before); paintMenu(); }
+    function hide(d) { const before = snapshot(); d.hidden = true; if (selected === d) selected = null; commit(before); paintMenu(); }
+    function pick(d) { selected = d; hoverD = null; paintMenu(); redraw(); }
+
+    // ---- templates: put on one drawing, saved from one, deleted
+    // name: a template's, "__default" (the platform's own look), or "__reset" (that look for the next new one of the tool too).
+    // This drawing alone changes, and the next new one of the tool starts from it
+    function wear(d, name) {
+      const plain = name === "__default" || name === "__reset", t = plain ? null : Templates.find(d.tool, name); if (!plain && !t) return;
+      const before = snapshot(), nextWas = mine()[d.tool] || null;
+      const tpl = plain ? clone(DEFAULTS[d.tool]) : t.own ? Object.assign(clone(DEFAULTS[d.tool]), clone(t.style)) : clone(t.style);
+      d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}); // a template's own text wins, else the drawing keeps its text
+      d.template = plain ? null : t.name;
+      if (name === "__reset") saveMine(d.tool, null); else forNext(d);
+      commit(before, [d.tool, nextWas]); paintMenu();
+    }
+    // the template a drawing wears now: its name still on the list and its look still the template's (his own words aside)
+    const lookOf = (tool, style) => JSON.stringify(Object.assign(clone(DEFAULTS[tool]), style, { text: "" }), (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
+    function worn(d) { const t = d.template ? Templates.find(d.tool, d.template) : null; return t && lookOf(d.tool, t.style) === lookOf(d.tool, d.style) ? t : null; }
+    const templatesOf = (d) => { const on = worn(d); return { list: Templates.listOf(d.tool).map((x) => ({ name: x.name, worn: !!on && on.name === x.name })), plain: !on && lookOf(d.tool, {}) === lookOf(d.tool, d.style), hidden: Templates.hiddenOf(d.tool) }; };
+    const sure = (...a) => (window.NexusConfirm ? NexusConfirm(...a) : Promise.resolve(true)), tell = (s, bad) => { if (typeof toast === "function") toast(s, bad); };
+    // a drawing's look kept under a name. Gives "" when it is saved, a line that says why not, or null when he keeps the one of
+    // that name (the menu's field goes on, chart-menu.js)
+    async function saveTemplate(d, name) {
+      const tool = d.tool, id = d.id, style = clone(d.style), look = lookOf(tool, style), what = NAMES[tool].toLowerCase();
+      if (!name) return "A template needs a name.";
+      const ask = (n) => sure("Replace the template?", `${n} is a template of this tool already. It takes the look of this ${what}. Drawings that wear it keep theirs.`, "Replace template");
+      const had = Templates.find(tool, name); let replace = false, j;
+      if (had) { if (!(await ask(had.name))) return null; replace = true; }
+      const send = () => Templates.save(tool, name, style, replace);
+      try {
+        try { j = await send(); } catch (e) { if (!e.taken) throw e; if (!(await ask(name))) return null; replace = true; j = await send(); } // saved on another page meanwhile
+      } catch (e) { return plainText(`Not saved: ${e.message}`); }
+      const now = list.find((x) => x.id === id); // it wears it from now on, unless he changed it meanwhile
+      if (now && now.template !== j.name && lookOf(tool, now.style) === look) { const before = snapshot(); now.template = j.name; commit(before); }
+      paintMenu(); tell(`Template saved: ${j.name}`); return "";
+    }
+    async function deleteTemplate(d, name) {
+      const tool = d.tool, his = Templates.find(tool, name), own = his && his.own && !Templates.builtIn(tool, name);
+      if (!(await sure("Delete this template?", `${name} leaves the list of every chart. Drawings that wear it keep their look. ${own ? "It cannot be brought back." : "The Template list can bring the built in one back."}`, "Delete template"))) return false;
+      try { await Templates.remove(tool, name); paintMenu(); tell(`Template deleted: ${name}`); return true; } catch (e) { tell(`Not deleted: ${e.message}`, true); return false; }
+    }
+    async function restoreTemplates(d) { try { await Templates.restore(d.tool); paintMenu(); tell("The built in templates are back."); } catch (e) { tell(`Not brought back: ${e.message}`, true); } }
+    Templates.heard(() => { if (!ui.menu.contains(document.activeElement)) paintMenu(); }); Templates.read();
     // a double click on a drawing opens its settings, like TradingView
     el.addEventListener("dblclick", (e) => { if (draft || tool !== "cursor") return; const h = hit(local(e)); if (h) { e.preventDefault(); e.stopPropagation(); selected = h.d; paintMenu(); openSettings(h.d); } });
 
@@ -1282,7 +1374,8 @@ const DrawTools = (function () {
     function setList(l) { letGo(); list = dress(l); redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+      at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, numberOf, box, keptNames, shelf };
