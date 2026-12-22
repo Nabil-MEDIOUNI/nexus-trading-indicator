@@ -9,7 +9,7 @@ history, runs the detector and sends the alerts by itself, and Windows starts it
     python cockpit/tools/background.py open     start the server if it is down, then open the Cockpit (the shortcut)
 
 How: a Task Scheduler task of the trader's own user (no admin rights needed) runs `pythonw.exe server.py 1111 --background`,
-which opens no window. The task fires at logon and then every 5 minutes: while the server runs, the next start is skipped
+which opens no window. The task fires at logon and every minute: while the server runs, the next start is skipped
 (MultipleInstances IgnoreNew), and after a crash the next one starts it again. It runs on battery too and has no time limit.
 Only one server holds port 1111: `npm run dev` says so and tells how to stop the background one first."""
 
@@ -58,8 +58,10 @@ def register_script(exe=None, server=SERVER, port=PORT, repo=REPO, task=TASK):
         [
             "$ErrorActionPreference = 'Stop'",
             f"$a = New-ScheduledTaskAction -Execute {ps_quote(exe)} -Argument {ps_quote(args)} -WorkingDirectory {ps_quote(repo)}",
-            '$t = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\\$env:USERNAME"',
-            "$t.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)).Repetition",
+            # at logon, and every minute from now on: a repeat hung on the logon trigger alone began only at the next logon, so
+            # a desk started by hand that went down stayed down (22 Dec 2026)
+            '$t = @((New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\\$env:USERNAME"), '
+            "(New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)))",
             "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -AllowStartIfOnBatteries "
             f"-DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -Priority {TASK_PRIORITY}",
             f"Register-ScheduledTask -TaskName {ps_quote(task)} -Action $a -Trigger $t -Settings $s "

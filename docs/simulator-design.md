@@ -81,6 +81,7 @@ One name for one thing, on every page, in every prompt and in the code. These ar
 | Rename the simulation | The dialog of a new name. A name is his, one a simulation |
 | Delete this simulation? | The question before a delete. Settings brings it back |
 | Retired | The simulations he retired, listed apart under the others. Each can be brought back |
+| Show the Simulator and Search | In Settings: the switch that brings the Simulator and Search back to the rail, or hides them |
 | Deleted simulations, Restore | In Settings: the simulations he deleted, each brought back with Restore |
 | How you trade, written, Checked against your days, Backtest, System | The four steps on a simulation's page: what the system has done, does now and does next |
 | Your setups | The table of a simulation's setups, one row a setup, each opening its own page |

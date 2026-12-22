@@ -349,7 +349,7 @@ class Tray(unittest.TestCase):
 
 
 class Background(unittest.TestCase):
-    def test_the_task_starts_at_logon_again_every_5_minutes_and_never_twice(self):
+    def test_the_task_starts_at_logon_again_every_minute_and_never_twice(self):
         s = background.register_script(
             exe="C:/py/pythonw.exe",
             server="C:/it's here/server.py",
@@ -357,7 +357,10 @@ class Background(unittest.TestCase):
             repo="C:/repo",
         )
         self.assertIn("-AtLogOn", s)
-        self.assertIn("-RepetitionInterval (New-TimeSpan -Minutes 5)", s)
+        self.assertIn("-RepetitionInterval (New-TimeSpan -Minutes 1)", s)
+        self.assertNotIn(
+            "$t.Repetition", s
+        )  # counted from now, never only from the next logon (22 Dec 2026)
         self.assertIn("-MultipleInstances IgnoreNew", s)
         self.assertIn("-AllowStartIfOnBatteries", s)
         self.assertIn("-ExecutionTimeLimit (New-TimeSpan -Seconds 0)", s)

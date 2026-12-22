@@ -9,7 +9,15 @@
 .top-acct b.up { color: var(--pos); } .top-acct b.down { color: var(--neg); }
 .top-acct-day { display: inline-flex; gap: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
 .top-acct .ic { color: var(--ink3); }
-#pauseBtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+/* the one button that pauses, its word beside its icon, as quiet as the words around it (22 Dec 2026) */
+#pauseBtn { width: auto; gap: 6px; padding: 0 12px; border-color: var(--line); background: var(--surface); color: var(--ink); font-size: var(--text-sm); font-weight: 500; }
+#pauseBtn:hover:not(:disabled) { background: var(--hover); }
+button.live-status { padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); cursor: pointer; border-radius: 4px; }
+button.live-status:hover .txt { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+button.live-status:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.desk-status[hidden] { display: none; }
+@media (min-width: 768px) { #pauseBtn { height: 32px; } }
+@media (max-width: 1023px) { #pauseBtn { padding: 0 8px; } #pauseBtn .pause-word { display: none; } } /* a tablet and a phone: its icon */
 @media (max-width: 767px) { .top-acct .l, .top-acct .ic { display: none; } }
 @media (max-width: 520px) { .top-acct-day { display: none; } #shortcutsBtn { display: none; } }
 /* the Accounts page (accounts-view.js), Statistics' cards, tiles and table */

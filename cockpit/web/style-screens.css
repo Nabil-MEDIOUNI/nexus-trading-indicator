@@ -915,8 +915,11 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 .lab-panel .lab-answer { display: flex; gap: 8px; margin-bottom: 16px; }
 .lab-panel .lab-answer .btn { flex: 1; justify-content: center; }
 .lab-panel .lab-why-label { display: block; margin-bottom: 4px; color: var(--ink2); font-size: var(--text-xs); }
-.lab-panel .play-bar { margin-bottom: 16px; } /* the day playground: its day buttons, then the note (day-playground.js) */
-.play-panel .lab-list li { gap: 12px; }
+/* the day playground: every control in the replay bar, the chart alone on the screen (day-playground.js, 21 Dec 2026) */
+.rp-bar .play-sep { width: 1px; height: 20px; margin: 0 4px; background: #e0e3eb; }
+.rp-bar #playDate[aria-pressed="true"] { color: var(--accent); }
+.rp-bar #playLeave { margin-left: 8px; display: inline-flex; align-items: center; gap: 6px; }
+@container (max-width: 700px) { .rp-bar #playLeave { margin-left: 0; padding: 0 6px; } .rp-bar .play-word { display: none; } }
 .lab-panel .lab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lab-panel .lab-said { min-height: 1lh; margin: 8px 0 16px; color: var(--ink2); }
 .lab-panel .lab-list-title { margin: 0 0 8px; }
@@ -1085,3 +1088,8 @@ html.lab-bridge #main { margin-left: 0 !important; }
 .trials-page .tr-name .k, .trials-page .tr-name b { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .trials-page .rp-tile { min-width: 0; }
 .trials-page .rp-tile .rp-k { white-space: normal; overflow-wrap: anywhere; }
+/* the day playground has no side: the chart takes the whole screen, every control in its replay bar (the trader, 21 Dec 2026:
+   "i don't need a sidebar, i expect everything to be here") */
+html.play-day[data-tab="chart"] #chartTab#chartTab#chartTab, html.play-day[data-tab="chart"] #chartTab#chartTab#chartTab.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart"; }
+html.play-day #cvSide, html.play-day #labGrip, html.play-day #cvReplay { display: none !important; } /* Replay: the day is always in its replay */
+@media (max-width: 767px) { html.play-day[data-tab="chart"] #chartTab > #cvRoot { height: 100%; flex: 1 1 auto; } }

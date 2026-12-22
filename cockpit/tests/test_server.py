@@ -246,6 +246,41 @@ class DevReloadTests(ServerCase):
             os.environ.get("NEXUS_CHILD"), None
         )  # the child's own mark, never the supervisor's
 
+    def test_code_that_cannot_start_never_replaces_the_server_that_runs(self):
+        # 22 Dec 2026: a file saved halfway through a change took the trader's desk down, and his drawings were not saved
+        import sys
+
+        a = os.path.join(self.watch, "a.py")
+        with open(a, "w") as f:
+            f.write("x = 1")
+        sup = server.Supervisor(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            [self.watch],
+            settle=0.01,
+            trial=[sys.executable, a],
+        )
+        sup.start()
+        try:
+            first = sup.proc.pid
+            with open(a, "w") as f:
+                f.write("x = not_there.TOOLS")
+            os.utime(
+                a, (time.time() + 5,) * 2
+            )  # two writes within one tick of the disk's clock
+            with self.assertLogs("nexus", "ERROR") as said:
+                self.assertFalse(sup.check())
+            self.assertIn("not_there", said.output[0])
+            self.assertEqual(sup.proc.pid, first)
+            self.assertIsNone(sup.proc.poll())  # it goes on
+            self.assertFalse(sup.check())  # said once
+            with open(a, "w") as f:
+                f.write("x = 22")
+            os.utime(a, (time.time() + 9,) * 2)
+            self.assertTrue(sup.check())  # mended: the new code starts
+            self.assertNotEqual(sup.proc.pid, first)
+        finally:
+            sup.stop()
+
     def test_a_change_that_arrives_in_pieces_starts_the_server_again_once(self):
         # the trader, 2026-11-12: the page must never sit on "the server is running older code". The background server
         # starts itself again too, and waits until the files are quiet, so a commit of several files is one restart

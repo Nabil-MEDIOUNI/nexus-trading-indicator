@@ -1,6 +1,6 @@
 ---
 name: blind-trial
-description: Puts one trading idea of the trader on trial, judged on days it never saw. Use it when he brings an idea in his own words ("I have an idea", "test this setup", "does this hold"), and whenever an idea must be checked over years of history and shown as Kraken prop accounts. One idea, frozen before any result, run once with Live's own code, against random entries, on Study weeks, then Check weeks, then the exam year, with the proof that his account rules held. It starts from a moment he marked in the day playground, put in pieces that the code must find on his own day. Every step is one command of cockpit/tools/trial.js, and he follows it on the Trials page.
+description: Puts one trading idea of the trader on trial, judged on days it never saw. Use it when he brings an idea in his own words ("I have an idea", "test this setup", "does this hold"), and whenever an idea must be checked over years of history and shown as Kraken prop accounts. One idea, frozen before any result, run once with Live's own code, against random entries, on Study weeks, then Check weeks, then the exam year, with the proof that his account rules held. Also use it when he asks what to look for, for the entries, the timeframes or a checklist of an idea or a video. It starts from a moment he marked in the day playground, put in pieces that the code must find on his own day. Every step is one command of cockpit/tools/trial.js, and he follows it on the Trials page.
 ---
 
 # Blind Trial
@@ -27,28 +27,53 @@ step's answer as JSON. He follows the trial on the Trials page (`/trials/<id>`),
 3. Only his 7 markets, the ones with no gaps: BTC, ETH, SOL, XRP, DOGE, ADA and LTC. The runner refuses any other.
 4. The trial's folder is `%LOCALAPPDATA%/nexus-trading-indicator/trials/<id>/`. Nothing of a trial goes into git.
 
+## First, the checklist he can follow
+
+When he brings a video, an article or an idea, or asks what to look for, teach it before anything is tested. Follow
+`references/checklist.md`: the idea in two sentences, the words, which timeframe answers which question, how to read swing
+and internal, the steps for a buy, the entry, the stop, the target, when to skip. Written for a beginner, in plain English.
+
+- For a video, get its words and pictures with `/watch:watch` first. Give the time of each rule. Say which rules are the
+  teacher's and which are ours.
+- Then he looks for it himself in the day playground, with the checklist beside the chart. When he says "this one", read the
+  moment (`playground.py where`) and go through the checklist line by line on his day: yes, no, or "the code cannot see
+  this". Never tell him a trade is good because the lines are ticked. Only the trial says that.
+- The lines he agrees on become the pieces of step 3 below.
+
 ## Before the card: from his eye (the day playground)
 
 His word, 21 Dec 2026: he picks the setups, and the platform's code proves them. "I want to trust my platform code." The AI
 only helps put his words into a card. It never judges a trade, never picks one, and never stands in for the code.
 
-1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, 00:00 to
-   23:59 Berlin, the date hidden. When he sees a pattern he knows, he marks the moment with a note. His marks and every day
-   he watched are in `cockpit/data/playground/` (`marks.jsonl`, `days.jsonl`).
-2. **Read the mark back to him.** Open the same day and moment on the Cockpit chart. Say in trading words what is on the
-   chart at the mark, and ask him only what the chart cannot say.
+The talk is here, with Claude, never inside the platform. The playground is where both look: the chart alone on his
+screen, every control in its replay bar, and whatever Claude shows drawn on that same chart. His word: "playground is the
+bridge between me and use through the skill, we need visualization and that shall be with the platform, everything is
+located in the chart".
+
+- `python cockpit/tools/playground.py where` says the day, the moment and the timeframe on his screen and his
+  drawings of the day (a position as entry, stop and target in R). Run it whenever he says "this one" or "here".
+- `python cockpit/tools/playground.py draw FILE` puts Claude's reading on his day: levels (`horzray`), zones (`rect`),
+  legs (`path`), a fib, a position (`long`, `short`: entry, stop, target), each with its time in Berlin and the moment it
+  shows from (`at`). The page shows each drawing only once his replay reaches it, so nothing after the moment is shown.
+  `clear` takes them away. Claude draws what the code measured (step 4 and 5), never a guess drawn as a fact.
+
+1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, the replay
+   at 01:00 Berlin of that day, the date hidden. He plays back and forward as far as he wants, past the day. When he sees a pattern he knows, he stops there and tells Claude here ("this one").
+   His drawings and every day he watched are in `cockpit/data/playground/`.
+2. **Read the moment back to him.** `playground.py where`, then say in trading words what is on the chart at that
+   moment, and draw it on his day. Ask him only what the chart cannot say.
 3. **Describe it in pieces.** One question at a time, in this order: the context (higher timeframe, session, bias), the
    trigger, the confirmation, the entry, the stop, the target, and what would make him skip it. Write each piece in his
-   words.
+   words. Draw each piece on his day as it is agreed, so he sees that Claude reads it as he does.
 4. **Match each piece to a fact the engine measures** (`echo '{"do":"catalogue"}' | node cockpit/tools/condition-cli.js`):
    a sweep, a change of character, an FVG, a session's high or low, an EMA. A piece with no fact is marked "eye only".
    Say so plainly: the code cannot see it yet. Building that fact into the engine is platform work, tested against his
-   marks, before the trial goes on. Never replace an eye only piece by a guess.
-5. **The code on his own day.** Write the card (step 1 below, not yet run) and run it on the marked day alone, as Live
+   moments, before the trial goes on. Never replace an eye only piece by a guess.
+5. **The code on his own day.** Write the card (step 1 below, not yet run) and run it on his day alone, as Live
    would: `{"do":"calls","setups":[setup],"days":[{"coin","from","to"}]}` into `condition-cli.js`, the day from its
-   Berlin 00:00 to 24:00. It must place his trade: the entry in the same leg, the stop beyond the same level. Show him
-   where it fired on the chart. A miss changes the card's words, free until the bar is frozen. After 3 misses, stop and say
-   which piece the code does not see.
+   Berlin 00:00 to 24:00. It must place his trade: the entry in the same leg, the stop beyond the same level. Draw where
+   it fired as a position on his day. A miss changes the card's words, free until the bar is frozen. After 3 misses,
+   stop and say which piece the code does not see.
 
 Only then does the trial start. Its examples (step 3) are new days he never watched.
 

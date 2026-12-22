@@ -45,13 +45,20 @@ window.DeskStatus = (function () {
     btn.dataset.level = level;
     if (down) btn.dataset.down = "1"; else delete btn.dataset.down;
     const load = loading();
-    const shape = level === "current" ? "check" : SHAPE[level] || "clock";
+    // Inside a system the chip beside the clock says the detector's state and opens this panel (shell.js). So the pill is
+    // gone while all is well or only the detector is paused, and otherwise names the part that needs a look. It was a second
+    // Paused that looked like the pause button, then a bare check nobody could read (the trader, 22 Dec 2026)
+    const inSystem = document.documentElement.classList.contains("in-system"), pausedOnly = inSystem && level === "paused" && !load && !!last;
+    const RANK = { stopped: 0, paused: 1, working: 2 };
+    const other = pausedOnly ? last.rows.filter((r) => r.level in RANK && r.key !== "detector").sort((a, b) => RANK[a.level] - RANK[b.level])[0] : null;
+    const box = $("deskStatus"); if (box) box.hidden = inSystem && !load && !!last && (level === "current" || (pausedOnly && !other));
+    const shape = level === "current" ? "check" : SHAPE[other ? other.level : level] || "clock";
     const use = btn.querySelector("use"); if (use) use.setAttribute("href", `#i-${shape}`);
     btn.classList.toggle("quiet", level === "current" && !load);
-    say($("deskStatusWord"), down ? "No answer" : last ? last.word : "");
+    say($("deskStatusWord"), down ? "No answer" : other ? rowName(other.key) : last ? last.word : "");
     const pct = $("deskStatusPct"), html = load ? `<span class="desk-status-step">${STEP[load.step]} </span>${load.pct}%` : "";
     if (pct && pct.innerHTML !== html) pct.innerHTML = html;
-    const head = plainText(down ? NO_ANSWER : last ? last.headline : "");
+    const head = plainText(down ? NO_ANSWER : other ? other.text : last ? last.headline : "");
     say($("deskStatusText"), head);
     if (btn.dataset.tip !== head) btn.dataset.tip = head;
     const bar = $("topLoad");
@@ -275,6 +282,10 @@ window.DeskStatus = (function () {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && performance.now() - lastNow > 1000) ask(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });
   window.addEventListener("online", back);
+  document.addEventListener("nexus-context", () => paintLine()); // in or out of a system
+  // paused or resumed by his click: the desk's words follow at once, not at the next look. An answer already on its way may
+  // be from before the click, so it is let in first
+  document.addEventListener("nexus-settings", async () => { if (asking) await asking; ask(); });
   build();
   const btn = $("deskStatusBtn"); if (btn) btn.addEventListener("click", open);
   const badge = document.querySelector("#alertsBtn .badge"); unseen = badge ? Number(badge.textContent) || 0 : 0;

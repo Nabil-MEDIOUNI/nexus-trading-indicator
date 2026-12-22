@@ -499,6 +499,7 @@
   const left = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   let tick = 0, lastTick = 0;
   document.addEventListener("visibilitychange", () => { if (shown && !document.hidden) load(); }); // back to the tab: fresh at once
+  document.addEventListener("nexus-settings", () => { if (shown) load(); }); // paused or resumed: the day's line says it at once
   function ticking(on) {
     clearInterval(tick); if (!on) return;
     lastTick = Date.now();

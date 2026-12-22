@@ -24,7 +24,7 @@
 
   // ---- the right rail and its panels
   const side = $("cvSide"), tab = $("chartTab"), rail = $("cvRail");
-  const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan", lab: "cvPanelLab", trial: "cvPanelTrial", play: "cvPanelPlay" }; // lab: the lab's panel, only with ?lab= in the address (lab-view.js)
+  const PANELS = { alerts: "cvPanelAlerts", now: "cvPanelNow", plan: "cvPanelPlan", lab: "cvPanelLab", trial: "cvPanelTrial" }; // lab: the lab's panel, only with ?lab= in the address (lab-view.js)
   let panel = "watchlist";
   // the Live trades panel's empty states, each written once (ui-kit.js emptyState draws them, the Alerts panel's is NexusAlerts.EMPTY)
   const EMPTY = {

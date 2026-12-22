@@ -194,11 +194,12 @@ DRAWING_TFS = (
     "4h",
     "1d",
     "1w",
+    "1M",
 )  # the timeframes a drawing is made on (the course's chart)
 
 
 def drawings_of(drawings):
-    """His drawings on a day as kept: (the list, problems). At most 500, each a known tool with 1 to 50 points of a time and
+    """His drawings on a day as kept: (the list, problems). At most 500, each a known tool with 1 to 200 points of a time and
     a price above zero, an id no other drawing of the list has and a style of at most 4000 characters as JSON, and when the
     page sends them the timeframe it was drawn on (tf) and the day's moment it was first saved at (at, ms). Facts only:
     never what he drew."""
@@ -217,7 +218,7 @@ def drawings_of(drawings):
             and 1 <= len(d["id"]) <= 64
             and d.get("tool") in DRAWING_TOOLS
             and isinstance(pts, list)
-            and 1 <= len(pts) <= 50
+            and 1 <= len(pts) <= 200
             and all(
                 isinstance(p, dict)
                 and isinstance(p.get("t"), (int, float))
@@ -265,6 +266,15 @@ def drawings_of(drawings):
                     else {}
                 ),
                 **({"locked": True} if d.get("locked") is True else {}),
+                # hidden, the pane it was drawn in (the RSI's values are not prices) and the timeframes it shows on
+                **({"hidden": True} if d.get("hidden") is True else {}),
+                **({"pane": "rsi"} if d.get("pane") == "rsi" else {}),
+                **(
+                    {"vis": {k: v for k, v in d["vis"].items() if k in DRAWING_TFS}}
+                    if isinstance(d.get("vis"), dict)
+                    and all(isinstance(v, bool) for v in d["vis"].values())
+                    else {}
+                ),
                 **({"tf": d["tf"]} if "tf" in d else {}),
                 **({"at": d["at"]} if "at" in d else {}),
             }

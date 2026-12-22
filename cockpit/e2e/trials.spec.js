@@ -176,6 +176,17 @@ test.describe("the Trials page", () => {
     await expect(panel.locator("#trialSaid")).toHaveText("Saved: yes.");
     await expect(panel.locator("#trialPaths .empty-state-title")).toHaveText("No paths yet");
     await expect(panel.locator("#trialNext")).toBeVisible();
+    // a line drawn here stays here: never on the coin's own chart, and none of the coin's own on a blind example
+    await page.request.post(app.url + "/api/drawings", { data: { coin: "ALGO", drawings: [{ id: "his", tool: "horzray", points: [{ t: T, p: 0.1 }] }] } });
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.chart.bars.length > 5);
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+    await page.locator('#dtBar [data-tool="horzray"]').click();
+    { const b = await page.locator("#cvChart").boundingBox(); await page.mouse.click(b.x + 200, b.y + 200); }
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(1);
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 1);
+    expect((await (await page.request.get(app.url + "/api/drawings?coin=ALGO")).json()).drawings.map((d) => d.id)).toEqual(["his"]);
     const saved = JSON.parse(fs.readFileSync(path.join(t.dir, "answers.json"), "utf8"));
     expect(saved["1"]).toMatchObject({ answer: "yes", why: "London took the Asia low and closed back above it." });
     // the paths, once the count wrote them: a fan of each, never a date

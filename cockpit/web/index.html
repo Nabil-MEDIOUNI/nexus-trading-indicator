@@ -32,7 +32,7 @@
     var h = new URLSearchParams(location.hash.slice(1)), d = document.documentElement, path = location.pathname;
     d.classList.add("booting"); setTimeout(function () { d.classList.remove("booting"); }, 2500);
     /* the lab's bridge (lab-view.js): a chart opened for one question of the lab shows the chart and the question only */
-    if (/^\/chart\//.test(path) && /[?&](lab|trial|play)=/.test(location.search)) d.classList.add("lab-bridge"); /* a trial on the chart (trial-chart.js) has the lab's focused layout */
+    if (/^\/chart\//.test(path) && /[?&](lab|trial|play)=/.test(location.search)) d.classList.add("lab-bridge"); /* a trial on the chart (trial-chart.js) has the lab's focused layout */ if (/^\/chart\//.test(path) && /[?&]play=1/.test(location.search)) d.classList.add("play-day"); /* the day playground: the chart alone, no side (day-playground.js) */
     /* the top bar's right side waits for the detector's first state (shell.js), so its words never push the pills aside */
     d.classList.add("top-wait"); setTimeout(function () { d.classList.remove("top-wait"); }, 2500);
     var tb = h.get("tab"), oldTabs = { reports: "statistics" }; /* the tab names of an old /#tab= address */
@@ -137,12 +137,12 @@
         <div class="activity" id="activity" role="status" aria-live="polite" hidden><svg class="ic sm spin" aria-hidden="true" focusable="false"><use href="#i-loader"/></svg><span class="txt"></span></div>
         <div class="top-status">
           <time class="berlin-clock" id="berlinClock" title="Berlin time"></time>
-          <div class="live-status" id="liveChip" role="status" hidden>
+          <button type="button" class="live-status" id="liveChip" aria-haspopup="dialog" aria-controls="statusPanel" hidden>
             <span class="dot" id="liveDot" aria-hidden="true"></span>
-            <span class="txt" id="liveStatus"></span>
-          </div>
+            <span class="txt" id="liveStatus" role="status"></span>
+          </button>
         </div>
-        <button id="pauseBtn" class="icon-btn sys-only" type="button" aria-pressed="false" aria-label="Pause the system" data-tip="Pause the system: nothing new is detected until you resume"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg></button>
+        <button id="pauseBtn" class="icon-btn sys-only" type="button" aria-pressed="false" aria-label="Pause the system" data-tip="Pause the system: nothing new is detected until you resume"><svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg><span class="pause-word">Pause</span></button>
         <button id="alertsBtn" class="icon-btn alert-bell" type="button" aria-label="Price alerts" data-tip="Price alerts" aria-controls="alertsDlg"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span class="badge" aria-hidden="true"></span></button>
         <button id="shortcutsBtn" class="icon-btn" type="button" aria-label="Keyboard shortcuts" data-tip="Shortcuts (?)" aria-keyshortcuts="?"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-keyboard"/></svg></button>
       </div>

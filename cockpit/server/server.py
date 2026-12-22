@@ -548,7 +548,12 @@ class AppHandler(
                 self._json(200, lab_playground.reveal(q.get("sheet"), q.get("n")))
             else:
                 self._json(404, {"error": "not_found"})
-        elif parsed.path in ("/api/playground/day", "/api/playground/marks"):
+        elif parsed.path in (
+            "/api/playground/day",
+            "/api/playground/marks",
+            "/api/playground/drawings",
+            "/api/playground/where",
+        ):
             # the day playground: a day dealt, his marks of a day (day_playground.py)
             status_api.refuse_other_site(self.headers)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
@@ -559,6 +564,10 @@ class AppHandler(
                         q.get("go") or "random", q.get("coin"), q.get("from")
                     ),
                 )
+            elif parsed.path == "/api/playground/drawings":
+                self._json(200, day_playground.drawings(q.get("coin"), q.get("from")))
+            elif parsed.path == "/api/playground/where":
+                self._json(200, day_playground.where())
             else:
                 self._json(200, day_playground.marks(q.get("coin"), q.get("from")))
         elif parsed.path == "/play":
@@ -851,6 +860,16 @@ class AppHandler(
         ):  # one mark of his on a day (day_playground.py)
             status_api.refuse_other_site(self.headers)
             return self._json(200, day_playground.save_mark(self.read_json_body()))
+        if (
+            parsed.path == "/api/playground/where"
+        ):  # where he is on the day (day_playground.py)
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, day_playground.set_where(self.read_json_body()))
+        if (
+            parsed.path == "/api/playground/drawings"
+        ):  # his own drawings of the day (day_playground.py)
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, day_playground.save_mine(self.read_json_body()))
         trial_answer = re.fullmatch(
             r"/api/trials/([a-z0-9-]{1,48})/answer", parsed.path
         )
@@ -926,6 +945,10 @@ class AppHandler(
                     "ok": True,
                     "saved": chart_drawings.save_drawings(
                         d.get("coin"), d.get("drawings")
+                    )
+                    if "drawings" in d
+                    else chart_drawings.merge_drawings(
+                        d.get("coin"), d.get("put") or [], d.get("drop") or []
                     ),
                 },
             )
@@ -1156,7 +1179,10 @@ class Supervisor:
     """Runs a command as a child and starts it again when a watched file changes. A change ends the child with its whole process
     tree (the map builder it spawned too, so no second builder writes the map) and starts the command again."""
 
-    def __init__(self, cmd, watch_dirs, exts=(".py",), settle=0.3):
+    def __init__(self, cmd, watch_dirs, exts=(".py",), settle=0.3, trial=None):
+        # trial: a command that says whether the changed code can start at all (exit code 0). While it cannot, the server
+        # that runs goes on (22 Dec 2026: a file saved halfway through a change stopped the trader's desk, and it stayed down)
+        self.trial = list(trial) if trial else None
         self.cmd, self.dirs, self.exts, self.settle = (
             list(cmd),
             list(watch_dirs),
@@ -1205,6 +1231,25 @@ class Supervisor:
             p.kill()
             p.wait(timeout=10)
 
+    def cannot_start(self):
+        """Why the changed code cannot start, in its last line, or None when it can."""
+        if not self.trial:
+            return None
+        try:
+            r = subprocess.run(
+                self.trial,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                env=dict(os.environ, NEXUS_CHILD="1"),
+            )
+        except (OSError, subprocess.TimeoutExpired) as err:
+            return str(err)
+        if r.returncode == 0:
+            return None
+        lines = [x for x in (r.stderr or "").splitlines() if x.strip()]
+        return lines[-1].strip() if lines else f"exit code {r.returncode}"
+
     def check(self):
         """True when a watched file changed and the child was started again."""
         snap = self._snapshot()
@@ -1225,11 +1270,18 @@ class Supervisor:
             for f in set(old) | set(self.snap)
             if old.get(f) != self.snap.get(f)
         )
-        log.info(
-            "%s changed: starting the server again",
-            ", ".join(changed[:3])
-            + (f" and {len(changed) - 3} more" if len(changed) > 3 else ""),
+        names = ", ".join(changed[:3]) + (
+            f" and {len(changed) - 3} more" if len(changed) > 3 else ""
         )
+        why = self.cannot_start()
+        if why:
+            log.error(
+                "%s changed and cannot start (%s): the server goes on with the code it has, until the next change",
+                names,
+                why,
+            )
+            return False
+        log.info("%s changed: starting the server again", names)
         self.stop()
         self.start()
         return True
@@ -1412,6 +1464,11 @@ def main(argv=None):
             + list(sys.argv[1:] if argv is None else argv),
             [shared.SERVER_DIR],
             settle=5.0 if args.background else 0.3,
+            trial=[
+                sys.executable,
+                "-c",
+                f"import sys; sys.path.insert(0, {shared.SERVER_DIR!r}); import server",
+            ],
         ).run()
     color = console_log.setup()
     os.makedirs(shared.JOURNAL_DIR, exist_ok=True)

@@ -23,7 +23,38 @@ def _drawings_file(coin):
 
 def load_drawings(coin):
     """The trader's own drawings on one coin (they belong to the coin, not the timeframe, like on TradingView)."""
-    return shared.read_json_file(_drawings_file(coin), [])
+    return _own_ids(shared.read_json_file(_drawings_file(coin), []))
+
+
+def _own_ids(drawings):
+    """Each drawing has an id of its own: one without, or one that repeats another's, gets the next free one."""
+    seen = set()
+    for i, d in enumerate(drawings):
+        name = d.get("id")
+        if not isinstance(name, str) or not name:
+            name = f"{d.get('tool')}-{i}"
+        base, k = name, 2
+        while name in seen:
+            name, k = f"{base}~{k}", k + 1
+        d["id"] = name
+        seen.add(name)
+    return drawings
+
+
+def merge_drawings(coin, put, drop):
+    """What one page changed: put (added or changed, by id) and drop (ids taken away), merged into what is kept, so two
+    pages on one coin never write over each other's drawings."""
+    if not isinstance(put, list) or not isinstance(drop, list):
+        raise HttpError(400, "bad_request", "put and drop must be lists.")
+    if not all(
+        isinstance(d, dict) and isinstance(d.get("id"), str) and d["id"] for d in put
+    ):
+        raise HttpError(400, "bad_request", "A drawing needs its id.")
+    with _drawings_lock:
+        gone, by = {x for x in drop if isinstance(x, str)}, {d["id"]: d for d in put}
+        kept = [d for d in load_drawings(coin) if d["id"] not in gone]
+        items = [by.pop(d["id"], d) for d in kept]
+        return save_drawings(coin, items + list(by.values()))
 
 
 def save_drawings(coin, drawings):
@@ -62,4 +93,4 @@ def save_drawings(coin, drawings):
     return len(drawings)
 
 
-_drawings_lock = threading.Lock()
+_drawings_lock = threading.RLock()  # a merge holds it over its read and its write

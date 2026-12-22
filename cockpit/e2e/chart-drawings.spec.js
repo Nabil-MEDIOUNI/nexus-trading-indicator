@@ -1,6 +1,6 @@
 // The Chart tab's drawings: every Nexus drawing on its candle, and the drawing tools (the trader's 7 favorites, the weak
 // magnet, templates, undo and redo, saved on the server per coin), positions and their settings.
-const { test, expect, ALGO } = require("./fixtures");
+const { test, expect, ALGO, installKraken, installSocket } = require("./fixtures");
 const { chartStart, openChart, at, bar } = require("./chart-helpers");
 const path = require("path");
 
@@ -476,40 +476,110 @@ test.describe("the drawing tools", () => {
     await expect(page.locator('#dtBar [data-tool="horzray"]')).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("Reset default puts every drawing of that tool and the next one back on the TradingView default", async ({ page }) => {
+  test("each drawing is its own: a template, a setting, Reset default and undo touch that one only, and the next new one starts from it", async ({ app, page }) => {
+    // the trader, 22 Dec 2026: "applying template on a specific rectangle makes all rectangles in the chart have same template"
     await openChart(page);
     const box = await page.locator("#cvChart").boundingBox();
-    const ray = async (y) => { await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(box.x + 400, box.y + y); };
-    await ray(150);
-    await page.locator("#dtWidth").selectOption("3");
-    await ray(250);
-    expect(await page.evaluate(() => ChartView.tools.list[1].style.width)).toBe(3);
+    const rect = async (y) => { await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(box.x + 300, box.y + y); await page.mouse.click(box.x + 420, box.y + y + 40); };
+    const look = () => page.evaluate(() => ChartView.tools.list.map((d) => JSON.stringify([d.points, d.style, d.template])));
+    const ids = () => page.evaluate(() => ChartView.tools.list.map((d) => d.id));
+    await rect(90); await rect(170); await rect(250);
+    const plain = await look();
+    expect(new Set(await ids()).size).toBe(3);
+    const pick = (y) => page.mouse.click(box.x + 360, box.y + y + 20);
+    // a template on the second one: the others keep every value
+    await pick(170);
+    await page.locator("#dtTpl").selectOption("Demand Zone");
+    let now = await look();
+    expect([now[0], now[2]]).toEqual([plain[0], plain[2]]);
+    expect(JSON.parse(now[1]).slice(1)).toMatchObject([{ fill: "rgba(34, 171, 148, 0.2)" }, "Demand Zone"]);
+    // another template on the third, a width on the first
+    await pick(250); await page.locator("#dtTpl").selectOption("FVG (1H)");
+    await pick(90); await page.locator("#dtWidth").selectOption("4");
+    now = await look();
+    expect(await page.evaluate(() => ChartView.tools.list.map((d) => [d.template, d.style.width, d.style.text]))).toEqual([[null, 4, ""], ["Demand Zone", 1, ""], ["FVG (1H)", 1, "FVG (1H)"]]);
+    // undo takes back one drawing's step, redo gives it again
+    await page.keyboard.press("Escape"); await page.evaluate(() => ChartView.tools.undo());
+    expect((await look())[0]).toBe(plain[0]); expect((await look()).slice(1)).toEqual(now.slice(1));
+    await page.evaluate(() => ChartView.tools.redo());
+    expect(await look()).toEqual(now);
+    // the next new one starts from the last style, never with another's words
+    await rect(330);
+    expect(await page.evaluate(() => [ChartView.tools.list[3].style.width, ChartView.tools.list[3].style.text])).toEqual([4, ""]);
+    // Reset default: this one alone, and the next new one
     await page.locator("#dtTpl").selectOption("__reset");
-    await ray(350);
-    expect(await page.evaluate(() => ChartView.tools.list.map((d) => d.style.width))).toEqual([1, 1, 1]);
+    expect((await look()).slice(0, 3)).toEqual(now);
+    expect(await page.evaluate(() => ChartView.tools.list[3].style.width)).toBe(1);
+    // the settings dialog, on one: Cancel gives it back, Ok keeps it, the others never move
+    const all = await look();
+    for (const [btn, want] of [["#dtDlgCancel", null], ["#dtDlgOk", 3]]) {
+      await pick(170); await page.locator("#dtSet").click();
+      await page.locator("#dtf-width").selectOption("3");
+      await page.locator(btn).click();
+      const l = await look(); expect([l[0], l[2], l[3]]).toEqual([all[0], all[2], all[3]]);
+      if (want) expect(JSON.parse(l[1])[1].width).toBe(want); else expect(l[1]).toBe(all[1]);
+    }
+    // the same after a reload, and on another coin nothing of it
+    const last = await look(), names = await ids();
+    await expect.poll(async () => JSON.stringify((await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.map((d) => [d.points, d.style, d.template]))).toBe(JSON.stringify(last.map((x) => JSON.parse(x))));
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 4);
+    expect(await look()).toEqual(last); expect(await ids()).toEqual(names);
   });
 
-  test("a setting changed on one drawing applies to every drawing of that tool and the next one, its own text stays its own", async ({ app, page }) => {
+  test("two pages on one coin keep each other's drawings, a delete on one stays a delete, and undo never touches the other's", async ({ app, page, context }) => {
     await openChart(page);
-    const box = await page.locator("#cvChart").boundingBox();
-    const ray = async (y) => { await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(box.x + 400, box.y + y); };
-    await ray(150);
-    await page.locator("#dtText").fill("PDH");
-    await page.locator("#dtText").dispatchEvent("change");
-    await ray(250);
-    await page.locator("#dtWidth").selectOption("3");
-    const look = () => page.evaluate(() => ChartView.tools.list.map((d) => ({ tool: d.tool, width: d.style.width, text: d.style.text })));
-    expect(await look()).toEqual([{ tool: "horzray", width: 3, text: "PDH" }, { tool: "horzray", width: 3, text: "" }]);
-    await ray(350);
-    expect((await look())[2]).toEqual({ tool: "horzray", width: 3, text: "" });
-    await expect.poll(async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.length).toBe(3);
-    await page.reload();
-    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 3);
-    expect((await look()).map((d) => d.width)).toEqual([3, 3, 3]);
-    await page.locator('#dtBar [data-tool="rect"]').click();
-    await page.mouse.click(box.x + 300, box.y + 200); await page.mouse.click(box.x + 500, box.y + 300);
-    await page.waitForFunction(() => ChartView.tools.list.length === 4);
-    expect(await page.evaluate(() => ChartView.tools.list[3].style.width)).toBe(1); // another tool keeps its own style
+    const other = await context.newPage(); await installKraken(other); await installSocket(other); await chartStart({ page: other }); await openChart(other);
+    const rayOn = async (p, y) => { const b = await p.locator("#cvChart").boundingBox(); await p.locator('#dtBar [data-tool="horzray"]').click(); await p.mouse.click(b.x + 400, b.y + y); return p.evaluate(() => ChartView.tools.list[ChartView.tools.list.length - 1].id); };
+    const kept = async () => (await (await fetch(app.url + "/api/drawings?coin=ALGO")).json()).drawings.map((d) => d.id).sort();
+    const a = await rayOn(page, 120); await expect.poll(kept).toEqual([a]);
+    const b = await rayOn(other, 200); await expect.poll(kept).toEqual([a, b].sort());
+    const c = await rayOn(page, 280); await expect.poll(kept).toEqual([a, b, c].sort());
+    await page.evaluate(() => ChartView.tools.undo()); await expect.poll(kept).toEqual([a, b].sort());
+    await page.evaluate(() => ChartView.tools.undo()); await expect.poll(kept).toEqual([b]);
+    await other.close();
+  });
+
+  test("a save the server cannot take now is said, tried again and lands, and a coin switch in between mixes nothing", async ({ app, page }) => {
+    await openChart(page);
+    let down = true;
+    await page.route(/\/api\/drawings$/, (r) => (down && r.request().method() === "POST" ? r.abort() : r.continue()));
+    const b = await page.locator("#cvChart").boundingBox();
+    await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(b.x + 400, b.y + 150);
+    await expect(page.getByText(/Your drawing was not saved/).first()).toBeVisible();
+    await page.evaluate(() => ChartView.tools.setCoin("BTC"));
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+    down = false;
+    const kept = async (c) => (await (await fetch(`${app.url}/api/drawings?coin=${c}`)).json()).drawings.length;
+    await expect.poll(() => kept("ALGO"), { timeout: 10000 }).toBe(1);
+    expect(await kept("BTC")).toBe(0);
+  });
+
+  test("nothing stays in hand: a half drawn or dragged drawing when the drawings change, an emptied number, a stop past its entry", async ({ page }) => {
+    await openChart(page);
+    const box = await page.locator("#cvChart").boundingBox(), scrolls = () => page.evaluate(() => ChartView.chart.chart.options().handleScroll);
+    const free = await scrolls();
+    await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(box.x + 300, box.y + 100);
+    await page.evaluate(() => ChartView.tools.setList([]));
+    expect(await scrolls()).toEqual(free); // the chart was left unable to scroll
+    // a second click on the same point is no rectangle
+    await page.mouse.click(box.x + 300, box.y + 100); await page.mouse.click(box.x + 300, box.y + 100);
+    expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0);
+    await page.keyboard.press("Escape");
+    // a position's stop dragged through its entry stops a tick before it
+    await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(box.x + 400, box.y + 200);
+    const pos = await page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list[0], r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(d.points[1].t), y: r.top + c.series.priceToCoordinate(d.points[1].p) }; });
+    await page.mouse.move(pos.x, pos.y); await page.mouse.down(); await page.mouse.move(pos.x, pos.y - 150, { steps: 6 });
+    // the list changes elsewhere in the middle of the drag: the drag goes on, the change comes in after it
+    expect(await page.evaluate(() => ChartView.tools.sync([]))).toBe(false);
+    await page.mouse.up();
+    const p = await page.evaluate(() => ChartView.tools.list[0].points.map((q) => q.p));
+    expect(p[1]).toBeLessThan(p[0]);
+    // an emptied price in the settings is not a price of 0
+    await page.locator("#dtSet").click(); await page.locator('#dtDlg [data-tab="coords"]').click();
+    await page.locator("#dtc-0").fill(""); await page.locator("#dtc-0").dispatchEvent("change");
+    await page.locator("#dtDlgOk").click();
+    expect(await page.evaluate(() => ChartView.tools.list[0].points.map((q) => q.p))).toEqual(p);
   });
 
   test("a drawing made on 5m sits on the candle that contains its points on every timeframe, like TradingView", async ({ page }) => {

@@ -99,7 +99,7 @@
     chip.hidden = false;
     document.getElementById("liveDot").className = "dot " + s[0] + (s[0] === "busy" ? " pulse" : "");
     document.getElementById("liveStatus").textContent = s[1];
-    chip.dataset.tip = s[2];
+    chip.dataset.tip = `${s[2]} Click for the status of the desk.`;
     chip.dataset.state = s[0];
     // Pause beside it, and the account in the top bar (the book's state, /api/live/status)
     const pb = document.getElementById("pauseBtn");
@@ -108,7 +108,7 @@
       pb.setAttribute("aria-pressed", String(on));
       pb.setAttribute("aria-label", on ? "Resume the system" : "Pause the system");
       pb.dataset.tip = on ? "Resume: the detector looks for new setups again from now" : "Pause the system: nothing new is detected until you resume";
-      pb.innerHTML = `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${on ? "i-play" : "i-pause"}"/></svg>`;
+      pb.innerHTML = `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#${on ? "i-play" : "i-pause"}"/></svg><span class="pause-word">${on ? "Resume" : "Pause"}</span>`;
     }
     const a = det && det.account, ta = document.getElementById("topAcct");
     if (ta) {
@@ -126,6 +126,7 @@
     }
   }
   document.addEventListener("click", async (e) => {
+    if (e.target.closest && e.target.closest("#liveChip")) { if (window.DeskStatus) DeskStatus.open(); return; }
     const pb = e.target.closest && e.target.closest("#pauseBtn"); if (!pb) return;
     const on = !(det && det.paused);
     pb.disabled = true;

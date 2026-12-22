@@ -64,11 +64,13 @@ const DrawTools = (function () {
   const mine = () => { try { return JSON.parse(localStorage.getItem(MINE_KEY) || "{}"); } catch (e) { return {}; } };
   const defaultOf = (t) => clone(mine()[t] || DEFAULTS[t]);
   const saveMine = (t, style) => { const m = mine(); if (style) m[t] = clone(style); else delete m[t]; try { localStorage.setItem(MINE_KEY, JSON.stringify(m)); } catch (e) { /* storage blocked */ } };
-  // every drawing of a tool wears the tool's one style (the trader, 2026-11-17: a setting changed on one drawing applies to
-  // every drawing of that tool, and to the next one). Only a drawing's own text stays its own.
-  const OWN = ["text"];
-  const styleFor = (t, own) => { const s = defaultOf(t); for (const k of OWN) if (own && own[k] !== undefined) s[k] = own[k]; return s; };
+  // Every drawing wears its own style (the trader, 22 Dec 2026: "applying template on a specific rectangle makes all rectangles
+  // in the chart have same template ... we can't have drawings interfere each other anywhere", which ends his rule of
+  // 2026-11-17). A change touches the drawing in hand, and the next new one of that tool starts from it, as in TradingView.
+  const OWN = ["text"]; // a drawing's own words never go into the next one
   const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) { if (k in DEFAULTS[d.tool]) s[k] = DEFAULTS[d.tool][k]; else delete s[k]; } return s; };
+  // an id no other drawing has, on any chart
+  const newId = (t) => `${t}-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`}`;
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
   function attach(nc, ui) {
@@ -76,49 +78,117 @@ const DrawTools = (function () {
     let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
     const undo = [], redo = [];
     const snapshot = () => JSON.stringify(list);
-    const commit = (before) => { undo.push(before); if (undo.length > 100) undo.shift(); redo.length = 0; save(); redraw(); };
-    // a loaded list wears its tools' styles; a changed drawing gives its style to its tool and to every drawing of it
-    const dress = (l) => { for (const d of l) if (d && DEFAULTS[d.tool]) d.style = styleFor(d.tool, d.style); return l; };
-    function spread(d) {
-      saveMine(d.tool, toolStyle(d));
-      for (const x of list) if (x !== d && x.tool === d.tool) { x.style = styleFor(x.tool, x.style); x.template = d.template; }
+    // One step of undo holds only the drawings that step changed, each by its id, as it was and as it became. Undo never
+    // touches another drawing: not one the skill or another page put on the chart since (22 Dec 2026, before: the whole list)
+    function stepOf(before) {
+      const was = JSON.parse(before), A = new Map(was.map((d, i) => [d.id, [JSON.stringify(d), i]])), B = new Map(list.map((d, i) => [d.id, [JSON.stringify(d), i]])), ops = [];
+      for (const [id, [j, i]] of A) { const n = B.get(id); if (!n || n[0] !== j) ops.push({ id, was: j, wasAt: i, now: n ? n[0] : null, nowAt: n ? n[1] : 0 }); }
+      for (const [id, [j, i]] of B) if (!A.has(id)) ops.push({ id, was: null, wasAt: 0, now: j, nowAt: i });
+      return ops;
     }
+    // style: [the tool, its style for the next new one before the change], when the step changed that too
+    function commit(before, style) {
+      save(); // the page may answer a change with one of its own (a review's position springs back): one step holds both
+      const ops = stepOf(before);
+      if (ops.length) { undo.push({ ops, style: style ? { tool: style[0], was: style[1], now: mine()[style[0]] || null } : null }); if (undo.length > 100) undo.shift(); redo.length = 0; }
+      redraw();
+    }
+    // a list as it comes in: each drawing keeps its own style (what is missing filled in) and has an id of its own
+    const dress = (l) => {
+      const seen = new Set();
+      for (const d of l) {
+        if (!d || !DEFAULTS[d.tool]) continue;
+        d.style = d.style ? Object.assign(clone(DEFAULTS[d.tool]), d.style) : defaultOf(d.tool);
+        if (!d.id || seen.has(d.id)) d.id = newId(d.tool);
+        seen.add(d.id);
+      }
+      return l;
+    };
+    // the next new drawing of this tool starts from this one's style. Answers what it was before, for the undo
+    function forNext(d) { const was = mine()[d.tool] || null; saveMine(d.tool, toolStyle(d)); return [d.tool, was]; }
 
     // ---- persistence
     // Saved on the server per coin, a moment after each change; a change still waiting is sent when the page closes (a refresh
     // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
-    let saveTimer = 0, pending = null, loaded = false;
-    // a save the server refuses, or one that cannot reach it, is said (the chart still shows the drawing, the server would
-    // not have it); a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
-    const send = (body, keepalive) => fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60000 })
-      .then(async (r) => { if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `the server answered ${r.status}`); } })
-      .catch((e) => { if (!keepalive && typeof toast === "function") toast(`Your drawing was not saved: ${e.message}`, true); });
+    // A save carries only what this page changed (put, drop) and the server merges it by id, so two pages on one coin never
+    // write over each other's drawings. saved: each drawing as the server last had it. outbox: the saves on their way, in order.
+    let saveTimer = 0, loaded = false, saved = new Map(), busy = false, told = false;
+    const outbox = [], json = (d) => JSON.stringify(d);
+    // a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
+    const send = (o) => { const body = JSON.stringify(o); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
+    // a save that cannot reach the server is said once and tried again until it is in. One the server refuses is said and let go
+    async function run() {
+      if (busy) return;
+      busy = true;
+      while (outbox.length) {
+        const o = outbox[0]; let why = null, again = false;
+        try { const r = await send(o); if (!r.ok) { const j = await r.json().catch(() => ({})); why = j.error || `the server answered ${r.status}`; again = r.status >= 500; } } catch (e) { why = e.message; again = true; }
+        if (why && !told && typeof toast === "function") toast(`Your drawing was not saved: ${why}`, true);
+        told = !!why && again;
+        if (again) await new Promise((ok) => setTimeout(ok, 3000)); else if (outbox[0] === o) outbox.shift();
+      }
+      busy = false;
+    }
     function save() {
       if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
       if (!loaded) return;
-      clearTimeout(saveTimer);
-      pending = JSON.stringify({ coin, drawings: list });
-      saveTimer = setTimeout(flush, 300);
+      clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300);
     }
-    function flush(keepalive) { clearTimeout(saveTimer); if (pending) { const body = pending; pending = null; send(body, !!keepalive); } }
+    function flush(closing) {
+      clearTimeout(saveTimer); saveTimer = 0;
+      if (!ui.memory && loaded && coin) {
+        const ids = new Set(list.map((d) => d.id)), put = list.filter((d) => saved.get(d.id) !== json(d)), drop = [...saved.keys()].filter((id) => !ids.has(id));
+        if (put.length || drop.length) { outbox.push(JSON.parse(JSON.stringify({ coin, put, drop }))); saved = new Map(list.map((d) => [d.id, json(d)])); }
+      }
+      if (closing === true) { for (const o of busy ? outbox.slice(1) : outbox) send(o).catch(() => { /* the page is gone */ }); if (busy) outbox.length = Math.min(outbox.length, 1); else outbox.length = 0; }
+      else run();
+    }
     // first at beforeunload, while the page is still whole, then at pagehide for what came after: at pagehide alone a reload lost
     // the last change now and then (2026-11-21, chart-drawings' RSI test, 4 of 9 full runs: the server held 2 of 3 drawings)
     window.addEventListener("beforeunload", () => flush(true));
     window.addEventListener("pagehide", () => flush(true));
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(true); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+    // nothing stays in hand when the drawings change under it: no half drawn one, no drag, no open settings, and the chart scrolls
+    function letGo() {
+      if (dd) { dd = null; if (dlg.open) dlg.close(); }
+      if (draft || drag) block(false);
+      draft = null; drag = null; hoverD = null; selected = null;
+    }
     async function setCoin(c) {
       flush(); // the previous coin's last change first
-      coin = c; selected = null; draft = null; undo.length = 0; redo.length = 0; loaded = false; list = [];
+      letGo();
+      coin = c; undo.length = 0; redo.length = 0; loaded = false; list = []; saved = new Map();
       if (ui.memory) { list = dress((ui.memory.load && ui.memory.load(c)) || []); loaded = true; redraw(); paintMenu(); return; }
+      redraw(); paintMenu();
+      await readCoin(c);
+    }
+    async function readCoin(c) {
+      const mem = ui.memory, gone = () => coin !== c || ui.memory !== mem || loaded;
       try {
+        while (outbox.some((o) => o.coin === c)) { await new Promise((ok) => setTimeout(ok, 40)); if (gone()) return; } // its own last change is in first
         const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
         const got = (await res.json()).drawings || [];
-        if (coin !== c) return;
-        list = dress(got); loaded = true;
-      } catch (e) { if (coin === c) setTimeout(() => { if (coin === c && !loaded) setCoin(c); }, 3000); } // try again; never save over them
+        if (gone()) return;
+        saved = new Map(got.map((d) => [d.id, json(d)]));
+        const early = list, ids = new Set(early.map((d) => d.id)); // drawn before the saved ones came: kept beside them
+        list = dress(got.filter((d) => !ids.has(d.id))).concat(early); loaded = true;
+        if (early.length) save();
+      } catch (e) { if (!gone()) setTimeout(() => { if (!gone()) readCoin(c); }, 3000); } // try again. Never save over them
       redraw(); paintMenu();
     }
+    // the drawings kept with a day changed elsewhere (the skill, another page): taken in without disturbing his hand. What he
+    // is drawing, dragging or setting goes on, and the list comes in when he lets go
+    let waiting = null;
+    function sync(l) {
+      if (draft || drag || dd) { waiting = l; return false; }
+      waiting = null;
+      const id = selected && selected.id, over = hoverD && hoverD.id;
+      list = dress(l); selected = list.find((d) => d.id === id) || null; hoverD = list.find((d) => d.id === over) || null;
+      redraw(); if (!ui.menu.contains(document.activeElement)) paintMenu();
+      return true;
+    }
+    const handsFree = () => { if (waiting && !draft && !drag && !dd) { waiting = null; if (ui.memory && ui.memory.load) sync(ui.memory.load(coin)); } };
 
     // Ctrl (or Cmd) held: the magnet is off while it is down. Read from every pointer event, and from the key itself so the
     // snap mark goes and comes back without moving the pointer.
@@ -518,7 +588,7 @@ const DrawTools = (function () {
       return sum / 14;
     }
     function newDrawing(t, pt) {
-      const d = { id: `${t}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, tool: t, points: [pt], style: defaultOf(t), template: null };
+      const d = { id: newId(t), tool: t, points: [pt], style: defaultOf(t), template: null };
       if (t === "long" || t === "short") {
         const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
         d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // the tool's default: 1.5 R:R
@@ -550,8 +620,9 @@ const DrawTools = (function () {
           if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
           else block(true);
         } else {
-          draft.points.push(pt);
-          if (draft.points.length >= POINTS[tool]) finishDraft();
+          const last = draft.points[draft.points.length - 1];
+          if (last.t !== pt.t || last.p !== pt.p) draft.points.push(pt); // a second click on the same point is not a point
+          if (draft.points.length >= Math.min(POINTS[tool], 200)) finishDraft(); // 200 points: the most a save holds
         }
         redraw(); return;
       }
@@ -597,7 +668,7 @@ const DrawTools = (function () {
           d.points = drag.orig.map((q, i) => (i === 3 ? { t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
         }
         else if (drag.handle === 3) d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p };
-        else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: pt.p };
+        else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: onItsSide(d, drag.handle, pt.p) };
       } else d.points[drag.handle] = pt;
       // the crosshair sits on what is in hand, as TradingView pins it: a dot in hand (a position's entry, stop, target or right
       // dot, a line's anchor) takes both lines, so they stay on the dot's candle and price while the mouse wanders; the whole
@@ -624,6 +695,13 @@ const DrawTools = (function () {
       } catch (e) { /* the chart is going away */ }
     };
     el.addEventListener("pointerleave", () => { if (snap) { snap = null; redraw(); } });
+    // a position's stop and target stay on their own side of its entry, a tick away at least (a stop at the entry has no R)
+    function onItsSide(d, i, p) {
+      const up = (d.tool === "long" ? 1 : -1) * (i === 2 ? 1 : -1), e = d.points[0].p, tick = nc.series.options().priceFormat.minMove || 0.01;
+      return up > 0 ? Math.max(p, e + tick) : Math.min(p, e - tick);
+    }
+    // the system took the pointer away in the middle of a drag (a touch that became a scroll): the drawing goes back
+    el.addEventListener("pointercancel", () => { if (!drag) return; drag.d.points = drag.orig; drag = null; block(false); el.style.cursor = ""; redraw(); handsFree(); }, true);
     el.addEventListener("pointerup", (e) => {
       if (!drag) return;
       const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
@@ -631,14 +709,14 @@ const DrawTools = (function () {
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
       try { chart.clearCrosshairPosition(); } catch (err) { /* the chart is going away */ } // the next mouse move draws it again
       if (moved) commit(before);
-      placeMenu();
+      placeMenu(); handsFree();
     }, true);
     // right click, like TradingView: ends the tool in use and goes back to the cursor (a path of two points or more is kept)
     el.addEventListener("contextmenu", (e) => {
       if (tool === "cursor" && !draft) return;
       e.preventDefault(); e.stopPropagation();
       if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
-      else { draft = null; block(false); select("cursor"); redraw(); }
+      else { draft = null; block(false); select("cursor"); redraw(); handsFree(); }
     }, true);
     el.addEventListener("dblclick", (e) => { if (draft && draft.tool === "path") { e.preventDefault(); e.stopPropagation(); finishDraft(); } }, true);
     function finishDraft() {
@@ -646,18 +724,19 @@ const DrawTools = (function () {
       const ok = draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
       const before = snapshot();
       if (ok) { list.push(draft); selected = draft; }
-      draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw();
+      draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw(); handsFree();
     }
     document.addEventListener("keydown", (e) => {
       // the chart wherever it is shown (the Chart tab or Reviews: 2026-10-04 Delete did nothing in Reviews, the Chart tab was hidden)
-      if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select"))) return;
-      if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); } e.preventDefault(); }
+      if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog"))) return;
+      if (dlg.open) return; // its settings are open: the keys are the dialog's
+      if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); handsFree(); } e.preventDefault(); }
       else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); if (ui.locked) ui.locked(selected); } // a locked drawing stays: the page says why
       else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: `${clip.tool}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}` }); list.push(d); selected = d; commit(before); paintMenu(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: newId(clip.tool) }); list.push(d); selected = d; commit(before); paintMenu(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
@@ -669,7 +748,7 @@ const DrawTools = (function () {
     // the arrows are its own, as in TradingView: they do not step the replay or scroll the chart then. In the capture phase,
     // so the chart's own arrow keys (the replay's Shift+Right) never see the press.
     document.addEventListener("keydown", (e) => {
-      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || !selected || draft || e.altKey || el.offsetParent === null) return;
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || !selected || draft || drag || dlg.open || e.altKey || el.offsetParent === null) return;
       if (e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable=true]")) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (selected.locked || selected.hidden) return;
@@ -689,10 +768,22 @@ const DrawTools = (function () {
     function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
     // the trader's Delete asks first (the page's confirm); a drawing that is gone meanwhile stays gone
-    function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { if (yes && list.includes(d)) remove(d); }); }
-    function restore(json) { const id = selected && selected.id; list = JSON.parse(json); const seen = new Set(); for (const d of list) if (DEFAULTS[d.tool] && !seen.has(d.tool)) { seen.add(d.tool); saveMine(d.tool, toolStyle(d)); } selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu(); }
-    function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
-    function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
+    function askRemove(d) { Promise.resolve(ui.confirmRemove ? ui.confirmRemove(d) : true).then((yes) => { const now = list.find((x) => x.id === d.id); if (yes && now) remove(now); }); }
+    // one step back or forward: only the drawings of that step, each found by its id
+    function walk(step, back) {
+      const id = selected && selected.id, to = (o) => (back ? o.was : o.now), at = (o) => (back ? o.wasAt : o.nowAt);
+      list = list.slice();
+      for (const o of step.ops) if (to(o) === null) list = list.filter((d) => d.id !== o.id);
+      for (const o of step.ops.filter((x) => to(x) !== null).sort((a, b) => at(a) - at(b))) {
+        const d = JSON.parse(to(o)), i = list.findIndex((x) => x.id === o.id);
+        if (i >= 0) list[i] = d; else list.splice(Math.min(at(o), list.length), 0, d);
+      }
+      if (step.style) saveMine(step.style.tool, back ? step.style.was : step.style.now);
+      hoverD = null; selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu();
+    }
+    const inHand = () => { if (drag || dd) return true; if (!draft) return false; draft = null; block(false); select("cursor"); handsFree(); return true; }; // a half drawn one: undo takes that away first
+    function doUndo() { if (inHand() || !undo.length) return; const s = undo.pop(); redo.push(s); walk(s, true); }
+    function doRedo() { if (inHand() || !redo.length) return; const s = redo.pop(); undo.push(s); walk(s, false); }
 
     // ---- the toolbar and the menu of the selected drawing
     function select(t) {
@@ -703,7 +794,7 @@ const DrawTools = (function () {
     }
     ui.toolbar.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.tool) { if (draft) { draft = null; block(false); } select(b.dataset.tool); }
+      if (b.dataset.tool) { if (draft) { draft = null; block(false); } select(b.dataset.tool); handsFree(); }
       else if (b.dataset.act === "magnet") { magnet = !magnet; b.setAttribute("aria-pressed", String(magnet)); }
       else if (b.dataset.act === "undo") doUndo();
       else if (b.dataset.act === "redo") doRedo();
@@ -767,9 +858,9 @@ const DrawTools = (function () {
     });
     ui.menu.addEventListener("change", (e) => {
       const d = selected; if (!d) return;
-      const before = snapshot(), lk = lineKey(d);
+      const before = snapshot(), lk = lineKey(d), nextWas = mine()[d.tool] || null, reset = e.target.id === "dtTpl" && e.target.value === "__reset";
       if (e.target.id === "dtTpl" && e.target.value) {
-        if (e.target.value === "__reset") { saveMine(d.tool, null); d.style = styleFor(d.tool, d.style); d.template = null; }
+        if (reset) { d.style = Object.assign(clone(DEFAULTS[d.tool]), d.style.text ? { text: d.style.text } : {}); d.template = null; } // this one, and the next new one
         else {
           const tpl = clone(e.target.value === "__default" ? DEFAULTS[d.tool] : TEMPLATES[d.tool][e.target.value]);
           d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}); // a template's own text wins, else the drawing keeps its text
@@ -781,8 +872,9 @@ const DrawTools = (function () {
       if (e.target.id === "dtWidth") d.style.width = +e.target.value;
       if (e.target.id === "dtDash") d.style.dash = +e.target.value;
       if (e.target.id === "dtText") d.style.text = e.target.value;
-      else spread(d);
-      commit(before); paintMenu();
+      if (["dtColor", "dtFill", "dtWidth", "dtDash"].includes(e.target.id)) d.template = null; // changed by hand: no longer the template's look
+      if (reset) saveMine(d.tool, null); else if (e.target.id !== "dtText") forNext(d);
+      commit(before, [d.tool, nextWas]); paintMenu();
     });
     ui.menu.addEventListener("click", (e) => {
       if (!selected) return;
@@ -824,7 +916,7 @@ const DrawTools = (function () {
         if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="number" step="0.001" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
       } else if (ddTab === "coords") {
         const names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
-        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="number" step="any" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"></div>`)).join("")}</fieldset>`;
+        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="number" step="any" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"${dd.locked ? " disabled" : ""}></div>`)).join("")}</fieldset>`;
       } else {
         html = `<fieldset class="ind-g"><legend>Show on</legend>${TFS.map((tf) => `<label class="ind-f ind-bool" for="dtv-${tf}"><input type="checkbox" id="dtv-${tf}" data-vis="${tf}"${!dd.vis || dd.vis[tf] !== false ? " checked" : ""}><span>${TF_NAME[tf]}</span></label>`).join("")}</fieldset>`;
       }
@@ -839,18 +931,27 @@ const DrawTools = (function () {
         const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
         setP(dd.style, t.dataset.p, v); dd.template = null;
       }
+      if ((t.dataset.lv != null || t.dataset.pt != null) && (t.value.trim() === "" || !Number.isFinite(+t.value))) { ddPaint(); return; } // an emptied number is not 0: the one before comes back
       if (t.dataset.lv != null) dd.style.levels[+t.dataset.lv].coeff = +t.value;
       if (t.dataset.lvc != null) dd.style.levels[+t.dataset.lvc].color = t.value;
-      if (t.dataset.pt != null && Number.isFinite(+t.value)) dd.points[+t.dataset.pt].p = +t.value;
+      if (t.dataset.pt != null) {
+        const i = +t.dataset.pt, P = dd.points;
+        if (dd.tool !== "long" && dd.tool !== "short") P[i].p = +t.value;
+        else {
+          if (i === 0) { const lo = Math.min(P[1].p, P[2].p), hi = Math.max(P[1].p, P[2].p), gap = (hi - lo) * 0.02; P[0].p = Math.min(hi - gap, Math.max(lo + gap, +t.value)); if (P[3]) P[3].p = P[0].p; } // the entry stays between its stop and its target
+          else P[i].p = onItsSide(dd, i, +t.value);
+          ddPaint();
+        }
+      }
       if (t.dataset.vis) { dd.vis = dd.vis || {}; dd.vis[t.dataset.vis] = t.checked; }
       if (t.dataset.t === "on") ddPaint(); // enable or disable its color
       redraw(); paintMenu();
     });
     const ddClose = (keep) => {
       if (!dd) return;
-      if (keep) { const before = JSON.stringify(list.map((x) => (x === dd ? ddBefore : x))); spread(dd); commit(before); } // undo goes back to the drawings as they were before the dialog
+      if (keep) { const before = JSON.stringify(list.map((x) => (x === dd ? ddBefore : x))), was = mine()[dd.tool] || null; if (JSON.stringify(toolStyle(dd)) !== JSON.stringify(toolStyle(ddBefore))) forNext(dd); commit(before, [dd.tool, was]); } // undo goes back to the drawings as they were before the dialog
       else { Object.keys(dd).forEach((k) => delete dd[k]); Object.assign(dd, ddBefore); redraw(); }
-      dd = null; paintMenu(); if (dlg.open) dlg.close();
+      dd = null; paintMenu(); if (dlg.open) dlg.close(); handsFree();
     };
     $("dtDlgOk").addEventListener("click", () => ddClose(true));
     $("dtDlgCancel").addEventListener("click", () => ddClose(false));
@@ -861,11 +962,11 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    function setList(l) { list = dress(l); selected = null; draft = null; redraw(); paintMenu(); }
+    function setList(l) { letGo(); list = dress(l); redraw(); paintMenu(); }
     function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
-  return { attach, DEFAULTS, TEMPLATES, NAMES };
+  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId };
 })();

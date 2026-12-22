@@ -768,11 +768,14 @@
         const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = Math.max(rp.all.length > 1 ? rp.all[1].time + ms : rp.moment, rp.start != null ? rp.start : -Infinity);
         return self.replay.startAt(Math.max(first, open - (rp.partial ? n - 1 : n) * ms));
       },
-      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; rp.timer = setInterval(() => self.replay.step(1), Math.max(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      // the speed is kept by the clock, not by the timer: a tick steps as many candles as the time since Play asks, so 30 candles/s
+      // is 30 a second (2026-12-21, the stress of the day playground: one candle a tick of at least 50 ms held it at 20)
+      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; const t0 = performance.now(); let done = 0; rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; if (due > 0) { done += due; self.replay.step(due); } }, Math.min(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       // the play backward, at the same speeds: candle by candle to the first moment the chart can show, then it pauses
       playBack(perSecond = 1) {
         if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = -1;
-        rp.timer = setInterval(() => { if (stepBack() === "start") self.replay.pause(); }, Math.max(50, 1000 / perSecond));
+        const t0 = performance.now(); let done = 0;
+        rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; for (let k = 0; k < due; k++) { done++; if (stepBack() === "start") { self.replay.pause(); return; } } }, Math.min(50, 1000 / perSecond));
         if (opts.onReplay) opts.onReplay(self.replay.state());
       },
       stepBack,
