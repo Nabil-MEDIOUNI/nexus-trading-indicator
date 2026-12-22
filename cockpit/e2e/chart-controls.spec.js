@@ -198,7 +198,7 @@ test.describe("on the live chart", () => {
     await openChart(page); await expect(page.locator("#cvTable")).toHaveAttribute("data-stage", "full");
     await draw(page, "rect", [300, 200], [500, 320]);
     await page.evaluate(() => { const d = ChartView.tools.list[0]; d.style.fill = "rgba(255, 0, 255, 1)"; ChartView.tools.setList(ChartView.tools.list); });
-    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click()]);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click().then(() => page.locator('#cvShotMenu [data-ctx="save"]').click())]);
     const png = fs.readFileSync(await file.path());
     if (SHOTS) fs.writeFileSync(`${SHOTS}/picture.png`, png);
     const seen = await page.evaluate(async (b64) => {
@@ -664,7 +664,7 @@ test.describe("the second black box test", () => {
 
   test("the picture's file is named after Berlin's clock", async ({ page }) => {
     await openChart(page);
-    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click()]);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click().then(() => page.locator('#cvShotMenu [data-ctx="save"]').click())]);
     expect(file.suggestedFilename()).toMatch(/^nexus-ALGO-15m-2026-09-19-10-3\d\.png$/); // 08:31 UTC is 10:31 in Berlin
   });
 

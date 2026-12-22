@@ -213,6 +213,29 @@ class DayPlayground(base.ServerCase):
             )
             self.assertEqual(status, 400, bad)
 
+    def test_a_drawing_of_weeks_back_is_read_by_its_own_date(self):
+        # his weekly zone from 2022 on a day of 2024 read "01:00 the day before" (22 Dec 2026)
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "playground_tool",
+            os.path.join(os.path.dirname(__file__), "..", "tools", "playground.py"),
+        )
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        day = "2024-01-19"
+        start = readable_days.midnight(day)
+        self.assertEqual(tool.clock(start + 13 * 3600000, day), "13:00")
+        self.assertEqual(tool.clock(start - 3600000, day), "23:00 the day before")
+        self.assertEqual(tool.clock(start + 25 * 3600000, day), "01:00 the day after")
+        self.assertEqual(
+            tool.clock(readable_days.midnight("2022-03-28") + 3600000, day),
+            "2022-03-28 01:00",
+        )
+        self.assertEqual(
+            tool.clock(readable_days.midnight("2024-01-25"), day), "2024-01-25 00:00"
+        )
+
     def test_the_skill_draws_on_his_day_in_berlin_time(self):
         import contextlib
         import importlib.util

@@ -276,8 +276,8 @@ OUTCOMES = ("keep", "improve", "retire")
 
 
 def _check_drawings(v):
-    if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
-        raise StoreError("drawings must be a list of at most 100")
+    if not isinstance(v, list) or len(v) > 300 or len(json.dumps(v)) > 400_000:
+        raise StoreError("drawings must be a list of at most 300")
 
 
 def _apply(trade, changes):

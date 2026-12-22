@@ -14,7 +14,7 @@ from http_utils import HttpError
 
 DRAWINGS_DIR = os.path.join(shared.JOURNAL_DIR, "drawings")
 MAX_DRAWINGS = 2000
-DRAWING_TOOLS = {"horzray", "path", "rect", "fib", "long", "short", "measure"}
+DRAWING_TOOLS = drawing_changes.DRAWING_TOOLS
 
 
 def _drawings_file(coin):

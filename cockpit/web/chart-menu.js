@@ -9,7 +9,7 @@
 //   side: () => rows         the row opens a list at its side: on hover, Right arrow, Enter, a click or a tap
 //   worn: true or false      one of a choice, marked when it is the one in use. name: which one, given to run
 //   bin: words               a small bin beside the row, its words said aloud. A click runs "bin" with the row's name
-//   field: { label, most, save(text) -> "" when done, a line that says why not, or null to go on typing }
+//   field: { label, most, value, save(text) -> "" when done, a line that says why not, or null to go on typing }
 //                            a click turns the row into a field in its place. Enter saves
 // Escape and the Left arrow close one level at a time. A click outside, the wheel over the chart, a new size of the window and
 // another page close all of it. chart-view.js closes it on a step of the replay and on another coin or timeframe.
@@ -79,7 +79,7 @@ const ChartMenu = (function () {
       const spec = specOf(act), box = sideRows.includes(spec) ? side : el, row = box.querySelector(`.cx-row[data-ctx="${act}"]`); if (!spec || !row) return;
       const f = spec[5].field, form = document.createElement("div"); form.className = "cx-field";
       form.innerHTML = `<div class="cx-line"><input type="text" id="cxName" maxlength="${f.most}" autocomplete="off" spellcheck="false" aria-label="${escRaw(f.label)}" placeholder="${escRaw(f.label)}" aria-describedby="cxWhy"><button type="button" class="cx-bin cx-ok" data-ctx="fieldok" aria-label="${escRaw(spec[1])}">${icon("check", "sm")}</button></div><p class="cx-why" id="cxWhy" role="alert"></p>`;
-      row.replaceWith(form); naming = { act, box, save: f.save, form }; place(); form.querySelector("input").focus({ preventScroll: true }); form.scrollIntoView({ block: "nearest" });
+      row.replaceWith(form); naming = { act, box, save: f.save, form }; const input = form.querySelector("input"); input.value = f.value || ""; place(); input.focus({ preventScroll: true }); input.select(); form.scrollIntoView({ block: "nearest" });
     }
     function endField() { // back to the row it was
       const { act, box } = naming; naming = null; fill(box, box === side ? sideRows : rows);
@@ -105,7 +105,7 @@ const ChartMenu = (function () {
       run(act, name);
     }
     for (const box of [el, side]) box.addEventListener("click", click);
-    const typing = () => naming && naming.form.querySelector("input").value.trim() !== ""; // a name half typed is never lost to a passing pointer
+    const typing = () => !!naming && naming.form.querySelector("input").value.trim() !== ""; // a name half typed is never lost to a passing pointer
     el.addEventListener("pointerover", (e) => {
       if (e.pointerType === "touch") return; // a tap is a click
       const b = e.target.closest(".cx-row"); if (!b) return;

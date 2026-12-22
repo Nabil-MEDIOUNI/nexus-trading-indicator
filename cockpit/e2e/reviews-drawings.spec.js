@@ -65,3 +65,16 @@ test("a delete undone on the same review is back on the desk too", async ({ page
   await page.keyboard.press("Delete"); await page.locator("#reviewConfirmYes").click(); await expect.poll(() => saved(app)).toEqual([]);
   await page.evaluate(() => ChartView.tools.undo()); await expect.poll(() => saved(app)).toEqual([a]); expect(await own(page)).toEqual([a]);
 });
+
+test("a review keeps every canvas tool with its trade: a shape, words and selected candles, and the eraser never takes the trade itself", async ({ page, app }) => {
+  seed(app, 1); await open(page); const all = () => page.evaluate(() => JSON.parse(JSON.stringify(ChartView.tools.list))), was = await all(), b = await page.locator("#cvChart").boundingBox();
+  const pick = (t) => page.evaluate((t) => ChartView.tools.select(t), t), drag = async (x1, y1, x2, y2) => { await page.mouse.move(b.x + x1, b.y + y1); await page.mouse.down(); await page.mouse.move(b.x + x2, b.y + y2, { steps: 5 }); await page.mouse.up(); };
+  await pick("ellipse"); await drag(180, 120, 260, 170);
+  await pick("select"); await drag(200, 200, 280, 200);
+  await pick("text"); await page.mouse.click(b.x + 120, b.y + 230); await page.keyboard.type("too early"); await page.keyboard.press("Enter");
+  const mine = async () => (await all()).filter((d) => !was.some((x) => x.id === d.id)), l = await mine(); expect(l.map((d) => d.tool)).toEqual(["ellipse", "select", "text"]); expect(l[1].run.n).toBeGreaterThan(1);
+  await expect.poll(() => saved(app)).toEqual(expect.arrayContaining(l.map((d) => d.id)));
+  await open(page); await expect.poll(mine).toEqual(l); expect((await (await fetch(`${app.url}/api/drawings?coin=ALGO`)).json()).drawings).toEqual([]);
+  await pick("erase"); await drag(20, 20, b.width - 120, b.height - 80); await drag(b.width - 120, 20, 20, b.height - 80); // all over the chart
+  const now = await all(); for (const d of was.filter((x) => x.tool === "long" || x.tool === "short")) expect(now.map((x) => x.id)).toContain(d.id);
+});

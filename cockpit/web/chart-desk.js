@@ -12,32 +12,16 @@
   // ---- the top bar
   const alertBtn = $("cvAlert");
   if (alertBtn) alertBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
-  // the picture: the chart with its top layer (the drawings are on it) and the Nexus table (chart-view.js pictureCanvas), under a line of its own that says the coin, the
-  // timeframe and the moment, so nothing is written over a candle (22 Dec 2026: no drawing and no name was on it)
-  function pictureOf(c) {
-    if (!c || !c.chart || !c.state || !c.state.bars.length) return null;
-    const pic = ChartView.pictureCanvas(), k = pic.width / ($("cvChart").clientWidth || pic.width), t = ChartView.pictureTitle(), out = document.createElement("canvas"), x = out.getContext("2d");
-    const font = (bold) => { x.font = `${bold ? "600 14" : "400 13"}px -apple-system, "Segoe UI", sans-serif`; }, wide = pic.width / k;
-    font(true); const name = x.measureText(t.name).width; font(false); const two = 12 + name + 16 + x.measureText(t.when).width + 12 > wide, band = two ? 60 : 36;
-    out.width = pic.width; out.height = pic.height + Math.round(band * k);
-    x.fillStyle = "#ffffff"; x.fillRect(0, 0, out.width, out.height);
-    x.drawImage(pic, 0, Math.round(band * k));
-    x.scale(k, k); x.textBaseline = "middle";
-    font(true); x.fillStyle = "#131722"; x.fillText(t.name, 12, 18);
-    font(false); x.fillStyle = "#6a6d78"; x.textAlign = two ? "left" : "right"; x.fillText(t.when, two ? 12 : wide - 12, two ? 42 : 18);
-    x.fillStyle = "#e0e3eb"; x.fillRect(0, band - 1, wide, 1);
-    return out;
+  // the camera: the picture on the clipboard, in his downloads, or shown to Claude (chart-share.js), from one short list
+  const shotBtn = $("cvShot"), shotMenu = shotBtn && ChartMenu.attach({ wrap: $("cvWrap"), el: $("cvShotMenu"), home: $("cvChart"), run: (act) => ChartShare[act](null) });
+  if (shotBtn) {
+    let wasOpen = false; window.addEventListener("pointerdown", () => { wasOpen = !$("cvShotMenu").hidden; }, true); // the press shuts the list, the click does not open it again
+    shotBtn.addEventListener("click", () => {
+      if (wasOpen) { wasOpen = false; return; }
+      const b = shotBtn.getBoundingClientRect(), r = $("cvWrap").getBoundingClientRect();
+      shotMenu.open(() => [["copy", "Copy picture", "Alt+S", false, "copy"], ["save", "Save picture", "", false, "download"], ["show", "Show Claude", "Alt+Shift+C", false, "eye"]], b.left - r.left, 4);
+    });
   }
-  const berlinStamp = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}-${p.hour}-${p.minute}`; }; // Berlin time, as everywhere
-  const shotBtn = $("cvShot");
-  if (shotBtn) shotBtn.addEventListener("click", () => {
-    const canvas = pictureOf(chart()); if (!canvas) { if (typeof toast === "function") toast("No chart to picture yet."); return; }
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `nexus-${coinNow()}-${ChartView.view.tf}-${berlinStamp(new Date())}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
-    if (typeof toast === "function") toast("The picture is in your downloads.");
-  });
 
   // ---- the right rail and its panels
   const side = $("cvSide"), tab = $("chartTab"), rail = $("cvRail");

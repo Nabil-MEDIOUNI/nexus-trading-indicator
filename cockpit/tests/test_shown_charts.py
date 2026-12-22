@@ -1,0 +1,267 @@
+"""What he shows Claude from a chart (server/shown_charts.py), what tools/playground.py says of it, and Claude's own run of
+candles and its other new drawings. Run with: npm run test:server"""
+
+import base64
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import sqlite3
+import tempfile
+import threading
+import unittest
+
+import test_server  # first: it points every folder at a temporary one
+
+import data_home
+import day_playground
+import drawing_changes
+import readable_days
+import shown_charts
+import simulator_rounds
+from http_utils import HttpError
+
+PNG = shown_charts.PNG + b"\0" * 40
+FROM = "2024-03-10T23:00Z"  # Monday 11 March 2024, a day no other test uses
+DATE = "2024-03-11"
+NINE = readable_days.midnight(DATE) + 9 * 3600000
+
+
+def tool():
+    spec = importlib.util.spec_from_file_location(
+        "playground_tool_shown",
+        os.path.join(os.path.dirname(__file__), "..", "tools", "playground.py"),
+    )
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def said(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        tool().main(list(args))
+    return out.getvalue()
+
+
+def body(facts=None, png=PNG):
+    return {
+        "png": base64.b64encode(png).decode(),
+        "facts": {"coin": "ETH", "tf": "1h", "drawings": [], **(facts or {})},
+    }
+
+
+RUN = {
+    "n": 2,
+    "id": "select-1",
+    "tool": "select",
+    "text": "A",
+    "points": [{"t": NINE, "p": 101.5}, {"t": NINE + 600000, "p": 99.5}],
+    "run": {
+        "tf": "5m",
+        "from": NINE,
+        "to": NINE + 600000,
+        "last": NINE + 300000,
+        "n": 2,
+        "high": 101.5,
+        "low": 99.5,
+        "open": 100.0,
+        "close": 101.0,
+    },
+}
+
+
+class ShownCharts(test_server.ServerCase):
+    def test_a_day_keeps_it_beside_the_day_and_any_other_chart_in_the_shared_folder(
+        self,
+    ):
+        shown_charts.save(body())
+        f = shown_charts.last()
+        self.assertEqual(os.path.dirname(f["png"]), shown_charts.shared_dir())
+        self.assertTrue(
+            shown_charts.shared_dir().startswith(os.environ["NEXUS_JOURNAL_DIR"])
+        )
+        shown_charts.save(body({"coin": "BTC", "play": {"coin": "BTC", "from": FROM}}))
+        f = shown_charts.last()
+        self.assertEqual(os.path.dirname(f["png"]), shown_charts.day_dir())
+        self.assertEqual(f["play"]["date"], DATE)
+        with open(f["png"], "rb") as g:
+            self.assertEqual(g.read(), PNG)
+
+    def test_without_a_folder_of_its_own_the_shared_folder_is_the_data_homes(self):
+        had = os.environ.pop("NEXUS_JOURNAL_DIR")
+        try:
+            self.assertEqual(shown_charts.shared_dir(), data_home.data_home("shared"))
+        finally:
+            os.environ["NEXUS_JOURNAL_DIR"] = had
+
+    def test_the_newest_fifty_stay_and_two_at_once_never_mix(self):
+        ts = [
+            threading.Thread(target=shown_charts.save, args=(body({"i": i}),))
+            for i in range(56)
+        ]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        files = os.listdir(shown_charts.shared_dir())
+        self.assertEqual(len([n for n in files if n.endswith(".json")]), 50)
+        self.assertEqual(len([n for n in files if n.endswith(".png")]), 50)
+        self.assertEqual([n for n in files if n.endswith(".tmp")], [])
+
+    def test_what_is_no_picture_or_no_facts_is_refused(self):
+        for bad in (
+            None,
+            {},
+            {"png": "x", "facts": {}},
+            body(png=b"GIF89a"),
+            body(png=shown_charts.PNG + b"\0" * shown_charts.MOST_PNG),
+            {**body(), "facts": []},
+            body({"drawings": "x"}),
+            body({"play": {"coin": "../..", "from": FROM}}),
+            body({"play": "BTC"}),
+        ):
+            with self.assertRaises(HttpError, msg=str(bad)[:80]):
+                shown_charts.save(bad)
+
+    def test_the_route_answers_the_time_and_where_names_the_file_and_the_facts(self):
+        api = self.api
+        status, got = api.call(
+            "POST",
+            "/api/chart/shown",
+            body(
+                {
+                    "coin": "BTC",
+                    "tf": "5m",
+                    "moment": NINE + 900000,
+                    "play": {"coin": "BTC", "from": FROM},
+                    "selected": "select-1",
+                    "drawings": [
+                        {
+                            "n": 1,
+                            "id": "number-1",
+                            "tool": "number",
+                            "text": "1",
+                            "by": "claude",
+                            "points": [{"t": NINE, "p": 100}],
+                        },
+                        RUN,
+                    ],
+                }
+            ),
+        )
+        self.assertEqual(status, 200)
+        self.assertGreater(got["at"], 0)
+        out = said("where")
+        self.assertIn("Picture: " + shown_charts.last()["png"], out)
+        self.assertIn("BTC 5m, at 09:15 Berlin", out)
+        self.assertIn("#1 Claude's number '1': 09:00 at 100", out)
+        self.assertIn(
+            "#2 selected candles A on 5m: 2 candles, first 09:00, last 09:05, ends 09:10, highest wick 101.5, "
+            "lowest wick 99.5, open 100.0, close 101.0, the one he picked",
+            out,
+        )
+
+
+class ClaudeDraws(test_server.ServerCase):
+    def draw(self, items):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"drawings": items}, f)
+        try:
+            said("draw", f.name, "--coin", "BTC", "--date", DATE)
+        finally:
+            os.unlink(f.name)
+        return day_playground.drawings("BTC", FROM)["skill"]
+
+    def test_every_tool_and_these_candles_from_the_stored_minutes(self):
+        one = [{"t": "09:00", "p": 100}]
+        two = one + [{"t": "10:00", "p": 101}]
+        few = {"horzray", "hline", "vline", "cross", "text", "number"}
+        tools = sorted(drawing_changes.DRAWING_TOOLS - {"long", "short", "select"})
+        got = self.draw(
+            [{"tool": t, "points": one if t in few else two, "text": t} for t in tools]
+        )
+        self.assertEqual([d["tool"] for d in got], tools)
+        self.assertEqual(got[0]["id"], "skill-1")
+        path = data_home.history_db()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        db = sqlite3.connect(path)
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS m1 (pair TEXT NOT NULL, t INTEGER NOT NULL, o REAL NOT NULL, h REAL NOT NULL,"
+            " l REAL NOT NULL, c REAL NOT NULL, v REAL NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (pair, t)) WITHOUT ROWID"
+        )
+        rows = [
+            ("BTC", NINE + i * 60000, 100 + i, 101 + i, 99 + i, 100.5 + i, 1, 1)
+            for i in range(-1, 12)
+        ]
+        db.executemany("INSERT INTO m1 VALUES (?,?,?,?,?,?,?,?)", rows)
+        db.commit()
+        try:
+            [d] = self.draw(
+                [
+                    {
+                        "tool": "select",
+                        "from": "09:00",
+                        "to": "09:05",
+                        "tf": "5m",
+                        "text": "these",
+                    }
+                ]
+            )
+        finally:
+            db.execute("DELETE FROM m1 WHERE pair='BTC'")
+            db.commit()
+            db.close()
+        self.assertEqual(
+            d["points"], [{"t": NINE, "p": 110.0}, {"t": NINE + 600000, "p": 99.0}]
+        )
+        self.assertEqual(
+            d["run"], {"n": 2, "last": NINE + 300000, "o": 100.0, "c": 109.5}
+        )
+        self.assertEqual(d["at"], NINE + 600000)  # shown once those candles are closed
+        for bad in (
+            {"tool": "select", "from": "09:00"},
+            {"tool": "select", "from": "09:05", "to": "09:00"},
+            {"tool": "select", "from": "09:00", "to": "09:05", "tf": "7m"},
+        ):
+            with self.assertRaises(SystemExit):
+                self.draw([bad])
+
+    def test_kept_or_cleared_ones_leave_the_day_and_an_undo_brings_them_back(self):
+        got = self.draw(
+            [{"tool": "number", "points": [{"t": "09:00", "p": 1}]} for _ in range(3)]
+        )
+        api = self.api
+
+        def call(**b):
+            return api.call(
+                "POST", "/api/playground/skill", {"coin": "BTC", "from": FROM, **b}
+            )
+
+        ids = [d["id"] for d in call(drop=["skill-2"])[1]["skill"]]
+        self.assertEqual(ids, ["skill-1", "skill-3"])
+        status, back = call(put=[got[1]])
+        self.assertEqual(len(back["skill"]), 3)
+        self.assertEqual(call(put=[{**got[1], "id": "mine"}])[0], 400)
+        self.assertEqual(call(drop="skill-1")[0], 400)
+
+    def test_the_simulator_keeps_a_run_and_every_tool(self):
+        d = {
+            "id": "a",
+            "tool": "select",
+            "points": RUN["points"],
+            "style": {"text": "A"},
+            "tf": "5m",
+            "seen": NINE,
+            "run": {"n": 2, "last": NINE, "o": 1, "c": 2, "x": "no"},
+        }
+        kept, bad = simulator_rounds.drawings_of([d])
+        self.assertEqual(bad, [])
+        self.assertEqual(kept[0]["run"], {"n": 2, "last": NINE, "o": 1, "c": 2})
+        self.assertEqual(kept[0]["seen"], NINE)
+        self.assertEqual(simulator_rounds.DRAWING_TOOLS, drawing_changes.DRAWING_TOOLS)
+
+
+if __name__ == "__main__":
+    unittest.main()

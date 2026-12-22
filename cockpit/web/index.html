@@ -108,6 +108,23 @@
     <symbol id="i-vertical" viewBox="0 0 24 24"><polyline points="8 18 12 22 16 18"/><polyline points="8 6 12 2 16 6"/><line x1="12" x2="12" y1="2" y2="22"/></symbol>
     <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-candles" viewBox="0 0 24 24"><path d="M7 3v4M7 15v5M17 4v5M17 17v4"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="8" rx="1"/></symbol>
+    <symbol id="i-draw-trend" viewBox="0 0 24 24"><path d="M6.6 17.4 17.4 6.6"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></symbol>
+    <symbol id="i-draw-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M10 5h9v9"/></symbol>
+    <symbol id="i-draw-hline" viewBox="0 0 24 24"><path d="M2 12h7M15 12h7"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="i-draw-vline" viewBox="0 0 24 24"><path d="M12 2v7M12 15v7"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="i-draw-cross" viewBox="0 0 24 24"><path d="M12 2v7M12 15v7M2 12h7M15 12h7"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="i-draw-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></symbol>
+    <symbol id="i-draw-brush" viewBox="0 0 24 24"><path d="M3 17c3-9 6-9 6-3s3 6 5 0 4-7 7-7"/></symbol>
+    <symbol id="i-draw-highlight" viewBox="0 0 24 24"><path d="m9 14 7.5-9.5 4 3L13 17l-4.5 1z"/><path d="M3 21h11"/></symbol>
+    <symbol id="i-draw-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+    <symbol id="i-draw-note" viewBox="0 0 24 24"><path d="M9 4h12v9H12l-7 7 4-9z"/></symbol>
+    <symbol id="i-draw-number" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9.5 12.5 8v8"/></symbol>
+    <symbol id="i-draw-prange" viewBox="0 0 24 24"><path d="M4 4h16M4 20h16M12 7v10M9.5 14.5 12 17l2.5-2.5"/></symbol>
+    <symbol id="i-draw-drange" viewBox="0 0 24 24"><path d="M4 4v16M20 4v16M7 12h10M14.5 9.5 17 12l-2.5 2.5"/></symbol>
+    <symbol id="i-draw-measure" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="1"/><path d="M7 8.5v3M12 8.5v2.5M17 8.5v3"/></symbol>
+    <symbol id="i-draw-rect" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
@@ -243,21 +260,26 @@
         <span class="cv-status err" id="cvUpstream" role="alert" hidden></span>
         <span class="cv-status err" id="cvFeed" role="alert" hidden></span>
         <span class="cv-layout" id="cvLayoutName" data-tip="The layout: the Nexus indicator, the trader's theme">Nexus</span>
-        <button class="icon-btn sm" id="cvShot" type="button" aria-label="Screenshot" data-tip="Save a picture of the chart" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-camera"/></svg></button>
+        <button class="icon-btn sm" id="cvShot" type="button" aria-label="Screenshot" aria-haspopup="menu" data-tip="Copy, save or show Claude a picture" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-camera"/></svg></button>
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
       </div>
       <div class="cv-wrap" id="cvWrap">
         <div class="cv-empty" id="cvEmpty" hidden></div>
         <div class="dt-bar" id="dtBar" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
           <button type="button" data-tool="cursor" aria-pressed="true" aria-label="Cursor" data-tip="Cursor" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M9 6l12 9-5.5.8 3.2 6.2-2.3 1.2-3.2-6.3L9 20.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
-          <button type="button" data-tool="horzray" aria-pressed="false" aria-label="Horizontal ray" data-tip="Horizontal ray" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><circle cx="7" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 14H24" stroke="currentColor" stroke-width="1.4"/></svg></button>
-          <button type="button" data-tool="path" aria-pressed="false" aria-label="Path" data-tip="Path" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M5 20l6-8 5 5 7-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="23" cy="7" r="1.8" fill="currentColor"/></svg></button>
-          <button type="button" data-tool="rect" aria-pressed="false" aria-label="Rectangle" data-tip="Rectangle" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="8" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
-          <button type="button" data-tool="fib" aria-pressed="false" aria-label="Fib retracement" data-tip="Fib retracement" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h20M4 12h20M4 17h20M4 22h20" stroke="currentColor" stroke-width="1.4"/><path d="M6 22L22 7" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/></svg></button>
-          <button type="button" data-tool="measure" aria-pressed="false" aria-label="Measure" data-tip="Measure: price, percent, candles, time and R" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="19" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8.5 10.5v3M12.5 10.5v2M16.5 10.5v3M20.5 10.5v2" stroke="currentColor" stroke-width="1.2"/></svg></button>
-          <button type="button" data-tool="long" aria-pressed="false" aria-label="Long position" data-tip="Long position" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="9" fill="rgba(34,171,148,.35)"/><rect x="6" y="15" width="16" height="6" fill="rgba(247,82,95,.35)"/><path d="M6 15h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
-          <button type="button" data-tool="short" aria-pressed="false" aria-label="Short position" data-tip="Short position" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="6" fill="rgba(247,82,95,.35)"/><rect x="6" y="12" width="16" height="9" fill="rgba(34,171,148,.35)"/><path d="M6 12h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="horzray" aria-pressed="false" aria-label="Horizontal ray" data-tip="Horizontal ray (Alt+J)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><circle cx="7" cy="14" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9.5 14H24" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="path" aria-pressed="false" aria-label="Path" data-tip="Path (Alt+Shift+L)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M5 20l6-8 5 5 7-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="23" cy="7" r="1.8" fill="currentColor"/></svg></button>
+          <button type="button" data-tool="rect" aria-pressed="false" aria-label="Rectangle" data-tip="Rectangle (Alt+Shift+R)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="8" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="fib" aria-pressed="false" aria-label="Fib retracement" data-tip="Fib retracement (Alt+F)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M4 7h20M4 12h20M4 17h20M4 22h20" stroke="currentColor" stroke-width="1.4"/><path d="M6 22L22 7" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2"/></svg></button>
+          <button type="button" data-tool="long" aria-pressed="false" aria-label="Long position" data-tip="Long position (Alt+Shift+U)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="9" fill="rgba(34,171,148,.35)"/><rect x="6" y="15" width="16" height="6" fill="rgba(247,82,95,.35)"/><path d="M6 15h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <button type="button" data-tool="short" aria-pressed="false" aria-label="Short position" data-tip="Short position (Alt+Shift+D)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="6" y="6" width="16" height="6" fill="rgba(247,82,95,.35)"/><rect x="6" y="12" width="16" height="9" fill="rgba(34,171,148,.35)"/><path d="M6 12h16" stroke="currentColor" stroke-width="1.4"/></svg></button>
+          <span class="dt-grp" data-grp="lines"><button type="button" data-tool="trend" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Trend line" data-tip="Trend line (Alt+T)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-draw-trend"/></svg></button><span class="dt-more" aria-hidden="true" data-tip="More lines" data-tip-align="right"><svg viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+          <span class="dt-grp" data-grp="shapes"><button type="button" data-tool="ellipse" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Ellipse" data-tip="Ellipse (Alt+Shift+O)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-draw-ellipse"/></svg></button><span class="dt-more" aria-hidden="true" data-tip="More shapes" data-tip-align="right"><svg viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+          <span class="dt-grp" data-grp="words"><button type="button" data-tool="text" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Text" data-tip="Text (Alt+Shift+T)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-draw-text"/></svg></button><span class="dt-more" aria-hidden="true" data-tip="More words and numbers" data-tip-align="right"><svg viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
+          <span class="dt-grp" data-grp="ruler"><button type="button" data-tool="measure" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" aria-label="Measure" data-tip="Measure: price, percent, candles, time and R (Alt+Shift+M)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-draw-measure"/></svg></button><span class="dt-more" aria-hidden="true" data-tip="More rulers" data-tip-align="right"><svg viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M2.5 1 5.5 4 2.5 7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span></span>
           <span class="dt-sep" aria-hidden="true"></span>
+          <button type="button" data-tool="erase" aria-pressed="false" aria-label="Eraser" data-tip="Eraser (Alt+Shift+E)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg></button>
+          <button type="button" data-act="keep" aria-pressed="false" aria-label="Keep drawing" data-tip="Keep drawing: the tool stays in hand (Alt+Shift+Q)" data-tip-align="right"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></button>
           <button type="button" data-act="magnet" aria-pressed="true" aria-label="Weak magnet" data-tip="Weak magnet" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M8 6v8a6 6 0 0012 0V6h-4v8a2 2 0 01-4 0V6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
           <button type="button" data-act="undo" aria-label="Undo" data-tip="Undo (Ctrl+Z)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M10 9L6 13l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 13h11a5 5 0 010 10h-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
           <button type="button" data-act="redo" aria-label="Redo" data-tip="Redo (Ctrl+Y)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M18 9l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 13H11a5 5 0 000 10h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
@@ -266,6 +288,8 @@
         <button type="button" class="cv-plus" id="cvPlus" aria-label="Add an alert at this price" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         <div class="cv-legend" id="cvLegend" role="group" aria-label="Chart legend"></div>
         <div class="cv-alert-tags" id="cvAlertTags"></div>
+        <div class="cv-ctx" id="dtFly" role="menu" aria-label="Drawing tools" hidden></div>
+        <div class="cv-ctx" id="cvShotMenu" role="menu" aria-label="Picture of the chart" hidden></div>
         <div class="cv-ctx" id="cvCtx" role="menu" aria-label="Chart actions" hidden></div>
         <div class="rp-pick" id="cvReplayPick" role="status" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="14.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.3 12.7L15 3M12.7 12.7L5 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Select the candle to start the replay from</span><button type="button" class="rp-cancel" id="cvReplayPickCancel" aria-label="Cancel the replay">Cancel</button></div>
         <div class="rp-cut" id="cvReplayCut" aria-hidden="true" hidden><span class="rp-shade"></span><span class="rp-line"></span><span class="rp-sc"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="14.5" cy="14.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7.3 12.7L15 3M12.7 12.7L5 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span></div>
@@ -480,6 +504,12 @@
       <section class="rp-card help-card" aria-labelledby="helpChartDrawH"><div class="rp-card-h"><h3 id="helpChartDrawH">Drawing and the replay</h3></div>
         <p>The drawing tools are at the chart's left edge, and your drawings stay with each market. The replay plays the past candle by candle from any moment you pick. Space plays or pauses it, and Shift and Space play it backward.</p>
         <p>A right click on a drawing opens its own menu. Template opens the saved looks at its side, and a click puts one on that drawing. Save as template, at the foot of that list, keeps the look of this one under a name you type there, and every chart lists it. The bin beside a template asks first, and your drawings keep their look. Copy link to this drawing copies an address that opens the same chart with that drawing selected.</p></section>
+      <section class="rp-card help-card" aria-labelledby="helpChartCanvasH"><div class="rp-card-h"><h3 id="helpChartCanvasH">The chart as a canvas</h3></div>
+        <p>Lines, shapes, words and rulers each share one button at the chart's left edge. The small arrow beside it opens the rest of the group. A tool goes back to the cursor after one drawing. Keep drawing leaves it in your hand. The eraser takes the drawing you click, or each one you drag it over, and one undo brings them all back.</p>
+        <p>Text is written on the chart itself. Enter saves it, Shift and Enter starts a new line, and Escape drops the change. A note points at one candle. A number counts on by itself, so 1, 2, 3 tells the order of things.</p></section>
+      <section class="rp-card help-card" aria-labelledby="helpChartSelectH"><div class="rp-card-h"><h3 id="helpChartSelectH">Select candles and show Claude</h3></div>
+        <p>A right click on the empty chart has Select candles. Drag across the candles you mean, or click the first and the last. They get a letter. A right click on them copies their link, a picture or their facts, or makes a zone of them.</p>
+        <p>A copied picture pastes into any chat. Show Claude needs no paste: the desk keeps the picture and the facts, and Claude reads the same candles you marked. What Claude draws on a playground day wears a small C. Keep as mine, in its menu, makes it yours.</p></section>
       <section class="rp-card help-card" aria-labelledby="helpChartAlertH"><div class="rp-card-h"><h3 id="helpChartAlertH">Price alerts</h3></div>
         <p>A right click on the chart sets an alert at that price. The bell at the top lists them. An alert rings once, when the price reaches its level.</p></section>
       <!-- the session hours in Berlin time only. The hours written here are the usual ones: help-view.js writes today's
@@ -632,6 +662,21 @@
           <tr><td><span class="kbd">Esc</span> on the chart</td><td>Let go of the drawing or the tool in hand. With nothing in hand, end the replay</td></tr>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">C</span> / <span class="kbd">Ctrl</span> <span class="kbd">V</span></td><td>Copy the selected drawing, paste the copy beside it</td></tr>
           <tr><td><span class="kbd">Ctrl</span> held while drawing</td><td>The magnet lets go: the point goes exactly where the pointer is</td></tr>
+          <tr><th scope="row" colspan="2" class="keys-group">Drawing on the chart</th></tr>
+          <tr><td><span class="kbd">Alt</span> and <span class="kbd">T</span> / <span class="kbd">H</span> / <span class="kbd">V</span> / <span class="kbd">C</span></td><td>Trend line, horizontal line, vertical line, cross line</td></tr>
+          <tr><td><span class="kbd">Alt</span> and <span class="kbd">J</span> / <span class="kbd">F</span></td><td>Horizontal ray, fib retracement</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">A</span> / <span class="kbd">L</span></td><td>Arrow, path</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">R</span> / <span class="kbd">O</span></td><td>Rectangle, ellipse</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">P</span> / <span class="kbd">H</span> / <span class="kbd">E</span></td><td>Brush, highlighter, eraser</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">T</span> / <span class="kbd">N</span> / <span class="kbd">K</span></td><td>Text, note, number</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">M</span> / <span class="kbd">G</span> / <span class="kbd">W</span></td><td>Measure, price range, date range</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> and <span class="kbd">U</span> / <span class="kbd">D</span></td><td>Long position, short position</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> <span class="kbd">Q</span></td><td>Keep drawing: the tool stays in hand after a drawing</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> <span class="kbd">S</span></td><td>Select candles. <span class="kbd">Shift</span> and a click reaches to another candle</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">S</span></td><td>Copy a picture of the chart, or of the selected candles</td></tr>
+          <tr><td><span class="kbd">Alt</span> <span class="kbd">Shift</span> <span class="kbd">C</span></td><td>Show Claude the chart, or the selected candles</td></tr>
+          <tr><td><span class="kbd">Shift</span> held while drawing</td><td>A line at steps of 45 degrees, a circle</td></tr>
+          <tr><td><span class="kbd">Enter</span> on a text or a note</td><td>Edit its words. There, <span class="kbd">Enter</span> saves and <span class="kbd">Shift</span> <span class="kbd">Enter</span> starts a new line</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">In a replay</th></tr>
           <tr><td><span class="kbd">Space</span></td><td>Play or pause the replay</td></tr>
           <tr><td><span class="kbd">Shift</span> <span class="kbd">Space</span></td><td>Play the replay backward, or pause it</td></tr>
@@ -716,8 +761,11 @@
   <script src="/nexus-chart.js"></script>
   <script src="/live-choices.js"></script>
   <script src="/live-view.js"></script>
+  <script src="/draw-shapes.js"></script>
   <script src="/draw-tools.js"></script>
   <script src="/chart-menu.js"></script>
+  <script src="/tool-rail.js"></script>
+  <script src="/chart-share.js"></script>
   <script src="/chart-view.js"></script>
   <script src="/lab-view.js"></script>
   <script src="/lab-playground.js"></script>

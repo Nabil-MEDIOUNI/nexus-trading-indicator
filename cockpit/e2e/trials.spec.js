@@ -186,6 +186,10 @@ test.describe("the Trials page", () => {
     expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(1);
     await page.reload();
     await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 1);
+    { const b = await page.locator("#cvChart").boundingBox(); for (const t of ["ellipse", "select"]) { await page.evaluate((t) => ChartView.tools.select(t), t); await page.mouse.move(b.x + 160, b.y + 180); await page.mouse.down(); await page.mouse.move(b.x + 260, b.y + 240, { steps: 5 }); await page.mouse.up(); } }
+    expect(await page.evaluate(() => ChartView.tools.list.map((d) => d.tool))).toEqual(["horzray", "ellipse", "select"]); // the canvas tools are here too, and stay here
+    await page.reload();
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.list.length === 3);
     expect((await (await page.request.get(app.url + "/api/drawings?coin=ALGO")).json()).drawings.map((d) => d.id)).toEqual(["his"]);
     const saved = JSON.parse(fs.readFileSync(path.join(t.dir, "answers.json"), "utf8"));
     expect(saved["1"]).toMatchObject({ answer: "yes", why: "London took the Asia low and closed back above it." });

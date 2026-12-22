@@ -179,7 +179,7 @@
   async function readTrade(t) {
     if (!t || !t.entryChart) return;
     const ls = lessonsOfTrade(t).map((d) => ({ side: d.tool === "long" ? 1 : -1, entryTime: d.points[0].t, entry: d.points[0].p, stop: d.points[1].p, target: d.points[2].p }));
-    const notes = (t.drawings || []).filter((d) => d.tool !== "long" && d.tool !== "short").map((d) => ({ tool: d.tool, points: d.points.map((q) => ({ price: q.p })), text: d.style && d.style.text, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
+    const notes = (t.drawings || []).filter((d) => d.tool !== "long" && d.tool !== "short").map((d) => ({ tool: d.tool, points: (/^(brush|highlight)$/.test(d.tool) ? [{ p: Math.min(...d.points.map((q) => q.p)) }, { p: Math.max(...d.points.map((q) => q.p)) }] : d.points).map((q) => ({ price: q.p })), text: d.style && d.style.text, template: d.template || undefined, levels: d.tool === "fib" && d.style && d.style.levels ? d.style.levels.map((L) => L.coeff) : undefined }));
     try {
       const got = await api("POST", "/api/reviews/trades/read", { id: t.id, positions: ls, drawings: notes });
       reads[t.id] = got; freshRead.add(t.id); shownRest.add(t.id); keepRead(t.id, got);

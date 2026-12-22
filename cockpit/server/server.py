@@ -69,6 +69,7 @@ import market_candles
 import settings_store
 import chart_drawings
 import drawing_templates
+import shown_charts
 import price_alerts
 import simulator_courses
 import desk_mode
@@ -873,6 +874,16 @@ class AppHandler(
         ):  # his own drawings of the day (day_playground.py)
             status_api.refuse_other_site(self.headers)
             return self._json(200, day_playground.save_mine(self.read_json_body()))
+        if (
+            parsed.path == "/api/playground/skill"
+        ):  # Claude's drawings, kept as his or cleared (day_playground.py)
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, day_playground.change_skill(self.read_json_body()))
+        if (
+            parsed.path == "/api/chart/shown"
+        ):  # a chart shown to Claude (shown_charts.py)
+            status_api.refuse_other_site(self.headers)
+            return self._json(200, shown_charts.save(self.read_json_body()))
         trial_answer = re.fullmatch(
             r"/api/trials/([a-z0-9-]{1,48})/answer", parsed.path
         )

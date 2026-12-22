@@ -78,7 +78,7 @@ test.describe("home with no system", () => {
     await page.goto(`/chart?asof=${ASOF}`);
     expect(await panelsOfChart(page)).toEqual(["Watchlist", "Alerts"]);
     expect(await bellFilters(page)).toEqual(["", "unread", "alert"]);
-    expect(await keyGroups(page)).toEqual(["On the chart", "In a replay", "On a day of a simulation"]); // the day's keys (4e9401d)
+    expect(await keyGroups(page)).toEqual(["On the chart", "Drawing on the chart", "In a replay", "On a day of a simulation"]); // the day's keys (4e9401d)
   });
 
   test("every address of a system's or a missing part leads somewhere that says what is there", async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe("inside a system", () => {
     expect(await bellFilters(page)).toEqual(["", "unread", "setup", "trade", "alert"]);
     await expect.poll(() => shownTop(page)).toEqual(expect.arrayContaining(["deskStatus", "kzPill", "top-status", "pauseBtn", "alertsBtn", "shortcutsBtn"]));
     await expect(page.locator("#liveChip")).toBeVisible();
-    expect(await keyGroups(page)).toEqual(["On the chart", "In a replay", "On a day of a simulation", "In Reviews"]);
+    expect(await keyGroups(page)).toEqual(["On the chart", "Drawing on the chart", "In a replay", "On a day of a simulation", "In Reviews"]);
   });
 
   test("Settings and Help opened from it lead with its own part, under its name, then what every simulation shares", async ({ page }) => {

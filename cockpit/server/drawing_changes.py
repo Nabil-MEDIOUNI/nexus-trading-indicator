@@ -13,6 +13,13 @@ A page of before sends no ages and no back: its changes count as made now, and o
 
 import math
 
+# Every drawing tool of the chart (web/draw-tools.js, web/draw-shapes.js): the one list each store reads. The second line is
+# the chart as a canvas (22 Dec 2026)
+DRAWING_TOOLS = frozenset(
+    "horzray path rect fib long short measure "
+    "trend arrow hline vline cross ellipse brush highlight text note number prange drange select".split()
+)
+
 KEEP_MS = 180 * 86400000  # a delete is remembered this long
 KEEP_MOST = 5000  # and at most this many of them in one set, the newest
 

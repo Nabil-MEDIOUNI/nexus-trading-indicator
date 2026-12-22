@@ -54,7 +54,7 @@ test.describe("the right click on a drawing", () => {
     await openChart(page); await loaded(page, 1);
     await rightClick(page, "a");
     expect(await chosen(page)).toBe("a");
-    expect((await words(page)).map((w) => w.replace(/ (ALGO|0\.\d+)/g, ""))).toEqual(["Template", "Copy link to this drawing", "Lock", "Hide", "Remove this drawing", "Copy price", "Copy replay link", "Add alert on at"]);
+    expect((await words(page)).map((w) => w.replace(/ (ALGO|0\.\d+)/g, ""))).toEqual(["Template", "Copy link to this drawing", "Copy as picture", "Lock", "Hide", "Remove this drawing", "Copy price", "Copy replay link", "Add alert on at"]);
     await page.keyboard.press("Escape");
     const b = await page.locator("#cvChart").boundingBox();
     await page.mouse.click(b.x + 260, b.y + b.height - 150, { button: "right" });

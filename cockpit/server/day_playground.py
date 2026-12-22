@@ -15,6 +15,8 @@ can leave it out.
   GET  /api/playground/drawings?coin=&from=      the day's drawings: the skill's ({skill}) and his own ({mine})
   POST /api/playground/drawings {coin, from, drawings}   his own drawings of the day, kept beside the day, never in the
                                                  coin's saved drawings
+  POST /api/playground/skill {coin, from, put, drop}   Claude's drawings he keeps as his own or clears leave the day, an
+                                                 undo brings them back
 
 He talks with Claude outside the platform (the trader, 21 Dec 2026: "i don't expect to talk within the platform"). The
 platform shows what the skill draws, on the day's chart: tools/playground.py writes it, the page shows each drawing once the
@@ -318,6 +320,27 @@ def save_skill(coin, date, items):
         _file(coin, date, "skill"),
         {"at": clock.now_ms(), "drawings": check_drawings(items)},
     )
+
+
+def change_skill(body):
+    """What he does with Claude's drawings: ids that leave (drop), and drawings an undo puts back (put). A drawing Claude has
+    drawn since under the same id stays as it is."""
+    body = body if isinstance(body, dict) else {}
+    coin = body.get("coin")
+    date = _day_of(coin, body.get("from"))
+    put, drop = body.get("put") or [], body.get("drop") or []
+    if not isinstance(drop, list) or not all(isinstance(x, str) for x in drop):
+        raise HttpError(400, "bad_request", "The drawings that leave: a list of ids.")
+    check_drawings(put)
+    if not all(str(d.get("id", "")).startswith("skill-") for d in put):
+        raise HttpError(400, "bad_request", "Only Claude's own drawings come back.")
+    path = _file(coin, date, "skill")
+    with _LOCK:
+        kept = [d for d in _read(path, {}).get("drawings", []) if d["id"] not in drop]
+        ids = {d["id"] for d in kept}
+        kept += [d for d in put if d["id"] not in ids]
+        _write(path, {"at": clock.now_ms(), "drawings": kept})
+    return {"skill": kept}
 
 
 def set_where(body):

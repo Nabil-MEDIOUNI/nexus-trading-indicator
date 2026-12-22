@@ -202,7 +202,7 @@ class Review(Kept, unittest.TestCase):
     def test_too_many_or_unreadable_are_refused_and_nothing_changes(self):
         self.ask(put=[ray("a")])
         for bad in (
-            {"put": [ray(f"n{i}") for i in range(100)]},
+            {"put": [ray(f"n{i}") for i in range(300)]},
             {"put": [{"tool": "horzray"}]},
             {"drop": "a"},
         ):

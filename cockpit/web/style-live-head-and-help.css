@@ -605,6 +605,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   html[data-tab="chart"] .cv-wrap > .dt-bar { display: none; }
   html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar { display: flex; bottom: auto; max-height: 100%; width: 48px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); box-shadow: 4px 0 12px rgba(20, 23, 31, .08); }
   html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar button { width: 40px; height: 40px; flex: none; }
+  html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar .dt-grp { flex: none; }
+  html[data-tab="chart"] .cv-wrap.dt-open > .dt-bar .dt-more { width: 10px; }
   /* the legend: the coin's line, small, the indicators' lines and the Nexus table a tap away */
   html[data-tab="chart"] .cv-wrap > .cv-legend { left: 8px; top: 4px; max-width: calc(100% - 96px); font-size: 12px; line-height: 1.5; }
   html[data-tab="chart"] .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
@@ -718,6 +720,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   html.review-on .cv-wrap > .dt-bar { display: none; }
   html.review-on .cv-wrap.dt-open > .dt-bar { display: flex; max-height: 100%; width: 48px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); box-shadow: 4px 0 12px rgba(20, 23, 31, .08); }
   html.review-on .cv-wrap.dt-open > .dt-bar button { width: 40px; height: 40px; flex: none; }
+  html.review-on .cv-wrap.dt-open > .dt-bar .dt-grp { flex: none; }
+  html.review-on .cv-wrap.dt-open > .dt-bar .dt-more { width: 10px; }
   html.review-on .cv-wrap > .cv-legend { left: 8px; max-width: calc(100% - 96px); font-size: 12px; }
   html.review-on .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
   /* the trade's page: one left edge, 16px from the screen's */

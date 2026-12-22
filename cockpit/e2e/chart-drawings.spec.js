@@ -134,10 +134,10 @@ test.describe("the drawing tools", () => {
     expect(await page.evaluate(() => ChartView.chart.rsiSeries().priceScale().options().autoScale)).toBe(true);
   });
 
-  test("the toolbar holds the trader's 7 favorites, the magnet, undo and redo", async ({ page }) => {
+  test("the toolbar holds the trader's 7 favorites, the groups of the canvas tools, the eraser, Keep drawing, the magnet, undo and redo", async ({ page }) => {
     await openChart(page);
     const names = await page.locator("#dtBar button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
-    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Measure", "Long position", "Short position", "Weak magnet", "Undo", "Redo"]); // and the ruler
+    expect(names).toEqual(["Cursor", "Horizontal ray", "Path", "Rectangle", "Fib retracement", "Long position", "Short position", "Trend line", "Ellipse", "Text", "Measure", "Eraser", "Keep drawing", "Weak magnet", "Undo", "Redo"]);
     await expect(page.locator('#dtBar [data-act="magnet"]')).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -975,6 +975,7 @@ test("a phone: the indicator and drawing settings are sheets as wide as the scre
   }, sel);
   await page.evaluate(() => document.querySelector('#cvLegend .lg-row[data-lg="nexus"] [data-lg-act="gear"]').click());
   await expect(page.locator("#indDlg")).toBeVisible();
+  await page.evaluate(() => Promise.all(document.querySelector("#indDlg").getAnimations().map((a) => a.finished))); // it opens a little smaller and grows: measured once it stands
   expect(await fit("#indDlg")).toEqual({ left: 0, right: 0, cut: [], small: [] });
   const nav = page.locator("#indDlgBody .ind-nav");
   const tops = await nav.locator("button").evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size);

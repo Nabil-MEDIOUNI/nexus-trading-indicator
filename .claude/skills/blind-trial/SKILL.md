@@ -56,6 +56,15 @@ located in the chart".
   legs (`path`), a fib, a position (`long`, `short`: entry, stop, target), each with its time in Berlin and the moment it
   shows from (`at`). The page shows each drawing only once his replay reaches it, so nothing after the moment is shown.
   `clear` takes them away. Claude draws what the code measured (step 4 and 5), never a guess drawn as a fact.
+- **He shows, Claude reads.** He marks the candles he means with "Select candles" (the chart's right click menu) and
+  presses "Show Claude" (Alt+Shift+C, on a selection or on the whole chart). `where` then prints the picture's full
+  path and, for each selection, its label, timeframe, first and last candle, count, highest wick, lowest wick, open and
+  close. Open the picture with the file tool and read the numbers from `where`, never from the picture. Every drawing
+  has a number that is the same in the picture and in `where`: name things to him by that number or by his label.
+- His marks tell the story in order: numbers (1, 2, 3) for a sequence, text and notes for his words, a price range or a
+  date range for a measure. Read them in their order before asking anything.
+- Claude's drawings wear a C. He keeps one as his own or clears them all from the menu. `draw` takes every tool and a
+  selection by its first and last candle, so an answer can be "these candles" on his chart.
 
 1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, the replay
    at 01:00 Berlin of that day, the date hidden. He plays back and forward as far as he wants, past the day. When he sees a pattern he knows, he stops there and tells Claude here ("this one").

@@ -158,7 +158,7 @@
     paintPos(); paintDay(); // a long or a short drawn waits in the panel, and the day's talk opens with the first drawing
   }
   // what the desk keeps of a drawing (server/simulator_rounds.py drawings_of): the rest never counts as a change
-  const keeps = (d) => ({ id: d.id, tool: d.tool, points: d.points.map((q) => ({ t: q.t, p: q.p })), style: d.style || {}, ...(typeof d.template === "string" ? { template: d.template } : {}), ...(d.locked === true ? { locked: true } : {}), ...(d.hidden === true ? { hidden: true } : {}), ...(d.pane === "rsi" ? { pane: "rsi" } : {}), ...(d.vis ? { vis: d.vis } : {}), ...(d.tf ? { tf: d.tf } : {}), ...(Number.isFinite(d.at) ? { at: d.at } : {}) });
+  const keeps = (d) => ({ id: d.id, tool: d.tool, points: d.points.map((q) => ({ t: q.t, p: q.p })), style: d.style || {}, ...(typeof d.template === "string" ? { template: d.template } : {}), ...(d.locked === true ? { locked: true } : {}), ...(d.hidden === true ? { hidden: true } : {}), ...(d.pane === "rsi" ? { pane: "rsi" } : {}), ...(d.vis ? { vis: d.vis } : {}), ...(d.tf ? { tf: d.tf } : {}), ...(Number.isFinite(d.at) ? { at: d.at } : {}), ...(Number.isFinite(d.seen) ? { seen: d.seen } : {}), ...(d.run ? { run: { n: d.run.n, last: d.run.last, o: d.run.o, c: d.run.c } } : {}) });
   function boxOf(cid, rid, my) {
     const here = () => my === token && !!round;
     return DrawTools.box(`round:${cid}:${rid}`, {

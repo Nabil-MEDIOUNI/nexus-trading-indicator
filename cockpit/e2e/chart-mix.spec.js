@@ -9,7 +9,7 @@ const { fakeCoins, show, errorsOf } = require("./fake-coins");
 
 test.beforeEach(chartStart);
 
-const COINS = ["PEPE", "GOLD", "ALGO"], TFS = ["5m", "15m", "1h", "4h"], TOOLS = ["rect", "rect", "horzray", "path", "fib", "long", "short", "measure"];
+const COINS = ["PEPE", "GOLD", "ALGO"], TFS = ["5m", "15m", "1h", "4h"], TOOLS = ["rect", "rect", "horzray", "path", "fib", "long", "short", "measure", "trend", "ellipse", "number", "select"];
 const PARTS = ["swings", "breaks", "ema", "sessions", "levels", "equal", "table", "fvg", "liquidity", "srchannel", "rsi"];
 
 for (const seed of [22, 1111, 7]) {
@@ -30,8 +30,8 @@ for (const seed of [22, 1111, 7]) {
       if (r < 0.3) {
         if (!(await page.evaluate(() => ChartView.chart.bars.length))) continue; // the saved candles of ALGO hold no 5m that far back: no candle, no drawing
         const tool = pick(TOOLS); what = `draw ${tool}`;
-        await page.locator(`#dtBar [data-tool="${tool}"]`).click();
-        const n = { horzray: 1, long: 1, short: 1, path: 3 }[tool] || 2;
+        await page.evaluate((t) => ChartView.tools.select(t), tool); // the tools of a group share a button, the rail itself is chart-canvas.spec.js
+        const n = { horzray: 1, number: 1, long: 1, short: 1, path: 3 }[tool] || 2;
         const hits = [];
         for (let k = 0; k < n; k++) { let p = at();
           while (await page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor === "row-resize", p)) p = at(); // the line between two panes moves the panes, nothing is drawn on it

@@ -683,3 +683,20 @@ test("a drawing made on the day while the server is away is kept through a reloa
   expect((await api(page, "PUT", url, { put: [old], drop: [], ages: { [id]: 3600000 } }, { "Idempotency-Key": "late-1" })).status).toBe(200);
   expect(await rays()).toEqual([]);
 });
+
+test("a Simulator day keeps a shape and selected candles with what they hold, and their words and picture name no market and no date", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
+  const b = await page.locator("#cvChart").boundingBox(), drag = async (t, y1, y2) => { await page.evaluate((t) => ChartView.tools.select(t), t); await page.mouse.move(b.x + b.width * 0.35, b.y + b.height * y1); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.45, b.y + b.height * y2, { steps: 5 }); await page.mouse.up(); };
+  await drag("ellipse", 0.3, 0.4); await drag("select", 0.5, 0.5);
+  const l = await page.evaluate(() => JSON.parse(JSON.stringify(ChartView.tools.list.filter((d) => /^(ellipse|select)$/.test(d.tool))))); expect(l.map((d) => d.tool)).toEqual(["ellipse", "select"]);
+  await expect.poll(async () => (await day(page, cid, rid)).drawings.filter((d) => d.tool === "select").map((d) => d.run)).toEqual([l[1].run]);
+  await page.evaluate(() => { window.__words = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { window.__words.push(String(s)); return f.call(this, s, ...a); }; });
+  const said = await page.evaluate(async () => { const d = ChartView.tools.list.find((x) => x.tool === "select"); await ChartShare.make(d); return [ChartShare.textOf(d), window.__words.join(" "), JSON.stringify(ChartShare.facts(d))].join(" "); });
+  expect(said).toContain("candles"); expect(said).not.toMatch(/ALGO|2024|\bJan\b/);
+  await openDay(page, cid, rid); await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => /^(ellipse|select)$/.test(d.tool)).map((d) => d.id))).toEqual(l.map((d) => d.id));
+});

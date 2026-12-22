@@ -34,6 +34,7 @@
   // the drawings on the chart: his own, and the skill's whose moment the replay has reached
   const visible = () => mine.concat(skill.filter((d) => now != null && Number.isFinite(d.at) && d.at <= now));
   const copies = () => visible().map((d) => JSON.parse(json(d))); // the chart's own copies
+  const taken = new Map(); let sending = 0; // the skill's drawings he took off, for an undo, and the changes of them on their way
   let painted = "", onChart = new Set(); // onChart: what the chart holds. A drawing it has not taken in yet was not deleted by him
   function paintDrawings(force) {
     const tools = typeof ChartView !== "undefined" && ChartView.tools; if (!tools) return;
@@ -43,8 +44,16 @@
   }
   const memory = {
     load: () => { const l = copies(); onChart = new Set(l.map((d) => d.id)); return l; },
-    // a change of his: his drawings kept with the day (never in the coin's saved drawings), the skill's never changed
+    // a change of his: his drawings kept with the day (never in the coin's saved drawings), the skill's never changed. One of
+    // the skill's he keeps as his own or clears leaves the day, and an undo brings it back
     onChange(list) {
+      const here = new Set(list.map((d) => d.id)), drop = skill.filter((d) => onChart.has(d.id) && !here.has(d.id)), back = [...taken.values()].filter((d) => here.has(d.id));
+      if (drop.length || back.length) {
+        for (const d of drop) { taken.set(d.id, d); onChart.delete(d.id); }
+        for (const d of back) { taken.delete(d.id); onChart.add(d.id); }
+        skill = skill.filter((d) => !taken.has(d.id)).concat(back); sending++;
+        post("skill", { coin, from: FROM, put: back, drop: drop.map((d) => d.id) }).then((r) => { if (!r.ok) throw new Error(String(r.status)); }).catch(() => { tell("The desk did not take that. Claude's drawings are as they were."); for (const d of drop) taken.delete(d.id); }).finally(() => { sending--; skillSeen = ""; });
+      }
       const l = own(list), ids = new Set(l.map((d) => d.id));
       mine = l.concat(mine.filter((d) => !onChart.has(d.id) && !ids.has(d.id))).map((d) => JSON.parse(json(d)));
       for (const id of ids) onChart.add(id);
@@ -65,7 +74,8 @@
 
   async function readSkill() {
     try {
-      const r = await fetch(api("drawings"), { cache: "no-store" }); if (!r.ok) return;
+      if (sending) return;
+      const r = await fetch(api("drawings"), { cache: "no-store" }); if (!r.ok || sending) return;
       const j = await r.json(), seen = JSON.stringify(j.skill || []);
       if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = seen; skill = j.skill || []; paintDrawings(true); return; }
       if (seen !== skillSeen) { skillSeen = seen; skill = j.skill || []; paintDrawings(true); }

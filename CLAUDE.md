@@ -89,6 +89,16 @@ percent of the balance that day started with. Live starts paused.
   Putting on, changing or deleting a template never touches another drawing. A link (`draw=<id>`) in a replay keeps the replay's
   moment, and one of a playground or Simulator day never names a date (`e2e/chart-templates.spec.js`,
   `tests/test_drawing_templates.py`).
+- **The chart is a canvas he and Claude read together.** Every tool is a drawing like the rest: `web/draw-shapes.js` says what
+  each new one looks like, its key and its group, `web/draw-tools.js` draws and saves them all, `web/tool-rail.js` holds the
+  groups' buttons. The list of tools the server takes is `DRAWING_TOOLS` in `server/drawing_changes.py`, one list for every
+  store. A selection (`select`) is candles by time: its `run` holds the count, the first open and the last close, and in a replay
+  it says nothing of a candle after the moment. A drawing shows in a replay once its first point is reached
+  (`e2e/chart-canvas.spec.js`, `e2e/chart-select.spec.js`, `tests/draw-shapes.test.js`).
+- **A picture and Show Claude** (`web/chart-share.js`): a PNG of at most 1568 px and 4 MB, opaque, with its own caption, never
+  the date of a day that hides it. Show Claude keeps the picture and the facts (`server/shown_charts.py`: a playground day's in
+  `playground/shown`, any other chart's in the data home's `shared`, the newest 50), and `tools/playground.py where` prints both.
+  Claude's drawings wear a C, and nothing of Claude's ever changes one of his (`tests/test_shown_charts.py`).
 - **The chart's right click menu is one shared piece** (`web/chart-menu.js`): rows, a list at the side of any row, a bin beside
   a row, a field in place of a row. A choice or a name in the menu is a side list or that field, never a new dialog.
 - **The position he sees is the position he holds.** Its right dot, its reach and its body follow the painted box, to where the

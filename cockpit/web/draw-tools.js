@@ -16,6 +16,12 @@
 //   a template on that one. tools.saveTemplate(d, name) and tools.deleteTemplate(d, name): his own templates
 //   ui.templates(d, naming) opens the list of templates of the right click menu (chart-view.js)
 //   ui.link(d) copies the link to a drawing, ui.canLink(d) says whether the page has one (chart-view.js)
+// The chart as a canvas (22 Dec 2026): lines, an arrow, an ellipse, a brush, a highlighter, words, numbers, ranges and a run of
+// selected candles, what they look like and where they are hit in draw-shapes.js. All of them are drawings like the first seven.
+//   tools.select("erase")  the eraser: a click takes the drawing under it, a drag each one it crosses, one undo step
+//   tools.keep = true      the tool stays in hand after a drawing. tools.write(d) opens the words of a text or a note
+//   tools.runOf(d)         what a selection holds: label, timeframe, first open, end, count, highest and lowest wick, open, close
+//   tools.zone(d), tools.rename(d, name), tools.keepAsMine(d), tools.named() (every drawing with its number, as Claude reads them)
 const DrawTools = (function () {
   const BULL = "#22ab94", BEAR = "#f7525f";
   // ---- the trader's saved defaults (TradingView linetool* settings)
@@ -95,8 +101,11 @@ const DrawTools = (function () {
     short: [["profit", "Target background", "color"], ["stop", "Stop background", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
     measure: [["up", "Background up", "color"], ["down", "Background down", "color"], ["textColor", "Text color", "color"], ["fontSize", "Text size", "font"]],
   };
+  const S = DrawShapes;
+  Object.assign(DEFAULTS, S.DEFAULTS); Object.assign(POINTS, S.POINTS); Object.assign(FIELDS, S.FIELDS);
+  for (const t of Object.keys(S.DEFAULTS)) TEMPLATES[t] = {};
   const TFS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"], TF_NAME = { "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
-  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position", measure: "Measure" };
+  const NAMES = { cursor: "Cursor", horzray: "Horizontal ray", path: "Path", rect: "Rectangle", fib: "Fib retracement", long: "Long position", short: "Short position", measure: "Measure", ...S.NAMES };
   const MAGNET_PX = 30, HIT_PX = 6; // the magnet pulls from 30 px (the trader found 10 px too close to use)
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // the trader's own style per tool, kept on this computer: the last setting changed on any drawing of the tool; the
@@ -108,7 +117,7 @@ const DrawTools = (function () {
   // Every drawing wears its own style (the trader, 22 Dec 2026: "applying template on a specific rectangle makes all rectangles
   // in the chart have same template ... we can't have drawings interfere each other anywhere", which ends his rule of
   // 2026-11-17). A change touches the drawing in hand, and the next new one of that tool starts from it, as in TradingView.
-  const OWN = ["text"]; // a drawing's own words never go into the next one
+  const OWN = ["text", "below", "of"]; // a drawing's own words never go into the next one, nor the side a number stands on, nor the position a range is read by
   const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) { if (k in DEFAULTS[d.tool]) s[k] = DEFAULTS[d.tool][k]; else delete s[k]; } return s; };
   // an id no other drawing has, on any chart
   const newId = (t) => `${t}-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`}`;
@@ -286,6 +295,9 @@ const DrawTools = (function () {
     const chart = nc.chart, el = chart.chartElement().parentElement;
     let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
     const undo = [], redo = [];
+    // what else can be in his hand: a stroke, the eraser's way, a press that places one point, the words being written
+    let stroke = null, erasing = null, tap = null, writing = null, keep = false, anchor = null, ofPos = null, numbered = false;
+    const busyHand = () => !!(draft || drag || dd || writing || erasing || tap);
     const snapshot = () => JSON.stringify(list);
     // One step of undo holds only the drawings that step changed, each by its id, as it was and as it became. Undo never
     // touches another drawing: not one the skill or another page put on the chart since (22 Dec 2026, before: the whole list)
@@ -349,7 +361,7 @@ const DrawTools = (function () {
     // unless he changed it again meanwhile, and nothing in his hand is disturbed
     function notTaken(o, stale) {
       if (!stale || !Object.keys(stale).length || coin !== o.coin || ui.memory) return;
-      if (draft || drag || dd) { setTimeout(() => notTaken(o, stale), 300); return; }
+      if (busyHand()) { setTimeout(() => notTaken(o, stale), 300); return; }
       for (const [id, now] of Object.entries(stale)) {
         const mine = list.find((d) => d.id === id), sentAs = o.put.find((d) => d.id === id);
         if (now) saved.set(id, json(now)); else saved.delete(id);
@@ -387,10 +399,11 @@ const DrawTools = (function () {
     // nothing stays in hand when the drawings change under it: no half drawn one, no drag, no open settings, and the chart scrolls
     function letGo() {
       if (dd) { dd = null; if (dlg.open) dlg.close(); }
-      if (draft || drag) block(false);
-      draft = null; drag = null; hoverD = null; selected = null;
+      dropHand(); if (drag) block(false);
+      drag = null; hoverD = null; selected = null;
     }
     async function setCoin(c) {
+      endWriting(true); // words he was still writing are his, on the chart he wrote them on
       flush(); // the previous coin's last change first
       letGo();
       coin = c; undo.length = 0; redo.length = 0; loaded = false; list = []; saved = new Map();
@@ -416,7 +429,7 @@ const DrawTools = (function () {
     }
     // Another page on the coin (a second tab, another computer) may have changed its drawings: a look every 2 seconds, and when
     // this page is looked at again, as a playground day does. Taken in when nothing of this page is on its way or in his hand
-    const quiet = () => coin && loaded && !ui.memory && !busy && !outbox.length && !saveTimer && !draft && !drag && !dd && !document.hidden && el.getClientRects().length > 0;
+    const quiet = () => coin && loaded && !ui.memory && !busy && !outbox.length && !saveTimer && !busyHand() && !document.hidden && el.getClientRects().length > 0;
     let hearing = false;
     async function hear() {
       if (hearing || !quiet()) return;
@@ -433,14 +446,14 @@ const DrawTools = (function () {
     // is drawing, dragging or setting goes on, and the list comes in when he lets go
     let waiting = null;
     function sync(l) {
-      if (draft || drag || dd) { waiting = l; return false; }
+      if (busyHand()) { waiting = l; return false; }
       waiting = null;
       const id = selected && selected.id, over = hoverD && hoverD.id;
       list = dress(l); selected = list.find((d) => d.id === id) || null; hoverD = list.find((d) => d.id === over) || null;
       redraw(); if (!ui.menu.contains(document.activeElement)) paintMenu();
       return true;
     }
-    const handsFree = () => { if (waiting && !draft && !drag && !dd) { waiting = null; if (ui.memory && ui.memory.load) sync(ui.memory.load(coin)); } };
+    const handsFree = () => { if (waiting && !busyHand()) { waiting = null; if (ui.memory && ui.memory.load) sync(ui.memory.load(coin)); } };
 
     // Ctrl (or Cmd) held: the magnet is off while it is down. Read from every pointer event, and from the key itself so the
     // snap mark goes and comes back without moving the pointer.
@@ -465,6 +478,80 @@ const DrawTools = (function () {
     // ---- coordinates: pixel <-> time / price, with the weak magnet
     const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // every drawing at its exact minute, on any timeframe
     const px = (pt) => ({ x: xAt(pt.t), y: ser().priceToCoordinate(pt.p) });
+    // a drawing's points in pixels. The tools of the canvas read a time between two candles, and past the last one, as it was drawn
+    const pixelsOf = (d) => (S.has(d.tool) ? d.points.map((q) => ({ x: nc.xFree(q.t), y: ser().priceToCoordinate(q.p) })) : d.points.map(px));
+    const priceAt = (y) => { const p = ser().coordinateToPrice(y); return p == null ? null : +(cur === "main" ? Math.max(p, tickAt(1e-9)) : p).toPrecision(10); };
+    // where a click of a canvas tool lands (S.HOW): on the open, high, low or close near it, on its candle, or exactly there
+    function spotOf(t, i, x, y, loose) {
+      const how = S.HOW[t][Math.min(i, S.HOW[t].length - 1)], p = priceAt(y); if (p == null || !nc.bars.length) return null;
+      if (how.magnet && magnet && !ctrl && !loose && cur === "main") {
+        const b = nc.barNear(x); let best = null, near = MAGNET_PX;
+        if (b && b.time === nc.slotTime(x)) for (const v of [b.open, b.high, b.low, b.close]) { const q = Math.abs(ser().priceToCoordinate(v) - y); if (q <= near) { best = v; near = q; } }
+        if (best !== null) return { t: b.time, p: best, snapped: true };
+      }
+      const at = how.slot ? nc.slotTime(x) : nc.timeFree(x);
+      return at == null ? null : { t: at, p };
+    }
+    // the same with Shift held: straight from the point before, a circle
+    const aim = (t, i, p, e, a) => { if (!a || !e.shiftKey || !S.SHIFTED.includes(t)) return spotOf(t, i, p.x, p.y); const q = S.straight(t, a, p); return spotOf(t, i, q.x, q.y, true); };
+    const bare = (q) => ({ t: q.t, p: q.p });
+    // ---- a run of candles
+    // Its points are the open of the first candle at the highest wick, and the end of the last one at the lowest wick. The end is
+    // the last candle's close, or the moment it was marked at while that candle was still open. run: how many candles, the
+    // first open and the last close. So it says the same on every timeframe, and what Claude reads is what he marked
+    const nowOf = () => (nc.moment ? nc.moment() : null);
+    function mark(d, a, b) {
+      const B = nc.bars, at = (t) => nc.state.idx.get(nc.barAt(Math.max(B[0].time, t)).time), i = Math.min(at(a), at(b)), j = Math.max(at(a), at(b)), m = nowOf();
+      let hi = -Infinity, lo = Infinity; for (let k = i; k <= j; k++) { hi = Math.max(hi, B[k].high); lo = Math.min(lo, B[k].low); }
+      d.points = [{ t: B[i].time, p: hi }, { t: Math.max(B[j].time + 60000, Math.min(nc.closeOf(B[j].time), m == null ? Date.now() : m)), p: lo }];
+      d.tf = nc.tf; d.run = { n: j - i + 1, last: B[j].time, o: B[i].open, c: B[j].close };
+      return d;
+    }
+    const lastOf = (d) => (d.run && d.run.last != null ? d.run.last : d.points[1].t - 60000); // a minute of its last candle
+    // what it holds now. In a replay that stands before its end, only the candles up to the moment
+    function runOf(d) {
+      const [a, z] = d.points, m = nowOf(), all = { label: d.style.text || "", tf: d.tf || nc.tf, from: a.t, to: z.t, last: d.run ? d.run.last : null, n: d.run ? d.run.n : null, high: a.p, low: z.p, open: d.run ? d.run.o : null, close: d.run ? d.run.c : null };
+      if (m == null || z.t <= m) return all;
+      const B = nc.bars.filter((b) => b.time >= a.t && b.time < m); if (!B.length) return null;
+      return { ...all, to: m, last: B[B.length - 1].time, n: nc.tf === all.tf ? B.length : null, high: Math.max(...B.map((b) => b.high)), low: Math.min(...B.map((b) => b.low)), open: B[0].open, close: B[B.length - 1].close, cut: true };
+    }
+    function spanOf(d) {
+      const r = runOf(d); if (!r) return null;
+      const x1 = nc.xFree(r.from, true), x2 = nc.xFree(r.to, true), y1 = nc.series.priceToCoordinate(r.high), y2 = nc.series.priceToCoordinate(r.low);
+      return [x1, x2, y1, y2].some((v) => v == null) ? null : { x1: Math.min(x1, x2), x2: Math.max(x1, x2), y1: Math.min(y1, y2), y2: Math.max(y1, y2) };
+    }
+    const labels = (but) => list.filter((d) => d.tool === "select" && d !== but).map((d) => d.style.text);
+    // when it is reached: its first moment, a note's candle, a text's place. In a replay it shows from there on, or from the
+    // moment he himself drew it at when he drew in the room ahead (seen)
+    const firstOf = (d) => (d.tool === "note" || d.points.length === 1 ? d.points[0].t : d.points.reduce((m, q) => Math.min(m, q.t), Infinity));
+    function stamp(d) { const m = nowOf(); if (S.has(d.tool) && m != null && firstOf(d) > m) d.seen = m; else delete d.seen; return d; }
+    const reached = (d) => { if (!S.has(d.tool)) return true; const m = nowOf(); return m == null || firstOf(d) <= m || (Number.isFinite(d.seen) && d.seen <= m); };
+    // the price distance of 1R a range is read by: the position that was selected when it was drawn, else the trade under review
+    const riskFor = (d) => { const q = d.style.of && list.find((x) => x.id === d.style.of && isPosition(x)); return q ? Math.abs(q.points[0].p - q.points[1].p) : ui.risk ? ui.risk() : null; };
+    function reading(d, b) {
+      const a = d.points[0], z = d.points[1], p2 = z ? z.p : priceAt(b.y); if (p2 == null) return [];
+      if (d.tool === "prange") {
+        const dp = p2 - a.p, sign = dp >= 0 ? "+" : "-", risk = riskFor(d), l = [`${sign}${fmt(Math.abs(dp))} (${sign}${Math.abs((dp / a.p) * 100).toFixed(2)}%)`];
+        if (risk) l.push(`${(Math.abs(dp) / risk).toFixed(2)}R`);
+        return l;
+      }
+      const t2 = z ? z.t : nc.slotTime(b.x), n = Math.round(Math.abs((nc.xFree(t2) - nc.xFree(a.t)) / chart.timeScale().options().barSpacing)), mins = Math.round(Math.abs(t2 - a.t) / 60000);
+      return [`${n} candle${n === 1 ? "" : "s"}, ${lengthOf(mins)}`];
+    }
+    const lengthOf = (mins) => (mins < 120 ? `${mins} min` : mins < 2880 ? `${+(mins / 60).toFixed(1)} h` : `${+(mins / 1440).toFixed(1)} d`);
+    const envOf = (d, size, on) => ({ size, P: pixelsOf(d), next: d === draft ? hover : null, on, writing: !!writing && writing.d === d, dash: dashOf, when: (t) => (ui.stamp ? ui.stamp(t) : berlin(t)), span: spanOf, reading, fmt });
+    const paneSize = (pane) => ({ width: chart.timeScale().width() || el.clientWidth, height: paneHeight(pane) });
+    // the lines a drawing is made of, for the click and the eraser
+    function formOf(d) {
+      const pane = paneOf(d), size = paneSize(pane);
+      if (S.has(d.tool)) return S.form(d, envOf(d, size));
+      const P = pixelsOf(d), w = size.width, box = (x1, y1, x2, y2) => { const c = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([x, y]) => ({ x, y })); return c.map((q, i) => [q, c[(i + 1) % 4]]); };
+      if (d.tool === "horzray") return { segs: [[P[0], { x: w, y: P[0].y }]] };
+      if (d.tool === "path") return { segs: P.slice(1).map((q, i) => [P[i], q]) };
+      if (d.tool === "fib") { const [a, b] = d.points, x1 = Math.min(P[0].x, P[1].x), x2 = d.style.extendRight ? w : Math.max(P[0].x, P[1].x); return { segs: d.style.levels.map((L) => { const y = ser().priceToCoordinate(b.p + (a.p - b.p) * L.coeff); return [{ x: x1, y }, { x: x2, y }]; }).concat([[P[0], P[1]]]) }; }
+      const H = handlesOf(d), xs = H.map((q) => q.x), ys = H.map((q) => q.y);
+      return { segs: box(Math.min(...xs), Math.min(...ys), d.tool === "rect" && d.style.extendRight ? w : Math.max(...xs), Math.max(...ys)) };
+    }
     function pointAt(x, y, useMagnet) {
       let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
       if (t == null || p == null) return null;
@@ -497,7 +584,7 @@ const DrawTools = (function () {
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
       priceAxisViews() {
-        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "main").map((d) => ({
+        return list.filter((d) => ["horzray", "hline", "cross"].includes(d.tool) && d.style.showPrice && paneOf(d) === "main" && shownNow(d)).map((d) => ({
           coordinate: () => ser().priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
           backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
         }));
@@ -508,17 +595,33 @@ const DrawTools = (function () {
     function paintPane(pane, ctx, size) {
       if (pane === "main" && selected && !drag) placeSoon(); // the chart moved or rescaled: the bar finds its place again
       inPane(pane, () => {
-        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) drawOne(ctx, size, d, d === selected);
+        if (stroke && stroke.tf !== nc.tf) dropHand(); // the timeframe changed under a stroke: it ends here, nothing of it is kept
+        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; drawOne(ctx, size, d, d === selected); ctx.restore(); }
+        if (tool === "select" && !draft && mouse && pane === "main" && nc.bars.length) hoverCandle(ctx);
         if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
+        if (writing && writing.fresh && paneOf(writing.d) === pane) drawOne(ctx, size, writing.d, false);
+        if (writing) placeWriting();
+        for (const d of list) if (shownNow(d) && paneOf(d) === pane) tagOne(ctx, size, d);
         if (snap && pane === "main") drawSnap(ctx, size);
       });
+    }
+    // the candle a click would start on
+    function hoverCandle(ctx) { const b = nc.barNear(mouse.x), x1 = nc.xFree(b.time, true), y1 = nc.series.priceToCoordinate(b.high), y2 = nc.series.priceToCoordinate(b.low); if (x1 == null || y1 == null) return; ctx.save(); ctx.fillStyle = "rgba(41, 98, 255, 0.12)"; ctx.fillRect(x1, y1 - 2, chart.timeScale().options().barSpacing, Math.max(2, y2 - y1) + 4); ctx.restore(); }
+    // Claude's drawings wear a small C, never taken for his own. In a picture made for Claude each drawing wears its number too,
+    // the one its line in the text has
+    const byClaude = (d) => /^skill-/.test(d.id) || d.by === "claude";
+    function tagOne(ctx, size, d) {
+      if (!numbered && !byClaude(d)) return;
+      const q = d.tool === "select" ? spanOf(d) : null, P = q ? [{ x: q.x1, y: q.y1 - 21 }] : pixelsOf(d).filter((v) => v.x != null && v.y != null); if (!P.length) return;
+      const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
+      ctx.save(); if (numbered) x += S.mark(ctx, `#${numbered.get(d.id)}`, x, y, byClaude(d) ? S.CLAUDE : "#131722") + 3; if (byClaude(d)) S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
     }
     // the RSI pane's own layer, on its line (made when the pane is there, again when the pane was made anew)
     const rsiPrim = {
       _v: { renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => paintPane("rsi", ctx, mediaSize)) }), zOrder: () => "top" },
       attached(p) { this.p = p; }, detached() { this.p = null; this.on = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       priceAxisViews() {
-        return list.filter((d) => d.tool === "horzray" && d.style.showPrice && paneOf(d) === "rsi").map((d) => ({
+        return list.filter((d) => ["horzray", "hline", "cross"].includes(d.tool) && d.style.showPrice && paneOf(d) === "rsi" && shownNow(d)).map((d) => ({
           coordinate: () => inPane("rsi", () => ser().priceToCoordinate(d.points[0].p)), text: () => d.points[0].p.toFixed(2), textColor: () => "#ffffff",
           backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
         }));
@@ -535,14 +638,15 @@ const DrawTools = (function () {
     // A position (long or short) is painted after every other drawing, so nothing the trader or Claude draws ever covers it,
     // and a click where two lie takes the position (2026-10-05). The primitive itself is above every indicator (zOrder top).
     const isPosition = (d) => d.tool === "long" || d.tool === "short";
-    const painted = () => list.filter((d) => !isPosition(d)).concat(list.filter(isPosition));
+    // A run of selected candles is under every other drawing, so nothing on those candles is hidden or out of reach.
+    const painted = () => list.filter((d) => d.tool === "select").concat(list.filter((d) => !isPosition(d) && d.tool !== "select"), list.filter(isPosition));
     function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
     function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
     const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : a > 0 ? Math.min(14, Math.max(6, 4 - Math.floor(Math.log10(a)))) : 6; return p.toFixed(d); }; // a tiny price shows five digits, not 0.000012
 
     // a drawing shows unless it is hidden or switched off for the chart's timeframe (its Visibility settings)
-    const shownNow = (d) => !d.hidden && !(d.vis && d.vis[nc.tf] === false);
+    const shownNow = (d) => !d.hidden && !(d.vis && d.vis[nc.tf] === false) && reached(d);
     function drawSnap(ctx, size) {
       const q = px(snap); if (q.x == null || q.y == null) return;
       ctx.save(); line(ctx, { x: 0, y: q.y }, { x: size.width, y: q.y }, "rgba(41,98,255,0.6)", 1, 2);
@@ -552,9 +656,9 @@ const DrawTools = (function () {
     // and time, and in R of the trade under review (ui.risk, chart-view.js); pb: the price under the pointer while it is drawn
     function measure(d, pb) {
       const a = d.points[0], z = d.points[1], p2 = z ? z.p : pb; if (!a || p2 == null) return null;
-      const dp = p2 - a.p, pct = (dp / a.p) * 100, risk = ui.risk ? ui.risk() : null, sign = dp >= 0 ? "+" : "-";
+      const dp = p2 - a.p, pct = (dp / a.p) * 100, risk = riskFor(d), sign = dp >= 0 ? "+" : "-";
       const bars = z ? Math.round(Math.abs(z.t - a.t) / nc.tfMs()) : null, mins = z ? Math.round(Math.abs(z.t - a.t) / 60000) : null;
-      const span = mins == null ? "" : mins < 120 ? `${mins} min` : mins < 2880 ? `${+(mins / 60).toFixed(1)} h` : `${+(mins / 1440).toFixed(1)} d`;
+      const span = mins == null ? "" : lengthOf(mins);
       const R = risk ? Math.abs(dp) / risk : null;
       const lines = [`${sign}${fmt(Math.abs(dp))} (${sign}${Math.abs(pct).toFixed(2)}%)`];
       if (bars != null) lines.push(`${bars} candle${bars === 1 ? "" : "s"}, ${span}`);
@@ -562,10 +666,11 @@ const DrawTools = (function () {
       return { price: dp, pct, bars, mins, R, lines };
     }
     function drawOne(ctx, size, d, sel) {
-      const s = d.style, P = d.points.map(px);
+      const s = d.style, P = pixelsOf(d);
       if (P.some((q) => q.x == null || q.y == null)) return;
       ctx.save();
-      if (d.tool === "horzray") {
+      if (S.has(d.tool)) S.paint(ctx, d, envOf(d, size, sel || d === hoverD));
+      else if (d.tool === "horzray") {
         line(ctx, P[0], { x: size.width, y: P[0].y }, s.color, s.width, s.dash);
         // the text right aligned and centred on the line (horzLabelsAlign right, vertLabelsAlign middle); the price is on the price scale
         if (s.text) { ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width; ctx.fillStyle = "#fff"; ctx.fillRect(size.width - 12 - w, P[0].y - s.fontSize / 2 - 1, w + 6, s.fontSize + 2); text(ctx, s.text, size.width - 9, P[0].y, s.textColor, s.fontSize, "right", "middle", s.bold); }
@@ -699,7 +804,10 @@ const DrawTools = (function () {
         const xa = xAt(d.points[0].t), xb = xAt(positionLook(d).end);
         return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
       }
-      return d.points.map((pt, i) => Object.assign(px(pt), { i }));
+      if (S.STROKES.includes(d.tool) || d.tool === "text") return []; // moved whole
+      if (d.tool === "select") { const q = d.points.length > 1 ? spanOf(d) : null; return q ? [{ x: q.x1, y: (q.y1 + q.y2) / 2, i: 0 }, { x: q.x2, y: (q.y1 + q.y2) / 2, i: 1 }] : []; }
+      const P = pixelsOf(d).map((q, i) => Object.assign(q, { i }));
+      return d.tool === "note" ? P.slice(0, 1) : P;
     }
 
     // ---- hit testing
@@ -709,8 +817,9 @@ const DrawTools = (function () {
     const onAxis = (at) => { try { const ts = chart.timeScale(), h = chart.chartElement().getBoundingClientRect().height; return at.x >= ts.width() || at.y >= h - ts.height(); } catch (e) { return false; } };
     function dotCursor(d, i) {
       if (d.tool === "long" || d.tool === "short") return ["move", "ns-resize", "ns-resize", "ew-resize"][i];
-      if (d.tool === "rect" && d.points.length >= 2) { // the corner in hand against the one across from it
-        const me = inPane(paneOf(d), () => px(d.points[i])), other = inPane(paneOf(d), () => px(d.points[1 - i]));
+      if (d.tool === "select") return "ew-resize";
+      if ((d.tool === "rect" || d.tool === "ellipse") && d.points.length >= 2) { // the corner in hand against the one across from it
+        const me = inPane(paneOf(d), () => pixelsOf(d)[i]), other = inPane(paneOf(d), () => pixelsOf(d)[1 - i]);
         return (me.x - other.x) * (me.y - other.y) >= 0 ? "nwse-resize" : "nesw-resize";
       }
       return "move";
@@ -718,7 +827,13 @@ const DrawTools = (function () {
     function hit(at) {
       if (onAxis(at)) return null;
       const where = paneAt(at);
-      return inPane(where, () => hitIn(into(at, where), where));
+      return inPane(where, () => { const p = into(at, where), top = hitIn(p, where); return top && top.handle === undefined ? { d: markUnder(p, where, top.d) || top.d } : top; });
+    }
+    // a small mark (a text, a number, a note) under a bigger drawing made later, a zone over it: the mark is what he points at
+    function markUnder(p, where, top) {
+      const small = (d) => S.has(d.tool) && formOf(d).small; if (small(top)) return null;
+      const order = painted(); for (let k = order.length - 1; k >= 0; k--) { const d = order[k]; if (d !== top && shownNow(d) && paneOf(d) === where && small(d) && S.hit(formOf(d), p, 0)) return d; }
+      return null;
     }
     function hitIn(p, where) {
       const order = painted();
@@ -726,6 +841,7 @@ const DrawTools = (function () {
         const d = order[k]; if (!shownNow(d) || paneOf(d) !== where) continue;
         const H = handlesOf(d);
         for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
+        if (S.has(d.tool)) { if (S.hit(formOf(d), p, HIT_PX)) return { d }; continue; }
         const P = d.points.map(px), w = el.clientWidth;
         if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
         if (d.tool === "path") for (let i = 1; i < P.length; i++) if (distSeg(p, P[i - 1], P[i]) <= HIT_PX) return { d };
@@ -850,7 +966,10 @@ const DrawTools = (function () {
       return sum / 14;
     }
     function newDrawing(t, pt) {
-      const d = { id: newId(t), tool: t, points: [pt], style: defaultOf(t), template: null };
+      const d = { id: newId(t), tool: t, points: [S.has(t) ? bare(pt) : pt], style: defaultOf(t), template: null };
+      if (t === "number") { const b = nc.barNear(nc.xFree(pt.t)); d.style.text = S.nextNumber(list.filter((x) => x.tool === "number").map((x) => x.style.text)); if (cur === "main" && b && pt.p < (b.high + b.low) / 2) d.style.below = true; }
+      if (t === "select") d.style.text = S.nextLetter(labels());
+      if (["measure", "prange"].includes(t) && ofPos) d.style.of = ofPos;
       if (t === "long" || t === "short") {
         const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
         d.points = [pt, { t: pt.t, p: pt.p - up * r }, { t: pt.t, p: pt.p + up * 1.5 * r }, { t: pt.t + 25 * nc.tfMs(), p: pt.p }]; // the tool's default: 1.5 R:R
@@ -867,20 +986,146 @@ const DrawTools = (function () {
     }
     const DRAG_PX = 6; let press = null; // press: where a drawing of two points was begun, while the button is down
     const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
+    // the tool goes back to the cursor after one drawing. "Keep drawing" leaves it in hand
+    const rest = () => select(keep ? tool : "cursor");
+    // nothing half drawn stays: a stroke, the eraser's way, a first point
+    function dropHand() { if (draft || erasing || tap) block(false); draft = null; stroke = null; erasing = null; tap = null; press = null; snap = null; }
+    // One finger or the pen draws. A second finger lets go of what the first began, and both move the chart
+    const fingers = new Set(); let pinched = false;
+    for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, (e) => fingers.delete(e.pointerId), true);
+    function begin(e, at) {
+      const hold = () => { try { el.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone */ } };
+      if (tool === "erase") { block(true); erasing = { gone: new Set(), from: at }; const h = hit(at); if (h) rub(h.d, true); hold(); redraw(); return; }
+      if (tool === "select") {
+        const b = nc.barNear(at.x); if (!b) return;
+        if (draft) { mark(draft, anchor, b.time); finishDraft(); return; }
+        if (e.shiftKey && selected && selected.tool === "select") { extend(selected, b.time); return; }
+        selected = null; paintMenu(); anchor = b.time; draft = mark(newDrawing("select", { t: b.time, p: b.high }), anchor, anchor);
+        block(true); press = { x: e.clientX, y: e.clientY }; hold(); redraw(); return;
+      }
+      const pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
+      inPane(pane, () => {
+        if (draft) { const q = aim(tool, 1, p, e, pixelsOf(draft)[0]); if (q && (q.t !== draft.points[0].t || q.p !== draft.points[0].p)) { draft.points.push(bare(q)); finishDraft(); } return; }
+        if (POINTS[tool] === 1) { tap = { pane }; block(true); hold(); return; } // placed where it is let go
+        const q = spotOf(tool, 0, p.x, p.y); if (!q) return;
+        draft = newDrawing(tool, q); if (pane === "rsi") draft.pane = "rsi";
+        if (S.STROKES.includes(tool)) stroke = { tf: nc.tf, last: p };
+        block(true); press = { x: e.clientX, y: e.clientY }; hold();
+      });
+      redraw();
+    }
+    // the stroke's next point, two pixels on at least. A very long one is thinned as it grows
+    function strokeTo(p) {
+      if (Math.hypot(p.x - stroke.last.x, p.y - stroke.last.y) < 2) return;
+      const q = spotOf(draft.tool, 1, p.x, p.y); if (!q) return;
+      draft.points.push(q); stroke.last = p;
+      if (draft.points.length > 3000) slim(draft, 1000);
+    }
+    const slim = (d, most) => { const at = S.thin(pixelsOf(d), most); d.points = at.map((i) => d.points[i]); };
+    // the eraser takes a drawing. A locked one and what the page itself holds (a review's position) stay
+    function rub(d, say) { if (d.locked || (ui.erasable && !ui.erasable(d))) { if (say && d.locked) sayLocked(d); return; } erasing.gone.add(d.id); }
+    function rubAlong(a, b) {
+      const pane = paneAt(b);
+      inPane(pane, () => { const p = into(a, pane), q = into(b, pane); for (const d of list) if (!erasing.gone.has(d.id) && shownNow(d) && paneOf(d) === pane && S.crosses(formOf(d), p, q, 4)) rub(d); });
+    }
+    // the drawing in hand is let go: what a canvas tool began ends here. True when there was one
+    function letUp(e) {
+      const at = local(e), t = tap, from = press; press = null;
+      if (erasing) {
+        const gone = erasing.gone, before = snapshot(); erasing = null; block(false);
+        if (gone.size) { list = list.filter((d) => !gone.has(d.id)); hoverD = null; commit(before); }
+        redraw(); handsFree(); return true;
+      }
+      if (stroke) {
+        if (stroke.tf !== nc.tf) { dropHand(); redraw(); handsFree(); return true; }
+        inPane(paneOf(draft), () => { strokeTo(into(at, paneOf(draft))); slim(draft, 200); });
+        stroke = null; finishDraft(); return true;
+      }
+      if (t) {
+        tap = null; block(false);
+        if (onAxis(at)) { redraw(); return true; }
+        inPane(t.pane, () => {
+          const p = into(at, t.pane), q = spotOf(tool, 0, p.x, p.y); if (!q) return;
+          const d = newDrawing(tool, q); if (t.pane === "rsi") d.pane = "rsi";
+          if (tool === "text") { write(d, true); return; }
+          const before = snapshot(); list.push(stamp(d)); selected = d; commit(before); rest(); paintMenu();
+        });
+        redraw(); return true;
+      }
+      if (from && draft && draft.tool === "select") { if (Math.hypot(e.clientX - from.x, e.clientY - from.y) >= DRAG_PX) finishDraft(); return true; }
+      return false;
+    }
+    // Shift and a click: the run reaches to that candle, from the side that is farther from it
+    function extend(d, t) {
+      if (d.locked) { sayLocked(d); return; }
+      const before = snapshot(), a = d.points[0].t, z = lastOf(d);
+      mark(d, t < a ? t : t > z ? a : z - t < t - a ? a : t, t < a ? z : t > z ? t : z - t < t - a ? t : z);
+      commit(before); paintMenu(); redraw();
+    }
+
+    // ---- words on the chart: written in place, in the box and the letters they will have. Enter saves, Shift and Enter starts a
+    // new line, Escape drops the change, a click elsewhere saves. They are painted as text, so nothing in them can run
+    const cleanWords = (v) => String(v).replace(/\r\n?/g, "\n").replace(/[^\S\n]+$/gm, "").replace(/^\n+/, "").trimEnd().slice(0, S.TEXT_MOST);
+    function write(d, fresh) {
+      endWriting(true);
+      const ta = document.createElement("textarea");
+      ta.className = "dt-write"; ta.id = "dtWrite"; ta.maxLength = S.TEXT_MOST; ta.spellcheck = false; ta.rows = 1;
+      ta.setAttribute("aria-label", "Text on the chart. Enter saves, Shift and Enter starts a new line, Escape drops the change"); ta.placeholder = "Text";
+      ta.value = d.style.text || "";
+      writing = { d, fresh: !!fresh, ta }; if (!fresh) { selected = d; hoverD = null; }
+      ta.addEventListener("input", () => { placeWriting(); redraw(); });
+      ta.addEventListener("keydown", (e) => {
+        e.stopPropagation(); if (e.isComposing || e.keyCode === 229) return; // a letter being composed: Enter is the keyboard's
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); endWriting(true); }
+        else if (e.key === "Escape") { e.preventDefault(); endWriting(false); }
+      });
+      ta.addEventListener("blur", () => { if (writing && writing.ta === ta && document.hasFocus()) endWriting(true); });
+      ui.menu.parentElement.appendChild(ta); paintMenu(); placeWriting(); ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); redraw();
+    }
+    function placeWriting() {
+      const { d, ta } = writing, pane = paneOf(d), host = el.getBoundingClientRect(), wrap = ta.offsetParent ? ta.offsetParent.getBoundingClientRect() : host, size = paneSize(pane);
+      inPane(pane, () => {
+        const b = S.boxOf(d, pixelsOf(d), size.width, ta.value || "Text"), w = Math.min(b.w + 6, size.width - 8), x = Math.max(4, Math.min(size.width - w - 4, b.x)), y = Math.max(4, Math.min(size.height - b.h - 4, b.y));
+        Object.assign(ta.style, { left: `${host.left - wrap.left + x}px`, top: `${host.top - wrap.top + topOf(pane) + y}px`, width: `${w}px`, height: `${b.h}px`, padding: `${b.py}px ${b.px}px`, font: S.fontOf(d.style), lineHeight: `${b.lh}px`, color: d.tool === "note" ? d.style.textColor : d.style.color });
+      });
+    }
+    // the whole box stands on the chart when it is saved, a very long one too
+    function fitWords(d) {
+      const pane = paneOf(d), size = paneSize(pane), i = d.tool === "note" ? 1 : 0;
+      inPane(pane, () => {
+        const P = pixelsOf(d), b = S.boxOf(d, P, size.width), x = Math.max(4, Math.min(size.width - b.w - 4, b.x)), y = Math.max(4, Math.min(size.height - b.h - 4, b.y)); if (Math.abs(x - b.x) < 1 && Math.abs(y - b.y) < 1) return;
+        const t = nc.timeFree(P[i].x + x - b.x), p = priceAt(P[i].y + y - b.y); if (t != null && p != null) d.points[i] = { t, p };
+      });
+    }
+    function endWriting(save1) {
+      if (!writing) return;
+      const w = writing, words = cleanWords(w.ta.value); had = document.activeElement === w.ta; writing = null; w.ta.remove(); if (had) el.focus({ preventScroll: true }); // the keys are the chart's again
+      if (w.fresh) {
+        if (save1 && words) { const before = snapshot(); w.d.style.text = words; fitWords(w.d); list.push(stamp(w.d)); selected = w.d; commit(before); }
+        rest();
+      } else {
+        const d = list.find((x) => x.id === w.d.id);
+        if (save1 && d && words !== (d.style.text || "")) { if (!words) remove(d); else { const before = snapshot(); d.style.text = words; fitWords(d); stamp(d); commit(before); } }
+      }
+      paintMenu(); redraw(); handsFree();
+    }
     el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") { if (!fingers.size) pinched = false; fingers.add(e.pointerId); if (fingers.size > 1) { pinched = true; if (press || tap || stroke || erasing) dropHand(); if (drag) { drag.d.points = drag.orig; drag = null; } block(false); redraw(); return; } }
       if (e.button !== 0) return;
+      if (writing) { e.preventDefault(); e.stopPropagation(); endWriting(true); return; } // a click beside the words saves them, and does nothing more
       // a click on the chart takes the keys from a field of the page: Delete then removes the selected drawing instead of
       // going into the name the trader typed last (found 2026-10-06: the canvas takes no focus, so the field kept it)
       { const f = document.activeElement; if (f && f !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !el.contains(f)) f.blur(); }
       const at = local(e), pane = draft ? paneOf(draft) : paneAt(at), p = into(at, pane);
       if (tool !== "cursor") {
         if (!draft && onAxis(at)) return; // the axis is the chart's: a new drawing starts on the candles only
+        if (S.has(tool) || tool === "erase") { e.preventDefault(); e.stopPropagation(); begin(e, at); return; }
         if (pane === "rsi" && (tool === "long" || tool === "short")) return; // a position is a thing of prices
         const pt = inPane(pane, () => pointAt(p.x, p.y, true)); if (!pt) return;
         e.preventDefault(); e.stopPropagation();
         if (!draft) {
           draft = newDrawing(tool, pt); if (pane === "rsi") draft.pane = "rsi";
-          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
+          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); rest(); paintMenu(); }
           else { block(true); if (POINTS[tool] === 2) { press = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } }
         } else {
           const last = draft.points[draft.points.length - 1];
@@ -889,19 +1134,47 @@ const DrawTools = (function () {
         }
         redraw(); return;
       }
+      if (e.shiftKey && selected && selected.tool === "select" && !onAxis(at) && nc.bars.length) { e.preventDefault(); e.stopPropagation(); extend(selected, nc.barNear(at.x).time); return; }
       const h = hit(at);
       selected = h ? h.d : null; paintMenu();
+      if (h && h.d.tool === "select" && h.handle == null) { redraw(); return; } // its band is picked, and the chart moves under the hand as always
       if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
-      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, x: p.x, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, x: p.x, from: inPane(pane, () => pointAt(p.x, p.y, false)), y: p.y, orig: clone(h.d.points), before: snapshot(), spot: S.has(h.d.tool) ? inPane(pane, () => { const q = pixelsOf(h.d)[S.ONE_TIP.includes(h.d.tool) ? 0 : h.handle || 0]; return { x: q.x - p.x, y: q.y - p.y }; }) : null }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
       redraw();
     }, true);
+    // a canvas drawing in hand: one of its points, or the whole of it
+    function dragTo(d, p, e) {
+      const i = S.ONE_TIP.includes(d.tool) ? 0 : drag.handle, dx = p.x - drag.x, dy = p.y - drag.y;
+      if (d.tool === "select") { mark(d, drag.handle === 0 ? nc.barNear(p.x).time : drag.orig[0].t, drag.handle === 0 ? drag.orig[1].t - 60000 : nc.barNear(p.x).time); return; }
+      d.points = clone(drag.orig);
+      if (i != null) {
+        const far = d.tool === "note" || d.points.length < 2 ? null : pixelsOf(d)[1 - i], q = aim(d.tool, i, { x: p.x + drag.spot.x, y: p.y + drag.spot.y }, e, far); if (!q) return;
+        d.points[i] = bare(q); snap = q.snapped ? q : null;
+        if (drag.handle == null && d.tool === "hline") d.points[0].t = drag.orig[0].t;
+        if (d.tool === "vline") d.points[0].p = drag.orig[0].p;
+        if (d.tool === "number") { const b = nc.barNear(nc.xFree(q.t)); if (cur === "main" && q.p < (b.high + b.low) / 2) d.style.below = true; else delete d.style.below; }
+        return;
+      }
+      const P = pixelsOf(d), whole = ["trend", "arrow", "prange", "drange"].includes(d.tool), n = Math.round(dx / chart.timeScale().options().barSpacing), from = priceAt(drag.y), to = priceAt(p.y); if (from == null || to == null) return;
+      d.points.forEach((q, k) => { if (d.tool === "note" && k === 0) return; q.t = whole ? barsOn(q.t, n) : dx ? nc.timeFree(P[k].x + dx) : q.t; if (dy) q.p = Math.max(+(q.p + to - from).toPrecision(10), cur === "main" ? tickAt(1e-9) : -Infinity); }); // a note's box moves, the candle it points at stays
+    }
     el.addEventListener("pointermove", (e) => {
+      if (writing || (pinched && e.pointerType === "touch")) return;
+      if (erasing) { const q = local(e); rubAlong(erasing.from, q); erasing.from = q; redraw(); return; }
+      if (stroke) {
+        if (stroke.tf !== nc.tf) { dropHand(); redraw(); handsFree(); return; }
+        const more = e.getCoalescedEvents ? e.getCoalescedEvents() : [], where = paneOf(draft);
+        inPane(where, () => { for (const m of more.length ? more : [e]) strokeTo(into(local(m), where)); });
+        redraw(); return;
+      }
+      if (tool === "select" && !drag) { mouse = local(e); el.style.cursor = "crosshair"; if (draft && nc.bars.length) mark(draft, anchor, nc.barNear(mouse.x).time); redraw(); return; }
+      if (tool === "erase") { el.style.cursor = "crosshair"; const h = hit(local(e)), hd = h ? h.d : null; if (hd !== hoverD) { hoverD = hd; redraw(); } return; }
       const at = local(e), pane = drag ? paneOf(drag.d) : draft ? paneOf(draft) : paneAt(at), p = into(at, pane); // a drawing in hand stays in its pane
       // the magnet shows before the first click too, like TradingView: with a tool picked (or a drawing in hand) the point jumps to
       // the open, high, low or close it would snap to, marked with a dot and a dashed price line; the draft follows it
-      const sp = tool !== "cursor" || draft ? inPane(pane, () => pointAt(p.x, p.y, true)) : null;
+      const own = S.has(tool), sp = tool !== "cursor" || draft ? inPane(pane, () => (own ? aim(tool, draft ? 1 : 0, p, e, draft ? pixelsOf(draft)[0] : null) : pointAt(p.x, p.y, true))) : null;
       const was = snap; snap = sp && sp.snapped ? sp : null;
-      hover = snap ? px(snap) : p;
+      hover = snap ? px(snap) : own && draft && sp ? inPane(pane, () => ({ x: nc.xFree(sp.t), y: ser().priceToCoordinate(sp.p) })) : p;
       if (snap) showCrosshairAt(pane, snap); // the magnet took the point: the crosshair sits on it, as in TradingView
       if (snap || was) redraw();
       if (draft) { redraw(); return; }
@@ -911,13 +1184,14 @@ const DrawTools = (function () {
         // a drawing under the pointer shows the pointer, its dots the way they move (the trader, 2026-10-13: "has to show the
         // correct cursors on the dots"): a position's as their direction, a rectangle's corner its diagonal, any other the move
         // locked too, as in TradingView: the dots keep their cursors, a drag moves nothing
-        el.style.cursor = tool !== "cursor" ? "crosshair" : !h ? "" : h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
+        el.style.cursor = tool !== "cursor" ? "crosshair" : !h || (h.d.tool === "select" && h.handle == null) ? "" : h.handle == null ? "pointer" : dotCursor(h.d, h.handle);
         if (hd !== hoverD) { hoverD = hd; redraw(); }
         return;
       }
       const pt = inPane(pane, () => pointAt(p.x, p.y, drag.handle != null)); if (!pt || !drag.from) return;
       const d = drag.d;
-      if (drag.handle == null) {
+      if (S.has(d.tool)) inPane(pane, () => dragTo(d, p, e));
+      else if (drag.handle == null) {
         const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p, w = chart.timeScale().options().barSpacing, dx = p.x - drag.x, n = Math.round(dx / w);
         // by its minutes, so it stays exact to the minute. A point those minutes take more than a candle from the hand (candles
         // are missing on the way) goes by candles
@@ -944,7 +1218,7 @@ const DrawTools = (function () {
       // the crosshair sits on what is in hand, as TradingView pins it: a dot in hand (a position's entry, stop, target or right
       // dot, a line's anchor) takes both lines, so they stay on the dot's candle and price while the mouse wanders; the whole
       // drawing in hand takes the pointer itself
-      const held = drag.handle == null ? null : d.points[Math.min(drag.handle, d.points.length - 1)];
+      const held = drag.handle == null || d.tool === "select" ? null : d.points[Math.min(drag.handle, d.points.length - 1)];
       showCrosshairAt(pane, held ? (d.tool === "long" || d.tool === "short" ? handleAt(d, drag.handle) : held) : pt);
       redraw();
     }, true);
@@ -972,20 +1246,23 @@ const DrawTools = (function () {
       return up > 0 ? Math.max(p, e + tick) : Math.min(p, e - tick);
     }
     // the system took the pointer away in the middle of a drag (a touch that became a scroll): the drawing goes back
-    el.addEventListener("pointercancel", () => { press = null; if (!drag) return; drag.d.points = drag.orig; drag = null; block(false); el.style.cursor = ""; redraw(); handsFree(); }, true);
+    el.addEventListener("pointercancel", () => { if (stroke || erasing || tap || (press && draft)) { dropHand(); redraw(); handsFree(); return; } press = null; if (!drag) return; drag.d.points = drag.orig; drag = null; block(false); el.style.cursor = ""; redraw(); handsFree(); }, true);
     el.addEventListener("pointerup", (e) => {
+      if (pinched && e.pointerType === "touch") return;
+      if (stroke || erasing || tap || (draft && draft.tool === "select")) { try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ } if (letUp(e)) return; }
       // pressed, dragged and let go: the second corner is where he let go, as in TradingView. Without a move it is the first
       // click of two
       const from = press; press = null;
       if (from && draft && POINTS[draft.tool] === 2 && draft.points.length === 1) {
         try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
         if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_PX) return;
-        const pane = paneOf(draft), p = into(local(e), pane), pt = inPane(pane, () => pointAt(p.x, p.y, true)), a = draft.points[0];
-        if (pt && (pt.t !== a.t || pt.p !== a.p)) { draft.points.push(pt); finishDraft(); }
+        const pane = paneOf(draft), p = into(local(e), pane), own = S.has(draft.tool), pt = inPane(pane, () => (own ? aim(draft.tool, 1, p, e, pixelsOf(draft)[0]) : pointAt(p.x, p.y, true))), a = draft.points[0];
+        if (pt && (pt.t !== a.t || pt.p !== a.p)) { draft.points.push(own ? bare(pt) : pt); finishDraft(); }
         return;
       }
       if (!drag) return;
-      const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
+      const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig); if (moved) stamp(drag.d);
+      if (S.has(drag.d.tool)) snap = null;
       const before = drag.before; drag = null; block(false); el.style.cursor = "pointer"; // let go over the drawing
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
       try { chart.clearCrosshairPosition(); } catch (err) { /* the chart is going away */ } // the next mouse move draws it again
@@ -996,16 +1273,21 @@ const DrawTools = (function () {
     el.addEventListener("contextmenu", (e) => {
       if (tool === "cursor" && !draft) return;
       e.preventDefault(); e.stopPropagation();
+      if (fingers.size) return; // a finger or a pen held still is still drawing
+      if (S.has(tool) || tool === "erase") { dropHand(); select("cursor"); redraw(); handsFree(); return; }
       if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
       else { draft = null; block(false); select("cursor"); redraw(); handsFree(); }
     }, true);
     el.addEventListener("dblclick", (e) => { if (draft && draft.tool === "path") { e.preventDefault(); e.stopPropagation(); finishDraft(); } }, true);
     function finishDraft() {
       if (!draft) return;
-      const ok = draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
+      stroke = null;
+      if (draft.tool === "note" && draft.points.length > 1) { const d = draft; draft = null; block(false); write(d, true); return; } // the words come before it is a drawing
+      if (S.has(draft.tool)) stamp(draft);
+      const ok = S.STROKES.includes(draft.tool) ? draft.points.length > 1 : draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
       const before = snapshot();
-      if (ok) { list.push(draft); selected = draft; }
-      draft = null; block(false); if (ok) commit(before); select("cursor"); paintMenu(); redraw(); handsFree();
+      const made = ok ? draft : null; if (ok) { list.push(draft); selected = draft; }
+      draft = null; block(false); if (ok) commit(before); rest(); if (made && made.tool === "select") selected = made; paintMenu(); redraw(); handsFree();
     }
     document.addEventListener("keydown", (e) => {
       // the chart wherever it is shown (the Chart tab or Reviews: 2026-10-04 Delete did nothing in Reviews, the Chart tab was hidden)
@@ -1014,9 +1296,10 @@ const DrawTools = (function () {
       if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); sayLocked(selected); } // a locked drawing stays: the page says why
-      else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
+      else if (S.toolOf(e)) { e.preventDefault(); const t = S.toolOf(e); if (t === "keep") setKeep(!keep); else { dropHand(); select(t); handsFree(); } } // TradingView's own where it has one: Alt+T, H, V, C, J and F, Alt+Shift+R
+      else if (e.key === "Enter" && selected && S.WRITTEN.includes(selected.tool) && !(e.target && e.target.closest && e.target.closest("button, a"))) { e.preventDefault(); if (selected.locked) sayLocked(selected); else write(selected); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); clipOn = placeOf(clip); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(pasted(), { id: newId(clip.tool) }); clip = clone(d); clipOn = placeOf(clip); list.push(d); selected = d; commit(before); paintMenu(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = stamp(asNew(Object.assign(pasted(), { id: newId(clip.tool) }))); clip = clone(d); clipOn = placeOf(clip); list.push(d); selected = d; commit(before); paintMenu(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
@@ -1025,7 +1308,8 @@ const DrawTools = (function () {
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || drag || el.offsetParent === null || document.querySelector("dialog[open]") || (e.target && e.target.closest && e.target.closest("input, textarea, select, [role=menu]"))) return;
       if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
-      else if (draft || tool !== "cursor") { draft = null; block(false); snap = null; select("cursor"); handsFree(); }
+      else if (draft && draft.tool === "select") { dropHand(); redraw(); handsFree(); } // the half marked run first, the tool with the next press
+      else if (draft || tool !== "cursor") { dropHand(); block(false); select("cursor"); handsFree(); }
       else if (selected) { selected = null; paintMenu(); redraw(); handsFree(); }
       else return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -1045,11 +1329,17 @@ const DrawTools = (function () {
         return c;
       });
     }
+    // a pasted number is the next one, a pasted run of candles has a letter and candles of its own
+    function asNew(d) {
+      if (d.tool === "number" && /^\d+$/.test(d.style.text || "")) d.style.text = S.nextNumber(list.filter((x) => x.tool === "number").map((x) => x.style.text));
+      if (d.tool === "select") { d.style.text = S.nextLetter(labels()); if (nc.bars.length) mark(d, d.points[0].t, d.points[1].t - 60000); }
+      delete d.at; delete d.by; return d;
+    }
     // where a copy was taken: its coin, and its shape, candles across and pixels down from its first point. On the coin it came
     // from, in view, it stands beside its original. On another coin, or once the chart is far from it, it keeps its shape and
     // lands around the mouse, else in the middle of the chart (22 Dec 2026: it lay at the other coin's price, off the screen)
     const placeOf = (d) => inPane(paneOf(d), () => { const y0 = ser().priceToCoordinate(d.points[0].p), t0 = d.points[0].t; return { coin, shape: d.points.map((q) => ({ n: (q.t - t0) / nc.tfMs(), y: (ser().priceToCoordinate(q.p) || 0) - (y0 || 0) })) }; });
-    const inView = (d) => inPane(paneOf(d), () => { const w = chart.timeScale().width(), h = paneHeight(paneOf(d)); return d.points.map(px).some((q) => q.x != null && q.y != null && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h); });
+    const inView = (d) => inPane(paneOf(d), () => { const w = chart.timeScale().width(), h = paneHeight(paneOf(d)); return pixelsOf(d).some((q) => q.x != null && q.y != null && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h); });
     const paneHeight = (pane) => { const k = pane === "rsi" ? 1 : 0; return chart.panes()[k] ? chart.panes()[k].getHeight() : el.clientHeight; };
     function pasted() {
       const beside = clipOn.coin === coin ? aside(clip) : null; if (beside && inView(beside)) return beside;
@@ -1090,6 +1380,10 @@ const DrawTools = (function () {
       const e = Math.pow(10, Math.floor(Math.log10(px1))), k = px1 / e; return +(e * (k <= 1.0001 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10)).toPrecision(3);
     }
     function moveBy(d, key, n) {
+      if (d.tool === "select") { // by its candles, its prices are theirs
+        const k = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0; if (!k || !nc.bars.length) return;
+        const before = snapshot(); mark(d, barsOn(d.points[0].t, k), barsOn(lastOf(d), k)); commit(before); paintMenu(); return;
+      }
       const tick = inPane(paneOf(d), () => stepAt(d.points[0].p));
       const bars = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0;
       const dp = key === "ArrowUp" ? n * tick : key === "ArrowDown" ? -n * tick : 0;
@@ -1097,7 +1391,7 @@ const DrawTools = (function () {
       // the sum kept to twelve digits, never rounded to the tick: a position's entry of 78401.43 stays 78401.43 plus the steps.
       // Digits and not decimals: ten decimals left a price like 0.0000123456 four digits, and bent it at the first press
       d.points.forEach((q) => { q.t = barsOn(q.t, bars); if (dp) q.p = +(q.p + dp).toPrecision(12); });
-      commit(before); paintMenu();
+      stamp(d); commit(before); paintMenu();
     }
     let clip = null, clipOn = null;
     // where the mouse is on the chart, null once it left it
@@ -1121,20 +1415,26 @@ const DrawTools = (function () {
       if (step.style) saveMine(step.style.tool, back ? step.style.was : step.style.now);
       hoverD = null; selected = list.find((x) => x.id === id) || null; save(); redraw(); paintMenu();
     }
-    const inHand = () => { if (drag || dd) return true; if (!draft) return false; draft = null; block(false); select("cursor"); handsFree(); return true; }; // a half drawn one: undo takes that away first
+    const inHand = () => { if (drag || dd || writing) return true; if (!draft && !erasing && !tap) return false; dropHand(); block(false); select("cursor"); handsFree(); return true; }; // a half drawn one: undo takes that away first
     function doUndo() { if (inHand() || !undo.length) return; const s = undo.pop(); redo.push(s); walk(s, true); }
     function doRedo() { if (inHand() || !redo.length) return; const s = redo.pop(); undo.push(s); walk(s, false); }
 
     // ---- the toolbar and the menu of the selected drawing
     function select(t) {
-      tool = t; if (t !== "cursor") { selected = null; paintMenu(); }
+      if (writing && t !== "cursor") endWriting(true);
+      if (selected) ofPos = isPosition(selected) ? selected.id : selected.style.of || null;
+      tool = t; if (t !== "cursor" && !(t === "select" && selected && selected.tool === "select")) { selected = null; paintMenu(); }
+      if (ui.onTool) ui.onTool(t);
+      el.style.touchAction = t === "cursor" ? "" : "none";
       ui.toolbar.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
       el.style.cursor = t === "cursor" ? "" : "crosshair";
       redraw();
     }
+    function setKeep(on) { keep = !!on; const b = ui.toolbar.querySelector('[data-act="keep"]'); if (b) b.setAttribute("aria-pressed", String(keep)); }
     ui.toolbar.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tool) { if (draft) { draft = null; block(false); } select(b.dataset.tool); handsFree(); }
+      else if (b.dataset.act === "keep") setKeep(!keep);
       else if (b.dataset.act === "magnet") { magnet = !magnet; b.setAttribute("aria-pressed", String(magnet)); }
       else if (b.dataset.act === "undo") doUndo();
       else if (b.dataset.act === "redo") doRedo();
@@ -1145,7 +1445,7 @@ const DrawTools = (function () {
     const SWATCH = (id, label, color, tip) => `<label class="dt-sw" data-tip="${tip}"><span class="sr">${label}</span><input type="color" id="${id}" value="${toHex(color)}"><span class="dt-sw-c" style="background:${color}"></span></label>`;
     function paintMenu() {
       const m = ui.menu;
-      if (!selected) { m.hidden = true; m.innerHTML = ""; return; }
+      if (!selected || writing) { m.hidden = true; m.innerHTML = ""; return; }
       const d = selected, names = Templates.listOf(d.tool), on = worn(d), lk = lineKey(d);
       m.hidden = false;
       m.innerHTML = `<span class="dt-name">${NAMES[d.tool]}</span>` +
@@ -1154,9 +1454,9 @@ const DrawTools = (function () {
         `<option value="__save">Save as template</option>${names.length ? '<option value="__delete">Delete a template</option>' : ""}${Templates.hiddenOf(d.tool) ? '<option value="__restore">Bring back built in ones</option>' : ""}</select>` +
         (lk ? SWATCH("dtColor", "Line color", d.style[lk], "Line color") : "") +
         (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
-        (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
+        (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${(S.WIDTHS[d.tool] || [1, 2, 3, 4]).map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
         (d.style.dash !== undefined ? `<label class="sr" for="dtDash">Line style</label><select id="dtDash" data-tip="Line style">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([v, n]) => `<option value="${v}"${+v === d.style.dash ? " selected" : ""}>${n}</option>`).join("")}</select>` : "") +
-        (d.style.text !== undefined ? `<label class="sr" for="dtText">Text</label><input type="text" id="dtText" value="${esc(d.style.text || "")}" placeholder="Text" size="8">` : "") +
+        (S.WRITTEN.includes(d.tool) ? `<button type="button" class="dt-icon dt-plain" id="dtWords" aria-label="Edit text" data-tip="Edit text (Enter)"${d.locked ? " disabled" : ""}>${icon("pencil")}</button>` : d.style.text !== undefined ? `<label class="sr" for="dtText">${d.tool === "select" ? "Label" : "Text"}</label><input type="text" id="dtText" value="${escRaw(d.style.text || "")}" placeholder="${d.tool === "select" ? "Label" : "Text"}" size="8"${d.tool === "select" ? ` maxlength="${S.LABEL_MOST}"` : ""}>` : "") +
         `<span class="dt-div" aria-hidden="true"></span>` +
         `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         (ui.link && ui.canLink(d) ? `<button type="button" class="dt-icon dt-plain" id="dtLink" aria-label="Copy link to this drawing" data-tip="Copy link">${icon("link")}</button>` : "") +
@@ -1185,8 +1485,8 @@ const DrawTools = (function () {
       Object.assign(m.style, { transform: "none", left: "0", top: "0", maxWidth: `${Math.round(R - L)}px` }); // a narrow chart: it takes a second line
       const w = m.offsetWidth, h = m.offsetHeight, names = [...m.parentElement.querySelectorAll(".cv-legend .lg-sym, .cv-legend .lg-name")].map((e) => e.getBoundingClientRect()).filter((q) => q.width);
       const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down });
-      const P = inPane(sp, () => handlesOf(selected).concat(selected.points.map(px))).map(lift).filter((q) => q.x != null && q.y != null), X = P.map((q) => q.x), Y = P.map((q) => q.y);
-      const own = P.length ? { left: host.left + Math.min(...X) - 12, right: host.left + Math.max(...X) + 12, top: host.top + Math.min(...Y) - 12, bottom: host.top + Math.max(...Y) + 12 } : null;
+      const P = inPane(sp, () => handlesOf(selected).concat(pixelsOf(selected))).map(lift).filter((q) => q.x != null && q.y != null), X = P.map((q) => q.x), Y = P.map((q) => q.y);
+      const own = P.length ? { left: host.left + Math.min(...X) - 12, right: host.left + Math.max(...X) + 12, top: host.top + Math.min(...Y) - (selected.tool === "select" ? 32 : 12) /* its name stands above it */, bottom: host.top + Math.max(...Y) + 12 } : null;
       const over = (x, y, q) => x < q.right && x + w > q.left && y < q.bottom && y + h > q.top;
       const free = (x, y) => x >= L && x + w <= R + 1 && y >= wrap.top + 4 && y + h <= host.bottom - 4 && !names.some((q) => over(x, y, q)) && !(own && over(x, y, own));
       const mid = Math.min(R - w, Math.max(L, wrap.left + (wrap.width - w) / 2)), top = wrap.top + 8, tops = [top, ...names.map((q) => q.bottom + 8)].sort((a, b) => a - b);
@@ -1216,6 +1516,7 @@ const DrawTools = (function () {
       if (e.target.id === "dtFill") d.style.fill = withAlpha(e.target.value, alphaOf(d.style.fill));
       if (e.target.id === "dtWidth") d.style.width = +e.target.value;
       if (e.target.id === "dtDash") d.style.dash = +e.target.value;
+      if (e.target.id === "dtText" && d.tool === "select") { const why = rename(d, e.target.value); if (why) { paintMenu(); if (typeof toast === "function") toast(why, true); } return; }
       if (e.target.id === "dtText") d.style.text = e.target.value;
       if (["dtColor", "dtFill", "dtWidth", "dtDash"].includes(e.target.id)) d.template = null; // changed by hand: no longer the template's look
       if (e.target.id !== "dtText") forNext(d);
@@ -1225,12 +1526,37 @@ const DrawTools = (function () {
       if (!selected) return;
       if (e.target.closest("#dtDel")) { if (selected.locked) sayLocked(selected); else askRemove(selected); }
       else if (e.target.closest("#dtSet")) openSettings(selected);
+      else if (e.target.closest("#dtWords")) write(selected);
       else if (e.target.closest("#dtLink")) ui.link(selected);
       else if (e.target.closest("#dtLock")) lock(selected);
       else if (e.target.closest("#dtHide")) hide(selected);
     });
     function lock(d) { const before = snapshot(); d.locked = !d.locked; commit(before); paintMenu(); }
     function hide(d) { const before = snapshot(); d.hidden = true; if (selected === d) selected = null; commit(before); paintMenu(); }
+    // a run of candles gets another name: "" when it has it, else a line that says why not
+    function rename(d, name) {
+      const n = String(name).replace(/\s+/g, " ").trim().slice(0, S.LABEL_MOST);
+      if (!n) return "Selected candles need a name."; if (labels(d).includes(n)) return `${n} is the name of other candles.`;
+      if (n !== d.style.text) { const before = snapshot(); d.style.text = n; commit(before); paintMenu(); }
+      return "";
+    }
+    // a rectangle over a run of candles, from its highest to its lowest wick, a drawing of its own
+    function zone(d) {
+      const r = runOf(d); if (!r) return null;
+      const before = snapshot(), z = newDrawing("rect", { t: r.from, p: r.high });
+      z.points.push({ t: Math.max(r.from, r.to - 60000), p: r.low }); z.style.extendRight = false; list.push(z); selected = z; commit(before); paintMenu(); return z;
+    }
+    // one of Claude's becomes his: a copy with an id of its own, free to move
+    function keepAsMine(d) {
+      const c = clone(d), before = snapshot(); c.id = newId(c.tool); delete c.at; delete c.by; delete c.locked;
+      list = list.filter((x) => x !== d); list.push(c); selected = c; commit(before); paintMenu(); return c;
+    }
+    // Claude's drawings leave the chart, his stay. An undo brings them back
+    function clearClaude() { if (!list.some(byClaude)) return; const before = snapshot(); if (selected && byClaude(selected)) selected = null; list = list.filter((d) => !byClaude(d)); commit(before); paintMenu(); }
+    // every drawing with its number, his first and then Claude's, in the order the desk keeps them
+    const named = () => list.filter((d) => !byClaude(d)).concat(list.filter(byClaude)).map((d, i) => ({ n: i + 1, d }));
+    // the numbers on the chart, for a picture made for Claude
+    function numbers(on) { numbered = on ? new Map(named().map((x) => [x.d.id, x.n])) : false; redraw(); }
     function pick(d) { selected = d; hoverD = null; paintMenu(); redraw(); }
 
     // ---- templates: put on one drawing, saved from one, deleted
@@ -1240,13 +1566,13 @@ const DrawTools = (function () {
       const plain = name === "__default" || name === "__reset", t = plain ? null : Templates.find(d.tool, name); if (!plain && !t) return;
       const before = snapshot(), nextWas = mine()[d.tool] || null;
       const tpl = plain ? clone(DEFAULTS[d.tool]) : t.own ? Object.assign(clone(DEFAULTS[d.tool]), clone(t.style)) : clone(t.style);
-      d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}); // a template's own text wins, else the drawing keeps its text
+      d.style = Object.assign(tpl, !tpl.text && d.style.text ? { text: d.style.text } : {}, d.style.below ? { below: true } : {}, d.style.of ? { of: d.style.of } : {}); // a template's own text wins, else the drawing keeps its text
       d.template = plain ? null : t.name;
       if (name === "__reset") saveMine(d.tool, null); else forNext(d);
       commit(before, [d.tool, nextWas]); paintMenu();
     }
     // the template a drawing wears now: its name still on the list and its look still the template's (his own words aside)
-    const lookOf = (tool, style) => JSON.stringify(Object.assign(clone(DEFAULTS[tool]), style, { text: "" }), (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
+    const lookOf = (tool, style) => JSON.stringify(Object.assign(clone(DEFAULTS[tool]), style, { text: "", below: undefined, of: undefined }), (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
     function worn(d) { const t = d.template ? Templates.find(d.tool, d.template) : null; return t && lookOf(d.tool, t.style) === lookOf(d.tool, d.style) ? t : null; }
     const templatesOf = (d) => { const on = worn(d); return { list: Templates.listOf(d.tool).map((x) => ({ name: x.name, worn: !!on && on.name === x.name })), plain: !on && lookOf(d.tool, {}) === lookOf(d.tool, d.style), hidden: Templates.hiddenOf(d.tool) }; };
     const sure = (...a) => (window.NexusConfirm ? NexusConfirm(...a) : Promise.resolve(true)), tell = (s, bad) => { if (typeof toast === "function") toast(s, bad); };
@@ -1274,7 +1600,7 @@ const DrawTools = (function () {
     async function restoreTemplates(d) { try { await Templates.restore(d.tool); paintMenu(); tell("The built in templates are back."); } catch (e) { tell(`Not brought back: ${e.message}`, true); } }
     Templates.heard(() => { if (!ui.menu.contains(document.activeElement)) paintMenu(); }); Templates.read();
     // a double click on a drawing opens its settings, like TradingView
-    el.addEventListener("dblclick", (e) => { if (draft || tool !== "cursor") return; const h = hit(local(e)); if (h) { e.preventDefault(); e.stopPropagation(); selected = h.d; paintMenu(); openSettings(h.d); } });
+    el.addEventListener("dblclick", (e) => { if (draft || tool !== "cursor") return; const h = hit(local(e)); if (h) { e.preventDefault(); e.stopPropagation(); selected = h.d; paintMenu(); if (S.WRITTEN.includes(h.d.tool) && !h.d.locked) write(h.d); else openSettings(h.d); } });
 
     // ---- the settings dialog of a drawing: Style, Coordinates, Visibility; changes show at once, Cancel puts the drawing back
     const dlg = document.createElement("dialog");
@@ -1292,10 +1618,11 @@ const DrawTools = (function () {
       if (type === "colorOn") { const on = alphaOf(v) > 0; return `<div class="ind-f"><label class="ind-bool" for="${id}-on"><input type="checkbox" id="${id}-on" data-p="${path}" data-t="on"${on ? " checked" : ""}><span>${label}</span></label><input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}"${on ? "" : " disabled"} aria-label="${label} color"></div>`; }
       if (type === "bool") return `<label class="ind-f ind-bool" for="${id}"><input type="checkbox" id="${id}" data-p="${path}" data-t="bool"${v ? " checked" : ""}><span>${label}</span></label>`;
       const ctl = type === "color" ? `<input type="color" id="${id}" data-p="${path}" data-t="color" value="${toHex(v)}">`
-        : type === "width" ? `<select id="${id}" data-p="${path}" data-t="num">${[1, 2, 3, 4].map((w) => `<option value="${w}"${w === v ? " selected" : ""}>${w}px</option>`).join("")}</select>`
+        : type === "width" ? `<select id="${id}" data-p="${path}" data-t="num">${(S.WIDTHS[dd.tool] || [1, 2, 3, 4]).map((w) => `<option value="${w}"${w === v ? " selected" : ""}>${w}px</option>`).join("")}</select>`
         : type === "dash" ? `<select id="${id}" data-p="${path}" data-t="num">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([x, n]) => `<option value="${x}"${+x === v ? " selected" : ""}>${n}</option>`).join("")}</select>`
         : type === "font" ? `<select id="${id}" data-p="${path}" data-t="num">${[8, 10, 12, 14, 16, 20, 24].map((f) => `<option value="${f}"${f === v ? " selected" : ""}>${f}</option>`).join("")}</select>`
-        : `<input type="text" id="${id}" data-p="${path}" data-t="text" value="${esc(v || "")}">`;
+        : type === "area" ? `<textarea id="${id}" data-p="${path}" data-t="text" rows="3" maxlength="${S.TEXT_MOST}">${escRaw(v || "")}</textarea>`
+        : `<input type="text" id="${id}" data-p="${path}" data-t="text" value="${escRaw(v || "")}"${dd.tool === "select" ? ` maxlength="${S.LABEL_MOST}"` : ""}>`;
       return `<div class="ind-f"><label for="${id}">${label}</label>${ctl}</div>`;
     }
     function ddPaint() {
@@ -1306,12 +1633,17 @@ const DrawTools = (function () {
         html = `<fieldset class="ind-g"><legend>Style</legend>${(FIELDS[dd.tool] || []).map(ddField).join("")}</fieldset>`;
         if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="text" inputmode="decimal" autocomplete="off" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
       } else if (ddTab === "coords") {
-        const names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
-        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="text" inputmode="decimal" autocomplete="off" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"${dd.locked ? " disabled" : ""}></div>`)).join("")}</fieldset>`;
+        const few = S.STROKES.includes(dd.tool) || dd.tool === "select", names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
+        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${few ? strokeWords(dd) : dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="text" inputmode="decimal" autocomplete="off" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"${dd.locked ? " disabled" : ""}></div>`)).join("")}</fieldset>`;
       } else {
         html = `<fieldset class="ind-g"><legend>Show on</legend>${TFS.map((tf) => `<label class="ind-f ind-bool" for="dtv-${tf}"><input type="checkbox" id="dtv-${tf}" data-vis="${tf}"${!dd.vis || dd.vis[tf] !== false ? " checked" : ""}><span>${TF_NAME[tf]}</span></label>`).join("")}</fieldset>`;
       }
       $("dtDlgBody").innerHTML = html;
+    }
+    // a stroke and a run of candles are not typed point by point: what they cover is said instead
+    function strokeWords(d) {
+      const r = d.tool === "select" ? runOf(d) : null, T = d.points.map((q) => q.t), P = d.points.map((q) => q.p), row = (a, b) => `<div class="ind-f"><span>${a}</span><span class="dt-time">${b}</span></div>`;
+      return row("From", berlin(r ? r.from : Math.min(...T))) + row("To", berlin(r ? r.to : Math.max(...T))) + row("Highest", fmt(r ? r.high : Math.max(...P))) + row("Lowest", fmt(r ? r.low : Math.min(...P)));
     }
     function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); $("dtDlgTitle").focus(); }
     // a price that cannot be: none at 0 or below, none far beyond every candle the chart holds (22 Dec 2026: 1e30 was taken)
@@ -1327,6 +1659,8 @@ const DrawTools = (function () {
       const t = e.target; if (!dd) return;
       if (t.dataset.p) {
         const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
+        if (t.dataset.p === "text" && dd.tool === "select") { const n = v.replace(/\s+/g, " ").trim(); if (!n || labels(dd).includes(n)) { t.value = dd.style.text; if (typeof toast === "function") toast(n ? `${n} is the name of other candles.` : "Selected candles need a name.", true); return; } setP(dd.style, "text", n); redraw(); return; }
+        if (t.dataset.p === "text" && S.WRITTEN.includes(dd.tool)) { const n = cleanWords(v); if (!n) { t.value = dd.style.text; return; } setP(dd.style, "text", n); redraw(); return; }
         setP(dd.style, t.dataset.p, v); dd.template = null;
       }
       const typed = t.dataset.lv != null ? numberOf(t.value) : t.dataset.pt != null ? numberOf(t.value, dd.points[+t.dataset.pt].p) : null;
@@ -1371,10 +1705,10 @@ const DrawTools = (function () {
     const withAlpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
 
     select("cursor");
-    function setList(l) { letGo(); list = dress(l); redraw(); paintMenu(); }
-    function setMemory(m, c) { flush(); ui.memory = m || null; return setCoin(c); }
+    function setList(l) { endWriting(true); letGo(); list = dress(l); redraw(); paintMenu(); }
+    function setMemory(m, c) { endWriting(true); flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+    return { write, rename, zone, keepAsMine, clearClaude, named, numbers, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
       at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 

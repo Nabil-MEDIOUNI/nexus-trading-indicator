@@ -15,6 +15,7 @@ import re
 import clock
 
 import data_home
+import drawing_changes
 import markets
 import readable_days
 
@@ -185,7 +186,7 @@ def position_of(r, d):
     return position_at(r, d.get("at"))
 
 
-DRAWING_TOOLS = ("horzray", "path", "rect", "fib", "long", "short", "measure")
+DRAWING_TOOLS = drawing_changes.DRAWING_TOOLS  # the chart's own, all of them
 DRAWING_TFS = (
     "1m",
     "5m",
@@ -277,6 +278,14 @@ def drawings_of(drawings):
                 ),
                 **({"tf": d["tf"]} if "tf" in d else {}),
                 **({"at": d["at"]} if "at" in d else {}),
+                # drawn in the room ahead of the day's moment (seen), and what a run of selected candles holds (run)
+                **({"seen": d["seen"]} if _num(d.get("seen")) else {}),
+                **(
+                    {"run": {k: d["run"][k] for k in ("n", "last", "o", "c")}}
+                    if isinstance(d.get("run"), dict)
+                    and all(_num(d["run"].get(k)) for k in ("n", "last", "o", "c"))
+                    else {}
+                ),
             }
         )
     return kept, []

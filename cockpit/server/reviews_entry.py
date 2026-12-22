@@ -36,7 +36,7 @@ def drawing_levels(drawings):
             box = _own(d, "box").replace("your ", f"{who} ", 1)
             out.append((max(pts[0], pts[1]), f"{box} top"))
             out.append((min(pts[0], pts[1]), f"{box} bottom"))
-        elif tool == "horzray" and pts:
+        elif tool in ("horzray", "hline") and pts:
             out.append((pts[0], _own(d, "line").replace("your ", f"{who} ", 1)))
     return out
 

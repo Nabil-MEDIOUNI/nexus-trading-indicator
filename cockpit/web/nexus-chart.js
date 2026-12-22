@@ -372,6 +372,27 @@
     };
     self.barAt = (t) => { const b = state.bars; let lo = 0, hi = b.length - 1; if (!b.length || t < b[0].time) return null; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b[m].time <= t) lo = m; else hi = m - 1; } return b[lo]; };
     self.tfMs = () => TF_MS[state.tf];
+    // The chart as a canvas (draw-shapes.js): a place between two candles, and in the room after the last one. A candle's own
+    // open stands on the candle's middle, as above, any other minute at its share of the candle, from its left edge to its
+    // right edge. `edge`: the open too stands on the left edge (a run of candles starts there)
+    const slotOf = (t, edge) => {
+      const b = state.bars, ms = TF_MS[state.tf], n = b.length - 1, far = (from, i) => { const k = (t - from) / ms; return i + (Number.isInteger(k) && !edge ? k : k - 0.5); };
+      if (t < b[0].time) return far(b[0].time, 0);
+      if (t >= b[n].time) return far(b[n].time, n);
+      const x = self.barAt(t), i = state.idx.get(x.time); return t === x.time && !edge ? i : i - 0.5 + Math.min(1, (t - x.time) / ms);
+    };
+    const slotAt = (x) => { const ts = chart.timeScale(), l = ts.coordinateToLogical(x), x0 = l == null ? null : ts.logicalToCoordinate(l); return x0 == null || !state.bars.length ? null : l + (x - x0) / ts.options().barSpacing - base(); };
+    self.xFree = (t, edge) => (state.bars.length && Number.isFinite(t) ? slotX(base() + slotOf(t, edge)) : null);
+    self.timeFree = (x) => {
+      const s = slotAt(x); if (s == null) return null;
+      const b = state.bars, ms = TF_MS[state.tf], n = b.length - 1, l = s + 0.5, i = Math.floor(l), f = Math.max(1, Math.round((l - i) * ms)); // a minute inside the candle, never its very open
+      return i < 0 ? b[0].time + i * ms + f : i > n ? b[n].time + (i - n) * ms + f : b[i].time + f;
+    };
+    // the open of the candle at an x, in the room after the last one the open a candle there will have
+    self.slotTime = (x) => { const s = slotAt(x); if (s == null) return null; const b = state.bars, n = b.length - 1, i = Math.round(s); return i < 0 ? b[0].time + i * TF_MS[state.tf] : i > n ? openAfter(b[n].time, i - n) : b[i].time; };
+    self.barNear = (x) => { const s = slotAt(x), b = state.bars; return s == null ? null : b[Math.max(0, Math.min(b.length - 1, Math.round(s)))]; };
+    self.closeOf = (t) => closeOf(t);
+    self.logicalOf = (t, edge) => base() + slotOf(t, edge); // a moment's place on the time scale, for a view set in slots
     const toBar = (r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] || 0 });
     const lw = (b) => ({ time: Math.floor(b.time / 1000), open: b.open, high: b.high, low: b.low, close: b.close });
     const fetchCandles = (coin, tf, from, to, forming, stored) => CandleClient.get(coin, tf, from, to, forming, stored); // shared, deduplicated (web/candle-client.js)
@@ -844,7 +865,7 @@
         const wait = rp.ext || Promise.resolve();
         return wait.then(() => { extendReplay(); return rp.ext || null; }).then(() => { if (opts.onReplay) opts.onReplay(self.replay.state()); });
       },
-      get limit() { return rp.limit; },
+      get limit() { return rp.limit; }, get speed() { return rp.speed; },
       // setStart(moment): the first moment back can reach (the lab's bridge: the day's 00:00). null: as far as the chart holds
       setStart(moment) { rp.start = Number.isFinite(moment) ? moment : null; if (opts.onReplay) opts.onReplay(self.replay.state()); },
       // setFrame(from, to): the span the chart shows while the replay moves (the lab's bridge: the example's day). null: none

@@ -205,8 +205,12 @@ function exampleKinds(app, cid, idea = "i1") {
 // control it covers as too small. At the end the line sits under the page and covers nothing. The scroll is put back.
 async function axeAtEnd(page, label) {
   const y = await page.evaluate(() => { const y = scrollY; window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }); return y; });
+  // the top bar stays over a scrolled page the same way, and half covers whatever lies there (a button of the chart's rail): it
+  // scrolls along while axe looks, in the same place of the page
+  const stay = await page.addStyleTag({ content: ".topbar { position: relative !important; }" });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await expectNoViolations(page, label);
+  await stay.evaluate((e) => e.remove());
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), y);
 }
 
