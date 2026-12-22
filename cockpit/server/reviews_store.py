@@ -345,7 +345,9 @@ def _apply(trade, changes):
             t[k] = v
         elif k == "drawn":
             try:
-                put, drop, ages = drawing_changes.read(v if isinstance(v, dict) else {})
+                put, drop, ages, back = drawing_changes.read(
+                    v if isinstance(v, dict) else {}
+                )
             except drawing_changes.BadChange as e:
                 raise StoreError(str(e)) from None
             t["drawings"], t["drawingsDropped"], _ = drawing_changes.merge(
@@ -355,6 +357,7 @@ def _apply(trade, changes):
                 drop,
                 ages,
                 clock.now_ms(),
+                back,
             )
             _check_drawings(t["drawings"])
         elif k == "entryChart":

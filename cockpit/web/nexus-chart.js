@@ -474,7 +474,8 @@
       // another coin keeps the replay and its moment, as another timeframe does (22 Dec 2026: it ended the replay and jumped to now)
       const other = !!state.coin && coin !== state.coin && rp.on; // a page's first chart is no other coin
       const was = !o.fresh && rp.on && state.bars.length ? { t: rp.moment, playing: !!rp.timer, backward: rp.dir < 0, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
-      if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
+      const now = Date.now(); // one now for the whole load
+      if (was) o = Object.assign({}, o, { until: Math.min(now, Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
@@ -485,8 +486,11 @@
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null, full: null }); // full: the drawings are made with every higher timeframe (the quick paint has the stored ones only)
       chart.timeScale().applyOptions({ fixLeftEdge: false });
       status({ loading: true, text: `Loading ${coin} ${tf}…` });
-      const ms = TF_MS[tf], now = Date.now();
-      const end = o.until ? Math.min(now, o.until) : now, live = (!o.until || o.until >= now) && !keepPast; // a replay on a chart of the past stays on the past after a switch (2026-10-04: a review switched to 1h became a live chart)
+      const ms = TF_MS[tf];
+      const end = o.until ? Math.min(now, o.until) : now, live = (!o.until || o.until >= now) && !keepPast && !(was && was.t + 400 * ms < now); // a replay on a chart of the past stays on the past after a switch (2026-10-04: a review switched to 1h became a live chart)
+      // was: a replay of the past reads the past alone. Two readings of the clock decided it before, so four of five loads of a
+      // playground day asked for every candle up to today as well, and on a busy desk the page stayed blank over two seconds
+      // behind them (22 Dec 2026)
       state.end = end;
       state.live = live; // a chart of the past (a closed trade, the review page) never takes the live feed, not even after a replay
       let from = o.around && end - o.around > (PAGE / 2) * ms ? o.around - (PAGE / 2) * ms : end - PAGE * ms;
@@ -495,6 +499,8 @@
       // a cut a week after the day put the window's start after the moment. The replay stood on candles of the days after, and
       // they showed until the next placement: the future flashed on a blind day)
       if (was && was.t - 300 * ms < from) from = Math.max(0, was.t - (PAGE - 400) * ms);
+      // o.span: a range asked for (the bottom bar's 6M): its candles are in, with some history before them
+      if (o.span) from = Math.max(0, Math.min(from, Math.max((was ? was.t : end) - o.span - 300 * ms, end - 4800 * ms)));
       try {
         // the closed candles come from the local history at once; the live candle arrives with the socket's snapshot (a timeframe
         // without a socket, week and month, asks for it here)
@@ -527,7 +533,7 @@
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
         // the other coin has no candle before the moment (it was listed later): no replay there, its live chart
-        if (was && other && !(bars.length && closeOf(bars[0].time) <= was.t)) { state.pendingWas = null; return self.load(coin, tf, { fresh: true }); }
+        if (was && other && !(bars.length && closeOf(bars[0].time) <= was.t)) { state.pendingWas = null; if (opts.onNoReplay) opts.onNoReplay(coin); return self.load(coin, tf, { fresh: true }); }
         if (was && bars.length) {
           const i = lastClosed(bars, was.t), ok = closeOf(bars[Math.max(1, i)].time) <= open; // a quiet stretch before the forming candle is no gap
           startHere(was.t, ok ? forming : null, (o.view && Number.isFinite(o.view.gap) && o.view) || !!o.fresh); // draws once, at the moment
@@ -535,6 +541,7 @@
           if (!ok && was.t > closeOf(bars[Math.max(1, i)].time)) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
           if (was.playing) { if (was.backward) self.replay.playBack(was.speed); else self.replay.play(was.speed); }
         } else render(); // the drawings and the other series, on the candles' own slots
+        if (o.span) self.showLast(o.span);
         // A chart just opened (another coin, another trade, the first load) is as after Reset chart view: its price scale fits
         // its own candles, whatever the trader had dragged on the chart before (2026-10-05). A view found again (o.view) and a
         // timeframe switch keep what the trader set.
@@ -1232,7 +1239,18 @@
       const t0 = b[b.length - 1].time - ms;
       let i = 0; while (i < b.length - 1 && b[i].time < t0) i++;
       const o = base();
-      chart.timeScale().setVisibleLogicalRange({ from: o + i, to: o + b.length + 3 });
+      chart.timeScale().setVisibleLogicalRange({ from: o + i - 0.5, to: o + b.length + 3 }); // the first candle whole
+    };
+    // what the view holds of the candles: the first one in it, the first and the last there are, whether the last is in view
+    self.viewSpan = () => {
+      const r = chart.timeScale().getVisibleLogicalRange(), b = state.bars; if (!r || !b.length) return null;
+      const o = base(), i = Math.min(b.length - 1, Math.max(0, Math.ceil(r.from - o - 0.01)));
+      return { from: b[i].time, first: b[0].time, last: b[b.length - 1].time, end: r.to - o >= b.length - 1 };
+    };
+    // when the coin's stored history begins (its week, or its day for a coin of a few days)
+    self.firstTime = async (coin) => {
+      for (const tf of ["1w", "1d", "1h"]) { const { bars } = await fetchCandles(coin, tf, Math.max(0, Date.now() - 4900 * TF_MS[tf]), Date.now(), false, true); if (bars.length) return bars[0].time; }
+      return null;
     };
     self.stop = () => { state.seq++; feed.setChart(null, "1m"); feed.setWatch([]); };
     self.destroy = () => { feed.setChart(null, "1m"); feed.setWatch([]); chart.remove(); };

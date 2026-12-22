@@ -78,6 +78,8 @@ const DrawTools = (function () {
   // next load puts them on the chart and sends them again, each by its id and only over a version it knew: one changed
   // elsewhere since is newer, and stays. The server gets how old each change is, so one older than a delete made elsewhere
   // never brings the drawing back (server/drawing_changes.py).
+  // A drawing the server knows as deleted comes back by the undo of a delete made on this page alone (back, below), never by a
+  // change of it: a second tab that still showed it moved the ghost, and the deleted drawing was there for good (22 Dec 2026).
   // unsaved(name, json): the name of what the drawings belong to (a coin, a day of the playground, a review, a Simulator day),
   // and how a drawing is written to be compared.
   const UNSAVED = "nexusUnsavedDrawings:";
@@ -101,19 +103,20 @@ const DrawTools = (function () {
         each(put, drop, (id, d) => {
           now.add(id);
           const j = json(d), had = times.get(id), at = had && had.j === j ? had.at : o[id] && json(o[id].d) === j ? o[id].at || 0 : Date.now();
-          times.set(id, { j, at }); o[id] = { d, at, known: o[id] ? o[id].known : [markOf(was(id) || "")] };
+          times.set(id, { j, at }); o[id] = { d, at, known: o[id] ? o[id].known : [markOf(was(id) || "")], ...(d && gone.has(id) ? { back: true } : {}) };
         });
         for (const id of fresh) if (!now.has(id) && o[id]) { if (flying.has(id)) o[id].d = flying.get(id) ? JSON.parse(flying.get(id)) : null; else delete o[id]; } // taken back before it was sent
         fresh = now; write(o);
       },
-      // when each was made, by id, for ages() below. A drawing this page took away and put back (an undo) is his newest word
+      // when each was made, by id (at), and the ones this page took away and put back (back: an undo, his newest word), for
+      // wordOf() below
       sent(put, drop) {
-        const o = read(), made = {};
+        const o = read(), made = {}, back = put.map((d) => d.id).filter((id) => gone.has(id) || (o[id] && o[id].back));
         each(put, drop, (id) => { const t = times.get(id); made[id] = gone.has(id) ? Infinity : t ? t.at : o[id] ? o[id].at || 0 : Date.now(); });
         for (const id of drop) gone.add(id);
         each(put, drop, (id, d) => { flying.set(id, json(d)); if (o[id]) o[id].known = o[id].known.concat(markOf(json(d))).slice(-50); });
         fresh = new Set(); write(o);
-        return made;
+        return { at: made, back };
       },
       // the server has these versions (or refused them for good): kept no longer, a later change stays kept
       done(put, drop) {
@@ -144,15 +147,15 @@ const DrawTools = (function () {
     return l.concat([...put.values()]);
   }
   // how long ago each change was made, as the server asks it: a length of time, so two clocks that differ still agree
-  const agesOf = (made) => Object.fromEntries(Object.entries(made).map(([id, at]) => [id, Math.max(0, Date.now() - at) || 0]));
+  const wordOf = (made) => ({ ages: Object.fromEntries(Object.entries(made.at).map(([id, at]) => [id, Math.max(0, Date.now() - at) || 0])), back: made.back });
   // Drawings that belong to one thing (a review, a day of the playground, a Simulator day), saved as a coin's are: each change
-  // by its id (put, drop, ages), kept in the browser until the desk has it, and tried again until it does.
+  // by its id (put, drop, ages, back), kept in the browser until the desk has it, and tried again until it does.
   //   const box = DrawTools.box(name, { send, changed, say, ms, shape })
   //   box.load(got)  the drawings as the desk holds them, with what was kept put on them and sent
   //   box.set(list)  his drawings now, after a change of his
   //   box.take(got)  a newer answer of the desk: taken in when no change of his is on its way
   //   box.leave()    the page closes: what is not sent goes now
-  // send({ put, drop, ages }, leaving) -> { drawings: as the desk holds them now }, { away: true } when it does not answer, or
+  // send({ put, drop, ages, back }, leaving) -> { drawings: as the desk holds them now }, { away: true } when it does not answer, or
   // { why } when it refuses. changed(list): the list is not what the page last set (another page's drawing, one deleted
   // elsewhere). shape(d): what the desk keeps of a drawing, when it does not keep it whole.
   function box(name, { send, changed, say, ms = 400, shape = (d) => d }) {
@@ -180,7 +183,7 @@ const DrawTools = (function () {
       busy = true;
       const made = kept.sent(put, drop), then = mapOf(list), ids = put.map((d) => d.id).concat(drop);
       for (const id of ids) unsure.add(id);
-      const r = await Promise.resolve(send({ put, drop, ages: agesOf(made) }, false)).catch(() => ({ away: true }));
+      const r = await Promise.resolve(send({ put, drop, ...wordOf(made) }, false)).catch(() => ({ away: true }));
       busy = false;
       if (r.away) {
         if (!told) say("Your drawing was not saved yet: the desk does not answer. It is kept on this computer and saved once the desk is back.", true);
@@ -206,7 +209,7 @@ const DrawTools = (function () {
         if (!loaded) return;
         const { put, drop } = changes(); if (!put.length && !drop.length) return;
         const made = kept.sent(put, drop);
-        Promise.resolve(send({ put, drop, ages: agesOf(made) }, true)).then((r) => { if (r && !r.away) kept.done(put, drop); }).catch(() => { /* the page is gone, the change is kept */ });
+        Promise.resolve(send({ put, drop, ...wordOf(made) }, true)).then((r) => { if (r && !r.away) kept.done(put, drop); }).catch(() => { /* the page is gone, the change is kept */ });
       },
       get list() { return copy(list); }, get loaded() { return loaded; }, get pending() { return pending(); },
     };
@@ -222,6 +225,19 @@ const DrawTools = (function () {
       load: () => note(read() || []),
       onChange(l) { const ids = new Set(l.map((d) => d.id)), put = l.filter((d) => seen.get(d.id) !== JSON.stringify(d)), drop = [...seen.keys()].filter((id) => !ids.has(id)); write(withKept(read() || [], { put, drop })); note(l); },
     };
+  }
+  // A number as he types it, a comma or a point before the decimals ("85000,5", "85,000.5", "85.000,5"). NaN when it is none.
+  // near: the value before. One comma with three digits after it can be either ("85,000"): the reading nearer to it is taken
+  function numberOf(text, near) {
+    let t = String(text).replace(/[\s\u00a0']/g, "");
+    const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
+    if (c >= 0 && d >= 0) t = c > d ? t.replace(/\./g, "").replace(",", ".") : /^-?\d{1,3}(,\d{3})+\./.test(t) ? t.replace(/,/g, "") : "x";
+    else if (c >= 0) {
+      const whole = /^-?[1-9]\d{0,2}(,\d{3})+$/.test(t) ? Number(t.replace(/,/g, "")) : NaN, off = (v) => Math.abs(Math.log(v / near));
+      t = t.replace(",", "."); // a second comma is left: no number
+      if (whole > 0 && near > 0 && !(off(Number(t)) <= off(whole))) return whole;
+    }
+    return t === "" ? NaN : Number(t);
   }
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
@@ -270,7 +286,7 @@ const DrawTools = (function () {
     const changes = () => { const ids = new Set(list.map((d) => d.id)); return { put: list.filter((d) => saved.get(d.id) !== json(d)), drop: [...saved.keys()].filter((id) => !ids.has(id)) }; };
     const outbox = [], json = (d) => JSON.stringify(d);
     // a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
-    const send = ({ made, ...o }) => { const body = JSON.stringify({ ...o, ages: agesOf(made || {}) }); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
+    const send = ({ made, ...o }) => { const body = JSON.stringify({ ...o, ...wordOf(made) }); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
     // a save that cannot reach the server is said once and tried again until it is in. One the server refuses is said and let go
     async function run() {
       if (busy) return;
@@ -357,6 +373,21 @@ const DrawTools = (function () {
       } catch (e) { if (!gone()) setTimeout(() => { if (!gone()) readCoin(c); }, 3000); } // try again. Never save over them
       redraw(); paintMenu();
     }
+    // Another page on the coin (a second tab, another computer) may have changed its drawings: a look every 2 seconds, and when
+    // this page is looked at again, as a playground day does. Taken in when nothing of this page is on its way or in his hand
+    const quiet = () => coin && loaded && !ui.memory && !busy && !outbox.length && !saveTimer && !draft && !drag && !dd && !document.hidden && el.getClientRects().length > 0;
+    let hearing = false;
+    async function hear() {
+      if (hearing || !quiet()) return;
+      hearing = true; const c = coin, had = saved;
+      try {
+        const res = await fetch(`/api/drawings?coin=${c}`, { cache: "no-store" }), got = res.ok ? (await res.json()).drawings || [] : null;
+        if (got && c === coin && saved === had && quiet()) { const now = new Map(got.map((d) => [d.id, json(d)])); if (now.size !== had.size || [...now].some(([id, j]) => had.get(id) !== j)) { saved = now; sync(got); } }
+      } catch (e) { /* the next look */ }
+      hearing = false;
+    }
+    setInterval(hear, 2000);
+    document.addEventListener("visibilitychange", hear); window.addEventListener("focus", hear);
     // the drawings kept with a day changed elsewhere (the skill, another page): taken in without disturbing his hand. What he
     // is drawing, dragging or setting goes on, and the list comes in when he lets go
     let waiting = null;
@@ -936,8 +967,8 @@ const DrawTools = (function () {
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); sayLocked(selected); } // a locked drawing stays: the page says why
       else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(aside(clip), { id: newId(clip.tool) }); clip = clone(d); list.push(d); selected = d; commit(before); paintMenu(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); clipOn = placeOf(clip); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(pasted(), { id: newId(clip.tool) }); clip = clone(d); clipOn = placeOf(clip); list.push(d); selected = d; commit(before); paintMenu(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
@@ -966,11 +997,32 @@ const DrawTools = (function () {
         return c;
       });
     }
+    // where a copy was taken: its coin, and its shape, candles across and pixels down from its first point. On the coin it came
+    // from, in view, it stands beside its original. On another coin, or once the chart is far from it, it keeps its shape and
+    // lands around the mouse, else in the middle of the chart (22 Dec 2026: it lay at the other coin's price, off the screen)
+    const placeOf = (d) => inPane(paneOf(d), () => { const y0 = ser().priceToCoordinate(d.points[0].p), t0 = d.points[0].t; return { coin, shape: d.points.map((q) => ({ n: (q.t - t0) / nc.tfMs(), y: (ser().priceToCoordinate(q.p) || 0) - (y0 || 0) })) }; });
+    const inView = (d) => inPane(paneOf(d), () => { const w = chart.timeScale().width(), h = paneHeight(paneOf(d)); return d.points.map(px).some((q) => q.x != null && q.y != null && q.x >= 0 && q.x <= w && q.y >= 0 && q.y <= h); });
+    const paneHeight = (pane) => { const k = pane === "rsi" ? 1 : 0; return chart.panes()[k] ? chart.panes()[k].getHeight() : el.clientHeight; };
+    function pasted() {
+      const beside = clipOn.coin === coin ? aside(clip) : null; if (beside && inView(beside)) return beside;
+      const c = clone(clip), pane = paneOf(c), w = chart.timeScale().width(), h = paneHeight(pane), W = chart.timeScale().options().barSpacing;
+      const m = mouse && paneAt(mouse) === pane ? into(mouse, pane) : { x: w / 2, y: h / 2 }, S = clipOn.shape;
+      const xs = S.map((q) => q.n * W), ys = S.map((q) => q.y), mid = (l) => (Math.min(...l) + Math.max(...l)) / 2, half = (l) => (Math.max(...l) - Math.min(...l)) / 2;
+      const hold = (v, r, end) => (2 * r + 16 > end ? end / 2 : Math.min(end - r - 8, Math.max(r + 8, v))); // the whole of it on the chart when it fits
+      const x0 = hold(m.x, half(xs), w) - mid(xs), y0 = hold(m.y, half(ys), h) - mid(ys);
+      return inPane(pane, () => {
+        const t0 = nc.timeOf(x0); if (t0 == null) return beside || aside(clip);
+        c.points = S.map((q) => ({ t: barsOn(t0, Math.round(q.n)), p: +ser().coordinateToPrice(y0 + q.y).toPrecision(12) }));
+        const low = Math.min(...c.points.map((q) => q.p)); if (pane !== "rsi" && low <= 0) for (const q of c.points) q.p += Math.abs(low) + tickAt(1);
+        return c;
+      });
+    }
     // The arrow keys move the selected drawing, as TradingView's (its chart's keydown handler, read through the MCP on
     // 2026-10-31: _handleMoveDrawingsKeyDown, then moveSelectedTools*): left and right by one candle of the chart's timeframe,
-    // up and down by one price tick, the whole drawing at once (a position's entry, stop, target and right edge together), one
+    // up and down by one step of the price, the whole drawing at once (a position's entry, stop, target and right edge together), one
     // undo step a press, a locked drawing never. TradingView reads no modifier there, so Ctrl moves the same. Shift moves ten
-    // (2026-10-31, the trader: "when pressing shift or ctrl and arrows"; one tick of BTC is 0.1). While a drawing is selected
+    // (2026-10-31, the trader: "when pressing shift or ctrl and arrows"). The step is one he can see, a pixel of the price scale or the price's fifth digit, the
+    // larger of the two (22 Dec 2026: one tick of BTC is 0.01, which moved nothing he could see). While a drawing is selected
     // the arrows are its own, as in TradingView: they do not step the replay or scroll the chart then. In the capture phase,
     // so the chart's own arrow keys (the replay's Shift+Right) never see the press.
     document.addEventListener("keydown", (e) => {
@@ -983,8 +1035,14 @@ const DrawTools = (function () {
     // one step of the price: the scale's, and for a tiny price the last of its five digits (the scale stops at six decimals,
     // which is 80 times the price of a coin at 0.000000012)
     const tickAt = (p) => { const s = nc.series.options().priceFormat.minMove || 0.01, a = Math.abs(p); return a > 0 ? Math.min(s, Math.pow(10, Math.floor(Math.log10(a)) - 4)) : s; };
+    // one step of an arrow key: a pixel of the scale, rounded up to a 1, 2 or 5, and never less than the price's fifth digit
+    function stepAt(p) {
+      const s = ser(), y = s.priceToCoordinate(p), a = y == null ? null : s.coordinateToPrice(y), b = y == null ? null : s.coordinateToPrice(y - 1), px1 = a == null || b == null ? 0 : Math.abs(b - a);
+      const least = cur === "rsi" ? 0.1 : Math.abs(p) > 0 ? Math.pow(10, Math.floor(Math.log10(Math.abs(p))) - 4) : tickAt(p); if (px1 <= least) return least;
+      const e = Math.pow(10, Math.floor(Math.log10(px1))), k = px1 / e; return +(e * (k <= 1.0001 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10)).toPrecision(3);
+    }
     function moveBy(d, key, n) {
-      const tick = paneOf(d) === "rsi" ? 0.1 : tickAt(d.points[0].p);
+      const tick = inPane(paneOf(d), () => stepAt(d.points[0].p));
       const bars = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0;
       const dp = key === "ArrowUp" ? n * tick : key === "ArrowDown" ? -n * tick : 0;
       const before = snapshot();
@@ -993,7 +1051,10 @@ const DrawTools = (function () {
       d.points.forEach((q) => { q.t = barsOn(q.t, bars); if (dp) q.p = +(q.p + dp).toPrecision(12); });
       commit(before); paintMenu();
     }
-    let clip = null;
+    let clip = null, clipOn = null;
+    // where the mouse is on the chart, null once it left it
+    let mouse = null;
+    el.addEventListener("pointermove", (e) => { mouse = local(e); }, true); el.addEventListener("pointerleave", () => { mouse = null; });
     function showAll() { if (!list.some((d) => d.hidden)) return; const before = snapshot(); list.forEach((d) => { delete d.hidden; }); commit(before); }
     function clear() { if (!list.length) return; const before = snapshot(); list = []; selected = null; commit(before); paintMenu(); } // undo brings them back
     function remove(d) { const before = snapshot(); list = list.filter((x) => x !== d); if (selected === d) selected = null; commit(before); paintMenu(); }
@@ -1006,6 +1067,7 @@ const DrawTools = (function () {
       for (const o of step.ops) if (to(o) === null) list = list.filter((d) => d.id !== o.id);
       for (const o of step.ops.filter((x) => to(x) !== null).sort((a, b) => at(a) - at(b))) {
         const d = JSON.parse(to(o)), i = list.findIndex((x) => x.id === o.id);
+        if (i < 0 && o.was !== null && o.now !== null) continue; // a change of a drawing deleted elsewhere since: it stays deleted
         if (i >= 0) list[i] = d; else list.splice(Math.min(at(o), list.length), 0, d);
       }
       if (step.style) saveMine(step.style.tool, back ? step.style.was : step.style.now);
@@ -1053,9 +1115,10 @@ const DrawTools = (function () {
         `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="${d.locked ? "Locked. Unlock it to delete it" : "Delete"}"${d.locked ? ' aria-disabled="true"' : ""}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
       placeMenu();
     }
-    // The bar sits at the top centre of the chart (the stylesheet). When the drawing it belongs to lies under it there (a
-    // review's position opens in the middle of the chart), it moves to the side of the drawing, left when there is room, so
-    // every handle of the drawing can be grabbed. After a move of the drawing it finds its place again.
+    // The bar sits at the top centre of the chart, right of the tools and clear of the coin's name and the indicators' names
+    // (22 Dec 2026: on a review it lay on the Cursor button and the name). It is never on the drawing it belongs to (a review's
+    // position opens in the middle of the chart): it goes to the drawing's side, left when there is room, else below or above
+    // it, so every handle can be grabbed. After a move of the drawing it finds its place again.
     // once a frame at most, after the chart has painted: a view that moves or rescales the drawing (the page filling in after
     // Go, 10 December 2026) moved the target under the bar, which kept the place it took before
     let placing = false;
@@ -1066,23 +1129,28 @@ const DrawTools = (function () {
     }
     function placeMenu() {
       const m = ui.menu;
-      m.style.left = ""; m.style.transform = ""; m.style.top = "";
       if (!selected || m.hidden) return;
-      const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down, i: q.i });
-      const H = inPane(sp, () => handlesOf(selected)).map(lift).filter((q) => q.x != null && q.y != null);
-      if (!H.length) return;
-      const host = el.getBoundingClientRect(), box = m.getBoundingClientRect(), wrap = m.offsetParent ? m.offsetParent.getBoundingClientRect() : host;
-      const P = inPane(sp, () => selected.points.map(px)).map(lift).filter((q) => q.x != null && q.y != null).concat(H);
-      const x1 = host.left + Math.min(...P.map((q) => q.x)) - 12, x2 = host.left + Math.max(...P.map((q) => q.x)) + 12, y1 = host.top + Math.min(...P.map((q) => q.y)) - 12, y2 = host.top + Math.max(...P.map((q) => q.y)) + 12;
-      if (x2 < box.left || x1 > box.right || y2 < box.top || y1 > box.bottom) return; // not under it
-      const left = x1 - box.width >= host.left + 4 ? x1 - box.width : x2 + box.width <= host.right - 4 ? x2 : null;
-      if (left == null) { // too wide for either side (2026-10-11: the bar lay on a review position's target handle): below it, else above it
-        const top = y2 + box.height <= host.bottom - 4 ? y2 : y1 - box.height >= host.top + 4 ? y1 - box.height : null;
-        if (top != null) m.style.top = Math.round(top - wrap.top) + "px";
-        return;
-      }
-      m.style.transform = "none"; m.style.left = Math.round(left - wrap.left) + "px";
+      const host = el.getBoundingClientRect(), wrap = m.offsetParent ? m.offsetParent.getBoundingClientRect() : host, tools = ui.toolbar.getBoundingClientRect();
+      const L = Math.max(wrap.left, tools.width && tools.right <= wrap.left + wrap.width / 2 ? tools.right : wrap.left) + 8, R = Math.min(wrap.right, host.right) - 8;
+      Object.assign(m.style, { transform: "none", left: "0", top: "0", maxWidth: `${Math.round(R - L)}px` }); // a narrow chart: it takes a second line
+      const w = m.offsetWidth, h = m.offsetHeight, names = [...m.parentElement.querySelectorAll(".cv-legend .lg-sym, .cv-legend .lg-name")].map((e) => e.getBoundingClientRect()).filter((q) => q.width);
+      const sp = paneOf(selected), down = topOf(sp), lift = (q) => ({ x: q.x, y: q.y == null ? null : q.y + down });
+      const P = inPane(sp, () => handlesOf(selected).concat(selected.points.map(px))).map(lift).filter((q) => q.x != null && q.y != null), X = P.map((q) => q.x), Y = P.map((q) => q.y);
+      const own = P.length ? { left: host.left + Math.min(...X) - 12, right: host.left + Math.max(...X) + 12, top: host.top + Math.min(...Y) - 12, bottom: host.top + Math.max(...Y) + 12 } : null;
+      const over = (x, y, q) => x < q.right && x + w > q.left && y < q.bottom && y + h > q.top;
+      const free = (x, y) => x >= L && x + w <= R + 1 && y >= wrap.top + 4 && y + h <= host.bottom - 4 && !names.some((q) => over(x, y, q)) && !(own && over(x, y, own));
+      const mid = Math.min(R - w, Math.max(L, wrap.left + (wrap.width - w) / 2)), top = wrap.top + 8, tops = [top, ...names.map((q) => q.bottom + 8)].sort((a, b) => a - b);
+      const under = names.length ? Math.max(...names.map((q) => q.bottom)) + 8 : top, xs = own ? [mid, own.left - w, own.right] : [mid];
+      const spots = tops.flatMap((y) => xs.map((x) => [x, y])).concat(own ? [[mid, own.bottom], [mid, own.top - h], [mid, host.bottom - h - 8]] : []);
+      const [x, y] = spots.find((q) => free(...q)) || [mid, under];
+      m.style.left = `${Math.round(x - wrap.left)}px`; m.style.top = `${Math.round(y - wrap.top)}px`;
     }
+    // Escape in the Text field puts the words back as they were and leaves the field: the keys are the chart's again
+    ui.menu.addEventListener("keydown", (e) => {
+      if (e.target.id !== "dtText" || (e.key !== "Escape" && e.key !== "Enter")) return;
+      if (e.key === "Escape") { e.target.value = (selected && selected.style.text) || ""; e.stopPropagation(); }
+      e.preventDefault(); e.target.blur(); el.focus({ preventScroll: true });
+    });
     ui.menu.addEventListener("input", (e) => { // the swatch follows the color as it is picked
       if (e.target.type === "color") { const c = e.target.parentElement.querySelector(".dt-sw-c"); if (c) c.style.background = e.target.value; }
     });
@@ -1144,16 +1212,23 @@ const DrawTools = (function () {
       let html = "";
       if (ddTab === "style") {
         html = `<fieldset class="ind-g"><legend>Style</legend>${(FIELDS[dd.tool] || []).map(ddField).join("")}</fieldset>`;
-        if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="number" step="0.001" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
+        if (dd.tool === "fib") html += `<fieldset class="ind-g"><legend>Levels</legend>${dd.style.levels.map((L, k) => `<div class="ind-f"><label for="dtl-${k}">Level</label><span class="dt-lv"><input type="text" inputmode="decimal" autocomplete="off" id="dtl-${k}" data-lv="${k}" value="${L.coeff}"><input type="color" data-lvc="${k}" value="${toHex(L.color)}" aria-label="Level ${L.coeff} color"></span></div>`).join("")}</fieldset>`;
       } else if (ddTab === "coords") {
         const names = dd.tool === "long" || dd.tool === "short" ? ["Entry", "Stop", "Target", "End"] : dd.points.map((x, k) => `Point ${k + 1}`);
-        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="number" step="any" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"${dd.locked ? " disabled" : ""}></div>`)).join("")}</fieldset>`;
+        html = `<fieldset class="ind-g"><legend>Coordinates (Berlin time)</legend>${dd.points.map((q, k) => (names[k] === "End" ? `<div class="ind-f"><span>End</span><span class="dt-time">${berlin(q.t)}</span></div>` : `<div class="ind-f"><label for="dtc-${k}">${names[k]} <span class="dt-time">${berlin(q.t)}</span></label><input type="text" inputmode="decimal" autocomplete="off" id="dtc-${k}" data-pt="${k}" value="${+fmt(q.p)}"${dd.locked ? " disabled" : ""}></div>`)).join("")}</fieldset>`;
       } else {
         html = `<fieldset class="ind-g"><legend>Show on</legend>${TFS.map((tf) => `<label class="ind-f ind-bool" for="dtv-${tf}"><input type="checkbox" id="dtv-${tf}" data-vis="${tf}"${!dd.vis || dd.vis[tf] !== false ? " checked" : ""}><span>${TF_NAME[tf]}</span></label>`).join("")}</fieldset>`;
       }
       $("dtDlgBody").innerHTML = html;
     }
     function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); $("dtDlgTitle").focus(); }
+    // a price that cannot be: none at 0 or below, none far beyond every candle the chart holds (22 Dec 2026: 1e30 was taken)
+    function wrongPrice(p) {
+      if (paneOf(dd) === "rsi") return p < 0 || p > 100 ? "The RSI is between 0 and 100." : "";
+      if (p <= 0) return "A price is above 0.";
+      let lo = Infinity, hi = 0; for (const b of nc.bars) { if (b.low < lo) lo = b.low; if (b.high > hi) hi = b.high; }
+      return hi > 0 && (p > hi * 100 || p < lo / 1000) ? "That price is far beyond the chart's." : "";
+    }
     // only the dialog's own tab buttons (the page's <body> carries a data-tab too: closest() must not climb to it)
     dlg.addEventListener("click", (e) => { const t = e.target.closest(".dt-tabs [data-tab]"); if (t && dd) { ddTab = t.dataset.tab; ddPaint(); } });
     $("dtDlgBody").addEventListener("change", (e) => {
@@ -1162,16 +1237,19 @@ const DrawTools = (function () {
         const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
         setP(dd.style, t.dataset.p, v); dd.template = null;
       }
-      if (t.dataset.pt != null && t.value.trim() !== "" && +t.value <= 0 && paneOf(dd) !== "rsi") { refused = true; ddPaint(); if (typeof toast === "function") toast("A price is above 0. The one before is back.", true); return; }
-      if ((t.dataset.lv != null || t.dataset.pt != null) && (t.value.trim() === "" || !Number.isFinite(+t.value))) { refused = true; ddPaint(); return; } // an emptied number is not 0: the one before comes back
-      if (t.dataset.lv != null) dd.style.levels[+t.dataset.lv].coeff = +t.value;
+      const typed = t.dataset.lv != null ? numberOf(t.value) : t.dataset.pt != null ? numberOf(t.value, dd.points[+t.dataset.pt].p) : null;
+      if (typed != null) {
+        const why = !Number.isFinite(typed) ? "That is not a number." : t.dataset.pt != null ? wrongPrice(typed) : Math.abs(typed) > 1000 ? "A level is a small number, such as 0.618." : "";
+        if (why) { refused = true; ddPaint(); if (t.value.trim() !== "" && typeof toast === "function") toast(`${why} The one before is back.`, true); return; } // an emptied number is not 0: the one before comes back
+      }
+      if (t.dataset.lv != null) { dd.style.levels[+t.dataset.lv].coeff = typed; t.value = typed; }
       if (t.dataset.lvc != null) dd.style.levels[+t.dataset.lvc].color = t.value;
       if (t.dataset.pt != null) {
         const i = +t.dataset.pt, P = dd.points;
-        if (dd.tool !== "long" && dd.tool !== "short") P[i].p = +t.value;
+        if (dd.tool !== "long" && dd.tool !== "short") { P[i].p = typed; t.value = +fmt(typed); }
         else {
-          if (i === 0) { const lo = Math.min(P[1].p, P[2].p), hi = Math.max(P[1].p, P[2].p), gap = (hi - lo) * 0.02; P[0].p = Math.min(hi - gap, Math.max(lo + gap, +t.value)); if (P[3]) P[3].p = P[0].p; } // the entry stays between its stop and its target
-          else P[i].p = onItsSide(dd, i, +t.value);
+          if (i === 0) { const lo = Math.min(P[1].p, P[2].p), hi = Math.max(P[1].p, P[2].p), gap = (hi - lo) * 0.02; P[0].p = Math.min(hi - gap, Math.max(lo + gap, typed)); if (P[3]) P[3].p = P[0].p; } // the entry stays between its stop and its target
+          else P[i].p = onItsSide(dd, i, typed);
           ddPaint();
         }
       }
@@ -1207,5 +1285,5 @@ const DrawTools = (function () {
     return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
-  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, box, keptNames, shelf };
+  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, numberOf, box, keptNames, shelf };
 })();

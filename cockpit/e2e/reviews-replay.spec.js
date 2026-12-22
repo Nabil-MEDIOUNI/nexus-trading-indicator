@@ -2,6 +2,7 @@
 // order's moment, the zoom and the Nexus table at the replay's minute.
 const { test, expect, ASOF } = require("./fixtures");
 const { goReviews, AT, setup, seed, idOf, ready, trades, talk, openReviews } = require("./reviews-helpers");
+const { barFaults } = require("./chart-helpers");
 const spacingAudit = require("./spacing-audit"); // the Review's spacing, as the eye sees it
 const fs = require("fs");
 const path = require("path");
@@ -42,6 +43,40 @@ test.describe("Reviews", () => {
     for (const id of ["#rpBack", "#rpPlay", "#rpStep"]) expect(await page.locator(id).evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(30);
     for (const id of ["#rpEntry", "#rpResult", "#rpTime", "#rpSpeed"]) expect(await page.locator(id).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), id).toBe(true);
     await expect(page.locator("#rpEntry")).toHaveAccessibleName("Back to the entry");
+  });
+
+  // 22 Dec 2026, the black box: no clock and no speed at 390, 480 and 1024 px, a cut clock at 768 and 1100
+  test("the replay bar of a review holds its clock and its speed whole at every width", async ({ page, app }) => {
+    seed(app, 1);
+    await openReviews(page);
+    for (const w of [1440, 1200, 1100, 1024, 900, 768, 640, 480, 390]) {
+      await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(350);
+      expect(await barFaults(page), `${w} px`).toEqual([]);
+      const gaps = await page.evaluate(() => { const B = document.getElementById("cvReplayBar"), l = [...B.children].filter((e) => !e.matches(".sr") && e.getClientRects().length).map((e) => [e.id, e.getBoundingClientRect(), e.scrollWidth - e.clientWidth]), bad = []; for (const [id, r, cut] of l) { if (cut > 1) bad.push(`${id} is cut`); for (const [k, q] of l) if (r.left < q.left && q.top < r.bottom && r.top < q.bottom && q.left - r.right < 3) bad.push(`${id} touches ${k}`); } const c = document.querySelector("#cvChart").getBoundingClientRect(), W = document.querySelector("#cvWrap").getBoundingClientRect(); if (Math.abs(B.getBoundingClientRect().top - c.bottom) > 2) bad.push(`a gap of ${B.getBoundingClientRect().top - c.bottom} under the chart`); if (B.getBoundingClientRect().bottom > W.bottom + 1) bad.push("under the frame"); return bad; });
+      expect(gaps, `${w} px`).toEqual([]);
+      for (const words of ["Entry price not reached", "Target hit +12.5R", "1m candles missing"]) { // every result it can say
+        await page.evaluate((x) => { document.getElementById("rpResult").textContent = x; }, words); await page.waitForTimeout(30);
+        expect(await barFaults(page), `${w} px, ${words}`).toEqual([]); const cut = await page.locator("#rpResult").evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]); expect(Math.max(...cut), `${w} px, ${words}`).toBeLessThanOrEqual(1);
+      }
+      await page.evaluate(() => { document.getElementById("rpResult").textContent = "At the entry"; });
+      if (process.env.NEXUS_SHOTS) await page.screenshot({ path: `${process.env.NEXUS_SHOTS}/review-${w}.png` });
+    }
+  });
+
+  test("the bar of a selected drawing lies beside the tools and under the coin's name on a review, at every width", async ({ page, app }) => {
+    seed(app, 1);
+    await openReviews(page);
+    for (const w of [1440, 1200, 1024, 768, 480, 390]) {
+      await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(350);
+      for (const [x, y] of [[0.5, 0.45], [0.2, 0.1], [0.75, 0.8]]) {
+        await page.evaluate(([x, y]) => { const c = ChartView.chart, T = ChartView.tools, e = document.getElementById("cvChart"), t = c.timeOf(c.chart.timeScale().width() * x), p = c.series.coordinateToPrice(e.clientHeight * y * 0.7); T.place("horzray", { t, p }); }, [x, y]);
+        await expect(page.locator("#dtMenu")).toBeVisible(); await page.waitForTimeout(60);
+        const bad = await page.evaluate(() => { const r = (e) => e.getBoundingClientRect(), m = r(document.getElementById("dtMenu")), W = r(document.getElementById("cvWrap")), over = (q) => q.width && m.left < q.right && q.left < m.right && m.top < q.bottom && q.top < m.bottom, out = []; for (const b of document.querySelectorAll("#dtBar button")) if (b.checkVisibility() && over(r(b))) out.push(b.getAttribute("aria-label")); if (over(r(document.querySelector("#cvLegend .lg-sym")))) out.push("the coin's name"); if (m.left < W.left || m.right > W.right + 0.5 || m.top < W.top) out.push(`outside: ${m.left} to ${m.right} of ${W.left} to ${W.right}`); const s = document.getElementById("cvReplayBar"); if (over(r(s))) out.push("the replay bar"); return out; });
+        expect(bad, `${w} px at ${x}, ${y}`).toEqual([]);
+        if (process.env.NEXUS_SHOTS && x === 0.5) await page.screenshot({ path: `${process.env.NEXUS_SHOTS}/review-drawing-${w}.png` });
+        await page.evaluate(() => ChartView.tools.undo());
+      }
+    }
   });
 
   test("at a wide window the replay bar says its words in full, the time plain, the short words hidden", async ({ page, app }) => {

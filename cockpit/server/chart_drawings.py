@@ -32,17 +32,19 @@ def load_drawings(coin):
     return drawing_changes.own_ids(shared.read_json_file(_drawings_file(coin), []))
 
 
-def merge_drawings(coin, put, drop, ages=None):
+def merge_drawings(coin, put, drop, ages=None, back=None):
     """What one page changed, merged into what is kept (drawing_changes.py), so two pages on one coin never write over each
     other's drawings and a deleted one never comes back. Answers {"saved": how many are kept, "stale": what was not taken}."""
     try:
-        put, drop, ages = drawing_changes.read({"put": put, "drop": drop, "ages": ages})
+        put, drop, ages, back = drawing_changes.read(
+            {"put": put, "drop": drop, "ages": ages, "back": back}
+        )
     except drawing_changes.BadChange as e:
         raise HttpError(400, "bad_request", str(e)) from None
     with _drawings_lock:
         before = shared.read_json_file(_dropped_file(coin), {})
         items, dropped, stale = drawing_changes.merge(
-            load_drawings(coin), before, put, drop, ages, clock.now_ms()
+            load_drawings(coin), before, put, drop, ages, clock.now_ms(), back
         )
         _check(items)
         if dropped != before:  # first the delete, then the list without it

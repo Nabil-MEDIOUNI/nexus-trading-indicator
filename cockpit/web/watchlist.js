@@ -73,9 +73,19 @@ const WatchList = (function () {
     }
     if (flashes.length) { void flashes[0][0].offsetWidth; for (const [tr, cls] of flashes) tr.classList.add(cls); } // one layout pass restarts every flash
   }
+  // in a replay of the live chart (chart-view.js) the strip shows the replay's own last close and none of today's numbers, and
+  // the list says that its prices are live ones
+  let past = null; // { coin, close } of the replay, null on the live chart
+  function replay(now) {
+    if (now === past || (now && past && now.coin === past.coin && now.close === past.close)) return;
+    const was = past; past = now;
+    if ((was == null) !== (past == null)) { const s = $("cvStrip"), n = $("wlNow"); if (s) s.classList.toggle("in-replay", past != null); if (n) n.hidden = past == null; }
+    strip();
+  }
   function strip(coin) { // the market strip over the chart: the coin on the chart, from the same ticker as the list
     const d = live.get(coin || current()), set = (id, v, cls) => { const e = $(id); if (!e) return; e.textContent = v; if (cls !== undefined) e.className = cls; };
     const sc = coin || current();
+    if (past != null) { set("mkLast", past.coin === sc ? price(past.close, sc) : ""); set("mkChange", "", ""); for (const id of ["mkHigh", "mkLow", "mkVol"]) set(id, ""); return; }
     set("mkLast", d && d.last != null ? price(d.last, sc) : "");
     set("mkChange", d && d.change != null ? pct(d.change) : "", d && d.change > 0 ? "up" : d && d.change < 0 ? "down" : "");
     set("mkHigh", d && d.high != null ? price(d.high, sc) : ""); set("mkLow", d && d.low != null ? price(d.low, sc) : "");
@@ -127,6 +137,7 @@ const WatchList = (function () {
       if (feed) feed.setWatch(coins); // only while the Chart is on screen
     },
     hide() { shown = false; if (feed) feed.setWatch([]); },
+    replay,
     get state() { return Object.assign({}, st); },
   };
 })();

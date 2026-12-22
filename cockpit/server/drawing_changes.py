@@ -6,8 +6,10 @@ A page sends put (added or changed, by id), drop (the ids taken away) and ages (
 id). Ages and never clock times, so two computers whose clocks differ still agree on what came first.
 
 Each id taken away is remembered with its time. A page that was away sends what it kept later, and a drawing deleted elsewhere
-meanwhile came back with it (22 Dec 2026). A change older than the delete changes nothing now. One made after it, as an undo of
-the delete is, puts the drawing back. A page of before sends no ages: its changes count as made now."""
+meanwhile came back with it (22 Dec 2026). A change older than the delete changes nothing now, and a change of a drawing deleted
+elsewhere never brings it back either: a second tab still showed it, he moved the ghost, and it was there for good. Only the
+undo of a delete does. The page names those (back, a list of ids), and one older than a later delete changes nothing.
+A page of before sends no ages and no back: its changes count as made now, and one made after the delete puts it back."""
 
 import math
 
@@ -41,8 +43,9 @@ def _number(v):
 
 
 def read(body):
-    """(put, drop, ages) of a page's request, or BadChange."""
+    """(put, drop, ages, back) of a page's request, or BadChange."""
     put, drop, ages = body.get("put"), body.get("drop"), body.get("ages")
+    back = body.get("back")
     put, drop = [] if put is None else put, [] if drop is None else drop
     ages = {} if ages is None else ages
     if not isinstance(put, list) or not isinstance(drop, list):
@@ -57,7 +60,11 @@ def read(body):
         _number(v) and v >= 0 for v in ages.values()
     ):
         raise BadChange("ages must be the milliseconds since each change, by id.")
-    return put, drop, ages
+    if back is not None and (
+        not isinstance(back, list) or not all(isinstance(x, str) and x for x in back)
+    ):
+        raise BadChange("back must be a list of ids.")
+    return put, drop, ages, back
 
 
 def pruned(dropped, now):
@@ -70,14 +77,17 @@ def pruned(dropped, now):
     return left
 
 
-def merge(kept, dropped, put, drop, ages, now):
+def merge(kept, dropped, put, drop, ages, now, back=None):
     """(the drawings after the change, the deletes remembered, stale). kept stays in its order, new ones go last. stale: what
     the page sent and the store did not take, {id: the drawing as it is kept, or None when it is gone}."""
     when = {k: int(now - ages.get(k, 0)) for k in [d["id"] for d in put] + list(drop)}
     gone, by = pruned(dropped, now), {}
+    here = {d.get("id") for d in kept}  # one an undo brought back moves like any other
     for d in put:
-        if d["id"] not in gone or when[d["id"]] > gone[d["id"]]:
-            by[d["id"]] = d
+        i = d["id"]
+        may = back is None or i in back or i in here
+        if i not in gone or (may and when[i] > gone[i]):
+            by[i] = d
     stale = {d["id"]: None for d in put if d["id"] not in by}
     out = set(drop) - set(by)
     for i in out:

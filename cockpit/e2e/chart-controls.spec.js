@@ -5,7 +5,7 @@
 // Run one file at a time: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-controls.spec.js
 const fs = require("fs");
 const { test, expect, seedReadable, ALGO, ASOF, installKraken, installSocket } = require("./fixtures");
-const { chartStart, openChart } = require("./chart-helpers");
+const { chartStart, openChart, barFaults } = require("./chart-helpers");
 const { fakeCoins, show } = require("./fake-coins");
 
 const SHOTS = process.env.NEXUS_SHOTS || ""; // a folder: each look is kept there as a picture, to be judged by eye
@@ -154,11 +154,12 @@ test.describe("on the live chart", () => {
       const press = async (key) => { await page.keyboard.press(key); return page.evaluate(() => ChartView.tools.list[0].points[0].p); };
       await page.evaluate((p) => { const c = ChartView.chart, T = ChartView.tools; T.clear(); T.place("horzray", { t: c.bars.at(-10).time, p }); }, p0);
       expect(await press("ArrowLeft"), `${coin}: a step to the side leaves the price`).toBe(p0);
-      expect(Math.abs((await press("ArrowUp")) - p0 - tick) / tick, `${coin} up`).toBeLessThan(0.01);
-      expect(Math.abs((await press("Shift+ArrowDown")) - p0 + 9 * tick) / tick, `${coin} ten down`).toBeLessThan(0.01);
+      const step = (await press("ArrowUp")) - p0; // a pixel or more: he sees it (22 Dec 2026)
+      expect(step, `${coin} up`).toBeGreaterThan(tick * 0.99); expect(step / p0).toBeLessThan(0.02);
+      expect(Math.abs((await press("Shift+ArrowDown")) - p0 + 9 * step) / step, `${coin} ten down`).toBeLessThan(0.01);
       // its settings say the price whole enough to tell two steps apart
       await page.locator("#dtSet").click(); await page.locator('#dtDlg [data-tab="coords"]').click();
-      expect(Math.abs(Number(await page.locator("#dtc-0").inputValue()) - (p0 - 9 * tick)) / tick).toBeLessThan(1); await page.locator("#dtDlgCancel").click();
+      expect(Math.abs(Number(await page.locator("#dtc-0").inputValue()) - (p0 - 9 * step)) / tick).toBeLessThan(1); await page.locator("#dtDlgCancel").click();
     }
   });
 
@@ -438,18 +439,6 @@ test.describe("on the live chart", () => {
   });
 });
 
-// the replay bar: the clock and the speed on the screen, every control whole, none touching, none over the chart
-const barFaults = (page) => page.evaluate(() => {
-  const bar = document.getElementById("cvReplayBar"), R = bar.getBoundingClientRect(), bad = [], seen = [...bar.children].filter((e) => !e.matches(".sr, .play-sep") && e.getClientRects().length);
-  for (const id of ["rpTime", "rpSpeed"]) if (!seen.some((e) => e.id === id)) bad.push(`${id} does not show`);
-  const box = seen.map((e) => [e.id, e.getBoundingClientRect()]);
-  for (const [id, q] of box) if (q.left < R.left + 4 || q.right > R.right - 4 || q.top < R.top + 4 || q.bottom > Math.min(R.bottom, innerHeight) - 4) bad.push(`${id} at the edge or cut`);
-  for (let i = 0; i < box.length; i++) for (let k = i + 1; k < box.length; k++) { const a = box[i][1], b = box[k][1]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${box[i][0]} lies on ${box[k][0]}`); }
-  const t = document.getElementById("rpTime"); if (t.scrollWidth > t.clientWidth + 1) bad.push("the clock is cut"); if (t.getBoundingClientRect().height > 40) bad.push("the clock breaks over two lines");
-  if (document.getElementById("cvChart").getBoundingClientRect().bottom > R.top + 1) bad.push("the bar lies on the chart");
-  return bad;
-});
-
 test.describe("on a day of the playground", () => {
   test.use({ system: false });
   const DAY = "/chart/BTC/5m?play=1&d=gypic&t=60"; // 5 Mar 2024, 01:00 Berlin, as in day-playground.spec.js
@@ -505,6 +494,15 @@ test.describe("on a day of the playground", () => {
     expect(r.status, await r.text()).toBe(200); expect((await day(app)).map((d) => d.id)).not.toContain(a); expect((await day(app)).map((d) => d.id)).toContain(b);
   });
 
+  // the clock came up to two seconds after the candles when the desk was busy: its candles in, the bar must say the moment
+  test("the clock has its value in the frame the chart shows, the desk slow and quick", async ({ page, app }) => {
+    await page.addInitScript(() => { window.__blank = []; const look = () => { try { const c = ChartView.chart, t = document.getElementById("rpTime"); if (c && c.series.data().length && !(t.getClientRects().length && t.textContent)) window.__blank.push(Math.round(performance.now())); } catch (e) { /* not there yet */ } requestAnimationFrame(look); }; requestAnimationFrame(look); });
+    for (const slow of [0, 700]) {
+      if (slow) await page.route(/\/api\/(playground|settings|status|alerts|drawings|market)/, async (route) => { await new Promise((ok) => setTimeout(ok, slow)); await route.fallback().catch(() => {}); });
+      for (let i = 0; i < 4; i++) { await page.goto("about:blank"); await page.goto(app.url + DAY); await expect(page.locator("#rpTime")).toHaveText("Tue 01:00"); await page.waitForTimeout(900); expect(await page.evaluate(() => window.__blank), `load ${i + 1}`).toEqual([]); }
+    }
+  });
+
   for (const w of [390, 480, 560, 650, 700, 1024, 1440]) test(`the replay bar at ${w} px shows the clock and the speed, the date hidden and shown`, async ({ page, app }) => {
     await page.setViewportSize({ width: w, height: w < 700 ? 844 : 800 });
     await open(page, app);
@@ -530,5 +528,187 @@ test.describe("a lab day in two tabs", () => {
     await draw(two, "horzray", [380, 260]); const b = (await list(two)).map((d) => d.id).find((id) => id !== a);
     await expect.poll(held).toEqual([b]); // the second tab still showed a, and never wrote it back
     await draw(page, "horzray", [420, 300]); await expect.poll(async () => (await held()).length).toBe(2); expect(await held()).toContain(b);
+  });
+});
+
+// ---- the second black box test of 22 Dec 2026 (a fresh agent that never read the code)
+test.describe("the second black box test", () => {
+  test.beforeEach(chartStart);
+  const replayAt = async (page, back = 60) => { await page.evaluate((n) => { const c = ChartView.chart; c.replay.startAt(c.bars[c.bars.length - n].time); }, back); await page.waitForFunction(() => ChartView.chart.replay.on); };
+
+  test("Escape on the right click menu shuts the menu only, the replay goes on, wherever the focus is", async ({ page }) => {
+    await openChart(page); await replayAt(page);
+    const b = await page.locator("#cvChart").boundingBox(), moment = await page.evaluate(() => ChartView.chart.moment());
+    for (const lost of [false, true]) {
+      await page.mouse.click(b.x + 400, b.y + 300, { button: "right" }); await expect(page.locator("#cvCtx")).toBeVisible();
+      if (lost) await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#cvCtx")).toBeHidden();
+      expect(await page.evaluate(() => [ChartView.chart.replay.on, ChartView.chart.moment()])).toEqual([true, moment]);
+    }
+    await page.keyboard.press("Escape"); expect(await page.evaluate(() => ChartView.chart.replay.on)).toBe(false); // the next one ends it
+  });
+
+  test("Space right after a click on Fullscreen plays, and the chart stays fullscreen", async ({ page }) => {
+    await openChart(page); await replayAt(page);
+    const st = () => page.evaluate(() => [!!document.fullscreenElement, ChartView.chart.replay.state().playing]);
+    await page.locator("#cvFull").click(); await expect.poll(async () => (await st())[0]).toBe(true); await page.waitForTimeout(200);
+    await page.keyboard.press("Space"); await page.waitForTimeout(300); expect(await st()).toEqual([true, true]);
+    await page.keyboard.press("Space"); await page.waitForTimeout(300); expect(await st()).toEqual([true, false]);
+    // the chart's other keys too, and Shift+Right
+    const m = await page.evaluate(() => ChartView.chart.moment()); await page.keyboard.press("Shift+ArrowRight"); expect(await page.evaluate(() => ChartView.chart.moment())).toBeGreaterThan(m);
+  });
+
+  test("two live tabs on one coin: each takes over the other's changes, and a deleted drawing never comes back", async ({ page, app, context }) => {
+    await openChart(page); await draw(page, "rect", [300, 200], [420, 260]); await draw(page, "horzray", [350, 330]);
+    const [r, h] = (await list(page)).map((d) => d.id); await expect.poll(async () => (await kept(app)).length).toBe(2);
+    const two = await context.newPage(); await two.addInitScript(() => localStorage.setItem("nexusRail", "mini")); await installKraken(two); await installSocket(two); await openChart(two); await loaded(two, 2);
+    // deleted in the first: gone in the second by itself, with no reload
+    await page.evaluate((id) => { const T = ChartView.tools; T.setList(T.list.filter((d) => d.id !== id)); T.place("horzray", T.list[0].points[0]); T.undo(); }, r);
+    await expect.poll(async () => (await kept(app)).map((d) => d.id)).toEqual([h]);
+    await expect.poll(async () => (await list(two)).map((d) => d.id), { timeout: 8000 }).toEqual([h]);
+    // a new one and a new colour come over too, and the drawing in his hand stays in his hand
+    const n = await page.evaluate(() => { const T = ChartView.tools, d = T.list[0]; T.select("cursor"); d.style.color = "rgba(1, 2, 3, 1)"; T.place("horzray", { t: d.points[0].t, p: d.points[0].p * 0.998 }); return T.list.at(-1).id; });
+    await expect.poll(async () => (await list(two)).map((d) => [d.id, d.style.color === "rgba(1, 2, 3, 1)"]), { timeout: 8000 }).toEqual([[h, true], [n, expect.any(Boolean)]]);
+    // the ghost: the second tab hears nothing for a moment, and moves the drawing the first one just deleted
+    await two.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => (/\/api\/drawings\?/.test(String(u)) ? Promise.reject(new TypeError("Failed to fetch")) : f.call(window, u, o)); });
+    await page.evaluate((id) => { const T = ChartView.tools; T.setList(T.list.filter((d) => d.id !== id)); T.place("horzray", T.list[0].points[0]); T.undo(); }, h);
+    await expect.poll(async () => (await kept(app)).map((d) => d.id)).toEqual([n]);
+    const at = await two.evaluate((id) => { const c = ChartView.chart, d = ChartView.tools.list.find((x) => x.id === id), q = document.getElementById("cvChart").getBoundingClientRect(); return { x: q.left + c.xOf(d.points[0].t) + 60, y: q.top + c.series.priceToCoordinate(d.points[0].p) }; }, h);
+    await two.mouse.click(at.x, at.y); expect(await two.evaluate(() => ChartView.tools.selected.id)).toBe(h);
+    await two.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await list(two)).map((d) => d.id), { timeout: 5000 }).toEqual([n]);
+    await two.waitForTimeout(700); expect((await kept(app)).map((d) => d.id)).toEqual([n]);
+    // an undo in that tab moves nothing back either
+    await two.keyboard.press("Control+z"); await two.waitForTimeout(800); expect((await kept(app)).map((d) => d.id)).toEqual([n]); expect((await list(two)).map((d) => d.id)).toEqual([n]);
+  });
+
+  test("a drawing pasted on another coin lands in view at the mouse, its shape kept in pixels, its id and its style its own", async ({ page }) => {
+    await fakeCoins(page); await openChart(page);
+    const px = () => page.evaluate(() => ChartView.tools.list.at(-1).points.map((q) => [ChartView.chart.xAt(q.t), ChartView.chart.series.priceToCoordinate(q.p)]));
+    const b = await page.locator("#cvChart").boundingBox(), w = await page.evaluate(() => ChartView.chart.chart.timeScale().options().barSpacing);
+    const centre = (P) => [(Math.min(...P.map((q) => q[0])) + Math.max(...P.map((q) => q[0]))) / 2, (Math.min(...P.map((q) => q[1])) + Math.max(...P.map((q) => q[1]))) / 2];
+    for (const [tool, pts] of [["rect", [[300, 200], [420, 260]]], ["long", [[600, 250]]], ["fib", [[320, 180], [440, 300]]]]) {
+      await show(page, "ALGO", "15m"); await page.evaluate(() => ChartView.tools.clear()); await draw(page, tool, ...pts);
+      const from = await px(), src = (await list(page)).at(-1); await page.keyboard.press("Control+c");
+      for (const mouse of [[520, 280], null]) {
+        await show(page, "BONK", "15m"); await page.evaluate(() => { ChartView.tools.clear(); ChartView.tools.select("cursor"); });
+        if (mouse) await page.mouse.move(b.x + mouse[0], b.y + mouse[1], { steps: 3 }); else await page.mouse.move(b.x + 200, b.y - 40); // off the chart: its middle
+        await page.keyboard.press("Control+v");
+        const l = await list(page), P = await px(), c = centre(P); expect(l, tool).toHaveLength(1);
+        expect(l[0].id).not.toBe(src.id); expect(l[0].style).toEqual(src.style);
+        for (const q of P) { expect(q[0], tool).toBeGreaterThan(0); expect(q[0]).toBeLessThan(b.width); expect(q[1]).toBeGreaterThan(0); expect(q[1]).toBeLessThan(b.height); }
+        for (const q of l[0].points) { expect(q.p).toBeGreaterThan(1e-5); expect(q.p).toBeLessThan(4e-5); }
+        for (let i = 1; i < P.length; i++) { expect(Math.abs(P[i][0] - P[0][0] - (from[i][0] - from[0][0])), `${tool} width`).toBeLessThan(w * 1.5); expect(Math.abs(P[i][1] - P[0][1] - (from[i][1] - from[0][1])), `${tool} height`).toBeLessThan(2); }
+        if (mouse) { expect(Math.abs(c[0] - mouse[0]), tool).toBeLessThan(w * 2); expect(Math.abs(c[1] - mouse[1]), tool).toBeLessThan(6); }
+      }
+    }
+  });
+
+  test("a copy pasted once the chart has scrolled far from it lands in view", async ({ page }) => {
+    await openChart(page); await draw(page, "rect", [300, 200], [420, 260]); await page.keyboard.press("Control+c");
+    await page.evaluate(() => { const ts = ChartView.chart.chart.timeScale(), r = ts.getVisibleLogicalRange(); ts.setVisibleLogicalRange({ from: r.from - 400, to: r.to - 400 }); }); await page.waitForTimeout(400);
+    await page.keyboard.press("Control+v");
+    const x = await page.evaluate(() => ChartView.tools.list.at(-1).points.map((q) => ChartView.chart.xAt(q.t))), w = (await page.locator("#cvChart").boundingBox()).width;
+    for (const q of x) { expect(q).toBeGreaterThan(0); expect(q).toBeLessThan(w); }
+  });
+
+  test("a range button shows the range it names, on every timeframe and in a replay, and is lit only while it does", async ({ page }) => {
+    await fakeCoins(page); await openChart(page);
+    const DAY = 86400000, year = (t) => Date.parse(`${new Date(t).getUTCFullYear()}-01-01T00:00Z`) - 3600000;
+    const seen = () => page.evaluate(() => { const c = ChartView.chart, r = c.chart.timeScale().getVisibleLogicalRange(), b = c.bars, i = (x) => c.timeOf(c.chart.timeScale().logicalToCoordinate(x)); const L = [...document.querySelectorAll("#cvRanges button")].filter((x) => x.getAttribute("aria-selected") === "true").map((x) => x.dataset.range); return { from: i(Math.ceil(r.from)), last: b.at(-1).time, inView: c.xOf(b.at(-1).time) < c.chart.timeScale().width(), first: b[0].time, tf: c.state.tf, view: ChartView.view.tf, lit: L, on: c.replay.on, moment: c.moment() }; });
+    const settled = () => page.waitForFunction(() => { const c = ChartView.chart; return (c.replay.on || c.state.full === `${c.coin}|${ChartView.view.tf}`) && c.state.ready === `${c.coin}|${ChartView.view.tf}`; });
+    for (const tf of ["1h", "15m", "1w"]) for (const [r, days] of [["1", 1], ["5", 5], ["30", 30], ["91", 91], ["182", 182], ["ytd", 0], ["365", 365]]) {
+      await show(page, "BONK", tf); await page.locator(`#cvRanges [data-range="${r}"]`).click(); await page.waitForTimeout(100); await settled(); await page.waitForTimeout(350);
+      const s = await seen(), want = r === "ytd" ? s.last - year(s.last) : days * DAY, what = `${r} from ${tf}, on ${s.tf}`;
+      expect(s.lit, what).toEqual([r]); expect(s.inView, what).toBe(true); expect(s.view).toBe(s.tf);
+      expect(Math.abs(s.last - s.from - want) / want, `${what}: ${(s.last - s.from) / DAY} days`).toBeLessThan(0.06);
+    }
+    // lit only while it shows: a zoom, another timeframe
+    await show(page, "BONK", "1h"); await page.locator('#cvRanges [data-range="30"]').click(); await page.waitForTimeout(400); expect((await seen()).lit).toEqual(["30"]);
+    await page.locator("#cvChart").focus(); for (let i = 0; i < 4; i++) await page.keyboard.press("+"); await expect.poll(async () => (await seen()).lit).toEqual([]);
+    await page.locator('#cvRanges [data-range="30"]').click(); await expect.poll(async () => (await seen()).lit).toEqual(["30"]);
+    await show(page, "BONK", "5m"); await expect.poll(async () => (await seen()).lit).toEqual([]);
+    // a coin listed three weeks ago: a year is all it has
+    await show(page, "ZRO", "1h"); await page.locator('#cvRanges [data-range="365"]').click(); await page.waitForTimeout(100); await settled(); await page.waitForTimeout(350);
+    let s = await seen(); expect(Math.abs(s.from - s.first)).toBeLessThanOrEqual(DAY); expect(s.first).toBeLessThan(ASOF - 18 * DAY); expect(s.lit).toEqual(["365"]);
+    // in a replay the range ends at its moment
+    await show(page, "BONK", "1h"); await replayAt(page, 300); const m = (await seen()).moment;
+    await page.locator('#cvRanges [data-range="182"]').click(); await page.waitForTimeout(100); await settled(); await page.waitForTimeout(500);
+    s = await seen(); expect(s.on).toBe(true); expect(s.moment).toBe(m); expect(s.last).toBeLessThanOrEqual(m); expect(Math.abs((s.last - s.from) / DAY - 182)).toBeLessThan(11); expect(s.lit).toEqual(["182"]);
+  });
+
+  test("All shows the coin from its first candle", async ({ page }) => {
+    await fakeCoins(page); await openChart(page); await show(page, "ZRO", "15m");
+    await page.locator('#cvRanges [data-range="all"]').click(); await page.waitForTimeout(1200);
+    const s = await page.evaluate(() => { const c = ChartView.chart, b = c.bars; return { first: b[0].time, x: c.xOf(b[0].time), last: c.xOf(b.at(-1).time), w: c.chart.timeScale().width(), lit: document.querySelector('#cvRanges [data-range="all"]').getAttribute("aria-selected") }; });
+    expect(s.first).toBeLessThan(ASOF - 18 * 86400000); expect(s.x).toBeGreaterThan(-2); expect(s.x).toBeLessThan(60); expect(s.last).toBeLessThan(s.w); expect(s.lit).toBe("true");
+  });
+
+  test("Coordinates refuse a price that cannot be, and read a comma as the decimal sign", async ({ page }) => {
+    await openChart(page); await draw(page, "horzray", [350, 330]);
+    const p0 = (await list(page))[0].points[0].p, open = async () => { await page.locator("#dtSet").click(); await page.locator('#dtDlg [data-tab="coords"]').click(); };
+    await open();
+    for (const bad of ["1e30", "500", "abc", "1,2,3"]) {
+      await page.evaluate(() => { document.getElementById("toast").textContent = ""; });
+      await page.locator("#dtc-0").fill(bad); await page.locator("#dtc-0").blur();
+      expect(+(await page.locator("#dtc-0").inputValue()), bad).toBeCloseTo(p0, 5); await expect(page.locator("#toast"), bad).toHaveText(/The one before is back\.$/);
+    }
+    await page.locator("#dtc-0").fill("0,0955"); await page.locator("#dtDlgOk").click(); expect((await list(page))[0].points[0].p).toBe(0.0955);
+    await open(); await page.locator("#dtc-0").fill("0.0966"); await page.keyboard.press("Enter"); expect((await list(page))[0].points[0].p).toBe(0.0966);
+    expect(await page.evaluate(() => ["85000,5", "85.000,5", "85,000.5", "85,000", "85 000,5", "1.5", "-5", "x", "", "0,382"].map((s) => DrawTools.numberOf(s)))).toEqual([85000.5, 85000.5, 85000.5, 85, 85000.5, 1.5, -5, NaN, NaN, 0.382]);
+    // a level of a fib reads the same way
+    await draw(page, "fib", [400, 200], [520, 300]); await page.locator("#dtSet").click(); await page.locator("#dtl-1").fill("0,382"); await page.locator("#dtDlgOk").click();
+    expect((await list(page))[1].style.levels[1].coeff).toBe(0.382);
+  });
+
+  test("the picture's file is named after Berlin's clock", async ({ page }) => {
+    await openChart(page);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click()]);
+    expect(file.suggestedFilename()).toMatch(/^nexus-ALGO-15m-2026-09-19-10-3\d\.png$/); // 08:31 UTC is 10:31 in Berlin
+  });
+
+  test("Escape in a drawing's Text puts the words back and leaves the field, and Space plays again", async ({ page }) => {
+    await openChart(page); await replayAt(page);
+    await draw(page, "rect", [300, 200], [420, 260]); await page.locator("#dtText").fill("supply"); await page.keyboard.press("Enter");
+    expect((await list(page))[0].style.text).toBe("supply");
+    await page.locator("#dtText").fill("supply 1H"); await page.keyboard.press("Escape");
+    expect((await list(page))[0].style.text).toBe("supply"); await expect(page.locator("#dtText")).toHaveValue("supply"); await expect(page.locator("#dtText")).not.toBeFocused();
+    expect(await page.evaluate(() => [ChartView.chart.replay.on, !!ChartView.tools.selected])).toEqual([true, true]); // one thing at a time
+    await page.keyboard.press("Space"); expect(await page.evaluate(() => ChartView.chart.replay.state().playing)).toBe(true);
+    await page.keyboard.press("Space");
+  });
+
+  for (const w of [1440, 1024, 390]) test(`a message never lies on the replay bar at ${w} px`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: w < 700 ? 844 : 800 }); await openChart(page); await replayAt(page);
+    await page.evaluate(() => toast("The picture is in your downloads.")); await expect(page.locator("#toast")).toBeVisible();
+    const gap = await page.evaluate(() => { const t = document.getElementById("toast").getBoundingClientRect(), b = document.getElementById("cvReplayBar").getBoundingClientRect(); return { above: Math.max(b.top - t.bottom, t.top - b.bottom), top: t.top, left: t.left, right: innerWidth - t.right }; });
+    expect(gap.above).toBeGreaterThanOrEqual(8); expect(gap.top).toBeGreaterThan(0); expect(gap.left).toBeGreaterThanOrEqual(8); expect(gap.right).toBeGreaterThanOrEqual(8); await shot(page, `toast-${w}`);
+  });
+
+  test("Up and Down move a selected drawing by a step he can see, whatever the coin's price", async ({ page }) => {
+    await fakeCoins(page); await openChart(page);
+    for (const coin of ["GOLD", "PEPE", "ALGO"]) {
+      await show(page, coin, "15m"); await page.evaluate(() => { const c = ChartView.chart, T = ChartView.tools; T.clear(); T.place("horzray", { t: c.bars.at(-10).time, p: c.bars.at(-10).close }); });
+      const y = () => page.evaluate(() => ChartView.chart.series.priceToCoordinate(ChartView.tools.list[0].points[0].p)), y0 = await y();
+      await page.keyboard.press("ArrowUp"); const y1 = await y(); expect(y0 - y1, coin).toBeGreaterThan(0.9); expect(y0 - y1, coin).toBeLessThan(6);
+      await page.keyboard.press("Shift+ArrowDown"); const y2 = await y(); expect((y2 - y1) / (y0 - y1), coin).toBeCloseTo(10, 0);
+    }
+  });
+
+  test("in a replay the header shows the replay's own last close and none of today's numbers, and the watchlist says its prices are today's", async ({ page, socket }) => {
+    await openChart(page);
+    await expect.poll(() => socket.subscriptions.some((s) => s.channel === "ticker")).toBe(true);
+    const tick = (last) => socket.emit({ channel: "ticker", type: "update", data: [{ symbol: "ALGO/USD", last, change_pct: 3.21, high: 0.2, low: 0.1, volume: 1000, vwap: last }] }); tick(0.1777);
+    await expect(page.locator("#mkLast")).toHaveText("0.17770"); await expect(page.locator("#wlNow")).toBeHidden();
+    const height = () => page.evaluate(() => [document.getElementById("cvStrip").getBoundingClientRect().height, document.getElementById("cvWrap").getBoundingClientRect().top]), h0 = await height();
+    await replayAt(page); const close = () => page.evaluate(() => ChartView.chart.bars.at(-1).close.toFixed(5));
+    await expect(page.locator("#mkLast")).toHaveText(await close());
+    tick(0.1888); await page.waitForTimeout(150);
+    await expect(page.locator("#mkLast")).toHaveText(await close());
+    for (const id of ["#mkChange", "#mkHigh", "#mkLow", "#mkVol"]) await expect(page.locator(id)).toHaveText("");
+    await page.locator("#rpStep").click(); await expect(page.locator("#mkLast")).toHaveText(await close());
+    await expect(page.locator("#wlNow")).toBeVisible(); await expect(page.locator("#wlNow")).toHaveText("Live prices, not the replay's"); expect(await height()).toEqual(h0); await shot(page, "replay-header");
+    await page.keyboard.press("Escape"); await expect(page.locator("#mkLast")).toHaveText("0.18880"); await expect(page.locator("#mkChange")).toHaveText("+3.21%"); await expect(page.locator("#wlNow")).toBeHidden();
   });
 });

@@ -15,7 +15,7 @@ The API (tests/test_simulator_courses.py):
   GET  /api/v1/courses/{id}/rounds[/{round}]   its days, or one
   POST .../rounds/{round}/moves                the day's moment moved forward: {"to"}
   GET  .../rounds/{round}/candles              the day's candles of one timeframe up to its moment, blinded
-  PUT  .../rounds/{round}/drawings             his drawings on the day: {"put", "drop", "ages"} or {"drawings"}
+  PUT  .../rounds/{round}/drawings             his drawings on the day: {"put", "drop", "ages", "back"} or {"drawings"}
   POST .../rounds/{round}/positions            a position at the moment's price: {"side", "stop", "target", "at"}
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
   GET  /api/v1/systems[/{id}]                  the simulations he made a system, read only
@@ -2222,22 +2222,22 @@ def _day_open(c, rid, at):
 
 
 def _drawn(c, rid, headers, read_body):
-    """His drawings on a day: what the page changed of them, by id ({"put", "drop", "ages"}, drawing_changes.py), or the
+    """His drawings on a day: what the page changed of them, by id (put, drop, ages, back: drawing_changes.py), or the
     whole list as it stands ({"drawings": [...]}). Kept with the day as the whole list, read back on a reload."""
     key = _need_key(headers)
     body = _body(read_body)
     by_id = "drawings" not in body and ("put" in body or "drop" in body)
-    drop, ages = [], {}
+    drop, ages, back = [], {}, None
     if by_id:
         try:
-            put, drop, ages = drawing_changes.read(body)
+            put, drop, ages, back = drawing_changes.read(body)
         except drawing_changes.BadChange as e:
             raise Problem(422, "invalid", "A value is not allowed", str(e)) from None
     kept, bad = S.drawings_of(put if by_id else body.get("drawings"))
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
-    back = -S.shift(c, rid)
-    kept = [S.moved_drawing(d, back) for d in kept]  # kept at the day's true times
+    true_by = -S.shift(c, rid)
+    kept = [S.moved_drawing(d, true_by) for d in kept]  # kept at the day's true times
     cid = c["id"]
     asked = hashlib.sha256(
         json.dumps([by_id, kept, sorted(drop)], sort_keys=True).encode("utf-8")
@@ -2258,7 +2258,9 @@ def _drawn(c, rid, headers, read_body):
             )  # what he draws after the day is done is never read as a reason
         had, gone, now = r.get("drawings") or [], r.get("drawings_dropped"), LOG.clock()
         if by_id:
-            kept, gone, _ = drawing_changes.merge(had, gone, kept, drop, ages, now)
+            kept, gone, _ = drawing_changes.merge(
+                had, gone, kept, drop, ages, now, back
+            )
             _, bad = S.drawings_of(kept)  # too many of them, all together
             if bad:
                 raise Problem(

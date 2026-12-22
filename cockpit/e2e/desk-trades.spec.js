@@ -292,8 +292,8 @@ test.describe("the desk", () => {
       await page.waitForFunction(() => { const s = ChartView.chart.replay.state(), b = ChartView.chart.state.bars; return s.atEnd && b.length && b[b.length - 1].time > Date.now() - 3600000; });
       expect(await page.evaluate(() => ChartView.tools.list.some((d) => d.id === "trade-position"))).toBe(true);
       // the bar holds every control at one size, none on another
-      const box = await page.evaluate(() => [...document.querySelectorAll("#cvReplayBar > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.right, getComputedStyle(e).fontSize]; }));
-      for (let k = 1; k < box.length; k++) if (box[k][0] && box[k - 1][0]) expect(box[k][1]).toBeGreaterThanOrEqual(box[k - 1][2] - 0.5);
+      const box = await page.evaluate(() => [...document.querySelectorAll("#cvReplayBar > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.left, r.right, getComputedStyle(e).fontSize, r.top, r.bottom]; }));
+      for (let k = 1; k < box.length; k++) if (box[k][0] && box[k - 1][0] && box[k][4] < box[k - 1][5]) /* on the same row: a narrow frame has two */ expect(box[k][1]).toBeGreaterThanOrEqual(box[k - 1][2] - 0.5);
       expect(new Set(box.filter((x) => ["rpSpeed", "rpEntry", "rpExit", "rpTime"].includes(x[0])).map((x) => x[3])).size).toBe(1);
       await page.locator("#rpEntry").click();
       await expect(exit).toHaveAttribute("aria-pressed", "false");

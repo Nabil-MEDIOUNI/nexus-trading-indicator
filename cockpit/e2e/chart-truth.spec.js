@@ -173,4 +173,45 @@ test("another coin keeps the replay at its moment, and a coin not listed yet the
   await pick("SOL");
   await page.waitForFunction(() => ChartView.chart.state.full === "SOL|15m");
   expect(await page.evaluate(() => { const c = ChartView.chart; return { on: c.replay.on, moment: c.moment(), n: c.bars.length > 30 }; })).toEqual({ on: false, moment: null, n: true });
+  await expect(page.locator("#toast")).toHaveText("SOL had no candles yet at that moment. Its live chart is shown."); // never without a word
+});
+
+// A timeframe switched in the replay loads the candles around its moment only. Jump to real time then stood there, days back,
+// with no live price.
+test("Jump to real time after a timeframe switch in the replay shows the present again, with its live price", async ({ page, socket }) => {
+  const m = liveMarket(); await liveFeed(page, m);
+  await page.goto("/chart/BTC/15m"); await liveReady(page);
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), m.open - 380 * M15);
+  await page.waitForFunction(() => ChartView.chart.replay.on);
+  await page.locator('#cvTfs [data-tf="1h"]').click(); await page.waitForFunction(() => ChartView.chart.state.ready === "BTC|1h" && ChartView.chart.replay.on);
+  await page.locator('#cvTfs [data-tf="15m"]').click(); await page.waitForFunction(() => ChartView.chart.state.ready === "BTC|15m" && ChartView.chart.replay.on);
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), m.open - 399 * M15);
+  await page.locator("#rpExit").click(); await liveReady(page);
+  expect(await page.evaluate(() => [ChartView.chart.replay.on, ChartView.chart.state.live])).toEqual([false, true]);
+  socket.ohlc("BTC/USD", 15, { time: m.open, open: 103.6, high: 104.4, low: 103.5, close: 104.2, volume: 2 });
+  await expect.poll(() => page.evaluate(() => { const b = ChartView.chart.bars.at(-1); return [b.time, b.close]; })).toEqual([m.open, 104.2]);
+});
+
+// A day of the past asks for its own candles only. Four of five loads asked for every candle up to today too: the desk was busy
+// with them, and the page came late.
+test("a playground day asks for no candle of today", async ({ page }) => {
+  await feed(page); const asked = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname === "/api/candles") asked.push([u.searchParams.get("tf"), Number(u.searchParams.get("to"))]); });
+  for (let i = 0; i < 4; i++) { await page.goto("about:blank"); await page.goto(at("5m", D0 + 12 * 60 * MIN)); await ready(page, "5m"); await page.waitForTimeout(300); }
+  expect(asked.filter(([, to]) => to > Date.now() - 30 * DAY)).toEqual([]);
+});
+
+// An alert's line lies across the whole chart and took the click that picks where a replay starts: with an alert near the
+// middle of the chart, Replay and a click on that height did nothing.
+test("a click on an alert's line picks the replay's start under it", async ({ page }) => {
+  const m = liveMarket(); await liveFeed(page, m);
+  await page.goto("/chart/BTC/15m"); await liveReady(page);
+  await page.waitForFunction(() => window.NexusAlerts && NexusAlerts.loaded);
+  await page.evaluate(() => NexusAlerts.add({ coin: "BTC", price: 102.5, name: "a line" }));
+  const row = page.locator("#cvAlertTags .cv-alert-row").first();
+  await expect(row).toBeVisible();
+  const box = await row.boundingBox(), host = await page.locator("#cvChart").boundingBox();
+  await page.locator("#cvReplay").click();
+  await page.mouse.click(host.x + host.width * 0.4, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => ChartView.chart.replay.on)).toBe(true);
 });

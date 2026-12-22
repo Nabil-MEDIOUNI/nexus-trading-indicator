@@ -138,9 +138,10 @@ const ChartView = (function () {
     if (preview) { preview = null; if (chartObj) chartObj.setTrade(null); }
     if (b && (b.coin !== view.coin || b.tf !== view.tf)) { view.coin = b.coin; view.tf = b.tf; $("cvCoin").value = b.coin; save(); paintTfs(); paintSym(); load(true); }
   }
+  const headPrice = (now) => { if (typeof WatchList !== "undefined" && WatchList.replay) WatchList.replay(now); };
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onRender: () => Legend.paint(), onReplay: (s) => { Replay.paint(s); if (window.NexusLab && window.NexusLab.onReplay) window.NexusLab.onReplay(s); if (window.NexusPlay && window.NexusPlay.onReplay) window.NexusPlay.onReplay(s); }, onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => { chartObj.replay.setStart(replayFrom); chartObj.replay.setFrame(replayFrom != null && !window.NexusPlay ? replayFrom : null, replayFrom != null && !window.NexusPlay ? (dayEnd != null ? dayEnd : cut) + 60000 : null); /* the day playground keeps the chart's own zoom: the day is not squeezed into one screen (day-playground.js) */ if (dayEnd != null) chartObj.setMarker(dayEnd + 60000, "End of the day, 23:59"); return chartObj.replay.moved ? null : chartObj.replay.startAt(t); /* steps made while the page was still loading stay (22 Dec 2026: they went back to 01:00) */ }).then(() => requestAnimationFrame(() => { chartObj.replay.reframe(); chartObj.replay.setFrame(null); })); /* the lab's bridge: zoomed on the day once, when it opens. Then the zoom is the trader's, as on any chart (2026-12-13) */ else chartObj.replay.startAt(t); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onNoReplay: (c) => { headPrice(null); toast(`${c} had no candles yet at that moment. Its live chart is shown.`); }, onRender: () => Legend.paint(), onReplay: (s) => { Replay.paint(s); if (window.NexusLab && window.NexusLab.onReplay) window.NexusLab.onReplay(s); if (window.NexusPlay && window.NexusPlay.onReplay) window.NexusPlay.onReplay(s); }, onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => { chartObj.replay.setStart(replayFrom); chartObj.replay.setFrame(replayFrom != null && !window.NexusPlay ? replayFrom : null, replayFrom != null && !window.NexusPlay ? (dayEnd != null ? dayEnd : cut) + 60000 : null); /* the day playground keeps the chart's own zoom: the day is not squeezed into one screen (day-playground.js) */ if (dayEnd != null) chartObj.setMarker(dayEnd + 60000, "End of the day, 23:59"); return chartObj.replay.moved ? null : chartObj.replay.startAt(t); /* steps made while the page was still loading stay (22 Dec 2026: they went back to 01:00) */ }).then(() => requestAnimationFrame(() => { chartObj.replay.reframe(); chartObj.replay.setFrame(null); })); /* the lab's bridge: zoomed on the day once, when it opens. Then the zoom is the trader's, as on any chart (2026-12-13) */ else chartObj.replay.startAt(t); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
     // a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (review && lessonsOf([d]).length)) return true;
@@ -160,7 +161,8 @@ const ChartView = (function () {
     return chartObj;
   }
   // the chart is visible where it is now (the Chart tab or Reviews): keys and the replay act only then
-  const visible = () => $("cvRoot").offsetParent !== null;
+  // (its boxes and not its offsetParent: in fullscreen it has none, and every key of the chart was dead there, 22 Dec 2026)
+  const visible = () => $("cvRoot").getClientRects().length > 0;
 
   // ---- Reviews' trade on the chart
   const POS = "trade-position"; // the trade's own position among its drawings
@@ -571,15 +573,16 @@ const ChartView = (function () {
     const out = res && res.exit === "target" ? "win" : res && res.exit === "stop" ? "loss" : null;
     el.hidden = false;
     el.className = "rp-result" + (out ? " " + out : "");
+    if (res && res.exit === "unknown") el.dataset.tip = `The 1m candles from ${dayHm.format(new Date(res.from))} are not in the history yet`; else delete el.dataset.tip;
     el.textContent = out === "win" ? `Target hit +${rr.toFixed(1)}R` : out === "loss" ? "Stop hit -1R"
-      : res && res.exit === "unknown" ? `The 1m candles from ${dayHm.format(new Date(res.from))} are not in the history yet`
+      : res && res.exit === "unknown" ? "1m candles missing" // the whole sentence is its tooltip: the bar holds every word at every width
       : res && res.exit === "not triggered" ? "Entry price not reached" : m > p.entryTime ? "Open" : "At the entry";
   }
 
   // fresh: a trade opened or closed (nothing of the replay before is kept); else a timeframe switch keeps the moment in view.
   // A Reviews trade opens at its entry (everything that had happened by then, drawn once). The table follows when ready (onReady).
   // left: the view the trader left the Chart tab's chart with (closeTrade); a review left and found again: review.resume
-  function load(fresh, left) {
+  function load(fresh, left, span) { // span: a range asked for, its candles come and fill the view (showRange)
     ensure();
     if (view.tf === "1M" && noMonth()) view.tf = "1d";
     paintTfs();
@@ -587,14 +590,40 @@ const ChartView = (function () {
     const s0 = sim && chartObj.replay.state();
     const o = sim ? { keepView: !fresh, fresh: !!fresh, centre: true, until: sim.edge, replayAt: s0 && s0.on && Number.isFinite(s0.moment) ? Math.min(s0.moment, sim.edge) : sim.edge } : review ? { keepView: !fresh, fresh: !!fresh, centre: true, until: Math.max(review.end, review.until || 0), replayAt: res ? res.moment : review.placed && !fresh ? undefined : Number.isFinite(review.t.openAt) ? Math.min(review.t.openAt, review.end) : entryMoment(), /* a trade may open where it stands (openAt) */ view: res ? res.view : undefined } : cut != null ? { keepView: !fresh, fresh: !!fresh, centre: true, until: cut, replayAt: Number.isFinite(pendingAt) ? pendingAt : cut } /* a chart cut at a moment (?cut=1) opens on that moment, never on the present it may not show */ : { keepView: !fresh, fresh: !!fresh, view: left || undefined };
     if (res) review.placed = true; // found again where it was left: its chart at the entry is stored already
-    const liveTable = !review && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
-    chartObj.load(view.coin, view.tf, o);
+    const liveTable = !review && cut == null && pendingAt == null /* a chart opening at a moment has its table there, never today's */ && !(chartObj.replay.on && chartObj.coin === view.coin) && chartObj.shown().table;
+    if (span) o.span = span;
+    const loading = chartObj.load(view.coin, view.tf, o);
     // 2026-11-18: the Chart tab's live table asks for its candles right after the chart's own (those go first: the browser holds
     // six requests at a time), instead of after the chart is in. Stored answers first (2026-11-18: the full ones wait on Kraken
     // for seconds, and held the browser's six while the next coin's candles queued behind them): the full ones follow in
     // paintTable
     if (liveTable) for (const tf of TABLE_TFS) CandleClient.recent(view.coin, tf, true).catch(() => {});
     if (toolsCoin !== view.coin) { toolsCoin = view.coin; tools.setCoin(view.coin); } // drawings belong to the coin, not the timeframe
+    return loading;
+  }
+  // The bottom bar's ranges. The range asked is the one shown (22 Dec 2026: 6M on 1H showed ten weeks): on the timeframe in
+  // use when it can show it, else on the nearest one that can, as TradingView does. Its older candles are loaded first
+  const RANGE_FEW = 24, RANGE_PX = 0.6; // at least so many candles of it, and no candle narrower than so many pixels
+  function rangeTf(ms) {
+    const most = chartObj.chart.timeScale().width() / RANGE_PX, l = tfsNow(), n = (tf) => ms / CandleClient.TF_MS[tf], i = l.indexOf(view.tf);
+    if (n(view.tf) > most) return l.slice(i).find((tf) => n(tf) <= most) || l[l.length - 1];
+    if (n(view.tf) < RANGE_FEW) return l.slice(0, i).reverse().find((tf) => n(tf) >= RANGE_FEW && n(tf) <= most) || view.tf;
+    return view.tf;
+  }
+  // the end of the range on the chart: the replay's moment, else now
+  const rangeEnd = () => (chartObj.replay.on ? chartObj.replay.state().moment : Date.now());
+  // key: days, "ytd" (from the 1st of January, Berlin time) or "all" (from the coin's first candle). Answers how long it is,
+  // or null when another pick came first
+  async function showRange(key) {
+    if (!chartObj || !chartObj.bars.length || review || sim) return null;
+    const coin = view.coin, end = rangeEnd(), year = new Date(new Date(end).toLocaleString("en-US", { timeZone: "Europe/Berlin" })).getFullYear();
+    const first = key === "all" ? await chartObj.firstTime(coin).catch(() => null) : null;
+    if (coin !== view.coin || (key === "all" && first == null)) return null;
+    const ms = Math.max(3600000, key === "all" ? end - first : key === "ytd" ? end - (Date.UTC(year, 0, 1) - 3600000) : +key * 86400000), tf = rangeTf(ms);
+    chartObj.chart.priceScale("right").applyOptions({ autoScale: true });
+    if (tf === view.tf && chartObj.state.ready === `${coin}|${tf}` && (chartObj.bars[0].time <= end - ms || chartObj.state.done)) chartObj.showLast(ms);
+    else { view.tf = tf; save(); paintTfs(); await load(false, null, ms); }
+    return coin === view.coin && tf === view.tf && chartObj.state.ready === `${coin}|${tf}` ? ms : null;
   }
 
   // The Nexus table: per timeframe the internal structure, the swing structure and the EMA state, computed like TradingView's
@@ -922,10 +951,11 @@ const ChartView = (function () {
     else if (act === "indicators") { const on = !Indicators.added().some((k) => chartObj.layers[k] !== false); chartObj.setLayers(Object.fromEntries(Indicators.added().map((k) => [k, on]))); paintTable(); Legend.paint(); }
     else if (act === "full") $("cvFull").click();
   });
+  // Escape shuts it wherever the focus is, and does nothing more (22 Dec 2026: the same press ended the replay)
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape" || ctxEl.hidden || document.querySelector("dialog[open]")) return; e.preventDefault(); e.stopImmediatePropagation(); closeCtx(); $("cvChart").focus({ preventScroll: true }); }, true);
   ctxEl.addEventListener("keydown", (e) => {
     const bs = [...ctxEl.querySelectorAll("button:not(:disabled)")], i = bs.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); closeCtx(); }
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length]; if (n) n.focus(); }
   });
   document.addEventListener("pointerdown", (e) => { if (!ctxEl.hidden && !e.target.closest(".cv-ctx")) closeCtx(); });
   document.addEventListener("keydown", (e) => { if (e.altKey && e.key.toLowerCase() === "r" && chartObj && visible()) { e.preventDefault(); chartObj.reset(); } });
@@ -1047,7 +1077,9 @@ const ChartView = (function () {
     // the replay feature?"): the first moment it showed, kept across a timeframe switch, forgotten when it ends or the coin
     // changes. A lab day sets it to its Asia open (setOrigin)
     let origin = null;
-    const endReplay = () => { chartObj.replay.stop(); origin = null; }; // after: the stop's pause still says the replay is on
+    // a timeframe or a coin switched in the replay holds the candles around its moment only: the live chart is loaded again
+    // (22 Dec 2026: Jump to real time after a switch stood days back, and no live price came)
+    const endReplay = () => { chartObj.replay.stop(); origin = null; if (chartObj.state.live === false && !review && !sim && cut == null) load(true); }; // after: the stop's pause still says the replay is on
     function pick(on) { picking = pickingStart = on; paintTfs(); $("cvReplayPick").hidden = !on; $("cvChart").classList.toggle("rp-picking", on); if (!on) $("cvReplayCut").hidden = true; $("cvReplay").setAttribute("aria-pressed", String(on || (chartObj && chartObj.replay.on))); }
     // the cut line follows the pointer, on the candle it would start from; everything after it is shaded (what replay hides)
     $("cvChart").addEventListener("pointermove", (e) => {
@@ -1119,6 +1151,8 @@ const ChartView = (function () {
     function paint(s) {
       writeAddress();
       reviewResult();
+      // the header shows the replay's price, never today's. A replay on its way across a switch keeps it
+      if (s.on || !chartObj.state.pendingWas) headPrice(s.on && !review && !sim && chartObj.bars.length ? { coin: chartObj.coin, close: chartObj.bars[chartObj.bars.length - 1].close } : null);
       // the trader: "the replay reaches the latest possible candle it should enable the live price again by default"
       if (review && s.on && s.atEnd && !wasAtEnd && !following) { if (s.playing) chartObj.replay.pause(); follow(true); }
       else if (!review && !sim && cut == null && s.on && s.atEnd && !wasAtEnd && s.playing) { wasAtEnd = false; endReplay(); return; } // the Chart: played to the present, the live chart again (a Simulator day plays on: its edge moves)
@@ -1214,5 +1248,5 @@ const ChartView = (function () {
   // dialog: the table comes or goes at once (it waited for the next switch or its 30 s timer)
   Indicators.onChange(() => { Legend.paint(); const on = !!(chartObj && chartObj.shown().table), has = !!$("cvTable").querySelector("table"); if (on !== has) paintTable(); });
 
-  return { setReplayOrigin: (t) => Replay.setOrigin(t), setBlindClock(on) { blindClock = !!on; if (chartObj) { chartObj.setBlind(!!on); if (chartObj.replay.on) Replay.paint(chartObj.replay.state()); } }, get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, setDayDrawings, get preview() { return preview; }, openTrade, closeTrade, context, contextAt, backToEntry, picture, pictureTitle, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, pictureCanvas, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { setReplayOrigin: (t) => Replay.setOrigin(t), setBlindClock(on) { blindClock = !!on; if (chartObj) { chartObj.setBlind(!!on); if (chartObj.replay.on) Replay.paint(chartObj.replay.state()); } }, get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); }, showPosition, clearPosition, setReviewDrawings, setDayDrawings, get preview() { return preview; }, openTrade, closeTrade, showRange, context, contextAt, backToEntry, picture, pictureTitle, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, pictureCanvas, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

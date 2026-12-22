@@ -78,6 +78,8 @@
 .wl-grip:focus-visible { outline: none; }
 .wl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--line); flex: none; }
 .wl-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.wl-now { flex: 1; min-width: 0; font-size: var(--text-xs); line-height: 1.2; color: var(--ink2); } /* in a replay: whose prices these are */
+.wl-now[hidden], .cv-side.folded .wl-now { display: none; }
 .wl-fold .ic { transform: rotate(-90deg); }
 .cv-side.folded .wl-head { flex-direction: column; justify-content: flex-start; height: auto; padding: 8px 0; border-bottom: 0; }
 .cv-side.folded .wl-head h3 { writing-mode: vertical-rl; transform: rotate(180deg); margin-top: 8px; color: var(--ink2); }
@@ -200,9 +202,6 @@
 /* The layouts checked on every page at 360 to 1920px (2026-10-10). */
 /* the legend ends before the Nexus table, so it wraps instead of running under it */
 .cv-wrap:has(> .nx-table:not([hidden]):not(:empty)) > .cv-legend { max-width: calc(100% - 56px - 88px - 252px); }
-/* a narrow replay bar: the speed goes first, then the time; the buttons and the result stay */
-@container (max-width: 560px) { .rp-bar select, .rp-bar label[for="rpSpeed"] { display: none; } }
-@container (max-width: 440px) { .rp-bar .rp-time { display: none; } }
 /* the Review under 1280px: one column, the dragged panel width and the talk window's width give way (set after them) */
 @media (max-width: 1279px) {
   .review, .review.no-list { grid-template-columns: minmax(0, 1fr); }
@@ -264,6 +263,7 @@
    replay at a past time): the coin picker sits in the toolbar there. */
 .mk-strip { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .mk-strip .sym-pick { margin-right: 6px; }
+.mk-strip.in-replay .mk-stats > div:not(:first-child) { visibility: hidden; } /* a replay: today's numbers are none of its own */
 .mk-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
 .mk-stats > div { display: grid; gap: 4px; min-width: 7ch; }
 .mk-stats dt { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink3); line-height: 1; white-space: nowrap; }

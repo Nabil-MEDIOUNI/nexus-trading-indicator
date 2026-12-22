@@ -120,12 +120,19 @@ const pct = (a, b) => fmtNum((Math.abs(a - b) / b) * 100, 2) + "%";
 let toastTimer = null;
 // Screen readers get the message from a polite live region that is always in the page. The visible toast is a popover, so it also shows above open dialogs.
 function announce(msg) { const a = $("announcer"); a.textContent = ""; setTimeout(() => { a.textContent = msg; }, 40); }
+// the message stands above the chart's replay bar, never on its clock and its speed (22 Dec 2026)
+function clearBar(t) {
+  t.style.bottom = "";
+  const bar = $("cvReplayBar"), b = bar && bar.getClientRects()[0], q = t.getBoundingClientRect(); if (!b) return;
+  if (q.top < b.bottom + 8 && q.bottom > b.top - 8 && q.left < b.right && q.right > b.left) t.style.bottom = `${Math.round(innerHeight - b.top + 12)}px`;
+}
 function toast(msg, isError) {
   const t = $("toast");
   msg = plainText(msg);
   t.textContent = msg;
   t.classList.toggle("error", !!isError);
   try { if (!t.matches(":popover-open")) t.showPopover(); } catch (e) { /* popover not supported: the announcer still speaks */ }
+  clearBar(t);
   announce(msg);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { try { t.hidePopover(); } catch (e) { /* already hidden */ } }, isError ? 4500 : 2200);

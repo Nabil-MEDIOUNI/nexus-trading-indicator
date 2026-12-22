@@ -294,7 +294,7 @@ def save_mine(body):
         # what one page changed, merged into what is kept (drawing_changes.py), so two pages on one day never write over
         # each other's drawings (the stress of 21 Dec 2026) and a deleted one never comes back
         try:
-            put, drop, ages = drawing_changes.read(body)
+            put, drop, ages, back = drawing_changes.read(body)
         except drawing_changes.BadChange as e:
             raise HttpError(400, "bad_request", str(e)) from None
         check_drawings(put)
@@ -305,7 +305,7 @@ def save_mine(body):
             dropped = drawing_changes.replaced(kept, had.get("dropped"), items, now)
         else:
             items, dropped, _ = drawing_changes.merge(
-                kept, had.get("dropped"), put, drop, ages, now
+                kept, had.get("dropped"), put, drop, ages, now, back
             )
             check_drawings(items)
         _write(path, {"at": now, "drawings": items, "dropped": dropped})

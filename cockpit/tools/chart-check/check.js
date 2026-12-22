@@ -26,6 +26,7 @@ const drawn = (s) => JSON.stringify([s.ov?.swings?.live, s.ov?.swings?.labels.sl
 async function hold(p, tag, coin, tf, moment) {
   const late = await P.settle(p, coin, tf, moment), s = await P.snap(p), where = `${tag} ${coin} ${tf} ${iso(s.moment)}`;
   if (late) { checks++; report(where, { what: "the chart came to rest", expected: "within 20 s", got: late }); if (!s.ov || s.coin !== coin || s.tf !== tf) return s; }
+  if (s.moment == null) return s; // no replay there (the caller says so): nothing of the past to compare with
   const r = cmp(s, await D.at(coin, s.moment), { lowerLen: lower });
   checks += r.checks; cover[tf] = (cover[tf] || 0) + 1; for (const o of r.out) report(where, o);
   define(where, s, await D.at(coin, s.moment));
@@ -115,7 +116,7 @@ async function spoil(p, which) {
       const M = E.blockStart(s.bars.at(-1)[0], tf), day = P.berlinMidnight(...((d) => [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()])(new Date(M)));
       if (M > day) await go("replay near the present", [coin, tf, day, (M - day) / 6e4]);
     }
-  } catch (e) { checks++; report("check.js", { what: "stopped", expected: "a whole run", got: e.stack.slice(0, 200) }); }
+  } catch (e) { checks++; report("check.js", { what: "stopped", expected: "a whole run", got: e.stack.slice(0, 900) }); }
   finally {
     await b.browser.close();
     if (!arg("spoil", false)) { console.log("moments by timeframe " + JSON.stringify(cover) + `, ${Math.round((Date.now() - t0) / 1000)} s`); for (const [k, n] of [...kinds].sort((a, b) => b[1] - a[1])) console.log(`  ${n} x ${k}`); console.log("against the published definitions, on purpose in the trader's script or the platform, not counted as wrong:"); for (const [k, [a, n]] of notes) console.log(`  ${k}: ${a} of ${n}`); console.log(`TOTAL ${checks} checks, ${wrong} wrong`); code = wrong ? 1 : 0; }

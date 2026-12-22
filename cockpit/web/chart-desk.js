@@ -28,12 +28,13 @@
     x.fillStyle = "#e0e3eb"; x.fillRect(0, band - 1, wide, 1);
     return out;
   }
+  const berlinStamp = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}-${p.hour}-${p.minute}`; }; // Berlin time, as everywhere
   const shotBtn = $("cvShot");
   if (shotBtn) shotBtn.addEventListener("click", () => {
     const canvas = pictureOf(chart()); if (!canvas) { if (typeof toast === "function") toast("No chart to picture yet."); return; }
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
-    a.download = `nexus-${coinNow()}-${ChartView.view.tf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
+    a.download = `nexus-${coinNow()}-${ChartView.view.tf}-${berlinStamp(new Date())}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     if (typeof toast === "function") toast("The picture is in your downloads.");
   });
@@ -143,15 +144,22 @@
   });
 
   // ---- the bottom bar
+  // a range is lit only while the chart shows it: a zoom, a scroll, another timeframe or coin puts its light out
   const ranges = $("cvRanges");
-  if (ranges) ranges.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-range]"); if (!b) return;
-    const c = chart(); if (!c || !c.showLast) return;
-    const r = b.dataset.range;
-    if (r === "all") c.showLast(null);
-    else if (r === "ytd") { const y = new Date(new Date().getFullYear(), 0, 1).getTime(); const last = lastPrice() == null ? Date.now() : c.state.bars[c.state.bars.length - 1].time; c.showLast(Math.max(864e5, last - y)); }
-    else c.showLast(+r * 864e5);
-    ranges.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  let lit = null, litFrame = 0, watched = null, asked = 0;
+  const paintRange = () => ranges.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", String(!!lit && x.dataset.range === lit.key)));
+  function lookRange() {
+    litFrame = 0; const c = chart(); if (!lit || !c) return;
+    const s = c.viewSpan(), want = s && Math.max(s.last - lit.ms, s.first), close = Math.max(1.5 * c.tfMs(), lit.ms * 0.02);
+    if (!s || !s.end || c.coin !== lit.coin || Math.abs(s.from - want) > close) { lit = null; paintRange(); }
+  }
+  if (ranges) ranges.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-range]"), c = chart(); if (!b || !c) return;
+    if (watched !== c) { watched = c; c.chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (lit && !litFrame) litFrame = requestAnimationFrame(lookRange); }); }
+    const n = ++asked; lit = null; paintRange();
+    const ms = await ChartView.showRange(b.dataset.range); if (ms == null || n !== asked) return;
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (n !== asked) return; // the library shows a new range a frame later
+    lit = { key: b.dataset.range, ms, coin: c.coin }; paintRange(); lookRange();
   });
   const clock = $("cvClock");
   if (clock) {

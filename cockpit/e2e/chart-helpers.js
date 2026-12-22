@@ -19,4 +19,16 @@ async function openChart(page, hash = "#tab=chart") {
 const at = (page, t, p) => page.evaluate(([t, p]) => { const c = ChartView.chart, r = document.getElementById("cvChart").getBoundingClientRect(); return { x: r.left + c.xOf(t), y: r.top + c.series.priceToCoordinate(p) }; }, [t, p]);
 const bar = (page, i) => page.evaluate((i) => { const b = ChartView.chart.bars; return b[i < 0 ? b.length + i : i]; }, i);
 
-module.exports = { chartStart, openChart, at, bar };
+// the replay bar: the clock and the speed on the screen, every control whole, none touching, none over the chart
+const barFaults = (page) => page.evaluate(() => {
+  const bar = document.getElementById("cvReplayBar"), R = bar.getBoundingClientRect(), bad = [], seen = [...bar.children].filter((e) => !e.matches(".sr, .play-sep") && e.getClientRects().length);
+  for (const id of ["rpTime", "rpSpeed"]) if (!seen.some((e) => e.id === id)) bad.push(`${id} does not show`);
+  const box = seen.map((e) => [e.id, e.getBoundingClientRect()]);
+  for (const [id, q] of box) if (q.left < R.left + 4 || q.right > R.right - 4 || q.top < R.top + 4 || q.bottom > Math.min(R.bottom, innerHeight) - 4) bad.push(`${id} at the edge or cut`);
+  for (let i = 0; i < box.length; i++) for (let k = i + 1; k < box.length; k++) { const a = box[i][1], b = box[k][1]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${box[i][0]} lies on ${box[k][0]}`); }
+  const t = document.getElementById("rpTime"); if (t.scrollWidth > t.clientWidth + 1) bad.push("the clock is cut"); if (t.getBoundingClientRect().height > 40) bad.push("the clock breaks over two lines");
+  if (document.getElementById("cvChart").getBoundingClientRect().bottom > R.top + 1) bad.push("the bar lies on the chart");
+  return bad;
+});
+
+module.exports = { chartStart, openChart, at, bar, barFaults };

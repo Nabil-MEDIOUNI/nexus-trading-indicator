@@ -720,12 +720,6 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   html.review-on .cv-wrap.dt-open > .dt-bar button { width: 40px; height: 40px; flex: none; }
   html.review-on .cv-wrap > .cv-legend { left: 8px; max-width: calc(100% - 96px); font-size: 12px; }
   html.review-on .cv-wrap.dt-open > .cv-legend { left: 56px; max-width: calc(100% - 144px); }
-  /* the replay bar: its buttons scroll inside it, none is cut */
-  html.review-on .cv-wrap > .rp-bar { justify-content: flex-start; gap: 2px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
-  html.review-on .cv-wrap > .rp-bar .btn { padding: 0 8px; }
-  html.review-on .cv-wrap > .rp-bar .rp-result { min-width: 0; max-width: 11ch; white-space: normal; font-size: 12px; line-height: 1.15; } /* 11ch: room for Play backward (2026-12-14) */
-  html.review-on .cv-wrap > .rp-bar::-webkit-scrollbar { display: none; }
-  html.review-on .cv-wrap > .rp-bar > * { flex: none; }
   /* the trade's page: one left edge, 16px from the screen's */
   .review-detail { padding: 16px 16px 24px; }
   .review-path { margin-left: -16px; margin-right: -16px; }

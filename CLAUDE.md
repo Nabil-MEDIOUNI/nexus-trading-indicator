@@ -78,7 +78,8 @@ percent of the balance that day started with. Live starts paused.
   `.review-dlg`, the global `input` and `select`). Never style a control from scratch.
 - **Every drawing is its own, on every chart** (`web/draw-tools.js`). Its id is unlike any other, its style is its own: a template,
   a setting or an undo touches that one only, and the next new one of the tool starts from the last style. A save sends what
-  changed (`put`, `drop`) and the server merges it by id. A trial, a playground day, a lab day, a Simulator day and a review keep
+  changed (`put`, `drop`, and `back` for an undo that brings a deleted one back) and the server merges it by id. Two tabs on one chart take over each
+  other's changes (`hear`). A trial, a playground day, a lab day, a Simulator day and a review keep
   their drawings to themselves, never with the coin's (`e2e/chart-mix.spec.js`, `tests/test_chart_drawings.py`). A change the
   desk did not take is kept in the browser and sent again, after a reload too (`DrawTools.unsaved`, `DrawTools.box`). The
   server remembers a deleted id (`server/drawing_changes.py`), so an older kept change never brings it back

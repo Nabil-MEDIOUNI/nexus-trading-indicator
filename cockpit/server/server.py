@@ -943,7 +943,11 @@ class AppHandler(
                 n = chart_drawings.save_drawings(d.get("coin"), d.get("drawings"))
                 return self._json(200, {"ok": True, "saved": n})
             got = chart_drawings.merge_drawings(
-                d.get("coin"), d.get("put") or [], d.get("drop") or [], d.get("ages")
+                d.get("coin"),
+                d.get("put") or [],
+                d.get("drop") or [],
+                d.get("ages"),
+                d.get("back"),
             )
             self._json(200, {"ok": True, **got})
         elif parsed.path == "/api/reviews/trades":

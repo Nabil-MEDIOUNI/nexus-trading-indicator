@@ -32,6 +32,11 @@ def ray(name, p=99.5):
     }
 
 
+def changes(put, drop, ages, back):
+    got = {"put": list(put), "drop": list(drop), "ages": ages}
+    return got if back is None else {**got, "back": back}
+
+
 class Kept:
     """What each store must do. ask(put, drop, ages) saves and list() reads, both by the store's own way."""
 
@@ -59,6 +64,18 @@ class Kept:
             [d["points"][0]["p"] for d in self.list() if d["id"] == "a"], [99.5]
         )
 
+    def test_a_change_of_a_drawing_deleted_elsewhere_never_brings_it_back(self):
+        self.ask(put=[ray("a"), ray("b")], back=[])
+        self.ask(drop=["a"], ages={"a": MIN}, back=[])  # deleted in the first tab
+        # the second still shows it, and he moves the ghost: newer than the delete, and still gone
+        self.ask(put=[ray("a", 98.0), ray("c")], ages={"a": 0, "c": 0}, back=[])
+        self.assertEqual(self.names(), ["b", "c"])
+        # only the undo of a delete, which the page names, brings it back
+        self.ask(put=[ray("a", 98.5)], ages={"a": 0}, back=["a"])
+        self.assertEqual(sorted(self.names()), ["a", "b", "c"])
+        self.ask(put=[ray("a", 97.0)], ages={"a": 0}, back=[])  # and it moves again
+        self.assertIn(97.0, [d["points"][0]["p"] for d in self.list()])
+
     def test_a_page_of_before_sends_no_ages_and_still_saves(self):
         self.ask(put=[ray("a")])
         self.ask(drop=["a"])
@@ -73,8 +90,8 @@ class Coin(Kept, unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def ask(self, put=(), drop=(), ages=None):
-        return chart_drawings.merge_drawings("BTC", list(put), list(drop), ages)
+    def ask(self, put=(), drop=(), ages=None, back=None):
+        return chart_drawings.merge_drawings("BTC", list(put), list(drop), ages, back)
 
     def list(self):
         return chart_drawings.load_drawings("BTC")
@@ -100,6 +117,12 @@ class Coin(Kept, unittest.TestCase):
         chart_drawings.merge_drawings("ETH", [ray("a")], [], {"a": MIN})
         self.assertEqual([d["id"] for d in chart_drawings.load_drawings("ETH")], ["a"])
 
+    def test_the_ids_brought_back_must_be_a_list_of_ids(self):
+        for bad in ("a", {"a": 1}, [1], [""]):
+            with self.assertRaises(HttpError):
+                self.ask(put=[ray("a")], back=bad)
+        self.assertEqual(self.list(), [])
+
     def test_ages_that_cannot_be_read_are_refused(self):
         for bad in ([], {"a": -1}, {"a": "now"}, {"a": True}, {"a": float("nan")}):
             with self.assertRaises(HttpError):
@@ -117,10 +140,8 @@ class PlaygroundDay(Kept, unittest.TestCase):
 
     day = {"coin": "BTC", "from": "2024-03-06T23:00Z"}
 
-    def ask(self, put=(), drop=(), ages=None):
-        return day_playground.save_mine(
-            {**self.day, "put": list(put), "drop": list(drop), "ages": ages}
-        )
+    def ask(self, put=(), drop=(), ages=None, back=None):
+        return day_playground.save_mine({**self.day, **changes(put, drop, ages, back)})
 
     def list(self):
         return day_playground.drawings(self.day["coin"], self.day["from"])["mine"]
@@ -144,11 +165,11 @@ class Review(Kept, unittest.TestCase):
             },
         )["id"]
 
-    def ask(self, put=(), drop=(), ages=None):
+    def ask(self, put=(), drop=(), ages=None, back=None):
         return reviews_store.update(
             self.dir,
             self.id,
-            {"drawn": {"put": list(put), "drop": list(drop), "ages": ages}},
+            {"drawn": changes(put, drop, ages, back)},
         )
 
     def list(self):
@@ -202,8 +223,8 @@ class SimulatorDay(Kept, TP.DayBase):
         self.n += 1
         return self.req("PUT", self.url + "/drawings", body, key=key or f"draw{self.n}")
 
-    def ask(self, put=(), drop=(), ages=None):
-        st, _, body = self.send({"put": list(put), "drop": list(drop), "ages": ages})
+    def ask(self, put=(), drop=(), ages=None, back=None):
+        st, _, body = self.send(changes(put, drop, ages, back))
         self.assertEqual(st, 200, body)
         return body
 

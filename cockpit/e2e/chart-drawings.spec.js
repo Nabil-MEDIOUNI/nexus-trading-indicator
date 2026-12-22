@@ -383,7 +383,7 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.tools.list.length === 0);
   });
 
-  test("the arrow keys move the selected drawing as TradingView's: a candle sideways, a tick up or down, Shift ten, one undo a press", async ({ page }) => {
+  test("the arrow keys move the selected drawing: a candle sideways, a step he can see up or down, Shift ten, one undo a press", async ({ page }) => {
     // 2026-10-31, the trader: "i should be able to navigate the position or any other tool like in tradingview when selected
     // with the keyboard". TradingView (read through the MCP): any arrow moves the selected drawing, one bar or one price step
     await openChart(page);
@@ -392,14 +392,17 @@ test.describe("the drawing tools", () => {
     await page.mouse.click(p.x, p.y);
     await page.waitForFunction(() => ChartView.tools.list.length === 1);
     const pts = () => page.evaluate(() => ChartView.tools.list[0].points.map((q) => ({ t: q.t, p: q.p })));
-    const tf = await page.evaluate(() => ChartView.chart.tfMs()), tick = await page.evaluate(() => ChartView.chart.series.options().priceFormat.minMove);
+    const tf = await page.evaluate(() => ChartView.chart.tfMs());
     const was = await pts();
     const near = (a, b) => a.every((q, i) => q.t === b[i].t && Math.abs(q.p - b[i].p) < 1e-9);
     const by = (dt, dp) => was.map((q) => ({ t: q.t + dt, p: q.p + dp }));
     await page.keyboard.press("ArrowRight");
     expect(near(await pts(), by(tf, 0))).toBe(true); // the whole position one candle on: entry, stop, target and right edge
     await page.keyboard.press("ArrowUp");
-    expect(near(await pts(), by(tf, tick))).toBe(true); // one tick up, all its prices together
+    const tick = (await pts())[0].p - was[0].p; // a pixel of the scale or a little more (22 Dec 2026: a tick of 0.01 on BTC moved nothing he could see)
+    const px = await page.evaluate(([a, b]) => { const s = ChartView.chart.series; return s.priceToCoordinate(a) - s.priceToCoordinate(b); }, [was[0].p, was[0].p + tick]);
+    expect(px).toBeGreaterThan(0.99); expect(px).toBeLessThan(6);
+    expect(near(await pts(), by(tf, tick))).toBe(true); // all its prices together
     await page.keyboard.press("Control+ArrowLeft"); // TradingView reads no modifier there: the same one candle
     expect(near(await pts(), by(0, tick))).toBe(true);
     await page.keyboard.press("Shift+ArrowDown"); // Shift: ten
