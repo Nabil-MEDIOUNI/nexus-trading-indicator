@@ -142,6 +142,7 @@
           if (hit) { if (!hit.text.split(" · ").includes(it.text)) hit.text += " · " + it.text; continue; }
           const one = Object.assign({}, it); merged.push(one); if (key) byPrice.set(key, one);
         }
+        let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -153,11 +154,19 @@
           const w = ctx.measureText(it.text).width / hr, h = size + 2, right = it.side === "right";
           const align = right ? "left" : it.align || "center";
           let left = right ? x0 + 4 : align === "left" ? x0 : x0 - w / 2;
-          const top = right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          // a level's name whose place is past the right edge stands at the edge, on its line, so a level is never a line without a
+          // name (22 Dec 2026: on the live chart the names of the previous 4H and daily levels were cut off)
+          const edge = W / hr - w - 4, x1 = it.pinFrom != null ? this.x(it.pinFrom) : null, pinned = right && x1 != null && x1 < edge && left > edge;
+          if (pinned) { // left of the Nexus table when the level runs behind it
+            left = edge;
+            if (table === undefined) { const e = this.owner.chart ? document.getElementById("cvTable") : null, a = e && e.offsetWidth ? e.getBoundingClientRect() : null, o = a && this.owner.chart.chartElement().getBoundingClientRect(); table = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null; }
+            if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
+          }
+          const top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
           for (let k = 0; k < 8; k++) {
             const hitBox = placed.find((r) => left < r.x2 && left + w > r.x1 && top < r.y2 && top + h > r.y1);
             if (!hitBox) break;
-            left = hitBox.x2 + 3;
+            left = pinned ? hitBox.x1 - w - 3 : hitBox.x2 + 3;
           }
           placed.push({ x1: left, x2: left + w, y1: top, y2: top + h });
           this.labelLayout.push({ text: it.text, left, right: left + w, top, bottom: top + h });
@@ -465,6 +474,7 @@
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
       const keep = o.view && !Number.isFinite(o.view.gap) ? o.view : o.keepView && state.tf && state.tf !== tf ? viewNow() : null; // a timeframe switch keeps the view; o.view: the view the trader left this chart with (a change of tab and back)
       const seq = ++state.seq;
+      rp.moved = false;
       wakeReplays(); // a replay waiting for the load before sees the newer one and gives way
       rp.centre = !!o.centre;
       Object.assign(state, { coin, tf, ctx: {}, done: false, ready: null, full: null }); // full: the drawings are made with every higher timeframe (the quick paint has the stored ones only)
@@ -488,10 +498,14 @@
         // 2026-11-18: every live chart takes the quick path. A week, a month and a futures market have no candles on the socket:
         // their forming candle comes in the stored answer (built from the stored minutes, at once) and again, whole, in the full one
         const to = Math.min(end + ms, from + 4900 * ms), quick = live, ownForming = live && (!WS_TF[tf] || (typeof NexusMarkets !== "undefined" && NexusMarkets.isFutures(coin)));
+        // a chart of the past ends where its own candles end, and its higher timeframes end there too (22 Dec 2026: a day of 2020
+        // asked with no end took its 4H and daily candles from today. The replay cut every one of them as the future, so the
+        // previous 4H and daily levels, the 1H swings and the higher timeframes' gaps never showed)
+        if (!live) state.end = Math.min(end, to - ms);
         // a replay's forming candle comes with them: the first drawing is already the one at the moment (2026-10-04: it came ~50 ms
         // later, so every switch drew the Nexus layers twice and they moved under the trader's eyes)
         const open = was ? CandleClient.openAt(tf, was.t) : 0;
-        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, ownForming, quick), fetchContext(coin, tf, from, quick, live ? undefined : end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
+        const [{ bars }, ctx, forming] = await Promise.all([fetchCandles(coin, tf, from, to, ownForming, quick), fetchContext(coin, tf, from, quick, live ? undefined : state.end), was ? CandleClient.formingAt(coin, tf, open, was.t).catch(() => null) : null]);
         if (seq !== state.seq) return;
         state.ctx = ctx;
         // the library shows new data at once but applies a new visible range one frame later: a picture of the chart as it was
@@ -586,7 +600,7 @@
 
     // the candles of the higher timeframes the Nexus indicator asks for: 1H (the structure below 1H, with the 1H swing warm-up
     // before the first chart candle), 4H, Daily and Weekly (the previous-period levels). The forming candle is included.
-    const CTX_WARM_H = 450;
+    const CTX_WARM_H = 450, WARM = 1000; // WARM: the candles of a higher timeframe a live chart has (CandleClient.recent)
     // ---- replay, like TradingView's Bar Replay: the chart ends at a chosen candle and moves forward one candle at a time. Every
     // drawing is computed from the candles up to it, and the higher timeframes are cut there too (their candle that is still
     // open then is built from the chart's own candles), so the chart shows exactly what each drawing knew at that moment.
@@ -646,7 +660,8 @@
       const end = last.time + TF_MS[state.tf];
       for (const [k, list] of Object.entries(rp.ctxAll || {})) {
         const span = SPAN[k], start = periodStart(last.time, span);
-        const closed = (list || []).filter((x) => x.time + span <= end && x.time < start);
+        let closed = (list || []).filter((x) => x.time + span <= end && x.time < start);
+        if (k !== "h1" && closed.length > WARM) closed = closed.slice(-WARM); // as many as the live chart has (the 1H runs along the whole chart)
         const inside = b.filter((x) => x.time >= start); // the open higher-timeframe candle, from the chart's candles so far
         if (inside.length) closed.push({ time: start, open: inside[0].open, high: Math.max(...inside.map((x) => x.high)), low: Math.min(...inside.map((x) => x.low)), close: inside[inside.length - 1].close, volume: inside.reduce((a, x) => a + (x.volume || 0), 0) });
         out[k] = closed;
@@ -674,8 +689,15 @@
       if (rp.frame) { frameView(); return; } // a replay held to one span (setFrame, the lab's bridge: the example's day)
       chart.timeScale().setVisibleLogicalRange({ from: base() + rp.i - width + gap, to: base() + rp.i + gap });
     }
+    // a replay takes the candles on the chart. On a live chart scrolled back, the higher timeframes hold today's last ones only: the
+    // ones of the candles he scrolled to are asked for, else a replay started there has no 4H or daily candle before it
+    function enter() {
+      if (rp.on) return;
+      rp.all = state.bars.slice(); rp.ctxAll = state.ctx;
+      if (state.live !== false && state.bars.length > PAGE + 1) loadContext(true);
+    }
     function startHere(moment, partial, fresh) {
-      if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
+      enter();
       place(lastClosed(rp.all, moment), moment, partial, fresh);
     }
     function replayShow(full) {
@@ -717,13 +739,14 @@
     }
     self.replay = {
       get on() { return rp.on; },
+      get moved() { return rp.on && rp.moved === true; }, // he stepped or played since the chart was loaded: nothing places it again
       // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
       range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
       state: () => ({ on: rp.on, playing: !!rp.timer && rp.dir > 0, backward: !!rp.timer && rp.dir < 0, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= edge() - (edge() % MIN), atStart: rp.on && rp.moment != null && ((rp.start != null && rp.moment - TF_MS[state.tf] < rp.start) || (state.done && !rp.partial && rp.i <= 1)) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
         if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
-        if (!rp.on) { rp.all = state.bars.slice(); rp.ctxAll = state.ctx; }
+        enter();
         let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time <= t) i = k;
         place(i, rp.all[Math.max(1, i)].time + TF_MS[state.tf], null);
         return true;
@@ -748,7 +771,7 @@
         startHere(moment, partial);
         return true;
       },
-      step(n = 1) {
+      step(n = 1) { rp.moved = true;
         if (!rp.on) return;
         if (rp.dir < 0) self.replay.pause(); // a step forward ends the backward play
         if (rp.all.length - 1 - rp.i < 100) extendReplay(); // fetched ahead; a step at the very end waits for it, Play keeps going
@@ -761,7 +784,7 @@
       },
       // back(n): n candles earlier (the trader, 2026-10-06: "i want back button"). From a moment inside a candle: first to that
       // candle's open. The play stops; the chart is drawn as at that earlier moment (as Go to does).
-      back(n = 1) {
+      back(n = 1) { rp.moved = true;
         if (!rp.on || rp.moment == null) return false;
         self.replay.pause();
         if (n === 1) return Promise.resolve(stepBack() === "moved"); // one candle: the same step as the backward play, the view kept
@@ -770,9 +793,9 @@
       },
       // the speed is kept by the clock, not by the timer: a tick steps as many candles as the time since Play asks, so 30 candles/s
       // is 30 a second (2026-12-21, the stress of the day playground: one candle a tick of at least 50 ms held it at 20)
-      play(perSecond = 1) { if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; const t0 = performance.now(); let done = 0; rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; if (due > 0) { done += due; self.replay.step(due); } }, Math.min(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      play(perSecond = 1) { rp.moved = true; if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; const t0 = performance.now(); let done = 0; rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; if (due > 0) { done += due; self.replay.step(due); } }, Math.min(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
       // the play backward, at the same speeds: candle by candle to the first moment the chart can show, then it pauses
-      playBack(perSecond = 1) {
+      playBack(perSecond = 1) { rp.moved = true;
         if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = -1;
         const t0 = performance.now(); let done = 0;
         rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; for (let k = 0; k < due; k++) { done++; if (stepBack() === "start") { self.replay.pause(); return; } } }, Math.min(50, 1000 / perSecond));
@@ -810,20 +833,33 @@
 
     // quick: stored candles only (no forming one, no wait on Kraken), for the swap; the full context follows a moment later
     // end: the chart's last moment (a chart of the past takes its higher timeframes from that past, not from today: 2026-10-04)
-    async function fetchContext(coin, tf, first, quick, end) {
-      const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = Number.isFinite(end), want = {};
+    // A range over what one request may ask for is asked in parts
+    async function rangeOf(coin, tf, from, to, forming) {
+      const ms = TF_MS[tf], cuts = []; for (let a = from; a < to; a += 4900 * ms) cuts.push([a, Math.min(to, a + 4900 * ms)]);
+      const got = await Promise.all(cuts.map(([a, z], i) => fetchCandles(coin, tf, a, z, forming && i === cuts.length - 1))), by = new Map();
+      for (const g of got) for (const b of g.bars) by.set(b.time, b);
+      return { bars: [...by.values()].sort((a, b) => a.time - b.time) };
+    }
+    // the past, or a replay: it may stand at any candle from the first on, so each higher timeframe reaches as far before the
+    // first as a live chart has before now
+    async function fetchContext(coin, tf, first, quick, end, replay) {
+      const ms = TF_MS[tf], realNow = Date.now(), now = Number.isFinite(end) ? Math.min(end, realNow) : realNow, past = Number.isFinite(end), deep = past || !!replay, want = {};
       if (ms < 15 * MIN) want.m15 = ["15m", Math.max(first - 200 * 15 * MIN, now - 4900 * 15 * MIN)]; // the 15m gaps on 1m and 5m (2026-10-04)
       if (ms < 60 * MIN) want.h1 = ["1h", Math.max(first - CTX_WARM_H * 3600000, now - 4900 * 3600000)];
       if (ms <= 60 * MIN) want.h4 = ["4h", now - 320 * 14400000]; // enough for the 4H S/R channels and liquidity
       if (ms <= 240 * MIN) want.d = ["1d", now - 30 * 86400000];
       if (ms === 1440 * MIN) want.w = ["1w", now - 30 * 604800000];
-      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (quick ? fetchCandles(coin, ctf, Math.floor(from / TF_MS[ctf]) * TF_MS[ctf], Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] + TF_MS[ctf], false, true) : !past && from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(coin, ctf) : fetchCandles(coin, ctf, from, past ? Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] : now + TF_MS[ctf], !past)).then((r) => (past ? { bars: r.bars.filter((x) => x.time + TF_MS[ctf] <= now) } : r)).then((r) => [k, r.bars], () => [k, []])));
+      if (deep) for (const w of Object.values(want)) w[1] = Math.floor(Math.min(first, now) / TF_MS[w[0]]) * TF_MS[w[0]] - WARM * TF_MS[w[0]];
+      const got = await Promise.all(Object.entries(want).map(([k, [ctf, from]]) => (quick ? fetchCandles(coin, ctf, Math.floor(from / TF_MS[ctf]) * TF_MS[ctf], Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] + TF_MS[ctf], false, true) : !deep && from >= now - 999 * TF_MS[ctf] ? CandleClient.recent(coin, ctf) : (deep ? rangeOf : fetchCandles)(coin, ctf, from, past ? Math.floor(now / TF_MS[ctf]) * TF_MS[ctf] : now + TF_MS[ctf], !past)).then((r) => (past ? { bars: r.bars.filter((x) => x.time + TF_MS[ctf] <= now) } : r)).then((r) => [k, r.bars], () => [k, []])));
       return Object.fromEntries(got);
     }
-    async function loadContext() {
+    let ctxAsk = 0;
+    async function loadContext(entering) {
       const b = state.bars; if (!b.length) { if (state.ready === `${state.coin}|${state.tf}`) state.full = state.ready; return; } // no candles: nothing more to draw
-      const seq = state.seq, got = await fetchContext(state.coin, state.tf, b[0].time, false, state.live === false ? state.end : undefined);
-      if (seq !== state.seq) return;
+      const seq = state.seq, ask = ++ctxAsk, replay = rp.on || entering === true, all = (replay && rp.all) || b;
+      // a replay that went on past the chart's first end keeps the higher timeframes up to where it is
+      const got = await fetchContext(state.coin, state.tf, all[0].time, false, state.live === false ? Math.max(state.end, all[all.length - 1].time + (replay ? TF_MS[state.tf] : 0)) : undefined, replay);
+      if (seq !== state.seq || ask !== ctxAsk) return; // another load, or a later ask of the same one
       if (rp.on) { rp.ctxAll = got; state.ctx = cutCtx(); render(); state.full = `${state.coin}|${state.tf}`; return; } // replay: only what was known then
       state.ctx = got;
       render();
@@ -949,7 +985,7 @@
         // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
         if (on.levels) for (const x of ov.levels) {
           items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: C.levels, width: 1 });
-          items.push({ type: "label", t: x.t2, p: x.y, text: x.text, color: C.levels, side: "right", size: FONT.small });
+          items.push({ type: "label", t: x.t2, p: x.y, text: x.text, color: C.levels, side: "right", size: FONT.small, pinFrom: x.t1, bg: "rgba(255,255,255,0.85)" });
         }
         // EMA channel and its fill
         if (on.ema) {
@@ -982,7 +1018,7 @@
           for (const x of aroundPrice(unswept, (x) => x.y, (x) => x.y, last.close)) {
             state.liqHtf.push({ name: `Liq (${name})`, price: x.y, since: x.t1 });
             items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: `rgba(${c},0.85)`, width: 1, dash: "dotted" });
-            items.push({ type: "label", t: Math.min(x.t2, last.time + 20 * ms), p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny });
+            items.push({ type: "label", t: Math.min(x.t2, last.time + 20 * ms), p: x.y, text: `Liq (${name})`, color: `rgba(${c},1)`, side: "right", size: FONT.tiny, pinFrom: x.t1 });
           }
         }
       }

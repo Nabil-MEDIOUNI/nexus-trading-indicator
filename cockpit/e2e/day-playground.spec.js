@@ -263,3 +263,32 @@ test("a drawing of the skill that comes in while he draws never takes his from h
   await page.evaluate(() => ChartView.tools.undo());
   expect(await page.evaluate(() => ChartView.tools.list.map((d) => d.id))).toEqual(["skill-1"]);
 });
+
+// 22 Dec 2026, the trader: "why i don't see previous daily and 4H levels?". A day's higher timeframes were asked up to today, and
+// the replay cut them all as the future: no level, no 1H swing, no higher timeframe's gap. Checked against the saved candles
+test("the previous 4H and daily levels are the day's own on every timeframe, through steps, a jump and far on", async ({ page }) => {
+  await page.goto(DAY);
+  const at = (key, span, t) => { const to = Math.floor(t / span) * span, l = ALGO[key].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time < to); return l[l.length - 1]; };
+  const check = async (tf) => {
+    await page.waitForFunction((k) => ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.full === k, `BTC|${tf}`);
+    const g = await page.evaluate(() => { const c = ChartView.chart; return { t: c.bars.at(-1).time, lv: Object.fromEntries(c.state.overlay.levels.map((x) => [x.text, x.y])), late: Object.values(c.state.ctx).some((l) => l.length && l.at(-1).time > c.bars.at(-1).time), h1: (c.state.ctx.h1 || []).length }; });
+    const d = at("d", 86400000, g.t), h = at("h4", 14400000, g.t);
+    expect(g.lv, tf).toEqual(Object.assign({ PDH: d.high, PDL: d.low }, tf === "4h" ? {} : { P4HH: h.high, P4HL: h.low }));
+    expect(g.late, `${tf}: nothing later than the moment`).toBe(false);
+    if (tf === "5m" || tf === "15m") expect(g.h1).toBeGreaterThan(300); // the 1H swings have their candles
+  };
+  await check("5m");
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), NINE); await expect.poll(() => page.evaluate(() => ChartView.chart.moment())).toBe(NINE); await check("5m");
+  await page.evaluate(() => { for (let i = 0; i < 60; i++) ChartView.chart.replay.step(1); }); await check("5m");
+  await page.evaluate(() => { for (let i = 0; i < 90; i++) ChartView.chart.replay.back(1); }); await check("5m");
+  for (const tf of ["15m", "1h", "4h"]) { await page.locator(`#cvTfs [data-tf="${tf}"]`).click(); await check(tf); }
+});
+
+test("steps made while the day is still loading stay: the replay never goes back to 01:00 by itself", async ({ page }) => {
+  await page.route(/\/api\/candles\?.*tf=(1h|4h|1d|15m)/, async (route) => { await new Promise((ok) => setTimeout(ok, 600)); return route.fallback(); }); // the higher timeframes come late
+  await page.addInitScript(() => { const go = setInterval(() => { try { if (ChartView.chart && ChartView.chart.replay.on) { clearInterval(go); for (let i = 0; i < 12; i++) ChartView.chart.replay.step(1); window.__at = ChartView.chart.moment(); } } catch (e) { /* not there yet */ } }, 1); });
+  await page.goto(DAY);
+  await page.waitForFunction(() => window.__at && ChartView.chart.state.full);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => ChartView.chart.moment() - window.__at)).toBe(0);
+});

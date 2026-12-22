@@ -390,3 +390,17 @@ test("on a tablet the watchlist opens over the chart and the chart keeps its wid
   await page.locator('#cvRail [data-panel="watchlist"]').click();
   await expect(page.locator("#cvSide")).toBeHidden();
 });
+
+// 22 Dec 2026: on the live chart the names stood 20 candles past the last one, off the screen, so each level was a line without a name
+for (const width of [1440, 1024, 390]) test(`the previous levels keep their names on the live chart at ${width} px, clear of the Nexus table`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(`/chart/ALGO/15m?asof=${ASOF}`);
+  await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.full === "ALGO|15m");
+  const seen = () => page.evaluate(() => {
+    const c = ChartView.chart, d = c.layer, h = c.chart.paneSize().height, w = c.chart.timeScale().width(), o = c.chart.chartElement().getBoundingClientRect(), t = document.getElementById("cvTable"), a = t && t.offsetWidth ? t.getBoundingClientRect() : null;
+    const on = c.state.overlay.levels.filter((x) => { const y = c.series.priceToCoordinate(x.y); return y > 14 && y < h; }).map((x) => x.text), at = d.labelLayout.filter((l) => /P4H|PD[HL]/.test(l.text));
+    return { on, missing: on.filter((n) => !at.some((l) => l.text.split(" · ").includes(n) && l.left >= 0 && l.right <= w)), hidden: a ? at.filter((l) => l.right > a.left - o.left && l.left < a.right - o.left && l.bottom > a.top - o.top && l.top < a.bottom - o.top).map((l) => l.text) : [] };
+  });
+  await expect.poll(async () => (await seen()).on.length).toBeGreaterThan(0);
+  const s = await seen(); expect(s.missing).toEqual([]); expect(s.hidden).toEqual([]);
+});
