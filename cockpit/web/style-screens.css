@@ -263,6 +263,16 @@
   .dt-tabs { overflow-x: auto; scrollbar-width: none; }
   .dt-tabs button { flex: none; min-height: 44px; }
 }
+/* The settings of a drawing and of an indicator at every width: the title with its close icon on one line, the fields scroll
+   between the head and the foot, and the foot's buttons are always whole, wrapped when they need two lines (22 Dec 2026: 11 of
+   their 36 px showed) */
+dialog.ind-dlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog.ind-dlg > :is(.ind-head, .ind-foot) { flex: none; }
+dialog.ind-dlg > .ind-body { flex: 1 1 auto; min-height: 0; max-height: none; }
+dialog.ind-dlg > .ind-foot { flex-wrap: wrap; }
+.ind-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ind-title h2 { min-width: 0; overflow-wrap: anywhere; }
+.ind-title h2:focus { outline: none; }
 /* Reviews on a phone: System fixes keeps its own head, list and foot with the phone's 16px edge, its filters two to a row,
    the search box at full width. The talk with Claude: every button a 44px target. */
 @media (max-width: 767px) {
@@ -920,6 +930,20 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 .rp-bar #playDate[aria-pressed="true"] { color: var(--accent); }
 .rp-bar #playLeave { margin-left: 8px; display: inline-flex; align-items: center; gap: 6px; }
 @container (max-width: 700px) { .rp-bar #playLeave { margin-left: 0; padding: 0 6px; } .rp-bar .play-word { display: none; } }
+/* the replay bar of the Chart page on a phone: two rows, the play and its speed, then the clock and the rest, so nothing is left
+   out (22 Dec 2026: a day at 390 px had no clock and no speed). The chart ends 96 px higher, the bar covers no candle */
+@media (max-width: 640px) {
+  html[data-tab="chart"] .cv-wrap:has(> .rp-bar:not([hidden])) > :is(.cv-chart, .dt-bar) { bottom: 96px; }
+  html[data-tab="chart"] .cv-wrap:has(> .rp-bar:not([hidden])) > .rp-bar { height: 96px; padding: 8px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px; } /* 4 and 4 around the break: 8 between the rows */
+  html[data-tab="chart"] .cv-wrap > .rp-bar::before { content: ""; order: 1; flex: 0 0 100%; height: 0; } /* the second row starts here */
+  html[data-tab="chart"] .cv-wrap > .rp-bar > :is(#rpTime, #rpTime ~ *) { order: 2; }
+  html[data-tab="chart"] .cv-wrap > .rp-bar > #rpTime { display: block; }
+  html[data-tab="chart"] .cv-wrap > .rp-bar > :is(#rpSpeed, label[for="rpSpeed"]) { display: inline-block; }
+  html[data-tab="chart"] .cv-wrap > .rp-bar > button { min-width: 36px; height: 36px; }
+}
+.cv-chart:focus { outline: none; }
+.cv-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dt-menu .dt-icon[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .lab-panel .lab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lab-panel .lab-said { min-height: 1lh; margin: 8px 0 16px; color: var(--ink2); }
 .lab-panel .lab-list-title { margin: 0 0 8px; }

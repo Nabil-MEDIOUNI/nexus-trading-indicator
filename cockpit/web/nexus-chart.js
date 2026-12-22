@@ -522,7 +522,7 @@
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
         if (was && bars.length) {
-          const i = lastClosed(bars, was.t), ok = bars[Math.max(1, i)].time + ms === open;
+          const i = lastClosed(bars, was.t), ok = tf === "1M" ? bars[Math.max(1, i)].time + ms === open : bars[Math.max(1, i)].time + ms <= open; // a quiet stretch before the forming candle is no gap
           startHere(was.t, ok ? forming : null, (o.view && Number.isFinite(o.view.gap) && o.view) || !!o.fresh); // draws once, at the moment
           state.pendingWas = null;
           if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
@@ -635,15 +635,22 @@
       // a Simulator day's edge (rp.limit) is final: a candle that closes at it is a closed one, and its forming candle goes to the
       // edge at once (the present needs a minute's margin, the stored minutes are behind it)
       const lim = rp.limit != null;
-      if (rp.i >= rp.all.length - 1 && open + ms <= now - (lim ? 0 : MIN)) { rp.noMore = false; extendReplay(); return; } // a candle closed since: fetch it as a closed one
+      // a candle closed since: fetch it as a closed one. None came (rp.noMore: a quiet market): the forming one is built below
+      if (rp.i >= rp.all.length - 1 && open + ms <= now - (lim ? 0 : MIN) && (!rp.noMore || state.tf === "1M")) { rp.noMore = false; extendReplay(); return; }
       const next = lim ? now - (now % MIN) : Math.min(now - (now % MIN), Math.max(rp.moment, open) + MIN);
       if (!(next > rp.moment)) return; // the present: the next minute is not there yet
       rp.tailing = true;
       const seq = state.seq, tok = rp.tok;
       try {
         // from the 1m candles (formingAt builds from the next lower timeframe, whose candle may not have closed yet)
-        const { bars } = await CandleClient.get(state.coin, "1m", open, next, false).catch(() => ({ bars: [] })), l = bars.filter((x) => x.time >= open && x.time + MIN <= next);
-        const p = l.length ? { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) } : await CandleClient.formingAt(state.coin, state.tf, open, next).catch(() => null); // no 1m: the next lower timeframe
+        const { bars } = await CandleClient.get(state.coin, "1m", open, next, false).catch(() => ({ bars: [] })); let l = bars.filter((x) => x.time >= open && x.time + MIN <= next), pOpen = open;
+        if (l.length && state.tf !== "1M") {
+          // after a quiet stretch the forming candle is the one of the newest minute. A minute of a candle that closed since: that candle is fetched
+          const period = (x) => CandleClient.openAt(state.tf, x.time);
+          if (l.some((x) => period(x) + ms <= now - (lim ? 0 : MIN))) { rp.noMore = false; rp.tailing = false; extendReplay(); return; }
+          pOpen = Math.max(open, period(l[l.length - 1])); l = l.filter((x) => x.time >= pOpen);
+        }
+        const p = l.length ? { time: pOpen, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) } : await CandleClient.formingAt(state.coin, state.tf, open, next).catch(() => null); // no 1m: the next lower timeframe
         if (seq !== state.seq || tok !== rp.tok || !rp.on) return;
         if (!p) { rp.moment = next; if (opts.onReplay) opts.onReplay(self.replay.state()); return; } // no candle closed inside it yet: the clock moves on
         if (rp.partial) state.bars.pop();
@@ -662,7 +669,15 @@
         const span = SPAN[k], start = periodStart(last.time, span);
         let closed = (list || []).filter((x) => x.time + span <= end && x.time < start);
         if (k !== "h1" && closed.length > WARM) closed = closed.slice(-WARM); // as many as the live chart has (the 1H runs along the whole chart)
-        const inside = b.filter((x) => x.time >= start); // the open higher-timeframe candle, from the chart's candles so far
+        let inside = b.filter((x) => x.time >= start); // the open higher-timeframe candle, from the chart's candles so far
+        // the chart does not reach the period's start (1m in the evening holds no morning): the hours before its first candle
+        // come from the finer higher timeframes, whole candles that closed before it (22 Dec 2026, the black box: the day's
+        // candle had lost its first hours, its open, high and low were wrong)
+        if (b[0].time > start) {
+          const before = []; let t = start;
+          for (const f of ["h4", "h1", "m15"]) { const fs = SPAN[f]; if (fs < span) for (const x of (rp.ctxAll[f] || [])) if (x.time >= t && x.time < b[0].time && x.time + fs <= end) { before.push(x); t = x.time + fs; } }
+          inside = before.sort((x, y) => x.time - y.time).concat(inside.filter((x) => x.time >= t)); // a finer candle that reaches into the chart stands for the chart's candles under it
+        }
         if (inside.length) closed.push({ time: start, open: inside[0].open, high: Math.max(...inside.map((x) => x.high)), low: Math.min(...inside.map((x) => x.low)), close: inside[inside.length - 1].close, volume: inside.reduce((a, x) => a + (x.volume || 0), 0) });
         out[k] = closed;
       }
@@ -765,7 +780,11 @@
         if (!state.bars.length) return false;
         if (rp.start != null && moment < rp.start) moment = rp.start; // never before the replay's first moment (setStart)
         if (rp.limit != null && moment > rp.limit) moment = rp.limit; // never past its edge (setLimit)
-        const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok, open = all[Math.max(1, lastClosed(all, moment))].time + ms;
+        const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok;
+        // the candle forming at the moment: the one after the last closed one, or a later one when the market was quiet between
+        // (22 Dec 2026, the black box: after a stretch with no trade the open candle was missing until it closed)
+        let open = all[Math.max(1, lastClosed(all, moment))].time + ms;
+        if (state.tf !== "1M") open = Math.max(open, CandleClient.openAt(state.tf, moment));
         const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
         if (seq !== state.seq || tok !== rp.tok) return false; // a newer load or placement came first
         startHere(moment, partial);
@@ -882,6 +901,16 @@
         if (opts.onReplay) opts.onReplay(self.replay.state());
       } else if (c.time > last.time) self.replay.step(1);
     }
+    // the live candle moves the open candle of each higher timeframe with it, so the 1H leg, the levels and the higher gaps
+    // follow the price as the indicator's do (22 Dec 2026, the black box: they moved only when a chart candle closed)
+    function foldLive(c, dv) {
+      for (const [k, list] of Object.entries(state.ctx || {})) {
+        const span = SPAN[k]; if (!span || !list || !list.length || span <= TF_MS[state.tf]) continue;
+        const start = periodStart(c.time, span), l = list[list.length - 1];
+        if (l.time === start) { if (dv || c.high > l.high || c.low < l.low || c.close !== l.close) state.ctx[k] = list.slice(0, -1).concat(Object.assign({}, l, { high: Math.max(l.high, c.high), low: Math.min(l.low, c.low), close: c.close, volume: (l.volume || 0) + dv })); }
+        else if (start > l.time) state.ctx[k] = list.concat({ time: start, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume || 0 });
+      }
+    }
     const feed = KrakenFeed.create({
       onCandle(coin, tf, c, type) {
         if (rp.on) { if (type !== "tick") liveReplay(coin, tf, c); return; } // replay: the future stays out, the present only while live
@@ -894,6 +923,7 @@
         series.update(lw(c));
         if (c.time > last.time) followNew();
         if (shown().volume) volume.update(volOf(c));
+        foldLive(c, Math.max(0, (c.volume || 0) - (c.time === last.time ? last.volume || 0 : 0)));
         if (c.time > last.time) setTimeout(loadContext, 1500); // a candle closed: the higher timeframes moved on too
         // a futures market's candle was drawn from trade prices (no volume, only the prices seen): when it closes, the true
         // candle from the server takes its place (the review of 2026-11-15)
@@ -1035,7 +1065,8 @@
         for (const [list, span] of sets) {
           const name = `FVG (${NAME[span / MIN] || ""})`, small = span <= 15 * MIN, wide = span >= 10080 * MIN;
           // a higher timeframe's gap this chart's candles came back into is not fresh, before its own candle closes
-          for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv, lower: span === ms ? null : b })) {
+          // the same on the live chart for its own gaps: the open candle's return into a gap counts at once, as in a replay (a touch is never taken back)
+          for (const z of NexusDrawn.fvgShown(list, span, { now: nowRef, price: last.close, perSide: span === ms ? fv.maxPerSide : fv.htfPerSide, settings: fv, lower: span === ms ? (rp.on ? null : [last]) : b })) {
             if (z.forming && fv.forming === false) continue;
             state.fvgs.push({ name, top: z.hi, bottom: z.lo, from: z.t1, knownAt: z.knownAt, forming: !!z.forming }); // knownAt: the close of its third candle, from when the gap is there
             // the chart's own gaps in the trader's template (black, grey fill); each higher timeframe in a colour of its own

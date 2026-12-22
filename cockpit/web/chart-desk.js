@@ -12,12 +12,28 @@
   // ---- the top bar
   const alertBtn = $("cvAlert");
   if (alertBtn) alertBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
+  // the picture: the chart with its top layer (the drawings are on it), under a line of its own that says the coin, the
+  // timeframe and the moment, so nothing is written over a candle (22 Dec 2026: no drawing and no name was on it)
+  function pictureOf(c) {
+    if (!c || !c.chart || !c.state || !c.state.bars.length) return null;
+    const pic = c.chart.takeScreenshot(true), k = pic.width / ($("cvChart").clientWidth || pic.width), t = ChartView.pictureTitle(), out = document.createElement("canvas"), x = out.getContext("2d");
+    const font = (bold) => { x.font = `${bold ? "600 14" : "400 13"}px -apple-system, "Segoe UI", sans-serif`; }, wide = pic.width / k;
+    font(true); const name = x.measureText(t.name).width; font(false); const two = 12 + name + 16 + x.measureText(t.when).width + 12 > wide, band = two ? 60 : 36;
+    out.width = pic.width; out.height = pic.height + Math.round(band * k);
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, out.width, out.height);
+    x.drawImage(pic, 0, Math.round(band * k));
+    x.scale(k, k); x.textBaseline = "middle";
+    font(true); x.fillStyle = "#131722"; x.fillText(t.name, 12, 18);
+    font(false); x.fillStyle = "#6a6d78"; x.textAlign = two ? "left" : "right"; x.fillText(t.when, two ? 12 : wide - 12, two ? 42 : 18);
+    x.fillStyle = "#e0e3eb"; x.fillRect(0, band - 1, wide, 1);
+    return out;
+  }
   const shotBtn = $("cvShot");
   if (shotBtn) shotBtn.addEventListener("click", () => {
-    const c = chart(), canvas = c && c.shot && c.shot(); if (!canvas) { if (typeof toast === "function") toast("No chart to picture yet."); return; }
+    const canvas = pictureOf(chart()); if (!canvas) { if (typeof toast === "function") toast("No chart to picture yet."); return; }
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
-    a.download = `nexus-${coinNow()}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
+    a.download = `nexus-${coinNow()}-${ChartView.view.tf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.png`;
     document.body.appendChild(a); a.click(); a.remove();
     if (typeof toast === "function") toast("The picture is in your downloads.");
   });

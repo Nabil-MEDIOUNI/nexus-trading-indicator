@@ -40,7 +40,26 @@ in 100 to show.
 4. Lookahead, and trades that overlap the days that built the rule and the days that check it.
 5. A result that does not survive a change of market. Strong rules for 90 years faded in the next 10.
 
+## How the chart itself is checked
+
+Nobody can hand over the right picture of a chart, so no test can compare with "the answer". Testers call this the
+oracle problem. Three ways around it, all used on this chart:
+
+- **Two builds compared.** A fresh agent that never read the platform's code rebuilds each drawing from the raw minutes,
+  and the two must agree (Barr and others, The Oracle Problem in Software Testing).
+- **Rules that always hold.** The same moment looks the same however it is reached, nothing after the moment shows,
+  and live equals replay (Segura and others, A Survey on Metamorphic Testing).
+- **Planted faults.** A fault is put into a copy of the chart on purpose. A check that does not see it is not a check.
+
+TradingView's own pages on repainting say why this matters: a value read from a higher timeframe's open candle can
+change, and a script can leak a later candle into the past.
+
 ## Links
+- https://discovery.ucl.ac.uk/id/eprint/1471263/1/06963470.pdf
+- https://eprints.whiterose.ac.uk/110335/1/segura16-tse.pdf
+- https://www.tradingview.com/pine-script-docs/concepts/repainting/
+- https://www.luxalgo.com/library/indicator/smart-money-concepts-smc/
+- https://www.luxalgo.com/library/indicator/fair-value-gap/
 
 - https://algoadvantage.substack.com/p/036-kevin-davey-part-i-its-all-about
 - https://help.tradestation.com/09_01/tswfo/topics/walk-forward_summary_out-of-sample.htm

@@ -69,7 +69,7 @@ const CandleClient = (function () {
     return get(coin, tf, open - RECENT * ms, open + ms, true, stored);
   }
   // a moment in the past (the replay, the review): what each timeframe looked like then. Its candles closed by the moment, and
-  // the one still forming then built from a lower timeframe up to the moment, like TradingView's replay. The chart and the
+  // the one still forming then built from a lower timeframe and then the minutes up to the moment, like TradingView's replay. The chart and the
   // Nexus table both use these, so the table at a moment is the same whatever the chart's timeframe (2026-10-04).
   const BASE = { "5m": "1m", "15m": "1m", "1h": "1m", "4h": "5m", "1d": "15m", "1w": "1h", "1M": "1h" };
   const DAY = 1440 * MIN;
@@ -86,6 +86,15 @@ const CandleClient = (function () {
     const bms = TF_MS[b], end = open + TF_MS[tf] - bms, whole = tf !== "1w" && tf !== "1M" && closedBy(end, bms);
     const { bars } = await get(coin, b, open, whole ? end : moment, false); // then only the candles closed by the moment
     const l = bars.filter((x) => x.time >= open && x.time + bms <= moment);
+    // to the minute: the minutes after the last whole candle of the lower timeframe (22 Dec 2026, the black box: an open 4H
+    // candle stood up to 4 minutes behind the moment, a daily one 14, a weekly one 59, and their levels and table rows with them)
+    if (b !== "1m") {
+      const from = open + Math.floor((moment - open) / bms) * bms;
+      if (moment > from) {
+        const r = await get(coin, "1m", from, closedBy(from + bms - MIN, MIN) ? from + bms - MIN : moment, false);
+        l.push(...r.bars.filter((x) => x.time >= from && x.time + MIN <= moment));
+      }
+    }
     if (!l.length) return null;
     return { time: open, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) };
   }

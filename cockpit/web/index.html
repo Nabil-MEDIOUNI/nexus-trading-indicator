@@ -238,6 +238,7 @@
         <span class="sp"></span>
         <span class="cv-status" id="cvStatus" role="status" aria-live="polite"></span>
         <span class="cv-status err" id="cvUpstream" role="alert" hidden></span>
+        <span class="cv-status err" id="cvFeed" role="alert" hidden></span>
         <span class="cv-layout" id="cvLayoutName" data-tip="The layout: the Nexus indicator, the trader's theme">Nexus</span>
         <button class="icon-btn sm" id="cvShot" type="button" aria-label="Screenshot" data-tip="Save a picture of the chart" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-camera"/></svg></button>
         <button class="icon-btn sm" id="cvFull" type="button" aria-label="Fullscreen" aria-pressed="false" data-tip="Fullscreen" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-max"/></svg></button>
@@ -258,7 +259,7 @@
           <button type="button" data-act="undo" aria-label="Undo" data-tip="Undo (Ctrl+Z)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M10 9L6 13l4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 13h11a5 5 0 010 10h-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
           <button type="button" data-act="redo" aria-label="Redo" data-tip="Redo (Ctrl+Y)" data-tip-align="right"><svg viewBox="0 0 28 28" aria-hidden="true" focusable="false"><path d="M18 9l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 13H11a5 5 0 000 10h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
         </div>
-        <div class="cv-chart" id="cvChart"></div>
+        <div class="cv-chart" id="cvChart" tabindex="0" role="group" aria-label="Price chart"></div>
         <button type="button" class="cv-plus" id="cvPlus" aria-label="Add an alert at this price" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         <div class="cv-legend" id="cvLegend" role="group" aria-label="Chart legend"></div>
         <div class="cv-alert-tags" id="cvAlertTags"></div>
@@ -280,7 +281,7 @@
           <button type="button" class="btn ghost" id="rpExit" aria-label="Jump to real time"><span class="lg">Jump to real time</span><span class="sh" aria-hidden="true">Real time</span></button>
         </div>
         <dialog class="ind-dlg" id="indDlg" aria-labelledby="indDlgTitle">
-          <div class="ind-head"><h2 id="indDlgTitle">Settings</h2></div>
+          <div class="ind-head"><div class="ind-title"><h2 id="indDlgTitle" tabindex="-1">Settings</h2><button type="button" class="icon-btn sm" id="indDlgClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div></div>
           <div class="ind-body" id="indDlgBody"></div>
           <div class="ind-foot"><button type="button" class="btn ghost" id="indDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="indDlgCancel">Cancel</button><button type="button" class="btn primary" id="indDlgOk">Ok</button></div>
         </dialog>
@@ -618,12 +619,14 @@
         <thead><tr><th scope="col">Keys</th><th scope="col">What they do</th></tr></thead>
         <tbody>
           <tr><td><span class="kbd">?</span></td><td>Open this list</td></tr>
-          <tr><td><span class="kbd">Esc</span></td><td>Close a dialog</td></tr>
+          <tr><td><span class="kbd">Esc</span></td><td>Close a dialog or a menu</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">On the chart</th></tr>
           <tr><td><span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> on the chart</td><td>Pan time and price</td></tr>
           <tr><td><span class="kbd">+</span> / <span class="kbd">-</span> on the chart</td><td>Zoom time. With <span class="kbd">Shift</span> zoom price</td></tr>
           <tr><td><span class="kbd">0</span> / <span class="kbd">f</span> on the chart</td><td>Reset the view, fit the price range</td></tr>
-          <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Jump to the oldest or the newest candle</td></tr>
+          <tr><td><span class="kbd">Home</span> / <span class="kbd">End</span> on the chart</td><td>Go to the first candle loaded (again for older ones) or to the newest</td></tr>
+          <tr><td><span class="kbd">Esc</span> on the chart</td><td>Let go of the drawing or the tool in hand. With nothing in hand, end the replay</td></tr>
+          <tr><td><span class="kbd">Ctrl</span> <span class="kbd">C</span> / <span class="kbd">Ctrl</span> <span class="kbd">V</span></td><td>Copy the selected drawing, paste the copy beside it</td></tr>
           <tr><td><span class="kbd">Ctrl</span> held while drawing</td><td>The magnet lets go: the point goes exactly where the pointer is</td></tr>
           <tr><th scope="row" colspan="2" class="keys-group">In a replay</th></tr>
           <tr><td><span class="kbd">Space</span></td><td>Play or pause the replay</td></tr>

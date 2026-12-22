@@ -71,6 +71,65 @@ const DrawTools = (function () {
   const toolStyle = (d) => { const s = clone(d.style); for (const k of OWN) { if (k in DEFAULTS[d.tool]) s[k] = DEFAULTS[d.tool][k]; else delete s[k]; } return s; };
   // an id no other drawing has, on any chart
   const newId = (t) => `${t}-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`}`;
+  // ---- his changes the server has not confirmed yet
+  // Each change is kept in the browser's storage from the moment it is made until the server says it has it: a page closed or
+  // reloaded while the server was away lost the drawing for good (22 Dec 2026). One entry a drawing: d, the drawing as he left
+  // it (null: deleted), and known, the marks of the versions this computer knew the server to hold. The next load puts them on
+  // the chart and sends them again, each by its id and only over a version it knew: one changed elsewhere since is newer, and
+  // stays. unsaved(name): the name of what the drawings belong to, a coin or a day of the playground.
+  const UNSAVED = "nexusUnsavedDrawings:";
+  function markOf(json) { // a version's mark, 53 bits of its JSON ("" for no drawing)
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < json.length; i++) { const c = json.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return 4294967296 * (2097151 & b) + (a >>> 0);
+  }
+  function unsaved(name) {
+    const key = UNSAVED + name, json = (d) => (d == null ? "" : JSON.stringify(d)), flying = new Map(); // flying: the version of each on its way to the server
+    let fresh = new Set(); // the ones this page changed since its last save left
+    const read = () => { try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { return {}; } };
+    const write = (o) => { try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); } catch (e) { /* storage blocked or full: the page still holds them */ } };
+    const each = (put, drop, fn) => { for (const d of put) fn(d.id, d); for (const id of drop) fn(id, null); };
+    return {
+      // every change not sent yet. was(id): the drawing's JSON as the server has it once the saves on their way are in
+      keep(put, drop, was) {
+        const o = read(), now = new Set();
+        each(put, drop, (id, d) => { now.add(id); o[id] = { d, known: o[id] ? o[id].known : [markOf(was(id) || "")] }; });
+        for (const id of fresh) if (!now.has(id) && o[id]) { if (flying.has(id)) o[id].d = flying.get(id) ? JSON.parse(flying.get(id)) : null; else delete o[id]; } // taken back before it was sent
+        fresh = now; write(o);
+      },
+      sent(put, drop) {
+        const o = read();
+        each(put, drop, (id, d) => { flying.set(id, json(d)); if (o[id]) o[id].known = o[id].known.concat(markOf(json(d))).slice(-50); });
+        fresh = new Set(); write(o);
+      },
+      // the server has these versions (or refused them for good): kept no longer, a later change stays kept
+      done(put, drop) {
+        const o = read();
+        each(put, drop, (id, d) => { if (flying.get(id) === json(d)) flying.delete(id); if (o[id] && json(o[id].d) === json(d)) delete o[id]; });
+        write(o);
+      },
+      // the kept changes still to be sent, against the drawings the server holds now
+      waiting(got) {
+        const o = read(), at = new Map(got.map((d) => [d.id, json(d)])), put = [], drop = [];
+        for (const [id, e] of Object.entries(o)) {
+          const have = at.get(id) || "", want = json(e.d);
+          if (have === want || !(e.known || []).includes(markOf(have))) delete o[id]; // there already, or changed elsewhere since
+          else if (e.d) put.push(e.d); else drop.push(id);
+        }
+        write(o);
+        return { put, drop };
+      },
+      // what is kept of these drawings, as he left them last
+      last(ids) { const o = read(), l = ids.filter((id) => o[id]); return { put: l.filter((id) => o[id].d).map((id) => o[id].d), drop: l.filter((id) => !o[id].d) }; },
+    };
+  }
+  // the drawings the server holds with his kept changes on them, each by its id
+  function withKept(got, kept) {
+    const put = new Map(kept.put.map((d) => [d.id, d])), gone = new Set(kept.drop), l = [];
+    for (const d of got) if (!gone.has(d.id)) { l.push(put.get(d.id) || d); put.delete(d.id); }
+    return l.concat([...put.values()]);
+  }
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
   function attach(nc, ui) {
@@ -112,7 +171,10 @@ const DrawTools = (function () {
     // never loses it). Nothing is saved for a coin whose drawings did not load: an empty list must never overwrite them.
     // A save carries only what this page changed (put, drop) and the server merges it by id, so two pages on one coin never
     // write over each other's drawings. saved: each drawing as the server last had it. outbox: the saves on their way, in order.
+    // What the server has not confirmed is kept in the browser meanwhile (unsaved, above).
     let saveTimer = 0, loaded = false, saved = new Map(), busy = false, told = false;
+    const kept = new Map(), keptOf = (c) => { if (!kept.has(c)) kept.set(c, unsaved(`coin:${c}`)); return kept.get(c); };
+    const changes = () => { const ids = new Set(list.map((d) => d.id)); return { put: list.filter((d) => saved.get(d.id) !== json(d)), drop: [...saved.keys()].filter((id) => !ids.has(id)) }; };
     const outbox = [], json = (d) => JSON.stringify(d);
     // a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
     const send = (o) => { const body = JSON.stringify(o); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
@@ -121,26 +183,36 @@ const DrawTools = (function () {
       if (busy) return;
       busy = true;
       while (outbox.length) {
-        const o = outbox[0]; let why = null, again = false;
-        try { const r = await send(o); if (!r.ok) { const j = await r.json().catch(() => ({})); why = j.error || `the server answered ${r.status}`; again = r.status >= 500; } } catch (e) { why = e.message; again = true; }
-        if (why && !told && typeof toast === "function") toast(`Your drawing was not saved: ${why}`, true);
+        const o = outbox[0]; let why = null, again = false, away = false;
+        try { const r = await send(o); if (!r.ok) { const j = await r.json().catch(() => ({})); why = j.error || `the server answered ${r.status}`; again = r.status >= 500; } } catch (e) { why = e.message; again = away = true; }
+        if (typeof toast === "function") {
+          if (why && !told) toast(away ? "Your drawing was not saved yet: the desk does not answer. It is kept on this computer and saved once the desk is back." : `Your drawing was not saved: ${why}`, true);
+          else if (!why && told) toast("The desk is back. Your drawings are saved.");
+        }
         told = !!why && again;
-        if (again) await new Promise((ok) => setTimeout(ok, 3000)); else if (outbox[0] === o) outbox.shift();
+        if (again) await new Promise((ok) => setTimeout(ok, 3000));
+        else { keptOf(o.coin).done(o.put, o.drop); if (outbox[0] === o) outbox.shift(); }
       }
       busy = false;
     }
     function save() {
       if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
+      if (!coin) return;
+      const { put, drop } = loaded ? changes() : { put: list, drop: [] }; // before the saved ones are read, all of it is new
+      keptOf(coin).keep(put, drop, (id) => saved.get(id));
       if (!loaded) return;
       clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300);
     }
+    // a page that closes sends once and hears no answer: what the server did not take is kept for the next load, and a page
+    // that stays after all sends it again
+    const lastSend = (o) => send(o).then((r) => { if (r.status >= 500) throw new Error(String(r.status)); keptOf(o.coin).done(o.put, o.drop); }).catch(() => setTimeout(() => { const l = keptOf(o.coin).last(o.put.map((d) => d.id).concat(o.drop)); if (l.put.length || l.drop.length) { outbox.push({ coin: o.coin, ...l }); run(); } }, 3000));
     function flush(closing) {
       clearTimeout(saveTimer); saveTimer = 0;
       if (!ui.memory && loaded && coin) {
-        const ids = new Set(list.map((d) => d.id)), put = list.filter((d) => saved.get(d.id) !== json(d)), drop = [...saved.keys()].filter((id) => !ids.has(id));
-        if (put.length || drop.length) { outbox.push(JSON.parse(JSON.stringify({ coin, put, drop }))); saved = new Map(list.map((d) => [d.id, json(d)])); }
+        const { put, drop } = changes();
+        if (put.length || drop.length) { keptOf(coin).keep(put, drop, (id) => saved.get(id)); keptOf(coin).sent(put, drop); outbox.push(JSON.parse(JSON.stringify({ coin, put, drop }))); saved = new Map(list.map((d) => [d.id, json(d)])); }
       }
-      if (closing === true) { for (const o of busy ? outbox.slice(1) : outbox) send(o).catch(() => { /* the page is gone */ }); if (busy) outbox.length = Math.min(outbox.length, 1); else outbox.length = 0; }
+      if (closing === true) { for (const o of busy ? outbox.slice(1) : outbox) lastSend(o); if (busy) outbox.length = Math.min(outbox.length, 1); else outbox.length = 0; }
       else run();
     }
     // first at beforeunload, while the page is still whole, then at pagehide for what came after: at pagehide alone a reload lost
@@ -172,8 +244,9 @@ const DrawTools = (function () {
         if (gone()) return;
         saved = new Map(got.map((d) => [d.id, json(d)]));
         const early = list, ids = new Set(early.map((d) => d.id)); // drawn before the saved ones came: kept beside them
-        list = dress(got.filter((d) => !ids.has(d.id))).concat(early); loaded = true;
-        if (early.length) save();
+        const back = keptOf(c).waiting(got); // what an earlier page could not save comes back, and is sent now
+        list = dress(withKept(got, back).filter((d) => !ids.has(d.id))).concat(early); loaded = true;
+        if (early.length || back.put.length || back.drop.length) save();
       } catch (e) { if (!gone()) setTimeout(() => { if (!gone()) readCoin(c); }, 3000); } // try again. Never save over them
       redraw(); paintMenu();
     }
@@ -730,16 +803,40 @@ const DrawTools = (function () {
       // the chart wherever it is shown (the Chart tab or Reviews: 2026-10-04 Delete did nothing in Reviews, the Chart tab was hidden)
       if (el.offsetParent === null || (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog"))) return;
       if (dlg.open) return; // its settings are open: the keys are the dialog's
-      if (e.key === "Escape" && draft) { if (draft.tool === "path" && draft.points.length >= 2) finishDraft(); else { draft = null; block(false); select("cursor"); redraw(); handsFree(); } e.preventDefault(); }
-      else if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
+      if (e.key === "Enter" && draft && draft.tool === "path") { e.preventDefault(); finishDraft(); }
       else if ((e.key === "Delete" || e.key === "Backspace") && selected && !selected.locked) { e.preventDefault(); askRemove(selected); }
-      else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); if (ui.locked) ui.locked(selected); } // a locked drawing stays: the page says why
+      else if ((e.key === "Delete" || e.key === "Backspace") && selected && selected.locked) { e.preventDefault(); sayLocked(selected); } // a locked drawing stays: the page says why
       else if (e.altKey && !e.ctrlKey && (e.code === "KeyJ" || e.code === "KeyF" || (e.code === "KeyR" && e.shiftKey))) { e.preventDefault(); select(e.code === "KeyJ" ? "horzray" : e.code === "KeyF" ? "fib" : "rect"); } // TradingView: Alt+J ray, Alt+F fib, Alt+Shift+R rectangle
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selected) { clip = clone(selected); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(clone(clip), { id: newId(clip.tool) }); list.push(d); selected = d; commit(before); paintMenu(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v" && clip) { e.preventDefault(); const before = snapshot(), d = Object.assign(aside(clip), { id: newId(clip.tool) }); clip = clone(d); list.push(d); selected = d; commit(before); paintMenu(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); }
     });
+    // Escape lets go of one thing at a time: a half drawn one (a path of two points or more is kept), the tool, the selected
+    // drawing. In the capture phase, so the same press never ends the replay as well (22 Dec 2026)
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || drag || el.offsetParent === null || document.querySelector("dialog[open]") || (e.target && e.target.closest && e.target.closest("input, textarea, select, [role=menu]"))) return;
+      if (draft && draft.tool === "path" && draft.points.length >= 2) finishDraft();
+      else if (draft || tool !== "cursor") { draft = null; block(false); snap = null; select("cursor"); handsFree(); }
+      else if (selected) { selected = null; paintMenu(); redraw(); handsFree(); }
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
+    const sayLocked = (d) => { if (ui.locked) ui.locked(d); };
+    // A pasted copy stands beside its original, about 20 px to the right and below (above, where the pane ends): on top of it
+    // nothing seemed to happen (22 Dec 2026). Whole candles and one price step for the whole drawing, so its shape stays
+    const ASIDE = 20;
+    function aside(d) {
+      const c = clone(d), pane = paneOf(d);
+      return inPane(pane, () => {
+        const n = Math.max(1, Math.round(ASIDE / (chart.timeScale().options().barSpacing || ASIDE))), p0 = c.points[0].p, y = ser().priceToCoordinate(p0), k = pane === "rsi" ? 1 : 0;
+        const step = (px) => { const p = y == null ? null : ser().coordinateToPrice(y + px); return p == null ? p0 * 0.002 * -Math.sign(px) : p - p0; };
+        const low = Math.max(...c.points.map((q) => ser().priceToCoordinate(q.p) || 0)), height = chart.panes()[k] ? chart.panes()[k].getHeight() : 0;
+        let dp = step(ASIDE); if (low + ASIDE > height || c.points.some((q) => q.p + dp <= 0)) dp = step(-ASIDE);
+        for (const q of c.points) { q.t += n * nc.tfMs(); q.p = +(q.p + dp).toPrecision(12); }
+        return c;
+      });
+    }
     // The arrow keys move the selected drawing, as TradingView's (its chart's keydown handler, read through the MCP on
     // 2026-10-31: _handleMoveDrawingsKeyDown, then moveSelectedTools*): left and right by one candle of the chart's timeframe,
     // up and down by one price tick, the whole drawing at once (a position's entry, stop, target and right edge together), one
@@ -820,7 +917,7 @@ const DrawTools = (function () {
         `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         `<button type="button" class="dt-icon dt-plain" id="dtLock" aria-pressed="${!!d.locked}" aria-label="${d.locked ? "Unlock" : "Lock"}" data-tip="${d.locked ? "Unlock" : "Lock"}"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="8" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="${d.locked ? "M6 8V6a3 3 0 0 1 6 0v2" : "M6 8V6a3 3 0 0 1 5.8-1"}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         `<button type="button" class="dt-icon dt-plain" id="dtHide" aria-label="Hide" data-tip="Hide"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9S4.5 3.8 9 3.8 16.5 9 16.5 9 13.5 14.2 9 14.2 1.5 9 1.5 9z" fill="none" stroke="currentColor"/><path d="M3 15L15 3" stroke="currentColor"/></svg></button>` +
-        `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="Delete"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
+        `<button type="button" class="dt-icon" id="dtDel" aria-label="Delete" data-tip="${d.locked ? "Locked. Unlock it to delete it" : "Delete"}"${d.locked ? ' aria-disabled="true"' : ""}><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 5h11M7 5V3.5h4V5M5 5l.8 9.5h6.4L13 5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>`;
       placeMenu();
     }
     // The bar sits at the top centre of the chart (the stylesheet). When the drawing it belongs to lies under it there (a
@@ -878,7 +975,7 @@ const DrawTools = (function () {
     });
     ui.menu.addEventListener("click", (e) => {
       if (!selected) return;
-      if (e.target.closest("#dtDel") && !selected.locked) askRemove(selected);
+      if (e.target.closest("#dtDel")) { if (selected.locked) sayLocked(selected); else askRemove(selected); }
       else if (e.target.closest("#dtSet")) openSettings(selected);
       else if (e.target.closest("#dtLock")) { const before = snapshot(); selected.locked = !selected.locked; commit(before); paintMenu(); }
       else if (e.target.closest("#dtHide")) { const before = snapshot(); selected.hidden = true; const d = selected; selected = null; commit(before); paintMenu(); d && redraw(); }
@@ -889,12 +986,13 @@ const DrawTools = (function () {
     // ---- the settings dialog of a drawing: Style, Coordinates, Visibility; changes show at once, Cancel puts the drawing back
     const dlg = document.createElement("dialog");
     dlg.className = "ind-dlg dt-dlg"; dlg.id = "dtDlg"; dlg.setAttribute("aria-labelledby", "dtDlgTitle");
-    dlg.innerHTML = '<div class="ind-head"><h2 id="dtDlgTitle">Settings</h2><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel">Cancel</button><button type="button" class="btn primary" id="dtDlgOk">Ok</button></div>';
+    dlg.innerHTML = '<div class="ind-head"><div class="ind-title"><h2 id="dtDlgTitle" tabindex="-1">Settings</h2><button type="button" class="icon-btn sm" id="dtDlgClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel">Cancel</button><button type="button" class="btn primary" id="dtDlgOk">Ok</button></div>';
     document.body.appendChild(dlg);
     let dd = null, ddBefore = null, ddTab = "style";
     const getP = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
     const setP = (o, path, v) => { const ks = path.split("."), last = ks.pop(); let x = o; for (const k of ks) { if (x[k] == null) x[k] = {}; x = x[k]; } x[last] = v; };
-    const berlin = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    // a point's moment: as the page says it (a day whose date is hidden shows the weekday and the time), else in Berlin time
+    const berlin = (t) => (ui.when ? ui.when(t) : new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }));
     function ddField([path, label, type]) {
       const v = getP(dd.style, path), id = `dtf-${path.replace(/\./g, "-")}`;
       // a color that can be switched off (TradingView's checkbox before the border color): off means fully transparent
@@ -922,7 +1020,7 @@ const DrawTools = (function () {
       }
       $("dtDlgBody").innerHTML = html;
     }
-    function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); }
+    function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); $("dtDlgTitle").focus(); }
     // only the dialog's own tab buttons (the page's <body> carries a data-tab too: closest() must not climb to it)
     dlg.addEventListener("click", (e) => { const t = e.target.closest(".dt-tabs [data-tab]"); if (t && dd) { ddTab = t.dataset.tab; ddPaint(); } });
     $("dtDlgBody").addEventListener("change", (e) => {
@@ -931,7 +1029,8 @@ const DrawTools = (function () {
         const v = t.dataset.t === "on" ? withAlpha(toHex(getP(dd.style, t.dataset.p)), t.checked ? 1 : 0) : t.dataset.t === "bool" ? t.checked : t.dataset.t === "num" ? +t.value : t.dataset.t === "color" ? withAlpha(t.value, Math.max(alphaOf(getP(dd.style, t.dataset.p)), t.dataset.p === "border" && alphaOf(getP(dd.style, t.dataset.p)) === 0 ? 1 : 0)) : t.value;
         setP(dd.style, t.dataset.p, v); dd.template = null;
       }
-      if ((t.dataset.lv != null || t.dataset.pt != null) && (t.value.trim() === "" || !Number.isFinite(+t.value))) { ddPaint(); return; } // an emptied number is not 0: the one before comes back
+      if (t.dataset.pt != null && t.value.trim() !== "" && +t.value <= 0 && paneOf(dd) !== "rsi") { refused = true; ddPaint(); if (typeof toast === "function") toast("A price is above 0. The one before is back.", true); return; }
+      if ((t.dataset.lv != null || t.dataset.pt != null) && (t.value.trim() === "" || !Number.isFinite(+t.value))) { refused = true; ddPaint(); return; } // an emptied number is not 0: the one before comes back
       if (t.dataset.lv != null) dd.style.levels[+t.dataset.lv].coeff = +t.value;
       if (t.dataset.lvc != null) dd.style.levels[+t.dataset.lvc].color = t.value;
       if (t.dataset.pt != null) {
@@ -954,7 +1053,14 @@ const DrawTools = (function () {
       dd = null; paintMenu(); if (dlg.open) dlg.close(); handsFree();
     };
     $("dtDlgOk").addEventListener("click", () => ddClose(true));
-    $("dtDlgCancel").addEventListener("click", () => ddClose(false));
+    for (const id of ["dtDlgCancel", "dtDlgClose"]) $(id).addEventListener("click", () => ddClose(false));
+    // Enter in a field is Ok, as in TradingView. A value that is refused keeps the dialog open
+    let refused = false;
+    dlg.addEventListener("keydown", (e) => {
+      const f = e.target; if (e.key !== "Enter" || !dd || !f.matches || !f.matches("input[type=number], input[type=text]")) return;
+      e.preventDefault(); refused = false; f.blur(); // the field's value goes in first
+      if (refused) { const again = $(f.id); if (again) again.focus(); } else ddClose(true);
+    });
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); ddClose(false); });
     $("dtDlgDefaults").addEventListener("click", () => { if (!dd) return; dd.style = Object.assign(clone(DEFAULTS[dd.tool]), dd.style.text !== undefined ? { text: dd.style.text } : {}); dd.template = null; ddPaint(); redraw(); paintMenu(); });
     const toHex = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("") : /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000000"; };
@@ -968,5 +1074,5 @@ const DrawTools = (function () {
     return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
-  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId };
+  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, unsaved, withKept };
 })();

@@ -77,6 +77,31 @@ located in the chart".
 
 Only then does the trial start. Its examples (step 3) are new days he never watched.
 
+## What a word on the chart means here
+
+Checked on 22 December 2026 by a fresh agent that rebuilt every drawing from the raw minutes and held it against the
+published definitions (LuxAlgo's Smart Money Concepts and Fair Value Gap pages, links in `references/method.md`). Read
+his day with these in mind, and say them to him when a piece of his pattern rests on one:
+
+- **CHoCH and BOS** follow the book: a BOS breaks the last swing with the trend, a CHoCH breaks it against the trend, and
+  a break needs a candle's close beyond the swing. A wick through it is no break.
+- **A swing** is confirmed only after the candles behind it closed, so it appears late and never moves. About one swing in
+  five is not the extreme of 10 candles on both sides, and about three in ten read "High" or "Low" where the book says HH
+  or LL. Compare prices yourself before calling a higher high.
+- **A fair value gap** is drawn by the book's rule, but the chart is stricter about keeping it: a gap goes at the first
+  price back inside it, where LuxAlgo waits for a close through its far edge. Only the nearest gap above and below price
+  shows, and small or weak ones are left out. A gap he sees and the chart does not draw may be a real one by the book.
+- **Equal highs and lows** stay drawn after price traded through them. They mark where two swings matched, not that
+  liquidity still rests there. Check the candles after them.
+- **A liquidity level** of the chart's own timeframe ends at a close beyond it, a higher timeframe's at the first price
+  beyond it.
+- **Previous day, 4H and week** are the high and low of the last finished period, on every timeframe and at every
+  moment of a replay.
+
+A reading is a fact only when the candles say it. Before a piece goes on the card, recompute it from the raw candles of
+his day (`/api/candles`), and say plainly when the chart and the candles differ. `node cockpit/tools/chart-check/check.js`
+holds the whole chart against the raw minutes on random days (on a probe desk, never on 1111).
+
 ## The trial, in eight steps
 
 A step that fails ends the trial and says why. `node cockpit/tools/trial.js status <id>` says where it stands.

@@ -49,6 +49,8 @@ function before(coin, tf, moment, nowMs) {
   if (base && moment > open) {
     const bms = TF_MS[base], l = [];
     for (let t = open; t + bms <= moment && t + bms <= nowMs; t += bms) l.push(candleOf(coin, base, t));
+    // then the minutes after the last whole candle of the lower timeframe, up to the moment (22 Dec 2026)
+    if (base !== "1m") for (let t = open + Math.floor((moment - open) / bms) * bms; t + MIN <= moment && t + MIN <= nowMs; t += MIN) l.push(candleOf(coin, "1m", t));
     if (l.length) out.push([open, l[0][1], Math.max(...l.map((x) => x[2])), Math.min(...l.map((x) => x[3])), l[l.length - 1][4], l.length]);
   }
   return out.map((r) => [r[0], +r[1].toPrecision(12), +r[2].toPrecision(12), +r[3].toPrecision(12), +r[4].toPrecision(12)]);
@@ -65,6 +67,22 @@ test("a replay's candles at a moment are the ones the exact windows gave, on eve
       const got = shape((await CC.at("BTC", tf, moment)).bars), want = before("BTC", tf, moment, now.value);
       assert.deepStrictEqual(got, want, `${tf} at ${new Date(moment).toISOString()}`);
       assert.ok(got.every((b) => b[0] < moment), `${tf}: nothing opens after the moment`);
+    }
+  }
+});
+
+// 22 Dec 2026, the black box: the open 4H candle stood up to 4 minutes behind the replay's moment, the daily one 14 and the
+// weekly one 59, because each was built from whole 5m, 15m and 1H candles only. Its levels and the table's rows lagged with it.
+test("the candle forming at a moment holds every minute closed by the moment, on every timeframe", async () => {
+  const now = { value: Date.UTC(2026, 10, 18, 12) };
+  const { CC } = load(now);
+  for (const [tf, late] of [["4h", 4], ["1d", 14], ["1w", 59], ["1h", 37], ["15m", 7]]) {
+    const ms = TF_MS[tf], open = tf === "1w" ? weekOpen(Date.UTC(2026, 10, 10)) : Math.floor(Date.UTC(2026, 10, 10, 9) / ms) * ms;
+    for (const moment of [open + late * MIN, open + 2 * 60 * MIN + late * MIN].filter((m) => m < open + ms)) {
+      const f = await CC.formingAt("BTC", tf, open, moment), lastMinute = candleOf("BTC", "1m", moment - MIN);
+      assert.ok(f, `${tf}: a forming candle ${late} minutes into its period`);
+      assert.strictEqual(+f.close.toPrecision(12), +lastMinute[4].toPrecision(12), `${tf}: it closes where the last minute before the moment closed`);
+      assert.strictEqual(f.time, open);
     }
   }
 });

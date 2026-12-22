@@ -1,0 +1,8 @@
+const cmp=require("./compare.js"),{iso}=cmp,P=require("./page.js"),{liveTruth,liveOnly}=require("./live.js"),E=require("./engine.js");const base=process.env.BASE||"http://localhost:1199";
+(async()=>{const b=await P.open(),p=await b.page();let sock=[],mod=null;const [coin,tf,...px]=process.argv.slice(2);
+await p.routeWebSocket(/ws\.kraken\.com/,ws=>{const sv=ws.connectToServer();sock.push(ws);sv.onMessage(m=>{let out=m;if(mod)try{const j=JSON.parse(m);if(j.channel==="ohlc"&&j.type==="update"){for(const d of j.data){d.high=Math.max(d.high,mod);d.low=Math.min(d.low,mod);d.close=mod}out=JSON.stringify(j)}else if(j.channel==="ticker"){for(const d of j.data)if(d.symbol===coin+"/USD")d.last=mod;out=JSON.stringify(j)}}catch(e){}ws.send(out)});ws.onMessage(m=>sv.send(m))});
+await p.goto(base+"/chart/"+coin+"/"+tf);console.log(await P.settle(p,coin,tf));
+const look=async tag=>{const s=await P.snap(p),r=cmp(s,await liveTruth(base,s),{lowerLen:10,moment:s.now});const o=r.out.filter(liveOnly(tf)).filter(o=>!/label place/.test(o.what));console.log("==",tag,new Date(s.now).toISOString().slice(11,19),"last",iso(s.bars.at(-1)[0]),JSON.stringify(s.bars.at(-1).slice(1,5)),r.checks,"checks",o.length,"| live leg",s.ov.swings.live.text,s.ov.swings.live.y2,"liqHtf",s.liqHtf.map(l=>l.name+" "+l.price).join());for(const x of o)console.log("    ",x.what,"| want",x.expected.slice(0,130),"| got",x.got.slice(0,130))};
+await look("natural");
+for(const q of px){mod=+q;await p.waitForTimeout(4000);await look("price put to "+q+", 4 s");await p.waitForTimeout(12000);await look("16 s");await p.screenshot({path:`live-${coin}-${tf}-${q}.png`})}
+await b.browser.close()})()
