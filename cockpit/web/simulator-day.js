@@ -36,7 +36,7 @@
   const MIN = 60000;
 
   let course = null, round = null, on = {}, token = 0, shown = false, mounted = false;
-  let replay = { moment: null, atEnd: true }, saveTimer = null, pending = null;
+  let replay = { moment: null, atEnd: true }, box = null; // box: his drawings of the day (draw-tools.js), each change saved by its id
   let why = ""; // his why not sent yet, kept through the repaints of every candle (PLAN.md Chapter 5)
   // Claude switched off in Settings: no talk, and his claims picked from lists, each written as a sentence the claims
   // reader knows, so the same route checks them (PLAN.md Chapter 5: "With AI switched off I can still walk the whole cycle")
@@ -150,25 +150,30 @@
     if (!round || on.readOnly || ended()) return; // a day still loading, read only or ended: nothing is saved
     // a new drawing keeps the timeframe it was drawn on and the day's moment then: what the system reads it against
     const tf = ChartView.view && ChartView.view.tf;
-    list = list.map((d) => (Number.isFinite(d.at) ? d : { ...d, at: round.moment, ...(tf ? { tf } : {}) }));
+    const had = new Map((round.drawings || []).map((d) => [d.id, d])); // one saved before keeps its own moment: the chart's copy has none
+    list = list.map((d) => { if (Number.isFinite(d.at)) return d; const h = had.get(d.id); return h && Number.isFinite(h.at) ? { ...d, at: h.at, ...(h.tf ? { tf: h.tf } : {}) } : { ...d, at: round.moment, ...(tf ? { tf } : {}) }; });
     round.drawings = list;
     if (errAt === "draft") { err = ""; errAt = ""; } // a plan moved on the chart: its last refusal no longer fits it
-    pending = { cid: course.id, rid: round.id, list, my: token };
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => flush(false), 700);
+    box.set(list);
     paintPos(); paintDay(); // a long or a short drawn waits in the panel, and the day's talk opens with the first drawing
   }
-  async function flush(leaving) { // the last drawings sent now: at the pause, or at once when he leaves
-    clearTimeout(saveTimer);
-    const p = pending; pending = null;
-    if (!p) return;
-    const r = await API().drawings(p.cid, p.rid, p.list, API().newKey(), leaving);
-    if (leaving || p.my !== token) return;
-    if (!r.ok) { if (root.toast) toast(`Your drawings were not saved: ${r.problem.detail || r.problem.title}`, true); return; }
-    if (!pending) take(r.data);
+  // what the desk keeps of a drawing (server/simulator_rounds.py drawings_of): the rest never counts as a change
+  const keeps = (d) => ({ id: d.id, tool: d.tool, points: d.points.map((q) => ({ t: q.t, p: q.p })), style: d.style || {}, ...(typeof d.template === "string" ? { template: d.template } : {}), ...(d.locked === true ? { locked: true } : {}), ...(d.hidden === true ? { hidden: true } : {}), ...(d.pane === "rsi" ? { pane: "rsi" } : {}), ...(d.vis ? { vis: d.vis } : {}), ...(d.tf ? { tf: d.tf } : {}), ...(Number.isFinite(d.at) ? { at: d.at } : {}) });
+  function boxOf(cid, rid, my) {
+    const here = () => my === token && !!round;
+    return DrawTools.box(`round:${cid}:${rid}`, {
+      ms: 700, shape: keeps, say: (s, bad) => { if (root.toast) toast(s, bad); },
+      changed(l) { if (here()) { round.drawings = l; if (ChartView.setDayDrawings) ChartView.setDayDrawings(l); paintPos(); paintDay(); } },
+      async send(body, leaving) {
+        const r = await API().drawings(cid, rid, body, API().newKey(), leaving);
+        if (!r.ok) return r.status === 0 || r.status >= 500 ? { away: true } : { why: r.problem.detail || r.problem.title };
+        if (!leaving && here()) take(r.data);
+        return { drawings: r.data.drawings || [] };
+      },
+    });
   }
-  window.addEventListener("beforeunload", () => flush(true));
-  window.addEventListener("pagehide", () => flush(true));
+  window.addEventListener("beforeunload", () => box && box.leave());
+  window.addEventListener("pagehide", () => box && box.leave());
   // the timeframes he opens, in order: kept with the day, never a reason
   let lookedTf = null;
   function looked() {
@@ -628,7 +633,7 @@
     // c: the simulation, rid: the day, hooks: { title, home, homeName, readOnly, changed(day), next(), nextLabel() }
     async show(c, rid, hooks) {
       if (shown && course && course.id === c.id && round && round.id === rid) return;
-      flush(false);
+      if (box) box.flush();
       const my = ++token;
       shown = true; course = c; on = hooks || {}; round = null; ask = null; grade = null; why = ""; picks = []; pickType = "bias";
       fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()).then((j) => { const was = aiOn; aiOn = !(j.settings && j.settings.claude === false); if (was !== aiOn && round && my === token) paintAll(); }).catch(() => { /* Claude stays as it was */ }); err = ""; errAt = ""; lookedTf = null; moving = null; keptFix = null; opened.clear();
@@ -640,12 +645,13 @@
       if (my !== token) return;
       if (!r.ok) { if (el) el.innerHTML = emptyState(T.offline); return; }
       round = r.data; replay = { moment: round.moment, atEnd: true };
+      box = boxOf(c.id, rid, my); round.drawings = on.readOnly || ended() ? round.drawings || [] : box.load(round.drawings || []); // what was kept while the desk was away goes in now
       watchPending();
       paintAll(); openChart(); looked(); // the timeframe the day opens on is the first he sees
     },
     hide() {
       if (!shown && !mounted) return;
-      flush(false); shown = false; token++; talks.clear(); round = null;
+      if (box) box.flush(); shown = false; token++; talks.clear(); round = null;
       if (mounted) { ChartView.closeDay(); ChartView.unmount(); mounted = false; }
     },
   };

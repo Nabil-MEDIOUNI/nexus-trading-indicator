@@ -12,11 +12,11 @@
   // ---- the top bar
   const alertBtn = $("cvAlert");
   if (alertBtn) alertBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
-  // the picture: the chart with its top layer (the drawings are on it), under a line of its own that says the coin, the
+  // the picture: the chart with its top layer (the drawings are on it) and the Nexus table (chart-view.js pictureCanvas), under a line of its own that says the coin, the
   // timeframe and the moment, so nothing is written over a candle (22 Dec 2026: no drawing and no name was on it)
   function pictureOf(c) {
     if (!c || !c.chart || !c.state || !c.state.bars.length) return null;
-    const pic = c.chart.takeScreenshot(true), k = pic.width / ($("cvChart").clientWidth || pic.width), t = ChartView.pictureTitle(), out = document.createElement("canvas"), x = out.getContext("2d");
+    const pic = ChartView.pictureCanvas(), k = pic.width / ($("cvChart").clientWidth || pic.width), t = ChartView.pictureTitle(), out = document.createElement("canvas"), x = out.getContext("2d");
     const font = (bold) => { x.font = `${bold ? "600 14" : "400 13"}px -apple-system, "Segoe UI", sans-serif`; }, wide = pic.width / k;
     font(true); const name = x.measureText(t.name).width; font(false); const two = 12 + name + 16 + x.measureText(t.when).width + 12 > wide, band = two ? 60 : 36;
     out.width = pic.width; out.height = pic.height + Math.round(band * k);
@@ -195,7 +195,8 @@
     let paneH = box.height, scaleW = 0;
     try { const ps = c.chart.panes ? c.chart.panes() : null; if (ps && ps[0]) paneH = ps[0].getHeight(); scaleW = c.chart.priceScale("right").width(); } catch (e) { /* the defaults */ }
     const p = c.priceOf(y);
-    if (!(y >= 8 && y <= paneH - 8) || !Number.isFinite(p) || p <= 0 || !scaleW) { plus.hidden = true; return; }
+    const inHand = ChartView.tools && ChartView.tools.tool !== "cursor"; // a drawing tool in hand: the chart's last pixels are its own, a click there draws
+    if (inHand || !(y >= 8 && y <= paneH - 8) || !Number.isFinite(p) || p <= 0 || !scaleW) { plus.hidden = true; return; }
     plusPrice = p;
     plus.style.left = `${cvChart.offsetLeft + box.width - scaleW - 22}px`;
     plus.style.top = `${cvChart.offsetTop + y - 10}px`;

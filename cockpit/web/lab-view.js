@@ -36,8 +36,9 @@
     } catch (e) { /* storage blocked */ }
     return null;
   };
-  let drawings = kept("drawings") || [];
-  root.NexusLab = { sheet: SHEET, batch: BATCH, deck: DECK, ready, memory: { load: () => drawings, onChange: (l) => { drawings = l; kept("drawings", l); if (BATCH) paintTrade(); } } };
+  const shelf = DrawTools.shelf(() => kept("drawings"), (l) => kept("drawings", l)); // each change by its id (draw-tools.js)
+  let drawings = shelf.load();
+  root.NexusLab = { sheet: SHEET, batch: BATCH, deck: DECK, ready, memory: { load: () => drawings, onChange: (l) => { drawings = l; shelf.onChange(l); if (BATCH) paintTrade(); } } };
   const $ = (id) => document.getElementById(id), MIN = 60000;
   const text = (s) => (typeof plainText === "function" ? plainText(s) : s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

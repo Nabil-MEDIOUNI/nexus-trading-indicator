@@ -546,7 +546,7 @@
   function wireFresh() {
     const fw = $("setFreshWord"), fb = $("setFresh"); if (!fw || !fb || fb.dataset.wired) return;
     fb.dataset.wired = "1";
-    const say = (t) => { const n = $("setFreshNote"); if (n) n.textContent = t; };
+    const say = (t) => { const n = $("setFreshNote"); if (n) n.textContent = plainText(t); };
     fw.addEventListener("input", () => { fb.disabled = fw.value.trim().toUpperCase() !== "START FRESH"; });
     fb.addEventListener("click", async () => {
       if (fw.value.trim().toUpperCase() !== "START FRESH") return;

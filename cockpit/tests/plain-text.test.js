@@ -82,6 +82,11 @@ test("richText: an answer laid out line by line, its question apart, lists, bold
   assert.ok(!/[\u2014;]/.test(richText("The sweep \u2014 then the turn; done.", { question: true })));
 });
 
+test("plainText: the browser's words for a server that is away become a sentence he can use", () => {
+  assert.strictEqual(plainText("Not saved: Failed to fetch"), "Not saved: the desk did not answer. Is it running? Try again in a moment");
+  assert.strictEqual(plainText("Not saved: NetworkError when attempting to fetch resource."), "Not saved: the desk did not answer. Is it running? Try again in a moment.");
+});
+
 test("plainText: a date and its time, a day and its month, a number and its unit of time never part at a line's end", () => {
   // 2026-12-09, the status panel: "until Thu" on one line and "00:39" on the next
   const nb = (t) => plainText(t).replace(/\u00a0/g, "~");

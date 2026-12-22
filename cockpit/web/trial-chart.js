@@ -15,10 +15,10 @@
   // its drawings stay with this example or trade, on this computer: never in the coin's saved ones. The coin's own were shown
   // here before, so a line he drew later stood on an example that must be blind (22 Dec 2026)
   const DRAWN = `nexusTrial:${ID}:${TRADE ? TRADE[0] : `n${N}`}:drawings`;
-  const memory = {
-    load: () => { try { return JSON.parse(localStorage.getItem(DRAWN) || "[]"); } catch (e) { return []; } },
-    onChange: (l) => { try { localStorage.setItem(DRAWN, JSON.stringify(l)); } catch (e) { /* storage blocked */ } },
-  };
+  const memory = DrawTools.shelf(
+    () => { try { return JSON.parse(localStorage.getItem(DRAWN) || "[]"); } catch (e) { return []; } },
+    (l) => { try { localStorage.setItem(DRAWN, JSON.stringify(l)); } catch (e) { /* storage blocked */ } },
+  );
   root.NexusTrial = { id: ID, memory };
   const $ = (id) => document.getElementById(id), MIN = 60000;
   const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";

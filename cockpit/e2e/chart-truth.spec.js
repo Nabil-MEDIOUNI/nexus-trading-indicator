@@ -14,17 +14,19 @@ const minute = (t) => {
   const o = price(t), c = price(t + MIN);
   return { time: t, open: o, high: +(Math.max(o, c) + 0.02 + (t === SPIKE ? 50 : 0)).toFixed(4), low: +(Math.min(o, c) - 0.02).toFixed(4), close: c, volume: 1 };
 };
-const openOf = (tf, t) => (tf === "1w" ? Math.floor((t - 4 * DAY) / TF[tf]) * TF[tf] + 4 * DAY : Math.floor(t / TF[tf]) * TF[tf]);
+const monthOf = (t, n = 0) => Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth() + n, 1);
+const span = (tf, t) => (tf === "1M" ? monthOf(t, 1) - t : TF[tf]); // a month is as long as its calendar month
+const openOf = (tf, t) => (tf === "1M" ? monthOf(t) : tf === "1w" ? Math.floor((t - 4 * DAY) / TF[tf]) * TF[tf] + 4 * DAY : Math.floor(t / TF[tf]) * TF[tf]);
 // the candle of tf that opens at t, from the minutes before `until`
 function candle(tf, t, until = Infinity) {
   const l = [];
-  for (let m = t; m < t + TF[tf] && m + MIN <= until; m += MIN) { const x = minute(m); if (x) l.push(x); }
+  for (let m = t; m < t + span(tf, t) && m + MIN <= until; m += MIN) { const x = minute(m); if (x) l.push(x); }
   return l.length ? { time: t, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.length } : null;
 }
 // the store: the candles that open from `from` to `to`, whole ones only
 const feed = (page) => page.route(/\/api\/candles\?/, (route) => {
   const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), candles = [];
-  if (TF[tf]) for (let t = openOf(tf, Math.max(from, FIRST) + TF[tf] - 1); t <= to && t + TF[tf] <= D0 + 3 * DAY; t += TF[tf]) { const c = t >= from ? candle(tf, t) : null; if (c) candles.push([c.time, c.open, c.high, c.low, c.close, c.volume]); }
+  if (TF[tf] || tf === "1M") for (let t = openOf(tf, Math.max(from, FIRST)); t <= to && t + span(tf, t) <= D0 + 40 * DAY; t += span(tf, t)) { const c = t >= from ? candle(tf, t) : null; if (c) candles.push([c.time, c.open, c.high, c.low, c.close, c.volume]); }
   return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
 });
 const BERLIN = D0 - 60 * MIN; // Berlin 00:00 of 5 Mar 2024
@@ -45,6 +47,26 @@ test("the open candle of a higher timeframe holds every minute up to the replay'
     expect(await page.evaluate(() => ChartView.chart.moment()), `${tf}: the moment stays`).toBe(T);
     expect(await last(page), `${tf}: its open candle, to the minute`).toEqual(shape(candle(tf, openOf(tf, T), T)));
   }
+});
+
+// A replay counted every month as 30 days: in a month of 31 its candle held days after the moment, and the open month was
+// built from the wrong day on. A month is its calendar month, in a step forward, a step back and at a moment inside it.
+test("the month in a replay is the calendar month: nothing after the moment, a step lands on the 1st", async ({ page }) => {
+  await feed(page);
+  const T = D0 + 12 * 60 * MIN + 3 * MIN, MAR = Date.parse("2024-03-01T00:00Z"), FEB = Date.parse("2024-02-01T00:00Z"), APR = Date.parse("2024-04-01T00:00Z");
+  await page.goto(at("1m", T)); await ready(page, "1m");
+  await page.locator('#cvTfs [data-tf="1M"]').click(); await ready(page, "1M");
+  expect(await page.evaluate(() => ChartView.chart.moment())).toBe(T);
+  expect(await last(page), "March so far, to the minute").toEqual(shape(candle("1M", MAR, T)));
+  await page.evaluate(() => ChartView.chart.replay.back(1));
+  await expect.poll(() => page.evaluate(() => ChartView.chart.moment())).toBe(MAR);
+  expect(await last(page), "February whole, its 29 days").toEqual(shape(candle("1M", FEB)));
+  await page.evaluate(() => ChartView.chart.replay.step(1));
+  await expect.poll(() => page.evaluate(() => ChartView.chart.moment())).toBe(APR);
+  expect(await last(page), "March whole, its 31 days").toEqual(shape(candle("1M", MAR)));
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), MAR + 30 * DAY + 5 * 60 * MIN); // 31 March 05:00 UTC, the 31st day
+  await expect.poll(() => page.evaluate(() => ChartView.chart.moment())).toBe(MAR + 30 * DAY + 5 * 60 * MIN);
+  expect(await last(page), "the 31st day is still March, cut at the moment").toEqual(shape(candle("1M", MAR, MAR + 30 * DAY + 5 * 60 * MIN)));
 });
 
 // After a stretch with no trade the next candle with a trade is the one forming. It was asked at the open of the quiet candle
@@ -86,9 +108,10 @@ function liveMarket() {
   for (const k of [3, 2, 1]) set(k, { open: 103.5, high: 103.8, low: 103.3, close: 103.6 });
   return { open, list };
 }
+// SOL stands for a market listed 10 hours ago
 const liveFeed = (page, m) => page.route(/\/api\/candles\?/, (route) => {
   const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), ms = TF[tf], from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), by = new Map();
-  if (ms >= M15) for (const b of m.list) { const t = openOf(tf, b.time), c = by.get(t); if (!c) by.set(t, Object.assign({}, b, { time: t })); else { c.high = Math.max(c.high, b.high); c.low = Math.min(c.low, b.low); c.close = b.close; c.volume += b.volume; } }
+  if (ms >= M15) for (const b of u.searchParams.get("coin") === "SOL" ? m.list.slice(-40) : m.list) { const t = openOf(tf, b.time), c = by.get(t); if (!c) by.set(t, Object.assign({}, b, { time: t })); else { c.high = Math.max(c.high, b.high); c.low = Math.min(c.low, b.low); c.close = b.close; c.volume += b.volume; } }
   const candles = [...by.values()].filter((c) => c.time >= from && c.time <= to).map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume]);
   return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
 });
@@ -132,4 +155,22 @@ test("the chart says when the live price stopped, and takes the word away when i
   await expect(page.locator("#cvFeed")).toHaveText("The live price stopped: the line to Kraken dropped. Reconnecting.", { timeout: 15000 });
   down = false;
   await expect(page.locator("#cvFeed")).toBeHidden({ timeout: 40000 });
+});
+
+// Another coin ended the replay and jumped to now. It stays a replay at the same moment, as on another timeframe. A coin
+// that was not listed yet at that moment has nothing to replay there: its live chart opens.
+test("another coin keeps the replay at its moment, and a coin not listed yet then opens live", async ({ page }) => {
+  const m = liveMarket(); await liveFeed(page, m);
+  await page.goto("/chart/BTC/15m"); await liveReady(page);
+  const T = m.open - 100 * M15;
+  await page.evaluate((t) => ChartView.chart.replay.startAt(t), T);
+  await expect.poll(() => page.evaluate(() => ChartView.chart.replay.on && ChartView.chart.moment())).toBe(T);
+  const pick = (coin) => page.evaluate((c) => { const s = document.querySelector("#cvCoin"); s.value = c; s.dispatchEvent(new Event("change")); }, coin);
+  await pick("ETH");
+  await page.waitForFunction(() => ChartView.chart.state.full === "ETH|15m");
+  expect(await page.evaluate(() => { const c = ChartView.chart; return { on: c.replay.on, moment: c.moment(), coin: c.onChart.coin, last: c.bars.at(-1).time }; })).toEqual({ on: true, moment: T, coin: "ETH", last: T - M15 });
+  await expect(page.locator("#rpStep")).toBeVisible();
+  await pick("SOL");
+  await page.waitForFunction(() => ChartView.chart.state.full === "SOL|15m");
+  expect(await page.evaluate(() => { const c = ChartView.chart; return { on: c.replay.on, moment: c.moment(), n: c.bars.length > 30 }; })).toEqual({ on: false, moment: null, n: true });
 });

@@ -18,8 +18,8 @@ const ReviewsView = (function (RV) {
   // ---- data, showing and hiding, the address
   async function loadTrades() {
     loadFlags();
-    try { RV.trades = (await api("GET", "/api/reviews/trades")).trades; }
-    catch (e) { RV.trades = []; $("reviewCount").textContent = "The trades could not be loaded: " + e.message; }
+    try { RV.trades = (await api("GET", "/api/reviews/trades")).trades; RV.trades.forEach(RV.withDrawings); RV.sendKept(); }
+    catch (e) { RV.trades = []; $("reviewCount").textContent = NexusText.plainText("The trades could not be loaded: " + e.message); }
     paintList();
     const want = RV.pendingRoute; RV.pendingRoute = null;
     if (want) route(want);

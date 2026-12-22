@@ -54,7 +54,7 @@ percent of the balance that day started with. Live starts paused.
 - **No lookahead.** A value known at a candle's close never changes when later candles arrive.
   `cockpit/tests/engine-edge-cases.test.js` holds every series to it. In a replay the open candle of every timeframe holds
   each minute closed by the moment and none after it, and the live chart draws what a replay of the same moment draws
-  (`e2e/chart-truth.spec.js`). A replay never offers the month (M) until its candle is built by the calendar.
+  (`e2e/chart-truth.spec.js`). A month in a replay is its calendar month (`closeOf`).
 - **One code for the backtest, the forward test and Live.** `cockpit/tools/live-vs-backtest.js` must give the same trades
   one for one. The one player of a position is `cockpit/server/position_result.py` `play_strict`. Every trade the detector
   enters counts: the forward test and the records leave none out. The account may leave a trade out only through the
@@ -79,7 +79,10 @@ percent of the balance that day started with. Live starts paused.
 - **Every drawing is its own, on every chart** (`web/draw-tools.js`). Its id is unlike any other, its style is its own: a template,
   a setting or an undo touches that one only, and the next new one of the tool starts from the last style. A save sends what
   changed (`put`, `drop`) and the server merges it by id. A trial, a playground day, a lab day, a Simulator day and a review keep
-  their drawings to themselves, never with the coin's (`e2e/chart-mix.spec.js`, `tests/test_chart_drawings.py`).
+  their drawings to themselves, never with the coin's (`e2e/chart-mix.spec.js`, `tests/test_chart_drawings.py`). A change the
+  desk did not take is kept in the browser and sent again, after a reload too (`DrawTools.unsaved`, `DrawTools.box`). The
+  server remembers a deleted id (`server/drawing_changes.py`), so an older kept change never brings it back
+  (`e2e/reviews-drawings.spec.js`, `tests/test_drawing_changes.py`).
 - **One empty state.** A page or a panel with nothing to show draws `emptyState({ icon, title, text, action })` from
   `cockpit/web/ui-kit.js` (an icon of the sprite, its title, one line of text, at most one button). A "no match" line in a
   search list or a menu is `emptyLine`. Each page writes its empty texts once, in its own `EMPTY` table, and the screen
@@ -189,7 +192,7 @@ percent of the balance that day started with. Live starts paused.
   (`tests/candle-client.test.js`).
 - A live answer that reaches now waits on Kraken (seconds on a slow network). Nothing on a live switch waits for it before
   its first paint: the chart and the live table paint from `fetch=0` (the stored candles, at once, its forming candle built
-  from the stored minutes, never a Kraken call), then the full answers fill in. The table's `data-stage` is `stored`, then
+  from the stored minutes, never a Kraken call), then the full answers fill in. Between full reads the live table folds the chart's own price into each timeframe, with no request (`chart-view.js` `followPrice`). The table's `data-stage` is `stored`, then
   `full` (and `aria-busy` false). `CandleClient` sends at most three full answers at a time, so a stored one always finds
   one of the browser's six lines free (`chart-speed.spec.js` delays every full answer 3 s).
 - A watchlist row opens its coin wherever it is clicked (`chart-watchlist.spec.js` clicks every cell). Test a click on a

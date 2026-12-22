@@ -659,3 +659,27 @@ test("a day left open is continued as it was: a plan waiting, a reload after Go 
   for (const t of titles) expect(t).not.toMatch(/ALGO|2024|Jan/);
   await expect(page.locator("#sdKicker")).toHaveText("Hidden market");
 });
+
+test("a drawing made on the day while the server is away is kept through a reload and saved, and one deleted elsewhere never comes back", async ({ page, app }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  oneDay(app);
+  await page.goto(`/simulator?asof=${ASOF}`);
+  const { cid, rid } = await newCourse(page);
+  await openDay(page, cid, rid);
+  const url = `/api/v1/courses/${cid}/rounds/${rid}/drawings`, rays = async () => (await day(page, cid, rid)).drawings.filter((d) => d.tool === "horzray").map((d) => d.id);
+  const own = () => page.evaluate(() => ChartView.tools.list.filter((d) => d.tool === "horzray").map((d) => d.id));
+  await page.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => (/\/drawings$/.test(String(u)) && o && o.method && o.method !== "GET" ? Promise.reject(new TypeError("Failed to fetch")) : f.call(window, u, o)); });
+  const b = await page.locator("#cvChart").boundingBox();
+  await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.4);
+  await expect.poll(async () => (await own()).length).toBe(1); const [id] = await own();
+  await page.waitForTimeout(900); expect(await rays()).toEqual([]);
+  await page.goto("about:blank"); await openDay(page, cid, rid);
+  await expect.poll(rays).toEqual([id]); expect(await own()).toEqual([id]);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nexusUnsavedDrawings")).length)).toBe(0);
+  // deleted on another device, then an old change of it arrives from a third
+  expect((await api(page, "PUT", url, { put: [], drop: [id], ages: { [id]: 0 } }, { "Idempotency-Key": "gone-1" })).status).toBe(200);
+  const old = await page.evaluate(() => JSON.parse(JSON.stringify(ChartView.tools.list.find((d) => d.tool === "horzray"))));
+  expect((await api(page, "PUT", url, { put: [old], drop: [], ages: { [id]: 3600000 } }, { "Idempotency-Key": "late-1" })).status).toBe(200);
+  expect(await rays()).toEqual([]);
+});

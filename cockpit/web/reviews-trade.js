@@ -158,7 +158,7 @@
     $("reviewBar").innerHTML = list + (t ? `<button type="button" class="btn ghost" id="reviewPrev">Previous</button><button type="button" class="btn ghost" id="reviewNext">Next</button><span class="sp"></span>${submit}` : "") + `<span class="review-hint" id="reviewHint" role="status">${esc(note)}</span>`;
   }
   const hintBox = () => (RV.talkOpen && $("reviewTalkHint")) || $("reviewHint"); // where the trader is looking: the talk's window while it is open
-  const hint = (s) => { const h = hintBox(); if (h) h.textContent = s; };
+  const hint = (s) => { const h = hintBox(); if (h) h.textContent = NexusText.plainText(s); };
 
   // a text box grows with its text, up to 60 % of the window, then scrolls inside
   function fit(el) {
@@ -190,7 +190,34 @@
   // ---- saving: every change at once (the store logs each one)
   // the trade as the server answered it; an answer older than the one already here never replaces it (2026-10-13: an older
   // answer that came back after the name's took the name off the page, the server had both)
-  function replace(t) { const i = RV.trades.findIndex((x) => x.id === t.id); if (i >= 0) { const old = RV.trades[i]; if (Number.isFinite(old.updatedAt) && Number.isFinite(t.updatedAt) && t.updatedAt < old.updatedAt) return; RV.trades[i] = t; } else RV.trades.push(t); }
+  // The trade's drawings (draw-tools.js, box): each change is saved by its id, so two pages on one review never write over each
+  // other, what the desk has not taken stays in the browser and goes once it is back, after a reload too, and one deleted
+  // elsewhere never comes back. A review's drawings stay with the review
+  const boxes = new Map(); // trade id -> its box
+  function boxFor(t) {
+    let b = boxes.get(t.id);
+    if (b) return b;
+    b = DrawTools.box(`review:${t.id}`, {
+      say: (s, bad) => { if (typeof toast === "function") toast(s, bad); else hint(s); },
+      changed(l) { const now = byId(t.id); if (now) now.drawings = l; if (now && current() === now) paintLessons(now); if (ChartView.setReviewDrawings) ChartView.setReviewDrawings(t.id, l); },
+      async send(body, leaving) {
+        const r = await fetch("/api/reviews/trades/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: t.id, changes: { drawn: body } }), cache: "no-store", keepalive: leaving });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return r.status >= 500 ? { away: true } : { why: d.message || d.error || `the server answered ${r.status}` };
+        const held = d.trade.drawings || []; // as the desk holds them: replace() puts this page's own list on the trade
+        if (!leaving) { replace(d.trade); paintList(); if (RV.cur === t.id) paintBar(); }
+        return { drawings: held };
+      },
+    });
+    boxes.set(t.id, b); t.drawings = b.load(t.drawings || []);
+    return b;
+  }
+  // a trade as the server answered it, with the drawings as they stand here when a change of them is still on its way
+  function withDrawings(t) { const b = boxes.get(t.id); if (b) { b.take(t.drawings || []); t.drawings = b.list; } return t; }
+  // the trades are read: what an earlier page could not send goes now, whichever trade is open
+  function sendKept() { for (const n of DrawTools.keptNames("review:")) { const t = byId(n.slice("review:".length)); if (t) boxFor(t); } }
+  for (const type of ["beforeunload", "pagehide"]) window.addEventListener(type, () => boxes.forEach((b) => b.leave()));
+  function replace(t) { const i = RV.trades.findIndex((x) => x.id === t.id); if (i >= 0) { const old = RV.trades[i]; if (Number.isFinite(old.updatedAt) && Number.isFinite(t.updatedAt) && t.updatedAt < old.updatedAt) return; RV.trades[i] = t; } else RV.trades.push(t); withDrawings(t); }
   async function change(changes, quiet) {
     const t = current(); if (!t) return null;
     try {
@@ -240,7 +267,7 @@
     };
     tick();
   }
-  function chartTrade(t) { const sys = !!(typeof systemOf === "function" && systemOf(t)); return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: sys, fixed: !!t.locked || sys, submitted: !!t.submitted, off: !!t.positionOff, drawings: t.drawings || [], end: endOf(t), exitTime: exitOf(t), orderAt: Number.isFinite(t.orderAt) ? t.orderAt : undefined }; } // the position reaches to where it hit its stop or target
+  function chartTrade(t) { const sys = !!(typeof systemOf === "function" && systemOf(t)); return { id: t.id, coin: t.coin, tf: t.tf, side: t.side, entryTime: t.entryTime, entry: t.entry, stop: t.stop, target: t.target, rules: sys, fixed: !!t.locked || sys, submitted: !!t.submitted, off: !!t.positionOff, drawings: boxFor(t).list, end: endOf(t), exitTime: exitOf(t), orderAt: Number.isFinite(t.orderAt) ? t.orderAt : undefined }; } // the position reaches to where it hit its stop or target
   // when the order was set (the trader's, or the position's start), what the system reads the trade to
   const orderOf = (t) => (Number.isFinite(t.orderAt) ? t.orderAt : t.entryTime);
   async function setOrder(ms) {
@@ -284,6 +311,7 @@
         try {
           const d = await api("POST", "/api/reviews/trades", Object.assign({ coin: RV.draft.coin, tf: RV.draft.tf }, p));
           RV.trades.push(d.trade); RV.draft = null; RV.cur = d.trade.id; ChartView.reviewTradeId(d.trade.id); paintList(); paintDetail(); writeHash("replace");
+          { const notes = ChartView.review ? ChartView.review.drawings.filter((x) => x.id !== "trade-position") : []; if (notes.length) handlers.drawings(notes); } // what he drew before the position is the trade's too
           hint("Your trade is saved. Move the position as you like, then press Go."); // nothing is read before Go
         } catch (e) { hint("Not saved: " + e.message); }
         return;
@@ -311,7 +339,7 @@
     removeLesson(p) { return confirmDelete("Delete this lesson?", `The position you drew: ${lessonText(p)}.`, "Delete lesson"); },
     note(s) { hint(s); },
     state() { const t = current(); return t ? { locked: !!t.locked, submitted: !!t.submitted } : null; },
-    drawings(list) { const t = current(); if (t) { t.drawings = list; paintLessons(t); paintList(); if (t.source !== "mine") readSoon(t, 700); } changeSoon("drawings", { drawings: list }, 400); }, // the trader's own trade is read at Go
+    drawings(list) { const t = current(); if (!t) return; const b = boxFor(t); b.set(list); t.drawings = b.list; paintLessons(t); paintList(); if (t.source !== "mine") readSoon(t, 700); }, // the trader's own trade is read at Go
   };
 
   function select(id, how) {
@@ -361,7 +389,7 @@
   }
   const lessonText = (p) => `your ${p.side === 1 ? "long" : "short"} at ${price(p.entry)}, stop ${price(p.stop)}, target ${price(p.target)}`;
   Object.assign(RV, {
-    originHtml, systemOf, setOutcome, paintDetail, lessonsOfTrade, paintBar, hintBox, hint, fit, fitAll, replace, change, changeSoon, goTrade,
+    originHtml, systemOf, setOutcome, paintDetail, lessonsOfTrade, paintBar, hintBox, hint, fit, fitAll, replace, withDrawings, sendKept, change, changeSoon, goTrade,
     chartTrade, orderOf, setOrder, handlers, select, step, confirmDelete, askDelete, lessonText
   });
 })(ReviewsParts);

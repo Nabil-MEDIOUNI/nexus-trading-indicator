@@ -33,7 +33,9 @@ for (const seed of [22, 1111, 7]) {
         await page.locator(`#dtBar [data-tool="${tool}"]`).click();
         const n = { horzray: 1, long: 1, short: 1, path: 3 }[tool] || 2;
         const hits = [];
-        for (let k = 0; k < n; k++) { const p = at(); hits.push(await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), R = document.getElementById("cvChart").getBoundingClientRect(); return [x - R.x, y - R.y, e.tagName, e.id || e.className, ChartView.chart.timeOf(x - R.x), ChartView.chart.bars.length, ChartView.tools.tool].join(" "); }, p)); await page.mouse.click(...p); }
+        for (let k = 0; k < n; k++) { let p = at();
+          while (await page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor === "row-resize", p)) p = at(); // the line between two panes moves the panes, nothing is drawn on it
+          hits.push(await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), R = document.getElementById("cvChart").getBoundingClientRect(); return [x - R.x, y - R.y, e.tagName, e.id || e.className, ChartView.chart.timeOf(x - R.x), ChartView.chart.bars.length, ChartView.tools.tool].join(" "); }, p)); await page.mouse.click(...p); }
         if (tool === "path") await page.keyboard.press("Enter");
         const now = await read(); may = now.list.map((d) => d[0]).filter((id) => !was.list.some((d) => d[0] === id));
         expect(may.length, `${log.join(", ")}, ${what} (${hits.join(" | ")}): one more`).toBe(1);

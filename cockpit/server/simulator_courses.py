@@ -15,7 +15,7 @@ The API (tests/test_simulator_courses.py):
   GET  /api/v1/courses/{id}/rounds[/{round}]   its days, or one
   POST .../rounds/{round}/moves                the day's moment moved forward: {"to"}
   GET  .../rounds/{round}/candles              the day's candles of one timeframe up to its moment, blinded
-  PUT  .../rounds/{round}/drawings             his drawings on the day: {"drawings"}
+  PUT  .../rounds/{round}/drawings             his drawings on the day: {"put", "drop", "ages"} or {"drawings"}
   POST .../rounds/{round}/positions            a position at the moment's price: {"side", "stop", "target", "at"}
   POST .../rounds/{round}/talk                 the talk of a position ({"at"}) or of the day: {"words"} or {"start": true}
   GET  /api/v1/systems[/{id}]                  the simulations he made a system, read only
@@ -33,6 +33,7 @@ import re
 import threading
 import unicodedata
 
+import drawing_changes
 import node_path
 import shared
 import simulator_events as E
@@ -769,7 +770,7 @@ def _fold_one(cid, c, e):
             return c  # drawings the API would refuse
         # only a round's last drawings that pass count: they are checked once the fold is done, from the last back (a
         # course of 20,000 events read too slowly when every list was checked)
-        r.setdefault("_drawn", []).append((e["n"], d.get("drawings")))
+        r.setdefault("_drawn", []).append((e["n"], d.get("drawings"), d.get("dropped")))
         return c
     elif t == "lesson.said":
         r = c["rounds"].get(d.get("round"))
@@ -866,10 +867,10 @@ def _fold(cid, events):
     if c is not None:
         c["name"] = c.get("renamed") or c["config"]["goal"]["name"]
         for r in c["rounds"].values():
-            for n, raw in reversed(r.pop("_drawn", [])):
+            for n, raw, dropped in reversed(r.pop("_drawn", [])):
                 kept, bad = S.drawings_of(raw)
                 if not bad:  # drawings the API would refuse are passed over
-                    r["drawings"] = kept
+                    r["drawings"], r["drawings_dropped"] = kept, dropped or {}
                     c["version"] = max(c["version"], n)
                     break
     return c
@@ -2221,25 +2222,53 @@ def _day_open(c, rid, at):
 
 
 def _drawn(c, rid, headers, read_body):
-    """His drawings on a day, the whole list as it stands: {"drawings": [...]}. Kept with the day, read back on a reload."""
+    """His drawings on a day: what the page changed of them, by id ({"put", "drop", "ages"}, drawing_changes.py), or the
+    whole list as it stands ({"drawings": [...]}). Kept with the day as the whole list, read back on a reload."""
     key = _need_key(headers)
     body = _body(read_body)
-    kept, bad = S.drawings_of(body.get("drawings"))
+    by_id = "drawings" not in body and ("put" in body or "drop" in body)
+    drop, ages = [], {}
+    if by_id:
+        try:
+            put, drop, ages = drawing_changes.read(body)
+        except drawing_changes.BadChange as e:
+            raise Problem(422, "invalid", "A value is not allowed", str(e)) from None
+    kept, bad = S.drawings_of(put if by_id else body.get("drawings"))
     if bad:
         raise Problem(422, "invalid", "A value is not allowed", bad[0]["detail"], bad)
     back = -S.shift(c, rid)
     kept = [S.moved_drawing(d, back) for d in kept]  # kept at the day's true times
     cid = c["id"]
-    data = {"round": rid, "drawings": kept}
+    asked = hashlib.sha256(
+        json.dumps([by_id, kept, sorted(drop)], sort_keys=True).encode("utf-8")
+    ).hexdigest()
     with LOG.hold(cid):
         c = course(cid)
         if c["status"] != "locked":
             raise _not_playing("keeps drawings")
         r = c["rounds"][rid]
-        if S.closed_day(r) and not LOG.same_request(cid, key, "round.drawn", data):
+        before = LOG.event_of(cid, key)
+        if before:  # a retry answers what the first try kept. Another request under its key is refused
+            if before["data"].get("asked") != asked or before["data"]["round"] != rid:
+                raise _key_reused()
+            return 200, {}, _one(c, rid)
+        if S.closed_day(r):
             raise _day_closed(
                 r
             )  # what he draws after the day is done is never read as a reason
+        had, gone, now = r.get("drawings") or [], r.get("drawings_dropped"), LOG.clock()
+        if by_id:
+            kept, gone, _ = drawing_changes.merge(had, gone, kept, drop, ages, now)
+            _, bad = S.drawings_of(kept)  # too many of them, all together
+            if bad:
+                raise Problem(
+                    422, "invalid", "A value is not allowed", bad[0]["detail"], bad
+                )
+        else:
+            gone = drawing_changes.replaced(had, gone, kept, now)
+        data = {"round": rid, "drawings": kept, "asked": asked}
+        if gone:
+            data["dropped"] = gone
         first = r["start"]
         late = [
             {
@@ -2253,11 +2282,7 @@ def _drawn(c, rid, headers, read_body):
             raise Problem(
                 422, "invalid", "A value is not allowed", late[0]["detail"], late[:20]
             )
-        same = LOG.same_request(cid, key, "round.drawn", data)
-        if same is False:
-            raise _key_reused()
-        if not same:
-            _write(cid, key, "round.drawn", data)
+        _write(cid, key, "round.drawn", data)
         c = course(cid)
     return 200, {}, _one(c, rid)
 

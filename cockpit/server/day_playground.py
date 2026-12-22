@@ -29,6 +29,7 @@ import random
 import threading
 
 import chart_drawings
+import drawing_changes
 import clock
 import history_split
 import readable_days
@@ -275,7 +276,9 @@ def drawings(coin, frm):
     date = _day_of(coin, frm)
     return {
         "skill": _read(_file(coin, date, "skill"), {}).get("drawings", []),
-        "mine": _read(_file(coin, date, "mine"), {}).get("drawings", []),
+        "mine": drawing_changes.own_ids(
+            _read(_file(coin, date, "mine"), {}).get("drawings", [])
+        ),
     }
 
 
@@ -284,29 +287,28 @@ def save_mine(body):
     coin = body.get("coin")
     date = _day_of(coin, body.get("from"))
     path = _file(coin, date, "mine")
-    if "drawings" in body:  # the whole list
+    whole = "drawings" in body
+    if whole:  # the whole list
         items = check_drawings(body.get("drawings"))
     else:
-        # what one page changed: put (added or changed, by id) and drop (ids taken away). Merged into what is kept, so two pages
-        # on one day never write over each other's drawings (the stress of 21 Dec 2026)
-        put = check_drawings(body.get("put") or [])
-        drop = body.get("drop") or []
-        if not isinstance(drop, list) or not all(isinstance(x, str) for x in drop):
-            raise HttpError(
-                400, "bad_request", "The drawings taken away: a list of their ids."
-            )
-        if not all(isinstance(d.get("id"), str) and d["id"] for d in put):
-            raise HttpError(400, "bad_request", "A drawing: its id.")
-        with _LOCK:
-            kept = _read(path, {}).get("drawings", [])
-            by = {d.get("id"): d for d in put}
-            items = [by.pop(d.get("id"), d) for d in kept if d.get("id") not in drop]
-            items += [d for d in put if d["id"] in by]
-            check_drawings(items)
-            _write(path, {"at": clock.now_ms(), "drawings": items})
-        return {"saved": len(items), "drawings": items}
+        # what one page changed, merged into what is kept (drawing_changes.py), so two pages on one day never write over
+        # each other's drawings (the stress of 21 Dec 2026) and a deleted one never comes back
+        try:
+            put, drop, ages = drawing_changes.read(body)
+        except drawing_changes.BadChange as e:
+            raise HttpError(400, "bad_request", str(e)) from None
+        check_drawings(put)
     with _LOCK:
-        _write(path, {"at": clock.now_ms(), "drawings": items})
+        now, had = clock.now_ms(), _read(path, {})
+        kept = drawing_changes.own_ids(had.get("drawings", []))
+        if whole:
+            dropped = drawing_changes.replaced(kept, had.get("dropped"), items, now)
+        else:
+            items, dropped, _ = drawing_changes.merge(
+                kept, had.get("dropped"), put, drop, ages, now
+            )
+            check_drawings(items)
+        _write(path, {"at": now, "drawings": items, "dropped": dropped})
     return {"saved": len(items), "drawings": items}
 
 

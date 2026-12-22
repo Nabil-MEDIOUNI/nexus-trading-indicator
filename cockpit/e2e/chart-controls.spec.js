@@ -4,8 +4,9 @@
 // clock and speed, a pasted copy stands beside its original, Escape lets go of one thing at a time.
 // Run one file at a time: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-controls.spec.js
 const fs = require("fs");
-const { test, expect, seedReadable, ALGO } = require("./fixtures");
+const { test, expect, seedReadable, ALGO, ASOF, installKraken, installSocket } = require("./fixtures");
 const { chartStart, openChart } = require("./chart-helpers");
+const { fakeCoins, show } = require("./fake-coins");
 
 const SHOTS = process.env.NEXUS_SHOTS || ""; // a folder: each look is kept there as a picture, to be judged by eye
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
@@ -79,8 +80,121 @@ test.describe("on the live chart", () => {
     expect(await list(page)).toEqual([]); expect(await kept(app)).toEqual([]);
   });
 
-  test("the picture holds the drawings, and names the coin and the timeframe", async ({ page }) => {
+  // 22 Dec 2026: a new drawing was kept unsent here, deleted on another device, and this browser sent it again: it was back
+  test("a drawing kept unsent and deleted elsewhere meanwhile goes from this chart, and never comes back", async ({ app, page }) => {
     await openChart(page);
+    await page.evaluate(() => { const f = window.fetch; window.__lose = true; window.fetch = async (u, o) => { const r = await f.call(window, u, o); if (window.__lose && /\/drawings$/.test(String(u)) && o && o.method === "POST") throw new TypeError("Failed to fetch"); return r; }; }); // the save arrives, its answer is lost
+    await draw(page, "horzray", [400, 150]); await draw(page, "horzray", [420, 220]);
+    const [a, b] = (await list(page)).map((d) => d.id);
+    await expect.poll(async () => (await kept(app)).length).toBe(2);
+    await post(app, { drop: [a], ages: { [a]: 0 } }); // deleted on another device
+    await page.evaluate(() => { window.__lose = false; }); // the desk is back: the page sends again what it does not know is in
+    await loaded(page, 1); expect((await list(page))[0].id).toBe(b);
+    await page.waitForTimeout(3500); expect((await kept(app)).map((d) => d.id)).toEqual([b]);
+    // the same over a closed page
+    await away(page); await page.evaluate((id) => { const T = ChartView.tools; T.list.find((d) => d.id === id).style.color = "rgba(1, 2, 3, 1)"; T.setList(T.list); T.place("horzray", { t: T.list[0].points[0].t, p: 0.0982 }); }, b);
+    await page.waitForTimeout(500); await page.goto("about:blank");
+    await post(app, { drop: [b], ages: { [b]: 0 } });
+    await openChart(page); await expect.poll(async () => (await kept(app)).length).toBe(1);
+    await page.waitForTimeout(800); expect((await kept(app)).map((d) => d.id)).not.toContain(b); await loaded(page, 1);
+  });
+
+  test("an undo of a delete on the same page puts the drawing back, on the desk too", async ({ app, page }) => {
+    await openChart(page);
+    await draw(page, "horzray", [400, 150]); const id = (await list(page))[0].id;
+    await expect.poll(async () => (await kept(app)).length).toBe(1);
+    await page.keyboard.press("Delete"); await expect.poll(async () => (await kept(app)).length).toBe(0);
+    await page.keyboard.press("Control+z");
+    await expect.poll(async () => (await kept(app)).map((d) => d.id)).toEqual([id]);
+    // faster than the save
+    await page.evaluate(() => { const T = ChartView.tools; T.clear(); T.undo(); });
+    await page.waitForTimeout(900); expect((await kept(app)).map((d) => d.id)).toEqual([id]); await loaded(page, 1);
+  });
+
+  test("a rectangle is drawn by press, drag and release as by two clicks, and a press with no move waits for the second click", async ({ page }) => {
+    await openChart(page);
+    const b = await page.locator("#cvChart").boundingBox(), at = async () => page.evaluate(() => { const c = ChartView.chart, d = ChartView.tools.list.at(-1); return d.points.map((q) => [c.xOf(q.t), c.series.priceToCoordinate(q.p)]); });
+    await page.locator('#dtBar [data-act="magnet"]').click();
+    for (const tool of ["rect", "fib", "measure"]) {
+      const n = (await list(page)).length;
+      await page.locator(`#dtBar [data-tool="${tool}"]`).click();
+      await page.mouse.move(b.x + 300, b.y + 200); await page.mouse.down(); await page.mouse.move(b.x + 420, b.y + 260, { steps: 6 }); await page.mouse.up();
+      expect((await list(page)).length, tool).toBe(n + 1); expect(await page.evaluate(() => ChartView.tools.tool)).toBe("cursor");
+      const [p, q] = await at();
+      expect(Math.abs(p[0] - 300), tool).toBeLessThan(8); expect(Math.abs(q[0] - 420), tool).toBeLessThan(8); expect(Math.abs(p[1] - 200)).toBeLessThan(2); expect(Math.abs(q[1] - 260)).toBeLessThan(2);
+      await page.evaluate(() => ChartView.tools.clear());
+    }
+    const before = await page.evaluate(() => ChartView.chart.chart.timeScale().getVisibleLogicalRange());
+    await draw(page, "rect", [300, 200], [420, 260]); expect(await list(page)).toHaveLength(1);
+    expect(await page.evaluate(() => ChartView.chart.chart.timeScale().getVisibleLogicalRange())).toEqual(before); // the chart never scrolled under it
+  });
+
+  test("a drawing stays under the hand where candles are missing, and the arrows step candle by candle over the gap", async ({ page }) => {
+    await fakeCoins(page); await openChart(page); await show(page, "ENA", "15m"); // an hour with no trade every six hours
+    await page.locator('#dtBar [data-act="magnet"]').click();
+    const w = await page.evaluate(() => ChartView.chart.chart.timeScale().options().barSpacing), b = await page.locator("#cvChart").boundingBox();
+    const px = () => page.evaluate(() => ChartView.tools.list[0].points.map((q) => ChartView.chart.xAt(q.t)));
+    await draw(page, "path", [600, 200], [660, 260]); await page.keyboard.press("Enter");
+    const x0 = await px();
+    for (const dx of [-120, -240, -400, 90]) {
+      await page.mouse.move(b.x + 630, b.y + 230); await page.mouse.down(); await page.mouse.move(b.x + 630 + dx, b.y + 230, { steps: 8 });
+      const x1 = await px(); for (const k of [0, 1]) expect(Math.abs(x1[k] - x0[k] - dx), `point ${k} at ${dx} px`).toBeLessThanOrEqual(w * 1.05);
+      await page.mouse.up(); await page.keyboard.press("Control+z");
+      const back = await px(); for (const k of [0, 1]) expect(back[k]).toBeCloseTo(x0[k], 3);
+    }
+    // the arrow keys: each press one candle to the left, 30 of them pass a gap
+    await page.evaluate(() => { const c = ChartView.chart, T = ChartView.tools; T.clear(); T.place("horzray", { t: c.bars.at(-10).time, p: c.bars.at(-10).close }); });
+    let x = (await px())[0]; for (let i = 0; i < 30; i++) { await page.keyboard.press("ArrowLeft"); const now = (await px())[0]; expect(Math.abs(x - now - w), `press ${i + 1}`).toBeLessThan(0.6); x = now; }
+  });
+
+  test("the arrow keys move a tiny priced drawing by its own size, and never bend its price", async ({ page }) => {
+    await fakeCoins(page); await openChart(page);
+    for (const [coin, p0, tick] of [["PEPE", 1.23456789e-8, 1e-12], ["BONK", 2.34567891e-5, 1e-9]]) {
+      await show(page, coin, "15m");
+      const press = async (key) => { await page.keyboard.press(key); return page.evaluate(() => ChartView.tools.list[0].points[0].p); };
+      await page.evaluate((p) => { const c = ChartView.chart, T = ChartView.tools; T.clear(); T.place("horzray", { t: c.bars.at(-10).time, p }); }, p0);
+      expect(await press("ArrowLeft"), `${coin}: a step to the side leaves the price`).toBe(p0);
+      expect(Math.abs((await press("ArrowUp")) - p0 - tick) / tick, `${coin} up`).toBeLessThan(0.01);
+      expect(Math.abs((await press("Shift+ArrowDown")) - p0 + 9 * tick) / tick, `${coin} ten down`).toBeLessThan(0.01);
+      // its settings say the price whole enough to tell two steps apart
+      await page.locator("#dtSet").click(); await page.locator('#dtDlg [data-tab="coords"]').click();
+      expect(Math.abs(Number(await page.locator("#dtc-0").inputValue()) - (p0 - 9 * tick)) / tick).toBeLessThan(1); await page.locator("#dtDlgCancel").click();
+    }
+  });
+
+  test("with a drawing tool in hand the chart's last pixels are the drawing's, not the alert's plus", async ({ page }) => {
+    await openChart(page);
+    const b = await page.locator("#cvChart").boundingBox(), x = await page.evaluate(() => document.getElementById("cvChart").clientWidth - ChartView.chart.chart.priceScale("right").width() - 10);
+    await page.mouse.move(b.x + x - 60, b.y + 200); await page.mouse.move(b.x + x, b.y + 210); await expect(page.locator("#cvPlus")).toBeVisible();
+    await page.locator('#dtBar [data-tool="horzray"]').click();
+    await page.mouse.move(b.x + x - 60, b.y + 200); await page.mouse.move(b.x + x, b.y + 210); await expect(page.locator("#cvPlus")).toBeHidden();
+    await page.mouse.click(b.x + x, b.y + 210); expect(await list(page)).toHaveLength(1); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  });
+
+  // what Claude reads: the chart as he sees it, its drawings and its table with it
+  test("the picture Claude reads holds the drawings and the Nexus table where it stands", async ({ page }) => {
+    await openChart(page); await expect(page.locator("#cvTable")).toHaveAttribute("data-stage", "full");
+    const look = () => page.evaluate(async () => {
+      const url = ChartView.picture(), im = new Image(); im.src = url; await im.decode();
+      const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+      const host = document.getElementById("cvChart").getBoundingClientRect(), k = im.width / host.width, r = document.querySelector("#cvTable").getBoundingClientRect();
+      const d = x.getImageData(0, 0, im.width, im.height).data, t = r.width ? x.getImageData(Math.round((r.left - host.left) * k), Math.round((r.top - host.top) * k), Math.round(r.width * k), Math.round(r.height * k)).data : [];
+      let pink = 0, up = 0, down = 0, ink = 0; const near = (a, i, q) => Math.abs(a[i] - q[0]) + Math.abs(a[i + 1] - q[1]) + Math.abs(a[i + 2] - q[2]) < 30;
+      const rgb = (s) => (document.querySelector(s) ? getComputedStyle(document.querySelector(s)).color.match(/\d+/g).map(Number) : [-999, 0, 0]), U = rgb("#cvTable .up"), D = rgb("#cvTable .down");
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] < 40 && d[i + 2] > 240) pink++;
+      for (let i = 0; i < t.length; i += 4) { if (near(t, i, U)) up++; if (near(t, i, D)) down++; if (t[i] < 110 && t[i + 1] < 110 && t[i + 2] < 120) ink++; }
+      return { png: /^data:image\/png/.test(url), wide: im.width / k - host.width, pink: pink / k / k, up, down, ink, ups: document.querySelectorAll("#cvTable .up").length, downs: document.querySelectorAll("#cvTable .down").length };
+    });
+    await draw(page, "rect", [300, 200], [500, 320]);
+    await page.evaluate(() => { const d = ChartView.tools.list[0]; d.style.fill = "rgba(255, 0, 255, 1)"; ChartView.tools.setList(ChartView.tools.list); });
+    const a = await look();
+    expect(a.png).toBe(true); expect(Math.abs(a.wide)).toBeLessThan(2); expect(a.pink).toBeGreaterThan(5000);
+    expect(a.ups + a.downs).toBeGreaterThan(0); if (a.ups) expect(a.up).toBeGreaterThan(8 * a.ups); if (a.downs) expect(a.down).toBeGreaterThan(8 * a.downs);
+    expect(a.ink, "its words").toBeGreaterThan(100);
+  });
+
+  test("the picture holds the drawings and the Nexus table, and names the coin and the timeframe", async ({ page }) => {
+    await openChart(page); await expect(page.locator("#cvTable")).toHaveAttribute("data-stage", "full");
     await draw(page, "rect", [300, 200], [500, 320]);
     await page.evaluate(() => { const d = ChartView.tools.list[0]; d.style.fill = "rgba(255, 0, 255, 1)"; ChartView.tools.setList(ChartView.tools.list); });
     const [file] = await Promise.all([page.waitForEvent("download"), page.locator("#cvShot").click()]);
@@ -92,12 +206,18 @@ test.describe("on the live chart", () => {
       const host = document.getElementById("cvChart"), k = im.width / host.clientWidth, d = x.getImageData(0, 0, im.width, im.height).data;
       let pink = 0, words = 0; const band = im.height - Math.round(host.clientHeight * k);
       for (let i = 0; i < d.length; i += 4) { if (d[i] > 240 && d[i + 1] < 40 && d[i + 2] > 240) pink++; if (Math.floor(i / 4 / im.width) < band && d[i] < 120) words++; }
-      return { pink: pink / k / k, band: band / k, words: words / k / k };
+      const H = host.getBoundingClientRect(), r = document.querySelector("#cvTable").getBoundingClientRect(), t = x.getImageData(Math.round((r.left - H.left) * k), Math.round((r.top - H.top) * k) + band, Math.round(r.width * k), Math.round(r.height * k)).data;
+      const [q] = [...document.querySelectorAll("#cvTable .up, #cvTable .down")].map((e) => getComputedStyle(e).color.match(/\d+/g).map(Number)); let arrows = 0, dark = 0; // dark: the table's own ground
+      for (let i = 0; i < t.length; i += 4) if (Math.abs(t[i] - q[0]) + Math.abs(t[i + 1] - q[1]) + Math.abs(t[i + 2] - q[2]) < 30) arrows++;
+      for (let i = 0; i < t.length; i += 4) if (t[i] < 70 && t[i + 1] < 70 && t[i + 2] < 80) dark++;
+      return { pink: pink / k / k, band: band / k, words: words / k / k, arrows, dark: dark / (t.length / 4) };
     }, png.toString("base64"));
     expect(seen.pink).toBeGreaterThan(5000); // the rectangle of 200 by 120
     expect(file.suggestedFilename()).toMatch(/^nexus-ALGO-15m-/);
     expect(seen.band).toBeGreaterThanOrEqual(28); // a line of its own above the candles, never over them
     expect(seen.words).toBeGreaterThan(100); // with words on it
+    expect(seen.arrows, "the table's arrows, where the table stands").toBeGreaterThan(8);
+    expect(seen.dark, "on the table's ground").toBeGreaterThan(0.6);
     expect(await page.evaluate(() => ChartView.pictureTitle().name)).toBe("ALGO / U.S. Dollar, 15m, Kraken");
   });
 
@@ -230,10 +350,12 @@ test.describe("on the live chart", () => {
     await page.setViewportSize({ width: w, height: h });
     await openChart(page);
     await page.evaluate(() => { const b = ChartView.chart.bars, t = b[b.length - 60].time, p = b[b.length - 1].close; for (const tool of ["rect", "fib", "long", "horzray"]) ChartView.tools.setList(ChartView.tools.list.concat([{ id: tool, tool, points: [{ t, p }, { t: tool === "long" ? t : t + 9e6, p: p * 0.99 }, { t, p: p * 1.02 }, { t: t + 9e6, p }].slice(0, tool === "long" ? 4 : tool === "horzray" ? 1 : 2), template: null }])); });
-    const whole = (dlg) => page.evaluate((sel) => {
-      const d = document.querySelector(sel), r = d.getBoundingClientRect(), bad = [];
+    const whole = (dlg) => page.evaluate(async (sel) => {
+      const d = document.querySelector(sel); await Promise.all(d.getAnimations().map((a) => a.finished.catch(() => 0))); // it slides in on a phone
+      const r = d.getBoundingClientRect(), bad = [];
       const foot = [...d.querySelectorAll(".ind-foot .btn")], x = d.querySelector(".ind-head .icon-btn");
       for (const e of [...foot, x].filter(Boolean)) { const q = e.getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > Math.min(r.bottom, innerHeight) || q.height < 28) bad.push(`${e.textContent || "close"} ${JSON.stringify(q)} in ${JSON.stringify(r)}`); for (const y of [q.top + 2, q.bottom - 2]) { const at = document.elementFromPoint(q.left + q.width / 2, y); if (!at || !(at === e || e.contains(at))) bad.push(`${e.textContent || "close"} covered at ${y}`); } }
+      if (new Set(foot.map((e) => Math.round(e.getBoundingClientRect().top))).size > 1) bad.push("the buttons stand on two lines");
       if (!x) return bad.concat("no close icon");
       const t = d.querySelector("h2").getBoundingClientRect(), c = x.getBoundingClientRect();
       if (Math.abs((t.top + t.bottom) / 2 - (c.top + c.bottom) / 2) > 4 || c.left < t.right) bad.push("the close icon is not on the title's line");
@@ -256,6 +378,38 @@ test.describe("on the live chart", () => {
     expect(await whole("#indDlg"), "the volume's settings").toEqual([]);
   });
 
+  test("each button of the settings dialogs has its icon and a verb", async ({ page }) => {
+    await openChart(page); await draw(page, "rect", [300, 200], [500, 320]); await page.locator("#dtSet").click();
+    const buttons = (id) => page.evaluate((x) => [...document.querySelectorAll(`${x} .ind-foot .btn`)].map((b) => { const i = b.querySelector("svg.ic use"), r = b.querySelector("svg.ic") && b.querySelector("svg.ic").getBoundingClientRect(); return [b.textContent.trim(), i && !!document.querySelector(i.getAttribute("href")), !!r && r.width >= 12]; }), id);
+    const want = [["Reset", true, true], ["Cancel", true, true], ["Save", true, true]];
+    expect(await buttons("#dtDlg")).toEqual(want); await page.locator("#dtDlgCancel").click();
+    await page.evaluate(() => document.querySelector('#cvLegend .lg-row[data-lg="nexus"] [data-lg-act="gear"]').click()); expect(await buttons("#indDlg")).toEqual(want);
+  });
+
+  // 22 Dec 2026: the table was painted with the chart and its arrows stood still while the price moved
+  test("the live Nexus table follows the price within seconds, both ways, with no request and nothing on the page moved", async ({ page, socket }) => {
+    const MIN = 60000, TF = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN, "1w": 10080 * MIN, "1m": MIN }, open = Date.now() - (Date.now() % TF["15m"]);
+    const base = Array.from({ length: 6000 }, (_, i) => { const t = open - (6000 - i) * TF["15m"], p = (k) => 100 + 2 * Math.sin(k / 9) + Math.sin(k / 40); return { t, o: p(i), c: p(i + 1) }; });
+    const rows = (tf) => { const ms = TF[tf], by = new Map(); if (ms < TF["15m"]) { for (let i = 1000; i >= 1; i--) { const t = Date.now() - (Date.now() % ms) - i * ms; by.set(t, [t, 100, 100.3, 99.7, 100 + (i % 2 ? 0.1 : -0.1), 1]); } } else for (const b of base) { const t = tf === "1w" ? Math.floor((b.t - 4 * TF["1d"]) / ms) * ms + 4 * TF["1d"] : Math.floor(b.t / ms) * ms, c = by.get(t), h = Math.max(b.o, b.c) + 0.1, l = Math.min(b.o, b.c) - 0.1; if (!c) by.set(t, [t, b.o, h, l, b.c, 1]); else { c[2] = Math.max(c[2], h); c[3] = Math.min(c[3], l); c[4] = b.c; } } return [...by.values()]; };
+    let asked = 0;
+    await page.route(/\/api\/candles\?/, (route) => { asked++; const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), from = +u.searchParams.get("from"), to = +u.searchParams.get("to"); return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "BTC", tf, candles: TF[tf] ? rows(tf).filter((r) => r[0] >= from && r[0] <= to) : [], forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) }); });
+    await page.goto("/chart/BTC/15m");
+    await page.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.state.full === "BTC|15m" && document.querySelector("#cvTable").dataset.stage === "full");
+    await expect.poll(() => socket.subscriptions.some((s) => s.channel === "ohlc" && s.symbol[0] === "BTC/USD")).toBe(true);
+    const cells = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#cvTable tbody tr")].slice(0, 7).map((r) => [r.cells[0].textContent, [...r.cells].slice(1).map((c) => c.textContent)])));
+    await page.evaluate(() => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__shift += e.value; }).observe({ type: "layout-shift" }); window.__marks = new Set(); new MutationObserver(() => { const e = document.querySelector("#cvTable"); window.__marks.add(`${e.dataset.for}|${e.dataset.stage}|${e.getAttribute("aria-busy")}`); }).observe(document.querySelector("#cvTable"), { attributes: true, childList: true }); });
+    const last = base.at(-1).c, push = (c) => socket.ohlc("BTC/USD", 15, { time: open, open: last, high: Math.max(last, c), low: Math.min(last, c), close: c, volume: 2 });
+    const n = asked;
+    push(130); await expect.poll(async () => { const c = await cells(); return ["1m", "5m", "15m", "1H", "4H"].map((k) => c[k][2]).join(""); }, { timeout: 5000 }).toBe("▲▲▲▲▲");
+    expect((await cells())["15m"][0], "a close past the last high turns the structure").toBe("▲");
+    push(70); await expect.poll(async () => { const c = await cells(); return ["1m", "5m", "15m", "1H", "4H"].map((k) => c[k][2]).join(""); }, { timeout: 5000 }).toBe("▼▼▼▼▼");
+    expect((await cells())["15m"][0]).toBe("▼");
+    expect((await page.evaluate(() => ChartView.contextAt())).nexusTable.rows.find((r) => r.tf === "15m").ema, "Claude reads the same table").toBe("down");
+    expect(asked - n, "no request for a repaint").toBe(0);
+    const [shift, marks] = await page.evaluate(() => [window.__shift, [...window.__marks]]);
+    expect(shift).toBe(0); expect(marks.filter((m) => !m.startsWith("BTC|15m|live|full|")), "its full rows stay on the screen").toEqual([]);
+  });
+
   // 22 Dec 2026: on M the replay's candle held days after its moment, and a step could throw
   const months = async (page) => page.route(/\/api\/candles\?.*tf=1M/, (route) => {
     const u = new URL(route.request().url()), from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), rows = [];
@@ -274,29 +428,6 @@ test.describe("on the live chart", () => {
     }
     await page.goto(`${app.url}/chart/BTC/1m`);
     await expect.poll(() => page.evaluate(() => (typeof ChartView !== "undefined" ? ChartView.view.tf : ""))).toBe("1m");
-  });
-
-  test("a live chart's Replay never offers the month: not its control, not a key, not an address, and from M it starts on the daily chart", async ({ page, app }) => {
-    await months(page); await openChart(page);
-    await page.locator(M).click(); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1M");
-    await page.locator("#cvReplay").click();
-    await expect(page.locator(M)).toBeHidden(); expect(await tfOf(page)).toEqual(["1d", "1d"]);
-    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|1d");
-    const x = await page.evaluate(() => { const c = ChartView.chart; return c.xOf(c.bars[c.bars.length - 8].time); }), b = await page.locator("#cvChart").boundingBox();
-    await page.mouse.click(b.x + x, b.y + 300);
-    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.on)).toBe(true);
-    // the arrows of the timeframes go round without it, and the control does not come up while a switch loads
-    await page.evaluate(() => { window.__seen = 0; new MutationObserver(() => { if (!document.querySelector('#cvTfs [data-tf="1M"]').hidden) window.__seen++; }).observe(document.getElementById("cvTfs"), { subtree: true, attributes: true }); });
-    await page.locator('#cvTfs [data-tf="1d"]').focus();
-    const went = []; for (let i = 0; i < 8; i++) { await page.keyboard.press("ArrowLeft"); went.push((await tfOf(page))[0]); await page.waitForTimeout(60); }
-    expect(went).not.toContain("1M"); expect(went).toContain("1w");
-    await page.locator(M).evaluate((e) => e.click()); expect((await tfOf(page))[0]).not.toBe("1M");
-    await expect.poll(() => page.evaluate(() => ChartView.chart.replay.on)).toBe(true);
-    expect(await page.evaluate(() => window.__seen)).toBe(0);
-    await page.locator("#rpExit").click(); await expect(page.locator(M)).toBeVisible(); // out of the replay it is back
-    await page.goto(`${app.url}/chart/ALGO/1M?at=2026-09-17T10:00Z`);
-    await expect(page.locator("#cvReplayBar")).toBeVisible(); expect(await tfOf(page)).toEqual(["1d", "1d"]); await expect(page.locator(M)).toBeHidden();
-    expect(new URL(page.url()).pathname).toBe("/chart/ALGO/1d");
   });
 
   test("a phone's live replay shows its clock and its speed", async ({ page }) => {
@@ -342,16 +473,6 @@ test.describe("on a day of the playground", () => {
     await page.locator("#playDate").click(); expect(await coords()).toMatch(/Mar 2024/);
   });
 
-  test("a day of the playground never offers the month: its address opens the daily chart", async ({ page, app }) => {
-    await page.goto(app.url + DAY.replace("/5m", "/1M"));
-    await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
-    const M = page.locator('#cvTfs [data-tf="1M"]');
-    await expect(M).toBeHidden(); expect(await page.evaluate(() => ChartView.view.tf)).toBe("1d");
-    await page.locator('#cvTfs [data-tf="1d"]').focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
-    expect(await page.evaluate(() => ChartView.view.tf)).toBe("1m"); await expect(M).toBeHidden();
-    await M.evaluate((e) => e.click()); expect(await page.evaluate(() => ChartView.view.tf)).toBe("1m");
-  });
-
   test("the copied replay link never says the hidden date", async ({ page, app }) => {
     await open(page, app);
     const b = await page.locator("#cvChart").boundingBox(); await page.mouse.click(b.x + 400, b.y + 300, { button: "right" });
@@ -370,11 +491,44 @@ test.describe("on a day of the playground", () => {
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("nexusUnsavedDrawings")).length)).toBe(0);
   });
 
+  test("a playground day's drawing kept unsent and deleted elsewhere never comes back", async ({ page, app }) => {
+    await open(page, app); await away(page);
+    await draw(page, "horzray", [400, 250]); await draw(page, "horzray", [420, 300]); const [a, b] = (await list(page)).map((d) => d.id);
+    await page.waitForTimeout(900); await page.goto("about:blank");
+    await open(page, app); // the kept ones are sent, then a goes on this page
+    await loaded(page, 2); await expect.poll(async () => (await day(app)).length).toBe(2);
+    await page.evaluate((id) => { const T = ChartView.tools; T.setList(T.list.filter((d) => d.id !== id)); T.place("horzray", { t: T.list[0].points[0].t, p: T.list[0].points[0].p }); }, a);
+    await expect.poll(async () => (await day(app)).map((d) => d.id).includes(a)).toBe(false);
+    // an old change of a, kept in another browser since before the delete, arrives now
+    const from = Date.parse("2024-03-04T23:00Z");
+    const r = await fetch(`${app.url}/api/playground/drawings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coin: "BTC", from: "2024-03-04T23:00Z", put: [{ id: a, tool: "horzray", points: [{ t: from, p: 1 }], style: {} }], drop: [], ages: { [a]: 3600000 } }) });
+    expect(r.status, await r.text()).toBe(200); expect((await day(app)).map((d) => d.id)).not.toContain(a); expect((await day(app)).map((d) => d.id)).toContain(b);
+  });
+
   for (const w of [390, 480, 560, 650, 700, 1024, 1440]) test(`the replay bar at ${w} px shows the clock and the speed, the date hidden and shown`, async ({ page, app }) => {
     await page.setViewportSize({ width: w, height: w < 700 ? 844 : 800 });
     await open(page, app);
     expect(await barFaults(page)).toEqual([]); await shot(page, `play-${w}`);
     await page.locator("#playDate").click(); await expect(page.locator("#rpTime")).toContainText("2024");
     expect(await barFaults(page)).toEqual([]); await shot(page, `play-date-${w}`);
+  });
+});
+
+test.describe("a lab day in two tabs", () => {
+  test.beforeEach(chartStart);
+  const M5 = 300000, CUT = ASOF - (ASOF % M5) - 4 * 3600000, iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
+
+  test("each keeps the other's drawings, and a deleted one stays deleted", async ({ page, app, context }) => {
+    const DAY0 = CUT - 4 * 3600000, END = CUT + 3 * 3600000 - 60000, url = `/chart/ALGO/5m?at=${iso(CUT)}&from=${iso(DAY0)}&cut=${iso(END + 50 * 60000)}&end=${iso(END)}&lab=5.1-batch1-t&n=1`;
+    fs.mkdirSync(`${app.dir}/lab/sheets`, { recursive: true });
+    fs.writeFileSync(`${app.dir}/lab/sheets/5.1-batch1-t.json`, JSON.stringify({ examples: [{ id: "london-b1-1", n: 1, setup: "london", setupName: "London Sweep", coin: "ALGO", date: "2026-09-19", tick: 0.0001, dayStart: DAY0, dayEnd: END + 60000, asiaFrom: DAY0 + 3600000, asiaFromBerlin: "02:00", touchAt: CUT, side: "low" }] }));
+    const go = async (p) => { await p.goto(url); await p.waitForFunction(() => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && window.NexusLab && ChartView.tools); };
+    const held = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^nexusLab:.*:drawings$/.test(x)); return k ? JSON.parse(localStorage.getItem(k)).map((d) => d.id) : []; });
+    await go(page); await draw(page, "horzray", [350, 200]); const [a] = (await list(page)).map((d) => d.id);
+    const two = await context.newPage(); await installKraken(two); await installSocket(two); await go(two); await loaded(two, 1);
+    await page.evaluate(() => ChartView.tools.clear()); await expect.poll(held).toEqual([]); // deleted in the first tab
+    await draw(two, "horzray", [380, 260]); const b = (await list(two)).map((d) => d.id).find((id) => id !== a);
+    await expect.poll(held).toEqual([b]); // the second tab still showed a, and never wrote it back
+    await draw(page, "horzray", [420, 300]); await expect.poll(async () => (await held()).length).toBe(2); expect(await held()).toContain(b);
   });
 });

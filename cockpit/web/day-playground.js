@@ -16,16 +16,20 @@
   const say = (s) => (root.NexusText ? NexusText.plainText(s) : s);
   const api = (path) => `/api/playground/${path}?coin=${encodeURIComponent(coin)}&from=${encodeURIComponent(FROM)}`;
   const post = (path, body) => fetch(`/api/playground/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  let shown = false, mine = [], skill = [], skillSeen = "", now = null, whereTimer = 0, mineTimer = 0, loaded = false;
-  // base: his drawings as the desk last had them. A save sends only what changed since (put, drop), and the desk merges it,
-  // so two pages on one day never write over each other (the stress of 21 Dec 2026). saving: a change on its way
-  let base = new Map(), saving = false, told = false;
+  let shown = false, mine = [], skill = [], skillSeen = "", now = null, whereTimer = 0;
   const json = (d) => JSON.stringify(d);
   const own = (list) => list.filter((d) => !String(d.id).startsWith("skill-")).map(({ at, ...d }) => d); // whole, with its pane (the RSI) and the timeframes it shows on
-  // what the desk has not confirmed is kept in the browser with the day, and comes back at the next load (draw-tools.js, unsaved)
-  const kept = DrawTools.unsaved(`day:${coin}:${FROM}`);
-  const changes = () => { const ids = new Set(mine.map((d) => d.id)); return { put: mine.filter((d) => base.get(d.id) !== json(d)), drop: [...base.keys()].filter((id) => !ids.has(id)) }; };
-  const settle = (list) => { mine = list; base = new Map(list.map((d) => [d.id, json(d)])); };
+  // His drawings of the day (draw-tools.js, box): a save sends only what changed and the desk merges it, so two pages on one
+  // day never write over each other (the stress of 21 Dec 2026), what the desk has not confirmed is kept in the browser and
+  // comes back at the next load, and one deleted on another page never comes back
+  const box = DrawTools.box(`day:${coin}:${FROM}`, {
+    ms: 600, say: (s) => tell(s),
+    changed(l) { mine = l; paintDrawings(true); },
+    send: (body, leaving) => fetch("/api/playground/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body: json({ coin, from: FROM, ...body }), keepalive: leaving }).then(async (r) => {
+      if (r.status >= 500) return { away: true };
+      const j = await r.json(); return r.ok ? j : { why: j.message || j.error || `the desk answered ${r.status}` };
+    }),
+  });
 
   // the drawings on the chart: his own, and the skill's whose moment the replay has reached
   const visible = () => mine.concat(skill.filter((d) => now != null && Number.isFinite(d.at) && d.at <= now));
@@ -37,27 +41,6 @@
     if (!force && key === painted) return;
     painted = key; if (tools.sync(copies())) onChart = new Set(list.map((d) => d.id)); // never takes the drawing in his hand away
   }
-  async function save() {
-    if (saving) { clearTimeout(mineTimer); mineTimer = setTimeout(save, 300); return; }
-    const { put, drop } = changes(), ids = new Set(mine.map((d) => d.id));
-    if (!put.length && !drop.length) return;
-    saving = true; kept.sent(put, drop);
-    try {
-      const r = await post("drawings", { coin, from: FROM, put, drop });
-      if (!r.ok) throw new Error(String(r.status));
-      if (told) { told = false; tell("The desk is back. Your drawings are saved."); }
-      kept.done(put, drop);
-      const have = (await r.json()).drawings || [];
-      const changedSince = mine.some((d) => !put.includes(d) && base.get(d.id) !== json(d)) || mine.length !== ids.size;
-      base = new Map(have.map((d) => [d.id, json(d)]));
-      // another page's drawings of this day, kept on the desk, come onto this chart (none of this page's changes lost)
-      const mineIds = new Set(mine.map((d) => d.id)), extra = have.filter((d) => !mineIds.has(d.id) && !drop.includes(d.id));
-      if (extra.length && !changedSince) { mine = mine.concat(extra); paintDrawings(true); }
-    } catch (e) {
-      if (!told) { told = true; tell("The desk does not answer. Your drawings are kept on this computer and saved once it is back."); } // once, never every 3 s
-      clearTimeout(mineTimer); mineTimer = setTimeout(save, 3000);
-    } finally { saving = false; }
-  }
   const memory = {
     load: () => { const l = copies(); onChart = new Set(l.map((d) => d.id)); return l; },
     // a change of his: his drawings kept with the day (never in the coin's saved drawings), the skill's never changed
@@ -65,18 +48,11 @@
       const l = own(list), ids = new Set(l.map((d) => d.id));
       mine = l.concat(mine.filter((d) => !onChart.has(d.id) && !ids.has(d.id))).map((d) => JSON.parse(json(d)));
       for (const id of ids) onChart.add(id);
-      { const { put, drop } = changes(); kept.keep(put, drop, (id) => base.get(id)); }
-      if (!loaded) return; // before his drawings of the day are read, nothing is written over them
-      clearTimeout(mineTimer); mineTimer = setTimeout(save, 600);
+      box.set(mine); // before his drawings of the day are read, nothing is written over them
     },
   };
   // the page closes, or another day opens, before a change was sent: it goes now (22 Dec 2026: a drawing made just before was lost)
-  const leave = () => {
-    if (!loaded) return;
-    const { put, drop } = changes(); if (put.length || drop.length) kept.sent(put, drop);
-    if (put.length || drop.length) fetch("/api/playground/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body: json({ coin, from: FROM, put, drop }), keepalive: true }).then((r) => { if (r.ok) kept.done(put, drop); }).catch(() => { /* the page is gone, the change is kept */ });
-  };
-  root.addEventListener("beforeunload", leave); root.addEventListener("pagehide", leave); // at pagehide alone a change is lost now and then (draw-tools.js)
+  root.addEventListener("beforeunload", box.leave); root.addEventListener("pagehide", box.leave); // at pagehide alone a change is lost now and then (draw-tools.js)
   // where he is, said within a second, while the day plays too (the skill reads it: tools/playground.py where). It waited for
   // the replay to rest before: a day played and left was never known
   function onReplay(s) {
@@ -91,14 +67,9 @@
     try {
       const r = await fetch(api("drawings"), { cache: "no-store" }); if (!r.ok) return;
       const j = await r.json(), seen = JSON.stringify(j.skill || []);
-      if (!loaded) { const early = mine, ids = new Set(early.map((d) => d.id)), back = kept.waiting(j.mine || []); settle(j.mine || []); loaded = true; if (early.length || back.put.length || back.drop.length) { mine = DrawTools.withKept(mine, back).filter((d) => !ids.has(d.id)).concat(early); clearTimeout(mineTimer); mineTimer = setTimeout(save, 600); } skillSeen = seen; skill = j.skill || []; paintDrawings(true); return; }
-      let again = false;
-      if (seen !== skillSeen) { skillSeen = seen; skill = j.skill || []; again = true; }
-      // another page changed his drawings of this day: taken in when this page has no change of its own on the way
-      const have = j.mine || [], same = have.length === base.size && have.every((d) => base.get(d.id) === json(d));
-      const pending = saving || mine.length !== base.size || mine.some((d) => base.get(d.id) !== json(d));
-      if (!same && !pending) { settle(have); again = true; }
-      if (again) paintDrawings(true);
+      if (!box.loaded) { mine = box.load(j.mine || []); skillSeen = seen; skill = j.skill || []; paintDrawings(true); return; }
+      if (seen !== skillSeen) { skillSeen = seen; skill = j.skill || []; paintDrawings(true); }
+      box.take(j.mine || []); // another page changed his drawings of this day: taken in when no change of this page is on its way
     } catch (e) { /* the next look tries again */ }
   }
 

@@ -15,8 +15,10 @@ const GLUE = [
   /\b(\d+) (?=(?:second|minute|hour|day|week|month|year)s?\b)/g, // 5 hours
 ];
 function keepTogether(s) { return GLUE.reduce((t, re) => t.replace(re, "$1\u00a0"), s); }
+// the browsers' own words for a server that is away (22 Dec 2026: "Not saved: Failed to fetch" told him nothing he can use)
+const AWAY = /\b(?:Failed to fetch|NetworkError when attempting to fetch resource|Load failed)\b/g;
 function plainText(s) {
-  return String(s == null ? "" : s).split("\n").map((line) => {
+  return String(s == null ? "" : s).replace(AWAY, "the desk did not answer. Is it running? Try again in a moment").split("\n").map((line) => {
     const m = line.match(/^(\s*)([-*•]\s+|\d+[.)]\s+)/), pre = m ? m[0] : "";
     let x = m ? line.slice(pre.length) : line;
     x = x.replace(/\s*[‒–—―]+\s*/g, ", ")
@@ -120,6 +122,7 @@ let toastTimer = null;
 function announce(msg) { const a = $("announcer"); a.textContent = ""; setTimeout(() => { a.textContent = msg; }, 40); }
 function toast(msg, isError) {
   const t = $("toast");
+  msg = plainText(msg);
   t.textContent = msg;
   t.classList.toggle("error", !!isError);
   try { if (!t.matches(":popover-open")) t.showPopover(); } catch (e) { /* popover not supported: the announcer still speaks */ }

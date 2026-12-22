@@ -939,19 +939,13 @@ class AppHandler(
             self._json(200, first_load_state.set_paused(body["pause"]))
         elif parsed.path == "/api/drawings":
             d = self.read_json_body() or {}
-            self._json(
-                200,
-                {
-                    "ok": True,
-                    "saved": chart_drawings.save_drawings(
-                        d.get("coin"), d.get("drawings")
-                    )
-                    if "drawings" in d
-                    else chart_drawings.merge_drawings(
-                        d.get("coin"), d.get("put") or [], d.get("drop") or []
-                    ),
-                },
+            if "drawings" in d:  # the whole list
+                n = chart_drawings.save_drawings(d.get("coin"), d.get("drawings"))
+                return self._json(200, {"ok": True, "saved": n})
+            got = chart_drawings.merge_drawings(
+                d.get("coin"), d.get("put") or [], d.get("drop") or [], d.get("ages")
             )
+            self._json(200, {"ok": True, **got})
         elif parsed.path == "/api/reviews/trades":
             self._json(
                 200,

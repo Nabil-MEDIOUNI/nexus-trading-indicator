@@ -245,6 +245,9 @@
       if (state.tf !== "1M") return t + n * TF_MS[state.tf];
       const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1);
     };
+    // the close of the candle that opens at t: a month ends with its calendar month (22 Dec 2026: a replay counted every
+    // month as 30 days, so its candle showed days after the moment)
+    const closeOf = (t) => openAfter(t, 1);
     // the trader: "when the crosshair ... it should show date and time down ... even after last candle, timeline should be
     // complete, check TradingView what it does", then "the timeline is not showing the remaining of the time": TradingView's time
     // axis runs on past the last
@@ -468,7 +471,9 @@
       // o.fresh: another trade (Reviews): nothing of the replay before is kept
       const pending = !o.fresh && !rp.on && state.pendingWas && coin === state.coin ? state.pendingWas : null; // a replay a load in progress was to place
       const keepPast = (Number.isFinite(o.until) && o.until < Date.now()) || (!o.fresh && (rp.on || pending) && state.live === false && coin === state.coin);
-      const was = !o.fresh && rp.on && state.bars.length && coin === state.coin ? { t: rp.moment, playing: !!rp.timer, backward: rp.dir < 0, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
+      // another coin keeps the replay and its moment, as another timeframe does (22 Dec 2026: it ended the replay and jumped to now)
+      const other = !!state.coin && coin !== state.coin && rp.on; // a page's first chart is no other coin
+      const was = !o.fresh && rp.on && state.bars.length ? { t: rp.moment, playing: !!rp.timer, backward: rp.dir < 0, speed: rp.speed || 1 } : pending ? pending : Number.isFinite(o.replayAt) ? { t: o.replayAt, playing: false, speed: 1 } : null;
       if (was) o = Object.assign({}, o, { until: Math.min(Date.now(), Math.max(o.until || 0, was.t + 400 * TF_MS[tf])) });
       state.pendingWas = was; // until this load places it: a switch meanwhile keeps it
       if (rp.on) { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; rp.on = false; rp.all = null; rp.ctxAll = null; if (opts.onReplay) opts.onReplay(self.replay.state()); } // a new coin or timeframe ends the replay
@@ -521,11 +526,13 @@
         if (o.around && !live) self.scrollToTime(o.around);
         feed.setChart(live && WS_TF[tf] ? coin : null, WS_TF[tf] || "1m");
         feed.setWatch(live ? [coin] : []);
+        // the other coin has no candle before the moment (it was listed later): no replay there, its live chart
+        if (was && other && !(bars.length && closeOf(bars[0].time) <= was.t)) { state.pendingWas = null; return self.load(coin, tf, { fresh: true }); }
         if (was && bars.length) {
-          const i = lastClosed(bars, was.t), ok = tf === "1M" ? bars[Math.max(1, i)].time + ms === open : bars[Math.max(1, i)].time + ms <= open; // a quiet stretch before the forming candle is no gap
+          const i = lastClosed(bars, was.t), ok = closeOf(bars[Math.max(1, i)].time) <= open; // a quiet stretch before the forming candle is no gap
           startHere(was.t, ok ? forming : null, (o.view && Number.isFinite(o.view.gap) && o.view) || !!o.fresh); // draws once, at the moment
           state.pendingWas = null;
-          if (!ok && was.t > bars[Math.max(1, i)].time + ms) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
+          if (!ok && was.t > closeOf(bars[Math.max(1, i)].time)) self.replay.startAt(was.t); // the candles have a gap there: the forming one follows
           if (was.playing) { if (was.backward) self.replay.playBack(was.speed); else self.replay.play(was.speed); }
         } else render(); // the drawings and the other series, on the candles' own slots
         // A chart just opened (another coin, another trade, the first load) is as after Reset chart view: its price scale fits
@@ -611,7 +618,7 @@
     // replay goes on through the whole history (the trader, 2026-10-04: "don't limit me")
     function extendReplay() {
       if (rp.ext || !rp.on || rp.noMore) return;
-      const ms = TF_MS[state.tf], last = rp.all[rp.all.length - 1], seq = state.seq, from = last.time + ms, to = from + 1000 * ms;
+      const ms = TF_MS[state.tf], last = rp.all[rp.all.length - 1], seq = state.seq, from = closeOf(last.time), to = from + 1000 * ms;
       rp.ext = Promise.all([fetchCandles(state.coin, state.tf, from, to, false), fetchContext(state.coin, state.tf, from, false, to)]).then(([{ bars }, ctx]) => {
         if (seq !== state.seq || !rp.on) return;
         const add = bars.filter((b) => b.time > last.time);
@@ -631,12 +638,12 @@
     // A candle that closed meanwhile joins the closed ones.
     async function tail() {
       if (rp.tailing || !rp.on) return;
-      const ms = TF_MS[state.tf], last = rp.all[rp.i], open = last.time + ms, now = edge();
+      const ms = TF_MS[state.tf], last = rp.all[rp.i], open = closeOf(last.time), now = edge();
       // a Simulator day's edge (rp.limit) is final: a candle that closes at it is a closed one, and its forming candle goes to the
       // edge at once (the present needs a minute's margin, the stored minutes are behind it)
       const lim = rp.limit != null;
       // a candle closed since: fetch it as a closed one. None came (rp.noMore: a quiet market): the forming one is built below
-      if (rp.i >= rp.all.length - 1 && open + ms <= now - (lim ? 0 : MIN) && (!rp.noMore || state.tf === "1M")) { rp.noMore = false; extendReplay(); return; }
+      if (rp.i >= rp.all.length - 1 && closeOf(open) <= now - (lim ? 0 : MIN) && !rp.noMore) { rp.noMore = false; extendReplay(); return; }
       const next = lim ? now - (now % MIN) : Math.min(now - (now % MIN), Math.max(rp.moment, open) + MIN);
       if (!(next > rp.moment)) return; // the present: the next minute is not there yet
       rp.tailing = true;
@@ -644,10 +651,10 @@
       try {
         // from the 1m candles (formingAt builds from the next lower timeframe, whose candle may not have closed yet)
         const { bars } = await CandleClient.get(state.coin, "1m", open, next, false).catch(() => ({ bars: [] })); let l = bars.filter((x) => x.time >= open && x.time + MIN <= next), pOpen = open;
-        if (l.length && state.tf !== "1M") {
+        if (l.length) {
           // after a quiet stretch the forming candle is the one of the newest minute. A minute of a candle that closed since: that candle is fetched
           const period = (x) => CandleClient.openAt(state.tf, x.time);
-          if (l.some((x) => period(x) + ms <= now - (lim ? 0 : MIN))) { rp.noMore = false; rp.tailing = false; extendReplay(); return; }
+          if (l.some((x) => closeOf(period(x)) <= now - (lim ? 0 : MIN))) { rp.noMore = false; rp.tailing = false; extendReplay(); return; }
           pOpen = Math.max(open, period(l[l.length - 1])); l = l.filter((x) => x.time >= pOpen);
         }
         const p = l.length ? { time: pOpen, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.reduce((a, x) => a + (x.volume || 0), 0) } : await CandleClient.formingAt(state.coin, state.tf, open, next).catch(() => null); // no 1m: the next lower timeframe
@@ -664,7 +671,7 @@
     const periodStart = (t, span) => (span === 10080 * MIN ? Math.floor((t - 4 * 1440 * MIN) / span) * span + 4 * 1440 * MIN : Math.floor(t / span) * span);
     function cutCtx() {
       const out = {}, b = state.bars, last = b[b.length - 1]; if (!last) return out;
-      const end = last.time + TF_MS[state.tf];
+      const end = closeOf(last.time);
       for (const [k, list] of Object.entries(rp.ctxAll || {})) {
         const span = SPAN[k], start = periodStart(last.time, span);
         let closed = (list || []).filter((x) => x.time + span <= end && x.time < start);
@@ -686,7 +693,7 @@
     // the replay's clock (2026-10-04: it used to be the close of the last finished candle, so a switch to a higher timeframe moved
     // it back, 14:45 became 12:00 on 4h). rp.moment is the moment; on a timeframe whose candle is still forming then, the forming
     // candle is built from a lower timeframe up to the moment, like TradingView's replay.
-    const lastClosed = (all, moment) => { const ms = TF_MS[state.tf]; let i = 0; for (let k = 0; k < all.length; k++) if (all[k].time + ms <= moment) i = k; return i; };
+    const lastClosed = (all, moment) => { const ms = TF_MS[state.tf]; let i = 0; for (let k = 0; k < all.length; k++) if (closeOf(all[k].time) <= moment) i = k; return i; };
     // place(i, moment, partial): candle i is the last closed one, partial the candle forming at the moment (fetched before: one draw)
     // fresh: a trade just opened shows at the chart's own candle width, whatever was on the chart before (2026-10-05: it took the
     // candle width left over from the Chart tab's wider chart, so the same trade looked different after every change of tab);
@@ -735,7 +742,7 @@
       if (!rp.on || rp.moment == null || !state.bars.length) return "start";
       const ms = TF_MS[state.tf];
       if (rp.i < 300 && !state.done) loadOlder(); // ahead of the left end, as the forward play fetches ahead of the right one
-      const to = rp.partial ? rp.partial.time : rp.i > 1 ? rp.all[rp.i - 1].time + ms : null;
+      const to = rp.partial ? rp.partial.time : rp.i > 1 ? closeOf(rp.all[rp.i - 1].time) : null;
       if (to == null) return state.done ? "start" : "wait";
       if (rp.start != null && to < rp.start) { if (rp.moment > rp.start) self.replay.startAt(rp.start); return "start"; } // the lab's first moment
       rp.tok++; // a forming candle or a placement still on the way is older than this step
@@ -756,14 +763,14 @@
       get on() { return rp.on; },
       get moved() { return rp.on && rp.moved === true; }, // he stepped or played since the chart was loaded: nothing places it again
       // the moments the replay holds candles for ([first close, last close]): a moment outside needs the chart loaded there
-      range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: all[1].time + ms, to: all[all.length - 1].time + ms } : null; },
+      range() { const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf]; return all && all.length > 1 ? { from: closeOf(all[1].time), to: closeOf(all[all.length - 1].time) } : null; },
       state: () => ({ on: rp.on, playing: !!rp.timer && rp.dir > 0, backward: !!rp.timer && rp.dir < 0, time: rp.on && state.bars.length ? state.bars[state.bars.length - 1].time : null, moment: rp.on ? rp.moment : null, atEnd: rp.on && rp.moment >= edge() - (edge() % MIN), atStart: rp.on && rp.moment != null && ((rp.start != null && rp.moment - TF_MS[state.tf] < rp.start) || (state.done && !rp.partial && rp.i <= 1)) }),
       // start(t): the candle that opened at or before t is the last one shown (the moment is its close)
       start(t) {
         if (!state.bars.length || state.ready !== `${state.coin}|${state.tf}`) return false; // a load on the way: its candles are not there yet
         enter();
         let i = 0; for (let k = 0; k < rp.all.length; k++) if (rp.all[k].time <= t) i = k;
-        place(i, rp.all[Math.max(1, i)].time + TF_MS[state.tf], null);
+        place(i, closeOf(rp.all[Math.max(1, i)].time), null);
         return true;
       },
       // startAt(moment): everything that had happened by that moment, the candle forming then included
@@ -783,8 +790,8 @@
         const all = rp.on ? rp.all : state.bars, ms = TF_MS[state.tf], seq = state.seq, tok = ++rp.tok;
         // the candle forming at the moment: the one after the last closed one, or a later one when the market was quiet between
         // (22 Dec 2026, the black box: after a stretch with no trade the open candle was missing until it closed)
-        let open = all[Math.max(1, lastClosed(all, moment))].time + ms;
-        if (state.tf !== "1M") open = Math.max(open, CandleClient.openAt(state.tf, moment));
+        let open = closeOf(all[Math.max(1, lastClosed(all, moment))].time);
+        open = Math.max(open, CandleClient.openAt(state.tf, moment));
         const partial = moment > open ? await CandleClient.formingAt(state.coin, state.tf, open, moment).catch(() => null) : null;
         if (seq !== state.seq || tok !== rp.tok) return false; // a newer load or placement came first
         startHere(moment, partial);
@@ -794,10 +801,10 @@
         if (!rp.on) return;
         if (rp.dir < 0) self.replay.pause(); // a step forward ends the backward play
         if (rp.all.length - 1 - rp.i < 100) extendReplay(); // fetched ahead; a step at the very end waits for it, Play keeps going
-        const ms = TF_MS[state.tf], closedBy = (k) => rp.all[k].time + ms <= edge(); // never past the present, or the day's moment
+        const ms = TF_MS[state.tf], closedBy = (k) => closeOf(rp.all[k].time) <= edge(); // never past the present, or the day's moment
         for (let k = 0; k < n && rp.i < rp.all.length - 1 && closedBy(rp.i + 1); k++) {
           if (rp.partial) { rp.partial = null; state.bars.pop(); } // the forming candle gives way to the full one (the same time)
-          rp.i++; rp.moment = rp.all[rp.i].time + TF_MS[state.tf]; replayShow(false);
+          rp.i++; rp.moment = closeOf(rp.all[rp.i].time); replayShow(false);
         }
         if (rp.i >= rp.all.length - 1 ? rp.noMore : !closedBy(rp.i + 1)) tail();
       },
@@ -807,8 +814,8 @@
         if (!rp.on || rp.moment == null) return false;
         self.replay.pause();
         if (n === 1) return Promise.resolve(stepBack() === "moved"); // one candle: the same step as the backward play, the view kept
-        const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = Math.max(rp.all.length > 1 ? rp.all[1].time + ms : rp.moment, rp.start != null ? rp.start : -Infinity);
-        return self.replay.startAt(Math.max(first, open - (rp.partial ? n - 1 : n) * ms));
+        const ms = TF_MS[state.tf], open = rp.partial ? rp.partial.time : rp.moment, first = Math.max(rp.all.length > 1 ? closeOf(rp.all[1].time) : rp.moment, rp.start != null ? rp.start : -Infinity);
+        return self.replay.startAt(Math.max(first, state.tf === "1M" ? openAfter(CandleClient.openAt("1M", open - (rp.partial ? 0 : 1)), -(n - 1)) : open - (rp.partial ? n - 1 : n) * ms));
       },
       // the speed is kept by the clock, not by the timer: a tick steps as many candles as the time since Play asks, so 30 candles/s
       // is 30 a second (2026-12-21, the stress of the day playground: one candle a tick of at least 50 ms held it at 20)

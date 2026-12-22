@@ -11,7 +11,8 @@ A trade:
   entry, stop, target   prices
   dialog        the conversation: [{id, from: "trader" or "claude", text, at, edited?}]; the trader's first message is the why
   submitted, submittedAt   the review is done only when submitted
-  drawings      the trader's drawings on this trade (lines, boxes, fibs), kept with it
+  drawings      the trader's drawings on this trade (lines, boxes, fibs), kept with it, each by its id
+  drawingsDropped   the ids he deleted and when, so a page that was away never brings one back (drawing_changes.py)
   entryChart    the chart at the entry (NexusChart.snapshot plus the table), stored once, what Claude reads
   createdAt, updatedAt, deletedAt
 """
@@ -21,6 +22,8 @@ import os
 import pickle
 import random
 
+import clock
+import drawing_changes
 import reviews_flags
 import reviews_files
 from reviews_files import (
@@ -76,6 +79,11 @@ def _read(reviews_dir):
         raise StoreUnavailable(
             "Your reviews could not be read just now. Try again in a moment."
         ) from None
+    for t in trades:
+        if t.get(
+            "drawings"
+        ):  # a save goes by id: the page and the store name each one alike
+            drawing_changes.own_ids(t["drawings"])
     # kept only when the file stood still while it was read
     if key is not None and trades_key(reviews_dir) == key:
         _trades_cache[path] = (key, pickle.dumps(trades, pickle.HIGHEST_PROTOCOL))
@@ -245,7 +253,8 @@ def _check_dialog(dialog):
 
 
 EDITABLE = (
-    "drawings",
+    "drawings",  # the whole list
+    "drawn",  # what one page changed of it, by id: {put, drop, ages}
     "name",
     "dialog",
     "submitted",
@@ -264,6 +273,11 @@ EDITABLE = (
     "outcome",  # how the review of a system trade ends: keep, improve (with what to change) or retire
 )
 OUTCOMES = ("keep", "improve", "retire")
+
+
+def _check_drawings(v):
+    if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
+        raise StoreError("drawings must be a list of at most 100")
 
 
 def _apply(trade, changes):
@@ -321,9 +335,28 @@ def _apply(trade, changes):
                 )
             t[k] = int(v)
         elif k == "drawings":
-            if not isinstance(v, list) or len(v) > 100 or len(json.dumps(v)) > 80000:
-                raise StoreError("drawings must be a list of at most 100")
+            _check_drawings(v)
+            t["drawingsDropped"] = drawing_changes.replaced(
+                trade.get("drawings") or [],
+                trade.get("drawingsDropped"),
+                v,
+                clock.now_ms(),
+            )
             t[k] = v
+        elif k == "drawn":
+            try:
+                put, drop, ages = drawing_changes.read(v if isinstance(v, dict) else {})
+            except drawing_changes.BadChange as e:
+                raise StoreError(str(e)) from None
+            t["drawings"], t["drawingsDropped"], _ = drawing_changes.merge(
+                trade.get("drawings") or [],
+                trade.get("drawingsDropped"),
+                put,
+                drop,
+                ages,
+                clock.now_ms(),
+            )
+            _check_drawings(t["drawings"])
         elif k == "entryChart":
             if v is not None and (
                 not isinstance(v, dict) or len(json.dumps(v)) > 40000

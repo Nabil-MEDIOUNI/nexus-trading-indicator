@@ -73,7 +73,7 @@ const CandleClient = (function () {
   // Nexus table both use these, so the table at a moment is the same whatever the chart's timeframe (2026-10-04).
   const BASE = { "5m": "1m", "15m": "1m", "1h": "1m", "4h": "5m", "1d": "15m", "1w": "1h", "1M": "1h" };
   const DAY = 1440 * MIN;
-  const openAt = (tf, t) => (tf === "1w" ? Math.floor((t - 4 * DAY) / TF_MS[tf]) * TF_MS[tf] + 4 * DAY : Math.floor(t / TF_MS[tf]) * TF_MS[tf]); // weeks open on Monday
+  const openAt = (tf, t) => (tf === "1M" ? Date.UTC(new Date(t).getUTCFullYear(), new Date(t).getUTCMonth(), 1) : tf === "1w" ? Math.floor((t - 4 * DAY) / TF_MS[tf]) * TF_MS[tf] + 4 * DAY : Math.floor(t / TF_MS[tf]) * TF_MS[tf]); // weeks open on Monday
   // 2026-11-18: a replay steps through the past, and each step asked new windows of seven timeframes (the minutes up to the
   // moment, the last 1000 candles before it). A window whose every candle closed a minute ago or more is final, so a wider one
   // is asked, the same for the steps that follow: the whole period of a forming candle, the last 1000 candles in pieces of

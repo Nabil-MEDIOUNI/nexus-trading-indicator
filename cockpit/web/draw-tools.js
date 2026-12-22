@@ -74,9 +74,12 @@ const DrawTools = (function () {
   // ---- his changes the server has not confirmed yet
   // Each change is kept in the browser's storage from the moment it is made until the server says it has it: a page closed or
   // reloaded while the server was away lost the drawing for good (22 Dec 2026). One entry a drawing: d, the drawing as he left
-  // it (null: deleted), and known, the marks of the versions this computer knew the server to hold. The next load puts them on
-  // the chart and sends them again, each by its id and only over a version it knew: one changed elsewhere since is newer, and
-  // stays. unsaved(name): the name of what the drawings belong to, a coin or a day of the playground.
+  // it (null: deleted), known, the marks of the versions this computer knew the server to hold, and at, when he made it. The
+  // next load puts them on the chart and sends them again, each by its id and only over a version it knew: one changed
+  // elsewhere since is newer, and stays. The server gets how old each change is, so one older than a delete made elsewhere
+  // never brings the drawing back (server/drawing_changes.py).
+  // unsaved(name, json): the name of what the drawings belong to (a coin, a day of the playground, a review, a Simulator day),
+  // and how a drawing is written to be compared.
   const UNSAVED = "nexusUnsavedDrawings:";
   function markOf(json) { // a version's mark, 53 bits of its JSON ("" for no drawing)
     let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -84,8 +87,9 @@ const DrawTools = (function () {
     a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
     return 4294967296 * (2097151 & b) + (a >>> 0);
   }
-  function unsaved(name) {
-    const key = UNSAVED + name, json = (d) => (d == null ? "" : JSON.stringify(d)), flying = new Map(); // flying: the version of each on its way to the server
+  function unsaved(name, write1 = JSON.stringify) {
+    const key = UNSAVED + name, json = (d) => (d == null ? "" : write1(d)), flying = new Map(); // flying: the version of each on its way to the server
+    const times = new Map(), gone = new Set(); // times: when he made each change (the storage may be blocked). gone: the ids this page itself took away
     let fresh = new Set(); // the ones this page changed since its last save left
     const read = () => { try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { return {}; } };
     const write = (o) => { try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); } catch (e) { /* storage blocked or full: the page still holds them */ } };
@@ -94,32 +98,41 @@ const DrawTools = (function () {
       // every change not sent yet. was(id): the drawing's JSON as the server has it once the saves on their way are in
       keep(put, drop, was) {
         const o = read(), now = new Set();
-        each(put, drop, (id, d) => { now.add(id); o[id] = { d, known: o[id] ? o[id].known : [markOf(was(id) || "")] }; });
+        each(put, drop, (id, d) => {
+          now.add(id);
+          const j = json(d), had = times.get(id), at = had && had.j === j ? had.at : o[id] && json(o[id].d) === j ? o[id].at || 0 : Date.now();
+          times.set(id, { j, at }); o[id] = { d, at, known: o[id] ? o[id].known : [markOf(was(id) || "")] };
+        });
         for (const id of fresh) if (!now.has(id) && o[id]) { if (flying.has(id)) o[id].d = flying.get(id) ? JSON.parse(flying.get(id)) : null; else delete o[id]; } // taken back before it was sent
         fresh = now; write(o);
       },
+      // when each was made, by id, for ages() below. A drawing this page took away and put back (an undo) is his newest word
       sent(put, drop) {
-        const o = read();
+        const o = read(), made = {};
+        each(put, drop, (id) => { const t = times.get(id); made[id] = gone.has(id) ? Infinity : t ? t.at : o[id] ? o[id].at || 0 : Date.now(); });
+        for (const id of drop) gone.add(id);
         each(put, drop, (id, d) => { flying.set(id, json(d)); if (o[id]) o[id].known = o[id].known.concat(markOf(json(d))).slice(-50); });
         fresh = new Set(); write(o);
+        return made;
       },
       // the server has these versions (or refused them for good): kept no longer, a later change stays kept
       done(put, drop) {
         const o = read();
-        each(put, drop, (id, d) => { if (flying.get(id) === json(d)) flying.delete(id); if (o[id] && json(o[id].d) === json(d)) delete o[id]; });
+        each(put, drop, (id, d) => { if (flying.get(id) === json(d)) flying.delete(id); if (o[id] && json(o[id].d) === json(d)) { delete o[id]; times.delete(id); } if (d) gone.delete(id); });
         write(o);
       },
       // the kept changes still to be sent, against the drawings the server holds now
       waiting(got) {
-        const o = read(), at = new Map(got.map((d) => [d.id, json(d)])), put = [], drop = [];
+        const o = read(), at = new Map(got.map((d) => [d.id, json(d)])), plain = new Map(got.map((d) => [d.id, JSON.stringify(d)])), put = [], drop = [];
         for (const [id, e] of Object.entries(o)) {
           const have = at.get(id) || "", want = json(e.d);
-          if (have === want || !(e.known || []).includes(markOf(have))) delete o[id]; // there already, or changed elsewhere since
+          if (have === want || !(e.known || []).some((m) => m === markOf(have) || m === markOf(plain.get(id) || ""))) delete o[id]; // there already, or changed elsewhere since
           else if (e.d) put.push(e.d); else drop.push(id);
         }
         write(o);
         return { put, drop };
       },
+      get any() { return Object.keys(read()).length > 0; },
       // what is kept of these drawings, as he left them last
       last(ids) { const o = read(), l = ids.filter((id) => o[id]); return { put: l.filter((id) => o[id].d).map((id) => o[id].d), drop: l.filter((id) => !o[id].d) }; },
     };
@@ -129,6 +142,86 @@ const DrawTools = (function () {
     const put = new Map(kept.put.map((d) => [d.id, d])), gone = new Set(kept.drop), l = [];
     for (const d of got) if (!gone.has(d.id)) { l.push(put.get(d.id) || d); put.delete(d.id); }
     return l.concat([...put.values()]);
+  }
+  // how long ago each change was made, as the server asks it: a length of time, so two clocks that differ still agree
+  const agesOf = (made) => Object.fromEntries(Object.entries(made).map(([id, at]) => [id, Math.max(0, Date.now() - at) || 0]));
+  // Drawings that belong to one thing (a review, a day of the playground, a Simulator day), saved as a coin's are: each change
+  // by its id (put, drop, ages), kept in the browser until the desk has it, and tried again until it does.
+  //   const box = DrawTools.box(name, { send, changed, say, ms, shape })
+  //   box.load(got)  the drawings as the desk holds them, with what was kept put on them and sent
+  //   box.set(list)  his drawings now, after a change of his
+  //   box.take(got)  a newer answer of the desk: taken in when no change of his is on its way
+  //   box.leave()    the page closes: what is not sent goes now
+  // send({ put, drop, ages }, leaving) -> { drawings: as the desk holds them now }, { away: true } when it does not answer, or
+  // { why } when it refuses. changed(list): the list is not what the page last set (another page's drawing, one deleted
+  // elsewhere). shape(d): what the desk keeps of a drawing, when it does not keep it whole.
+  function box(name, { send, changed, say, ms = 400, shape = (d) => d }) {
+    const flat = (d) => JSON.stringify(shape(d), (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v)); // its keys in one order: the desk may write them in another
+    const kept = unsaved(name, flat), mapOf = (l) => new Map(l.map((d) => [d.id, flat(d)])), copy = (l) => l.map((d) => JSON.parse(JSON.stringify(d)));
+    let list = [], base = new Map(), loaded = false, busy = false, timer = 0, told = false;
+    const unsure = new Set(); // sent, and no answer yet: the desk may have it or not, so it is said again as it stands then
+    const changes = () => { const ids = new Set(list.map((d) => d.id)); return { put: list.filter((d) => unsure.has(d.id) || base.get(d.id) !== flat(d)), drop: [...new Set([...base.keys(), ...unsure])].filter((id) => !ids.has(id)) }; };
+    const pending = () => { const c = changes(); return busy || c.put.length > 0 || c.drop.length > 0; };
+    const soon = (wait) => { clearTimeout(timer); timer = setTimeout(flush, wait); };
+    // the desk's list, with what he changed since `then` (the list as it was sent) still his
+    function settle(got, then) {
+      const now = mapOf(list), his = (id) => now.get(id) !== then.get(id), at = new Map(list.map((d) => [d.id, d])), out = [];
+      for (const d of copy(got)) { if (!his(d.id)) out.push(d); else if (at.has(d.id)) out.push(at.get(d.id)); at.delete(d.id); }
+      for (const d of at.values()) if (his(d.id)) out.push(d);
+      const same = out.length === list.length && out.every((d) => now.get(d.id) === flat(d));
+      base = mapOf(got);
+      if (!same) { list = out; changed(copy(list)); }
+    }
+    async function flush() {
+      clearTimeout(timer); timer = 0;
+      if (busy || !loaded) return; // the one on its way asks again when it is in
+      const { put, drop } = JSON.parse(JSON.stringify(changes()));
+      if (!put.length && !drop.length) return;
+      busy = true;
+      const made = kept.sent(put, drop), then = mapOf(list), ids = put.map((d) => d.id).concat(drop);
+      for (const id of ids) unsure.add(id);
+      const r = await Promise.resolve(send({ put, drop, ages: agesOf(made) }, false)).catch(() => ({ away: true }));
+      busy = false;
+      if (r.away) {
+        if (!told) say("Your drawing was not saved yet: the desk does not answer. It is kept on this computer and saved once the desk is back.", true);
+        told = true; soon(3000); return;
+      }
+      kept.done(put, drop); for (const id of ids) unsure.delete(id);
+      if (r.why) { say(`Your drawing was not saved: ${r.why}`, true); for (const d of put) base.set(d.id, flat(d)); for (const id of drop) base.delete(id); } // refused for good: said once, let go
+      else { if (told) say("The desk is back. Your drawings are saved."); told = false; settle(r.drawings || [], then); }
+      if (pending()) soon(ms);
+    }
+    return {
+      load(got) {
+        const early = list, ids = new Set(early.map((d) => d.id)), back = kept.waiting(got);
+        base = mapOf(got); loaded = true;
+        list = withKept(copy(got), back).filter((d) => !ids.has(d.id)).concat(early);
+        if (pending()) soon(ms);
+        return copy(list);
+      },
+      set(l) { list = copy(l); const { put, drop } = changes(); kept.keep(put, drop, (id) => base.get(id)); if (loaded) soon(ms); },
+      take(got) { if (!loaded || pending()) return false; settle(got, mapOf(list)); return true; },
+      flush,
+      leave() {
+        if (!loaded) return;
+        const { put, drop } = changes(); if (!put.length && !drop.length) return;
+        const made = kept.sent(put, drop);
+        Promise.resolve(send({ put, drop, ages: agesOf(made) }, true)).then((r) => { if (r && !r.away) kept.done(put, drop); }).catch(() => { /* the page is gone, the change is kept */ });
+      },
+      get list() { return copy(list); }, get loaded() { return loaded; }, get pending() { return pending(); },
+    };
+  }
+  // the names of the kept changes that begin so ("review:"): what an earlier page could not send
+  const keptNames = (start) => { try { return Object.keys(localStorage).filter((k) => k.startsWith(UNSAVED + start)).map((k) => k.slice(UNSAVED.length)); } catch (e) { return []; } };
+  // Drawings that live in this browser alone (a trial's example, a lab day): the chart's memory for them. A change goes by its
+  // id into what is kept now, so a second tab never writes over the first one's, and what one deleted stays deleted
+  function shelf(read, write) {
+    let seen = new Map();
+    const note = (l) => { seen = new Map(l.map((d) => [d.id, JSON.stringify(d)])); return l; };
+    return {
+      load: () => note(read() || []),
+      onChange(l) { const ids = new Set(l.map((d) => d.id)), put = l.filter((d) => seen.get(d.id) !== JSON.stringify(d)), drop = [...seen.keys()].filter((id) => !ids.has(id)); write(withKept(read() || [], { put, drop })); note(l); },
+    };
   }
   const dashOf = (d) => (d === 1 ? [2, 3] : d === 2 ? [6, 4] : []);
 
@@ -177,14 +270,14 @@ const DrawTools = (function () {
     const changes = () => { const ids = new Set(list.map((d) => d.id)); return { put: list.filter((d) => saved.get(d.id) !== json(d)), drop: [...saved.keys()].filter((id) => !ids.has(id)) }; };
     const outbox = [], json = (d) => JSON.stringify(d);
     // a page that closes sends with keepalive, which browsers allow up to 64 KB, so a larger list goes as usual
-    const send = (o) => { const body = JSON.stringify(o); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
+    const send = ({ made, ...o }) => { const body = JSON.stringify({ ...o, ages: agesOf(made || {}) }); return fetch("/api/drawings", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 20000 }); };
     // a save that cannot reach the server is said once and tried again until it is in. One the server refuses is said and let go
     async function run() {
       if (busy) return;
       busy = true;
       while (outbox.length) {
         const o = outbox[0]; let why = null, again = false, away = false;
-        try { const r = await send(o); if (!r.ok) { const j = await r.json().catch(() => ({})); why = j.error || `the server answered ${r.status}`; again = r.status >= 500; } } catch (e) { why = e.message; again = away = true; }
+        try { const r = await send(o); if (r.ok) notTaken(o, (await r.json().catch(() => ({}))).stale); else { const j = await r.json().catch(() => ({})); why = j.error || `the server answered ${r.status}`; again = r.status >= 500; } } catch (e) { why = e.message; again = away = true; }
         if (typeof toast === "function") {
           if (why && !told) toast(away ? "Your drawing was not saved yet: the desk does not answer. It is kept on this computer and saved once the desk is back." : `Your drawing was not saved: ${why}`, true);
           else if (!why && told) toast("The desk is back. Your drawings are saved.");
@@ -194,6 +287,20 @@ const DrawTools = (function () {
         else { keptOf(o.coin).done(o.put, o.drop); if (outbox[0] === o) outbox.shift(); }
       }
       busy = false;
+    }
+    // what the server did not take: a drawing deleted elsewhere after this page's change of it. It goes from this chart too,
+    // unless he changed it again meanwhile, and nothing in his hand is disturbed
+    function notTaken(o, stale) {
+      if (!stale || !Object.keys(stale).length || coin !== o.coin || ui.memory) return;
+      if (draft || drag || dd) { setTimeout(() => notTaken(o, stale), 300); return; }
+      for (const [id, now] of Object.entries(stale)) {
+        const mine = list.find((d) => d.id === id), sentAs = o.put.find((d) => d.id === id);
+        if (now) saved.set(id, json(now)); else saved.delete(id);
+        if (mine && json(mine) !== json(sentAs)) continue;
+        list = list.filter((d) => d.id !== id || now).map((d) => (d.id === id ? now : d));
+        if (selected && selected.id === id) selected = null; if (hoverD && hoverD.id === id) hoverD = null;
+      }
+      dress(list); redraw(); paintMenu();
     }
     function save() {
       if (ui.memory) { if (ui.memory.onChange) ui.memory.onChange(list); return; }
@@ -205,12 +312,12 @@ const DrawTools = (function () {
     }
     // a page that closes sends once and hears no answer: what the server did not take is kept for the next load, and a page
     // that stays after all sends it again
-    const lastSend = (o) => send(o).then((r) => { if (r.status >= 500) throw new Error(String(r.status)); keptOf(o.coin).done(o.put, o.drop); }).catch(() => setTimeout(() => { const l = keptOf(o.coin).last(o.put.map((d) => d.id).concat(o.drop)); if (l.put.length || l.drop.length) { outbox.push({ coin: o.coin, ...l }); run(); } }, 3000));
+    const lastSend = (o) => send(o).then((r) => { if (r.status >= 500) throw new Error(String(r.status)); keptOf(o.coin).done(o.put, o.drop); }).catch(() => setTimeout(() => { const l = keptOf(o.coin).last(o.put.map((d) => d.id).concat(o.drop)); if (l.put.length || l.drop.length) { outbox.push({ coin: o.coin, ...l, made: o.made }); run(); } }, 3000));
     function flush(closing) {
       clearTimeout(saveTimer); saveTimer = 0;
       if (!ui.memory && loaded && coin) {
         const { put, drop } = changes();
-        if (put.length || drop.length) { keptOf(coin).keep(put, drop, (id) => saved.get(id)); keptOf(coin).sent(put, drop); outbox.push(JSON.parse(JSON.stringify({ coin, put, drop }))); saved = new Map(list.map((d) => [d.id, json(d)])); }
+        if (put.length || drop.length) { keptOf(coin).keep(put, drop, (id) => saved.get(id)); const made = keptOf(coin).sent(put, drop); outbox.push({ ...JSON.parse(JSON.stringify({ coin, put, drop })), made }); saved = new Map(list.map((d) => [d.id, json(d)])); }
       }
       if (closing === true) { for (const o of busy ? outbox.slice(1) : outbox) lastSend(o); if (busy) outbox.length = Math.min(outbox.length, 1); else outbox.length = 0; }
       else run();
@@ -302,6 +409,14 @@ const DrawTools = (function () {
       }
       return { t, p };
     }
+    // a moment n candles on, at the same place inside its candle. Counted in the chart's own candles and not in minutes: where
+    // candles are missing the chart shows none of that time, and a drawing moved by minutes fell behind the hand there
+    function barsOn(t, n) {
+      const b = nc.bars, ms = nc.tfMs(), last = b.length - 1; if (!n || last < 0) return t;
+      const at = (i) => (i < 0 ? b[0].time + i * ms : i > last ? b[last].time + (i - last) * ms : b[i].time);
+      const i = t < b[0].time ? Math.floor((t - b[0].time) / ms) : t >= b[last].time ? last + Math.floor((t - b[last].time) / ms) : nc.state.idx.get(nc.barAt(t).time);
+      return at(i + n) + Math.min(t - at(i), ms);
+    }
     const local = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
     // ---- rendering (a series primitive)
@@ -352,7 +467,7 @@ const DrawTools = (function () {
     function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
     function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
-    const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : 6; return p.toFixed(d); };
+    const fmt = (p) => { const a = Math.abs(p), d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : a >= 0.1 ? 5 : a > 0 ? Math.min(14, Math.max(6, 4 - Math.floor(Math.log10(a)))) : 6; return p.toFixed(d); }; // a tiny price shows five digits, not 0.000012
 
     // a drawing shows unless it is hidden or switched off for the chart's timeframe (its Visibility settings)
     const shownNow = (d) => !d.hidden && !(d.vis && d.vis[nc.tf] === false);
@@ -676,6 +791,7 @@ const DrawTools = (function () {
       list.push(d); selected = d; commit(before); select("cursor"); paintMenu();
       return d;
     }
+    const DRAG_PX = 6; let press = null; // press: where a drawing of two points was begun, while the button is down
     const block = (on) => chart.applyOptions({ handleScroll: !on, handleScale: !on });
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
@@ -691,7 +807,7 @@ const DrawTools = (function () {
         if (!draft) {
           draft = newDrawing(tool, pt); if (pane === "rsi") draft.pane = "rsi";
           if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); select("cursor"); paintMenu(); }
-          else block(true);
+          else { block(true); if (POINTS[tool] === 2) { press = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } }
         } else {
           const last = draft.points[draft.points.length - 1];
           if (last.t !== pt.t || last.p !== pt.p) draft.points.push(pt); // a second click on the same point is not a point
@@ -702,7 +818,7 @@ const DrawTools = (function () {
       const h = hit(at);
       selected = h ? h.d : null; paintMenu();
       if (h && h.d.locked) { e.preventDefault(); redraw(); return; } // locked: selected, never moved
-      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
+      if (h) { e.preventDefault(); block(true); drag = { d: h.d, handle: h.handle, x: p.x, from: inPane(pane, () => pointAt(p.x, p.y, false)), orig: clone(h.d.points), before: snapshot() }; el.setPointerCapture(e.pointerId); if (h.handle == null) el.style.cursor = "grabbing"; } // held: the grab
       redraw();
     }, true);
     el.addEventListener("pointermove", (e) => {
@@ -728,8 +844,11 @@ const DrawTools = (function () {
       const pt = inPane(pane, () => pointAt(p.x, p.y, drag.handle != null)); if (!pt || !drag.from) return;
       const d = drag.d;
       if (drag.handle == null) {
-        const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p;
-        d.points = drag.orig.map((q) => ({ t: q.t + dt, p: q.p + dp }));
+        const dt = pt.t - drag.from.t, dp = pt.p - drag.from.p, w = chart.timeScale().options().barSpacing, dx = p.x - drag.x, n = Math.round(dx / w);
+        // by its minutes, so it stays exact to the minute. A point those minutes take more than a candle from the hand (candles
+        // are missing on the way) goes by candles
+        const move = (t) => { const x0 = xAt(t), x1 = xAt(t + dt); return x0 != null && x1 != null && Math.abs(x1 - x0 - dx) > w ? barsOn(t, n) : t + dt; };
+        d.points = drag.orig.map((q) => ({ t: move(q.t), p: q.p + dp }));
       } else if (d.tool === "long" || d.tool === "short") {
         // The left dot on the entry line is the anchor, as in TradingView (the trader, 2026-10-13): it moves the entry up and
         // down and the start left and right. The stop and the target keep their prices and stand at the new start, the right
@@ -770,12 +889,22 @@ const DrawTools = (function () {
     el.addEventListener("pointerleave", () => { if (snap) { snap = null; redraw(); } });
     // a position's stop and target stay on their own side of its entry, a tick away at least (a stop at the entry has no R)
     function onItsSide(d, i, p) {
-      const up = (d.tool === "long" ? 1 : -1) * (i === 2 ? 1 : -1), e = d.points[0].p, tick = nc.series.options().priceFormat.minMove || 0.01;
+      const up = (d.tool === "long" ? 1 : -1) * (i === 2 ? 1 : -1), e = d.points[0].p, tick = tickAt(e);
       return up > 0 ? Math.max(p, e + tick) : Math.min(p, e - tick);
     }
     // the system took the pointer away in the middle of a drag (a touch that became a scroll): the drawing goes back
-    el.addEventListener("pointercancel", () => { if (!drag) return; drag.d.points = drag.orig; drag = null; block(false); el.style.cursor = ""; redraw(); handsFree(); }, true);
+    el.addEventListener("pointercancel", () => { press = null; if (!drag) return; drag.d.points = drag.orig; drag = null; block(false); el.style.cursor = ""; redraw(); handsFree(); }, true);
     el.addEventListener("pointerup", (e) => {
+      // pressed, dragged and let go: the second corner is where he let go, as in TradingView. Without a move it is the first
+      // click of two
+      const from = press; press = null;
+      if (from && draft && POINTS[draft.tool] === 2 && draft.points.length === 1) {
+        try { el.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < DRAG_PX) return;
+        const pane = paneOf(draft), p = into(local(e), pane), pt = inPane(pane, () => pointAt(p.x, p.y, true)), a = draft.points[0];
+        if (pt && (pt.t !== a.t || pt.p !== a.p)) { draft.points.push(pt); finishDraft(); }
+        return;
+      }
       if (!drag) return;
       const moved = JSON.stringify(drag.d.points) !== JSON.stringify(drag.orig);
       const before = drag.before; drag = null; block(false); el.style.cursor = "pointer"; // let go over the drawing
@@ -833,7 +962,7 @@ const DrawTools = (function () {
         const step = (px) => { const p = y == null ? null : ser().coordinateToPrice(y + px); return p == null ? p0 * 0.002 * -Math.sign(px) : p - p0; };
         const low = Math.max(...c.points.map((q) => ser().priceToCoordinate(q.p) || 0)), height = chart.panes()[k] ? chart.panes()[k].getHeight() : 0;
         let dp = step(ASIDE); if (low + ASIDE > height || c.points.some((q) => q.p + dp <= 0)) dp = step(-ASIDE);
-        for (const q of c.points) { q.t += n * nc.tfMs(); q.p = +(q.p + dp).toPrecision(12); }
+        for (const q of c.points) { q.t = barsOn(q.t, n); q.p = +(q.p + dp).toPrecision(12); }
         return c;
       });
     }
@@ -851,13 +980,17 @@ const DrawTools = (function () {
       if (selected.locked || selected.hidden) return;
       moveBy(selected, e.key, e.shiftKey ? 10 : 1);
     }, true);
+    // one step of the price: the scale's, and for a tiny price the last of its five digits (the scale stops at six decimals,
+    // which is 80 times the price of a coin at 0.000000012)
+    const tickAt = (p) => { const s = nc.series.options().priceFormat.minMove || 0.01, a = Math.abs(p); return a > 0 ? Math.min(s, Math.pow(10, Math.floor(Math.log10(a)) - 4)) : s; };
     function moveBy(d, key, n) {
-      const tick = paneOf(d) === "rsi" ? 0.1 : (inPane("main", () => ser().options().priceFormat.minMove) || 0.01);
-      const dt = key === "ArrowRight" ? n * nc.tfMs() : key === "ArrowLeft" ? -n * nc.tfMs() : 0;
+      const tick = paneOf(d) === "rsi" ? 0.1 : tickAt(d.points[0].p);
+      const bars = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0;
       const dp = key === "ArrowUp" ? n * tick : key === "ArrowDown" ? -n * tick : 0;
       const before = snapshot();
-      // the sum kept to ten decimals, never rounded to the tick: a position's entry of 78401.43 stays 78401.43 plus the steps
-      d.points.forEach((q) => { q.t += dt; q.p = +(q.p + dp).toFixed(10); });
+      // the sum kept to twelve digits, never rounded to the tick: a position's entry of 78401.43 stays 78401.43 plus the steps.
+      // Digits and not decimals: ten decimals left a price like 0.0000123456 four digits, and bent it at the first press
+      d.points.forEach((q) => { q.t = barsOn(q.t, bars); if (dp) q.p = +(q.p + dp).toPrecision(12); });
       commit(before); paintMenu();
     }
     let clip = null;
@@ -986,7 +1119,7 @@ const DrawTools = (function () {
     // ---- the settings dialog of a drawing: Style, Coordinates, Visibility; changes show at once, Cancel puts the drawing back
     const dlg = document.createElement("dialog");
     dlg.className = "ind-dlg dt-dlg"; dlg.id = "dtDlg"; dlg.setAttribute("aria-labelledby", "dtDlgTitle");
-    dlg.innerHTML = '<div class="ind-head"><div class="ind-title"><h2 id="dtDlgTitle" tabindex="-1">Settings</h2><button type="button" class="icon-btn sm" id="dtDlgClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults">Defaults</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel">Cancel</button><button type="button" class="btn primary" id="dtDlgOk">Ok</button></div>';
+    dlg.innerHTML = '<div class="ind-head"><div class="ind-title"><h2 id="dtDlgTitle" tabindex="-1">Settings</h2><button type="button" class="icon-btn sm" id="dtDlgClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div><div class="dt-tabs" role="tablist"><button type="button" role="tab" data-tab="style" aria-selected="true">Style</button><button type="button" role="tab" data-tab="coords" aria-selected="false">Coordinates</button><button type="button" role="tab" data-tab="vis" aria-selected="false">Visibility</button></div></div><div class="ind-body" id="dtDlgBody"></div><div class="ind-foot"><button type="button" class="btn ghost" id="dtDlgDefaults" aria-label="Reset to defaults" data-tip="Reset to defaults"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg>Reset</button><span class="sp"></span><button type="button" class="btn ghost" id="dtDlgCancel"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>Cancel</button><button type="button" class="btn primary" id="dtDlgOk"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Save</button></div>';
     document.body.appendChild(dlg);
     let dd = null, ddBefore = null, ddTab = "style";
     const getP = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
@@ -1054,7 +1187,7 @@ const DrawTools = (function () {
     };
     $("dtDlgOk").addEventListener("click", () => ddClose(true));
     for (const id of ["dtDlgCancel", "dtDlgClose"]) $(id).addEventListener("click", () => ddClose(false));
-    // Enter in a field is Ok, as in TradingView. A value that is refused keeps the dialog open
+    // Enter in a field is Save, as in TradingView. A value that is refused keeps the dialog open
     let refused = false;
     dlg.addEventListener("keydown", (e) => {
       const f = e.target; if (e.key !== "Enter" || !dd || !f.matches || !f.matches("input[type=number], input[type=text]")) return;
@@ -1074,5 +1207,5 @@ const DrawTools = (function () {
     return { lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
-  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, unsaved, withKept };
+  return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, box, keptNames, shelf };
 })();

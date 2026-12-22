@@ -68,7 +68,7 @@
     deal: (id, key) => call("POST", `${c(id)}/rounds`, { kind: "blind" }, { key }),
     dealWindow: (id, idea, key) => call("POST", `${c(id)}/rounds`, { kind: "window", idea }, { key }), // a window of his idea, blind
     move: (id, rid, to, key) => call("POST", `${r(id, rid)}/moves`, { to }, { key }),
-    drawings: (id, rid, list, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, { drawings: list }, { key, keepalive }),
+    drawings: (id, rid, changed, key, keepalive) => call("PUT", `${r(id, rid)}/drawings`, changed, { key, keepalive }), // changed: { put, drop, ages } (draw-tools.js, box)
     position: (id, rid, pos, key) => call("POST", `${r(id, rid)}/positions`, pos, { key }),
     why: (id, rid, body, key) => call("POST", `${r(id, rid)}/why`, body, { key }), // his why as claims (PLAN.md Chapter 5)
     outcome: (id, rid, body, key) => call("POST", `${r(id, rid)}/outcome`, body, { key }),
