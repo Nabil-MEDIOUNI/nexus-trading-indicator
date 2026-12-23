@@ -138,6 +138,13 @@ One trade at a time at 2R: 178 trades in 151 weeks, +0.177R, better by 0.086R (t
 **Verdict: on hold.** About 36 versions were read, and the best t is 2.2. The card's version did nothing beyond chance since 2022. The Check weeks are not spent on it, and 3R is not
 taken instead because it looks best here: that would be choosing by the result. It may come back as one part of a setup, never as the setup.
 
+## The way as coded, one trade at a time (24 December 2026, 00:52)
+
+`python cockpit/lab/reader_count.py --card={"rule":"his"}`, the first half of the Study weeks, a new trade only once the one before it ended: **1,235 trades, minus 0.096R
+a trade, random minus 0.039R, worse than random by 0.057R (t minus 1.1)**. Before the zone rule let a clean pause inside a too tall range count (the drills, 24 December), it was minus 0.120R on
+1,290. The change was made because a reader and the eye see that pause, not for this number, and it changes nothing in the verdict: the way as coded has no edge. Trades still open where a week
+ends are left out here, which can hurt or flatter it (see the repaired count below).
+
 ## The card of the 4H break, written before any unseen week (23 December 2026, 23:44)
 
 - **Take:** a 4H candle that is the first past a 4H swing (one lower candle a side) and closes past it, its close from 08:00 to 22:00, price

@@ -164,3 +164,14 @@ test("his own order and selections come out of the code", { skip: !fs.existsSync
     }
   }
 });
+
+test("inside a range too tall for a zone, the clean pause before the leaving candle still is one", () => {
+  const W = require("../his-way.js"), u = 900000, bar = (i, open, high, low, close) => ({ time: i * u, open, high, low, close });
+  const bars = Array.from({ length: 30 }, (_, i) => bar(i, 100, 100.5, 99.5, 100)); // an average candle of about 1
+  // a strong rise, a long drop that stays over its low, a small strong rise, and a candle that closes under all of it
+  bars.push(bar(30, 100, 103.2, 99.9, 103), bar(31, 103, 103.1, 100.4, 100.6), bar(32, 100.6, 100.9, 100.3, 100.5), bar(33, 100.5, 101.1, 100.4, 101), bar(34, 101, 101.05, 98.8, 98.9));
+  const z = W.pauses(bars, u, 0.5, 1).filter((x) => x.dir === -1 && x.brokenAt === null).at(-1);
+  assert.deepEqual([z.lo, z.hi], [100.4, 101.1]);
+  const only = W.pauses(bars, u, 0.5, 99).filter((x) => x.dir === -1 && x.brokenAt === null).at(-1);
+  assert.ok(only.hi > 103, "without the limit the whole range is the zone");
+});

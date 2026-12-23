@@ -1,10 +1,12 @@
 // The answer key of the backbone drills (lab/drill.py): one concept, one moment, one exact answer, from closed candles only. The words
 // of each definition are in the blind-trial skill, references/backbone.md. The key says what that page says, nothing else.
 //   bend: the limits in average candles held that much harder or softer (1), to see whether a question sits on one
-//   stdin { concept, tf, moment, bend, bars: { "15m": [[t, o, h, l, c]], "1h", "4h", "1d" } }   -> { key, unit } , unit an average candle
+//   flat: every zone measured with today's average candle, not with the one it formed in
+//   stdin { concept, tf, moment, bend, flat, bars: { "15m": [[t, o, h, l, c]], "1h", "4h", "1d" } }   -> { key, unit } , unit an average candle
 "use strict";
 const M = require("../engine/market.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js");
 const MIN = 60000, TF = { "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
+const SEEN = 200; // candles a zone may start in: as many as `candles` prints
 const LOOK = 48, GAP = 0.25; // candles of `extremes` and `gap`, and the smallest gap in average candles
 
 const candle = ({ b }) => {
@@ -27,8 +29,9 @@ const gap = ({ b, unit, bend }) => {
   return null;
 };
 // the nearest demand and supply by his rule that no wick went through (his-way.js pauses)
-const zone = ({ b, tf, moment, bend }) => {
-  const price = b.at(-1).close, all = W.pauses(b, TF[tf], 0.5 * bend, 2.5 / bend).filter((z) => z.knownAt <= moment && (z.brokenAt === null || z.brokenAt > moment));
+const zone = ({ b: all200, tf, moment, unit, bend, flat }) => {
+  const b = all200.slice(-SEEN), atr = flat ? b.map(() => unit) : C.atrs(all200).slice(-SEEN);
+  const price = b.at(-1).close, all = W.pauses(b, TF[tf], 0.5 * bend, 2.5 / bend, atr).filter((z) => z.knownAt <= moment && (z.brokenAt === null || z.brokenAt > moment));
   const best = (l, worth) => l.reduce((a, z) => (a && worth(a) >= worth(z) ? a : z), null), say = (z) => z && { high: z.hi, low: z.lo };
   return { demand: say(best(all.filter((z) => z.dir === 1 && z.lo <= price), (z) => z.hi)), supply: say(best(all.filter((z) => z.dir === -1 && z.hi >= price), (z) => -z.lo)) };
 };
@@ -49,10 +52,10 @@ const ema = ({ b }) => {
 };
 const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: zone, levels, session, ema };
 
-function key({ concept, tf, moment, bend = 1, bars }) {
+function key({ concept, tf, moment, bend = 1, flat = false, bars }) {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close })).filter((c) => c.time + TF[k] <= moment)]));
   const b = all[tf], unit = C.atrs(b).at(-1);
-  return { key: CONCEPTS[concept]({ all, b, tf, moment, unit, bend }), unit };
+  return { key: CONCEPTS[concept]({ all, b, tf, moment, unit, bend, flat }), unit };
 }
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(key(JSON.parse(s))))); }
 module.exports = { key, CONCEPTS };

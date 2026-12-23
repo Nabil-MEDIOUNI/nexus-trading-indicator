@@ -95,7 +95,7 @@ def right(key, said, unit, room):
     return parts, off
 
 
-def key_of(s, as_printed=False, bend=1):
+def key_of(s, as_printed=False, bend=1, flat=False):
     w = {"id": s["id"], "moment": s["moment"]}
     bars = {tf: G.bars_at(w, tf, n) for tf, n in (("15m", 600), ("1h", 500), ("4h", 400), ("1d", 200))}  # fmt: skip
     px = printed if as_printed else float
@@ -105,6 +105,7 @@ def key_of(s, as_printed=False, bend=1):
         "tf": s["tf"],
         "moment": s["moment"],
         "bend": bend,
+        "flat": flat,
         "bars": rows,
     }
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
@@ -118,7 +119,7 @@ def settled(s):
     k = key_of(s)
     if k["key"] is None and key_of(s, bend=1 / BEND)["key"] is not None:
         return None
-    others = [key_of(s, True), key_of(s, bend=BEND), key_of(s, bend=1 / BEND)]
+    others = [key_of(s, True), key_of(s, bend=BEND), key_of(s, bend=1 / BEND), key_of(s, flat=True)]  # fmt: skip
     if all(all(right(k["key"], o["key"], k["unit"], END)[0].values()) for o in others):
         return k["unit"]
     return None

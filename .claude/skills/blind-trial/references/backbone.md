@@ -52,10 +52,13 @@ Look at every three in a row from the newest back, both ways up and down: the fi
    When the candle that came in ran the other way (a demand: it fell), price may also leave at once, with no pause. When it ran the same way (a demand: it rose), a pause must follow.
 3. The near edge (a demand: the top) is the highest high of the pause. The high of the candle that came in counts too when it rose, or when there was no pause. When it fell and a pause followed, its high does
    not count: never the long body. The far edge is the furthest far wick of all: the one that came in, the pause, the one that leaves. A supply is the same upside down.
-   When several candles could be the one that came in before the same leaving candle, take the earliest.
-4. It counts once price went half an average candle (`ask` says how big) away from the near edge, before now. A zone taller than 2.5 average candles is none.
+   When several candles could be the one that came in before the same leaving candle, take the earliest that gives a zone no taller than rule 4 allows.
+   Check every close against both edges as they stand by then: each wick of the pause moves them.
+4. It counts once price went half an average candle (`ask` says how big) away from the near edge. The leaving
+   candle's own wick counts, and the newest closed candle may be the one that leaves. A zone taller than 2.5 average candles is none.
 5. It is over when a wick goes through its far edge, or when a newer one lies wholly inside it.
-Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price. Price may stand inside. `null` when there is none.
+Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price, both from the last 200 closed candles.
+Many a miss was a nearer one not seen: go back from the newest candle, and ask at each strong close which pause it left. Price may stand inside. `null` when there is none.
 
 **draw.** The same two zones, drawn as places with `show` (`-h` has the form), and nothing else. The check reads the drawing on the chart: side, timeframe, both edges.
 
@@ -74,8 +77,13 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 00:37 | candle | 1 | 19 of 19 fresh | 19 of 19 | Passed, with the tie guessed right once |
 | 24 Dec, 00:37 | extremes | 1 | 15 of 15 fresh | 15 of 15 | Not counted as passed: 5 of the 20 repeated |
 | 24 Dec, 00:37 | break | 1 | 12 of 13 fresh | 13 of 13 | Not counted as passed: 7 of the 20 repeated |
+| 24 Dec, 00:46 | gap | 2 | 14 of 20 | 17 of 20 | Not passed: 2 newer gaps not seen, 1 on the limit of the size |
+| 24 Dec, 00:46 | zone | 2 | 5 of 20 | 14 of 20 | Not passed: 6 misses, 2 of them on a rule that gave nothing where a clean pause stood |
 
 ## Slips
 
 - A swing low that was over the low before it, so no swing (break, 15m). The line was right, the kind wrong.
 - The day label stands at 01:00 or 02:00 Berlin, where the daily candle turns, not at midnight. Never count hours from it.
+- A newer gap not seen, twice (1H). Go triple by triple from the newest back.
+- A close past the far edge not seen, so a pause taken that had already ended (zone, 15m).
+- The leaving candle's own wick left out of the far edge (zone, 4H).
