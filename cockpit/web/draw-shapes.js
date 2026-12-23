@@ -230,13 +230,12 @@ const DrawShapes = (function () {
     for (let i = 0; i <= n; i++) { const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }; if (f.segs.some(([u, v]) => dist(p, u, v) <= px + (f.wide || 0)) || (f.small && within(p, f.room, 0))) return true; }
     return false;
   }
-  // a small mark beside a drawing: "C" says Claude drew it, "#3" is its name in the text Claude reads
+  // a small mark beside a drawing: "C" says Claude drew it
   function mark(ctx, words, x, y, color) { const s = { fontSize: 10, bold: true }, w = Math.max(16, Math.ceil(widthOf(s, words)) + 8), b = { x, y, w, h: 16 }; round(ctx, b, 8); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.stroke(); write(ctx, words, x + w / 2, y + 8.5, s, "#ffffff", "center"); return w; }
 
-  // the letters of the runs of candles: A to Z, then AA, AB. One is never given twice on a chart, so a letter in a talk names
-  // one run for good: `most` is the highest place given so far (0 for none), the answer the next one free, with its place
+  // the letters of the runs of candles: A to Z, then AA, AB. The first one no run on the chart has
   const letterAt = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
-  function nextLetter(used, most = 0) { const has = new Set(used); let n = Math.max(most, ...used.filter((t) => /^[A-Z]$/.test(t)).map((t) => t.charCodeAt(0) - 64)); do n++; while (has.has(letterAt(n))); return { n, letter: letterAt(n) }; }
+  function nextLetter(used) { const has = new Set(used); let n = 1; while (has.has(letterAt(n))) n++; return letterAt(n); }
   const nextNumber = (texts) => String(texts.reduce((m, t) => { const k = /^\d+/.exec(t || ""); return k ? Math.max(m, +k[0]) : m; }, 0) + 1);
   return { DEFAULTS, FIELDS, NAMES, POINTS, HOW, KEYS, GROUPS, HINT, WIDTHS, STROKES, WRITTEN, ONE_TIP, SHIFTED, TEXT_MOST, LABEL_MOST, CLAUDE, FONT, toolOf, fontOf, linesOf, boxOf, pillOf, thin, straight, paint, form, hit, crosses, mark, dist, rulerLabel, meets, freeOf, letterAt, TOOL_NAMES, iconOf, nextLetter, nextNumber, has: (t) => t in POINTS };
 })();

@@ -945,7 +945,6 @@ const ChartView = (function () {
       ["dlink", "Copy link", linkable(d) ? "" : "not kept", !linkable(d), "link"],
       ["dpic", "Copy as picture", "Alt+S", false, "camera"],
       ["dtext", "Copy as text", "", false, "copy"],
-      ["dshow", "Show Claude", "Alt+Shift+C", false, "eye"],
       null,
       ["dzone", "Make a zone", "", false, "draw-rect"],
       ["dname", "Rename", "", !!d.locked, "pencil", { field: { label: "Name of these candles", most: DrawShapes.LABEL_MOST, say: `Up to ${DrawShapes.LABEL_MOST} characters`, value: d.style.text || "", save: (name) => { const now = ctxDrawing(); return Promise.resolve(now ? tools.rename(now, name) : "That drawing is not on this chart anymore."); } } }],
@@ -991,7 +990,6 @@ const ChartView = (function () {
       null,
       ["select", "Select candles", "Alt+Shift+S", !tools, "candles"],
       ["pic", "Copy picture", "Alt+S", false, "camera"],
-      ["show", "Show Claude", "Alt+Shift+C", false, "eye"],
       ...(tools && tools.list.some((d) => tools.byClaude(d)) ? [["claude", "Clear Claude's drawings", "", false, "trash"]] : []),
       null,
       ...prices,
@@ -1103,7 +1101,6 @@ const ChartView = (function () {
       else if (act === "tplrestore") tools.restoreTemplates(d);
       else if (act === "dlink") copyDrawingLink(d);
       else if (act === "dpic") ChartShare.copy(d);
-      else if (act === "dshow") ChartShare.show(d);
       else if (act === "dtext") copyWords(ChartShare.textOf(d));
       else if (act === "dzone") { if (!tools.zone(d)) toast("The replay has not reached those candles.", true); }
       else if (act === "dmine") { tools.keepAsMine(d); toast("It is your drawing now."); }
@@ -1115,7 +1112,6 @@ const ChartView = (function () {
     else if (act === "reset") chartObj.reset();
     else if (act === "select") tools.select("select");
     else if (act === "pic") ChartShare.copy(null);
-    else if (act === "show") ChartShare.show(null);
     else if (act === "claude" || act === "dclaude") tools.clearClaude();
     else if (act === "copy" && ctxPrice != null) { const text = fmtP(ctxPrice).replace(/,/g, ""); (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => toast(`Price copied: ${fmtP(ctxPrice)}`, false), () => { window.prompt("Copy the price", text); }); window.__copiedPrice = text; /* the tests read it */ }
     else if (act === "alert" && window.NexusAlerts) NexusAlerts.openDialog({ coin: view.coin, price: ctxPrice });
@@ -1132,11 +1128,11 @@ const ChartView = (function () {
   }
   function copyWords(text) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => toast("Copied as text."), () => { window.prompt("Copy the candles", text); }); window.__copiedText = text; /* the tests read it */ }
   const rail = ToolRail.attach({ bar: $("dtBar"), wrap: $("cvWrap"), el: $("dtFly"), home: $("cvChart"), pick: (t) => tools && tools.select(t) });
-  // Alt+S copies a picture, Alt+Shift+C shows the chart to Claude: of the candles he has selected, else of the chart
+  // Alt+S copies a picture: of the candles he has selected, else of the chart
   document.addEventListener("keydown", (e) => {
-    const pic = e.code === "KeyS" && !e.shiftKey, show = e.code === "KeyC" && e.shiftKey; if (!e.altKey || e.ctrlKey || e.metaKey || !(pic || show) || !chartObj || !visible() || !tools) return;
+    if (e.code !== "KeyS" || e.shiftKey || !e.altKey || e.ctrlKey || e.metaKey || !chartObj || !visible() || !tools) return;
     if (e.repeat || document.querySelector("dialog[open]") || (e.target.closest && e.target.closest("input, textarea, select, [role=menu]"))) return;
-    e.preventDefault(); const run = tools.selected && tools.selected.tool === "select" ? tools.selected : null; ChartShare[pic ? "copy" : "show"](run);
+    e.preventDefault(); ChartShare.copy(tools.selected && tools.selected.tool === "select" ? tools.selected : null);
   });
   const menu = ChartMenu.attach({ wrap: $("cvWrap"), el: $("cvCtx"), run: runCtx, home: $("cvChart") });
   document.addEventListener("keydown", (e) => { if (e.altKey && !e.shiftKey && e.key.toLowerCase() === "r" && chartObj && visible()) { e.preventDefault(); chartObj.reset(); } });

@@ -577,7 +577,7 @@ test.describe("the desk", () => {
     }
   });
 
-  for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) test(`Forward with no trade at ${w}px: says why and what fills it, in a frame that fits the device`, async ({ page }) => {
+  for (const [w, h] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) test(`Forward with no trade at ${w}px: says why and what fills it, in one card that ends at the foot of the window`, async ({ page }) => {
     // the round's finding: at 768px a frame of the window's height held one line, "Nothing found matches these filters"
     await page.setViewportSize({ width: w, height: h });
     await home(page);
@@ -589,8 +589,11 @@ test.describe("the desk", () => {
     await expect(page.locator(".empty-state:visible")).toHaveCount(1);
     await expect(page.locator(".review-chart")).toBeHidden();
     if (w >= 768 && w < 1280) {
-      const frame = await page.locator("#reviewsTab .review").evaluate((e) => e.getBoundingClientRect().height);
-      expect(frame).toBeLessThan(h * 0.6);
+      // the trader, 23 Dec 2026: an empty page is one card down to the window's foot, its words in the middle
+      const at = await page.locator("#reviewsTab .review").evaluate((e) => { const f = e.getBoundingClientRect(), i = e.querySelector("#reviewItems").getBoundingClientRect(), s = e.querySelector("#reviewItems .empty-state").getBoundingClientRect(); return { foot: innerHeight - f.bottom, off: Math.abs((s.top + s.bottom) / 2 - (i.top + i.bottom) / 2) }; });
+      expect(at.foot).toBeGreaterThanOrEqual(0);
+      expect(at.foot).toBeLessThan(80);
+      expect(at.off).toBeLessThanOrEqual(8); // the list's own padding
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     // with a filter on, it says so and clears it

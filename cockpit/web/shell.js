@@ -161,7 +161,7 @@
 
 // 2026-11-18, the trader: "either have it always fully opened, or collapsed, and have it collapsed by default it only shows
 // icons". The rail has two states from 768px wide: its icons only (html.rail-icons, the default), each area's name as a tip
-// beside its icon, or open with the names. Only the fold button at its foot switches it, and the choice is remembered in this
+// beside its icon, or open with the names. Only the fold button at its top switches it, and the choice is remembered in this
 // browser ("mini" or "full", the key of before, so a trader who opened it keeps it open). index.html sets the class before the
 // first paint, and no page, no width and no resize changes it.
 // On a phone the rail is a bar at the bottom, and More opens a sheet with the other areas: a pick, a tap outside or Escape closes it.
@@ -183,7 +183,7 @@
       const say = icons ? "Show the names" : "Show icons only";
       fold.setAttribute("aria-pressed", String(icons)); fold.setAttribute("aria-label", say);
       fold.querySelector("span").textContent = say;
-      if (tips) { fold.setAttribute("data-tip", say); fold.setAttribute("data-tip-align", "right"); } else { fold.removeAttribute("data-tip"); fold.removeAttribute("data-tip-align"); }
+      if (!phone.matches) { fold.setAttribute("data-tip", say); fold.setAttribute("data-tip-align", "right"); } else { fold.removeAttribute("data-tip"); fold.removeAttribute("data-tip-align"); }
     }
   }
   if (fold) fold.addEventListener("click", () => {

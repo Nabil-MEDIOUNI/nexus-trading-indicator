@@ -390,7 +390,7 @@ test.describe("the desk", () => {
     await page.goto(`/settings/data?asof=${ASOF}`);
     const card = page.locator(".set-backup-card");
     // a server that makes no backups says so, and offers nothing
-    await expect(card.locator("#setBackupFacts")).toHaveText("BackupsNone here. Only the desk that keeps the history makes backups.");
+    await expect(card.locator("#setBackupFacts")).toHaveText("Saved setsNone here. Only the desk that keeps the history makes backups.");
     await expect(card.locator("button:visible")).toHaveCount(0);
     // the desk that makes them (its facts from a stand-in answer, the folder through the real settings and their checks)
     let copyTo = null;
@@ -558,16 +558,15 @@ test.describe("the desk", () => {
     }
   });
 
-  test("How it works: one height for every tab, and in every diagram each arrow starts and ends just off a box and no label sits on a line or a box", async ({ page }) => {
+  test("How it works: in every diagram each arrow starts and ends just off a box and no label sits on a line or a box", async ({ page }) => {
     // the trader, 2026-10-24: "fix and improve the how it works dialog layout, all three tabs content and especially the
     // diagrams, the arrows and boxes and alignement of text"
     await home(page);
     await page.locator("#helpBtn").click();
-    const heights = [], bad = {};
+    const bad = {};
     for (const tab of ["cycle", "do"]) {
       await page.locator(`#helpNav [data-help-part="${tab}"]`).click();
       await expect(page.locator(`[data-help-pane="${tab}"]`)).toBeVisible();
-      heights.push(await page.locator("#helpPage").evaluate((d) => Math.round(d.getBoundingClientRect().height)));
       const found = await page.locator(`[data-help-pane="${tab}"] svg.hc:visible`).evaluate((svg) => {
         const out = [], rects = [...svg.querySelectorAll(".hc-node rect")].map((r) => { const b = r.getBBox(), m = r.parentNode.transform.baseVal.consolidate(); const e = m ? m.matrix : { e: 0, f: 0 }; return { x0: b.x + e.e, y0: b.y + e.f, x1: b.x + b.width + e.e, y1: b.y + b.height + e.f }; });
         const gapTo = (p) => Math.min(...rects.map((r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1))));
@@ -589,7 +588,6 @@ test.describe("the desk", () => {
       if (found.length) bad[tab] = found;
     }
     expect(bad).toEqual({});
-    expect(new Set(heights).size, `the dialog's height by tab: ${heights.join(", ")}`).toBe(1);
   });
 
   test("Help: a family's page is the generic setup page and fits at any width", async ({ page }) => {

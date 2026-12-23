@@ -1,15 +1,15 @@
 """The skill's side of the day playground (server/day_playground.py). He watches a day on the chart and talks with Claude
 outside the platform. This tool lets Claude see where he is and what he drew, and show its own reading on that day's chart.
 
-  python cockpit/tools/playground.py where                 the chart he showed last ("Show Claude", on any chart): the picture's
-                                                          own path, open it with the file tool, and every drawing on it with
-                                                          the number the picture gives it. Then the day, the moment and the
+  python cockpit/tools/playground.py where                 the chart he copied a picture of last, on any chart: the picture's own
+                                                          path, open it with the file tool, and every drawing on it in numbers.
+                                                          Then the day, the moment and the
                                                           timeframe on his screen, and his drawings of the day (a position
                                                           read as entry, stop, target, a selection as its candles)
   python cockpit/tools/playground.py draw FILE [--shown | --coin C --date YYYY-MM-DD]
-                                                          the skill's drawings, on the chart he showed or moved last: a coin's
+                                                          the skill's drawings, on the chart he copied or moved last: a coin's
                                                           chart, a review, a trial's example, or his day of the playground.
-                                                          --shown takes the chart he showed last, --coin and --date a day.
+                                                          --shown takes the chart he copied last, --coin and --date a day.
                                                           FILE is {"drawings": [{tool, points: [{t, p}], text, at}]}, t and at
                                                           as "HH:MM" Berlin on that day, as "YYYY-MM-DD HH:MM" or a minute in
                                                           ms. On a day each drawing shows once the replay reaches its `at`
@@ -225,21 +225,21 @@ def say_drawing(d, date):
 
 
 def say_shown():
-    """The chart he showed last, wherever it was: the picture's path and what is on it."""
+    """The chart he copied last, wherever it was: the picture's path and what is on it."""
     f = shown_charts.last()
     if not f:
-        print("He has shown no chart yet.")
+        print("He has copied no picture yet.")
         return
     day = (f.get("play") or {}).get("date")
     at = (lambda ms: clock(ms, day)) if day else berlin
     what = " ".join(x for x in (f.get("coin"), f.get("tf")) if x)
     when = f", at {at(f['moment'])} Berlin" if f.get("moment") else ", live"
-    print(f"The chart he showed last, {berlin(f['at'])} Berlin: {what}{when}")
+    print(f"The chart he copied last, {berlin(f['at'])} Berlin: {what}{when}")
     print(f"  Picture: {f['png']}")
     if day:
         print(f"  Day: {f['play'].get('coin')} {day}")
     ds = [d for d in f.get("drawings") or [] if isinstance(d, dict)]
-    print(f"  Drawings on it, by the numbers of the picture: {len(ds)}")
+    print(f"  Drawings on it: {len(ds)}")
     for d in ds:
         who = "Claude's " if d.get("by") == "claude" else ""
         mark = ", the one he picked" if d.get("id") == f.get("selected") else ""
@@ -312,7 +312,7 @@ def shown_chart(a):
     f, w = shown_charts.last(), P.where()
     if f.get("play") or not f.get("chart"):
         if a.shown and not f.get("play"):
-            raise SystemExit("He has shown no chart yet.")
+            raise SystemExit("He has copied no picture yet.")
         return None
     return f if a.shown or f["at"] >= (w or {}).get("at", 0) else None
 
@@ -371,7 +371,7 @@ def cmd_draw(a):
         raise SystemExit(err.message if hasattr(err, "message") else str(err)) from None
     if chart:
         print(
-            f"{len(out)} drawings for the chart he showed last ({chart.get('page') or coin}). They come onto it within seconds, or when he opens it."
+            f"{len(out)} drawings for the chart he copied last ({chart.get('page') or coin}). They come onto it within seconds, or when he opens it."
         )
         return
     print(
@@ -384,7 +384,7 @@ def cmd_clear(a):
     if f:
         shown_charts.draw_for(f["chart"], [])
         print(
-            f"The skill's drawings of the chart he showed last ({f.get('page') or f['chart']}) are taken away."
+            f"The skill's drawings of the chart he copied last ({f.get('page') or f['chart']}) are taken away."
         )
         return
     if a.shown:

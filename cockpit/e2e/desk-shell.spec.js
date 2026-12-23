@@ -369,7 +369,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#railFold")).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#railFold")).toHaveAccessibleName("Show icons only");
     expect(await railW(page)).toBeGreaterThanOrEqual(200);
-    await expect(page.locator("#rail .rail-h")).toHaveText(["Learn", "System"]); // on a system's page: the Simulator and the Chart, then the system's own
+    await expect(page.locator("#rail .rail-h")).toHaveText(["Learn", "Trade", "Test", "Results"]); // on a system's page: the Simulator and the Chart, then the system's own
     const row = await page.locator("#railLive").evaluate((a) => { const i = a.querySelector("svg").getBoundingClientRect(), w = a.querySelector("span").getBoundingClientRect(); return { side: w.left > i.right, mid: Math.abs((i.top + i.bottom) / 2 - (w.top + w.bottom) / 2) }; });
     expect(row.side).toBe(true); // the word beside its icon, not under it
     expect(row.mid).toBeLessThanOrEqual(1.5);

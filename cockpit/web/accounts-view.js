@@ -43,16 +43,16 @@
 
   function paint() {
     const el = $("accountsBody"); if (!el || !shown) return;
-    if (!data && failed) { el.innerHTML = `<div class="rp-head"><h2>Accounts</h2></div>${emptyState(EMPTY.failed)}`; return; }
+    if (!data && failed) { el.innerHTML = pageHead("Accounts") + emptyState(EMPTY.failed); return; }
     if (!data) {
       const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
-      el.innerHTML = `<div class="rp-head"><h2>Accounts</h2><span class="k">${failed ? esc(failed) : sk(180)}</span></div><div class="rp-tiles">${["Account", "To the target", "Above the floor", "Today", "Trades"].map((l) => tile(l, sk(70), sk(110))).join("")}</div><section class="rp-card"><div class="rp-card-h"><h3>The path</h3></div><div class="ac-chart" aria-busy="true"></div></section>`;
+      el.innerHTML = `${pageHead("Accounts", failed ? esc(failed) : sk(180))}<div class="rp-tiles">${["Account", "To the target", "Above the floor", "Today", "Trades"].map((l) => tile(l, sk(70), sk(110))).join("")}</div><section class="rp-card"><div class="rp-card-h"><h3>The path</h3></div><div class="ac-chart" aria-busy="true"></div></section>`;
       return;
     }
     const st = data.state || {}, list = data.accounts || [], cur = list[0];
     if ((st.slots || 1) > 1) { el.innerHTML = many(st, list); return; }
     const passed = list.filter((a) => a.result === "passed").length, dayN = list.filter((a) => a.endedBy === "dayLoss").length, failedN = list.filter((a) => a.result === "failed").length - dayN;
-    const head = `<div class="rp-head"><h2>Accounts</h2><span class="k">${list.length} account${list.length === 1 ? "" : "s"}, ${passed} passed, ${failedN} touched the floor, ${dayN} lost the daily limit. A new account starts the minute one ends.</span></div>`;
+    const head = pageHead("Accounts", `${list.length} account${list.length === 1 ? "" : "s"}, ${passed} passed, ${failedN} touched the floor, ${dayN} lost the daily limit. A new account starts the minute one ends.`);
     if (!cur) { el.innerHTML = head + emptyState(EMPTY.none); return; }
     const c = closed(cur), won = c.filter((t) => t.R > 0).length, T = st.today || {};
     // the trader: today is the trades that STARTED today, wherever they close
@@ -92,7 +92,7 @@
     const byId = new Map(list.flatMap((a) => mine(a).map((t) => [t.id, t])));
     const lanes = st.lanes || [], parked = st.parked || [];
     const passed = list.filter((a) => a.result === "passed").length, dayN = list.filter((a) => a.endedBy === "dayLoss").length, failedN = list.filter((a) => a.result === "failed").length - dayN;
-    const head = `<div class="rp-head"><h2>Accounts</h2><span class="k">${lanes.length} accounts at once, ${list.length} played, ${passed} passed, ${failedN} touched the floor, ${dayN} lost the daily limit. A new trade goes to the free account that waited longest.</span></div>`;
+    const head = pageHead("Accounts", `${lanes.length} accounts at once, ${list.length} played, ${passed} passed, ${failedN} touched the floor, ${dayN} lost the daily limit. A new trade goes to the free account that waited longest.`);
     const tradeOf = (id) => { const t = byId.get(id); return t ? `<b>${esc(t.coin)}</b> ${t.side === 1 ? "long" : "short"}` : "1 open"; };
     const cards = lanes.map((l) => {
       const T = l.today || {}, open = (l.openIds || []).map(tradeOf).join(", ");

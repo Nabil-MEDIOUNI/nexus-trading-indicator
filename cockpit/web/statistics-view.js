@@ -152,7 +152,8 @@
     const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
     const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
     const span = d0 != null ? ` <span class="rp-span" id="rpSpan">${yrs >= 1 ? `${yrs.toFixed(1)} years` : ((n) => `${n} day${n === 1 ? "" : "s"}`)(Math.max(1, Math.round((d1 - d0) / 864e5)))}: ${dayFmt.format(new Date(d0))} to ${dayFmt.format(new Date(d1))}</span>` : "";
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${noAnswer ? "" : loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
+    const head = pageHead("Statistics", `<span id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</span>`)
+      + `<div class="rp-ctl">${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${noAnswer ? "" : loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
     if (noAnswer) { body.innerHTML = head + emptyState(EMPTY.failed); return; }
     if (!s.n) {

@@ -3,8 +3,10 @@
 //   ChartShare.copy(what)      a picture on the clipboard, as image/png: the one format every chat takes on paste. When the
 //                              clipboard refuses, the picture goes to his downloads and the page says so
 //   ChartShare.save(what)      the same picture to his downloads
-//   ChartShare.show(what)      "Show Claude": the picture and the facts kept by the desk (server/shown_charts.py), where
-//                              tools/playground.py where names the file, so Claude reads it with no paste
+//   ChartShare.keep(what)      runs with every copy: the desk keeps the picture's exact prices, times and drawings beside it
+//                              (server/shown_charts.py), and tools/playground.py where prints them, so Claude reads numbers and
+//                              never guesses them from a picture. The trader dropped its own button on 23 Dec 2026: "why not
+//                              drop send to claude cause it's more confusing"
 //   ChartShare.textOf(d)       a run of selected candles in words. ChartShare.facts(d): the chart's drawings and that run as data
 // what: null for the chart as it stands, or a drawing. A run of candles is its candles with a little room, any other drawing
 // is brought into view with the candles around it.
@@ -12,7 +14,7 @@
 // a strip above the candles names the coin, the timeframe, the moment and what is selected, and holds the Nexus table at its
 // right, so the table covers no candle. A hidden date stays hidden. No word is too small to read (a wide screen's chart is
 // drawn narrower for it) and no time stands cut at the edge. In a replay nothing in it is later than the moment.
-//   Claude's own drawings of a chart he showed (tools/playground.py draw) come onto that chart here, within seconds.
+//   Claude's own drawings of a chart he copied (tools/playground.py draw) come onto that chart here, within seconds.
 const ChartShare = (function () {
   const MOST_PX = 1568, WIDEST = 1740, MOST_BYTES = 4000000, FONT = '-apple-system, "Segoe UI", sans-serif';
   const $ = (id) => document.getElementById(id), S = DrawShapes;
@@ -127,12 +129,11 @@ const ChartShare = (function () {
     }
   }
   const ready = () => !!(ChartView.chart && ChartView.chart.bars.length);
-  async function make(what, numbers) {
+  async function make(what) {
     if (!ready()) throw new Error("No chart to picture yet.");
-    let c; // the numbers are on the chart for the frames of a picture for Claude alone
-    if (numbers) ChartView.tools.numbers(true);
+    let c;
     ChartView.tools.pictured(true);
-    try { if (!what && numbers) await frame(); c = await fitted(async () => (what ? ofDrawing(what.id) : asItStands())); } finally { ChartView.tools.pictured(false); if (numbers) ChartView.tools.numbers(false); }
+    try { c = await fitted(async () => (what ? ofDrawing(what.id) : asItStands())); } finally { ChartView.tools.pictured(false); }
     if (!c) throw new Error("No chart to picture yet.");
     const p = await pngOf(c); api.last = { width: p.width, height: p.height, bytes: p.blob.size, band: c.band, scale: c.scale, room: c.room, slots: c.slots, fit: c.fit }; return p;
   }
@@ -141,7 +142,7 @@ const ChartShare = (function () {
   function nameOf(what) { return `nexus-${ChartView.coinShown ? ChartView.coinShown + "-" : ""}${ChartView.view.tf}${what && what.tool === "select" ? `-${String(what.style.text).replace(/[^\w-]+/g, "_")}` : ""}-${ChartView.berlinStamp(new Date())}.png`; }
   function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
   function copy(what) {
-    const png = inTurn(() => make(what)); png.catch(() => {});
+    const png = inTurn(async () => { const p = await make(what); keep(what, p, facts(what)); return p; }); png.catch(() => {});
     // asked for within his click, the picture handed over when it is made: a browser that wants a click finds it
     const asked = (() => { try { return navigator.clipboard && window.ClipboardItem ? navigator.clipboard.write([new ClipboardItem({ "image/png": png.then((p) => p.blob) })]) : Promise.reject(new Error("no clipboard")); } catch (e) { return Promise.reject(e); } })();
     return asked.then(() => { toast("Picture copied. Paste it into any chat."); return "copied"; }, () => png.then((p) => { download(p.blob, nameOf(what)); toast("The clipboard did not take it. The picture is in your downloads."); return "downloaded"; }, (e) => { toast(e.message, true); return "failed"; }));
@@ -158,17 +159,16 @@ const ChartShare = (function () {
     return { coin: ChartView.coinShown || "", tf: ChartView.view.tf, moment: m == null ? null : m, replay: !!nc.replay.on, dateHidden: ChartView.dateHidden(), play, page: location.pathname, from: v ? v.from : null, price: last.close, selected: what ? what.id : null, chart: ChartView.chartKey(), drawings: ChartView.tools.named().map(({ n, d }) => factsOf(d, n)), later: ChartView.tools.laterCount() };
   }
   const base64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("The picture could not be read.")); r.readAsDataURL(blob); });
-  function show(what) {
-    return inTurn(async () => {
-      const p = await make(what, true), body = JSON.stringify({ png: await base64(p.blob), facts: { ...facts(what), width: p.width, height: p.height } });
-      const r = await fetch("/api/chart/shown", { method: "POST", headers: { "Content-Type": "application/json" }, body }), j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || `the desk answered ${r.status}`);
-      heard(ChartView.chartKey());
-      toast(`Shown to Claude at ${new Date(j.at).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })}`); return j;
-    }).catch((e) => { toast(`Not shown to Claude: ${/fetch/i.test(e.message) ? "the desk does not answer." : e.message}`, true); return null; });
+  // in the background, with no word of it on the page: his copy is done with or without it
+  async function keep(what, p, f) {
+    try {
+      const key = ChartView.chartKey(), body = JSON.stringify({ png: await base64(p.blob), facts: { ...f, width: p.width, height: p.height } });
+      const r = await fetch("/api/chart/shown", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      if (r.ok) heard(key);
+    } catch (e) { /* the desk is away: the picture is on his clipboard all the same */ }
   }
-  // ---- what Claude draws on a chart he showed (tools/playground.py draw and clear). The desk keeps it until this chart takes
-  // it in: a chart shown from this browser asks every 3 seconds while it is looked at. It is drawn like any drawing, with a C,
+  // ---- what Claude draws on a chart he copied (tools/playground.py draw and clear). The desk keeps it until this chart takes
+  // it in: a chart copied from this browser asks every 3 seconds while it is looked at. It is drawn like any drawing, with a C,
   // kept where the chart keeps its own (a coin's, a review's, an example's), and he can keep one as his or clear them all
   const SHOWN = "nexusShownCharts", shownFrom = () => { try { return JSON.parse(localStorage.getItem(SHOWN) || "[]"); } catch (e) { return []; } };
   const heard = (key) => { try { localStorage.setItem(SHOWN, JSON.stringify([key, ...shownFrom().filter((x) => x !== key)].slice(0, 50))); } catch (e) { /* storage blocked */ } };
@@ -187,6 +187,6 @@ const ChartShare = (function () {
     asking = false;
   }
   setInterval(look, 3000);
-  const api = { copy, save, show, textOf, facts, make, last: null, MOST_PX, MOST_BYTES };
+  const api = { copy, save, textOf, facts, make, last: null, MOST_PX, MOST_BYTES };
   return api;
 })();

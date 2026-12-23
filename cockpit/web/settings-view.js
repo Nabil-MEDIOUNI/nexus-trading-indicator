@@ -45,7 +45,7 @@
   let settings = null;
   const COINS = () => (typeof WATCHLIST !== "undefined" ? WATCHLIST : []);
   // the page's empty state, written once (ui-kit.js emptyState draws it)
-  const EMPTY = { retired: { icon: "stop", title: "No retired setup", text: "A setup retired on its page in Backtest shows here, with a button to detect it again.", action: { label: "Open Backtest", href: "/backtest" } } };
+  const EMPTY = { retired: { icon: "eye-off", title: "No retired setup", text: "A setup retired on its page in Backtest shows here, with a button to detect it again.", action: { label: "Open Backtest", href: "/backtest" } } };
   // the bodyguard's rules (server/live_guard.py): his own, so none is applied until he saves them. While none is saved the
   // card offers the numbers of his plan (rule 6 of his word, 19 and 20 Dec 2026, his widest stop and the size check as the
   // lab plays them), to change before he saves. An empty number is a rule off
@@ -122,9 +122,6 @@
           <label class="set-toggle" for="stClaude"><span><b>Ask Claude</b><span class="k">Off: no talk, and you pick your claims from lists instead of writing your why.</span></span><input type="checkbox" role="switch" class="set-switch" id="stClaude"${s.claude !== false ? " checked" : ""}></label>
         </section>
         ${simCard(!!s.simulator)}
-        <section class="set-card" aria-labelledby="stCoinsH">          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
-          <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
-        </section>
         </div>
         <div class="set-col">
         <section class="set-card" aria-labelledby="stAccH">
@@ -141,15 +138,19 @@
           <p class="set-sum" id="stSum"></p>
         </section>
         <section class="set-card" aria-labelledby="stRetH">
-          <div class="set-card-h">${ic("i-stop")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
+          <div class="set-card-h">${ic("i-eye-off")}<div><h3 id="stRetH">Retired setups</h3><p>No new trades and no alerts. Their trades so far stay in Forward and Backtest.</p></div></div>
           ${retired.length ? `<ul class="set-retired">${retired.map((r) => `<li><span>${esc(r)}</span><button type="button" class="btn sm" data-unretire="${esc(r)}">Detect again</button></li>`).join("")}</ul>` : emptyState(EMPTY.retired)}
         </section>
         </div>
+        <section class="set-card set-full" aria-labelledby="stCoinsH">
+          <div class="set-card-h">${ic("i-chart")}<div><h3 id="stCoinsH">Coins watched</h3><p>Live, the alerts and the Chart's list show these coins. <span id="stCoinsN"></span></p></div><button type="button" class="btn sm" id="stAll">All</button></div>
+          <div class="set-chips" id="stCoins">${COINS().map((c) => `<label class="set-chip"><input type="checkbox" name="coin" value="${esc(c)}"${watched(c)}><span>${esc(c)}</span></label>`).join("")}</div>
+        </section>
         <button type="submit" id="stSave" hidden>Save</button>
       </form>
       ${guardCard(s.guard, num, clock)}
       <div class="set-cards set-cards-2 set-fresh">
-        <section class="set-card set-action-card danger" id="setFreshCard">
+        <section class="set-card set-action-card set-full danger" id="setFreshCard">
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-replay"/></svg><div><h3>Start fresh</h3><p>The forward test, every review, the bin and your accounts go for good. A new account starts now. The setups, families and backtest stay. A copy is kept in backups first.</p></div></div>
           <label class="set-confirm-l" for="setFreshWord">Type START FRESH to confirm</label>
           <div class="set-confirm"><input id="setFreshWord" autocomplete="off" spellcheck="false" placeholder="START FRESH"><button type="button" class="btn danger" id="setFresh" disabled>Start fresh</button></div>
@@ -174,15 +175,15 @@
       </section>
       <div class="set-cards set-cards-2">
         <section class="set-card set-action-card">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p>One file with your simulations and their days, and every system's trades, reviews and talks.</p></div></div>
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><div><h3>Export everything</h3><p><span class="sim-only">One file with your simulations and their days, and every system's trades, reviews and talks.</span><span class="desk-only">One file with your trades, reviews and talks.</span></p></div></div>
           <a class="btn" href="/api/data/export" download="nexus-cockpit-data.json">Export</a>
         </section>
         <section class="set-card set-action-card">
           <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-eraser"/></svg><div><h3>Clear this browser</h3><p>The chart view and panel sizes go back to their defaults. Your trades stay.</p></div></div>
           <button type="button" class="btn" id="setClearBrowser">Clear this browser</button>
         </section>
-        <section class="set-card set-action-card danger">
-          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Every system's trades and reviews, and the backups, for good. The market data stays, and so do your simulations: archive one from the Simulator part of Settings.</p></div></div>
+        <section class="set-card set-action-card set-full danger">
+          <div class="set-card-h"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><div><h3>Delete everything</h3><p>Every system's trades and reviews, and the backups, for good. The market data stays<span class="sim-only">, and so do your simulations: archive one from the Simulator part of Settings</span>.</p></div></div>
           <label class="set-confirm-l" for="setDeleteWord">Type DELETE to confirm</label>
           <div class="set-confirm"><input id="setDeleteWord" autocomplete="off" spellcheck="false" placeholder="DELETE"><button type="button" class="btn danger" id="setDelete" disabled>Delete</button></div>
         </section>
@@ -208,27 +209,30 @@
     privacy: () => `
       <h2>Privacy</h2>
       <p class="set-lead">The Cockpit is a tool you run on your own computer. It collects nothing about you for anyone.</p>
+      <section class="set-card set-prose">
       <ul class="set-list">
         <li>No account, no sign in, no analytics, no ads, no cookies. The browser keeps only your settings (see Your data).</li>
         <li>Nothing is sold or shared. There is no server of the Cockpit on the internet.</li>
       </ul>
       <h3>The outside services it talks to, and what they get</h3>
       <ul class="set-list">
-        <li><b>Kraken</b> (${ext("https://www.kraken.com", "kraken.com")}): the prices and candles of the coins you open, from its public API and price socket, and its public archive of past trades. Kraken gets which coin and timeframe were asked, as for anyone; no account, no key.</li>
+        <li><b>Kraken</b> (${ext("https://www.kraken.com", "kraken.com")}): the prices and candles of the coins you open, from its public API and price socket, and its public archive of past trades. Kraken gets which coin and timeframe were asked, as for anyone. No account, no key.</li>
         <li><b>Claude</b> (Anthropic): only when you press a Claude button. The Cockpit runs the Claude Code program on this computer with that trade's review and a picture of the chart. It reaches Anthropic under your own Claude account's terms.</li>
         <li><b>TradingView</b>: only through your own TradingView Desktop app, when a tool compares the chart with it.</li>
-      </ul>`,
+      </ul></section>`,
     terms: () => `
       <h2>Terms</h2>
+      <section class="set-card set-prose">
       <ul class="set-list">
         <li>A personal tool for its owner. It is not financial advice, and nothing in it is a recommendation to buy or sell.</li>
         <li>No promise of results. Every number is history, not a forecast.</li>
         <li>Trading crypto, with or without leverage, can lose more than you plan. A prop firm's own rules decide your account.</li>
         <li>Provided as it is, without any warranty. You decide every trade.</li>
-      </ul>`,
+      </ul></section>`,
     about: () => `
       <h2>About and credits</h2>
       <p class="set-lead">The Nexus Cockpit: a chart, the trades and their reviews for one trader's prop evaluation. Made for and with Nabil Mediouni.</p>
+      <section class="set-card set-prose">
       <p class="k" id="setVersion"></p>
       <h3>Credits</h3>
       <ul class="set-list">
@@ -237,7 +241,7 @@
         <li>Icons: ${ext("https://lucide.dev", "Lucide")}, ISC License.</li>
         <li>Market data: Kraken. The trader's indicators: Nexus, and LuxAlgo's Liquidity Swings (CC BY-NC-SA 4.0) as the trader uses them.</li>
         <li>AI: Claude by Anthropic, through Claude Code on this computer.</li>
-      </ul>`,
+      </ul></section>`,
   };
 
   function render() {
@@ -447,7 +451,7 @@
     const code = (t) => `<code class="set-fact-path">${esc(t)}</code>`;
     function paint(got) {
       copyTo = got.copyTo || null;
-      if (!got.makes) { setNow(false); facts.innerHTML = `<dl class="set-facts">${row("Backups", esc(plain(got.text || "")), "", "", "none")}</dl>`; facts.removeAttribute("aria-busy"); return; }
+      if (!got.makes) { setNow(false); facts.innerHTML = `<dl class="set-facts">${row("Saved sets", esc(plain(got.text || "")), "", "", "none")}</dl>`; facts.removeAttribute("aria-busy"); return; }
       const by = Object.fromEntries((got.rows || []).map((r) => [r.key, r]));
       const making = !!(by.last && by.last.level === "working");
       const copying = !!(by.copy && by.copy.level === "working" && /copying/i.test(by.copy.text));
@@ -479,7 +483,7 @@
     function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { if (!facts.isConnected) return; if (edit.hidden) read(); else schedule(ms); }, ms); }
     async function read() {
       try { const r = await fetch("/api/status/backup", { cache: "no-store" }); paint(await r.json()); }
-      catch (e) { facts.innerHTML = `<div class="set-fact"><dt>Backups</dt><dd>The server did not answer.</dd></div>`; }
+      catch (e) { facts.innerHTML = `<div class="set-fact"><dt>Saved sets</dt><dd>The server did not answer.</dd></div>`; }
     }
     function open(on) {
       edit.hidden = !on; input.value = ""; use.disabled = true;

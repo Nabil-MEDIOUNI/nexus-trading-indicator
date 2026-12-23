@@ -1,4 +1,4 @@
-// Selected candles, their picture and Show Claude (the trader, 22 Dec 2026: "select bunch of candles so i can explain some
+// Selected candles, their picture and what Claude reads of it (the trader, 22 Dec 2026: "select bunch of candles so i can explain some
 // patterns to you ... i can copy their link or copy as photo ... be sure that works ... we both be on the same page"): a run of
 // candles marked by a drag or two clicks (web/draw-tools.js mark), its side list, its link, its picture as image/png on the
 // clipboard (web/chart-share.js), its words, a zone, and what tools/playground.py where says of it. Claude's own drawings on a
@@ -76,7 +76,7 @@ test.describe("a run of candles", () => {
 
   test("its menu: the words, a zone of its own, a new name, removed", async ({ page }) => {
     await openChart(page); await mark(page, 40, 30); await mark(page, 25, 20); const t = await truth(page, 40, 30); await openMenu(page);
-    await expect(page.locator("#cvCtxSide .cx-words")).toHaveText(["Copy link", "Copy as picture", "Copy as text", "Show Claude", "Make a zone", "Rename", "Remove"]); await shot(page, "selection-menu-1440");
+    await expect(page.locator("#cvCtxSide .cx-words")).toHaveText(["Copy link", "Copy as picture", "Copy as text", "Make a zone", "Rename", "Remove"]); await shot(page, "selection-menu-1440");
     await act(page, "dtext"); const words = await page.evaluate(() => navigator.clipboard.readText()), fp = (p) => page.evaluate((p) => fmtPrice(p), p);
     expect(words).toContain("Selected candles A: ALGO 15m, Berlin time"); expect(words).toContain("11 candles"); expect(words).toContain(`Highest wick ${await fp(t.high)}, lowest wick ${await fp(t.low)}`); expect(words).toContain(`First open ${await fp(t.open)}, last close ${await fp(t.close)}`);
     const berlin = (ms) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }); for (const x of [t.from, t.last, t.last + 900000]) expect(words).toContain(berlin(x));
@@ -151,17 +151,18 @@ test.describe("the picture on a sharp display", () => {
   });
 });
 
-test.describe("Show Claude", () => {
+test.describe("what Claude reads of a copied picture", () => {
   test("the picture and the facts are where the tool says, for the candles he picked, two at once never mixed", async ({ app, page }) => {
     await chartStart({ page }); await openChart(page); await mark(page, 40, 30); const t = await truth(page, 40, 30);
-    await page.evaluate(() => { const T = ChartView.tools, c = ChartView.chart; T.place("number", { t: c.bars.at(-20).time, p: c.bars.at(-20).high }); T.pick(T.list[0]); }); await page.keyboard.press("Alt+Shift+KeyC"); await expect(toast(page)).toHaveText(/^Shown to Claude at \d\d:\d\d$/); await shot(page, "shown-to-claude");
+    await page.evaluate(() => { const T = ChartView.tools, c = ChartView.chart; T.place("number", { t: c.bars.at(-20).time, p: c.bars.at(-20).high }); T.pick(T.list[0]); }); await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/chart/shown") && r.request().method() === "POST" && /"facts"/.test(r.request().postData() || "")), page.keyboard.press("Alt+KeyS")]); await expect(toast(page)).toHaveText("Picture copied. Paste it into any chat."); await shot(page, "shown-to-claude");
     const out = where(app), png = /Picture: (.+)/.exec(out)[1].trim(); expect(path.isAbsolute(png)).toBe(true); const buf = fs.readFileSync(png); if (SHOTS) fs.writeFileSync(`${SHOTS}/picture-for-claude.png`, buf); expect(buf.subarray(1, 4).toString()).toBe("PNG"); expect(Math.max(buf.readUInt32BE(16), buf.readUInt32BE(20))).toBeLessThanOrEqual(1568);
     expect(out).toContain("ALGO 15m, live"); expect(out).toMatch(/#1 selected candles A on 15m: 11 candles, first .* ends .*the one he picked/); expect(out).toContain(`highest wick ${t.high}, lowest wick ${t.low}, open ${t.open}, close ${t.close}`); expect(out).toMatch(/#2 number '1': /);
-    await page.evaluate(() => Promise.all([ChartShare.show(null), ChartShare.show(ChartView.tools.list[0])])); const dir = path.dirname(png), files = fs.readdirSync(dir); expect(files.filter((f) => f.endsWith(".png"))).toHaveLength(3); expect(files.filter((f) => f.endsWith(".json"))).toHaveLength(3); expect(files.filter((f) => f.endsWith(".tmp"))).toHaveLength(0);
+    const dir0 = path.dirname(png); await page.evaluate(() => Promise.all([ChartShare.copy(null), ChartShare.copy(ChartView.tools.list[0])])); await expect.poll(() => fs.readdirSync(dir0).filter((f) => f.endsWith(".json")).length).toBe(3); const dir = path.dirname(png), files = fs.readdirSync(dir); expect(files.filter((f) => f.endsWith(".png"))).toHaveLength(3); expect(files.filter((f) => f.endsWith(".json"))).toHaveLength(3); expect(files.filter((f) => f.endsWith(".tmp"))).toHaveLength(0);
   });
 
-  test("the desk away: the page says it was not shown", async ({ page }) => {
-    await chartStart({ page }); await openChart(page); await page.route("**/api/chart/shown", (r) => r.abort()); await page.evaluate(() => ChartShare.show(null)); await expect(toast(page)).toHaveText("Not shown to Claude: the desk does not answer.");
+  test("the desk away: the picture is copied all the same, and no menu sends anything to Claude", async ({ page }) => {
+    await chartStart({ page }); await openChart(page); await page.route("**/api/chart/shown", (r) => r.abort()); await page.evaluate(() => ChartShare.copy(null)); await expect(toast(page)).toHaveText("Picture copied. Paste it into any chat.");
+    await page.locator("#cvShot").click(); await expect(page.locator("#cvShotMenu .cx-words")).toHaveText(["Copy picture", "Save picture"]); await page.keyboard.press("Escape"); await page.mouse.click(...(await candle(page, 60)), { button: "right" }); await expect(page.locator("#cvCtx")).toContainText("Copy picture"); await expect(page.locator("#cvCtx")).not.toContainText("Claude");
   });
 });
 
@@ -176,7 +177,7 @@ test.describe("a day of the playground", () => {
   test("his candles are read back by where, the picture shows no date, and the file stands beside the day", async ({ app, page }) => {
     await open(page, app); await mark(page, 13, 2); const t = await truth(page, 13, 2); await shot(page, "playground-selection"); await expect.poll(async () => (await (await page.request.get(`${app.url}/api/playground/drawings?coin=BTC&from=${FROM}`)).json()).mine.length).toBe(1);
     expect(await page.evaluate(() => ChartShare.textOf(ChartView.tools.list[0]))).not.toMatch(/2024|Mar/); await page.evaluate(() => { window.__words = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { window.__words.push(String(s)); return f.call(this, s, ...a); }; });
-    await page.evaluate(() => ChartShare.show(ChartView.tools.list[0])); const said = await page.evaluate(() => window.__words.join(" ")); expect(said).toContain("BTC / U.S. Dollar, 5m, Kraken"); expect(said).toContain("Tue 10:00"); expect(said).not.toMatch(/2024|\bMar\b/);
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/chart/shown") && /"facts"/.test(r.request().postData() || "")), page.evaluate(() => ChartShare.copy(ChartView.tools.list[0]))]); const said = await page.evaluate(() => window.__words.join(" ")); expect(said).toContain("BTC / U.S. Dollar, 5m, Kraken"); expect(said).toContain("Tue 10:00"); expect(said).not.toMatch(/2024|\bMar\b/);
     const out = where(app); if (SHOTS) fs.copyFileSync(/Picture: (.+)/.exec(out)[1].trim(), `${SHOTS}/picture-playground.png`); expect(out).toContain(path.join("playground", "shown")); expect(out).toContain("Day: BTC 2024-03-05");
     const line = `selected candles A on 5m: 12 candles, first 08:55, last 09:50, ends 09:55, highest wick ${t.high}, lowest wick ${t.low}, open ${t.open}, close ${t.close}`; expect(out.split(line)).toHaveLength(3); // in what he showed, and in his drawings of the day
   });

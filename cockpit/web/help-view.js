@@ -124,8 +124,7 @@
       setTitle((PARTS.find(([p]) => p === now.part) || HOME_PARTS[0])[1], "Help");
       if (!fams) load().then(() => { if (shown) paintNav(partNow()); });
     }
-    const body = $("helpBody"); if (body) body.scrollTop = 0; // a new part opens at its top; the contents column keeps its place
-    scrollTo(0, 0);
+    scrollTo({ top: 0, behavior: "instant" }); // a new part opens at its top, the contents column keeps its place
     if (focus) { const h = document.querySelector("#helpBody [data-help-pane]:not([hidden]) h2"); if (h) h.focus({ preventScroll: true }); }
     const cur = document.querySelector("#helpList [aria-current='page']"); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
   }

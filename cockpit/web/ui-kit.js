@@ -93,9 +93,15 @@ const esc = (s) => escRaw(plainText(s)); // every text the page shows goes throu
 // button's look.
 function emptyState(o) {
   const a = o.action;
-  const act = !a ? "" : a.href ? `<a class="btn sm" href="${escRaw(a.href)}">${esc(a.label)}</a>` : `<button type="button" class="btn sm" ${a.attr}>${esc(a.label)}</button>`;
+  const ic = a && a.icon ? `<svg class="ic sm" aria-hidden="true" focusable="false"><use href="#i-${escRaw(a.icon)}"/></svg>` : "";
+  const act = !a ? "" : a.href ? `<a class="btn sm"${a.id ? ` id="${escRaw(a.id)}"` : ""} href="${escRaw(a.href)}">${ic}${esc(a.label)}</a>` : `<button type="button" class="btn sm" ${a.attr}>${esc(a.label)}</button>`;
   return `<div class="empty-state"><span class="empty-state-ic"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-${escRaw(o.icon)}"/></svg></span>`
     + `<p class="empty-state-title">${esc(o.title)}</p>${o.text ? `<p class="empty-state-text">${esc(o.text)}</p>` : ""}${act}</div>`;
+}
+// The head of a page: its title, its one line of text under it (html), and its controls (html) apart at the right edge, under
+// the text when the page is narrow. Never the three on one line (the trader, 23 Dec 2026: "you can do better").
+function pageHead(title, lead = "", acts = "") {
+  return `<div class="rp-head"><div class="rp-head-t"><h2>${esc(title)}</h2>${lead ? `<p class="rp-lead">${lead}</p>` : ""}</div>${acts ? `<div class="rp-head-acts">${acts}</div>` : ""}</div>`;
 }
 // a short "no match" line inside a search list or a menu (a coin, an indicator, a setup): one look for all of them
 const emptyLine = (text, tag = "p") => `<${tag} class="empty-line">${esc(text)}</${tag}>`;

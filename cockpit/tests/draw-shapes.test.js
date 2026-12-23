@@ -27,13 +27,12 @@ test("Shift: a line at steps of 45 degrees, a circle", () => {
   assert.ok(Math.abs(Math.abs(round.x - 100) - Math.abs(round.y - 100)) < 1e-6);
 });
 
-test("a run of candles takes the next letter on and never one given before, a number the next number", () => {
-  const next = (used, most) => S.nextLetter(used, most).letter, all = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
-  assert.strictEqual(next([], 0), "A");
-  assert.strictEqual(next(["A", "C", "sweep"], 0), "D"); // the next letter on, never one a removed run may have had
-  assert.strictEqual(next(["A"], 3), "D"); // A, B and C were given before, B and C are removed
-  assert.strictEqual(next(all, 26), "AA");
-  assert.strictEqual(next(all, 52), "BA");
+test("a run of candles takes the first free letter, a number the next number", () => {
+  const next = (used) => S.nextLetter(used), all = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+  assert.strictEqual(next([]), "A");
+  assert.strictEqual(next(["A", "C", "sweep"]), "B"); // a deleted run gives its letter back
+  assert.strictEqual(next(all), "AA");
+  assert.strictEqual(next([...all, "AA"]), "AB");
   assert.strictEqual(S.nextNumber([]), "1");
   assert.strictEqual(S.nextNumber(["1", "3", "entry"]), "4");
 });

@@ -296,7 +296,7 @@ const DrawTools = (function () {
     let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
     const undo = [], redo = [], STEPS = 1000; let forgot = false; // forgot: said once a chart, when its oldest step went
     // what else can be in his hand: a stroke, the eraser's way, a press that places one point, the words being written
-    let stroke = null, erasing = null, tap = null, writing = null, keep = false, anchor = null, ofPos = null, numbered = false;
+    let stroke = null, erasing = null, tap = null, writing = null, keep = false, anchor = null, ofPos = null;
     const busyHand = () => !!(draft || drag || dd || writing || erasing || tap);
     const snapshot = () => JSON.stringify(list);
     // One step of undo holds only the drawings that step changed, each by its id, as it was and as it became. Undo never
@@ -520,17 +520,9 @@ const DrawTools = (function () {
       const x1 = nc.xFree(r.from, true), x2 = nc.xFree(r.to, true), y1 = nc.series.priceToCoordinate(r.high), y2 = nc.series.priceToCoordinate(r.low);
       return [x1, x2, y1, y2].some((v) => v == null) ? null : { x1: Math.min(x1, x2), x2: Math.max(x1, x2), y1: Math.min(y1, y2), y2: Math.max(y1, y2) };
     }
-    // the next letter of a run of candles. The highest one given on this chart is kept in the browser, so the letter of a run he
-    // took away names nothing else later (ui.key says which chart this is, chart-view.js)
-    const LETTERS = "nexusLetters";
-    function nextLetter(given) { // given: the letter a run was just made with, kept
-      const k = ui.key ? ui.key() : coin; let all = {}; try { all = JSON.parse(localStorage.getItem(LETTERS) || "{}") || {}; } catch (e) { /* storage blocked */ }
-      const got = S.nextLetter(labels(), Number(all[k]) || 0); if (!given) return got.letter;
-      const n = [...String(given)].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0); delete all[k]; all[k] = Math.max(n, got.n - 1);
-      for (const old of Object.keys(all).slice(0, -300)) delete all[old]; // the newest 300 charts
-      try { localStorage.setItem(LETTERS, JSON.stringify(all)); } catch (e) { /* storage blocked */ }
-      return given;
-    }
+    // the letter of a new run of candles: the first one no run on this chart has, so a run he deletes gives its letter back
+    // (the trader, 23 Dec 2026)
+    const nextLetter = () => S.nextLetter(labels());
     const labels = (but) => list.filter((d) => d.tool === "select" && d !== but).map((d) => d.style.text);
     // when it is reached: its first moment, a note's candle, a text's place. In a replay it shows from there on, or from the
     // moment he himself drew it at when he drew in the room ahead (seen)
@@ -538,7 +530,7 @@ const DrawTools = (function () {
     // seen: the replay stood at this moment when he drew it, and a part of it reaches past that. Its prices are his then, no
     // candle's from later. A position's right edge always lies ahead, so only its entry counts
     function stamp(d) { const m = nowOf(), far = isPosition(d) ? d.points[0].t : d.points.reduce((a, q) => Math.max(a, q.t), -Infinity); if (m != null && far > m) d.seen = m; else delete d.seen; return d; }
-    // A drawing as it may leave a chart that stands in a replay (Show Claude, a picture, a link's view): nothing of it is
+    // A drawing as it may leave a chart that stands in a replay (a picture, a link's view): nothing of it is
     // later than the replay's moment (23 Dec 2026: a run's end and its lowest price went out whole). null: all of it is
     // later. A run is read again from the candles up to the moment. A point after the moment stands at the moment, at the
     // last close known, or at his own price when he drew it from there. shape: for a picture, where his own room ahead stays
@@ -656,12 +648,12 @@ const DrawTools = (function () {
     // the one its line in the text has
     const byClaude = (d) => /^skill-/.test(d.id) || d.by === "claude";
     function tagOne(ctx, size, d) {
-      if (!numbered && !byClaude(d)) return;
+      if (!byClaude(d)) return;
       const q = d.tool === "select" ? spanOf(d) : null, P = q ? [{ x: q.x1, y: q.y1 - 21 }] : pixelsOf(d).filter((v) => v.x != null && v.y != null); if (!P.length) return;
       if (!inSight(d, size, q ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : P)) return; // it left the chart, and its mark with it
       const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
       const top = tableBox(); if (S.meets({ x, y, w: 44, h: 16 }, top)) x = Math.max(2, top.left - 50);
-      ctx.save(); if (numbered) x += S.mark(ctx, `#${numbered.get(d.id)}`, x, y, byClaude(d) ? S.CLAUDE : "#131722") + 3; if (byClaude(d)) S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
+      ctx.save(); S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
     }
     // whether any of a drawing is on its pane: a line across it, or the box of its points
     function inSight(d, size, P) {
@@ -1377,7 +1369,7 @@ const DrawTools = (function () {
       stamp(draft);
       const ok = S.STROKES.includes(draft.tool) ? draft.points.length > 1 : draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
       const before = snapshot();
-      const made = ok ? draft : null; if (ok) { list.push(draft); selected = draft; if (draft.tool === "select") nextLetter(draft.style.text); }
+      const made = ok ? draft : null; if (ok) { list.push(draft); selected = draft; }
       draft = null; block(false); if (ok) commit(before); rest(); if (made && made.tool === "select") selected = made; paintMenu(); redraw(); handsFree();
     }
     document.addEventListener("keydown", (e) => {
@@ -1423,7 +1415,7 @@ const DrawTools = (function () {
     // a pasted number is the next one, a pasted run of candles has a letter and candles of its own
     function asNew(d) {
       if (d.tool === "number" && /^\d+$/.test(d.style.text || "")) d.style.text = S.nextNumber(list.filter((x) => x.tool === "number").map((x) => x.style.text));
-      if (d.tool === "select") { d.style.text = nextLetter(); nextLetter(d.style.text); if (nc.bars.length) mark(d, d.points[0].t, d.points[1].t - 60000); }
+      if (d.tool === "select") { d.style.text = nextLetter(); if (nc.bars.length) mark(d, d.points[0].t, d.points[1].t - 60000); }
       delete d.at; delete d.by; return d;
     }
     // where a copy was taken: its coin, and its shape, candles across and pixels down from its first point. On the coin it came
@@ -1646,15 +1638,13 @@ const DrawTools = (function () {
     // every drawing with its number, his first and then Claude's, in the order the desk keeps them
     // in a replay as they are known at its moment. Those after it are left out (laterCount says how many)
     const named = () => list.filter((d) => !byClaude(d)).concat(list.filter(byClaude)).map((d) => known(d)).filter(Boolean).map((d, i) => ({ n: i + 1, d })), laterCount = () => list.filter((d) => !known(d)).length;
-    // Claude's drawings of a chart he showed (tools/playground.py draw, chart-share.js): put beside his, in place of the ones
+    // Claude's drawings of a chart he copied (tools/playground.py draw, chart-share.js): put beside his, in place of the ones
     // drawn there before. One undo takes them away. False when his hand is busy, it is tried again
     function putClaude(l) {
       if (busyHand() || !loaded) return false;
       const before = snapshot(); list = dress(list.filter((d) => !/^skill-/.test(d.id)).concat(clone(l).map((d) => ({ ...d, by: "claude" })))); if (selected) selected = list.find((d) => d.id === selected.id) || null;
       commit(before); paintMenu(); return true;
     }
-    // the numbers on the chart, for a picture made for Claude
-    function numbers(on) { numbered = on ? new Map(named().map((x) => [x.d.id, x.n])) : false; redraw(); }
     function pick(d) { selected = d; hoverD = null; paintMenu(); redraw(); }
 
     // ---- templates: put on one drawing, saved from one, deleted
@@ -1807,7 +1797,7 @@ const DrawTools = (function () {
     function setList(l) { endWriting(true); letGo(); list = dress(l); redraw(); paintMenu(); }
     function setMemory(m, c) { endWriting(true); flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, numbers, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+    return { get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
       at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, chipBox: (d) => formOf(d).chip, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 

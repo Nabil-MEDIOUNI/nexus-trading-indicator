@@ -16,7 +16,7 @@ const PAGES = [
   ["Statistics", "/statistics", "stats", "No trade yet", "The backtest's trades and the forward test's closed trades are measured here."],
   ["Improve", "/improve", "improve", "No setup runs yet", "Each setup's backtest and forward record shows here once the setup runs."],
   ["Help, a setup not run", "/help/setup/nothing-like-this", "help", "Setup not found", "Each setup the detector runs has its page here, listed on the left."],
-  ["Settings", "/settings", "stop", "No retired setup", "A setup retired on its page in Backtest shows here, with a button to detect it again."],
+  ["Settings", "/settings", "eye-off", "No retired setup", "A setup retired on its page in Backtest shows here, with a button to detect it again."],
 ];
 const TRADE_PAGES = new Set(["/reviews", "/backtest", "/forward"]);
 

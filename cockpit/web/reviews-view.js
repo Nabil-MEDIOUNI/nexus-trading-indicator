@@ -29,9 +29,9 @@ const ReviewsView = (function (RV) {
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-review-reload]")) { loadTrades(); loadBacktestTrades(); } });
   function show() {
     fromQuery();
+    document.documentElement.classList.add("review-on"); // before the return: from Reviews to Backtest the page stays, and the Simulator's hide took its full width layout off
     if (RV.active) return;
     RV.active = true;
-    document.documentElement.classList.add("review-on");
     setPanel(RV.panelW);
     ChartView.mount($("reviewChart"));
     // a system list (live, forward, backtest) shows its own trade on the chart, never the last review's

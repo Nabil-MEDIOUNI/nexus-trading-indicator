@@ -267,7 +267,7 @@ class NothingLater(test_server.ServerCase):
 
 
 class ClaudeDrawsAnywhere(test_server.ServerCase):
-    """What Claude draws goes onto the chart he showed last, whatever chart it is."""
+    """What Claude draws goes onto the chart he copied last, whatever chart it is."""
 
     def draw(self, items, *args):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
@@ -280,7 +280,7 @@ class ClaudeDrawsAnywhere(test_server.ServerCase):
     def test_a_coins_a_reviews_and_a_trials_chart_take_it_in_once(self):
         for chart in ("coin:ETH", "review:ab12", "trial:t1:3"):
             shown_charts.save(body({"chart": chart, "page": chart, "moment": NINE}))
-            self.assertIn("the chart he showed last", self.draw([ITEM], "--shown"))
+            self.assertIn("the chart he copied last", self.draw([ITEM], "--shown"))
             ask = lambda **b: self.api.call(  # noqa: E731
                 "POST", "/api/chart/shown", {"claude": chart, **b}
             )

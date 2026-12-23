@@ -12,14 +12,14 @@
   // ---- the top bar
   const alertBtn = $("cvAlert");
   if (alertBtn) alertBtn.addEventListener("click", () => { if (root.NexusAlerts) NexusAlerts.openDialog({ coin: coinNow(), price: lastPrice() }); });
-  // the camera: the picture on the clipboard, in his downloads, or shown to Claude (chart-share.js), from one short list
+  // the camera: the picture on the clipboard or in his downloads (chart-share.js), from one short list
   const shotBtn = $("cvShot"), shotMenu = shotBtn && ChartMenu.attach({ wrap: $("cvWrap"), el: $("cvShotMenu"), home: $("cvChart"), run: (act) => ChartShare[act](null) });
   if (shotBtn) {
     let wasOpen = false; window.addEventListener("pointerdown", () => { wasOpen = !$("cvShotMenu").hidden; }, true); // the press shuts the list, the click does not open it again
     shotBtn.addEventListener("click", () => {
       if (wasOpen) { wasOpen = false; return; }
       const b = shotBtn.getBoundingClientRect(), r = $("cvWrap").getBoundingClientRect();
-      shotMenu.open(() => [["copy", "Copy picture", "Alt+S", false, "copy"], ["save", "Save picture", "", false, "download"], ["show", "Show Claude", "Alt+Shift+C", false, "eye"]], b.left - r.left, 4);
+      shotMenu.open(() => [["copy", "Copy picture", "Alt+S", false, "copy"], ["save", "Save picture", "", false, "download"]], b.left - r.left, 4);
     });
   }
 

@@ -180,15 +180,14 @@ const NexusAlerts = (function () {
     const dlg = $("alertsDlg"), coins = (window.NexusMarket && NexusMarket.WATCHLIST) || (window.NexusMarkets && NexusMarkets.COINS) || ["BTC"];
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const rows = list.map((a) => `<li class="alert-row${a.firedAt ? " fired" : ""}" data-id="${esc(a.id)}"><span class="coin">${esc(a.coin)}</span><span class="price">${esc(fmtPrice(a.price))}</span><span class="nm">${esc(a.name || "")}</span><span class="pill ${a.firedAt ? "done" : "on"}">${a.firedAt ? "Fired " + new Date(a.firedAt).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Armed"}</span><button type="button" class="btn sm plain" data-alert-edit="${esc(a.id)}">Edit</button><button type="button" class="btn sm plain danger" data-alert-del="${esc(a.id)}">Delete</button></li>`).join("");
-    dlg.innerHTML = `<form method="dialog" class="alert-form" id="alertForm"><h3>Price alerts</h3>
+    dlg.innerHTML = `<form method="dialog" class="alert-form" id="alertForm"><div class="day-log-head"><h3 id="alertsTitle">Price alerts</h3><button type="button" class="icon-btn sm" id="alertClose" aria-label="Close" data-tip="Close (Esc)" data-tip-align="left">${icon("i-x")}</button></div>
       <p class="k">An alert fires when the live price reaches its level, with a sound and a notification, on every page.</p>
       <div class="alert-new"><label>Coin <select id="alertCoin">${coins.map((c) => `<option${c === dlgCoin ? " selected" : ""}>${c}</option>`).join("")}</select></label>
         <label>Price <input id="alertPrice" type="number" step="any" min="0" required value="${pre && pre.price != null ? esc(+(+pre.price).toPrecision(8)) : ""}"></label>
         <label>Name <input id="alertName" type="text" maxlength="60" placeholder="PDH, Asia high, the 0.5" value="${esc((pre && pre.name) || "")}"></label>
         <input type="hidden" id="alertId" value="${esc((pre && pre.id) || "")}">
         <button type="submit" class="btn primary" id="alertSave">${pre && pre.id ? "Save" : "Set alert"}</button></div>
-      <ul class="alert-list" id="alertList">${rows || `<li>${emptyState(EMPTY.alerts)}</li>`}</ul>
-      <div class="review-dlg-btns"><button type="button" class="btn" id="alertClose">Close</button></div></form>`;
+      <ul class="alert-list" id="alertList">${rows || `<li>${emptyState(EMPTY.alerts)}</li>`}</ul></form>`;
     for (const a of list) if (a.firedAt) a.seen = true;
     paintBell();
   }

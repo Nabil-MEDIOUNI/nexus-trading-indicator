@@ -95,10 +95,12 @@ percent of the balance that day started with. Live starts paused.
   store. A selection (`select`) is candles by time: its `run` holds the count, the first open and the last close, and in a replay
   it says nothing of a candle after the moment. A drawing shows in a replay once its first point is reached
   (`e2e/chart-canvas.spec.js`, `e2e/chart-select.spec.js`, `tests/draw-shapes.test.js`).
-- **A picture and Show Claude** (`web/chart-share.js`): a PNG of at most 1568 px and 4 MB, opaque, with its own caption, never
-  the date of a day that hides it. Show Claude keeps the picture and the facts (`server/shown_charts.py`: a playground day's in
-  `playground/shown`, any other chart's in the data home's `shared`, the newest 50), and `tools/playground.py where` prints both.
-  Claude's drawings wear a C, and nothing of Claude's ever changes one of his (`tests/test_shown_charts.py`).
+- **A picture he copies** (`web/chart-share.js`): a PNG of at most 1568 px and 4 MB, opaque, with its own caption, never the
+  date of a day that hides it. With every copy the desk keeps the picture and its exact facts (`server/shown_charts.py`: a
+  playground day's in `playground/shown`, any other chart's in the data home's `shared`, the newest 50), and
+  `tools/playground.py where` prints both. No button sends anything to Claude (the trader, 23 Dec 2026). A deleted selection
+  gives its letter back. Claude's drawings wear a C, and nothing of Claude's ever changes one of his
+  (`tests/test_shown_charts.py`).
 - **The chart's right click menu is one shared piece** (`web/chart-menu.js`): rows, a list at the side of any row, a bin beside
   a row, a field in place of a row. A choice or a name in the menu is a side list or that field, never a new dialog.
 - **The position he sees is the position he holds.** Its right dot, its reach and its body follow the painted box, to where the
@@ -108,6 +110,10 @@ percent of the balance that day started with. Live starts paused.
   search list or a menu is `emptyLine`. Each page writes its empty texts once, in its own `EMPTY` table, and the screen
   shows one at a time. Reviews, Backtest, Forward and Live show no chart while no trade is open
   (`cockpit/e2e/empty-states.spec.js`).
+- **One head for every page** (`pageHead` in `web/ui-kit.js`): the title, its text under it, its controls apart at the right
+  edge or in a row under the head. Never the three on one line. An empty page is one card down to the window's foot, its
+  words in the middle. A page scrolls with the window, never in a box of its own, and its block stands in the middle
+  (`e2e/page-frame.spec.js`). Going from one list to another keeps the layout a fresh load has.
 - **The chart matches TradingView.** The chart's drawings and the indicator ports are checked against MCP captures in
   `cockpit/tests/fixtures`. Inspect TradingView through the MCP tools. Never change the trader's chart without restoring it.
 - **Pixel care.** An icon beside text sits on the text's first line (`align-self: start; height: 1lh`), never centred on

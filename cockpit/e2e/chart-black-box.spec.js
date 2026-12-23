@@ -1,7 +1,7 @@
 // What the black box pass of 22 Dec 2026 found on the chart, each fault held by a test: the replay's keys against a drawing in
 // hand, a price of later in what Claude is shown, labels left at the screen's edge, the Nexus table over the candles and in a
 // picture, two fingers on a phone, a position of days, a long undo, a time cut at a picture's edge, a flat position, a drag
-// beside the candles, letters used once, a long menu, a point with the magnet off, Claude's drawings on every chart, the
+// beside the candles, a deleted run's letter free again, a long menu, a point with the magnet off, Claude's drawings on every chart, the
 // drawing rail in a low window, candles that do not load, and the figures at the top of a phone.
 // Run one file at a time: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-black-box.spec.js
 const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
@@ -53,7 +53,7 @@ test.describe("a replay", () => {
     const run = (await list(page))[0]; await place(page, [run, { id: "box", tool: "rect", points: [{ t: first.time, p: first.high }, { t: late.time, p: 0.0123 }] }, { id: "l1", tool: "rect", points: [{ t: end.time, p: 0.0456 }, { t: late.time, p: 0.0457 }] }, { id: "l2", tool: "horzray", points: [{ t: late.time, p: 0.0789 }] }]);
     await page.evaluate((t) => ChartView.chart.replay.startAt(t), cut); const m = await moment(page), seen = c.filter((b) => b.time >= first.time && b.time + 900000 <= m);
     const sent = []; page.on("request", (r) => { if (/chart\/shown/.test(r.url())) { const j = JSON.parse(r.postData()); if (j.facts) sent.push(j.facts); } });
-    await page.evaluate(() => ChartShare.show(null)); expect(sent).toHaveLength(1); const [f] = sent, text = JSON.stringify(f);
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/chart/shown") && /"facts"/.test(r.request().postData() || "")), page.evaluate(() => ChartShare.copy(null))]); expect(sent).toHaveLength(1); const [f] = sent, text = JSON.stringify(f);
     expect(f.drawings.map((d) => d.id)).toEqual(["run", "box"]); expect(f.later).toBe(2);
     expect(f.drawings[0].run).toMatchObject({ high: Math.max(...seen.map((b) => b.high)), low: Math.min(...seen.map((b) => b.low)), to: m });
     for (const d of f.drawings) for (const p of d.points) expect(p.t).toBeLessThanOrEqual(m);
@@ -123,10 +123,12 @@ test.describe("a run of candles", () => {
     await openChart(page); await view(page, 80, -20); const x = await xy(page, 1), w = await page.evaluate(() => ChartView.chart.chart.timeScale().options().barSpacing); await page.evaluate(() => ChartView.tools.select("select")); await drag(page, [x[0] + 4 * w, x[1]], [x[0] + 12 * w, x[1] + 40]); expect(await list(page)).toEqual([]);
   });
 
-  test("a letter is given once: a removed run's letter never names other candles, after a reload too, and Z is followed by AA", async ({ page }) => {
-    await openChart(page); const name = async () => (await list(page)).at(-1).style.text; await mark(page, 60, 55); expect(await name()).toBe("A"); await mark(page, 50, 45); expect(await name()).toBe("B");
-    await page.keyboard.press("Delete"); await mark(page, 40, 35); expect(await name()).toBe("C"); await page.keyboard.press("Delete"); await page.waitForTimeout(500); await openChart(page); await mark(page, 30, 25); expect(await name()).toBe("D");
-    await page.evaluate(() => ChartView.tools.rename(ChartView.tools.list.at(-1), "Z")); await mark(page, 20, 15); expect(await name()).toBe("AA");
+  test("a deleted run gives its letter back, after a reload too, two runs never share one, and an undo keeps each its own", async ({ page }) => {
+    await openChart(page); const names = async () => (await list(page)).map((d) => d.style.text);
+    await mark(page, 60, 55); await page.keyboard.press("Delete"); await mark(page, 60, 55); expect(await names()).toEqual(["A"]); await mark(page, 50, 45); expect(await names()).toEqual(["A", "B"]);
+    await page.keyboard.press("Delete"); await page.waitForTimeout(500); await openChart(page); await mark(page, 40, 35); expect(await names()).toEqual(["A", "B"]);
+    await page.keyboard.press("Delete"); await mark(page, 30, 25); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); expect(await names()).toEqual(["A", "B"]);
+    await page.evaluate(() => { const T = ChartView.tools; T.rename(T.list.at(-1), "sweep"); }); await mark(page, 20, 15); expect(await names()).toEqual(["A", "sweep", "B"]);
   });
 
   test("the name's field says how long it may be", async ({ page }) => {
@@ -201,10 +203,10 @@ test.describe("the chart's frame", () => {
 });
 
 test.describe("what Claude draws", () => {
-  test("comes onto the chart he showed last with a C, stays after a reload, and clear takes only Claude's away", async ({ app, page }) => {
-    await openChart(page); await mark(page, 40, 35); const [his] = await list(page), b = await barAt(page, 20), file = path.join(os.tmpdir(), `claude-draws-${process.pid}.json`); await page.evaluate(() => ChartShare.show(null));
+  test("comes onto the chart he copied last with a C, stays after a reload, and clear takes only Claude's away", async ({ app, page }) => {
+    await openChart(page); await mark(page, 40, 35); const [his] = await list(page), b = await barAt(page, 20), file = path.join(os.tmpdir(), `claude-draws-${process.pid}.json`); await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/chart/shown") && /"facts"/.test(r.request().postData() || "")), page.evaluate(() => ChartShare.copy(null))]);
     try {
-      fs.writeFileSync(file, JSON.stringify({ drawings: [{ tool: "note", text: "the sweep", points: [{ t: b.time, p: b.high }, { t: b.time + 5 * 900000, p: b.high * 1.004 }] }] })); expect(tool(app, "draw", file, "--shown")).toContain("the chart he showed last");
+      fs.writeFileSync(file, JSON.stringify({ drawings: [{ tool: "note", text: "the sweep", points: [{ t: b.time, p: b.high }, { t: b.time + 5 * 900000, p: b.high * 1.004 }] }] })); expect(tool(app, "draw", file, "--shown")).toContain("the chart he copied last");
       await expect.poll(async () => (await list(page)).map((d) => [d.tool, d.by || ""]), { timeout: 10000 }).toEqual([["select", ""], ["note", "claude"]]); await shot(page, "claude-on-a-coin");
       await page.waitForTimeout(600); await openChart(page); await expect.poll(async () => (await list(page)).length).toBe(2); tool(app, "clear", "--shown"); await expect.poll(() => list(page), { timeout: 10000 }).toEqual([his]);
     } finally { fs.rmSync(file, { force: true }); }

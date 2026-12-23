@@ -18,8 +18,8 @@
   const MIN = 60000;
   // the page's empty states, each written once (ui-kit.js emptyState draws them)
   const EMPTY = {
-    none: { icon: "book", title: "No trial yet", text: "Watch random days. A pattern you know, marked and put in words, becomes a trial here." },
-    missing: { icon: "book", title: "There is no trial of that name", text: "It may have another name. All trials are listed on the Trials page.", action: { href: "/trials", label: "All trials" } },
+    none: { icon: "scale", title: "No trial yet", text: "Watch random days. A pattern you know, marked and put in words, becomes a trial here." },
+    missing: { icon: "scale", title: "There is no trial of that name", text: "It may have another name. All trials are listed on the Trials page.", action: { href: "/trials", label: "All trials" } },
     failed: { icon: "alert", title: "The trial could not be read", text: "The server did not answer. Reload the page to try again." },
     bar: { icon: "lock", title: "The bar is not frozen yet", text: "It is written before any result, then never moved." },
     examples: { icon: "chart", title: "No examples yet", text: "The examples are dealt once the bar is frozen." },
@@ -49,10 +49,13 @@
 
   function paintList(el) {
     // the day playground (day-playground.js): random days to watch, where an idea starts
-    const head = `<div class="rp-head"><h2>Trials</h2><span class="k">${esc("Each idea judged on days it never saw, against random entries, then as Kraken accounts under your rules.")}</span><a class="btn" id="trPlay" href="/play"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Watch a random day</a></div>`;
+    // with no trial yet the button is the empty state's, the one next step of the page
+    const play = { id: "trPlay", href: "/play", icon: "play", label: "Watch a random day" }, none = !!list && !list.length && !failed;
+    const head = pageHead("Trials", esc("Each idea judged on days it never saw, against random entries, then as Kraken accounts under your rules."),
+      none ? "" : `<a class="btn" id="${play.id}" href="${play.href}">${ic("i-play")}${play.label}</a>`);
     if (failed) { el.innerHTML = head + emptyState(EMPTY.failed); return; }
     if (!list) { el.innerHTML = head + `<div class="tr-wait" aria-busy="true"><span class="skel-bar" style="width:240px"></span></div>`; return; }
-    if (!list.length) { el.innerHTML = head + emptyState(EMPTY.none); return; }
+    if (none) { el.innerHTML = head + emptyState({ ...EMPTY.none, action: play }); return; }
     const rows = list.map((t) => `<tr class="tr-row" data-href="/trials/${esc(t.id)}" tabindex="0"><td><span class="tr-name"><b>${esc(t.name || t.id)}</b><span class="k">${esc(t.said)}</span></span></td><td class="num" data-l="Version">${t.version}</td><td data-l="Step">${esc(STEP[t.step] || t.step)}</td><td data-l="State">${pill(t.state)}</td><td class="mono hide-narrow" data-l="Started">${t.createdAt ? esc(day.format(new Date(t.createdAt))) : NIL}</td></tr>`).join("");
     el.innerHTML = head + card("Every trial", "Newest first. Open one to see its steps.", `<div class="tbl-wrap"><table class="rp-table tr-table"><thead><tr><th scope="col">Idea</th><th scope="col" class="num">Version</th><th scope="col">Last step</th><th scope="col">State</th><th scope="col" class="hide-narrow">Started</th></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
@@ -128,7 +131,7 @@
   function paintTrial(el) {
     const back = `<a class="btn sm tr-back" href="/trials">${ic("i-back")}All trials</a>`;
     if (failed) { el.innerHTML = back + emptyState(EMPTY.failed); return; }
-    if (data === "missing") { el.innerHTML = back + emptyState(EMPTY.missing); return; }
+    if (data === "missing") { el.innerHTML = `<h2 class="sr">Trial not found</h2>${emptyState(EMPTY.missing)}`; return; } // its button leads back
     if (!data) { el.innerHTML = back + `<div class="tr-wait" aria-busy="true"><span class="skel-bar" style="width:240px"></span></div>`; return; }
     const d = data, c = d.card || {}, b = d.bar, t = d.trial || {};
     const head = `<div class="rp-head tr-head">${back}<h2>${esc(c.name || d.id)}</h2><span class="k">${esc(`Version ${t.version}, ${t.tries} ${t.tries === 1 ? "try" : "tries"} counted${t.parent ? `, after ${t.parent}: ${t.why}` : ""}.`)}</span></div>`;

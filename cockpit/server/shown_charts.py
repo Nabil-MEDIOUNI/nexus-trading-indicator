@@ -1,6 +1,6 @@
 """What he shows Claude from a chart (the trader, 22 Dec 2026: "features that help explain and close the gap between machine
-and human, we both be on the same page"): one press on the page keeps the picture as a PNG and what is on it as JSON, and
-tools/playground.py `where` names the newest one, so Claude opens the file with no paste.
+and human, we both be on the same page"): every picture he copies is kept as a PNG with what is on it as JSON, and
+tools/playground.py `where` names the newest one, so Claude reads its exact numbers (his button for it went on 23 Dec).
 
   POST /api/chart/shown {png: base64, facts: {...}}   -> {at, name}
   POST /api/chart/shown {claude: chart}               -> what Claude drew for that chart and it did not take in yet, or {}
@@ -77,7 +77,7 @@ def at_the_moment(facts):
     return {**facts, "drawings": kept, "later": later}
 
 
-# ---- what Claude draws on a chart he showed (tools/playground.py draw and clear)
+# ---- what Claude draws on a chart he copied (tools/playground.py draw and clear)
 
 
 def _claude_file(chart):
@@ -172,7 +172,7 @@ def _prune(folder):
 
 
 def last():
-    """The facts of the chart he showed last, wherever it was, with `png` the picture's absolute path. {} when there is none."""
+    """The facts of the chart he copied last, wherever it was, with `png` the picture's absolute path. {} when there is none."""
     found = [
         (n, os.path.join(d, n)) for d in (day_dir(), shared_dir()) for n in _names(d)
     ]

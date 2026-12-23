@@ -6,8 +6,6 @@
    holds it. While a trade is open and the list is empty, the list holds it */
 .review-items > .review-list-empty { padding: 0; }
 @media (min-width: 1280px) { .review.review-nochart .review-items > .review-list-empty { display: none; } }
-/* a tablet and a small laptop: an empty list's frame ends under its words instead of filling the screen */
-@media (min-width: 768px) and (max-width: 1279px) { .review.review-is-empty { flex: none; } }
 
 /* Statistics: the seven tiles in full rows. Total, the headline, takes two places: 8 in one row on a wide page, 4 and 4, then
    Total alone and 3 and 3 on a tablet, then Total alone and 2, 2, 2 */
@@ -877,8 +875,8 @@ dialog.review-dlg .status-btns { flex-wrap: wrap; gap: 8px 12px; }
 /* a chart with no candle: the shared empty state in the middle of the chart, over the empty grid */
 .cv-empty { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; }
 .cv-empty[hidden] { display: none; }
-/* the bell while the page's sound waits for a first click: a small ring under it */
-.alert-bell.sound-locked::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 6px; height: 6px; margin-left: -3px; border: 1px solid var(--ink3); border-radius: 50%; box-sizing: border-box; }
+/* the bell while the page's sound waits for a first click: a quiet, dimmer bell. Its tooltip says why */
+.alert-bell.sound-locked > .ic { opacity: .65; }
 @media (max-width: 767px) {
   #main { padding-bottom: calc(64px + var(--status-h) + env(safe-area-inset-bottom, 0px)); }
   .status-row { grid-template-columns: 16px minmax(0, 1fr); }
@@ -1241,4 +1239,104 @@ tr.empty-row .empty-state { box-sizing: border-box; }
   .rail-group:has(+ .rail-foot), html:not(.in-system) .rail-group:has(+ .sys-rail + .rail-foot) { margin-bottom: 8px; }
   .rail-foot { padding-top: 4px; }
   .rail .rail-h { margin-top: 0; margin-bottom: 0; }
+}
+
+/* 23 Dec 2026, the trader: "global layout problems in all pages, fix them all", "centering layouts and scrollbars".
+   1. A page's head (ui-kit.js pageHead): the title, its text under it, its controls apart at the right edge */
+.rp-head { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
+.rp-head-t { display: grid; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.rp-head-t h2 { overflow-wrap: anywhere; }
+.rp-lead { margin: 0; max-width: 80ch; color: var(--ink2); font-size: var(--text-sm); line-height: 1.5; text-wrap: pretty; }
+.rp-head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rp-head-acts .btn { display: inline-flex; align-items: center; gap: 8px; }
+.rp-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.set-headrow { display: grid; gap: 4px; }
+.set-headrow .set-saved { margin-left: 0; font-size: var(--text-sm); }
+.empty-state .btn { display: inline-flex; align-items: center; gap: 8px; }
+.empty-state > .empty-state-text { text-wrap: balance; }
+/* 2. The page in the middle of a very wide window */
+.statistics-page > div:not(.rp-tip) { box-sizing: border-box; width: 100%; max-width: 1600px; margin-inline: auto; } /* its full width said: in a flex or grid page the auto sides would shrink it to its words */
+/* 3. A page with nothing in it: its empty state is one card down to the window's foot, its words in the middle, as on Reviews
+   and Backtest */
+:root { --main-foot: 8px; }
+@media (max-width: 767px) { :root { --main-foot: calc(64px + env(safe-area-inset-bottom, 0px)); } }
+.statistics-page:not([hidden]):has(> div > .empty-state) { display: grid; box-sizing: border-box; padding-bottom: 12px; min-height: calc(100vh - var(--topbar-h, 49px) - var(--status-h) - var(--main-foot)); min-height: calc(100dvh - var(--topbar-h, 49px) - var(--status-h) - var(--main-foot)); }
+.statistics-page > div:has(> .empty-state) { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.statistics-page > div > .empty-state { flex: 1 0 auto; width: 100%; max-width: none; align-content: center; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.statistics-page > div > .empty-state > * { max-width: 380px; }
+.statistics-page > div > .empty-state > .btn { min-height: var(--ctl, 32px); padding: 0 12px; }
+@media (max-width: 767px) { .statistics-page > div > .empty-state > .btn { min-height: 44px; } }
+@media (max-width: 1279px) { .review-items:has(> .review-list-empty:only-child) { display: grid; align-content: center; } } /* the list is the page here: its words in its middle too */
+/* 4. With no trade open the list's fold button has nothing to make room for (a folded list keeps it, to open again) */
+.review.review-nochart > .review-panel > .review-bar:has(> #reviewListToggle[aria-expanded="true"]):not(:has(> :not(#reviewListToggle):not(.review-hint:empty))) { visibility: hidden; } /* its place is kept: gone, the words under it stepped up once the list was read */
+/* 5. Help: the page scrolls, so its scrollbar is the window's. The contents stay in view beside it, and the two columns stand
+   in the middle as one block */
+@media (min-width: 1024px) {
+  #helpTab:not([hidden]) { display: block; height: auto; overflow: visible; padding: 24px 0 32px; }
+  #helpTab .help.rs-wrap { max-width: none; grid-template-columns: 216px minmax(0, 820px); gap: 32px; justify-content: center; align-items: start; }
+  #helpTab .help.rs-wrap:has([data-help-pane="setup"]:not([hidden])) { grid-template-columns: 216px minmax(0, 1040px); }
+  #helpTab .help .rs-nav { position: sticky; top: calc(var(--topbar-h, 49px) + 24px); height: auto; max-height: calc(100vh - var(--topbar-h, 49px) - var(--status-h) - 48px); scrollbar-gutter: auto; }
+  #helpTab .help .rs-body { height: auto; overflow: visible; padding: 0; scrollbar-gutter: auto; }
+}
+/* Settings: no hole beside a short column (the coins and a lone card take both), the text pages in a card as the rest, and a
+   field alone on its row says its hint in one line */
+.set-full { grid-column: 1 / -1; }
+.set-lead + .set-card, h2 + .set-prose { margin-top: 12px; }
+.set-prose { padding: 20px 24px; }
+.set-prose > :first-child { margin-top: 0; }
+.set-prose > :last-child { margin-bottom: 0; }
+.set-prose .set-list { max-width: 80ch; }
+.set-alert-grid > .set-num:only-child { grid-column: 1 / -1; }
+.set-alert-grid > .set-num:only-child .set-unit { max-width: 122px; }
+.trials-page .tr-head > .k { color: var(--ink2); }
+.trials-page > div:has(> .empty-state) > .tr-back { align-self: flex-start; }
+#main .rp-card .rp-table.rp-records-t > thead > tr:last-child > th:last-child { padding-right: 8px; } /* the last word of the second heading row, never on the line beside it */
+/* 6. One thin, quiet scrollbar everywhere, the window's too */
+html, .rs-nav, .dlg-body, .inbox-body, .tbl-wrap, .views, .cv-panel, .day-log { scrollbar-width: thin; scrollbar-color: #c3c6cf transparent; }
+/* The left menu, 23 Dec 2026, the trader: "you can do better". Quiet headings in plain letters, small groups with space between them, a lighter icon
+   beside each name, one mark for the page on screen (its row, no stub at the edge), and the fold button an icon at the top,
+   apart from the pages. Its place is the same row in both states. A phone keeps its bar at the bottom */
+@media (min-width: 768px) {
+  :root { --rail-w: 208px; }
+  html.rail-icons { --rail-w: 68px; }
+  .rail { padding-top: 12px; }
+  .rail .rail-h { margin: 0 0 4px; padding: 0 12px; font: 500 12px/28px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink3); }
+  .rail .rail-group + .rail-group { margin-top: 16px; }
+  .rail .rail-btn { height: 36px; padding: 0 13px; gap: 12px; }
+  .rail .rail-btn .ic { width: 18px; height: 18px; color: var(--ink3); }
+  .rail .rail-btn:hover .ic { color: inherit; }
+  .rail .rail-btn[aria-current="page"] .ic, .rail #settingsBtn[aria-pressed="true"] .ic { color: var(--accent); }
+  .rail .rail-btn[aria-current="page"]::before { content: none; }
+  .rail .rail-foot { padding-top: 8px; }
+  .rail .rail-fold, html.rail-icons .rail .rail-fold { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .rail .rail-fold > span { display: none; }
+  html.rail-icons .rail { padding-top: 50px; }
+  html.rail-icons .rail .rail-fold { right: 17px; }
+  html.rail-icons .rail .rail-btn { height: 38px; padding: 0; }
+  html.rail-icons .rail .rail-h { height: 1px; margin: 0 12px 12px; padding: 0; font-size: 0; line-height: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root { --rail-w: calc(208px + env(safe-area-inset-left, 0px)); }
+  html.rail-icons { --rail-w: calc(68px + env(safe-area-inset-left, 0px)); }
+}
+@media (min-width: 768px) and (max-height: 660px) {
+  .rail .rail-btn, html.rail-icons .rail .rail-btn { height: 30px; }
+  .rail .rail-h { line-height: 24px; margin-bottom: 0; }
+  html:not(.rail-icons) .rail .rail-fold { top: 10px; height: 26px; }
+  html.rail-icons .rail { padding-top: 46px; }
+  .rail .rail-group + .rail-group { margin-top: 4px; }
+  .rail .rail-group { gap: 0; }
+  .rail .rail-foot { padding-top: 4px; }
+}
+/* the side lists of Settings and Help name their groups as the menu does */
+.set-nav .rs-shelf, .help .rs-shelf { font: 500 12px/20px var(--font); letter-spacing: 0; text-transform: none; }
+/* the DELETE box is as wide as its word needs, the last line of Your data stands with the cards, a Help tab's word in its middle */
+.set-full .set-confirm { max-width: 420px; }
+.set-body .set-where { margin-top: 0; }
+@media (max-width: 1023px) { #helpTab .help .rs-nav a { display: flex; align-items: center; } }
+/* Settings, Trading: the shorter of the two columns ends where the other ends, its last card grown, its words in the middle */
+@media (min-width: 1024px) {
+  .set-col { align-self: stretch; }
+  .set-col > .set-card:last-child { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .set-col > .set-card:last-child > .empty-state { margin-block: auto; }
 }

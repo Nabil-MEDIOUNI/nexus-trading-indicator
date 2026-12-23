@@ -11,7 +11,7 @@ test.describe("the desk", () => {
     // 2026-11-21, docs/simulator.md: the Simulator and the Chart, then a system's own pages in its group, shown on
     // its pages: trade now (Live, Reviews), its trades (Backtest, Forward), the account and the numbers (Accounts, Statistics, Improve)
     expect(rail).toEqual(["Simulator", "Search", "Trials", "Chart", "Live", "Reviews", "Backtest", "Forward", "Accounts", "Statistics", "Improve"]);
-    await expect(page.locator("#rail .rail-group")).toHaveCount(2); // 2026-11-08: the groups each under its heading
+    await expect(page.locator("#rail .rail-group")).toHaveCount(4); // 2026-11-08: the groups each under its heading
     await expect(page.locator("#railLive")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("#liveTab")).toBeVisible();
     await expect(page.locator("#mainTabs, #subTabs, #viewTabs")).toHaveCount(0);

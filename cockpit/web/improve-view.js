@@ -22,7 +22,7 @@
   }
   function paint() {
     const body = $("improveBody"); if (!body || !shown) return;
-    const head = '<div class="rp-head"><h2>Improve</h2></div><p class="rp-says">Each setup’s backtest and forward record. Nothing here changes a setup: you decide.</p>';
+    const head = pageHead("Improve", "Each setup’s backtest and forward record. Nothing here changes a setup: you decide.");
     if (error) { body.innerHTML = head + `<p class="k" role="alert">${esc(error)}</p>`; return; }
     if (!fams) { body.innerHTML = head + '<div aria-busy="true"><span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span></div>'; return; }
     if (!fams.length) { body.innerHTML = head + emptyState(EMPTY.none); return; }
