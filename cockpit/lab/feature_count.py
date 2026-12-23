@@ -4,7 +4,7 @@ features to use to help find the entry and Sl/Tp", "know when to skip the day an
 Every turn of his shape (lab/his-way.js, without its place and reason, so nothing is chosen before it is asked) on his 7 markets,
 its order played by the strict player to its stop or its target. The questions are a fixed list written before any count
 (lab/features.js LIST). For each: the R a trade when the answer is yes, when it is no, and how sure the difference is, counted by
-whole days. With 31 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
+whole weeks (trades that run for days overlap: by days a coin flip market looked sure, 24 Dec 2026, lab/null_walk.py). With 31 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
 the half "confirm", and only what holds on both is told to anyone.
 
   python cockpit/lab/feature_count.py [FILE]             the half learn, the trades go to FILE as JSON lines
@@ -26,8 +26,9 @@ import reader_count as rc
 HERE = os.path.dirname(os.path.abspath(__file__))
 RULE = {"rule": "his", "features": True, "place": False, "reason": False}
 ROOM = 0.02  # of the risk behind the price that carries a stop, as his own
+WEEK = 7 * 86400000
 SURE = 3.2  # the t one of 31 questions needs on "learn" alone (5 in 100 for the whole list, two sided)
-ENOUGH = 30  # days on each side, or nothing is said
+ENOUGH = 30  # weeks on each side, or nothing is said
 
 
 def exits(order, turn, side):
@@ -86,26 +87,26 @@ def valued(r, order, side, last):
 
 
 def compare(rows, name):
-    """(days, trades and mean R of the yes, the same of the no, the t of the difference). Trades of one day move together, over
-    all markets: the error is counted by whole days."""
+    """(weeks, trades and mean R of the yes, the same of the no, the t of the difference). Trades of one week move together, over
+    all markets, and overlap: the error is counted by whole weeks."""
     sides = {True: [], False: []}
     for x in rows:
         sides[x["facts"][name]].append(x)
     means = {k: statistics.fmean([x["R"] for x in v]) if v else 0 for k, v in sides.items()}  # fmt: skip
     pull, days = (
         collections.defaultdict(float),
-        {k: len({x["t"] // 86400000 for x in v}) for k, v in sides.items()},
+        {k: len({x["t"] // WEEK for x in v}) for k, v in sides.items()},
     )
     for k, v in sides.items():
         for x in v:
-            pull[x["t"] // 86400000] += (1 if k else -1) * (x["R"] - means[k]) / len(v)
+            pull[x["t"] // WEEK] += (1 if k else -1) * (x["R"] - means[k]) / len(v)
     error = math.sqrt(sum(p * p for p in pull.values()))
     t = (means[True] - means[False]) / error if error else 0
     return days, {k: len(v) for k, v in sides.items()}, means, t
 
 
 def mean_line(name, rs):
-    """rs: [(day, R)]"""
+    """rs: [(week, R)]"""
     if not rs:
         return f"{name:<28} none"
     m, by = statistics.fmean([r for _, r in rs]), collections.defaultdict(float)
@@ -119,19 +120,19 @@ def mean_line(name, rs):
 def tell(rows, names=None):
     played = [x for x in rows if x["R"] is not None]
     print(f"{len(rows)} orders, {len(rows) - len(played)} never filled or with a hole in the candles")  # fmt: skip
-    print(mean_line("every turn", [(x["t"] // 86400000, x["R"]) for x in played]))
+    print(mean_line("every turn", [(x["t"] // WEEK, x["R"]) for x in played]))
     got = []
     for name in names or list(played[0]["facts"]):
         days, n, means, t = compare(played, name)
         got.append((t, name, days, n, means))
     print(f"\n{'question':<14}{'yes':>7}{'R':>9}{'no':>8}{'R':>9}{'yes less no':>13}{'t':>7}")  # fmt: skip
     for t, name, days, n, means in sorted(got, reverse=True):
-        few = "   too few days" if min(days.values()) < ENOUGH else ""
+        few = "   too few weeks" if min(days.values()) < ENOUGH else ""
         mark = "   sure" if abs(t) >= SURE and not few else few
         print(f"{name:<14}{n[True]:>7}{means[True]:>+9.3f}{n[False]:>8}{means[False]:>+9.3f}{means[True] - means[False]:>+13.3f}{t:>+7.1f}{mark}")  # fmt: skip
     print("\nThe same entries with each stop and target")
     for name in sorted({k for x in rows for k in x["exits"]}):
-        print(mean_line(name, [(x["t"] // 86400000, x["exits"][name]) for x in rows if x["exits"].get(name) is not None]))  # fmt: skip
+        print(mean_line(name, [(x["t"] // WEEK, x["exits"][name]) for x in rows if x["exits"].get(name) is not None]))  # fmt: skip
 
 
 def main():
