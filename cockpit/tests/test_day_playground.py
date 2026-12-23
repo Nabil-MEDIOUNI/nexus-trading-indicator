@@ -511,6 +511,36 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("a leg of 5 candles goes 1.5 times as far", said(way((0, 100), (5, 106))))  # fmt: skip
         self.assertIn("runs out of the 15m view", said(way((0, 100), (5, 103)), (99, 101)))  # fmt: skip
 
+    def test_a_day_dealt_before_opens_again_by_its_id(self):
+        other = "cdcdcdcd20"
+        blind_helper.day("BTC", "2024-03-07", other)
+        day_playground.send_to(other, self.NOW, "1d")
+        self.assertIn(f"Day {self.ID}", self.said("deal", "again", self.ID))
+        self.assertIn(self.ID, self.said("where"))
+        with self.assertRaises((SystemExit, day_playground.HttpError)):
+            self.said("deal", "again", "0000000000")
+
+    def test_the_script_reads_a_school_day_and_nothing_after_his_moment(self):
+        with self.assertRaises(SystemExit):
+            self.said("script")  # an ordinary blind day stays shut
+        asked = []
+        turn = {"t": self.NOW, "dir": 1, "kind": "skip", "why": "hours", "line": 1.0, "low": 1.0, "higherLow": 1.0, "place": None, "bias": {}, "order": None}  # fmt: skip
+
+        def his_way(ask, script="read-chart.js"):
+            asked.append(ask)
+            return json.dumps([turn])
+
+        T = self.t
+        w = T.here()
+        with (
+            unittest.mock.patch.object(T, "ask_node", his_way),
+            unittest.mock.patch.object(T, "may_look", lambda _: True),
+        ):
+            self.assertIn('"why": "hours"', self.said("script", "--to", "d+3 22:00"))
+        for tf, ms in (("15m", 15), ("1h", 60), ("4h", 240)):
+            ends = [c[0] + ms * 60000 for c in asked[0]["bars"][tf]]
+            self.assertTrue(ends and max(ends) <= max(w["moment"], w.get("far", 0)))
+
     def test_a_jump_opens_wide_and_a_step_keeps_his_zoom(self):
         asked = []
         send = self.t.P.send_to
@@ -889,9 +919,18 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("Set blind: 0 played", out)
 
     def test_a_limit_never_reached_is_no_trade(self):
-        self.said("pos", "long", "90", "88", "96")
-        self.assertIn("Not filled after 1 day.", self.said("play", "1"))
+        self.said("pos", "long", "90", "88", "5000")
+        said = self.said("play", "1")
+        self.assertIn("not filled by 22:00, taken off d+0 Tue 22:00", said)
+        self.assertEqual(self.t.clock(self.t.here()["moment"], self.t.here()["start"]), "d+0 Tue 22:00")  # fmt: skip
         self.assertIn("Set blind: 0 played", self.said("score"))
+
+    def test_a_target_reached_first_ends_the_order_and_says_nothing_of_a_later_fill(self):  # fmt: skip
+        """A reader of the school, 23 Dec 2026: play said when the limit would have filled, hours after its target was reached."""
+        self.said("pos", "long", "90", "88", "96")
+        said = self.said("play", "1")
+        self.assertIn("reached the target before the order filled", said)
+        self.assertNotIn("filled d+", said)
 
     def test_a_quiet_hour_before_the_moment_still_has_its_last_candle(self):
         self.open_day()

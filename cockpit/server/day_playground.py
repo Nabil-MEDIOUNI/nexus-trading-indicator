@@ -185,6 +185,11 @@ def day(go="random", day_id=None, school=False):
     )
 
 
+def dealt(day_id):
+    """A day dealt before, by its id (a training round goes back to its charts)."""
+    return _answer(blind_days.one(day_id))
+
+
 def _neighbour(now, date, how):
     """The neighbouring day under one id for as long as he goes to and fro: its drawings come back with it."""
     root = now.get("root") or now["id"]

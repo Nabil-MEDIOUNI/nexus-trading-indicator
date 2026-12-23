@@ -44,6 +44,8 @@ and internal, the steps for a buy, the entry, the stop, the target, when to skip
 
 ## Before the card: from his eye (the day playground)
 
+**The training, its levels and state:** `references/training.md`.
+
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).
 
 **To read a day with him, to draw, move or play on it, or to run the blind agent, read `references/reading-days.md` first.**

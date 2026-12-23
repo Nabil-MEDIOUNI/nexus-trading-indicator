@@ -4,6 +4,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   python cockpit/tools/playground.py ...
   deal [random|prev|next]       a new day, his open page goes to it. The market stays unnamed
   deal school                   a calm day in the school's disguise, for Claude to read in his Chrome: it may look at this one
+  script [ID] [--to TIME]       his way of entering as code (lab/his-way.js) on a school day: each turn, taken or not
+  deal again ID                 a day dealt before, at its 01:00
   where                         the chart he copied last, then the day, the moment and the timeframe on his screen, and every
                                 drawing on it in numbers
   read [--tf 4h ...]            what the code sees at the moment: structure, breaks, zones, gaps, liquidity, levels, sessions
@@ -696,7 +698,9 @@ def price_now(w):
 
 
 def cmd_deal(a):
-    if a.go in ("random", "school"):
+    if a.go == "again":
+        got = P.dealt(a.id or "")
+    elif a.go in ("random", "school"):
         got = P.day("random", school=a.go == "school")
     else:
         got = P.day(a.go, here()["id"])
@@ -1002,6 +1006,34 @@ def read_steps(w, start, end):
     if not got:
         raise SystemExit("No candles at this moment.")
     return got
+
+
+def cmd_script(a):
+    """What his way as code (lab/his-way.js) says of a day it may be held against a reader on: every turn, taken or not. The code
+    gets the candles closed by the end asked and nothing after them. The replay and its drawings stay as they are."""
+    w = here()
+    day = a.id or w["id"]
+    row = blind_days.one(day)
+    if not may_look(day):
+        raise SystemExit("A school day, or one that is open.")
+    start = blind_days.start(row)
+    end = moment(a.to, start, None)
+    if day == w["id"]:
+        end = min(end, w.get("far", w["moment"]))
+    bars = {}
+    for tf in ("1w", "1d", "4h", "1h", "15m"):
+        ms = TF_MIN[tf] * MIN
+        rows = blind_days.candles(day, tf, start - 1000 * ms, end)["candles"]
+        bars[tf] = [c[:5] for c in rows if c[0] + ms <= end]
+    ask = {"bars": bars, "from": moment("d+0 08:00", start, None) - 1}
+    ask["use"] = json.loads(a.use)
+    for e in json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js"))):
+        order = e["order"] or {}
+        said = {"day": day, "at": clock(e["t"], start), "side": "long" if e["dir"] == 1 else "short"}  # fmt: skip
+        said.update(kind=e["kind"], why=e["why"], line=e["line"], low=e["low"], higher_low=e["higherLow"])  # fmt: skip
+        said.update(place=e["place"], bias=e["bias"], **order)
+        rounded = {k: round(v, 5) if isinstance(v, float) else v for k, v in said.items()}  # fmt: skip
+        print(json.dumps(rounded))
 
 
 def way_of(w, name, words, prices, tf):
@@ -1388,10 +1420,22 @@ def cmd_play(a):
         info=info,
     )
     start = w["start"]
-    filled = info.get("filled_at")
-    if filled:
+    # a fill after the order ended is no fill, and saying it told a reader what price did later (a reader of the school, 23 Dec 2026)
+    filled = info.get("filled_at") if res["exit"] != "cancelled" else None
+    # the player names a target reached first only once the limit would have filled, so the minute is looked up here
+    past = lambda r: r[2] >= g if side == 1 else r[3] <= g  # noqa: E731
+    gone = None if filled else next((r[0] for r in rows if past(r)), None)
+    # an order set in his hours is taken off at 22:00
+    day = _there(t).date()
+    shut = _at(day, 22, 0)
+    ended = filled or gone
+    off = _at(day, 8, 0) <= t < shut <= last and (ended is None or ended >= shut)
+    if filled and not off:
         print(f"{d['tool']}, {order}: filled {clock(filled, start)}.")
-    if res["exit"] in ("stop", "target"):
+    if off:
+        end = shut
+        print(f"No trade: not filled by 22:00, taken off {clock(shut, start)}.")
+    elif res["exit"] in ("stop", "target"):
         end = res["at"] + MIN
         print(
             f"Ended at the {res['exit']}, {clock(res['at'], start)}: {res['R']:+.2f}R."
@@ -1415,8 +1459,8 @@ def cmd_play(a):
         if row["drawing"] not in {x["drawing"] for x in _played()}:
             with open(_ledger(), "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
-    elif res["exit"] == "cancelled":
-        end = next(r[0] for r in rows if (r[2] >= g if side == 1 else r[3] <= g)) + MIN
+    elif gone and res["exit"] != "no trade":
+        end = gone + MIN
         print(
             f"No trade: price reached the target before the order filled, {clock(end, start)}."
         )
@@ -1488,8 +1532,12 @@ def main(argv=None):
         p.add_argument("--shown", action="store_true")
     p = sub.add_parser("deal")
     p.add_argument(
-        "go", nargs="?", default="random", choices=("random", "school", "prev", "next")
+        "go",
+        nargs="?",
+        default="random",
+        choices=("random", "school", "prev", "next", "again"),
     )
+    p.add_argument("id", nargs="?")
     p = sub.add_parser("read")
     p.add_argument("--tf", nargs="+")
     p = sub.add_parser("candles")
@@ -1514,6 +1562,10 @@ def main(argv=None):
     p.add_argument("--tf", default="4h", choices=["15m", "1h", "4h", "1d"])
     p.add_argument("--show", type=int)
     p.add_argument("--walk", type=float, default=0, metavar="SECONDS")
+    p = sub.add_parser("script")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--to", default="d+0 22:00")
+    p.add_argument("--use", default="{}")
     p = sub.add_parser("watch")
     p.add_argument("--order", action="store_true")
     p.add_argument("--days", type=int, default=5)
