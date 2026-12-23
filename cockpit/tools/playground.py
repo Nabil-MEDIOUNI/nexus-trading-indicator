@@ -1014,9 +1014,21 @@ def read_steps(w, start, end):
     return got
 
 
+def his_turns(day, end, use=None):
+    """What his way as code (lab/his-way.js) says of a day from 08:00 on: every turn, taken or not. The code gets the candles closed
+    by the end asked and nothing after them."""
+    start = blind_days.start(blind_days.one(day))
+    bars = {}
+    for tf in ("1w", "1d", "4h", "1h", "15m"):
+        ms = TF_MIN[tf] * MIN
+        rows = blind_days.candles(day, tf, start - 1000 * ms, end)["candles"]
+        bars[tf] = [c[:5] for c in rows if c[0] + ms <= end]
+    ask = {"bars": bars, "from": moment("d+0 08:00", start, None) - 1, "use": use or {}}
+    return json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js")))
+
+
 def cmd_script(a):
-    """What his way as code (lab/his-way.js) says of a day it may be held against a reader on: every turn, taken or not. The code
-    gets the candles closed by the end asked and nothing after them. The replay and its drawings stay as they are."""
+    """His way as code on a day it may be held against a reader on. The replay and its drawings stay as they are."""
     w = here()
     day = a.id or w["id"]
     row = blind_days.one(day)
@@ -1026,14 +1038,7 @@ def cmd_script(a):
     end = moment(a.to, start, None)
     if day == w["id"]:
         end = min(end, w.get("far", w["moment"]))
-    bars = {}
-    for tf in ("1w", "1d", "4h", "1h", "15m"):
-        ms = TF_MIN[tf] * MIN
-        rows = blind_days.candles(day, tf, start - 1000 * ms, end)["candles"]
-        bars[tf] = [c[:5] for c in rows if c[0] + ms <= end]
-    ask = {"bars": bars, "from": moment("d+0 08:00", start, None) - 1}
-    ask["use"] = json.loads(a.use)
-    for e in json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js"))):
+    for e in his_turns(day, end, json.loads(a.use)):
         order = e["order"] or {}
         said = {"day": day, "at": clock(e["t"], start), "side": "long" if e["dir"] == 1 else "short"}  # fmt: skip
         said.update(kind=e["kind"], why=e["why"], line=e["line"], low=e["low"], higher_low=e["higherLow"])  # fmt: skip
@@ -1393,22 +1398,12 @@ def _ledger():
     return os.path.join(P._dir(), "played.jsonl")
 
 
-def cmd_play(a):
-    w = here()
-    ds = [d for d in P.drawings(w["id"])["skill"] if d["tool"] in ("long", "short")]
-    if not ds:
-        raise SystemExit("Claude has no position on this day. Set one: pos.")
-    if a.days < 1:
-        raise SystemExit("play DAYS: 1 or more.")
-    d = ds[-1]
-    e, s, g = (p["p"] for p in d["points"][:3])
-    side, t = (1 if d["tool"] == "long" else -1), d.get("set", d["points"][0]["t"])
-    rows = day_minutes(w["id"])(t, t + a.days * 1440 * MIN)
+def played_out(day, side, t, e, s, g, order, days):
+    """One order played on a day's minutes, strictly: what became of it and when it was over. An order set in his hours is taken
+    off at 22:00, and one whose target price reached first is over too."""
+    rows = day_minutes(day)(t, t + days * 1440 * MIN)
     if not rows:
         raise SystemExit("No candles after this moment.")
-    last = rows[-1][0] + MIN
-    order, _ = order_of(w, side, t, e, s)
-    at_market = order == "at the market"
     info = {}
     res = position_result.play_strict(
         rows,
@@ -1417,36 +1412,56 @@ def cmd_play(a):
         e,
         s,
         g,
-        at_market,
+        order == "at the market",
         [],
-        blind_days.tick(w["id"]),
+        blind_days.tick(day),
         None,
         cancel_on_target=True,
         stop_entry=order == "stop order",
         info=info,
     )
-    start = w["start"]
     # a fill after the order ended is no fill, and saying it told a reader what price did later (a reader of the school, 23 Dec 2026)
     filled = info.get("filled_at") if res["exit"] != "cancelled" else None
     # the player names a target reached first only once the limit would have filled, so the minute is looked up here
     past = lambda r: r[2] >= g if side == 1 else r[3] <= g  # noqa: E731
     gone = None if filled else next((r[0] for r in rows if past(r)), None)
-    # an order set in his hours is taken off at 22:00
-    day = _there(t).date()
-    shut = _at(day, 22, 0)
+    last, berlin_day = rows[-1][0] + MIN, _there(t).date()
+    shut = _at(berlin_day, 22, 0)
     ended = filled or gone
-    off = _at(day, 8, 0) <= t < shut <= last and (ended is None or ended >= shut)
-    if filled and not off:
+    off = _at(berlin_day, 8, 0) <= t < shut <= last and (ended is None or ended >= shut)
+    if off:
+        kind, end = "off", shut
+    elif res["exit"] in ("stop", "target"):
+        kind, end = res["exit"], res["at"] + MIN
+    elif gone and res["exit"] != "no trade":
+        kind, end = "gone", gone + MIN
+    else:
+        kind, end = ("refused" if res["exit"] == "no trade" else "open"), last
+    return {"kind": kind, "end": end, "last": last, "filled": None if off else filled, "res": res, "rows": rows}  # fmt: skip
+
+
+def cmd_play(a):
+    w = here()
+    ds = [d for d in P.drawings(w["id"])["skill"] if d["tool"] in ("long", "short")]
+    if not ds:
+        raise SystemExit("Claude has no position on this day. Set one: pos.")
+    if a.days < 1:
+        raise SystemExit("play DAYS: 1 or more.")
+    d, start = ds[-1], w["start"]
+    e, s, g = (p["p"] for p in d["points"][:3])
+    side, t = (1 if d["tool"] == "long" else -1), d.get("set", d["points"][0]["t"])
+    order, _ = order_of(w, side, t, e, s)
+    out = played_out(w["id"], side, t, e, s, g, order, a.days)
+    kind, end, filled, res = out["kind"], out["end"], out["filled"], out["res"]
+    if filled:
         print(f"{d['tool']}, {order}: filled {clock(filled, start)}.")
         if res["R"] is not None and abs(res["R"] + 1) > 0.005 and res["exit"] == "stop":
             print(
                 "  A full stop: the fill was not exactly at the entry, so it is not -1.00R."
             )
-    if off:
-        end = shut
-        print(f"No trade: not filled by 22:00, taken off {clock(shut, start)}.")
-    elif res["exit"] in ("stop", "target"):
-        end = res["at"] + MIN
+    if kind == "off":
+        print(f"No trade: not filled by 22:00, taken off {clock(end, start)}.")
+    elif kind in ("stop", "target"):
         print(
             f"Ended at the {res['exit']}, {clock(res['at'], start)}: {res['R']:+.2f}R."
         )
@@ -1460,7 +1475,7 @@ def cmd_play(a):
             "blind": bool(d.get("blind")),
         }
         # strict, as the backtest: a trade still open when the exchange fell silent has no known result, so it never counts
-        gap = position_result.blind_from(rows.holes, t)
+        gap = position_result.blind_from(out["rows"].holes, t)
         if gap is not None and gap <= res["at"]:
             row["gap"] = gap - t
             print(
@@ -1469,13 +1484,11 @@ def cmd_play(a):
         if row["drawing"] not in {x["drawing"] for x in _played()}:
             with open(_ledger(), "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
-    elif gone and res["exit"] != "no trade":
-        end = gone + MIN
+    elif kind == "gone":
         print(
             f"No trade: price reached the target before the order filled, {clock(end, start)}."
         )
     else:
-        end = last
         why = "Not filled" if not filled else "Still open"
         print(
             f"{why} after {a.days} day{'' if a.days == 1 else 's'}."
@@ -1484,7 +1497,7 @@ def cmd_play(a):
         )
     tf = w.get("tf") or "5m"
     step = TF_MIN.get(tf, 5) * MIN
-    to = min(-(-end // step) * step, max(last, end))
+    to = min(-(-end // step) * step, max(out["last"], end))
     P.send_to(w["id"], to, tf)
     read = reading()
     if (
