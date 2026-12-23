@@ -1,10 +1,10 @@
-"""Which Nexus features tell a good turn from a bad one, and which stop and target pay. The trader, 24 Dec 2026: "find what nexus
+"""Which Nexus features tell a good turn from a bad one, and which stop and target pay. The trader, 23 Dec 2026: "find what nexus
 features to use to help find the entry and Sl/Tp", "know when to skip the day and when to take the trade".
 
 Every turn of his shape (lab/his-way.js, without its place and reason, so nothing is chosen before it is asked) on his 7 markets,
 its order played by the strict player to its stop or its target. The questions are a fixed list written before any count
 (lab/features.js LIST). For each: the R a trade when the answer is yes, when it is no, and how sure the difference is, counted by
-whole weeks (trades that run for days overlap: by days a coin flip market looked sure, 24 Dec 2026, lab/null_walk.py). With 31 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
+whole weeks (trades that run for days overlap: by days a coin flip market looked sure, 23 Dec 2026, lab/null_walk.py). With 31 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
 the half "confirm", and only what holds on both is told to anyone.
 
   python cockpit/lab/feature_count.py [FILE]             the half learn, the trades go to FILE as JSON lines

@@ -1,4 +1,4 @@
-// A 4H candle closes past a 4H swing: the one close that said something about what comes next (references/features.md, 24 Dec 2026).
+// A 4H candle closes past a 4H swing: the one close that said something about what comes next (references/features.md, 23 Dec 2026).
 // His own words for the trade, 23 Dec 2026: "that was a clean 4h choch and then waited for price to go back". On trial, no setup.
 //
 //   the break   the first 4H candle past a swing high (two candles on each side) that also closes over it

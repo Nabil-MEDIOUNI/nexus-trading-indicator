@@ -1,13 +1,13 @@
 # Which Nexus features help, counted
 
-His word, 24 December 2026: "find what nexus features to use to help find the entry and Sl/Tp", "claude knows when to skip the day and
+His word, 23 December 2026: "find what nexus features to use to help find the entry and Sl/Tp", "claude knows when to skip the day and
 when to take the trade". Readers and script writers use this page. A new setup starts from it.
 
 **How it was counted.** Every turn of his shape on the 7 markets, entered at his line, played to its stop or target, with no other
 filter. 31 questions about what Nexus showed at that moment, a list fixed before the first count. The Study weeks lie in two halves by a
 fixed draw. A question is found on the first half and asked once more on the second. Command: `python cockpit/lab/feature_count.py`.
 
-## The first half (24 December 2026): 4,980 trades, every turn taken -0.036R a trade
+## The first half (23 December 2026): 4,980 trades, every turn taken -0.036R a trade
 
 | Question | Yes | No | t of the difference |
 |---|---|---|---|
@@ -23,7 +23,7 @@ CHoCH label, volume, the 1H side, a zone against a gap, a 4H place against a 1H 
 
 With 31 questions a t of 3.2 is needed before one alone may be believed. None has it. So nothing here is a fact yet.
 
-## Written before the second half was opened (24 December 2026, about 00:35)
+## Written before the second half was opened (23 December 2026, 23:27)
 
 1. **Take:** daily EMAs the same way, and the turn closed in a kill zone. His stop, his target. First half: +0.216R on 803 trades.
    Holds when the second half reads above 0 with t 1.65 or more.
@@ -31,7 +31,7 @@ With 31 questions a t of 3.2 is needed before one alone may be believed. None ha
    Holds when the second half reads under 0 with t -1.65 or less.
 3. The six questions above, each alone: holds when the difference has the same sign with t 2.4 or more.
 
-## The second half, opened once (24 December 2026, 00:40): 5,525 trades, every turn taken -0.006R a trade
+## The second half, opened once (23 December 2026, 23:27, the same run, after the lines above were saved): 5,525 trades, every turn taken -0.006R a trade
 
 | Written before | First half | Second half | Held? |
 |---|---|---|---|
@@ -95,7 +95,7 @@ Outside evidence says the same and no more: trends over days are the best suppor
 
 What this cannot say: how he chooses. He takes few of these turns. The count takes all of them.
 
-## The lead: enter at the 4H close that breaks a 4H swing (24 December 2026, 01:00)
+## The lead: enter at the 4H close that breaks a 4H swing (23 December 2026, 23:33)
 
 `cockpit/lab/four-hour.js`. A 4H candle is the first past a 4H swing and closes past it, between 08:00 and 22:00. Stop a little behind the
 last 4H swing on the other side. Target 2R. Both halves of the Study weeks, every signal taken:
@@ -113,7 +113,7 @@ last 4H swing on the other side. Target 2R. Both halves of the Study weeks, ever
 - Why it is no setup yet: found by looking, about 36 versions were read. The profit sits in trades whose stop is three 4H candles wide or
   more, so they run for days. In 2024 and 2025 the daily version lost a little. A year holds few of them on one account.
 
-**Counted again, stricter (01:20).** Trades that run for days overlap, so every t above, counted by days, flatters. By whole weeks, both
+**Counted again, stricter (23:43).** Trades that run for days overlap, so every t above, counted by days, flatters. By whole weeks, both
 halves together: the lead +0.156R (t 2.8) with one candle a side and the daily EMAs, +0.139R (t 2.4) with two. Since 2022 only +0.064R and
 +0.073R. The stop behind the turn's own low less behind the whole place: +0.039R (t 4.2) to the 4H zone, +0.045R (t 5.0) at 2R. The daily
 EMAs alone: +0.093R (t 2.3). `feature_count.py` now counts by weeks.
@@ -121,7 +121,7 @@ EMAs alone: +0.093R (t 2.3). `feature_count.py` now counts by weeks.
 **The measure's own zero.** `python cockpit/lab/null_walk.py` runs a rule on markets with no direction. The first 12 walks said +0.07R at 2R, t 2.2,
 out of nothing. The next 60 said -0.018R. So the measure is fair, and a t of 2 on overlapping trades is worth little. No rule goes to unseen weeks without this.
 
-## The card of the 4H break, written before any unseen week (24 December 2026, 01:25)
+## The card of the 4H break, written before any unseen week (23 December 2026, 23:44)
 
 - **Take:** a 4H candle that is the first past a 4H swing (one lower candle a side) and closes past it, its close from 08:00 to 22:00, price
   past both daily EMAs and the fast past the slow the same way, all on closed candles. The 7 markets.

@@ -1,5 +1,5 @@
 // A or B at a level, counted. JeaFx, "Always wait for this before entering trades": a candle that closes past the last swing goes on
-// (A), one that only wicks past it and closes back turns (B). The trader, 24 Dec 2026: "how a/b scenarios is helpful to reliable zones".
+// (A), one that only wicks past it and closes back turns (B). The trader, 23 Dec 2026: "how a/b scenarios is helpful to reliable zones".
 //
 //   node cockpit/lab/level-ways.js [learn | confirm]
 // The first candle past a swing of its timeframe (two candles on each side), or past yesterday's high or low on the 1H. From its close

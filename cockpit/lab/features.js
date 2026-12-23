@@ -1,4 +1,4 @@
-// What Nexus shows at a turn, each as one question with yes or no. The trader, 24 Dec 2026: "find what nexus features to use to help
+// What Nexus shows at a turn, each as one question with yes or no. The trader, 23 Dec 2026: "find what nexus features to use to help
 // find the entry and Sl/Tp", "know when to skip the day and when to take the trade". The list was written before any of it was
 // counted (lab/feature_count.py), so no question is there because it once looked good.
 //

@@ -1,6 +1,6 @@
 """The count's own zero: a rule run on made up markets that have no direction at all, minute by minute, through the same orders, the
 same strict player and the same way to value a trade still open at the end. Whatever it earns there is no edge but a fault of the
-measure, or luck. The gate asks for within 0.03R of zero before a rule may touch weeks nobody has seen (24 Dec 2026).
+measure, or luck. The gate asks for within 0.03R of zero before a rule may touch weeks nobody has seen (23 Dec 2026).
 
   python cockpit/lab/null_walk.py [WALKS] [--rule='{"rule":"four","entry":"now","n":1}'] [--r=1,2,3]
 

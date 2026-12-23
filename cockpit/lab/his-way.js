@@ -113,7 +113,7 @@ function buys(bars, from, use) {
   const breaks = Object.fromEntries(["1d", "4h", "1h"].map((tf) => [tf, M.events(bars[tf], tf, ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt)]));
   const side = (tf, t) => (breaks[tf].findLast((e) => e.knownAt <= t) || { dir: 0 }).dir;
   // the levels the fall took: they stood under price at its top, or in the hour of its low. Yesterday is the day before the low's own:
-  // a fall that began a day earlier had an older day's low under it, which is no level any more (round 4, 24 Dec 2026)
+  // a fall that began a day earlier had an older day's low under it, which is no level any more (round 4, 23 Dec 2026)
   const taken = (turn) => {
     const day = bars["1d"][C.count(bars["1d"], TF["1d"], turn.lowAt) - 1], near = [turn.topAt, turn.lowAt].map((t) => C.count(h1, H, t)).filter((k) => k > 0 && k < h1.length).flatMap((k) => C.levelsUnder(bars, lows1, k)).filter((l) => l.name !== "day");
     return [...(day && turn.top > day.low ? [{ name: "day", p: day.low }] : []), ...near].filter((l) => turn.low < l.p);

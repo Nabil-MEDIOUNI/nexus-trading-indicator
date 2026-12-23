@@ -19,22 +19,24 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, 01:00: rounds 1 to 4 are settled. Next: round 5, three new charts, two fresh readers, the code frozen at the commit of this
+23 December 2026, 23:37: rounds 1 to 4 are settled. Next: round 5, three new charts, two fresh readers, the code frozen at the commit of this
 line. Each order now logs two stops: behind the whole place (his SOL trade) and behind the turn's own high or low (his Thursday trade).
 Beside it: the lead of [features.md](features.md), the 4H break, gets its card and its bar.
 
-## When (Berlin time, written 24 December 2026, 00:10. Every update to him ends with this, corrected)
+## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 
 Measured: two readers need about 10 minutes for 3 charts, a whole round with settling and tests about 30. Two readers use about 300,000 tokens.
 The least that proves levels 1 to 5: 20 charts for the readers and 30 new ones for the script, 17 rounds, 9 hours. Expected with learning: 20 to 35 rounds, 10 to 18 hours.
 
 | Step | Expected | What could move it |
 |---|---|---|
-| Round 3 settled, the prompter's list | 24 Dec, 01:00 | |
-| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 1 of 6 charts so far. The usage limit |
+| Rounds 3 and 4 settled, the prompter's list | Done 23 Dec, 23:37 | |
+| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts so far (one order, one left out by both). The usage limit |
 | The script does the same as the readers on 30 new charts, and draws it | 26 or 27 Dec | A rule it cannot see |
 | The years of history, then the Check weeks once, then the accounts | 27 or 28 Dec | The answer may be no: then the losses are read and the next version starts |
 | The blind year, the full report, ready in Live, paused | 29 to 31 Dec, only if every step before it passed | Any no before it |
+
+The time: Berlin comes from `node` or Python's zoneinfo, never from `TZ=... date` in Git Bash, which has no zone data and prints UTC. The Windows clock is Berlin's own. An hour was added twice on 23 December.
 
 A guess with reasons, no promise. When a date slips, say it at once with the reason, and correct this table.
 
