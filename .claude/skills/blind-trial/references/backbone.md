@@ -1,0 +1,74 @@
+# The backbone: each concept taught and tested alone
+
+The trader, 24 December 2026: "Concepts to be used are to be taught and tested so each has to be tested separately, confidence and trust about reading chart
+and drawings is something and then top down analysis and nexus indicators are after, we need backbone confirmed."
+
+So the order is fixed, and nothing later starts before what it stands on has passed:
+
+| Step | Concepts | Nexus on the chart |
+|---|---|---|
+| 1 Reading | candle, extremes, break, gap, zone | hidden |
+| 2 Drawing | draw | hidden |
+| 3 Nexus | levels, session, ema | shown |
+| 4 Top down | the four timeframes together, one bias | shown |
+| 5 A and B | two ways from a place, and which event ends one | shown |
+| 6 A whole day | the rounds of [training.md](training.md) | shown |
+
+**Passed:** 19 of the last 20 right, on charts never seen, by a fresh reader who had only this page. So the page is tested as much as the reader.
+A miss is looked up in the candles. Then either the reader slipped (its line goes under "Slips"), or the words below allow two answers (the words are mended, the
+count starts again), or the key is wrong (a test comes first).
+
+Why parts first: training parts apart works where the parts follow each other, as they do here, and not where they are done at the same moment
+([a review of 37 studies](https://journals.sagepub.com/doi/10.1177/0018720812451994)). So step 4 and 5 are tested as wholes, never taken for granted from 1 to 3.
+Why by eye first and then by numbers: a model often cannot read candles off a picture reliably ([study](https://arxiv.org/pdf/2610.16587)). The eye finds, the numbers settle.
+Both are kept, so we know how far the eye can be trusted.
+
+## The drill
+
+`python cockpit/lab/drill.py ask CONCEPT` moves your desk to a random moment and asks. Look at the chart. `eye JSON` is your answer from the picture alone.
+Only then `python cockpit/tools/playground.py candles TF N`, and `say JSON`. It says right or wrong and shows the key. After a miss, say in one line what you saw and what was there.
+**Only closed candles count.** The newest candle `candles` prints is closed: every question stands at a close. Never use `read`, `near`, `map`, `zone`, `script` or `watch` in a
+drill: they hold the answer.
+
+## The words
+
+**candle.** The last closed candle. `side`: up when it closed over its open. `past`, against the candle before it, the first that fits:
+closed over (its close is over that candle's high), closed under, both wicks (it went over the high and under the low and closed inside), wick over, wick under, inside. A close decides, a wick only tried.
+
+**extremes.** The highest high and the lowest low of the last 48 closed candles.
+
+**break.** A swing high is a candle whose high is not under the one before it and is over the one after it. It is known once the one after it closed. A swing low the
+other way round. Only the newest swing high and the newest swing low stand. A break: a candle closes over the newest swing high while the close before it was not over it. Each swing breaks once.
+The same downwards. The candle that makes a swing known may itself break the other side. `kind`: CHoCH when the break before it went the other way, BOS when it went the same way. `line` is the swing's price.
+To find it: start at the newest candle and go back until a close passes the swing that stood then.
+
+**gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of
+an average candle (the mean high to low of the last 14, about). The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
+
+**zone.** The nearest demand and the nearest supply the trader's way, on the chart's timeframe:
+1. A candle comes in with force: it closes past the whole candle before it, wick included, up or down.
+2. Price pauses, any number of candles, until one closes past the near edge. That one leaves. A close past the far edge first: no zone.
+   When the candle that came in ran the other way (a demand: it fell), price may also leave at once, with no pause. When it ran the same way (a demand: it rose), a pause must follow.
+3. The near edge (a demand: the top) is the highest high of the pause. The high of the candle that came in counts too when it rose, or when there was no pause. When it fell and a pause followed, its high does
+   not count: never the long body. The far edge is the furthest far wick of all: the one that came in, the pause, the one that leaves. A supply is the same upside down.
+   When several candles could be the one that came in before the same leaving candle, take the earliest.
+4. It counts once price went half an average candle away from the near edge. A zone taller than 2.5 average candles is none.
+5. It is over when a wick goes through its far edge, or when a newer one lies wholly inside it.
+Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price. Price may stand inside. `null` when there is none.
+
+**draw.** The same two zones, drawn as places with `show` (`-h` has the form), and nothing else. The check reads the drawing on the chart: side, timeframe, both edges.
+
+**levels.** `pdh` and `pdl`: the high and low of the chart's daily candle before today's. That candle turns at 01:00 Berlin in winter and 02:00 in summer. `state`, from the 1H candles closed since the turn:
+not reached, closed back (a wick was past it, the last closed hour is not), closed past (the last closed hour closed past it).
+
+**session.** `now`: the Nexus session running at this moment, or none. In winter and summer alike by Berlin: Asia 02:00 to 06:00, London 08:00 to 11:00, New York AM 15:30 to 17:00, New York Lunch 18:00 to 19:00, New York PM 19:30 to 22:00, one
+hour earlier in the weeks when only one side changed its clock. `last`: the newest one that ended, with its high and low.
+
+**ema.** The fast one is 8, the slow one 14, at the last closed candle. `fast`: over or under the slow one. `price`: the close over both, between, under both.
+
+## Results
+
+| Date | Concept | Reader | By eye | In the end | What was wrong |
+|---|---|---|---|---|---|
+
+## Slips

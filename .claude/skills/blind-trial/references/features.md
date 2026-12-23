@@ -121,6 +121,11 @@ EMAs alone: +0.093R (t 2.3). `feature_count.py` now counts by weeks.
 **The measure's own zero.** `python cockpit/lab/null_walk.py` runs a rule on markets with no direction. The first 12 walks said +0.07R at 2R, t 2.2,
 out of nothing. The next 60 said -0.018R. So the measure is fair, and a t of 2 on overlapping trades is worth little. No rule goes to unseen weeks without this.
 
+**What was left out above, said here (24 December 2026, 00:35).** One trade at a time on the first half, the lead itself lost: minus 0.028R on 356 trades. It
+was "better by 0.155R" only because random entries read minus 0.183R, and in that comparison 286 of 642 trades were still open where the weeks end and were dropped. 164 of the 315
+Study weeks have no Study week after them, so trades are cut there. **The card below is on hold.** First the count is repaired: enter only in weeks followed by another Study week,
+value random entries the same way, print the share cut. Then it is read again, on the Study weeks only.
+
 ## The card of the 4H break, written before any unseen week (23 December 2026, 23:44)
 
 - **Take:** a 4H candle that is the first past a 4H swing (one lower candle a side) and closes past it, its close from 08:00 to 22:00, price

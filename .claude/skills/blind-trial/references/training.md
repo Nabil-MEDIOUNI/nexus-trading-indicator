@@ -19,9 +19,8 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, 00:15: rounds 1 to 6 are settled. A critic (a fresh agent, read only) questions the method before round 7: does agreement lead to the
-goal, which rules are guesses of ours, what is the cheapest test of an edge. Its list is worked through first. Then round 7, three new charts, two fresh readers.
-Logs: `playground/decisions.jsonl` in each desk's folder. The card of the 4H break in [features.md](features.md) waits for its second program.
+24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
+checked key, step by step. No whole day round before steps 1 to 5 there have passed. Running: step 1. Resume: `drill.py score` on each desk, the table "Results" there.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 
@@ -146,6 +145,17 @@ the same within 0.02 on 25. The orders differed on which zone stood behind. Read
 **Round 6, clean, says it again:** 14 of 17
 against 7 of 17. The target is the next 4H zone, so it differs as often as the zone: 8 of 17. The zone is where two people part, not the turn.
 Proposed to him: the stop behind the turn's own high or low. Until his word the training keeps his way, behind the place.
+
+## The critic's list (24 December 2026, a fresh agent, read only)
+
+| It said | What is done |
+|---|---|
+| Readers agreeing on 9 of 10 measures how clear the brief is. Two perfect readers of a losing way prove that it loses | The money is counted before more agreement. Levels 1 to 4 are now the backbone, tested against a key and not against each other |
+| The way as coded earns about nothing on the Study weeks: +0.009R on 4,921 turns with a place and a reason, range minus 0.05 to +0.07 | True, in `features.md`. No more tuning of its wording |
+| What he leaves out was never measured | A list of turns for him to take or leave, blind. 200 taken needed. Only he can do it, so it is prepared and offered, never waited for |
+| The 4H break's count cuts trades where a Study week ends, and its raw result one at a time was minus 0.028R | Written into its card. The Check weeks stay closed until the count is repaired |
+| The answer "1R or more" agreed on 13 of 17 with either stop | The turn's own stop is one version to count, no cure |
+| Two more positions of his stand on another playground day | One question to him: real ideas, or a test of the tool? |
 
 ## Open
 

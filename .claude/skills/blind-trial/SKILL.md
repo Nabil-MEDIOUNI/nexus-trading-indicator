@@ -49,6 +49,8 @@ mistakes, `references/mistakes.md`. Which Nexus features help, counted on years:
 
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).
 
+**To train or test reading and drawing, concept by concept, read `references/backbone.md`. It comes before everything else (24 Dec 2026).**
+
 **To read a day with him, to draw, move or play on it, or to run the blind agent, read `references/reading-days.md` first.**
 It holds the commands, how a day goes, the zone checklist, the lessons so far and what "blind" covers. Never open the
 sealed record of the days or look a day up.

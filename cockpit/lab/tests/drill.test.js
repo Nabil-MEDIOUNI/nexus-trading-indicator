@@ -1,0 +1,77 @@
+// The answer key of the drills (lab/drill.js) against a second reading of each definition, written from the words of the skill's
+// references/backbone.md and not from the key's code. A key that is wrong teaches wrong.
+const test = require("node:test"), assert = require("node:assert/strict");
+const D = require("../drill.js"), { market, bars, START } = require("./made-up.js");
+const MIN = 60000, MS = { "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
+const rowsOf = (b) => Object.fromEntries(Object.entries(b).map(([k, l]) => [k, l.map((c) => [c.time, c.open, c.high, c.low, c.close])]));
+const asks = Array.from({ length: 30 }, (_, i) => { const b = bars(market(i * 7919 + 3, 50)), tf = ["15m", "1h", "4h"][i % 3]; return { b, tf, moment: START + 49 * MS["1d"] + (i % 5) * 4 * MS["1h"] }; });
+const closed = ({ b, tf, moment }, k = tf) => b[k].filter((c) => c.time + MS[k] <= moment);
+const key = (q, concept, b = q.b) => D.key({ concept, tf: q.tf, moment: q.moment, bars: rowsOf(b) });
+
+test("the key reads closed candles only", () => {
+  for (const q of asks.slice(0, 9)) {
+    const later = Object.fromEntries(Object.entries(q.b).map(([k, l]) => [k, l.map((c) => (c.time + MS[k] > q.moment ? { ...c, high: c.high * 2, low: c.low / 2, close: c.close * 2 } : c))]));
+    for (const c of Object.keys(D.CONCEPTS)) assert.deepEqual(key(q, c, later), key(q, c), c);
+  }
+});
+
+test("the last candle against the one before it", () => {
+  const seen = new Set();
+  for (const q of asks) for (const back of [0, 1, 2, 3, 4, 5]) {
+    const at = { ...q, moment: q.moment - back * MS[q.tf] }, l = closed(at), c = l.at(-1), p = l.at(-2), got = key(at, "candle").key;
+    let want = "inside"; if (c.high > p.high) want = "wick over"; if (c.low < p.low) want = want === "wick over" ? "both wicks" : "wick under"; if (c.close > p.high) want = "closed over"; if (c.close < p.low) want = "closed under";
+    assert.equal(got.past, want); assert.equal(got.side, c.close >= c.open ? "up" : "down"); seen.add(want);
+  }
+  assert.ok(seen.size >= 5, [...seen].join());
+});
+
+test("the newest break, read forward candle by candle from the words", () => {
+  for (const q of asks) {
+    const l = closed(q); let hi = null, lo = null, last = null, dirWas = 0;
+    for (let i = 2; i < l.length; i++) {
+      const [a, m, c] = [l[i - 2], l[i - 1], l[i]];
+      if (m.high >= a.high && m.high > c.high) hi = { p: m.high, used: false };
+      if (m.low <= a.low && m.low < c.low) lo = { p: m.low, used: false };
+      if (hi && !hi.used && m.close <= hi.p && c.close > hi.p) { hi.used = true; last = { dir: "up", line: hi.p, kind: dirWas === -1 ? "CHoCH" : "BOS", ago: l.length - 1 - i }; dirWas = 1; }
+      if (lo && !lo.used && m.close >= lo.p && c.close < lo.p) { lo.used = true; last = { dir: "down", line: lo.p, kind: dirWas === 1 ? "CHoCH" : "BOS", ago: l.length - 1 - i }; dirWas = -1; }
+    }
+    assert.deepEqual(key(q, "break").key, { kind: last.kind, dir: last.dir, line: last.line, ago: last.ago });
+  }
+});
+
+test("the newest gap and the extremes of the last 48 candles", () => {
+  let gaps = 0;
+  for (const q of asks) {
+    const l = closed(q), { key: g, unit } = key(q, "gap"), all = [];
+    for (let i = l.length - 48; i < l.length; i++) { const x = l[i - 2], z = l[i]; if (z.low - x.high >= unit / 4) all.push({ dir: "up", high: z.low, low: x.high }); if (x.low - z.high >= unit / 4) all.push({ dir: "down", high: x.low, low: z.high }); }
+    assert.deepEqual(g, all.at(-1) || null); gaps += !!g;
+    const e = key(q, "extremes").key, near = l.slice(-48).sort((a, b) => b.high - a.high); assert.equal(e.high, near[0].high); assert.equal(e.low, near.sort((a, b) => a.low - b.low)[0].low);
+  }
+  assert.ok(gaps > 5);
+});
+
+test("a zone holds its whole pause, nothing went through it, and none stands nearer", () => {
+  let seen = 0;
+  for (const q of asks) {
+    const l = closed(q), price = l.at(-1).close, { key: z } = key(q, "zone");
+    for (const side of ["demand", "supply"]) if (z[side]) {
+      const { high, low } = z[side], up = side === "demand", far = up ? low : high;
+      const i = l.findLastIndex((c) => (up ? c.low : c.high) === far); assert.ok(i > 0, "the far edge is a wick");
+      assert.ok(l.slice(i + 1).every((c) => (up ? c.low >= low : c.high <= high)), "no wick went through it");
+      assert.ok(up ? low <= price : high >= price); seen++;
+    }
+  }
+  assert.ok(seen > 30);
+});
+
+test("yesterday's high and low and what the hours of today did with them", () => {
+  const states = new Set();
+  for (const q of asks) for (const h of [0, 3, 7, 11, 17]) {
+    const at = { ...q, moment: q.moment + h * MS["1h"] }; if (at.moment > START + 50 * MS["1d"]) continue;
+    const day = at.moment - ((at.moment - START) % MS["1d"]), y = q.b["15m"].filter((c) => c.time >= day - MS["1d"] && c.time < day), t = q.b["15m"].filter((c) => c.time >= day && c.time + MS["15m"] <= at.moment);
+    if (!t.length) continue;
+    const k = key(at, "levels").key, high = Math.max(...y.map((c) => c.high)); assert.equal(k.pdh, high);
+    const want = !t.some((c) => c.high > high) ? "not reached" : t.at(-1).close > high ? "closed past" : "closed back"; assert.equal(k.pdh_state, want); states.add(want);
+  }
+  assert.equal(states.size, 3);
+});

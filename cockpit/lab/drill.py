@@ -1,0 +1,198 @@
+"""The backbone, one concept at a time (the trader, 24 Dec 2026: "each has to be tested separately", "we need backbone confirmed").
+A drill shows a random moment of a random school day on the training desk and asks one thing. The answer by eye comes first, then the
+one checked with numbers, and only then the code says what is right (lab/drill.js, the definitions in the blind-trial skill,
+references/backbone.md). Every answer is kept in playground/drills.jsonl of the desk's folder.
+
+  python cockpit/lab/drill.py ask CONCEPT        candle, extremes, break, gap, zone, draw, then levels, session, ema
+  python cockpit/lab/drill.py eye JSON           what the picture alone says. Nothing is graded out loud yet
+  python cockpit/lab/drill.py say JSON           the answer after `candles`. Now it is graded. For draw: say drawn
+  python cockpit/lab/drill.py score              right answers by concept, by eye and in the end, and the last 20
+
+A concept is passed at 19 of its last 20 by a reader who had only the page. The market and the date are never said."""
+
+import json
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+import playground as G  # noqa: E402
+
+CONCEPTS = ("candle", "extremes", "break", "gap", "zone", "draw", "levels", "session", "ema")  # fmt: skip
+FORM = {
+    "candle": '{"side": "up|down|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside"}',
+    "extremes": '{"high": PRICE, "low": PRICE}, the last 48 closed candles',
+    "break": '{"kind": "CHoCH|BOS", "dir": "up|down", "line": PRICE}',
+    "gap": '{"dir": "up|down", "high": PRICE, "low": PRICE} or null, the newest in the last 48 closed candles',
+    "zone": '{"demand": {"high": PRICE, "low": PRICE} or null, "supply": the same}',
+    "draw": "draw the nearest demand and supply as places with show, then: say drawn",
+    "levels": '{"pdh": PRICE, "pdl": PRICE, "pdh_state": "not reached|closed back|closed past", "pdl_state": the same}',
+    "session": '{"now": NAME or "none", "last": NAME, "high": PRICE, "low": PRICE}',
+    "ema": '{"fast": "over|under" the slow one, "price": "over both|between|under both"}',
+}
+EYE, END = (
+    0.25,
+    0.02,
+)  # how far a price may be off, in average candles: by eye, and in the end
+A_DAY = 6  # questions of one day before another is dealt
+
+
+def _path(name):
+    return os.path.join(G.P._dir(), name)
+
+
+def _state(new=None):
+    if new is not None:
+        with open(_path("drill.json"), "w", encoding="utf-8") as f:
+            json.dump(new, f)
+        return new
+    try:
+        with open(_path("drill.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def right(key, said, unit, room):
+    """{part: whether it is right}, and how far each price is off in average candles."""
+    parts, off = {}, {}
+
+    def look(k, s, name=""):
+        if isinstance(k, dict):
+            for p in k:
+                if p != "ago":
+                    look(k[p], s.get(p) if isinstance(s, dict) else None, f"{name}.{p}".strip("."))  # fmt: skip
+        elif isinstance(k, (int, float)):
+            good = isinstance(s, (int, float)) and not isinstance(s, bool)
+            if good:
+                off[name] = round(abs(k - s) / unit, 3)
+            # the numbers are printed with two decimals, so half a cent is no mistake
+            parts[name] = good and abs(k - s) <= room * unit + 0.0051
+        else:
+            parts[name] = k == s
+
+    if key is None:
+        parts["none"] = said is None
+    else:
+        look(key, said)
+    return parts, off
+
+
+def key_of(s):
+    w = {"id": s["id"], "moment": s["moment"]}
+    bars = {tf: G.bars_at(w, tf, n) for tf, n in (("15m", 600), ("1h", 500), ("4h", 400), ("1d", 200))}  # fmt: skip
+    ask = {"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": {k: [r[:5] for r in rows] for k, rows in bars.items()}}  # fmt: skip
+    return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
+
+
+def ask(concept):
+    s = _state()
+    if s.get("open"):
+        raise SystemExit(f"First the open one: {s['concept']} on the {s['tf']}. {FORM[s['concept']]}")  # fmt: skip
+    if concept not in CONCEPTS:
+        raise SystemExit(f"One of: {', '.join(CONCEPTS)}.")
+    rnd = random.SystemRandom()
+    if not s.get("id") or s.get("asked", 0) >= A_DAY:
+        got = G.P.day("random", school=True)
+        s = {"id": got["id"], "href": got["href"], "asked": 0}
+    start = G.blind_days.start(G.blind_days.one(s["id"]))
+    tf = "15m" if concept == "session" else "1h" if concept == "levels" else rnd.choice(("15m", "1h", "4h"))  # fmt: skip
+    step = G.TF_MIN[tf] * G.MIN
+    at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN // step * step
+    s |= {"concept": concept, "tf": tf, "moment": at // step * step, "open": True, "eye": None}  # fmt: skip
+    s["asked"] += 1
+    old = [d for d in G.P.drawings(s["id"])["skill"] if d.get("was")]
+    G.P.save_skill(s["id"], old)
+    G.P.send_to(s["id"], s["moment"], tf, G.WIDE * step)
+    _state(s)
+    print(f"{concept}, on the {tf}, at {G.clock(s['moment'], start)}. Question {s['asked']} of {A_DAY} on this day.")  # fmt: skip
+    if s["asked"] == 1:
+        print(f"A new day, open it on your desk's own port: {s['href']}")
+    print(FORM[concept])
+
+
+def _read(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise SystemExit("No JSON.") from None
+
+
+def eye(text):
+    s = _state()
+    if not s.get("open") or s["concept"] == "draw":
+        raise SystemExit("No question is open that is read by eye.")
+    if s["eye"] is not None:
+        raise SystemExit("The eye had its answer. Now candles, then say.")
+    _state({**s, "eye": [_read(text)]})
+    print("Kept. Now check it with candles, then say.")
+
+
+def drawn(s, key, unit):
+    """What stands on the chart against the key: the prices, and the zone's first candle."""
+    got, wrong = {"demand": None, "supply": None}, []
+    for d in G.P.drawings(s["id"])["skill"]:
+        if d["tool"] == "rect" and d.get("zone"):
+            ps = sorted(p["p"] for p in d["points"])
+            side = d["zone"]["side"]
+            if got[side]:
+                wrong.append(f"two {side}s are drawn")
+            if d["zone"]["tf"] != s["tf"]:
+                wrong.append(f"the {side} says {d['zone']['tf']}, the question {s['tf']}")  # fmt: skip
+            got[side] = {"high": ps[1], "low": ps[0]}
+    parts, off = right(key, got, unit, END)
+    return got, parts | {w: False for w in wrong}, off
+
+
+def say(text):
+    s = _state()
+    if not s.get("open"):
+        raise SystemExit("No question is open: ask.")
+    if s["eye"] is None and s["concept"] != "draw":
+        raise SystemExit("First what the picture alone says: eye.")
+    k = key_of(s)
+    key, unit = k["key"], k["unit"]
+    if s["concept"] == "draw":
+        said, parts, off = drawn(s, key, unit)
+    else:
+        said = _read(text)
+        parts, off = right(key, said, unit, END)
+    row = {"at": G.desk_clock.now_ms(), "id": s["id"], "moment": s["moment"], "concept": s["concept"], "tf": s["tf"], "said": said, "key": key, "right": all(parts.values()), "wrong": [p for p, ok in parts.items() if not ok], "off": off}  # fmt: skip
+    if s["eye"]:
+        p, o = right(key, s["eye"][0], unit, EYE)
+        row |= {"eye": s["eye"][0], "eye_right": all(p.values()), "eye_wrong": [x for x, ok in p.items() if not ok], "eye_off": o}  # fmt: skip
+    with open(_path("drills.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+    _state({**s, "open": False})
+    short = json.dumps(key, default=str) if key is None else json.dumps(key, default=str, ensure_ascii=False)  # fmt: skip
+    print("Right." if row["right"] else f"Wrong: {', '.join(row['wrong'])}.")
+    print(f"The key: {short}")
+    if s["eye"]:
+        print(f"By eye: {'right' if row['eye_right'] else 'wrong in ' + ', '.join(row['eye_wrong'])}.")  # fmt: skip
+
+
+def score():
+    try:
+        with open(_path("drills.jsonl"), encoding="utf-8") as f:
+            rows = [json.loads(line) for line in f]
+    except FileNotFoundError:
+        raise SystemExit("No drill was answered yet.") from None
+    for c in CONCEPTS:
+        l = [r for r in rows if r["concept"] == c]  # noqa: E741
+        if l:
+            e, last = [r for r in l if "eye_right" in r], l[-20:]
+            print(f"{c:<9}{sum(r['right'] for r in l):>4} of {len(l)}, the last {len(last)}: {sum(r['right'] for r in last)}" + (f", by eye {sum(r['eye_right'] for r in e)} of {len(e)}" if e else ""))  # fmt: skip
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] in ("ask", "eye", "say"):
+        {"ask": ask, "eye": eye, "say": say}[argv[0]](argv[1])
+    elif argv == ["score"]:
+        score()
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
