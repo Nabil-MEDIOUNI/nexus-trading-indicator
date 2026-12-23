@@ -1,9 +1,10 @@
 // What the chart shows against the candles themselves, on a made up market whose every minute the test knows.
 // 22 Dec 2026, the trader: "what's reliable is the black boxes and you verifying everything is truly working as expected".
 // A fresh agent rebuilt every drawing from the raw minutes and found the faults these tests hold shut.
-const { test, expect } = require("./fixtures");
+const { test, expect, seedBlind, blindUrl } = require("./fixtures");
 
 test.use({ system: false });
+test.beforeEach(({ app }) => { seedBlind(app); });
 const MIN = 60000, DAY = 1440 * MIN, TF = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": DAY, "1w": 7 * DAY };
 const D0 = Date.parse("2024-03-05T00:00Z"), FIRST = D0 - 40 * DAY;
 const SPIKE = D0 + 3 * 60 * MIN; // 03:00 UTC: the day's high, hours before a 1m chart of the evening starts
@@ -24,14 +25,14 @@ function candle(tf, t, until = Infinity) {
   return l.length ? { time: t, open: l[0].open, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), close: l[l.length - 1].close, volume: l.length } : null;
 }
 // the store: the candles that open from `from` to `to`, whole ones only
-const feed = (page) => page.route(/\/api\/candles\?/, (route) => {
+const feed = (page) => page.route(/\/api\/(playground\/)?candles\?/, (route) => {
   const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), candles = [];
   if (TF[tf] || tf === "1M") for (let t = openOf(tf, Math.max(from, FIRST)); t <= to && t + span(tf, t) <= D0 + 40 * DAY; t += span(tf, t)) { const c = t >= from ? candle(tf, t) : null; if (c) candles.push([c.time, c.open, c.high, c.low, c.close, c.volume]); }
   return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
 });
 const BERLIN = D0 - 60 * MIN; // Berlin 00:00 of 5 Mar 2024
-const at = (tf, utc) => `/chart/BTC/${tf}?play=1&d=${(BERLIN / MIN).toString(36)}&t=${(utc - BERLIN) / MIN}`;
-const ready = (page, tf) => page.waitForFunction((k) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.full === k, `BTC|${tf}`);
+const at = (tf, utc) => blindUrl((utc - BERLIN) / MIN, tf);
+const ready = (page, tf, coin = "BLIND") => page.waitForFunction((k) => typeof ChartView !== "undefined" && ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.full === k, `${coin}|${tf}`);
 const last = (page) => page.evaluate(() => { const b = ChartView.chart.bars.at(-1); return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; });
 const shape = (c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close });
 
@@ -54,8 +55,8 @@ test("the open candle of a higher timeframe holds every minute up to the replay'
 test("the month in a replay is the calendar month: nothing after the moment, a step lands on the 1st", async ({ page }) => {
   await feed(page);
   const T = D0 + 12 * 60 * MIN + 3 * MIN, MAR = Date.parse("2024-03-01T00:00Z"), FEB = Date.parse("2024-02-01T00:00Z"), APR = Date.parse("2024-04-01T00:00Z");
-  await page.goto(at("1m", T)); await ready(page, "1m");
-  await page.locator('#cvTfs [data-tf="1M"]').click(); await ready(page, "1M");
+  await page.goto(`/chart/BTC/1m?at=${new Date(T).toISOString().slice(0, 16)}Z&cut=2024-04-01T00:00Z`); await ready(page, "1m", "BTC"); // a blind day has no month: it would name itself
+  await page.locator('#cvTfs [data-tf="1M"]').click(); await ready(page, "1M", "BTC");
   expect(await page.evaluate(() => ChartView.chart.moment())).toBe(T);
   expect(await last(page), "March so far, to the minute").toEqual(shape(candle("1M", MAR, T)));
   await page.evaluate(() => ChartView.chart.replay.back(1));
@@ -109,7 +110,7 @@ function liveMarket() {
   return { open, list };
 }
 // SOL stands for a market listed 10 hours ago
-const liveFeed = (page, m) => page.route(/\/api\/candles\?/, (route) => {
+const liveFeed = (page, m) => page.route(/\/api\/(playground\/)?candles\?/, (route) => {
   const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), ms = TF[tf], from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to")), by = new Map();
   if (ms >= M15) for (const b of u.searchParams.get("coin") === "SOL" ? m.list.slice(-40) : m.list) { const t = openOf(tf, b.time), c = by.get(t); if (!c) by.set(t, Object.assign({}, b, { time: t })); else { c.high = Math.max(c.high, b.high); c.low = Math.min(c.low, b.low); c.close = b.close; c.volume += b.volume; } }
   const candles = [...by.values()].filter((c) => c.time >= from && c.time <= to).map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume]);
@@ -196,7 +197,7 @@ test("Jump to real time after a timeframe switch in the replay shows the present
 // with them, and the page came late.
 test("a playground day asks for no candle of today", async ({ page }) => {
   await feed(page); const asked = [];
-  page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname === "/api/candles") asked.push([u.searchParams.get("tf"), Number(u.searchParams.get("to"))]); });
+  page.on("request", (r) => { const u = new URL(r.url()); if (/\/api\/(playground\/)?candles$/.test(u.pathname)) asked.push([u.searchParams.get("tf"), Number(u.searchParams.get("to"))]); });
   for (let i = 0; i < 4; i++) { await page.goto("about:blank"); await page.goto(at("5m", D0 + 12 * 60 * MIN)); await ready(page, "5m"); await page.waitForTimeout(300); }
   expect(asked.filter(([, to]) => to > Date.now() - 30 * DAY)).toEqual([]);
 });

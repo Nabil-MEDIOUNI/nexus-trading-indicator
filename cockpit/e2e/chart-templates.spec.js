@@ -7,7 +7,7 @@
 // Simulator day. The store is tests/test_drawing_templates.py.
 // Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-templates.spec.js
 const path = require("path");
-const { test, expect, ALGO, ASOF, SYS, seedReadable, installKraken, installSocket } = require("./fixtures");
+const { test, expect, ALGO, ASOF, SYS, installKraken, installSocket, seedBlind, blindUrl } = require("./fixtures");
 const { chartStart, openChart } = require("./chart-helpers");
 const { seed, idOf, openReviews, ready } = require("./reviews-helpers");
 const { MACHINE_HISTORY, NO_HISTORY, NO_HISTORY_WHY, oneDay, newCourse, openDay } = require("./simulator-helpers");
@@ -426,20 +426,20 @@ test.describe("the link to one drawing", () => {
 test.describe("the link on a day that never names its date", () => {
   test("a playground day: its coded address, the drawing selected", async ({ app, page }) => {
     const SHIFT = Date.parse("2024-03-05T00:00Z") - Date.parse("2026-09-18T00:00Z"), KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }, MS = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 };
-    await page.route(/\/api\/candles\?/, (route) => { // the saved ALGO candles stand in for BTC on 5 Mar 2024 (day-playground.spec.js)
+    await page.route(/\/api\/playground\/candles\?/, (route) => { // the saved ALGO candles stand in for BTC on 5 Mar 2024 (day-playground.spec.js)
       const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), k = KEY[tf], from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
       const candles = k ? ALGO[k].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time >= from && b.time + MS[k] <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [];
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "BTC", tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
     });
-    seedReadable(app, { BTC: ["2024-03-05"] });
-    await page.goto(`${app.url}/chart/BTC/5m?play=1&d=gypic&t=60`);
+    seedBlind(app);
+    await page.goto(app.url + blindUrl(60));
     await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
     await page.locator("#rpStep").click(); await expect(page.locator("#rpTime")).toHaveText("Tue 01:05");
     const b = await page.locator("#cvChart").boundingBox();
     await page.locator('#dtBar [data-tool="horzray"]').click(); await page.mouse.click(b.x + 400, b.y + 250);
     await loaded(page, 1); const id = (await list(page))[0].id; await page.waitForTimeout(800);
     const url = await copyFrom(page, id);
-    expect(url).toMatch(/\/chart\/BTC\/5m\?play=1&d=gypic&t=65&draw=/); expect(url).not.toMatch(/2024|at=/);
+    expect(url).toMatch(/\/chart\/BLIND\/5m\?play=1&b=aaaaaaaaaa&d=gypic&t=65&draw=/); expect(url).not.toMatch(/2024|at=/);
     await follow(page, url);
     await expect.poll(() => page.evaluate(() => typeof ChartView !== "undefined" && ChartView.tools && ChartView.tools.selected && ChartView.tools.selected.id)).toBe(id);
     await expect(page.locator("#rpTime")).toHaveText("Tue 01:05"); await inView(page, id);

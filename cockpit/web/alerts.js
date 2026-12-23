@@ -63,6 +63,8 @@ const NexusAlerts = (function () {
   }
   function say(a) {
     const text = `${a.coin} reached ${fmtPrice(a.price)}${a.name ? ": " + a.name : ""}`;
+    // on a day with no name no market is named: the bell keeps it for later, and only its sound is heard
+    if (typeof ChartView !== "undefined" && ChartView.nameless) { pushInbox("alert", `${a.coin} reached ${fmtPrice(a.price)}`, `/chart#coin=${a.coin}`, a.name || "Price alert"); if (!document.hidden) beep(880, 0.25); return; }
     if (typeof toast === "function") toast("Alert: " + text, false);
     pushInbox("alert", `${a.coin} reached ${fmtPrice(a.price)}`, `/chart#coin=${a.coin}`, a.name || "Price alert");
     if (document.hidden) return; // the server rings the computer for a hidden page

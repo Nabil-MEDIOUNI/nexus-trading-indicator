@@ -18,8 +18,12 @@ import os
 import re
 import subprocess
 
+import blind_days
 import data_home
+import day_playground
+import market_candles
 import node_path
+import readable_days
 from http_utils import HttpError
 
 STEPS = ("card", "bar", "examples", "count", "study", "check", "accounts", "exam")
@@ -155,6 +159,41 @@ def trials():
     return {"trials": out}
 
 
+def _key(tid, e):
+    return f"trial:{tid}:{e['n']}"
+
+
+def _blind(tid, e):
+    """An example as the page may know it: its number, its kind and the chart's address of its day under an id, cut at its
+    moment on the server (blind_days.py). Never its market or its date (the trader, 23 Dec 2026). No address while its
+    candles are not there."""
+    out = {k: e[k] for k in ("n", "kind", "failed") if k in e}
+    r = None
+    try:
+        there = any(r.get("key") == _key(tid, e) for r in blind_days.rows().values())
+        # a desk with no history yet opens no store for it
+        r = (there or market_candles.has_history()) and blind_days.make(
+            e["coin"],
+            readable_days.date_of(e["t"]),
+            "example",
+            cut=e["t"],
+            key=_key(tid, e),
+        )
+    except (HttpError, KeyError, TypeError):
+        pass
+    if not r:
+        return {**out, "t": None, "href": None}
+    t = e["t"] + r["shift"]
+    iso = lambda ms: day_playground._iso(ms)  # noqa: E731
+    hour = 3600000
+    return {
+        **out,
+        "t": t,
+        "href": f"/chart/{blind_days.COIN}/5m?at={iso(t - 3 * hour)}&from={iso(t - 12 * hour)}"
+        f"&cut={iso(t - 60000)}&b={r['id']}&trial={tid}&n={e['n']}",
+    }
+
+
 def trial(tid):
     d = _dir(tid)
     t = _read(d, "trial.json") or {}
@@ -169,7 +208,7 @@ def trial(tid):
         a = answers.get(str(e["n"]))
         ex.append(
             {
-                **e,
+                **_blind(tid, e),
                 **({"answer": a.get("answer"), "why": a.get("why") or ""} if a else {}),
             }
         )

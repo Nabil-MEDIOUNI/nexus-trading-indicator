@@ -120,7 +120,7 @@ function paintTitle() {
   const tab = tabNow();
   if (tab === "settings" || tab === "help") return; // these pages name their part themselves
   if (nowhere()) return setTitle("Page not found");
-  if (tab === "chart") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${v.coin}USD ${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
+  if (tab === "chart") { const v = typeof ChartView !== "undefined" && ChartView.view; return setTitle(v && v.coin ? `${ChartView.nameless ? "" : `${v.coin}USD `}${CHART_TF_NAME[v.tf] || v.tf}` : "", "Chart"); }
   if (tab === "trials") return setTitle(window.TrialsView ? TrialsView.titlePart : "", "Trials");
   if (tab === "reviews") return setTitle(typeof ReviewsView !== "undefined" && ReviewsView.titlePart ? ReviewsView.titlePart() : "", AREA_TITLE[areaOf(viewNow())]);
   setTitle(AREA_TITLE[areaOf(viewNow())]);

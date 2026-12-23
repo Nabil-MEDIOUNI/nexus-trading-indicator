@@ -72,3 +72,17 @@ change, and a script can leak a later candle into the past.
 - https://marketing.wharton.upenn.edu/wp-content/uploads/2020/07/93-JSA-Judgmental-Bootstrapping-Inferring-Experts-Rules-for-Forecasting.pdf
 - https://www.quantconnect.com/docs/v2/cloud-platform/backtesting/research-guide
 - https://www.tradingview.com/news/financemagnates%3A3a251e333094b%3A0-exclusive-only-7-of-300-000-prop-trading-accounts-achieved-payouts/
+
+## Blind reading
+
+Found on 23 December 2026. Only the search summaries were read, not the full papers.
+
+- **A model remembers prices it was trained on, and asking it not to look ahead does not stop that.** Names can often be
+  rebuilt from small clues, so hiding them helps and is not perfect. Lopez-Lira, Tang and Zhu, "The Memorization Problem",
+  https://arxiv.org/abs/2504.14765v2. Gao, Jiang and Yan, "Detecting Lookahead Bias in LLM Forecasts",
+  https://arxiv.org/pdf/2512.23847. So the days hide the market, the date and the price level, on the server.
+- **A model that reads candle pictures can look right by following the trend.** https://arxiv.org/pdf/2606.17423. So an agent
+  is held against random entries and against the plain trend.
+- **Models misread numbers off charts.** https://www.alphaxiv.org/abs/2607.15414. So Claude reads numbers from the code.
+- **Few tools, short answers, clear errors** make an agent faster and more often right.
+  https://www.anthropic.com/engineering/writing-tools-for-agents. So one command with short lines.

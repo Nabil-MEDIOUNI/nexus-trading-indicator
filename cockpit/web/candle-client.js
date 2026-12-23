@@ -39,11 +39,13 @@ const CandleClient = (function () {
       // a day of the lab's anonymous deck (lab-playground.js): its candles come from the deck's route, which names no market
       // and no date, and sends nothing after the day's 23:59
       const deck = coin === "DECK" && typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
-      const url = deck ? `/api/lab/deck/candles?sheet=${encodeURIComponent(deck.get("lab") || "")}&n=${encodeURIComponent(deck.get("n") || "")}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : rm ? `/api/v1/courses/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}${typeof window !== "undefined" && window.NexusCut ? `&cut=${Math.floor(window.NexusCut)}` : ""}`; // a cut chart: nothing after its moment
+      // a day nobody can name (server/blind_days.py): its id is in the address, its candles come in shown times and prices
+      const blind = coin === "BLIND" && typeof location !== "undefined";
+      const url = blind ? `/api/playground/candles?id=${encodeURIComponent(new URLSearchParams(location.search).get("b") || "")}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : deck ? `/api/lab/deck/candles?sheet=${encodeURIComponent(deck.get("lab") || "")}&n=${encodeURIComponent(deck.get("n") || "")}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : rm ? `/api/v1/courses/${rm[1]}/rounds/${rm[2]}/candles?tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}` : `/api/candles?coin=${coin}&tf=${tf}&from=${Math.floor(from)}&to=${Math.floor(to)}&forming=${forming ? 1 : 0}${stored ? "&fetch=0" : ""}${typeof window !== "undefined" && window.NexusCut ? `&cut=${Math.floor(window.NexusCut)}` : ""}`; // a cut chart: nothing after its moment
       const ask = async () => { const r = await fetch(url, { cache: "no-store" }); return [r, await r.json().catch(() => ({}))]; };
       // only an answer that reaches the last hours can wait on Kraken (the history keeper is minutes behind): an older window
       // (a replay, a review, a round) is answered from the history at once and never waits its turn behind the slow ones
-      const [res, d] = await (stored || isRound || deck || to < now - NEAR_MS ? ask() : inTurn(ask));
+      const [res, d] = await (stored || isRound || deck || blind || to < now - NEAR_MS ? ask() : inTurn(ask));
       if (!res.ok) throw new Error(d.detail || d.message || d.error || `The server answered ${res.status}`); // detail: a Simulator round's problem
       const bars = (d.candles || []).map(toBar);
       if (d.forming) bars.push(toBar(d.forming));

@@ -20,8 +20,7 @@
     (l) => { try { localStorage.setItem(DRAWN, JSON.stringify(l)); } catch (e) { /* storage blocked */ } },
   );
   root.NexusTrial = { id: ID, memory };
-  const $ = (id) => document.getElementById(id), MIN = 60000;
-  const iso = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
+  const $ = (id) => document.getElementById(id);
   const when = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const KIND = { clear: "Clear case", near: "Near miss", hard: "Hard case" };
   const ic = (id) => `<svg class="ic" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
@@ -32,7 +31,9 @@
     paths: { icon: "stats", title: "No paths yet", text: "The paths show once the count has run." },
     fewPaths: { icon: "stats", title: "Too few cases before this day", text: "A fan needs 30 cases or more of dates before the example's." },
   };
-  const exampleHref = (e) => `/chart/${e.coin}/5m?at=${iso(e.t - 3 * 3600000)}&from=${iso(e.t - 12 * 3600000)}&cut=${iso(e.t - MIN)}&trial=${encodeURIComponent(ID)}&n=${e.n}`;
+  // an example is blind (the trader, 23 Dec 2026): the desk gives its day an id and its address, never its market or date
+  const exampleHref = (e) => e.href || `/trials/${encodeURIComponent(ID)}`;
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   let trial = null, cur = null, pick = null, fan = null;
 
   // the fan of paths: the middle half and the 10 to 90 band of each, the card's against random moments, in yardsticks
@@ -62,7 +63,7 @@
     box.innerHTML = `
       <div class="cv-panel-head"><h3 id="trialTitle" tabindex="-1">${esc(`Is this ${name}?`)}</h3><span class="k">${cur.n} of ${list.length}</span></div>
       <p class="lab-kind"><span class="pill">${esc(KIND[cur.kind] || cur.kind)}</span></p>
-      <p class="lab-facts">${esc(`${cur.coin}, ${when.format(new Date(cur.t))}, Berlin time. The chart stops just before this minute.`)}</p>
+      <p class="lab-facts">${esc(cur.t ? `${clock.format(new Date(cur.t))}, Berlin time. The chart stops just before this minute. Its market and its date stay hidden.` : "Its candles are not here yet.")}</p>
       <p class="lab-reading">${esc(trial.readBack || "")}</p>
       <div class="lab-answer" role="group" aria-label="Your answer">${[["yes", "Yes", "i-check"], ["no", "No", "i-x"]].map(([v, w, i]) => `<button type="button" class="btn${pick === v ? " primary" : ""}" data-trial-answer="${v}" aria-pressed="${pick === v}">${ic(i)}${w}</button>`).join("")}</div>
       <label class="lab-why-label" for="trialWhy">Why, in your words</label>
@@ -71,7 +72,7 @@
       <p class="lab-said" id="trialSaid" role="status">${esc(a ? `Saved: ${a === "yes" ? "yes" : "no"}.${next ? "" : " Every example is answered."}` : "")}</p>
       ${a ? `<h3 class="lab-list-title">What came next, from the same moment</h3><div id="trialPaths" aria-busy="true"></div>` : ""}
       <h3 class="lab-list-title">The examples, ${done} of ${list.length} answered</h3>
-      <ol class="lab-list">${list.map((e) => `<li${e.n === cur.n ? ' aria-current="true"' : ""}><a href="${esc(exampleHref(e))}">${esc(`${e.n}. ${KIND[e.kind] || e.kind}, ${e.coin}`)}</a><span class="k">${e.answer ? esc(e.answer) : "not yet"}</span></li>`).join("")}</ol>`;
+      <ol class="lab-list">${list.map((e) => `<li${e.n === cur.n ? ' aria-current="true"' : ""}><a href="${esc(exampleHref(e))}">${esc(`${e.n}. ${KIND[e.kind] || e.kind}`)}</a><span class="k">${e.answer ? esc(e.answer) : "not yet"}</span></li>`).join("")}</ol>`;
     if (a) paintPaths();
   }
   function tradeOf() {

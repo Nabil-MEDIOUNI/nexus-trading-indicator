@@ -11,6 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_server  # noqa: F401  (first: it keeps the tests away from cockpit/data)
+import blind_helper
 import chart_drawings
 import day_playground
 import drawing_changes as D
@@ -138,13 +139,39 @@ class PlaygroundDay(Kept, unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    day = {"coin": "BTC", "from": "2024-03-06T23:00Z"}
+        self.day = {"id": blind_helper.day("BTC", "2024-03-07")}
 
     def ask(self, put=(), drop=(), ages=None, back=None):
         return day_playground.save_mine({**self.day, **changes(put, drop, ages, back)})
 
     def list(self):
-        return day_playground.drawings(self.day["coin"], self.day["from"])["mine"]
+        return day_playground.drawings(self.day["id"])["mine"]
+
+
+class ClaudesDrawing(unittest.TestCase):
+    """A zone of Claude's that he corrects keeps its id, and says what Claude drew (23 Dec 2026: his correction was lost)."""
+
+    def setUp(self):
+        PlaygroundDay.setUp(self)
+        self.id = self.day["id"]
+        day_playground.save_skill(self.id, [{**ray("skill-1"), "at": T}])
+
+    def edit(self, p):
+        got = day_playground.change_skill({"id": self.id, "edit": [ray("skill-1", p)]})
+        return got["skill"][0]
+
+    def test_his_change_is_kept_with_what_claude_drew(self):
+        self.assertEqual(self.edit(101)["points"][0]["p"], 101)
+        d = self.edit(102)
+        self.assertEqual((d["points"][0]["p"], d["was"][0]["p"]), (102, 99.5))
+        self.assertEqual((d["id"], d["at"]), ("skill-1", T))
+        self.assertNotIn("was", self.edit(99.5))  # moved back: as it was
+
+    def test_a_drawing_that_left_and_one_of_his_own_are_not_edited(self):
+        got = day_playground.change_skill({"id": self.id, "edit": [ray("skill-9")]})
+        self.assertEqual([d["id"] for d in got["skill"]], ["skill-1"])
+        with self.assertRaises(HttpError):
+            day_playground.change_skill({"id": self.id, "edit": [ray("mine-1")]})
 
 
 class Review(Kept, unittest.TestCase):

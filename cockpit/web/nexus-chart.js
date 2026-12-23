@@ -1290,14 +1290,15 @@
       const lo = Math.min(v.from, ...prices), hi = Math.max(v.to, ...prices), pad = (hi - lo) * 0.08;
       ps.setVisibleRange({ from: lo - pad > 0 ? lo - pad : lo * 0.9, to: hi + pad });
     };
-    // the last `ms` of the loaded candles fill the view (the bottom bar's ranges); null fits everything
-    self.showLast = (ms) => {
+    // the last `ms` of the loaded candles fill the view (the bottom bar's ranges); null fits everything. room: free space after the newest, as a
+    // part of the candles shown
+    self.showLast = (ms, room = 0) => {
       const b = state.bars; if (!b.length) return;
       if (ms == null) { fitCandles(); return; }
       const t0 = b[b.length - 1].time - ms;
       let i = 0; while (i < b.length - 1 && b[i].time < t0) i++;
       const o = base();
-      chart.timeScale().setVisibleLogicalRange({ from: o + i - 0.5, to: o + b.length + 3 }); // the first candle whole
+      chart.timeScale().setVisibleLogicalRange({ from: o + i - 0.5, to: o + b.length + 3 + room * (b.length - i) }); // the first candle whole
     };
     // what the view holds of the candles: the first one in it, the first and the last there are, whether the last is in view
     self.viewSpan = () => {

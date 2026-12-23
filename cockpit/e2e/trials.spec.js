@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { test, expect, ASOF } = require("./fixtures");
+const { test, expect, ASOF, ALGO, seedBlind } = require("./fixtures");
 
 test.use({ system: false });
 const TOOL = path.join(__dirname, "..", "tools", "trial.js");
@@ -162,9 +162,14 @@ test.describe("the Trials page", () => {
   test("an example on the chart: cut at its moment, his answer saved through the runner, then the paths", async ({ page, app }) => {
     const t = make(app, "ex");
     t.put("examples.json", { list: [{ n: 1, coin: "ALGO", t: T, kind: "clear" }, { n: 2, coin: "ALGO", t: T + H, kind: "hard" }] });
+    seedBlind(app, { id: "abcdef0001", coin: "ALGO", date: iso(T).slice(0, 10), cut: T, key: "trial:ex:1" }); seedBlind(app, { id: "abcdef0002", coin: "ALGO", date: iso(T).slice(0, 10), cut: T + H, key: "trial:ex:2" });
+    // the desk sends a blind day's candles from its history, which a test desk has not: they come from the saved ALGO ones here, cut
+    const KEY = { "5m": ["m5", 5 * MIN], "15m": ["m15", 15 * MIN], "1h": ["h1", H], "4h": ["h4", 4 * H], "1d": ["d", 24 * H] };
+    await page.route(/\/api\/playground\/candles\?/, (r) => { const q = new URL(r.request().url()).searchParams, [k, ms] = KEY[q.get("tf")] || []; return r.fulfill({ json: { candles: k ? ALGO[k].filter((b) => b.time >= +q.get("from") && b.time + ms <= Math.min(+q.get("to"), T)).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [], forming: null, holes: [], gone: false } }); });
     await page.goto(`/trials/ex?asof=${ASOF}`);
+    await expect(page.locator("#trExamples")).not.toContainText(/ALGO|20\d\d/); // neither its market nor its date
     const href = await page.locator('#trExamples .tr-ex[data-n="1"] a.btn').getAttribute("href");
-    expect(href).toBe(`/chart/ALGO/5m?at=${iso(T - 3 * H)}&from=${iso(T - 12 * H)}&cut=${iso(T - MIN)}&trial=ex&n=1`);
+    expect(href).toBe(`/chart/BLIND/5m?at=${iso(T - 3 * H)}&from=${iso(T - 12 * H)}&cut=${iso(T - MIN)}&b=abcdef0001&trial=ex&n=1`);
     await page.goto(href);
     const panel = page.locator("#cvPanelTrial");
     await expect(panel.locator("#trialTitle")).toHaveText("Is this The London sweep?");

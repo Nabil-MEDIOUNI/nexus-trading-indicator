@@ -60,6 +60,7 @@ import kraken_history
 import setup_stats
 import reviews_store
 import backtest_store
+import blind_days
 import reviews_files
 import notify
 import console_log
@@ -554,32 +555,46 @@ class AppHandler(
                 self._json(404, {"error": "not_found"})
         elif parsed.path in (
             "/api/playground/day",
-            "/api/playground/marks",
+            "/api/playground/candles",
             "/api/playground/drawings",
             "/api/playground/where",
         ):
-            # the day playground: a day dealt, his marks of a day (day_playground.py)
+            # the day playground: a blind day dealt, its candles and its drawings (day_playground.py, blind_days.py)
             status_api.refuse_other_site(self.headers)
             q = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
             if parsed.path == "/api/playground/day":
                 self._json(
                     200,
-                    day_playground.day(
-                        q.get("go") or "random", q.get("coin"), q.get("from")
-                    ),
+                    day_playground.day(q.get("go") or "random", q.get("id")),
                 )
             elif parsed.path == "/api/playground/drawings":
-                self._json(200, day_playground.drawings(q.get("coin"), q.get("from")))
+                self._json(200, day_playground.drawings(q.get("id")))
             elif parsed.path == "/api/playground/where":
                 self._json(200, day_playground.where())
             else:
-                self._json(200, day_playground.marks(q.get("coin"), q.get("from")))
+                try:
+                    frm, to = int(q.get("from") or ""), int(q.get("to") or "")
+                except ValueError:
+                    raise HttpError(
+                        400, "bad_request", "from and to must be milliseconds."
+                    ) from None
+                self._json(200, blind_days.candles(q.get("id"), q.get("tf"), frm, to))
         elif parsed.path == "/play":
             # a random day of the playground on the chart, or the Trials page when no day can be dealt yet
             try:
                 to = day_playground.day("random")["href"]
             except HttpError:
                 to = "/trials"
+            self._send(302, {"Location": to, "Cache-Control": "no-store"})
+        elif (
+            parsed.path.startswith("/chart/")
+            and day_playground.is_old(parsed.path, parsed.query)
+        ):  # a day's address of before it was blind named its market: the same day, under its id
+            to = day_playground.old_address(parsed.path, parsed.query)
+            self._send(302, {"Location": to, "Cache-Control": "no-store"})
+        elif parsed.path.startswith("/chart/") and (
+            to := day_playground.right_address(parsed.path, parsed.query)
+        ):
             self._send(302, {"Location": to, "Cache-Control": "no-store"})
         elif parsed.path == "/api/trials" or parsed.path.startswith(
             "/api/trials/"
@@ -859,11 +874,6 @@ class AppHandler(
         ):  # his reading and his trade on a deck day
             status_api.refuse_other_site(self.headers)
             return self._json(200, lab_playground.save_answer(self.read_json_body()))
-        if (
-            parsed.path == "/api/playground/marks"
-        ):  # one mark of his on a day (day_playground.py)
-            status_api.refuse_other_site(self.headers)
-            return self._json(200, day_playground.save_mark(self.read_json_body()))
         if (
             parsed.path == "/api/playground/where"
         ):  # where he is on the day (day_playground.py)

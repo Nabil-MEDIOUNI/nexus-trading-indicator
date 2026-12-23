@@ -97,6 +97,31 @@ class TrialsRoutes(base.ServerCase):
             os.environ["NEXUS_TRIALS_DIR"] = self.was
         shutil.rmtree(self.dir, ignore_errors=True)
 
+    def test_an_example_is_blind_and_cut_on_the_desk(self):
+        import blind_helper
+
+        week = 7 * 86400000
+        blind_helper.day(
+            "BTC",
+            "2026-01-06",
+            "abcdef0001",
+            shift=-1200 * week,
+            cut=1767690000000,
+            key="trial:m1:1",
+        )
+        status, body = self.api.call("GET", "/api/trials/m1")
+        self.assertEqual(status, 200)
+        one, two = body["examples"]
+        self.assertEqual(sorted(one), ["href", "kind", "n", "t"])
+        self.assertEqual(one["t"], 1767690000000 - 1200 * week)
+        self.assertRegex(
+            one["href"],
+            r"^/chart/BLIND/5m\?at=\S+Z&from=\S+Z&cut=\S+Z&b=abcdef0001&trial=m1&n=1$",
+        )
+        self.assertNotIn("2026", one["href"])
+        # no history here: the second has no address, and still names nothing
+        self.assertEqual(two, {"n": 2, "kind": "hard", "t": None, "href": None})
+
     def node(self, *args):
         r = subprocess.run(
             ["node", "--no-warnings", TOOL, *args],

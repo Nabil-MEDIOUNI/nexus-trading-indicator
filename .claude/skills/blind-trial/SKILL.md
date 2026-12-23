@@ -16,6 +16,8 @@ Every step is one command of `node cockpit/tools/trial.js`. It writes the step's
 run out of order, and prints what it found. Never work around a refusal: it is a wall of the method. `--json` prints the
 step's answer as JSON. He follows the trial on the Trials page (`/trials/<id>`), and answers the examples there.
 
+**A new session starts with `references/where-we-are.md`**: what he and Claude are doing now, how he wants it, what is open.
+
 ## Before anything
 
 1. Read `docs/lab-facts.md`, the facts of what was already tried. An idea already tried the same way is never tried
@@ -42,6 +44,10 @@ and internal, the steps for a buy, the entry, the stop, the target, when to skip
 
 ## Before the card: from his eye (the day playground)
 
+**To read a day with him, to draw, move or play on it, or to run the blind agent, read `references/reading-days.md` first.**
+It holds the commands, how a day goes, the zone checklist, the lessons so far and what "blind" covers. Never open the
+sealed record of the days or look a day up.
+
 His word, 21 Dec 2026: he picks the setups, and the platform's code proves them. "I want to trust my platform code." The AI
 only helps put his words into a card. It never judges a trade, never picks one, and never stands in for the code.
 
@@ -67,7 +73,7 @@ located in the chart".
   selection by its first and last candle, so an answer can be "these candles" on his chart.
 
 1. **He watches days.** The Trials page opens the day playground (`/play`): a random Study day of his 7 markets, the replay
-   at 01:00 Berlin of that day, the date hidden. He plays back and forward as far as he wants, past the day. When he sees a pattern he knows, he stops there and tells Claude here ("this one").
+   at 01:00 Berlin of that day. The market and the date are hidden from him and from Claude, always. He plays back and forward as far as he wants, past the day. When he sees a pattern he knows, he stops there and tells Claude here ("this one").
    His drawings and every day he watched are in `cockpit/data/playground/`.
 2. **Read the moment back to him.** `playground.py where`, then say in trading words what is on the chart at that
    moment, and draw it on his day. Ask him only what the chart cannot say.
@@ -83,7 +89,7 @@ located in the chart".
    moments, before the trial goes on. Never replace an eye only piece by a guess.
 5. **The code on his own day.** Write the card (step 1 below, not yet run) and run it on his day alone, as Live
    would: `{"do":"calls","setups":[setup],"days":[{"coin","from","to"}]}` into `condition-cli.js`, the day from its
-   Berlin 00:00 to 24:00. It must place his trade: the entry in the same leg, the stop beyond the same level. Draw where
+   Berlin 00:00 to 24:00. A blind day is opened for this step only, after the card is written and he said the day is done. It must place his trade: the entry in the same leg, the stop beyond the same level. Draw where
    it fired as a position on his day. A miss changes the card's words, free until the bar is frozen. After 3 misses,
    stop and say which piece the code does not see.
 
@@ -111,7 +117,7 @@ his day with these in mind, and say them to him when a piece of his pattern rest
   moment of a replay.
 
 A reading is a fact only when the candles say it. Before a piece goes on the card, recompute it from the raw candles of
-his day (`/api/candles`), and say plainly when the chart and the candles differ. `node cockpit/tools/chart-check/check.js`
+his day (`playground.py candles`), and say plainly when the chart and the candles differ. `node cockpit/tools/chart-check/check.js`
 holds the whole chart against the raw minutes on random days (on a probe desk, never on 1111).
 
 ## The trial, in eight steps

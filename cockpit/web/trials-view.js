@@ -40,7 +40,7 @@
   const pill = (state) => { const [w, c] = STATE[state] || [state, ""]; return `<span class="pill sm ${c}">${esc(w)}</span>`; };
   const idOf = () => { const m = /^\/trials\/([a-z0-9-]{1,48})\/?$/.exec(location.pathname); return m ? m[1] : null; };
   // an example opens on the Chart cut at its moment: three hours before it to play forward, never a minute after
-  const exampleHref = (e) => `/chart/${e.coin}/5m?at=${iso(e.t - 3 * 3600000)}&from=${iso(e.t - 12 * 3600000)}&cut=${iso(e.t - MIN)}&trial=${encodeURIComponent(id)}&n=${e.n}`;
+  const exampleHref = (e) => e.href || `/trials/${encodeURIComponent(id)}`; // the desk's address of its blind day (server/trials_api.py)
   // a trade opens on the Chart at its end, its entry, stop and target drawn
   const tradeHref = (p, k, t) => `/chart/${t.coin}/5m?at=${iso((t.at || t.filled || t.formed) + 2 * 3600000)}&trial=${encodeURIComponent(id)}&trade=${p}:${k}`;
 

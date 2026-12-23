@@ -205,6 +205,17 @@ function seedReadable(app, days) {
   db.close();
 }
 
+// A blind day (server/blind_days.py), sealed as the desk seals one. With no shift and a base of 100 its shown times and prices
+// are the true ones, so a test can say them. 5 Mar 2024 when not said. blindUrl: its address on the chart
+const BLIND_ID = "aaaaaaaaaa";
+function seedBlind(app, o = {}) {
+  const row = { id: BLIND_ID, coin: "BTC", date: "2024-03-05", shift: 0, base: 100, vol: 100, how: "random", at: 1, ...o };
+  fs.mkdirSync(path.join(app.dir, "playground"), { recursive: true });
+  fs.appendFileSync(path.join(app.dir, "playground", "sealed.txt"), require("node:zlib").deflateSync(JSON.stringify(row)).toString("base64") + "\n");
+  return row.id;
+}
+const blindUrl = (t = 60, tf = "5m", { id = BLIND_ID, d = "gypic" } = {}) => `/chart/BLIND/${tf}?play=1&b=${id}&d=${d}&t=${t}`;
+
 // A trade of the trader's own in Reviews, Go already said (ready), written as trades.json of the test's server.
 function reviewTrade(o) {
   const at = o.entryTime;
@@ -243,4 +254,4 @@ async function expectNoViolations(page, label) {
 // Page level sideways scrolling: true when the page is wider than the window.
 const hasHorizontalOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-module.exports = { SYS, SYSTEM_ID, seedSystem, sysUrl, seedReadable, test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };
+module.exports = { seedBlind, blindUrl, BLIND_ID, SYS, SYSTEM_ID, seedSystem, sysUrl, seedReadable, test, expect, installKraken, openApp, reviewTrade, seedReviewTrades, expectNoViolations, hasHorizontalOverflow, installSocket, ASOF, ALGO_TRADE, ALGO, ROOT, COCKPIT };

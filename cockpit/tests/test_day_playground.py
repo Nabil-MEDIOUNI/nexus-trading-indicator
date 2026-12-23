@@ -1,17 +1,27 @@
 """The day playground (server/day_playground.py): a random readable weekday of his 7 markets, the same market's previous and
 next days, the chart's address of a day (01:00 to start, back to 00:00, never past 23:59 Berlin), every day dealt logged as
-seen, and his marks of a day. Run with: npm run test:server"""
+seen, and his drawings of it. Every day is blind (23 Dec 2026). Run with: npm run test:server"""
 
 import test_server as base  # first: the tests never touch the real cockpit/data
 
+import blind_helper
+import blind_days
+import contextlib
 import http.client
+import importlib.util
+import io
 import json
 import os
+import re
+import tempfile
 
 import day_playground
 import readable_days
 import simulator_rounds
 
+DAY = blind_helper.day("BTC", "2024-03-05")
+T0 = readable_days.midnight("2024-03-05")
+HOUR = 3600000
 FULL = 288  # the 5 minute candles of a 24 hour Berlin day
 
 
@@ -34,6 +44,9 @@ class DayPlayground(base.ServerCase):
         readable_days.write_days(idx, "ETH", {"2024-03-05": FULL})
         readable_days.write_days(idx, "PEPE", {"2024-03-05": FULL})
         day_playground._cache["key"] = None
+        with contextlib.suppress(OSError):  # each test deals from a new record
+            os.remove(blind_days.path())
+        blind_helper.day("BTC", "2024-03-05")
 
     def raw(self, path):
         host, port = self.httpd.server_address[:2]
@@ -52,278 +65,571 @@ class DayPlayground(base.ServerCase):
         self.assertEqual(day_playground.pool()["ETH"], ["2024-03-05"])
         self.assertNotIn("PEPE", day_playground.pool())
 
-    def test_the_address_of_a_day_names_no_date_and_has_no_edge(self):
-        # the day's Berlin 00:00 in minutes, base 36, and the replay at minute 60 (01:00). No cut and no first moment: the
-        # replay runs back and forward past the day (21 Dec 2026, a swing trade)
-        for date in ("2024-03-05", "2024-07-02"):  # winter and summer time
-            href = day_playground.href("BTC", date)
-            self.assertNotIn("2024", href)
-            code = href.split("&d=")[1].split("&")[0]
-            self.assertEqual(int(code, 36) * 60000, readable_days.midnight(date))
-            self.assertTrue(href.endswith("&t=60"), href)
-            self.assertNotIn("cut=", href)
+    def test_a_dealt_day_names_no_market_and_no_date_anywhere(self):
+        self.market()
+        status, body = self.api.call("GET", "/api/playground/day")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(sorted(body), ["href", "id", "weekday"])
+        r = blind_days.one(body["id"])
+        # an id, the shown day and the minute: 1996 to 2005, on the true weekday and hour
+        m = re.fullmatch(
+            r"/chart/BLIND/5m\?play=1&b=([0-9a-f]{10})&d=([0-9a-z]+)&t=60",
+            body["href"],
+        )
+        shown, true = int(m[2], 36) * 60000, readable_days.midnight(r["date"])
+        self.assertEqual((m[1], shown), (r["id"], true + r["shift"]))
+        self.assertEqual((shown - true) % (7 * 24 * HOUR), 0)
+        self.assertIn(readable_days.date_of(shown)[:4], map(str, range(1996, 2006)))
+        kept = ""
+        for root, _, names in os.walk(os.path.join(base.TMP, "playground")):
+            for n in names:
+                with open(os.path.join(root, n), encoding="utf-8") as f:
+                    kept += n + f.read()
+        self.assertNotRegex(kept, r"BTC|ETH|2024-03")
 
-    def test_previous_and_next_skip_the_days_that_cannot_be_dealt(self):
-        frm = "2024-03-04T23:00Z"  # BTC's 2024-03-05
-        status, body = self.api.call(
-            "GET", "/api/playground/day?go=next&coin=BTC&from=" + frm
+    def market(self):
+        """Made up candles in place of the store: a price of 50 before every day, so 50 reads 100."""
+        B = blind_days.B
+        was = (B.fetch, B.minutes, dict(blind_days._firsts))
+        B.fetch = lambda c, tf, a, b: [[max(a, 1500000000000), 50, 51, 49, 50, 4]]
+        B.minutes = lambda c, a, b: [[b, 50, 51, 49, 50, 1]]
+        blind_days._firsts.clear()
+
+        def back():
+            B.fetch, B.minutes = was[:2]
+            blind_days._firsts.clear()
+            blind_days._firsts.update(was[2])
+
+        self.addCleanup(back)
+
+    def test_a_random_day_is_never_near_one_he_knows(self):
+        self.market()
+        # BTC's 5 March is sealed (DAY), so its other days are near it. ETH's only day is left, then nothing
+        ids = set()
+        while True:
+            status, body = self.api.call("GET", "/api/playground/day")
+            if status != 200:
+                break
+            ids.add(body["id"])
+            self.assertEqual(blind_days.one(body["id"])["coin"], "ETH")
+            self.assertLess(len(ids), 3)
+        self.assertEqual((status, body["code"]), (409, "no_day"))
+        self.assertEqual(self.raw("/play"), (302, "/trials"))
+
+    def test_a_date_that_was_shown_before_is_never_dealt(self):
+        self.market()
+        path = os.path.join(day_playground._dir(), "days.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('{"coin": "XRP", "date": "2024-03-05"}\nnot a line\n')
+        self.addCleanup(os.remove, path)
+        self.assertEqual(self.api.call("GET", "/api/playground/day")[0], 409)
+
+    def test_a_market_younger_than_a_year_before_the_day_is_not_dealt(self):
+        self.market()
+        first = T0 - blind_days.LEFT + 30 * 24 * HOUR
+        blind_days.B.fetch = lambda c, tf, a, b: [[first, 50, 51, 49, 50, 4]]
+        self.assertEqual(self.api.call("GET", "/api/playground/day")[0], 409)
+
+    def test_previous_and_next_stay_on_the_market_and_come_back_to_the_same_day(self):
+        self.market()
+        go = lambda how, i: self.api.call(  # noqa: E731
+            "GET", f"/api/playground/day?go={how}&id={i}"
         )
-        self.assertEqual(
-            (status, body["date"]), (200, "2024-03-07")
-        )  # the 6th has gaps
-        status, body = self.api.call(
-            "GET", "/api/playground/day?go=prev&coin=BTC&from=" + frm
-        )
-        self.assertEqual(
-            (status, body["date"], body["weekday"]), (200, "2024-03-04", "Monday")
-        )
-        status, body = self.api.call(
-            "GET", "/api/playground/day?go=prev&coin=BTC&from=2024-03-03T23:00Z"
-        )
+        status, after = go("next", DAY)
+        self.assertEqual((status, after["weekday"]), (200, "Thursday"))
+        r = blind_days.one(after["id"])
+        self.assertEqual((r["coin"], r["date"]), ("BTC", "2024-03-07"))
+        self.assertEqual(go("prev", after["id"])[1]["id"], DAY)
+        self.assertEqual(go("next", DAY)[1]["id"], after["id"])
+        status, body = go("next", after["id"])
         self.assertEqual(status, 409)
-        self.assertIn("No earlier day of BTC", body["error"])
+        self.assertNotIn("BTC", json.dumps(body))
+        self.assertEqual(go("next", "0000000000")[0], 404)
 
-    def test_a_random_day_and_play_lead_to_a_day_of_the_pool_and_are_logged_as_seen(
+    def test_an_address_of_before_leads_to_its_blind_day_with_its_drawings(self):
+        self.market()
+        old = os.path.join(
+            day_playground._dir(), "drawings", "BTC-2024-03-04.mine.json"
+        )
+        os.makedirs(os.path.dirname(old), exist_ok=True)
+        t = readable_days.midnight("2024-03-04") + 9 * HOUR
+        run = {"n": 1, "last": t, "o": 40, "c": 60}
+        two = [{"t": t, "p": 60}, {"t": t + HOUR, "p": 40}]
+        with open(old, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "drawings": [
+                        {"id": "rect-1", "tool": "rect", "points": two, "seen": t},
+                        {"id": "s", "tool": "select", "points": two, "run": run},
+                    ]
+                },
+                f,
+            )
+        self.addCleanup(os.remove, old)
+        code = day_playground._base36(readable_days.midnight("2024-03-04") // 60000)
+        ask = f"/chart/BTC/1h?play=1&d={code}&t=540&draw=rect-1"
+        status, to = self.raw(ask)
+        self.assertEqual(status, 302)
+        self.assertRegex(to, r"^/chart/BLIND/1h\?play=1&b=\w+&d=\w+&t=540&draw=rect-1$")
+        self.assertEqual(self.raw(ask), (302, to))  # the same day every time
+        i = re.search(r"b=(\w+)", to)[1]
+        s = blind_days.one(i)["shift"]
+        rect, sel = day_playground.drawings(i)["mine"]
+        self.assertEqual(rect["points"][0], {"t": t + s, "p": 120.0})
+        self.assertEqual(rect["seen"], t + s)
+        self.assertEqual(sel["run"], {"n": 1, "last": t + s, "o": 80.0, "c": 120.0})
+        for bad in ("/chart/PEPE/5m?play=1&d=" + code, "/chart/BTC/5m?play=1&d=!"):
+            self.assertEqual(self.raw(bad), (302, "/trials"))
+
+    def test_the_candles_are_the_true_ones_in_disguise_and_stop_at_a_cut(self):
+        week = 7 * 24 * HOUR
+        blind_helper.day("ETH", "2024-03-05", "cccccccccc", shift=-week, base=50, vol=4)
+        blind_helper.day("ETH", "2024-03-05", "dddddddddd", cut=T0 + 5 * 60000)
+        rows = [[T0 + i * 60000, 25 + i, 30 + i, 20 + i, 26 + i, 2] for i in range(10)]
+
+        class Store:
+            local = None
+
+            def get(self, coin, tf, a, b, **_):
+                ms = blind_days.B.TF_MS[tf]
+                got = {}
+                for r in rows:
+                    got.setdefault(r[0] // ms * ms, []).append(r)
+                return {
+                    "candles": [
+                        [t, x[0][1], max(r[2] for r in x), min(r[3] for r in x)]
+                        + [x[-1][4], sum(r[5] for r in x)]
+                        for t, x in got.items()
+                        if a <= t <= b
+                    ],
+                    "holes": [[T0, T0 + 60000]],
+                }
+
+        import market_candles
+
+        was = market_candles.candles
+        market_candles.candles = lambda: Store()
+        self.addCleanup(setattr, market_candles, "candles", was)
+        ask = lambda i, tf, a, b: self.api.call(  # noqa: E731
+            "GET", f"/api/playground/candles?id={i}&tf={tf}&from={a}&to={b}"
+        )
+        status, body = ask("cccccccccc", "1m", T0 - week, T0 - week + 60000)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["candles"][0], [T0 - week, 50, 60, 40, 52, 50])
+        self.assertEqual(len(body["candles"]), 2)
+        self.assertEqual(body["holes"], [[T0 - week, T0 - week + 60000]])
+        # the cut: nothing at or after it, the open candle from its minutes before it
+        status, body = ask("dddddddddd", "5m", T0 - HOUR, T0 + HOUR)
+        self.assertEqual(body["candles"], [[T0, 25, 34, 20, 30, 10]])
+        status, body = ask("dddddddddd", "15m", T0 - HOUR, T0 + HOUR)
+        self.assertEqual(body["candles"], [[T0, 25, 34, 20, 30, 10]])
+        # as they stood at a moment, asked by the command: the same rule
+        got = blind_days.candles(
+            "cccccccccc", "15m", 0, 2**42, until=T0 - week + 120000
+        )
+        self.assertEqual(got["candles"][0][:5], [T0 - week, 50, 62, 40, 54])
+        # older than a year: nothing, and a month names itself
+        old = T0 - week - 2 * blind_days.LEFT
+        self.assertEqual(ask("cccccccccc", "1d", old, old + week)[1]["candles"], [])
+        self.assertEqual(ask("cccccccccc", "1M", 0, 1)[0], 400)
+        self.assertEqual(ask("nope", "5m", 0, 1)[0], 404)
+        self.assertEqual(ask("cccccccccc", "5m", "x", 1)[0], 400)
+
+    def test_every_day_ends_26_weeks_after_its_start_and_none_reaches_the_exam_year(
         self,
     ):
-        status, body = self.api.call("GET", "/api/playground/day")
-        self.assertEqual(status, 200)
-        self.assertIn(
-            (body["coin"], body["date"]),
-            {("BTC", d) for d in ("2024-03-04", "2024-03-05", "2024-03-07")}
-            | {("ETH", "2024-03-05")},
-        )
-        status, to = self.raw("/play")
-        self.assertEqual(status, 302)
-        self.assertRegex(to, r"^/chart/[A-Z]+/5m\?play=1&d=[0-9a-z]+&t=60$")
-        with open(
-            os.path.join(base.TMP, "playground", "days.jsonl"), encoding="utf-8"
-        ) as f:
-            self.assertEqual(len([json.loads(x) for x in f if x.strip()]), 2)
+        # up to the present, the distance to the last candle was the day's date (a fresh agent, 23 Dec 2026)
+        import history_split
 
-    def test_with_no_day_to_deal_play_leads_to_trials(self):
-        os.remove(simulator_rounds.INDEX())
-        day_playground._cache["key"] = None
-        self.assertEqual(self.raw("/play"), (302, "/trials"))
-        status, body = self.api.call("GET", "/api/playground/day")
-        self.assertEqual((status, body["code"]), (409, "no_day"))
+        last = readable_days.midnight(blind_days.last_date())
+        self.assertLess(
+            last + blind_days.RIGHT,
+            readable_days.midnight(history_split.exam_dates()[0]),
+        )
+        asked = []
 
-    def test_a_mark_is_saved_and_read_back_by_its_day_only(self):
-        frm = "2024-03-04T23:00Z"
-        t = readable_days.midnight("2024-03-05") + 9 * 3600000
-        status, body = self.api.call(
-            "POST",
-            "/api/playground/marks",
-            {
-                "coin": "BTC",
-                "from": frm,
-                "moment": t,
-                "tf": "5m",
-                "note": "London takes the Asia low",
-            },
-        )
-        self.assertEqual(status, 200)
-        status, body = self.api.call(
-            "GET", "/api/playground/marks?coin=BTC&from=" + frm
-        )
-        self.assertEqual(
-            [m["note"] for m in body["marks"]], ["London takes the Asia low"]
-        )
-        status, body = self.api.call(
-            "GET", "/api/playground/marks?coin=ETH&from=" + frm
-        )
-        self.assertEqual(body["marks"], [])
+        class Store:
+            def get(self, coin, tf, a, b, **_):
+                asked.append(b)
+                return {
+                    "candles": [[t, 1, 1, 1, 1, 1] for t in range(a, b, 1440 * 60000)]
+                }
 
-    def test_a_mark_outside_its_day_or_of_another_market_is_refused(self):
-        frm = "2024-03-04T23:00Z"
-        late = readable_days.midnight("2024-03-06") + 60000
-        for body in (
-            {"coin": "BTC", "from": frm, "moment": late},
-            {"coin": "PEPE", "from": frm, "moment": late - 3600000},
-            {"coin": "BTC", "from": "nope", "moment": 1},
-        ):
-            status, _ = self.api.call("POST", "/api/playground/marks", body)
-            self.assertEqual(status, 400, body)
+        import market_candles
 
-    def test_where_he_is_is_said_and_read_back(self):
-        frm = "2024-03-04T23:00Z"
-        t = readable_days.midnight("2024-03-05") + 9 * 3600000
-        status, body = self.api.call(
-            "POST",
-            "/api/playground/where",
-            {"coin": "BTC", "from": frm, "moment": t, "tf": "15m"},
+        self.addCleanup(setattr, market_candles, "candles", market_candles.candles)
+        market_candles.candles = lambda: Store()
+        end = T0 + blind_days.RIGHT
+        got = blind_days.candles(DAY, "1d", end - 5 * 24 * HOUR, end + 900 * 24 * HOUR)
+        self.assertLess(max(asked), end)
+        self.assertLess(got["candles"][-1][0], end)
+        self.assertEqual(blind_days.candles(DAY, "1m", end, end + HOUR)["candles"], [])
+
+    def test_a_wrong_address_of_a_day_leads_to_the_day_or_to_the_trials(self):
+        right = f"/chart/BLIND/5m?play=1&b={DAY}&d=gypic&t=60"
+        for ok in (right, right.replace("t=60", "t=-600"), right + "&draw=x"):
+            self.assertIsNone(day_playground.right_address(*ok.split("?")), ok)
+        for bad in ("t=9000000", "t=-900000", "t=x", ""):
+            self.assertEqual(self.raw(right.replace("t=60", bad)), (302, right), bad)
+        self.assertEqual(self.raw(right.replace("gypic", "gypid")), (302, right))
+        self.assertEqual(self.raw(f"/chart/BLIND/1h?b={DAY}"), (302, right))
+        for gone in ("/chart/BLIND/5m", right.replace(DAY, "0000000000")):
+            self.assertEqual(self.raw(gone), (302, "/trials"), gone)
+        self.assertIsNone(day_playground.right_address("/chart/BTC/5m", "at=1"))
+
+    def test_a_broken_line_in_the_record_loses_that_day_only(self):
+        with open(blind_days.path(), "a", encoding="ascii") as f:
+            f.write("eJyrV\n@@@\ncut short")
+        blind_helper.day("BTC", "2024-03-07", "eeeeeeeeee")
+        self.assertIn("eeeeeeeeee", blind_days.rows())
+        self.assertIn(DAY, blind_days.rows())
+
+    def test_where_he_is_and_how_far_the_day_was_played(self):
+        t = T0 + 9 * HOUR
+        say = lambda **b: self.api.call(  # noqa: E731
+            "POST", "/api/playground/where", {"id": DAY, "tf": "15m", **b}
         )
-        self.assertEqual(status, 200)
+        self.assertEqual(say(moment=t + HOUR)[0], 200)
+        self.assertEqual(say(moment=t)[0], 200)
         status, body = self.api.call("GET", "/api/playground/where")
-        self.assertEqual(
-            (body["coin"], body["date"], body["moment"], body["tf"]),
-            ("BTC", "2024-03-05", t, "15m"),
-        )
-        status, _ = self.api.call(
-            "POST", "/api/playground/where", {"coin": "PEPE", "from": frm, "moment": t}
-        )
-        self.assertEqual(status, 400)
+        got = {k: body[k] for k in ("id", "start", "moment", "tf")}
+        self.assertEqual(got, {"id": DAY, "start": T0, "moment": t, "tf": "15m"})
+        self.assertGreaterEqual(body["far"], t + HOUR)
+        for bad in ({"moment": "x"}, {"moment": True}, {"id": "../../x", "moment": t}):
+            self.assertEqual(say(**bad)[0], 400, bad)
+
+    def test_where_of_before_the_days_were_blind_is_not_said(self):
+        path = os.path.join(day_playground._dir(), "where.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"coin": "BTC", "date": "2024-03-05", "moment": 1}, f)
+        self.assertEqual(day_playground.where(), {})
 
     def test_his_drawings_stay_with_the_day_and_the_skills_are_apart(self):
-        frm = "2024-03-04T23:00Z"
-        t = readable_days.midnight("2024-03-05") + 9 * 3600000
-        mine = [
-            {
-                "id": "rect-1",
-                "tool": "rect",
-                "points": [{"t": t, "p": 1}, {"t": t + 60000, "p": 2}],
-            }
-        ]
-        status, _ = self.api.call(
-            "POST",
-            "/api/playground/drawings",
-            {"coin": "BTC", "from": frm, "drawings": mine},
+        i = blind_helper.day("BTC", "2024-03-05", "abababab01")
+        t = T0 + 9 * HOUR
+        two = [{"t": t, "p": 1}, {"t": t + 60000, "p": 2}]
+        mine = [{"id": "rect-1", "tool": "rect", "points": two}]
+        send = lambda d: self.api.call(  # noqa: E731
+            "POST", "/api/playground/drawings", {"id": i, "drawings": d}
         )
-        self.assertEqual(status, 200)
-        day_playground.save_skill(
-            "BTC",
-            "2024-03-05",
-            [
-                {
-                    "id": "skill-1",
-                    "tool": "horzray",
-                    "points": [{"t": t, "p": 3}],
-                    "at": t,
-                }
-            ],
-        )
-        status, body = self.api.call(
-            "GET", "/api/playground/drawings?coin=BTC&from=" + frm
-        )
+        self.assertEqual(send(mine)[0], 200)
+        ray = {"id": "skill-1", "tool": "horzray", "points": two[:1], "at": t}
+        day_playground.save_skill(i, [ray])
+        status, body = self.api.call("GET", f"/api/playground/drawings?id={i}")
         self.assertEqual([d["id"] for d in body["mine"]], ["rect-1"])
         self.assertEqual([d["id"] for d in body["skill"]], ["skill-1"])
-        status, body = self.api.call(
-            "GET", "/api/playground/drawings?coin=ETH&from=" + frm
-        )
-        self.assertEqual(body, {"skill": [], "mine": []})
+        other = blind_helper.day("BTC", "2024-03-05", "abababab02")
+        status, body = self.api.call("GET", f"/api/playground/drawings?id={other}")
+        self.assertEqual((body["skill"], body["mine"]), ([], []))
         for bad in (
             [{"tool": "laser", "points": [{"t": t, "p": 1}]}],
             [{"tool": "rect", "points": "x"}],
             "nope",
         ):
-            status, _ = self.api.call(
-                "POST",
-                "/api/playground/drawings",
-                {"coin": "BTC", "from": frm, "drawings": bad},
-            )
-            self.assertEqual(status, 400, bad)
-
-    def test_a_drawing_of_weeks_back_is_read_by_its_own_date(self):
-        # his weekly zone from 2022 on a day of 2024 read "01:00 the day before" (22 Dec 2026)
-        import importlib.util
-
-        spec = importlib.util.spec_from_file_location(
-            "playground_tool",
-            os.path.join(os.path.dirname(__file__), "..", "tools", "playground.py"),
-        )
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
-        day = "2024-01-19"
-        start = readable_days.midnight(day)
-        self.assertEqual(tool.clock(start + 13 * 3600000, day), "13:00")
-        self.assertEqual(tool.clock(start - 3600000, day), "23:00 the day before")
-        self.assertEqual(tool.clock(start + 25 * 3600000, day), "01:00 the day after")
-        self.assertEqual(
-            tool.clock(readable_days.midnight("2022-03-28") + 3600000, day),
-            "2022-03-28 01:00",
-        )
-        self.assertEqual(
-            tool.clock(readable_days.midnight("2024-01-25"), day), "2024-01-25 00:00"
-        )
-
-    def test_the_skill_draws_on_his_day_in_berlin_time(self):
-        import contextlib
-        import importlib.util
-        import io
-        import tempfile
-
-        spec = importlib.util.spec_from_file_location(
-            "playground_tool",
-            os.path.join(os.path.dirname(__file__), "..", "tools", "playground.py"),
-        )
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
-        frm = "2024-03-04T23:00Z"
-        nine = readable_days.midnight("2024-03-05") + 9 * 3600000
-        self.api.call(
-            "POST",
-            "/api/playground/where",
-            {"coin": "BTC", "from": frm, "moment": nine, "tf": "5m"},
-        )
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-            json.dump(
-                {
-                    "drawings": [
-                        {
-                            "tool": "long",
-                            "points": [
-                                {"t": "09:00", "p": 100},
-                                {"t": "09:00", "p": 99},
-                                {"t": "09:00", "p": 102},
-                            ],
-                            "at": "09:05",
-                        }
-                    ]
-                },
-                f,
-            )
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                tool.main(["draw", f.name])
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                tool.main(["where"])
-        finally:
-            os.unlink(f.name)
-        got = day_playground.drawings("BTC", frm)["skill"]
-        self.assertEqual(got[0]["points"][0]["t"], nine)
-        self.assertEqual(got[0]["at"], nine + 5 * 60000)
-        self.assertIn("BTC, 2024-03-05 (Tuesday), 5m, at 09:00 Berlin", out.getvalue())
-        # at 09:00 it is not on his chart yet, so where only counts it. At 09:05 it is
-        self.assertIn("1 drawing lies after this moment.", out.getvalue())
-        self.assertNotIn("102.0", out.getvalue())
-        self.api.call(
-            "POST",
-            "/api/playground/where",
-            {"coin": "BTC", "from": frm, "moment": nine + 5 * 60000, "tf": "5m"},
-        )
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            tool.main(["where"])
-        self.assertIn(
-            "long at 09:00: entry 100.0, stop 99.0, target 102.0 (2.00R), shown from 09:05",
-            out.getvalue(),
-        )
+            self.assertEqual(send(bad)[0], 400, bad)
 
     def test_two_pages_on_one_day_never_write_over_each_other(self):
-        frm = "2024-03-06T23:00Z"  # a day no other test draws on
-        t = readable_days.midnight("2024-03-07") + 9 * 3600000
+        i = blind_helper.day("BTC", "2024-03-07", "abababab03")
+        t = readable_days.midnight("2024-03-07") + 9 * HOUR
         ray = lambda i, p: {"id": i, "tool": "horzray", "points": [{"t": t, "p": p}]}  # noqa: E731
         call = lambda body: self.api.call(  # noqa: E731
-            "POST",
-            "/api/playground/drawings",
-            dict({"coin": "BTC", "from": frm}, **body),
+            "POST", "/api/playground/drawings", {"id": i, **body}
         )
         call({"put": [ray("a", 1)], "drop": []})  # page one
-        status, body = call(
-            {"put": [ray("b", 2)], "drop": []}
-        )  # page two, which never saw "a"
+        # page two, which never saw "a"
+        status, body = call({"put": [ray("b", 2)], "drop": []})
         self.assertEqual([d["id"] for d in body["drawings"]], ["a", "b"])
-        status, body = call(
-            {"put": [ray("a", 5)], "drop": ["b"]}
-        )  # "a" moved, "b" taken away
+        # "a" moved, "b" taken away
+        status, body = call({"put": [ray("a", 5)], "drop": ["b"]})
         self.assertEqual(body["drawings"], [ray("a", 5)])
         for bad in (
             {"put": [{"tool": "horzray", "points": [{"t": t, "p": 1}]}]},
             {"drop": "b"},
         ):
-            status, _ = call(bad)
-            self.assertEqual(status, 400, bad)
+            self.assertEqual(call(bad)[0], 400, bad)
+
+
+def tool():
+    spec = importlib.util.spec_from_file_location(
+        "playground_tool",
+        os.path.join(os.path.dirname(__file__), "..", "tools", "playground.py"),
+    )
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class ClaudesCommands(base.ServerCase):
+    """tools/playground.py: Claude reads, moves and draws by a command, in the day's own words, never past its moment."""
+
+    ID = "abababab10"
+    NOW = T0 + 9 * HOUR
+
+    def setUp(self):
+        super().setUp()
+        blind_helper.day("BTC", "2024-03-05", self.ID)
+        for who in ("skill", "far"):
+            with contextlib.suppress(OSError):
+                os.remove(day_playground._file(self.ID, who))
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(day_playground._dir(), "played.jsonl"))
+        day_playground.set_where({"id": self.ID, "moment": self.NOW, "tf": "5m"})
+        self.t = tool()
+        # a made up market: every minute the test knows. Up to 09:00 it stands at 100, then rises one a minute
+        self.minutes = []
+        for i in range(-2880, 2880):
+            t = self.NOW + i * 60000
+            p = 100 + max(0, i)
+            self.minutes.append([t, p, p + 0.5, p - 0.5, p, 1])
+
+        def candles(day_id, tf, a, b, until=None):
+            ms, got = blind_days.B.TF_MS[tf], {}
+            for m in self.minutes:
+                if until is None or m[0] < until:
+                    got.setdefault(m[0] // ms * ms, []).append(m)
+            rows = [
+                [t, x[0][1], max(m[2] for m in x), min(m[3] for m in x), x[-1][4], 1]
+                for t, x in sorted(got.items())
+                if a <= t <= b
+            ]
+            return {"candles": rows, "forming": None, "holes": []}
+
+        for name, f in (("candles", candles), ("tick", lambda _: 0.01)):
+            self.addCleanup(setattr, blind_days, name, getattr(blind_days, name))
+            setattr(blind_days, name, f)
+
+    def said(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.t.main(list(args))
+        return out.getvalue()
+
+    def skill(self):
+        return day_playground.drawings(self.ID)["skill"]
+
+    def test_a_time_reads_back_as_it_was_said(self):
+        for ms in (0, 13 * HOUR, -HOUR, -14 * 24 * HOUR, 5 * 24 * HOUR):
+            words = self.t.clock(T0 + ms, T0)
+            self.assertRegex(words, r"^d[+-]\d+ [A-Z][a-z]{2} \d\d:\d\d$")
+            self.assertEqual(self.t.moment(words, T0, self.NOW), T0 + ms)
+        m = lambda v: self.t.moment(v, T0, self.NOW) - T0  # noqa: E731
+        self.assertEqual(m("08:30"), 8.5 * HOUR)
+        self.assertEqual(m("Tue 08:30"), 8.5 * HOUR)
+        self.assertEqual(m("Tue 10:00"), 10 * HOUR - 7 * 24 * HOUR)  # after the moment
+        self.assertEqual(m("Mon 21:00"), -3 * HOUR)
+        self.assertEqual(m("d-1 21:00"), -3 * HOUR)
+        for bad in ("d-1 Fri 21:00", "25:00", "2024-03-05 09:00", "soon", None, True):
+            with self.assertRaises(SystemExit, msg=bad):
+                self.t.moment(bad, T0, self.NOW)
+
+    def test_he_is_told_where_and_a_day_seen_further_says_so(self):
+        out = self.said("where")
+        self.assertIn(f"Day {self.ID}, 5m, at d+0 Tue 09:00 Berlin", out)
+        self.assertNotIn("NOT BLIND", out)
+        self.said("go", "11:00")
+        out = self.said("go", "09:00")
+        self.assertIn("NOT BLIND: this day was already seen up to d+0 Tue 11:00", out)
+        self.assertIn("NOT BLIND", self.said("pos", "long", "100", "99", "102"))
+        self.assertFalse(self.skill()[-1]["blind"])
+
+    def test_the_chart_moves_by_time_by_candles_and_by_timeframe(self):
+        go = lambda *a: (self.said("go", *a), day_playground.where())[1]  # noqa: E731
+        self.assertEqual(go("+3")["moment"], self.NOW + 15 * 60000)
+        self.assertEqual(go("-3")["moment"], self.NOW)
+        self.assertEqual(go("--tf", "1h")["tf"], "1h")
+        self.assertEqual(go("09:20")["moment"], self.NOW + 20 * 60000)
+        self.assertEqual(go("+1")["moment"], self.NOW + HOUR)  # on a candle's close
+        go("d+0 09:20")
+        self.assertEqual(go("-1")["moment"], self.NOW)
+        got = day_playground.drawings(self.ID)["go"]
+        self.assertEqual((got["id"], got["moment"]), (self.ID, self.NOW))
+        self.said("go", "--show", "50")
+        self.assertEqual(day_playground.drawings(self.ID)["go"]["fit"], 50 * HOUR)
+        for bad in (("d+9 09:00",), ("--tf", "7m"), ("--show", "0"), ("x",)):
+            with self.assertRaises(SystemExit, msg=bad):
+                self.said("go", *bad)
+        self.assertEqual(day_playground.where()["moment"], self.NOW)
+
+    def test_nothing_after_the_moment_is_read_or_drawn_on(self):
+        self.minutes = [
+            m if m[0] < self.NOW else [m[0], 777, 777, 777, 777, 1]
+            for m in self.minutes
+        ]
+        out = self.said("candles", "4h", "3") + self.said("read") + self.said("where")
+        self.assertNotIn("777", out)
+        for bad in (
+            ("zone", "1h", "demand", "d+0 09:00"),
+            ("select", "5m", "08:00", "d+0 10:00"),
+            ("note", "d+0 09:30", "100", "later"),
+        ):
+            with self.assertRaises(SystemExit, msg=bad):
+                self.said(*bad)
+        with self.assertRaises(SystemExit):  # price has not closed out of a pause yet
+            self.said("zone", "4h", "supply", "05:00")
+        self.said("zone", "4h", "supply", "05:00", "05:00")  # as it is, up to now
+        self.assertEqual(self.skill()[-1]["points"][0]["p"], 100.5)
+
+    def test_every_quick_drawing_is_its_own_and_undo_takes_the_last(self):
+        self.said("zone", "1h", "demand", "07:00", "08:00")
+        self.said("line", "101", "Asia", "high")
+        self.said("note", "08:30", "100", "the", "sweep")
+        self.said("select", "5m", "08:00", "08:20", "B")
+        self.said("pos", "short", "100", "101", "98")
+        got = self.skill()
+        self.assertEqual(
+            [d["tool"] for d in got], ["rect", "hline", "note", "select", "short"]
+        )
+        self.assertEqual(len({d["id"] for d in got}), 5)
+        self.assertEqual(got[0]["style"]["text"], "1. 1H demand")
+        self.assertEqual(got[1]["style"]["text"], "Asia high")
+        self.assertTrue(all(d["at"] == self.NOW for d in got))
+        self.said("undo")
+        self.assertEqual([d["id"] for d in self.skill()], [d["id"] for d in got[:4]])
+        # the zone he corrected: said with what Claude drew, never undone or cleared by Claude (23 Dec 2026)
+        self.assertEqual(got[0]["style"]["fill"], "rgba(8, 153, 129, 0.2)")
+        day = day_playground.where()["id"]
+        his = {**got[0], "points": [{**q, "p": q["p"] + 1} for q in got[0]["points"]]}
+        day_playground.change_skill({"id": day, "edit": [his]})
+        self.assertIn("HE CHANGED IT, Claude drew", self.said("where"))
+        self.said("clear")
+        self.assertEqual([d["id"] for d in self.skill()], [got[0]["id"]])
+        with self.assertRaises(SystemExit):
+            self.said("undo")
+        day_playground.save_skill(day, [])
+        with self.assertRaises(SystemExit):
+            self.said("undo")
+
+    def test_near_draws_the_closest_zones_or_says_there_is_none(self):
+        out = self.said("near", "1h")  # quiet candles: nothing to draw
+        self.assertIn("1h: no supply still standing.", out)
+        self.assertEqual(self.skill(), [])
+        shape = {-20: (100, 103, 99, 102), -19: (102, 103, 101, 102)}  # in, a pause
+        shape[-18] = (102, 104, 95, 96)  # out
+        for m in self.minutes:
+            h = (m[0] - self.NOW) // HOUR
+            if h in shape:
+                m[1:5] = shape[h]
+        out = self.said("near", "1h")
+        d = next(d for d in self.skill() if d["zone"]["side"] == "supply")
+        self.assertEqual(sorted(q["p"] for q in d["points"]), [101, 104], out)
+        n = len(self.skill())
+        self.said("near", "1h")  # in place of the ones before, never stacked
+        self.assertEqual(len(self.skill()), n)
+        with self.assertRaises(SystemExit):
+            self.said("near", "7m")
+
+    def test_a_zone_his_way_and_his_word_on_it_is_kept(self):
+        """The near wick of the pause, the furthest wick of the whole turn (his rule, 23 Dec 2026)."""
+        for m in (
+            self.minutes
+        ):  # 06:00 comes in, 07:00 pauses, 08:00 drops, with the highest wick
+            h = (m[0] - self.NOW) // HOUR
+            if h in (-3, -2, -1):
+                hi, lo, close = {
+                    -3: (103, 95, 102),
+                    -2: (102, 98, 101),
+                    -1: (104, 90, 91),
+                }[h]
+                m[1:5] = [100, hi, lo, close]
+        self.said("zone", "1h", "supply", "07:00")
+        self.said("zone", "1h", "demand", "08:00", "08:59")
+        self.said("line", "101", "no", "zone")
+        edges = lambda d: sorted(q["p"] for q in d["points"])  # noqa: E731
+        supply, demand = self.skill()[:2]
+        self.assertEqual((edges(supply), edges(demand)), ([98, 104], [90, 104]))
+        self.assertIn("no zone", self.said("zones"))
+        his = {**demand, "points": [{**q, "p": q["p"] + 1} for q in demand["points"]]}
+        day_playground.change_skill({"id": self.ID, "edit": [his]})
+        out = self.said("yes")
+        self.assertIn("1 right the first time, 1 corrected, 0 wrong", out)
+        with self.assertRaises(SystemExit):
+            self.said("yes")  # both have his word
+        with self.assertRaises(SystemExit):
+            self.said("yes", "3")  # a line is no zone
+        self.said("no", "1", "price", "never", "paused", "there")
+        self.assertIn(
+            "0 right the first time, 1 corrected, 1 wrong", self.said("zones")
+        )
+        kept = {r["side"]: r for r in self.t.judged()}
+        self.assertEqual(kept["demand"]["claude"], [90, 104])
+        self.assertEqual(kept["demand"]["his"], [91, 105])
+        self.assertIsNone(kept["supply"]["his"])
+        self.assertTrue(all(c[0] < self.NOW for c in kept["supply"]["candles"]))
+        self.assertNotRegex(json.dumps(list(kept.values())), "BTC|2024")
+
+    def test_a_position_is_played_by_the_strict_player_and_counted_once(self):
+        with self.assertRaises(SystemExit):
+            self.said("play")
+        with self.assertRaises(SystemExit):
+            self.said("pos", "long", "100", "101", "102")
+        self.said("pos", "long", "100", "98", "104")
+        out = self.said("play")
+        self.assertIn("long, at the market: filled d+0 Tue 09:00.", out)
+        self.assertIn("Ended at the target, d+0 Tue 09:04: +2.00R.", out)
+        self.assertGreaterEqual(day_playground.where()["moment"], self.NOW + 5 * 60000)
+        self.said("play")
+        self.assertIn("Set blind: 1 played, 1 won, +2.00R in all.", self.said("score"))
+
+    def test_a_limit_never_reached_is_no_trade(self):
+        self.said("pos", "long", "90", "88", "96")
+        self.assertIn("Not filled after 1 day.", self.said("play", "1"))
+        self.assertIn("Set blind: 0 played", self.said("score"))
+
+    def test_a_quiet_hour_before_the_moment_still_has_its_last_candle(self):
+        self.minutes = [m for m in self.minutes if m[0] < self.NOW - HOUR]
+        self.assertIn("d+0 Tue 07:55", self.said("candles", "5m", "1"))
+        self.assertEqual(len(self.said("candles", "5m", "3").splitlines()), 4)
+
+    def test_what_cannot_be_done_is_said_in_words(self):
+        for args, words in (
+            (("draw", "nofile.json"), "No file nofile.json."),
+            (("draw", __file__), "no JSON"),
+            (("play", "0"), "1 or more"),
+            (("go", "--show", "5000"), "1 to 1000"),
+            (("go", "d-400 09:00"), "No candles there"),
+        ):
+            if args[0] == "play":
+                self.said("pos", "long", "100", "98", "104")
+            with self.assertRaises(SystemExit) as e:
+                self.said(*args)
+            self.assertIn(words, str(e.exception))
+
+    def test_a_time_inside_a_candle_means_that_candle_and_a_letter_is_free(self):
+        self.said("zone", "1h", "demand", "07:20", "07:40")
+        self.assertEqual(self.skill()[-1]["points"][0]["t"], self.NOW - 2 * HOUR)
+        self.said("select", "5m", "08:03", "08:21", "A")
+        self.said("select", "5m", "08:30", "08:40")
+        self.assertEqual([d["style"]["text"] for d in self.skill()[1:]], ["A", "B"])
+        monday = self.t.opened(T0 + 9 * HOUR, 10080 * 60000)
+        self.assertEqual(monday, T0 + HOUR - 24 * HOUR)  # Monday 01:00 in Berlin
+
+    def test_a_position_says_its_order_and_how_far_it_is(self):
+        self.assertIn(
+            "limit, the price is 100.00, 1.0% away.",
+            self.said("pos", "long", "99", "98", "102"),
+        )
+        self.assertIn("stop order", self.said("pos", "long", "150", "140", "170"))
+        self.assertIn("at the market", self.said("pos", "short", "100", "101", "98"))
+
+    def test_the_skill_draws_a_file_in_berlin_time(self):
+        pts = [{"t": "09:00", "p": p} for p in (100, 99, 102)]
+        items = {"drawings": [{"tool": "long", "points": pts, "at": "09:05"}]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump(items, f)
+        try:
+            self.said("draw", f.name)
+        finally:
+            os.unlink(f.name)
+        out = self.said("where")
+        self.assertEqual(self.skill()[0]["points"][0]["t"], self.NOW)
+        # at 09:00 it is not on his chart yet, so where only counts it. At 09:05 it is
+        self.assertIn("1 drawing lies after this moment.", out)
+        self.assertNotIn("102.0", out)
+        self.said("go", "+1")
+        self.assertIn(
+            "long at d+0 Tue 09:00: entry 100.0, stop 99.0, target 102.0 (2.00R), shown from d+0 Tue 09:05",
+            self.said("where"),
+        )
 
 
 if __name__ == "__main__":

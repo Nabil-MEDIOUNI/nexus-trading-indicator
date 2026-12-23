@@ -2,7 +2,7 @@
 // stands or ended, and the right dot stayed at the drawn width, in the middle of the box). The dot, its reach and the body
 // cover the painted box on every chart: a trade that ended after its drawn width, one that ended inside it, one still open in
 // a replay, where the dot follows. Run: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-position-edge.spec.js
-const { test, expect, ALGO, seedReadable } = require("./fixtures");
+const { test, expect, ALGO, seedBlind, blindUrl } = require("./fixtures");
 const { chartStart, openChart } = require("./chart-helpers");
 const { seed, idOf, openReviews } = require("./reviews-helpers");
 
@@ -86,13 +86,13 @@ test.describe("a position's right edge", () => {
 
   test("a playground day: the dot and the body cover the painted box", async ({ page, app }) => {
     const SHIFT = Date.parse("2024-03-05T00:00Z") - Date.parse("2026-09-18T00:00Z"), KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }, MS = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 };
-    await page.route(/\/api\/candles\?/, (route) => { // the saved ALGO candles stand in for BTC on 5 Mar 2024 (day-playground.spec.js)
+    await page.route(/\/api\/playground\/candles\?/, (route) => { // the saved ALGO candles stand in for BTC on 5 Mar 2024 (day-playground.spec.js)
       const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), k = KEY[tf], from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
       const candles = k ? ALGO[k].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time >= from && b.time + MS[k] <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [];
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "BTC", tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
     });
-    seedReadable(app, { BTC: ["2024-03-05"] });
-    await page.goto(`${app.url}/chart/BTC/5m?play=1&d=gypic&t=720`);
+    seedBlind(app);
+    await page.goto(app.url + blindUrl(720));
     await expect(page.locator("#rpTime")).toHaveText("Tue 12:00");
     await page.waitForFunction(() => ChartView.tools && ChartView.chart.bars.length > 100 && NexusPlay.loaded);
     await endedLater(page); await endedInside(page); await openInAReplay(page);

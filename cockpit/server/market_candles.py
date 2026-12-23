@@ -1,6 +1,7 @@
 """The server's candles: the one candle store, the stored minutes of a coin, the chart's long ranges, how far the
 history has come, and the handler's candle answer."""
 
+import datetime
 import os
 import threading
 import time
@@ -133,11 +134,22 @@ def minutes_of(coin, frm, to):
     return out
 
 
-def cut_candles(coin, rows, cut):
+def closes_at(tf, t):
+    """When the candle of a timeframe that opens at t closes. A month is its calendar month."""
+    if tf != "1M":
+        return t + candle_store.TF_MS.get(tf, 7 * 86400000)  # the store has no week
+    d = datetime.datetime.fromtimestamp(t / 1000, datetime.UTC)
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return int(datetime.datetime(y, m, 1, tzinfo=datetime.UTC).timestamp() * 1000)
+
+
+def cut_candles(coin, tf, rows, cut):
     """Candles as they stood at the moment cut (ms): none that opens at or after it, and the one around it built from the
-    stored minutes before it only. A chart cut at a trade's order (Mine or not mine) never holds a price from after it."""
+    stored minutes before it only. A chart cut at a trade's order (Mine or not mine) never holds a price from after it.
+    A last candle that closed by the cut stays as it is (23 Dec 2026: an older window, asked as the chart scrolls left, had
+    every minute from there to the cut in its last candle)."""
     keep = [list(r) for r in rows if r[0] < cut]
-    if keep:
+    if keep and closes_at(tf, keep[-1][0]) > cut:
         last = keep[-1]
         ms = [m for m in minutes_of(coin, last[0], cut - 60000) if m[0] < cut]
         if ms:
@@ -372,7 +384,9 @@ class MarketRoutes:
                 )
             )
             got = dict(got) if isinstance(got, dict) else {"candles": got}
-            got["candles"] = cut_candles(one("coin"), got.get("candles") or [], cut)
+            got["candles"] = cut_candles(
+                one("coin"), one("tf"), got.get("candles") or [], cut
+            )
             got["forming"] = None
             self._json(200, got)
             return

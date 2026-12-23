@@ -155,7 +155,7 @@ const ChartShare = (function () {
     return { n, id: d.id, tool: d.tool, name: DrawTools.NAMES[d.tool], by: tools.byClaude(d) ? "claude" : "trader", text: (d.style && d.style.text) || undefined, points: st ? [{ t: Math.min(...T), p: Math.min(...P) }, { t: Math.max(...T), p: Math.max(...P) }] : d.points.map((q) => ({ t: q.t, p: q.p })), stroke: st || undefined, run: d.tool === "select" ? tools.runOf(d) || undefined : undefined, pane: d.pane, shown: tools.shownNow(d) };
   }
   function facts(what) {
-    const nc = ChartView.chart, v = nc.viewSpan(), m = nc.moment(), play = window.NexusPlay ? { coin: NexusPlay.coin, from: NexusPlay.from } : null, last = nc.bars[nc.bars.length - 1];
+    const nc = ChartView.chart, v = nc.viewSpan(), m = nc.moment(), play = window.NexusPlay ? { id: NexusPlay.id, start: NexusPlay.start } : null, last = nc.bars[nc.bars.length - 1];
     return { coin: ChartView.coinShown || "", tf: ChartView.view.tf, moment: m == null ? null : m, replay: !!nc.replay.on, dateHidden: ChartView.dateHidden(), play, page: location.pathname, from: v ? v.from : null, price: last.close, selected: what ? what.id : null, chart: ChartView.chartKey(), drawings: ChartView.tools.named().map(({ n, d }) => factsOf(d, n)), later: ChartView.tools.laterCount() };
   }
   const base64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("The picture could not be read.")); r.readAsDataURL(blob); });

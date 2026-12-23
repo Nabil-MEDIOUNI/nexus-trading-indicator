@@ -14,6 +14,8 @@ import unittest
 
 import test_server  # first: it points every folder at a temporary one
 
+import blind_days
+import blind_helper
 import data_home
 import day_playground
 import drawing_changes
@@ -23,9 +25,26 @@ import simulator_rounds
 from http_utils import HttpError
 
 PNG = shown_charts.PNG + b"\0" * 40
-FROM = "2024-03-10T23:00Z"  # Monday 11 March 2024, a day no other test uses
-DATE = "2024-03-11"
+DATE = "2024-03-11"  # a Monday no other test uses
+DAY = "bbbbbbbbbb"  # its id as a blind day
+HOUR = 3600000
 NINE = readable_days.midnight(DATE) + 9 * 3600000
+
+
+_candles = blind_days.candles
+
+
+def setUpModule():
+    """The day's minutes come from the test's own table: a test server opens no candle store."""
+    blind_helper.day("BTC", DATE, DAY)
+    read = tool().minutes_of
+    blind_days.candles = lambda day_id, tf, a, b, until=None: {
+        "candles": read("BTC", a, b + 1)
+    }
+
+
+def tearDownModule():
+    blind_days.candles = _candles
 
 
 def tool():
@@ -82,10 +101,13 @@ class ShownCharts(test_server.ServerCase):
         self.assertTrue(
             shown_charts.shared_dir().startswith(os.environ["NEXUS_JOURNAL_DIR"])
         )
-        shown_charts.save(body({"coin": "BTC", "play": {"coin": "BTC", "from": FROM}}))
+        shown_charts.save(body({"coin": "BTC", "play": {"id": DAY}}))
         f = shown_charts.last()
         self.assertEqual(os.path.dirname(f["png"]), shown_charts.day_dir())
-        self.assertEqual(f["play"]["date"], DATE)
+        self.assertEqual(
+            (f["play"], f["coin"]),
+            ({"id": DAY, "start": readable_days.midnight(DATE)}, ""),
+        )
         with open(f["png"], "rb") as g:
             self.assertEqual(g.read(), PNG)
 
@@ -119,7 +141,8 @@ class ShownCharts(test_server.ServerCase):
             body(png=shown_charts.PNG + b"\0" * shown_charts.MOST_PNG),
             {**body(), "facts": []},
             body({"drawings": "x"}),
-            body({"play": {"coin": "../..", "from": FROM}}),
+            body({"play": {"id": "../.."}}),
+            body({"play": {"id": "0000000000"}}),
             body({"play": "BTC"}),
         ):
             with self.assertRaises(HttpError, msg=str(bad)[:80]):
@@ -135,7 +158,7 @@ class ShownCharts(test_server.ServerCase):
                     "coin": "BTC",
                     "tf": "5m",
                     "moment": NINE + 900000,
-                    "play": {"coin": "BTC", "from": FROM},
+                    "play": {"id": DAY},
                     "selected": "select-1",
                     "drawings": [
                         {
@@ -155,10 +178,10 @@ class ShownCharts(test_server.ServerCase):
         self.assertGreater(got["at"], 0)
         out = said("where")
         self.assertIn("Picture: " + shown_charts.last()["png"], out)
-        self.assertIn("BTC 5m, at 09:15 Berlin", out)
-        self.assertIn("#1 Claude's number '1': 09:00 at 100", out)
+        self.assertIn(": 5m, at d+0 Mon 09:15 Berlin", out)
+        self.assertIn("#1 Claude's number '1': d+0 Mon 09:00 at 100", out)
         self.assertIn(
-            "#2 selected candles A on 5m: 2 candles, first 09:00, last 09:05, ends 09:10, highest wick 101.5, "
+            "#2 selected candles A on 5m: 2 candles, first d+0 Mon 09:00, last d+0 Mon 09:05, ends d+0 Mon 09:10, highest wick 101.5, "
             "lowest wick 99.5, open 100.0, close 101.0, the one he picked",
             out,
         )
@@ -230,9 +253,7 @@ class NothingLater(test_server.ServerCase):
         self.assertEqual(shown_charts.last()["drawings"], [RUN])
 
     def test_where_reads_his_drawings_of_the_day_up_to_the_moment(self):
-        day_playground.set_where(
-            {"coin": "BTC", "from": FROM, "moment": self.AT, "tf": "5m"}
-        )
+        day_playground.set_where({"id": DAY, "moment": self.AT, "tf": "5m"})
         db = minutes(
             [(100 + i, 101 + i, 99 + i, 100.5 + i) for i in range(5)]
             + [(50, 999, 11, 60)] * 6
@@ -241,8 +262,7 @@ class NothingLater(test_server.ServerCase):
         try:
             day_playground.save_mine(
                 {
-                    "coin": "BTC",
-                    "from": FROM,
+                    "id": DAY,
                     "put": [
                         {**RUN, "points": pts((0, 999), (10, 11)), "tf": "5m"},
                         {"id": "t", "tool": "trend", "points": pts((0, 100), (9, 888))},
@@ -256,9 +276,11 @@ class NothingLater(test_server.ServerCase):
             db.execute("DELETE FROM m1 WHERE pair='BTC'")
             db.commit()
             db.close()
-        his = out[out.index("His drawings") :]
+        his = out[out.index("His drawings") : out.index("The chart he copied")]
         self.assertIn("His drawings: 2", his)
-        self.assertIn("1 candle, first 09:00, last 09:00, ends 09:05", his)
+        self.assertIn(
+            "1 candle, first d+0 Mon 09:00, last d+0 Mon 09:00, ends d+0 Mon 09:05", his
+        )
         self.assertIn("highest wick 105.0, lowest wick 99.0", his)
         self.assertIn("close 104.5", his)
         self.assertIn("1 drawing lies after this moment.", his)
@@ -297,14 +319,15 @@ class ClaudeDrawsAnywhere(test_server.ServerCase):
             self.assertEqual(ask()[1]["drawings"], [])
 
     def test_a_day_of_the_playground_keeps_its_own_way(self):
-        shown_charts.save(body({"coin": "BTC", "play": {"coin": "BTC", "from": FROM}}))
-        self.assertIn("BTC " + DATE, self.draw([ITEM], "--shown"))
+        shown_charts.save(body({"coin": "BTC", "play": {"id": DAY}}))
+        day_playground.set_where({"id": DAY, "moment": NINE, "tf": "5m"})
+        self.assertIn("1 drawings.", self.draw([ITEM], "--shown"))
         self.assertEqual(
-            [d["id"] for d in day_playground.drawings("BTC", FROM)["skill"]],
+            [d["id"] for d in day_playground.drawings(DAY)["skill"]],
             ["skill-1"],
         )
         said("clear", "--shown")
-        self.assertEqual(day_playground.drawings("BTC", FROM)["skill"], [])
+        self.assertEqual(day_playground.drawings(DAY)["skill"], [])
 
     def test_a_chart_without_a_name_is_refused(self):
         for bad in (None, "", 5, "x" * 301):
@@ -321,10 +344,11 @@ class ClaudeDraws(test_server.ServerCase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump({"drawings": items}, f)
         try:
-            said("draw", f.name, "--coin", "BTC", "--date", DATE)
+            day_playground.set_where({"id": DAY, "moment": NINE + HOUR, "tf": "5m"})
+            said("draw", f.name)
         finally:
             os.unlink(f.name)
-        return day_playground.drawings("BTC", FROM)["skill"]
+        return day_playground.drawings(DAY)["skill"]
 
     def test_every_tool_and_these_candles_from_the_stored_minutes(self):
         one = [{"t": "09:00", "p": 100}]
@@ -387,9 +411,7 @@ class ClaudeDraws(test_server.ServerCase):
         api = self.api
 
         def call(**b):
-            return api.call(
-                "POST", "/api/playground/skill", {"coin": "BTC", "from": FROM, **b}
-            )
+            return api.call("POST", "/api/playground/skill", {"id": DAY, **b})
 
         ids = [d["id"] for d in call(drop=["skill-2"])[1]["skill"]]
         self.assertEqual(ids, ["skill-1", "skill-3"])

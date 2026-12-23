@@ -4,7 +4,7 @@
 // clock and speed, a pasted copy stands beside its original, Escape lets go of one thing at a time.
 // Run one file at a time: PW_CHANNEL=chrome npx playwright test cockpit/e2e/chart-controls.spec.js
 const fs = require("fs");
-const { test, expect, seedReadable, ALGO, ASOF, installKraken, installSocket } = require("./fixtures");
+const { test, expect, ALGO, ASOF, installKraken, installSocket, seedBlind, blindUrl, BLIND_ID } = require("./fixtures");
 const { chartStart, openChart, barFaults } = require("./chart-helpers");
 const { fakeCoins, show } = require("./fake-coins");
 
@@ -441,25 +441,24 @@ test.describe("on the live chart", () => {
 
 test.describe("on a day of the playground", () => {
   test.use({ system: false });
-  const DAY = "/chart/BTC/5m?play=1&d=gypic&t=60"; // 5 Mar 2024, 01:00 Berlin, as in day-playground.spec.js
+  const DAY = blindUrl(60); // 5 Mar 2024, 01:00 Berlin, as in day-playground.spec.js
   const SHIFT = Date.parse("2024-03-05T00:00Z") - Date.parse("2026-09-18T00:00Z"), KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }, MS = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 };
   test.beforeEach(async ({ page, app }) => {
-    seedReadable(app, { BTC: ["2024-03-05"] });
-    await page.route(/\/api\/candles\?/, (route) => {
+    seedBlind(app);
+    await page.route(/\/api\/playground\/candles\?/, (route) => {
       const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), key = KEY[tf], from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
       const candles = key ? ALGO[key].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time >= from && b.time + MS[key] <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [];
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
     });
   });
   const open = async (page, app) => { await page.goto(app.url + DAY); await expect(page.locator("#rpTime")).toHaveText("Tue 01:00"); await page.waitForTimeout(400); };
-  const day = async (app) => (await (await fetch(`${app.url}/api/playground/drawings?coin=BTC&from=2024-03-04T23:00Z`)).json()).mine;
+  const day = async (app) => (await (await fetch(`${app.url}/api/playground/drawings?id=${BLIND_ID}`)).json()).mine;
 
-  test("a drawing's settings keep the hidden date hidden, and say it once it is shown", async ({ page, app }) => {
+  test("a drawing's settings never say the hidden date", async ({ page, app }) => {
     await open(page, app);
     await draw(page, "rect", [300, 200], [420, 260]);
     const coords = async () => { await page.locator("#dtSet").click(); await page.locator('#dtDlg [data-tab="coords"]').click(); const t = await page.locator("#dtDlg").innerText(); await page.keyboard.press("Escape"); return t; };
     const hidden = await coords(); expect(hidden).not.toMatch(/20\d\d|\b(Jan|Feb|Mar|Apr)\b/); expect(hidden).toMatch(/(Mon|Tue) \d\d:\d\d/);
-    await page.locator("#playDate").click(); expect(await coords()).toMatch(/Mar 2024/);
   });
 
   test("the copied replay link never says the hidden date", async ({ page, app }) => {
@@ -490,7 +489,7 @@ test.describe("on a day of the playground", () => {
     await expect.poll(async () => (await day(app)).map((d) => d.id).includes(a)).toBe(false);
     // an old change of a, kept in another browser since before the delete, arrives now
     const from = Date.parse("2024-03-04T23:00Z");
-    const r = await fetch(`${app.url}/api/playground/drawings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coin: "BTC", from: "2024-03-04T23:00Z", put: [{ id: a, tool: "horzray", points: [{ t: from, p: 1 }], style: {} }], drop: [], ages: { [a]: 3600000 } }) });
+    const r = await fetch(`${app.url}/api/playground/drawings`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: BLIND_ID, put: [{ id: a, tool: "horzray", points: [{ t: from, p: 1 }], style: {} }], drop: [], ages: { [a]: 3600000 } }) });
     expect(r.status, await r.text()).toBe(200); expect((await day(app)).map((d) => d.id)).not.toContain(a); expect((await day(app)).map((d) => d.id)).toContain(b);
   });
 
@@ -503,12 +502,10 @@ test.describe("on a day of the playground", () => {
     }
   });
 
-  for (const w of [390, 480, 560, 650, 700, 1024, 1440]) test(`the replay bar at ${w} px shows the clock and the speed, the date hidden and shown`, async ({ page, app }) => {
+  for (const w of [390, 480, 560, 650, 700, 1024, 1440]) test(`the replay bar at ${w} px shows the clock and the speed`, async ({ page, app }) => {
     await page.setViewportSize({ width: w, height: w < 700 ? 844 : 800 });
     await open(page, app);
     expect(await barFaults(page)).toEqual([]); await shot(page, `play-${w}`);
-    await page.locator("#playDate").click(); await expect(page.locator("#rpTime")).toContainText("2024");
-    expect(await barFaults(page)).toEqual([]); await shot(page, `play-date-${w}`);
   });
 });
 

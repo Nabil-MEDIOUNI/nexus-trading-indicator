@@ -8,6 +8,7 @@ The sessions stay on the New York clock the Nexus indicator anchors them to. Sta
 on Windows): the offsets are worked out per date."""
 
 import calendar
+import functools
 import re
 import datetime
 
@@ -36,6 +37,7 @@ def _utc(year, month, day, hour=0):
     return calendar.timegm((year, month, day, hour, 0, 0)) * 1000
 
 
+@functools.lru_cache(maxsize=4096)  # pure: asked for every day of the pool
 def _sunday(year, month, nth):
     """The nth Sunday of a month (nth -1: the last), as a day of the month."""
     days = [

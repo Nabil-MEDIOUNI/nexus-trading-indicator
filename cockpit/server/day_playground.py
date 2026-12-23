@@ -2,21 +2,23 @@
 starts, at 01:00 Berlin. From there he moves back and forward as far as he wants, past the day (a position can be a swing
 trade). Start over takes him back to 01:00 of the day, and Previous and Next go to the same market's neighbouring days.
 
+Every day is blind, for him and for Claude (23 Dec 2026): an id in place of its market and date, shown times and prices
+(blind_days.py). Nothing here says or keeps a market or a date but the sealed record.
+
 Only his 7 markets, only readable weekdays (80 percent of their 5 minute candles there), only days wholly inside the Study
-weeks: the Check weeks and the exam year stay sealed for the years test. Every day dealt is logged as seen, so a later test
-can leave it out.
+weeks: the Check weeks and the exam year stay sealed for the years test. Every day dealt is known to the record, so it is
+never dealt again as a random one, nor a day of the same market two weeks around it, nor any day whose date was once shown.
 
   GET  /play                                     a random day: the chart's address of it (302)
-  GET  /api/playground/day?go=random|prev|next&coin=&from=   {coin, date, weekday, href} of the day asked
-  GET  /api/playground/marks?coin=&from=         his marks of that day
-  POST /api/playground/marks {coin, from, moment, tf}  one mark saved: the moment he flagged
-  POST /api/playground/where {coin, from, moment, tf}  where he is: the page says it as he plays (the skill reads it)
+  GET  /api/playground/day?go=random|prev|next&id=   {id, weekday, href} of the day asked
+  GET  /api/playground/candles?id=&tf=&from=&to= the day's candles, in its shown times and prices
+  POST /api/playground/where {id, moment, tf}    where he is: the page says it as he plays (the skill reads it)
   GET  /api/playground/where                     where he is now
-  GET  /api/playground/drawings?coin=&from=      the day's drawings: the skill's ({skill}) and his own ({mine})
-  POST /api/playground/drawings {coin, from, drawings}   his own drawings of the day, kept beside the day, never in the
-                                                 coin's saved drawings
-  POST /api/playground/skill {coin, from, put, drop}   Claude's drawings he keeps as his own or clears leave the day, an
-                                                 undo brings them back
+  GET  /api/playground/drawings?id=              the day's drawings: the skill's ({skill}), his own ({mine}), and where Claude
+                                                 asked the page to go ({go})
+  POST /api/playground/drawings {id, drawings}   his own drawings of the day, kept beside the day, never in the coin's
+  POST /api/playground/skill {id, put, drop}     Claude's drawings he keeps as his own or clears leave the day, an undo
+                                                 brings them back
 
 He talks with Claude outside the platform (the trader, 21 Dec 2026: "i don't expect to talk within the platform"). The
 platform shows what the skill draws, on the day's chart: tools/playground.py writes it, the page shows each drawing once the
@@ -28,8 +30,11 @@ import datetime
 import json
 import os
 import random
+import re
 import threading
+import urllib.parse
 
+import blind_days
 import chart_drawings
 import drawing_changes
 import clock
@@ -86,15 +91,13 @@ def pool():
         return out
 
 
-def href(coin, date):
-    """The chart's address of a day: the replay at 01:00 of that day (`day` names the day). The replay has no edge: back
-    and forward as far as he wants (the trader, 21 Dec 2026: a position can run past the day, a swing trade)."""
-    start = readable_days.midnight(date)
-    return f"/chart/{coin}/5m?play=1&d={_base36(start // 60000)}&t=60"
+def href(r):
+    """The chart's address of a day: its id, its shown 00:00 (d) and the replay's minute from it. It names nothing."""
+    d = _base36(blind_days.start(r) // 60000)
+    return f"/chart/{blind_days.COIN}/5m?play=1&b={r['id']}&d={d}&t=60"
 
 
 def _base36(n):
-    """The day in the address: its Berlin 00:00 in minutes, base 36, so the address bar shows no readable date."""
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     s = ""
     while n:
@@ -103,113 +106,117 @@ def _base36(n):
     return s or "0"
 
 
-def _answer(coin, date, how):
-    with open(os.path.join(_dir(), "days.jsonl"), "a", encoding="utf-8") as f:
-        f.write(
-            json.dumps({"at": clock.now_ms(), "coin": coin, "date": date, "how": how})
-            + "\n"
-        )
-    wd = datetime.date.fromisoformat(date).strftime("%A")
-    return {"coin": coin, "date": date, "weekday": wd, "href": href(coin, date)}
+def _answer(r):
+    wd = datetime.date.fromisoformat(r["date"]).strftime("%A")
+    return {"id": r["id"], "weekday": wd, "href": href(r)}
 
 
-def _date_of_from(q):
-    try:
-        return readable_days.date_of(
-            int(
-                datetime.datetime.strptime(q, "%Y-%m-%dT%H:%MZ")
-                .replace(tzinfo=datetime.timezone.utc)
-                .timestamp()
-                * 1000
-            )
-        )
-    except (TypeError, ValueError):
-        raise HttpError(
-            400,
-            "bad_request",
-            "The day: its first minute, as the chart's address gives it.",
-        ) from None
+NEAR = 14  # days: a random day of the same market this close to one he has played would show him what he knows
 
 
-def day(go="random", coin=None, frm=None):
-    """The day asked: a random one of every market, or the same market's previous or next day."""
-    p = pool()
+def _dates_named():
+    """The dates of the days dealt before they were blind: he and Claude saw them, so no market is dealt on them."""
+    out = set()
+    for name in ("days.jsonl", "marks.jsonl"):
+        try:
+            with open(os.path.join(_dir(), name), encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        out.add(json.loads(line).get("date"))
+                    except (ValueError, AttributeError):
+                        continue
+        except OSError:
+            continue
+    return out
+
+
+def _fresh(coin, dates, named):
+    """The days of a market that nothing dealt before comes near."""
+    ord_of = lambda d: datetime.date.fromisoformat(d).toordinal()  # noqa: E731
+    seen = [ord_of(r["date"]) for r in blind_days.rows().values() if r["coin"] == coin]
+    return [
+        d
+        for d in dates
+        if d not in named and all(abs(ord_of(d) - x) > NEAR for x in seen)
+    ]
+
+
+def _dealable(coin, dates):
+    first = blind_days.first_date(coin) if dates else None
+    last = blind_days.last_date()
+    return [d for d in dates if first <= d <= last] if first else []
+
+
+def day(go="random", day_id=None):
+    """The day asked: a random one of every market, or the same unnamed market's previous or next day."""
+    p, rnd = pool(), random.SystemRandom()
     if go == "random":
-        pairs = [(c, d) for c in MARKETS for d in p.get(c, [])]
-        if not pairs:
-            raise HttpError(
-                409,
-                "no_day",
-                "No day can be dealt yet. The days are counted once the history is in.",
-            )
-        c, d = random.SystemRandom().choice(pairs)
-        return _answer(c, d, "random")
-    if go not in ("prev", "next"):
-        raise HttpError(400, "bad_request", "Go: random, prev or next.")
-    if coin not in MARKETS:
-        raise HttpError(
-            400, "bad_request", "The market: one of " + ", ".join(MARKETS) + "."
-        )
-    date, days = _date_of_from(frm), p.get(coin, [])
-    i = (
-        bisect.bisect_left(days, date) - 1
-        if go == "prev"
-        else bisect.bisect_right(days, date)
-    )
-    if not 0 <= i < len(days):
+        named = _dates_named()
+        # the market first, each as likely as the other: a market with more days would be the better guess
+        for c in rnd.sample(MARKETS, len(MARKETS)):
+            ds = _fresh(c, _dealable(c, p.get(c, [])), named)
+            for d in rnd.sample(ds, min(5, len(ds))):
+                r = blind_days.make(c, d, "random")
+                if r:
+                    return _answer(r)
         raise HttpError(
             409,
             "no_day",
-            f"No {'earlier' if go == 'prev' else 'later'} day of {coin} in the Study weeks.",
+            "No day can be dealt yet. The days are counted once the history is in.",
         )
-    return _answer(coin, days[i], go)
-
-
-def marks(coin, frm):
-    date = _date_of_from(frm)
-    path = os.path.join(_dir(), "marks.jsonl")
-    if not os.path.exists(path):
-        return {"marks": []}
-    with open(path, encoding="utf-8") as f:
-        rows = [json.loads(x) for x in f if x.strip()]
-    return {
-        "marks": [m for m in rows if m.get("coin") == coin and m.get("date") == date]
-    }
-
-
-def save_mark(body):
-    body = body if isinstance(body, dict) else {}
-    coin, note, tf = (
-        body.get("coin"),
-        str(body.get("note") or "").strip(),
-        str(body.get("tf") or ""),
+    if go not in ("prev", "next"):
+        raise HttpError(400, "bad_request", "Go: random, prev or next.")
+    now = blind_days.one(day_id)
+    days = _dealable(now["coin"], p.get(now["coin"], []))
+    i = (
+        bisect.bisect_left(days, now["date"]) - 1
+        if go == "prev"
+        else bisect.bisect_right(days, now["date"])
     )
+    while 0 <= i < len(days):
+        r = _neighbour(now, days[i], go)
+        if r:
+            return _answer(r)
+        i += -1 if go == "prev" else 1
+    raise HttpError(
+        409,
+        "no_day",
+        f"No {'earlier' if go == 'prev' else 'later'} day of this market can be dealt.",
+    )
+
+
+def _neighbour(now, date, how):
+    """The neighbouring day under one id for as long as he goes to and fro: its drawings come back with it."""
+    root = now.get("root") or now["id"]
+    for r in blind_days.rows().values():
+        if root in (r["id"], r.get("root")) and r["date"] == date:
+            return r
+    return blind_days.make(now["coin"], date, how, root=root)
+
+
+def old_day(coin, code):
+    """The address a day had before it was blind (its market and its true 00:00): the same day under an id, with the
+    drawings he made on it. None when that is no day of his markets."""
+    try:
+        date = readable_days.date_of(int(code, 36) * 60000)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
     if coin not in MARKETS:
-        raise HttpError(
-            400, "bad_request", "The market: one of " + ", ".join(MARKETS) + "."
-        )
-    date = _date_of_from(body.get("from"))
-    moment = body.get("moment")
-    start = readable_days.midnight(date)
-    if not isinstance(moment, int) or not start <= moment < readable_days.midnight(
-        readable_days.next_date(date)
-    ):
-        raise HttpError(
-            400, "bad_request", "The moment: a minute of the day on the chart."
-        )
-    if len(note) > 2000:
-        raise HttpError(400, "bad_request", "The note: 2,000 characters at most.")
-    m = {
-        "at": clock.now_ms(),
-        "coin": coin,
-        "date": date,
-        "moment": moment,
-        "tf": tf[:4],
-        "note": note,
-    }
-    with open(os.path.join(_dir(), "marks.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps(m) + "\n")
-    return {"mark": m}
+        return None
+    r = blind_days.make(coin, date, "old", key=f"old:{coin}:{date}")
+    if r is None:
+        return None
+    with _LOCK:
+        for who in ("mine", "skill"):
+            was = os.path.join(_dir(), "drawings", f"{coin}-{date}.{who}.json")
+            to = _file(r["id"], who)
+            if os.path.exists(was) and not os.path.exists(to):
+                got = _read(was, {})
+                got["drawings"] = [
+                    blind_days.drawing(r, d) for d in got.get("drawings", [])
+                ]
+                _write(to, got)
+    return r
 
 
 _LOCK = threading.Lock()  # one write of a day's drawings at a time
@@ -219,18 +226,64 @@ _LOCK = threading.Lock()  # one write of a day's drawings at a time
 TOOLS = chart_drawings.DRAWING_TOOLS
 
 
-def _file(coin, date, who):
+OLD = re.compile(r"^/chart/([A-Za-z0-9]+)/([0-9]+[A-Za-z])/?$")
+
+
+def is_old(path, query):
+    q = urllib.parse.parse_qs(query)
+    m = OLD.match(path)
+    return bool(m) and q.get("play") == ["1"] and m[1].upper() != blind_days.COIN
+
+
+def old_address(path, query):
+    """Where an address of before leads: the day under its id at the same minute, timeframe and drawing, or the Trials."""
+    m, q = OLD.match(path), urllib.parse.parse_qs(query)
+    one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+    r = old_day(m[1].upper(), one("d"))
+    if r is None:
+        return "/trials"
+    t = one("t") if re.fullmatch(r"-?\d{1,8}", one("t")) else "60"
+    draw = one("draw") if re.fullmatch(r"[\w-]{1,80}", one("draw")) else ""
+    tf = m[2] if m[2] in ("1m", "5m", "15m", "1h", "4h", "1d", "1w") else "5m"
+    to = href(r).replace("/5m?", f"/{tf}?").replace("&t=60", f"&t={t}")
+    return to + (f"&draw={draw}" if draw else "")
+
+
+def right_address(path, query):
+    """Where a wrong address of a blind day leads, None when it is right: an unknown day to the Trials, a wrong shown day or a
+    moment outside its candles to the day's own start (23 Dec 2026: they left an empty page with no way out)."""
+    m = OLD.match(path)
+    if not m or m[1].upper() != blind_days.COIN:
+        return None
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+    try:
+        r = blind_days.one(q.get("b"))
+    except HttpError:
+        return "/trials"
+    if q.get("trial"):
+        return None
+    good = urllib.parse.parse_qs(href(r).split("?")[1])["d"][0]
+    t = q.get("t", "")
+    inside = (
+        re.fullmatch(r"-?\d{1,7}", t)
+        and -blind_days.LEFT < int(t) * 60000 <= blind_days.RIGHT
+    )
+    return None if q.get("play") == "1" and q.get("d") == good and inside else href(r)
+
+
+ID = re.compile(r"^[0-9a-f]{10}$")
+
+
+def _file(day_id, who):
     d = os.path.join(_dir(), "drawings")
     os.makedirs(d, exist_ok=True)
-    return os.path.join(d, f"{coin}-{date}.{who}.json")
+    return os.path.join(d, f"{day_id}.{who}.json")
 
 
-def _day_of(coin, frm):
-    if coin not in MARKETS:
-        raise HttpError(
-            400, "bad_request", "The market: one of " + ", ".join(MARKETS) + "."
-        )
-    return _date_of_from(frm)
+def _known(day_id):
+    if not isinstance(day_id, str) or not ID.match(day_id):
+        raise HttpError(400, "bad_request", "The day: its id, from its address.")
+    return blind_days.one(day_id)["id"]
 
 
 def check_drawings(items):
@@ -274,21 +327,20 @@ def _write(path, data):
     os.replace(tmp, path)
 
 
-def drawings(coin, frm):
-    date = _day_of(coin, frm)
+def drawings(day_id):
+    day_id = _known(day_id)
     return {
-        "skill": _read(_file(coin, date, "skill"), {}).get("drawings", []),
+        "skill": _read(_file(day_id, "skill"), {}).get("drawings", []),
         "mine": drawing_changes.own_ids(
-            _read(_file(coin, date, "mine"), {}).get("drawings", [])
+            _read(_file(day_id, "mine"), {}).get("drawings", [])
         ),
+        "go": _read(os.path.join(_dir(), "go.json"), {}),
     }
 
 
 def save_mine(body):
     body = body if isinstance(body, dict) else {}
-    coin = body.get("coin")
-    date = _day_of(coin, body.get("from"))
-    path = _file(coin, date, "mine")
+    path = _file(_known(body.get("id")), "mine")
     whole = "drawings" in body
     if whole:  # the whole list
         items = check_drawings(body.get("drawings"))
@@ -314,55 +366,82 @@ def save_mine(body):
     return {"saved": len(items), "drawings": items}
 
 
-def save_skill(coin, date, items):
+def save_skill(day_id, items):
     """The skill's drawings of a day (tools/playground.py), each with the moment it shows from (`at`)."""
     _write(
-        _file(coin, date, "skill"),
+        _file(_known(day_id), "skill"),
         {"at": clock.now_ms(), "drawings": check_drawings(items)},
     )
 
 
+def edited(d, new):
+    """One of Claude's drawings as he left it, with the points it had before his first move. Moved back, it is as it was."""
+    took = ("points", "style", "template", "locked", "hidden")
+    out = {k: v for k, v in d.items() if k not in took and k != "was"}
+    out.update({k: new[k] for k in took if k in new})
+    was = d.get("was") or d["points"]
+    return out if out["points"] == was else {**out, "was": was}
+
+
 def change_skill(body):
-    """What he does with Claude's drawings: ids that leave (drop), and drawings an undo puts back (put). A drawing Claude has
-    drawn since under the same id stays as it is."""
+    """What he does with Claude's drawings: ids that leave (drop), drawings an undo puts back (put), and ones he moved or
+    restyled (edit). An edited one keeps its id, so its link still leads to it, and `was` holds the points Claude drew: his
+    correction, read by `where` (23 Dec 2026: a zone he corrected was lost at the next load). A drawing Claude has drawn since
+    under the same id stays as it is."""
     body = body if isinstance(body, dict) else {}
-    coin = body.get("coin")
-    date = _day_of(coin, body.get("from"))
+    day_id = _known(body.get("id"))
     put, drop = body.get("put") or [], body.get("drop") or []
     if not isinstance(drop, list) or not all(isinstance(x, str) for x in drop):
         raise HttpError(400, "bad_request", "The drawings that leave: a list of ids.")
+    edit = body.get("edit") or []
     check_drawings(put)
-    if not all(str(d.get("id", "")).startswith("skill-") for d in put):
+    check_drawings(edit)
+    if not all(str(d.get("id", "")).startswith("skill-") for d in put + edit):
         raise HttpError(400, "bad_request", "Only Claude's own drawings come back.")
-    path = _file(coin, date, "skill")
+    path = _file(day_id, "skill")
     with _LOCK:
         kept = [d for d in _read(path, {}).get("drawings", []) if d["id"] not in drop]
         ids = {d["id"] for d in kept}
         kept += [d for d in put if d["id"] not in ids]
+        now = {d["id"]: d for d in edit}
+        kept = [edited(d, now[d["id"]]) if d["id"] in now else d for d in kept]
         _write(path, {"at": clock.now_ms(), "drawings": kept})
     return {"skill": kept}
 
 
 def set_where(body):
+    """Where he is, and the furthest this day was ever played (`far`): a trade set before it was not blind any more."""
     body = body if isinstance(body, dict) else {}
-    coin = body.get("coin")
-    date = _day_of(coin, body.get("from"))
-    moment = body.get("moment")
-    if not isinstance(moment, int):
-        raise HttpError(
-            400, "bad_request", "The moment: a minute of the day on the chart."
-        )
-    w = {
-        "at": clock.now_ms(),
-        "coin": coin,
-        "date": date,
-        "from": body.get("from"),
-        "moment": moment,
-        "tf": str(body.get("tf") or "")[:4],
-    }
-    _write(os.path.join(_dir(), "where.json"), w)
+    day_id, moment = _known(body.get("id")), body.get("moment")
+    if not isinstance(moment, int) or isinstance(moment, bool):
+        raise HttpError(400, "bad_request", "The moment: a minute on the chart.")
+    with _LOCK:
+        path = _file(day_id, "far")
+        far = max(_read(path, {}).get("far", moment), moment)
+        _write(path, {"far": far})
+        w = {
+            "at": clock.now_ms(),
+            "id": day_id,
+            "start": blind_days.start(blind_days.one(day_id)),
+            "moment": moment,
+            "tf": str(body.get("tf") or "")[:4],
+            "far": far,
+        }
+        _write(os.path.join(_dir(), "where.json"), w)
     return w
 
 
 def where():
-    return _read(os.path.join(_dir(), "where.json"), {})
+    w = _read(os.path.join(_dir(), "where.json"), {})
+    return w if w.get("id") else {}  # one of before the days were blind names a market
+
+
+def send_to(day_id, moment, tf, fit=None):
+    """Claude moves the chart (tools/playground.py go, fit): the open page of the playground follows within a second."""
+    w = set_where({"id": day_id, "moment": moment, "tf": tf})
+    r = blind_days.one(day_id)
+    go = {"at": w["at"], "id": day_id, "moment": moment, "tf": tf, "href": href(r)}
+    if fit:
+        go["fit"] = fit
+    _write(os.path.join(_dir(), "go.json"), go)
+    return w

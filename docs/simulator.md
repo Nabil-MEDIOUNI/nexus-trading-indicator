@@ -96,6 +96,34 @@ from 121 days before it to 57 days after, so the weekday, the Berlin clock and e
 - **Settings:** his data (export, delete, start fresh), the comfort settings, the history keeper's status, his
   simulations with what he answered when each started, a new one, and Archive (never deleted).
 
+## The blind days
+
+Every day of the playground and every example of a Blind Trial hides its market and its date, from the trader and from
+Claude (his word, 23 December 2026: "we shall only know a price and time/day but no date and no market name").
+
+- **Dealt by chance.** First the market, each as likely, then a day of the Study weeks. Never a date shown before the days
+  were blind, never within 14 days of a day of the same market already dealt.
+- **Disguised on the server.** The time moves back by whole weeks into 1996 to 2005, to a year whose clock changes fall the
+  same way, so every session keeps its hours. The last price before the day reads 100, with six figures. The usual volume
+  reads 100. The chart starts 52 weeks before the day for every market, and there is no month chart. It ends 26 weeks after the day, for every day, and before the exam
+  year. Up to the present, the distance to the last candle was the date (found by a fresh agent on 23 December 2026).
+- **The truth** stands in one packed file beside the drawings (`playground/sealed.txt`). No answer, page, picture, link, log
+  or command holds it.
+
+What this does not stop, and what is done about it:
+
+| Limit | What is done |
+|---|---|
+| The record is packed, not encrypted, and the history is on this computer. An agent with file access could look | The skill forbids it. The real test runs an agent with one command and no file access, checked on 23 December 2026 |
+| A famous year can be known by its shape | 52 weeks only, far levels are not said by `read`, and nobody guesses the market |
+| The page's own requests hold candles after the moment, as every replay's do | The chart cuts them, and the commands never read past the moment. A trial's example is cut on the server |
+| The season stays: a session keeps its hours only while the clocks change on the same dates | It tells the month at most, never the year or the market |
+| A market's own price step can be worked out from many exact prices | The candles Claude reads have two decimals. A chart's own prices stay exact, or the zones and stops would be wrong |
+| A day replayed after its end is known | It is marked as played, and a trade set there is counted apart |
+
+`python cockpit/tools/blind_stress.py 30` deals random days, holds every candle against the raw history and reads
+everything the desk and the commands say for a name or a date.
+
 ## The market data
 
 Measured on 2026-11-19, read only, in the trader's own Kraken Prop account and against the public sources.

@@ -1,60 +1,140 @@
 // The day playground (web/day-playground.js, server/day_playground.py, the trader, 21 Dec 2026): Trials opens a random day of
 // his markets with the chart alone on the screen. No side panel: every control is in the chart's replay bar (Start over at
-// 01:00, Previous, Next and Random day, the date shown or hidden, a flag on the moment, Leave). The skill's drawings
+// 01:00, Previous, Next and Random day, Leave). Every day is blind: no market and no date on it (23 Dec 2026). The skill's drawings
 // (tools/playground.py) show only once the replay reaches their moment. The dealing, the marks, where he is and the drawings'
 // store are in tests/test_day_playground.py. Run one file at a time: PW_CHANNEL=chrome npx playwright test cockpit/e2e/day-playground.spec.js
-const { test, expect, seedReadable, ALGO } = require("./fixtures");
+const { test, expect, seedBlind, blindUrl, BLIND_ID, ALGO } = require("./fixtures");
 const fs = require("fs"), path = require("path");
 
 test.use({ system: false });
-const D = "gypic"; // 2024-03-04T23:00Z, Berlin 00:00 of 5 Mar 2024, in minutes, base 36
-const DAY = `/chart/BTC/5m?play=1&d=${D}&t=60`; // 01:00 Berlin in winter
+const BERLIN0 = Date.parse("2024-03-04T23:00Z");
+const DAY = blindUrl(60); // 5 Mar 2024, 01:00 Berlin in winter
 const NINE = Date.parse("2024-03-05T08:00Z"); // 09:00 Berlin
 // The test desk has no history: the saved ALGO candles of 18 Sep 2026 stand in for BTC on 5 Mar 2024, moved by whole days
 const SHIFT = Date.parse("2024-03-05T00:00Z") - Date.parse("2026-09-18T00:00Z");
 const TF_KEY = { "5m": "m5", "15m": "m15", "1h": "h1", "4h": "h4", "1d": "d" }, TF_MS = { m5: 300000, m15: 900000, h1: 3600000, h4: 14400000, d: 86400000 };
-const feed = (pg) => pg.route(/\/api\/candles\?/, async (route) => {
+const feed = (pg) => pg.route(/\/api\/playground\/candles\?/, async (route) => {
     const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), key = TF_KEY[tf];
     const from = Number(u.searchParams.get("from")), to = Number(u.searchParams.get("to"));
     const candles = key ? ALGO[key].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time >= from && b.time + TF_MS[key] <= to).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]) : [];
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: u.searchParams.get("coin"), tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
   });
-test.beforeEach(({ page }) => feed(page));
+test.beforeEach(async ({ page, app }) => { seedBlind(app); await feed(page); });
 
-test("Trials opens a random day, the chart alone, the date hidden until asked", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
+// the desk deals from its history, which a test desk has not: where /play leads is held by test_day_playground.py
+test("Trials opens a random day, the chart alone, and nothing on it says a market or a date", async ({ page, app }) => {
   await page.goto(app.url + "/trials");
-  await page.locator("#trPlay").click();
-  await expect(page).toHaveURL(/\/chart\/BTC\/5m\?.*play=1/);
+  await expect(page.locator("#trPlay")).toHaveAttribute("href", "/play");
+  await page.goto(app.url + DAY);
   await expect(page.locator("#rail")).toBeHidden();
   await expect(page.locator(".topbar")).toBeHidden();
   await expect(page.locator("#cvSide")).toBeHidden();
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
-  await page.locator("#playDate").click();
-  await expect(page.locator("#playDate")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#rpTime")).toContainText("5 Mar 2024"); // at once, before any step
-  await page.locator("#playDate").click();
+  await expect(page.locator("#playDate")).toHaveCount(0); // no way to show a date
+});
+
+// everything he and Claude can see or read off the page: words, tips, names for a screen reader, the title, the address, what
+// the browser keeps, what the page asks the desk, its menus, its messages, its links and its picture
+test("no market and no date in any word, menu, message, link, picture, request or store of a blind day", async ({ page, app, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(app.url).origin });
+  const asked = [], heard = [];
+  page.on("request", (r) => { if (r.url().startsWith(app.url)) asked.push(r.url().slice(app.url.length) + " " + (r.postData() || "").replace(/"png":"[^"]*"/, "")); });
+  page.on("console", (m) => heard.push(m.text()));
+  await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
+  await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5);
+  const NAME = /\b(BTC|ETH|SOL|XRP|DOGE|ADA|LTC|ALGO|Bitcoin|Ether\w*|BLIND)(USD)?\b/, DATE = /\b(19|20)\d\d\b|\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/;
+  const seen = async (what) => {
+    const words = await page.evaluate(() => {
+      const out = [document.title], shown = (e) => e.checkVisibility && e.checkVisibility({ visibilityProperty: true });
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const e = w.currentNode.parentElement; if (e && !["SCRIPT", "STYLE", "OPTION"].includes(e.tagName) && shown(e)) out.push(w.currentNode.data); }
+      for (const e of document.querySelectorAll("#chartTab [aria-label], #chartTab [title], #chartTab [data-tip]")) if (shown(e)) for (const a of ["aria-label", "title", "data-tip"]) out.push(e.getAttribute(a) || "");
+      return out.filter((x) => x.trim()).join(" | ");
+    });
+    expect(words, what).not.toMatch(NAME); expect(words, what).not.toMatch(DATE);
+  };
+  await seen("at the start");
+  for (const tf of ["1m", "15m", "1h", "4h", "1d", "1w", "5m"]) { await page.locator(`#cvTfs [data-tf="${tf}"]`).click(); await page.waitForTimeout(250); await seen(tf); }
+  await expect(page.locator('#cvTfs [data-tf="1M"]')).toBeHidden();
+  await page.waitForFunction(() => ChartView.chart.state.ready === "BLIND|5m");
+  const box = await page.locator("#cvChart").boundingBox();
+  await page.mouse.move(box.x + 300, box.y + 200); await seen("the crosshair");
+  await page.locator('#dtBar [data-tool="long"]').click(); await page.mouse.click(box.x + 300, box.y + 200);
+  await page.evaluate(() => { const c = ChartView.chart, t = ChartView.tools; t.select(null); return c; });
+  for (const [x, y] of [[500, 330], [310, 205]]) { // on the chart, then on the position
+    await page.mouse.click(box.x + x, box.y + y, { button: "right" }); await page.waitForTimeout(150); await seen(`the menu at ${x}`);
+    expect(await page.locator("body").innerText()).not.toMatch(/Add alert|Price alerts|to Review/);
+    await page.keyboard.press("Escape");
+  }
+  await page.keyboard.press("Alt+a"); await page.waitForTimeout(150); await expect(page.locator("dialog[open]")).toHaveCount(0);
+  // the links and the picture
+  await page.mouse.click(box.x + 500, box.y + 330, { button: "right" }); await page.getByText("Copy replay link").click(); await seen("the link's message");
+  const link = await page.evaluate(() => window.__copiedLink); expect(link).not.toMatch(NAME.source.replace("|BLIND", "")); expect(link.replace(/:\d+\//, "/")).not.toMatch(DATE);
+  expect(await page.evaluate(() => ChartView.pictureTitle())).toEqual({ name: "5m", when: "Replay, Tue 01:00 Berlin" });
+  const kept = page.waitForResponse(/api\/chart\/shown/); await page.keyboard.press("Alt+s"); await kept; await seen("the picture's message");
+  const dir = path.join(app.dir, "playground", "shown"), facts = fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith(".json"))), "utf8");
+  expect(JSON.parse(facts)).toMatchObject({ coin: "", dateHidden: true, play: { id: BLIND_ID } }); expect(facts).not.toMatch(/BTC/);
+  // Next with no day there: the desk's own words
+  await page.route(/\/api\/playground\/day/, (r) => r.continue()); await page.locator("[data-play-go=next]").click(); await expect(page.locator("#playSaid")).toHaveText("No later day of this market can be dealt."); await seen("the message of Next");
+  const store = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })); expect(store).not.toMatch(/BTC/);
+  expect(heard.join("\n")).not.toMatch(NAME); // nor in the browser's console
+  expect(asked.filter((u) => /BTC|candles\?coin/.test(u))).toEqual([]);
 });
 
 test("Start over is 01:00, Next goes to the next day, and Leave goes back to Trials", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05", "2024-03-07"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   await page.keyboard.press("Shift+ArrowRight");
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:05");
   await page.locator("#rpRestart").click();
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
+  const next = blindUrl(60, "5m", { id: seedBlind(app, { id: "bbbbbbbbbb", date: "2024-03-07" }), d: "gyrqc" });
+  await page.route(/\/api\/playground\/day\?go=next&id=aaaaaaaaaa/, (r) => r.fulfill({ json: { id: "bbbbbbbbbb", weekday: "Thursday", href: next } }));
   await page.locator("[data-play-go=next]").click();
-  await expect(page).toHaveURL(/d=gyrqc&t=60/); // 7 Mar 2024
-  await page.locator("[data-play-go=next]").click();
-  await expect(page.locator("#playSaid")).toHaveText("No later day of BTC in the Study weeks.");
+  await expect(page).toHaveURL(/b=bbbbbbbbbb&d=gyrqc&t=60/); // 7 Mar 2024
   await page.locator("#playLeave").click();
   await expect(page).toHaveURL(/\/trials$/);
 });
 
+// found by a fresh agent, 23 Dec 2026: the plus at the price scale opened real price alerts, a real alert named its market, and
+// the replay went on to the present, so the way to the last candle was the day's date
+test("no alert on a blind day, a real one that fires names nothing, and the replay ends 26 weeks after the day", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && ChartView.chart.replay.limit);
+  const b = await page.locator("#cvChart").boundingBox(); await page.mouse.move(b.x + 300, b.y + 200); await page.mouse.move(b.x + 320, b.y + 220); await page.waitForTimeout(200);
+  await expect(page.locator("#cvPlus")).toBeHidden();
+  expect(await page.evaluate(() => ChartView.chart.replay.limit)).toBe(BERLIN0 + 26 * 7 * 86400000);
+  const alert = (x) => ({ json: { alerts: [{ id: "a1", coin: "BTC", price: 46291, at: 1, ...x }] } });
+  // the desk says one fired: the page reads the alerts again after each look at the live trades
+  let fired = {}; await page.route(/\/api\/alerts$/, (r) => (r.request().method() === "GET" ? r.fulfill(alert(fired)) : r.continue()));
+  await page.reload(); await page.waitForFunction(() => NexusPlay.loaded && window.NexusAlerts && NexusAlerts.list.length === 1);
+  fired = { firedAt: Date.now() }; await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await expect.poll(() => page.evaluate(() => JSON.stringify(NexusAlerts.inbox)), { timeout: 40000 }).toContain("BTC reached");
+  await expect(page.locator("#toast")).not.toContainText("BTC"); expect(await page.evaluate(() => document.title)).not.toContain("BTC");
+});
+
+// Claude's command (tools/playground.py go): the page follows it, its timeframe, its moment and the candles in view
+test("the page goes where Claude's command says, within two seconds, and a command of before is not followed", async ({ page, app }) => {
+  const go = (o) => fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, ...o }));
+  go({ moment: NINE, tf: "1h", at: Date.now() - 60000 });
+  await page.goto(app.url + DAY);
+  await page.waitForFunction(() => NexusPlay.loaded); await page.waitForTimeout(1300);
+  await expect(page.locator("#rpTime")).toHaveText("Tue 01:00"); // that one was before he opened the day
+  await page.evaluate(() => ChartView.chart.chart.priceScale("right").setVisibleRange({ from: 1, to: 2 })); expect(await page.evaluate(() => ChartView.chart.priceAuto())).toBe(false); // he moved the price scale
+  go({ moment: NINE, tf: "15m", fit: 40 * 900000 });
+  await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 3000 });
+  await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => page.evaluate(() => { const v = ChartView.chart.viewSpan(), r = ChartView.chart.chart.timeScale().getVisibleLogicalRange(); return v && Math.round(r.to - r.from); })).toBeLessThan(50);
+  await expect.poll(() => page.evaluate(() => ChartView.chart.priceAuto())).toBe(true); // every candle asked is in sight, up and down
+  await page.keyboard.press("Shift+ArrowRight"); await expect(page.locator("#rpTime")).toHaveText("Tue 09:15"); // his own hand again
+  await page.waitForTimeout(1300); await expect(page.locator("#rpTime")).toHaveText("Tue 09:15");
+  // another day: the page opens it at that moment
+  seedBlind(app, { id: "bbbbbbbbbb" });
+  go({ id: "bbbbbbbbbb", moment: NINE, tf: "1h", href: blindUrl(60, "5m", { id: "bbbbbbbbbb" }) });
+  await expect(page).toHaveURL(/\/chart\/BLIND\/1h\?play=1&b=bbbbbbbbbb&d=gypic&t=540/, { timeout: 4000 });
+});
+
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   await page.keyboard.press("Shift+ArrowRight");
@@ -62,12 +142,11 @@ test("the page says where he is, and his drawings stay with the day", async ({ p
   await expect(page.locator("#playMark")).toHaveCount(0); // no flag: he says "this one" to Claude (21 Dec)
   await page.evaluate(() => ChartView.tools.setList([{ id: "horzray-x", tool: "horzray", points: [{ t: Date.parse("2024-03-05T00:00Z"), p: 100 }], style: {}, template: null }]));
   await page.evaluate(() => NexusPlay.memory.onChange(ChartView.tools.list));
-  await expect.poll(async () => (await (await page.request.get(app.url + "/api/playground/drawings?coin=BTC&from=2024-03-04T23:00Z")).json()).mine.map((d) => d.id)).toEqual(["horzray-x"]);
+  await expect.poll(async () => (await (await page.request.get(app.url + "/api/playground/drawings?id=" + BLIND_ID)).json()).mine.map((d) => d.id)).toEqual(["horzray-x"]);
 });
 
 // a day played and left without a rest was never known: where he is waited for the replay to stop (22 Dec 2026)
 test("where he is is said while the day plays, and Leave has its word", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   await expect(page.locator("#playLeave")).toHaveText("Leave");
@@ -78,14 +157,13 @@ test("where he is is said while the day plays, and Leave has its word", async ({
 });
 
 test("the skill's drawing shows only once the replay reaches its moment", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   const skill = [{ id: "skill-1", tool: "horzray", points: [{ t: NINE, p: 100 }], style: {}, template: null, at: NINE, locked: true }];
   // the skill's file, as tools/playground.py writes it
   const fs = require("fs"), path = require("path");
   const dir = path.join(app.dir, "playground", "drawings");
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "BTC-2024-03-05.skill.json"), JSON.stringify({ at: Date.now(), drawings: skill }));
-  await page.goto(app.url + `/chart/BTC/5m?play=1&d=${D}&t=535`);
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: Date.now(), drawings: skill }));
+  await page.goto(app.url + blindUrl(535));
   await expect(page.locator("#rpTime")).toHaveText("Tue 08:55");
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => ChartView.tools.list.map((d) => d.id))).toEqual([]);
@@ -96,7 +174,6 @@ test("the skill's drawing shows only once the replay reaches its moment", async 
 });
 
 test("the replay has no edge: back before 00:00, forward past 23:59, and no way out of it", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   const moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
@@ -118,7 +195,6 @@ test("the replay has no edge: back before 00:00, forward past 23:59, and no way 
 });
 
 test("Play at 30 candles/s plays 30 a second, and backward too", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   const moment = () => page.evaluate(() => ChartView.chart.replay.state().moment);
@@ -140,9 +216,7 @@ test("Play at 30 candles/s plays 30 a second, and backward too", async ({ page, 
 });
 
 test("the address names no date and follows the moment, a reload comes back to it", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
-  await page.goto(app.url + "/trials");
-  await page.locator("#trPlay").click();
+  await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   expect(new URL(page.url()).pathname + new URL(page.url()).search).not.toMatch(/20\d\d/); // never the port
   for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
@@ -152,7 +226,6 @@ test("the address names no date and follows the moment, a reload comes back to i
 });
 
 test("Shift+arrows step the replay after a timeframe or the speed is picked", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   await page.locator('#cvTfs [data-tf="15m"]').click();
@@ -168,7 +241,6 @@ test("Shift+arrows step the replay after a timeframe or the speed is picked", as
 });
 
 test("two pages on one day: each keeps the other's drawing", async ({ page, app, context }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   const other = await context.newPage();
   await feed(other);
   await page.goto(app.url + DAY); await other.goto(app.url + DAY);
@@ -178,20 +250,19 @@ test("two pages on one day: each keeps the other's drawing", async ({ page, app,
   await add(page, "horzray-one");
   await page.waitForTimeout(1200);
   await add(other, "horzray-two");
-  const kept = async () => (await (await page.request.get(app.url + "/api/playground/drawings?coin=BTC&from=2024-03-04T23:00Z")).json()).mine.map((d) => d.id).sort();
+  const kept = async () => (await (await page.request.get(app.url + "/api/playground/drawings?id=" + BLIND_ID)).json()).mine.map((d) => d.id).sort();
   await expect.poll(kept).toEqual(["horzray-one", "horzray-two"]);
   await expect.poll(() => page.evaluate(() => NexusPlay.mine.map((d) => d.id).sort()), { timeout: 8000 }).toEqual(["horzray-one", "horzray-two"]);
 });
 
 test("Start over from ten days away loads the day again, its own candles", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   // candles for any window (a made up market): the day and ten days later are both there, far apart
   const MS = { "1m": 60000, "5m": 300000, "15m": 900000, "1h": 3600000, "4h": 14400000, "1d": 86400000, "1w": 604800000, "1M": 2592000000 };
-  await page.route(/\/api\/candles\?/, (route) => {
+  await page.route(/\/api\/playground\/candles\?/, (route) => {
     const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), ms = MS[tf] || 300000;
     const from = Number(u.searchParams.get("from")), to = Math.min(Number(u.searchParams.get("to")), Date.parse("2024-04-01T00:00Z")), candles = [];
     for (let t = Math.ceil(from / ms) * ms; t + ms <= to && candles.length < 5000; t += ms) { const p = 100 + 5 * Math.sin(t / 3.6e6); candles.push([t, p, p + 0.5, p - 0.5, p + 0.1, 1]); }
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "BTC", tf, candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candles, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true }) });
   });
   await page.goto(app.url + DAY.replace("&t=60", `&t=${10 * 24 * 60 + 60}`)); // 01:00, ten days after the day
   await expect(page.locator("#rpTime")).toHaveText("Fri 01:00");
@@ -206,13 +277,12 @@ test("Start over from ten days away loads the day again, its own candles", async
 
 for (const width of [1440, 1024, 390]) {
   test(`every control of the bar stays inside the window at ${width}px`, async ({ page, app }) => {
-    seedReadable(app, { BTC: ["2024-03-05"] });
-    await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: 900 });
     await page.goto(app.url + DAY);
     await expect(page.locator("#playPrev")).toBeVisible();
     const chart = await page.locator("#cvRoot").boundingBox();
     expect(chart.width).toBeGreaterThan(width - 40); // the chart has the whole width: no side
-    for (const id of ["#rpRestart", "#rpPlay", "#playPrev", "#playNext", "#playRandom", "#playDate", "#playLeave"]) {
+    for (const id of ["#rpRestart", "#rpPlay", "#playPrev", "#playNext", "#playRandom", "#playLeave"]) {
       const r = await page.locator(id).boundingBox();
       expect(r.x, id).toBeGreaterThanOrEqual(0);
       expect(r.x + r.width, id).toBeLessThanOrEqual(width);
@@ -221,10 +291,10 @@ for (const width of [1440, 1024, 390]) {
 }
 
 test("a day keeps every kind of drawing whole: a ruler, one in the RSI pane, one hidden on 1H, a template on one, and the one drawn just before leaving", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05", "2024-03-07"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
-  const kept = async (d = "2024-03-04T23:00Z") => (await (await page.request.get(`${app.url}/api/playground/drawings?coin=BTC&from=${encodeURIComponent(d)}`)).json()).mine;
+  seedBlind(app, { id: "bbbbbbbbbb", date: "2024-03-07" });
+  const kept = async (d = BLIND_ID) => (await (await page.request.get(`${app.url}/api/playground/drawings?id=${d}`)).json()).mine;
   await expect.poll(() => page.evaluate(() => ChartView.chart.bars.length)).toBeGreaterThan(5);
   await page.waitForTimeout(800);
   const box = await page.locator("#cvChart").boundingBox(), two = async (tool, x, y) => { await page.locator(`#dtBar [data-tool="${tool}"]`).click(); await page.mouse.click(box.x + x, box.y + y); await page.mouse.click(box.x + x + 90, box.y + y + 40); };
@@ -241,12 +311,11 @@ test("a day keeps every kind of drawing whole: a ruler, one in the RSI pane, one
   expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(5);
   await page.goto(app.url + "/trials");
   await expect.poll(async () => (await kept()).length).toBe(5);
-  expect(await kept("2024-03-06T23:00Z")).toEqual([]);
+  expect(await kept("bbbbbbbbbb")).toEqual([]);
   expect((await (await page.request.get(`${app.url}/api/drawings?coin=BTC`)).json()).drawings).toEqual([]); // never the coin's own
 });
 
 test("a drawing of the skill that comes in while he draws never takes his from his hand", async ({ page, app }) => {
-  seedReadable(app, { BTC: ["2024-03-05"] });
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");
   await page.waitForTimeout(800);
@@ -254,7 +323,7 @@ test("a drawing of the skill that comes in while he draws never takes his from h
   const box = await page.locator("#cvChart").boundingBox();
   await page.locator('#dtBar [data-tool="rect"]').click(); await page.mouse.click(box.x + 150, box.y + 150);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "BTC-2024-03-05.skill.json"), JSON.stringify({ at: 1, drawings: [{ id: "skill-1", tool: "horzray", points: [{ t: at, p: 0.1 }], at }] }));
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [{ id: "skill-1", tool: "horzray", points: [{ t: at, p: 0.1 }], at }] }));
   await expect.poll(() => page.evaluate(() => NexusPlay.skill.length), { timeout: 8000 }).toBe(1);
   expect(await page.evaluate(() => ChartView.tools.list.length)).toBe(0); // it waits
   await page.mouse.click(box.x + 260, box.y + 220);
@@ -270,7 +339,7 @@ test("the previous 4H and daily levels are the day's own on every timeframe, thr
   await page.goto(DAY);
   const at = (key, span, t) => { const to = Math.floor(t / span) * span, l = ALGO[key].map((b) => ({ ...b, time: b.time + SHIFT })).filter((b) => b.time < to); return l[l.length - 1]; };
   const check = async (tf) => {
-    await page.waitForFunction((k) => ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.full === k, `BTC|${tf}`);
+    await page.waitForFunction((k) => ChartView.chart && ChartView.chart.replay.on && ChartView.chart.state.full === k, `BLIND|${tf}`);
     const g = await page.evaluate(() => { const c = ChartView.chart; return { t: c.bars.at(-1).time, lv: Object.fromEntries(c.state.overlay.levels.map((x) => [x.text, x.y])), late: Object.values(c.state.ctx).some((l) => l.length && l.at(-1).time > c.bars.at(-1).time), h1: (c.state.ctx.h1 || []).length }; });
     const d = at("d", 86400000, g.t), h = at("h4", 14400000, g.t);
     expect(g.lv, tf).toEqual(Object.assign({ PDH: d.high, PDL: d.low }, tf === "4h" ? {} : { P4HH: h.high, P4HL: h.low }));
@@ -285,7 +354,7 @@ test("the previous 4H and daily levels are the day's own on every timeframe, thr
 });
 
 test("steps made while the day is still loading stay: the replay never goes back to 01:00 by itself", async ({ page }) => {
-  await page.route(/\/api\/candles\?.*tf=(1h|4h|1d|15m)/, async (route) => { await new Promise((ok) => setTimeout(ok, 600)); return route.fallback(); }); // the higher timeframes come late
+  await page.route(/\/api\/playground\/candles\?.*tf=(1h|4h|1d|15m)/, async (route) => { await new Promise((ok) => setTimeout(ok, 600)); return route.fallback(); }); // the higher timeframes come late
   await page.addInitScript(() => { const go = setInterval(() => { try { if (ChartView.chart && ChartView.chart.replay.on) { clearInterval(go); for (let i = 0; i < 12; i++) ChartView.chart.replay.step(1); window.__at = ChartView.chart.moment(); } } catch (e) { /* not there yet */ } }, 1); });
   await page.goto(DAY);
   await page.waitForFunction(() => window.__at && ChartView.chart.state.full);

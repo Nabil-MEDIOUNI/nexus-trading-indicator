@@ -181,7 +181,7 @@
     c.chart.subscribeCrosshairMove((p) => { if (p && p.time != null) plusTime = p.time; });
   }
   function placePlus(clientY) {
-    const c = chart(); if (!plus || !cvChart || !c || !c.priceOf || document.documentElement.classList.contains("review-on")) { if (plus) plus.hidden = true; return; }
+    const c = chart(); if (!plus || !cvChart || !c || !c.priceOf || ChartView.nameless || document.documentElement.classList.contains("review-on")) { if (plus) plus.hidden = true; return; } // a day with no name takes no alert
     bindCross();
     const box = cvChart.getBoundingClientRect(), y = clientY - box.top;
     let paneH = box.height, scaleW = 0;

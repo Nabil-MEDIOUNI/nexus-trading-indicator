@@ -22,6 +22,7 @@ import re
 import secrets
 import threading
 
+import blind_days
 import clock
 import data_home
 import day_playground
@@ -132,9 +133,14 @@ def save(body):
     play = facts.get("play")
     if play is not None:
         if not isinstance(play, dict):
-            raise _bad("The day of the playground: its market and its first minute.")
-        date = day_playground._day_of(play.get("coin"), play.get("from"))
-        facts = {**facts, "play": {**play, "date": date}}
+            raise _bad("The day of the playground: its id.")
+        r = blind_days.one(day_playground._known(play.get("id")))
+        # what is kept of a blind day names no market, whatever the page sent
+        facts = {
+            **facts,
+            "coin": "",
+            "play": {"id": r["id"], "start": blind_days.start(r)},
+        }
     folder = day_dir() if play else shared_dir()
     os.makedirs(folder, exist_ok=True)
     at = clock.now_ms()

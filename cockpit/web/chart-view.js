@@ -14,6 +14,10 @@ const ChartView = (function () {
   // sim: a Simulator day on this chart (openDay): blind, its replay stopped at the day's moment on the server. Back is free,
   // Forward past that moment moves the day on the server first (on.forward), then the next candle comes
   let sim = null;
+  // a day nobody can name (the trader, 23 Dec 2026: "no date and no market name for both machine and human"): a day of the
+  // playground and an example of a trial open as the market BLIND, their candles in shown times and prices from the server
+  // (server/blind_days.py). Like a Simulator day, nothing on such a chart says a market or a date
+  const nameless = () => !!sim || view.coin === "BLIND";
   let blindClock = false; // a lab deck day (lab-playground.js): its replay clock by weekday and time only, as a Simulator day
   // the trader: "the chart page is not smart in its path: it should show the coin, the timeframe ... and a replay link I
   // can open in a new browser at the exact moment". The address is /chart/<coin>/<timeframe>, with ?at=<UTC minute> while a
@@ -37,7 +41,7 @@ const ChartView = (function () {
     // play=1: a day of the day playground (day-playground.js). The replay never ends and has no edge: back and forward as far as
     // the history goes, to the present (the trader, 21 Dec 2026: "positions can go beyond the day shown ... it may be a swing
     // trade"). A cut with no moment: no way out of the replay, the present its only edge
-    // Its address names no date (the date is hidden until he asks): d, the day's Berlin 00:00 in minutes, base 36, and t, the
+    // Its address names no date (a blind day never says it): d, the day's Berlin 00:00 in minutes, base 36, and t, the
     // replay's minute from that 00:00 (negative before it)
     if (q.get("play") === "1") { const d = playDay(), t = Number(q.get("t")); return tf && d != null && Number.isFinite(t) ? { coin, tf: inReplay(tf), at: d + t * 60000, cut: true, cutAt: Infinity, from: null, end: null } : null; }
     return tf ? { coin, tf: Number.isFinite(at) || cutAt != null ? inReplay(tf) : tf, at: Number.isFinite(at) ? (cutAt != null ? Math.min(at, cutAt) : at) : cutAt, cut: cutAt != null, cutAt, from: Number.isFinite(from) ? from : null, end: Number.isFinite(end) && cutAt != null ? Math.min(end, cutAt) : null } : null;
@@ -55,7 +59,7 @@ const ChartView = (function () {
   // and the time only, everywhere on the chart: the replay's clock, a drawing's settings, a copied link, a picture
   const berlinOf = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const blindClockOf = (t) => new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
-  const dateHidden = () => !!(sim || blindClock), momentWords = (t) => (dateHidden() ? blindClockOf(t) : berlinOf(t));
+  const dateHidden = () => !!(nameless() || blindClock), momentWords = (t) => (dateHidden() ? blindClockOf(t) : berlinOf(t));
   // a moment of a stretch of candles, its first at `from`. With the date hidden a stretch of six days or more counts its days:
   // "day 1" and "day 36", as the weekday alone names many days (23 Dec 2026: 36 daily candles went from Thu 01:00 to Thu 01:00)
   const dayOf = (t) => Date.parse(new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" })) / 86400000;
@@ -65,7 +69,7 @@ const ChartView = (function () {
   function chartKey() {
     const q = new URLSearchParams(location.search);
     if (review) return `review:${review.t.id}`; if (sim) return `sim:${location.pathname}`;
-    if (window.NexusPlay) return `day:${NexusPlay.coin}:${NexusPlay.from}`; if (window.NexusTrial) return `trial:${NexusTrial.id}:${q.get("trade") || q.get("n") || ""}`;
+    if (window.NexusPlay) return `day:${NexusPlay.id}`; if (window.NexusTrial) return `trial:${NexusTrial.id}:${q.get("trade") || q.get("n") || ""}`;
     if (window.NexusLab) { for (const k of ["at", "draw", "asof"]) q.delete(k); return `lab:${view.coin}:${q}`; }
     return `coin:${view.coin}`;
   }
@@ -100,7 +104,7 @@ const ChartView = (function () {
   }
   const inBrowser = () => !!(window.NexusLab || window.NexusTrial); // their drawings live in this browser alone
   const drawingName = (d) => DrawTools.NAMES[d.tool].toLowerCase();
-  function copyDrawingLink(d) { copyLink(drawingAddress(d), `Drawing link copied: ${sim ? "" : `${view.coin} ${view.tf}, `}${drawingName(d)}${inBrowser() ? ". It opens in this browser only" : ""}`, "Copy the drawing link"); }
+  function copyDrawingLink(d) { copyLink(drawingAddress(d), `Drawing link copied: ${nameless() ? "" : `${view.coin} ${view.tf}, `}${drawingName(d)}${inBrowser() ? ". It opens in this browser only" : ""}`, "Copy the drawing link"); }
   // mine(path): the address asked for is the page that opens now
   function wantDrawing(mine) {
     const now = readAsked();
@@ -159,7 +163,7 @@ const ChartView = (function () {
   // break the chart): from the pick of the first candle to the end of the replay its control does not show, no key and no
   // address reaches it, and a chart on it goes to the daily one. A replay on its way across a timeframe switch counts
   let pickingStart = false, monthOff = null;
-  const noMonth = () => !!sim; // a Simulator day has no month (simulator-day.js). Every other replay has it, by the calendar
+  const noMonth = nameless; // a day with no name has no month: a month would name itself. Every other replay has it, by the calendar
   const tfsNow = () => (noMonth() ? TFS.filter((x) => x !== "1M") : TFS);
   function paintTfs() { monthOff = noMonth(); document.querySelectorAll("#cvTfs .tf").forEach((b) => { const on = b.dataset.tf === view.tf; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (b.dataset.tf === "1M") b.hidden = monthOff; }); }
   paintTfs();
@@ -169,7 +173,7 @@ const ChartView = (function () {
   const EMPTY = { title: (c, t) => `No ${t} candles for ${c} yet`, text: "They come with the history, or from Kraken once it answers. The chart fills by itself." };
   // the candles did not come: the same place says so, with the button that asks again (23 Dec 2026: a blank area with a small
   // line in the bar). The bar's line stays for a screen reader alone. A Simulator day never names its market
-  const FAILED = { title: (c, t) => (sim ? "The candles did not load" : `The ${t} candles of ${c} did not load`), text: "The desk did not answer with them." };
+  const FAILED = { title: (c, t) => (nameless() ? "The candles did not load" : `The ${t} candles of ${c} did not load`), text: "The desk did not answer with them." };
   function paintFailed(retry) {
     const box = $("cvEmpty"), on = !!(box && retry); $("cvStatus").classList.toggle("sr", on); if (!box || !on) return;
     box.innerHTML = emptyState({ icon: "alert", title: FAILED.title(view.coin, view.tf), text: FAILED.text, action: { label: "Try again", attr: 'data-act="cv-retry"' } });
@@ -183,8 +187,8 @@ const ChartView = (function () {
   let feedTimer = 0;
   function status(s) {
     const el = $("cvStatus");
-    if (s.text !== undefined) { el.textContent = sim ? String(s.text).replace(/round:c_[a-z0-9]+:r[0-9]+/g, "the day") : s.text; el.classList.toggle("err", !!s.error); el.title = sim ? "" : s.title || ""; } // a Simulator day: its market is never named
-    if (s.text !== undefined || s.loading === false) paintEmpty(!sim && !s.error && /^No \S+ candles for /.test(s.text || "")); // a Simulator day's empty state would name its market
+    if (s.text !== undefined) { el.textContent = nameless() ? String(s.text).replace(/round:c_[a-z0-9]+:r[0-9]+|\bBLIND\b/g, "the day") : s.text; el.classList.toggle("err", !!s.error); el.title = nameless() ? "" : s.title || ""; } // a Simulator day: its market is never named
+    if (s.text !== undefined || s.loading === false) paintEmpty(!nameless() && !s.error && /^No \S+ candles for /.test(s.text || "")); // a Simulator day's empty state would name its market
     if (s.text !== undefined || s.retry) paintFailed(s.retry);
     if (s.error) $("cvUpstream").hidden = true; // the chart says what did not load: the Kraken note would only repeat it
     // the browser's own line to Kraken (the live candle): said once it is down 5 seconds, gone when it is back
@@ -237,7 +241,7 @@ const ChartView = (function () {
   const headPrice = (now) => { if (typeof WatchList !== "undefined" && WatchList.replay) WatchList.replay(now); };
   function ensure() {
     if (chartObj) return chartObj;
-    chartObj = NexusChart.create($("cvChart"), { onStatus: status, onNoReplay: (c) => { headPrice(null); toast(`${c} had no candles yet at that moment. Its live chart is shown.`); }, onRender: () => Legend.paint(), onReplay: (s) => { Replay.paint(s); if (window.NexusLab && window.NexusLab.onReplay) window.NexusLab.onReplay(s); if (window.NexusPlay && window.NexusPlay.onReplay) window.NexusPlay.onReplay(s); }, onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; settling = true; const settled = () => { settling = false; }; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => { chartObj.replay.setStart(replayFrom); chartObj.replay.setFrame(replayFrom != null && !window.NexusPlay ? replayFrom : null, replayFrom != null && !window.NexusPlay ? (dayEnd != null ? dayEnd : cut) + 60000 : null); /* the day playground keeps the chart's own zoom: the day is not squeezed into one screen (day-playground.js) */ if (dayEnd != null) chartObj.setMarker(dayEnd + 60000, "End of the day, 23:59"); return chartObj.replay.moved ? null : chartObj.replay.startAt(t); /* steps made while the page was still loading stay (22 Dec 2026: they went back to 01:00) */ }).then(() => requestAnimationFrame(() => { chartObj.replay.reframe(); chartObj.replay.setFrame(null); settled(); }), settled); /* the lab's bridge: zoomed on the day once, when it opens. Then the zoom is the trader's, as on any chart (2026-12-13) */ else chartObj.replay.startAt(t).then(settled, settled); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
+    chartObj = NexusChart.create($("cvChart"), { blind: nameless(), onStatus: status, onNoReplay: (c) => { headPrice(null); toast(`${c === "BLIND" ? "This market" : c} had no candles yet at that moment. Its live chart is shown.`); }, onRender: () => Legend.paint(), onReplay: (s) => { Replay.paint(s); if (window.NexusLab && window.NexusLab.onReplay) window.NexusLab.onReplay(s); if (window.NexusPlay && window.NexusPlay.onReplay) window.NexusPlay.onReplay(s); }, onReady: () => { const lb = review; if (!review && preview && preview.coin === view.coin) { chartObj.setTrade({ time: preview.entryTime, dir: preview.side, entry: preview.entry, stop: preview.stop, target: preview.target }); if (!preview.framed) { preview.framed = true; const ms = (CandleClient.TF_MS || {})[view.tf] || 900000; chartObj.showLast(Math.max(Date.now() - preview.entryTime + 20 * ms, 80 * ms)); } } if (review && review.on.candles) review.on.candles(); if (!review && pendingAt != null) { const t = pendingAt; pendingAt = null; settling = true; const settled = () => { settling = false; }; if (cut != null) Promise.resolve(chartObj.replay.setLimit(cut)).then(() => { chartObj.replay.setStart(replayFrom); chartObj.replay.setFrame(replayFrom != null && !window.NexusPlay ? replayFrom : null, replayFrom != null && !window.NexusPlay ? (dayEnd != null ? dayEnd : cut) + 60000 : null); /* the day playground keeps the chart's own zoom: the day is not squeezed into one screen (day-playground.js) */ if (dayEnd != null) chartObj.setMarker(dayEnd + 60000, "End of the day, 23:59"); return chartObj.replay.moved ? null : chartObj.replay.startAt(t); /* steps made while the page was still loading stay (22 Dec 2026: they went back to 01:00) */ }).then(() => requestAnimationFrame(() => { chartObj.replay.reframe(); chartObj.replay.setFrame(null); settled(); }), settled); /* the lab's bridge: zoomed on the day once, when it opens. Then the zoom is the trader's, as on any chart (2026-12-13) */ else chartObj.replay.startAt(t).then(settled, settled); } paintTable(true).then(() => { if (review && review === lb) reviewReady(); }); } }); // candles: the moment the candles are in, before the table (a new trade can be drawn then) // a Reviews trade is ready with its table: the chart at the entry is stored whole
     // a drawing is deleted only after a yes (a lesson of the Review asks its own question when it goes)
     const confirmRemove = (d) => {
       if (!window.NexusConfirm || (review && lessonsOf([d]).length)) return true;
@@ -580,7 +584,7 @@ const ChartView = (function () {
   // what the saved picture says above the candles (chart-desk.js): the market and the timeframe, and the moment it shows
   function pictureTitle() {
     const tf = { "1w": "Weekly", "1d": "Daily", "4h": "4H", "1h": "1H", "1M": "Monthly" }[view.tf] || view.tf, m = chartObj && chartObj.replay.on ? chartObj.replay.state().moment : null;
-    return { name: sim ? tf : `${view.coin} / U.S. Dollar, ${tf}, Kraken`, when: Number.isFinite(m) ? `Replay, ${momentWords(m)} Berlin` : `${berlinOf(Date.now())} Berlin` };
+    return { name: nameless() ? tf : `${view.coin} / U.S. Dollar, ${tf}, Kraken`, when: Number.isFinite(m) ? `Replay, ${momentWords(m)} Berlin` : `${berlinOf(Date.now())} Berlin` };
   }
   const CLAUDE_COLOR = "rgba(126, 87, 194, 1)";
   // a level Claude names: a labelled line from that moment on, in its own colour, kept with the trade like any drawing
@@ -857,7 +861,7 @@ const ChartView = (function () {
   // arrow keys and Enter. It sets the hidden select above, which stays the one source of the choice.
   const symPop = $("cvSymPop"), symList = $("cvSymList"), symFilter = $("cvSymFilter");
   let symActive = 0;
-  function paintSym() { $("cvSymText").textContent = view.coin + "USD"; }
+  function paintSym() { $("cvSymText").textContent = nameless() ? "Hidden market" : view.coin + "USD"; }
   function symItems() { const q = symFilter.value.trim().toUpperCase(); return WATCHLIST.filter((c) => !q || (c + "USD").includes(q)); }
   function paintSymList() {
     const items = symItems(); symActive = Math.min(symActive, Math.max(0, items.length - 1));
@@ -929,7 +933,7 @@ const ChartView = (function () {
     const claude = tools.byClaude(d), written = d.tool === "text" || d.tool === "note";
     return [
       ...(d.tool === "select" ? [["sel", "Selected candles", esc(d.style.text || ""), false, "candles", { side: () => selectionItems(ctxDrawing() || d) }], null] : []),
-      ...(claude ? [["dmine", "Keep as mine", "from Claude", false, "check"], ["dclaude", "Clear Claude's drawings", "", false, "trash"], null] : []),
+      ...(claude ? [["dmine", "Make this drawing mine", "", false, "check"], ["dclaude", "Clear Claude's drawings", "", false, "trash"], null] : []),
       ...(written && !claude ? [["dwrite", "Edit text", "Enter", !!d.locked, "pencil"]] : []),
       ["tpl", "Template", on ? esc(on.name) : t.plain ? "Default" : "", false, "brush", { side: () => templateItems(ctxDrawing() || d) }],
       null,
@@ -978,13 +982,13 @@ const ChartView = (function () {
     const hov = under; ctxPos = hov && (hov.tool === "long" || hov.tool === "short") ? hov : null;
     // the trader, 2026-11-12: like TradingView's menu: an icon, the words, a small helper (the shortcut or a hint), groups
     // apart by a line. [action, words, helper, off, icon]
-    const armedHere = window.NexusAlerts ? NexusAlerts.armed(view.coin).length : 0;
+    const armedHere = window.NexusAlerts && !nameless() ? NexusAlerts.armed(view.coin).length : 0;
     const prices = [
       ["copy", ctxPrice != null ? `Copy price ${fmtP(ctxPrice)}` : "Copy price", "", ctxPrice == null, "copy"],
       ...(sim ? [] : [["link", "Copy replay link", ctxAt == null ? "" : "this candle", ctxAt == null, "replay"]]), // a day has no address of its own: a link would name its date
     ];
     const alertItem = ["alert", ctxPrice != null ? `Add alert on ${view.coin} at ${fmtP(ctxPrice)}` : "Add alert", "Alt+A", ctxPrice == null || !window.NexusAlerts, "bell"], reviewItem = ["review", ctxPos ? `Add this ${ctxPos.tool} to Review` : "Add a position to Review", "", !ctxPos, "review"];
-    if (under) { menu.open(() => [...drawingItems(ctxDrawing() || under), null, ...prices, ...(sim ? [] : [alertItem, ...(ctxPos ? [reviewItem] : [])])], x, y); return; }
+    if (under) { menu.open(() => [...drawingItems(ctxDrawing() || under), null, ...prices, ...(nameless() ? [] : [alertItem, ...(ctxPos ? [reviewItem] : [])])], x, y); return; }
     const items = [
       ["reset", "Reset chart view", "Alt+R", false, "reset"],
       null,
@@ -994,7 +998,7 @@ const ChartView = (function () {
       null,
       ...prices,
       null,
-      ...(sim ? [] : [alertItem,
+      ...(nameless() ? [] : [alertItem,
       ["alerts", "Price alerts", armedHere ? `${armedHere} on ${view.coin}` : "", false, "list"],
       reviewItem,
       null]),
@@ -1119,7 +1123,7 @@ const ChartView = (function () {
     else if (act === "review" && ctxPos) addToReview(ctxPos);
     else if (act === "link" && ctxAt != null) {
       const url = location.origin + addressOf(ctxAt).replace(/([?&])asof=\d+&?/, "$1").replace(/[?&]$/, "");
-      copyLink(url, `Replay link copied: ${view.coin} ${view.tf} at ${dateHidden() ? blindClockOf(ctxAt) : new Date(ctxAt).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`, "Copy the replay link");
+      copyLink(url, `Replay link copied: ${nameless() ? "" : `${view.coin} `}${view.tf} at ${dateHidden() ? blindClockOf(ctxAt) : new Date(ctxAt).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`, "Copy the replay link");
     }
     else if (act === "clear" && tools) tools.clear();
     else if (act === "unhide" && tools) tools.showAll();
@@ -1175,7 +1179,7 @@ const ChartView = (function () {
     if (!e.repeat && chartObj && chartObj.replay.on) $(e.shiftKey ? "rpRewind" : "rpPlay").click();
   }, true);
   // Alt+A: a new alert at the last price of the open coin (the menu's "Add alert" does it at the pointer)
-  document.addEventListener("keydown", (e) => { if (e.altKey && !e.shiftKey && e.key.toLowerCase() === "a" && chartObj && visible() && !review && !sim && window.NexusAlerts && chartObj.bars.length) { e.preventDefault(); NexusAlerts.openDialog({ coin: view.coin, price: chartObj.bars[chartObj.bars.length - 1].close }); } });
+  document.addEventListener("keydown", (e) => { if (e.altKey && !e.shiftKey && e.key.toLowerCase() === "a" && chartObj && visible() && !review && !nameless() && window.NexusAlerts && chartObj.bars.length) { e.preventDefault(); NexusAlerts.openDialog({ coin: view.coin, price: chartObj.bars[chartObj.bars.length - 1].close }); } });
 
   // The legend at the top left, like TradingView's: "JTO / U.S. Dollar · 15 · Kraken", the open, high, low, close and change of
   // the candle under the crosshair (the newest one otherwise), then one row per indicator with an eye to hide or show it and,
@@ -1190,14 +1194,14 @@ const ChartView = (function () {
     const vfmt = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + " B" : v >= 1e6 ? (v / 1e6).toFixed(2) + " M" : v >= 1e3 ? (v / 1e3).toFixed(2) + " K" : (v || 0).toFixed(2));
     const CROSS = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.3"/></svg>';
     const PART_NAMES = { swings: "Market structure", breaks: "CHoCH / BOS", ema: "EMA channel", sessions: "Sessions", levels: "Previous-period levels", equal: "Equal highs / lows", table: "Market direction table", fvg: "Fair value gaps", liquidity: "Liquidity Swings", srchannel: "S/R channels", rsi: "RSI pane", volume: "Volume" };
-    const NAMES = { nexus: () => "NEXUS", volume: () => (sim ? "Vol" : `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}`) }; // a Simulator day names no market
+    const NAMES = { nexus: () => "NEXUS", volume: () => (nameless() ? "Vol" : `Vol · ${chartObj ? chartObj.onChart.coin : view.coin}`) }; // a Simulator day names no market
     function paint() {
       const c = chartObj; if (!c || !c.bars.length) { el.innerHTML = ""; return; }
       const b = c.bars, bar = (hover && c.barAt(hover)) || b[b.length - 1], i = b.indexOf(bar), prev = i > 0 ? b[i - 1] : null;
-      const d = sim ? 2 : Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2); // a Simulator day: prices on the scale of its open, two decimals
+      const d = nameless() ? 2 : Math.max(0, String(bar.close).split(".")[1] ? String(bar.close).split(".")[1].length : 0, 2); // a Simulator day: prices on the scale of its open, two decimals
       const ch = prev ? bar.close - prev.close : 0, cls = bar.close >= bar.open ? "up" : "down";
       const L = c.layers, fixed = c.fixedLayers();
-      const sym = `<div class="lg-sym"><b>${sim ? NAME[c.onChart.tf] || c.onChart.tf : `${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken`}</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>`;
+      const sym = `<div class="lg-sym"><b>${nameless() ? NAME[c.onChart.tf] || c.onChart.tf : `${c.onChart.coin} / U.S. Dollar · ${TFN[c.onChart.tf] || c.onChart.tf} · Kraken`}</b><span class="lg-ohlc ${cls}"><span>O${fmt(bar.open, d)}</span><span>H${fmt(bar.high, d)}</span><span>L${fmt(bar.low, d)}</span><span>C${fmt(bar.close, d)}</span><span>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch), d)} (${ch >= 0 ? "+" : "−"}${prev ? fmt(Math.abs(ch / prev.close) * 100, 2) : "0.00"}%)</span></span></div>`;
       // a Backtest trade: the indicators its rules used, as one row with no buttons (they are fixed)
       if (fixed && sim) { el.innerHTML = sym; return; } // a Simulator day: its layers are the simulation's own, chosen when it was made. Nothing to list or switch
       if (fixed) { const names = fixed.concat((fixed.includes("swings") || fixed.includes("breaks")) && !fixed.includes("table") ? ["table"] : []); el.innerHTML = sym + `<div class="lg-row lg-fixed"><span class="lg-name">${names.length ? "This trade's indicators: " + names.map((k) => PART_NAMES[k] || k).join(", ") : "This trade used no indicator"}</span></div>`; return; }
@@ -1427,5 +1431,5 @@ const ChartView = (function () {
   // dialog: the table comes or goes at once (it waited for the next switch or its 30 s timer)
   Indicators.onChange(() => { Legend.paint(); const on = !!(chartObj && chartObj.shown().table), has = !!$("cvTable").querySelector("table"); if (on !== has) paintTable(); });
 
-  return { setReplayOrigin: (t) => Replay.setOrigin(t), setBlindClock(on) { blindClock = !!on; if (chartObj) { chartObj.setBlind(!!on); if (chartObj.replay.on) Replay.paint(chartObj.replay.state()); } }, get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); wantDrawing((p) => /^\/chart\//.test(p)); }, showPosition, clearPosition, setReviewDrawings, setDayDrawings, get preview() { return preview; }, openTrade, closeTrade, showRange, context, contextAt, backToEntry, picture, pictureTitle, momentWords, dateHidden, get coinShown() { return sim ? "" : view.coin; }, get canReach() { return !review && !sim; }, berlinStamp, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, pictureCanvas, tablePicture, whenIn, chartKey, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
+  return { setReplayOrigin: (t) => Replay.setOrigin(t), setBlindClock(on) { blindClock = !!on; if (chartObj) { chartObj.setBlind(!!on); if (chartObj.replay.on) Replay.paint(chartObj.replay.state()); } }, get replayOrigin() { return Replay.origin; }, show() { const a = fromAddress(); if (a && (a.coin !== view.coin || a.tf !== view.tf || a.at != null)) { view.coin = a.coin; view.tf = a.tf; pendingAt = a.at; if (chartObj) { $("cvCoin").value = view.coin; paintTfs(); paintSym(); load(true); } } if (!chartObj) load(); else writeAddress(); wantDrawing((p) => /^\/chart\//.test(p)); }, showPosition, clearPosition, setReviewDrawings, setDayDrawings, get preview() { return preview; }, openTrade, closeTrade, showRange, context, contextAt, backToEntry, picture, pictureTitle, momentWords, dateHidden, get coinShown() { return nameless() ? "" : view.coin; }, get nameless() { return nameless(); }, get canReach() { return !review && !sim; }, berlinStamp, mark, gotoMoment, tryPosition, dropLesson, reviewTradeId(id) { if (review) review.t.id = id; }, reviewTrade(t) { if (review && review.t.id === t.id) review.t = Object.assign(review.t, { fixed: t.fixed, submitted: t.submitted, off: t.off, orderAt: t.orderAt }); }, entryMoment, mount, unmount, pictureCanvas, tablePicture, whenIn, chartKey, openDay, closeDay, dayGo, get day() { return sim ? { edge: sim.edge, drawings: sim.drawings } : null; }, get review() { return review; }, get chart() { return chartObj; }, get tools() { return tools; }, get view() { return view; } };
 })();

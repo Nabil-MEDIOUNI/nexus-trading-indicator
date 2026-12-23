@@ -2,6 +2,7 @@
 the candles as they stood then. None opens at or after the cut, and the candle around it is built from the minutes before
 the cut only, so its high, low and close never hold a price from after the order. Run with: npm run test:server"""
 
+import datetime
 import unittest
 
 import test_server  # noqa: F401 - every server test imports it first: nothing touches cockpit/data
@@ -24,7 +25,7 @@ class Cut(unittest.TestCase):
 
     def test_the_candle_around_the_cut_holds_only_the_minutes_before_it(self):
         candles = [[0, 10, 99, 9, 24.5, 15], [15 * MIN, 25, 26, 24, 25, 15]]
-        got = M.cut_candles("X", candles, 8 * MIN)
+        got = M.cut_candles("X", "15m", candles, 8 * MIN)
         self.assertEqual(len(got), 1, "the next candle had not opened")
         self.assertEqual(
             got[0][2], 18, "the high of minutes 0 to 7, never the spike at minute 10"
@@ -33,8 +34,26 @@ class Cut(unittest.TestCase):
             got[0][4], 17.5, "its close is the last minute's before the cut"
         )
 
+    def test_a_window_that_ends_long_before_the_cut_keeps_its_candles(self):
+        # its last candle took in every minute up to the cut: a chart scrolled left showed one giant candle (23 Dec 2026)
+        rows = [[0, 10, 15, 9, 14.5, 5]]
+        self.assertEqual(M.cut_candles("X", "5m", rows, 12 * MIN), rows)
+        self.assertEqual(M.cut_candles("X", "5m", rows, 5 * MIN), rows)
+
+    def test_a_month_closes_with_its_calendar_month(self):
+        for month, after in (("2024-02", "2024-03"), ("2024-12", "2025-01")):
+            ms = [
+                int(datetime.datetime.fromisoformat(x + "-01T00:00+00:00").timestamp())
+                * 1000
+                for x in (month, after)
+            ]
+            self.assertEqual(M.closes_at("1M", ms[0]), ms[1])
+        self.assertEqual(M.closes_at("1w", 0), 7 * 1440 * MIN)
+
     def test_a_candle_with_no_minute_before_the_cut_is_left_out(self):
-        self.assertEqual(M.cut_candles("X", [[20 * MIN, 1, 2, 0, 1, 1]], 20 * MIN), [])
+        self.assertEqual(
+            M.cut_candles("X", "5m", [[20 * MIN, 1, 2, 0, 1, 1]], 20 * MIN), []
+        )
 
 
 class CutRoute(test_server.ServerCase):
