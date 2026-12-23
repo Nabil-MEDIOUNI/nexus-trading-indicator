@@ -45,7 +45,7 @@ const SIZE = 2, BOUNCE = 1, RETURN = 0.6;    // ATRs of its timeframe: from the 
 // went half an ATR away from its near edge, and until a wick goes through its far edge: what rested there is taken. One that price
 // made later inside an older one takes its place. Two blind readers drew 44 zones on six charts: this finds 34 of them, asking for a gap and
 // a whole ATR found 19 (23 Dec 2026)
-function pauses(bars, ms) {
+function pauses(bars, ms, left = LEFT, tall = TALL) {
   const atr = C.atrs(bars), out = [], seen = new Set();
   for (let i = 1; i < bars.length - 1; i++) for (const dir of [1, -1]) {
     const g = Z.baseOf(bars, i, dir), key = g && dir * g.leaves;
@@ -56,9 +56,9 @@ function pauses(bars, ms) {
     for (let k = g.leaves; k < bars.length && brokenAt === null; k++) {
       const c = bars[k], t = c.time + ms;
       if (up ? c.low < g.lo : c.high > g.hi) brokenAt = t;
-      else if (knownAt === null && (up ? c.high - g.hi : g.lo - c.low) >= LEFT * a) knownAt = t;
+      else if (knownAt === null && (up ? c.high - g.hi : g.lo - c.low) >= left * a) knownAt = t;
     }
-    if (knownAt !== null && g.hi - g.lo <= TALL * a) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, knownAt, brokenAt });
+    if (knownAt !== null && g.hi - g.lo <= tall * a) out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, knownAt, brokenAt });
   }
   // over once a newer one inside it is known, never before
   for (const z of out) for (const y of out) if (y.dir === z.dir && y.t >= z.end && y.lo >= z.lo && y.hi <= z.hi && (z.brokenAt === null || y.knownAt < z.brokenAt)) z.brokenAt = y.knownAt;

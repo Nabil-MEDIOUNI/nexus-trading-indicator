@@ -43,8 +43,8 @@ other way round. Only the newest swing high and the newest swing low stand. A br
 The same downwards. The candle that makes a swing known may itself break the other side. `kind`: CHoCH when the break before it went the other way, BOS when it went the same way. `line` is the swing's price.
 To find it: start at the newest candle and go back until a close passes the swing that stood then. That gives the line. Then go on back to the break before it: its direction decides the kind.
 
-**gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of
-an average candle (the mean high to low of the last 14, about). The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
+**gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of an average candle (`ask` says how big that is).
+Look at every three in a row from the newest back, both ways up and down: the first that counts is the answer. The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
 
 **zone.** The nearest demand and the nearest supply the trader's way, on the chart's timeframe:
 1. A candle comes in with force: it closes past the whole candle before it, wick included, up or down.
@@ -53,7 +53,7 @@ an average candle (the mean high to low of the last 14, about). The newest one w
 3. The near edge (a demand: the top) is the highest high of the pause. The high of the candle that came in counts too when it rose, or when there was no pause. When it fell and a pause followed, its high does
    not count: never the long body. The far edge is the furthest far wick of all: the one that came in, the pause, the one that leaves. A supply is the same upside down.
    When several candles could be the one that came in before the same leaving candle, take the earliest.
-4. It counts once price went half an average candle away from the near edge. A zone taller than 2.5 average candles is none.
+4. It counts once price went half an average candle (`ask` says how big) away from the near edge, before now. A zone taller than 2.5 average candles is none.
 5. It is over when a wick goes through its far edge, or when a newer one lies wholly inside it.
 Of what stands: the demand with the highest near edge whose far edge is under price, the supply with the lowest near edge whose far edge is over price. Price may stand inside. `null` when there is none.
 

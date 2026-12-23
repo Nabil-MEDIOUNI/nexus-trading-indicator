@@ -50,6 +50,13 @@ test("the newest gap and the extremes of the last 48 candles", () => {
   assert.ok(gaps > 5);
 });
 
+test("a limit held harder drops the gap that sits on it", () => {
+  const u = 15 * MIN, row = (i, l, h) => [START + i * u, l, h, l, h], flat = Array.from({ length: 60 }, (_, i) => row(i, 100, 101));
+  flat[57] = row(57, 100, 101); flat[58] = row(58, 101, 102); flat[59] = row(59, 101.28, 102.28);
+  const ask = (bend) => D.key({ concept: "gap", tf: "15m", moment: START + 60 * u, bend, bars: { "15m": flat } }).key;
+  assert.equal(ask(1).dir, "up"); assert.equal(ask(1.25), null);
+});
+
 test("a zone holds its whole pause, nothing went through it, and none stands nearer", () => {
   let seen = 0;
   for (const q of asks) {

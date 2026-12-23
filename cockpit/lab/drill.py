@@ -95,19 +95,33 @@ def right(key, said, unit, room):
     return parts, off
 
 
-def key_of(s, as_printed=False):
+def key_of(s, as_printed=False, bend=1):
     w = {"id": s["id"], "moment": s["moment"]}
     bars = {tf: G.bars_at(w, tf, n) for tf, n in (("15m", 600), ("1h", 500), ("4h", 400), ("1d", 200))}  # fmt: skip
     px = printed if as_printed else float
     rows = {k: [[r[0], *map(px, r[1:5])] for r in l] for k, l in bars.items()}  # noqa: E741
-    ask = {"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": rows}
+    ask = {
+        "concept": s["concept"],
+        "tf": s["tf"],
+        "moment": s["moment"],
+        "bend": bend,
+        "bars": rows,
+    }
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
 
 
+BEND = 1.25  # how clear of a limit in average candles a question must stand
+
+
 def settled(s):
-    """Whether the printed numbers give the key too: a tie in the second decimal asks for luck, not for reading."""
+    """The average candle when the question has one plain answer, else None: the printed numbers give the key too, and no limit is near."""
     k = key_of(s)
-    return all(right(k["key"], key_of(s, True)["key"], k["unit"], END)[0].values())
+    if k["key"] is None and key_of(s, bend=1 / BEND)["key"] is not None:
+        return None
+    others = [key_of(s, True), key_of(s, bend=BEND), key_of(s, bend=1 / BEND)]
+    if all(all(right(k["key"], o["key"], k["unit"], END)[0].values()) for o in others):
+        return k["unit"]
+    return None
 
 
 def ask(concept):
@@ -126,7 +140,8 @@ def ask(concept):
         step = G.TF_MIN[tf] * G.MIN
         at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN
         s |= {"concept": concept, "tf": tf, "moment": at // step * step, "eye": None}
-        if settled(s):
+        unit = settled(s)
+        if unit:
             break
     else:
         _state({"id": None})
@@ -136,7 +151,9 @@ def ask(concept):
     G.P.save_skill(s["id"], old)
     G.P.send_to(s["id"], s["moment"], tf, G.WIDE * step)
     _state(s)
-    print(f"{concept}, on the {tf}, at {G.clock(s['moment'], start)}.")
+    print(
+        f"{concept}, on the {tf}, at {G.clock(s['moment'], start)} An average candle here is {unit:.2f}."
+    )
     if len(s["asked"]) == 1:
         print("A new day. The page you have open follows by itself. Only when none is open yet: " + s["href"])  # fmt: skip
     print(FORM[concept])
