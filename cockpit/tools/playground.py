@@ -795,6 +795,12 @@ def cmd_candles(a):
     px = lambda p: f"{p:.2f}" if p >= 10 else f"{p:.4g}"  # noqa: E731
     for c in rows:
         print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}")
+    # a market without a trade repeats its last candle here, and a reader took it for a new one (23 Dec 2026)
+    late = w["moment"] - rows[-1][0] - TF_MIN[a.tf] * MIN
+    if late >= TF_MIN[a.tf] * MIN:
+        print(
+            f"No candles since {clock(rows[-1][0] + TF_MIN[a.tf] * MIN, w['start'])}: nothing traded, or the exchange was silent."
+        )
 
 
 ZONE_FILL = {"demand": "rgba(8, 153, 129, 0.2)", "supply": "rgba(247, 82, 95, 0.2)"}
@@ -1031,7 +1037,7 @@ def cmd_script(a):
         order = e["order"] or {}
         said = {"day": day, "at": clock(e["t"], start), "side": "long" if e["dir"] == 1 else "short"}  # fmt: skip
         said.update(kind=e["kind"], why=e["why"], line=e["line"], low=e["low"], higher_low=e["higherLow"])  # fmt: skip
-        said.update(place=e["place"], bias=e["bias"], **order)
+        said.update(place=e["place"], taken=e["taken"], bias=e["bias"], **order)
         rounded = {k: round(v, 5) if isinstance(v, float) else v for k, v in said.items()}  # fmt: skip
         print(json.dumps(rounded))
 
@@ -1432,6 +1438,10 @@ def cmd_play(a):
     off = _at(day, 8, 0) <= t < shut <= last and (ended is None or ended >= shut)
     if filled and not off:
         print(f"{d['tool']}, {order}: filled {clock(filled, start)}.")
+        if res["R"] is not None and abs(res["R"] + 1) > 0.005 and res["exit"] == "stop":
+            print(
+                "  A full stop: the fill was not exactly at the entry, so it is not -1.00R."
+            )
     if off:
         end = shut
         print(f"No trade: not filled by 22:00, taken off {clock(shut, start)}.")

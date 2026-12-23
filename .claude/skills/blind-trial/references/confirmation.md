@@ -2,20 +2,21 @@
 
 His word, 23 December 2026: "clearly you're rushing for entry? and might need more confirmations? learn more about liquidity
 sweeps", and "learn about EMAs and how to apply them". Read this before every order. One line of 1 to 5 missing: no order.
+Lines 2 and 3 are for a trade against the 4H. With the 4H they are written down, not asked (`his-trades.md`, Decided).
 
 | # | Question | Yes means (a rule code can check) | Where Nexus shows it |
 |---|---|---|---|
 | 1 | Is price at a real place? | In a 1H or higher zone that a strong move left, with no better untouched zone or open gap just behind it. In the middle of a range: no | Zones, by eye. FVG layer off |
 | 2 | Was liquidity taken there? | Named BEFORE it happens: yesterday's high or low, the last 4H high or low, a session's high or low, equal highs or lows, the edge of the range. A wick goes past it and a candle closes back inside | PDH, PDL, P4HH, P4HL, EQH, EQL, the session boxes |
-| 3 | Is it a sweep and not a break? | The candle's body closes back. The close that decides is that of the zone's own timeframe: a 1H zone breaks on a 1H close, one 15m body past it says nothing yet | The closed candle, never the open one |
+| 3 | Is it a sweep and not a break? | The candle's body closes back. The 1H close decides, for a 4H or a day's level too. One hour past it and a later one back still counts. A 15m body past it says nothing yet | The closed candle, never the open one |
 | 4 | Did control change? | His turn (`his-trades.md`): a low, a bounce, a higher low, then a 15m close over the bounce's high. That high is the line | CHoCH, checked against the swings by eye: the label can sit on a small bump |
-| 5 | Is there room? | At least 1R from the entry to the next place. The stop goes behind the whole place, as in his own trades (`his-trades.md`). None of the three entries gives 1R: no trade | The places drawn |
+| 5 | Is there room? | At least 1R from the entry to the next 4H place. The stop goes behind the whole place, as in his own trades (`his-trades.md`). None of the three entries gives 1R: no trade | The places drawn |
 | 6 | Did it leave with force? | The candles of the turn left a gap (15m or 5m) | 5m and 15m candles |
 | 7 | Do the EMAs agree? | See below. One more reason, never the reason | The two lines, the table's EMA column |
 | 8 | Does the higher timeframe agree? | The 4H or daily internal structure points the same way, or price stands in its zone | The table |
 
 Unclear is no. A zone whose own candle closed through it is dead for the turn, and from then on it is a place to go on with the
-break (`legs.md`). Highs and lows on the way are targets too: name the nearest one first.
+break (`legs.md`). Highs, lows and 1H zones on the way are named, never the target (`his-trades.md`, Decided).
 
 The table's arrows move while a candle is open: read a timeframe's arrow only once its candle closed.
 

@@ -37,6 +37,26 @@ drawings, not from what others teach. **This page leads. Where another page says
    Not the nearest high.
 5. **At least 1R** with that far stop, or no trade.
 
+## Decided, so two readers cannot read it two ways (round 1 of the training, 23 December 2026)
+
+Two blind readers met the same candles and named every sentence they could read two ways. Settled from his own trades where they say
+it. Where they do not, it is marked "ours" and stands until he says otherwise.
+
+| Question | Answer | Why |
+|---|---|---|
+| Does a 1H zone on the way count as the next place? | No. 1R is measured to the 4H zone. Name the 1H one, nothing more | Both his trades went past one: SOL at 0.4R, the other at 0.8R |
+| Two places lie over each other. Which edge carries the stop? | The further one, when it ends only a little further (a quarter of the height) | SOL: 4H gap to 97.69, 1H gap to 98.00, his stop 98.07 |
+| Price came near a place and never touched it. The stop? | Just behind the swing, not behind the place | The other short: gap from 101.70, high 101.52, stop 101.57 |
+| Price is in the place. Zone edge or swing? | Always the place's far edge. Less than 1R then: no trade | Rule 5 above |
+| Which timeframe is the turn on? | 15m or 4H, the same shape | SOL on the 15m, the other on the 4H |
+| Wait for the hour to close back over a taken level? | Only against the 4H. With the 4H the turn is enough | SOL was sold five minutes after the turn |
+| Against the 4H? | Only when yesterday's high or low was taken and the 1H closed back | Ours. Chart 6 was such a one, both readers left the others out |
+| 4H and daily differ. Which leads? | The 4H | Ours |
+| The line | The highest high between the low and the higher low, on a candle after the low's own. A wick over it moves it up | Ours, fits both selections |
+| The higher low | Has a candle of its own, after the bounce and before the close | Ours, fits both selections |
+| No 4H zone within two daily ranges, or price inside one | The last 4H swing high or low. Inside an opposite 4H zone: no trade that way | Ours |
+| A zone taller than four ranges of its timeframe | Is no place: one old wick stretched it | Ours |
+
 ## Open, only he can say
 
 - How far the way back may miss the line before the order moves up.

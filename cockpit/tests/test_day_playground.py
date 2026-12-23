@@ -524,7 +524,7 @@ class ClaudesCommands(base.ServerCase):
         with self.assertRaises(SystemExit):
             self.said("script")  # an ordinary blind day stays shut
         asked = []
-        turn = {"t": self.NOW, "dir": 1, "kind": "skip", "why": "hours", "line": 1.0, "low": 1.0, "higherLow": 1.0, "place": None, "bias": {}, "order": None}  # fmt: skip
+        turn = {"t": self.NOW, "dir": 1, "kind": "skip", "why": "hours", "line": 1.0, "low": 1.0, "higherLow": 1.0, "place": None, "taken": [], "bias": {}, "order": None}  # fmt: skip
 
         def his_way(ask, script="read-chart.js"):
             asked.append(ask)
@@ -936,7 +936,8 @@ class ClaudesCommands(base.ServerCase):
         self.open_day()
         self.minutes = [m for m in self.minutes if m[0] < self.NOW - HOUR]
         self.assertIn("d+0 Tue 07:55", self.said("candles", "5m", "1"))
-        self.assertEqual(len(self.said("candles", "5m", "3").splitlines()), 4)
+        self.assertIn("No candles since d+0 Tue 08:00", self.said("candles", "5m", "1"))
+        self.assertEqual(len(self.said("candles", "5m", "3").splitlines()), 5)
 
     def test_what_cannot_be_done_is_said_in_words(self):
         for args, words in (

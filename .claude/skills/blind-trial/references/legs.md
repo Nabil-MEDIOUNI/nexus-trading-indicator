@@ -6,8 +6,8 @@ retracement". A way is no forecast to look at. Each leg of it is one of three tr
 | Leg | What it is | The event that starts it | Entry | Stop | Target |
 |---|---|---|---|---|---|
 | **Reversal** | Price turns at a place | The card (`confirmation.md`): taken, closed back, control changed | The way back into the turn | Behind the whole place (`his-trades.md`) | Just before the next 4H zone |
-| **Continuation** | Price broke structure and goes on | A close past the last 1H or 4H swing, then the way back, then a small turn on the 15m | Half of that small turn, or the zone that made the break | Under the low of the way back | The high of the leg, then the next zone |
-| **Retracement** | The way back itself, against the leg | The leg reached a place, and a 15m turn there | As a reversal, on the 15m | Beyond the high of the leg | Half of the leg, or the zone that made it. Never further |
+| **Continuation** | Price broke structure and goes on | A close past the last 1H or 4H swing, then the way back, then a small turn on the 15m | The way back into that small turn: line, half (higher low to high) or gap | Behind the whole place the way back reached (`his-trades.md`) | Just before the next 4H zone, or the last 4H swing |
+| **Retracement** | The way back itself, against the leg | The leg reached a place, and a 15m turn there | As a reversal, on the 15m | Beyond the high of the leg | Half of the leg or the zone that made it, whichever comes first |
 
 - Entries only 08:00 to 22:00 Berlin. A trade may close at any time.
 - A lower high or a higher low is where one leg ends and the next begins. That is the place to look, not the far end.

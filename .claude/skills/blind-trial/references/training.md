@@ -75,7 +75,13 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 | Round | Charts | Level 1 | Level 2 | Level 3 | Level 4 | What changed |
 |---|---|---|---|---|---|---|
 | 0 | 6, one read twice | same demand, same supply | same candle, not his | 99.10 and 99.28, not his | both waited | `his-trades.md` |
+| 1 | 3, two readers | bias 3 of 3, zones near price mostly, the 4H supply's edge not | 2 of 3 first turns the same candle, one read by one alone | entry within 0.01 on 2 of 2 shared orders, stop and target on 1 of 2 | the same turns left out on Friday, not on Thursday | `his-trades.md`, Decided. Orders end at 22:00, a silent market says so |
 
 ## Open
 
 - His word on chart 6 (`his-trades.md`, "Open").
+- The script on round 1, its rules made from it, so no proof: his SOL order within 3 percent of the risk, both his selections on the
+  same candle. Monday 10:00 the same turn, entry and stop as both readers, another target (97.96, theirs 100.20).
+- The code misses a zone both readers drew (4bceed6fa8, 4H demand 97.93 to 100.18): the move after it closed 0.14 short of one range.
+  Count how often that happens before changing the zone rule.
+- Thursday 10:15 and 19:00 the script sold against the 4H, no reader named these turns. New charts say who slips.

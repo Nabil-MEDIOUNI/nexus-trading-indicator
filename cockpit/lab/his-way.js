@@ -2,28 +2,35 @@
 // (.claude/skills/blind-trial/references/his-trades.md, his word of 23 Dec 2026: "we need accuracy and no mistakes. and setting SL and
 // TP and where to enter need to be mastered"). On trial, no setup: only the lab and the playground read it.
 //
-//   1 the turn     on the 15m a low, a bounce, a higher low, then a close over the bounce's high. That high is the line
+//   1 the turn     on the 15m or the 4H, after a fall: a low, a bounce, a higher low, then a close over the bounce's high. That high is the line
 //   2 the place    what carries the idea: a 1H or 4H zone or gap, known before the low, that price reached or all but reached
-//   3 the entry    one limit on the way back. Three prices offer themselves: the line, the half from the higher low to the high of
+//   3 the reason   the 4H points the same way. Against it only once the low took yesterday's low and the 1H closed back over it. Taken
+//                  but not closed back over yet is waited for: the turn is read again at each hour's close for four hours
+//   4 the entry    one limit on the way back. Three prices offer themselves: the line, the half from the higher low to the high of
 //                  the break, the near edge of the gap its candles left. "meet" takes the middle one of them
-//   4 the stop     behind the whole place and the low, a little of the risk further. Never behind a nearer small low
-//   5 the target   a little before the next 4H zone. Not the nearest high
-//   6 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. One order a low
+//   5 the stop     a little of the risk behind the low, and behind the whole place once price was in it: one that lies over it
+//                  and ends a little further counts with it (his SOL short stood over two gaps). Never behind a nearer small low
+//   6 the target   a little before the next 4H zone. A 1H zone on the way does not count: both his trades went past one, at 0.4R and
+//                  at 0.8R. With no 4H zone within two daily ATRs, the last 4H swing high
+//   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. One order a low
 //
 //   turns({ bars, from, use }) -> every turn, oldest first, a sell is a buy on the market turned over:
-//     { t, kind: "order" | "skip", why, way, dir, line, low, higherLow, place, facts, until, order: { entry, stop, target, r } | null }
+//     { t, turnAt, tf, kind: "order" | "wait" | "skip", why, way, dir, line, low, higherLow, taken, place, facts, until, order }
 //   orders(...) the ones with an order alone, the shape lab/card.js gives
-//   use: { back, near, entry: "meet" | "line" | "half" | "gap", place }
-//     back    how many 15m candles the low must be the lowest of
+//   use: { on, back, near, entry: "meet" | "line" | "half" | "gap", place, reason }
+//     on      the timeframes a turn is read on. back: how many of its candles back the fall may have begun
 //     near    how far price may stay off a place, in ATRs of the 4H
-//     place   false takes a turn anywhere, its stop behind the low
+//     place   false takes a turn anywhere, its stop behind the low. reason: false asks for no level and no bias
 // Every turn is known at its t: later candles never change it (lab/tests/his-way.test.js).
 "use strict";
 const M = require("../engine/map-events.js"), Z = require("../engine/supply-demand.js"), C = require("./card.js"), { TF } = require("./reader.js");
 
-const Q = TF["15m"], OPEN = 8 * 60, SHUT = 22 * 60;
-const HIS = Object.freeze({ back: 48, near: 0.25, entry: "meet", place: true });
+const Q = TF["15m"], H = TF["1h"], WAIT = 4 * H, OPEN = 8 * 60, SHUT = 22 * 60;
+const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, entry: "meet", place: true, reason: true });
 const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk: 2 percent behind the place, 2 to 4 before the zone, in both his trades
+const REACH = 2;                            // daily ATRs: as far as a target may stand, hours to two days away
+const JOIN = 0.25;                          // of the place's height: how much further another one may reach and still count with it
+const TALL = 4;                             // ATRs of its timeframe: a taller one is a wick of long ago, no place (school, 4bceed6fa8)
 const BOUNCE = 1, RETURN = 0.25;            // a bounce is one ATR of the 15m, a higher low gives a quarter of it back
 
 // the gaps of one timeframe that stand under price: a candle whose neighbours do not touch. Over once a candle closes under it
@@ -41,18 +48,19 @@ const standing = (p, t) => p.knownAt <= t && (p.brokenAt === null || p.brokenAt 
 const middle = (list) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
 // the turn that the candle i closed, or null: the newest bounce it closed over first. The bounce may start at the big low or at a
-// higher low after it (his turn on chart 6 of the school did). `at` is the big low, it carries the stop
+// higher low after it (his turn on chart 6 of the school did). The big low is the lowest since the top the fall began at
 function turnAt(low, i, atr, back) {
-  const c = low[i];
-  let at = i;
-  for (let k = i; k > i - back && k >= 0; k--) if (low[k].low < low[at].low) at = k;
+  const c = low[i], first = Math.max(1, i - back);
   let higher = i, shut = -Infinity; // the lowest candle and the highest close between the bounce and this candle
-  for (let k = i - 1; k > at; k--) {
+  for (let k = i - 1; k > first; k--) {
     const line = low[k].high;
-    if (k < i - 1 && line > shut && line < c.close && line > low[k + 1].high && (k - 1 === at || line >= low[k - 1].high)) {
-      let from = low[k].low;
-      for (let j = k - 1; j >= at; j--) { from = Math.min(from, low[j].low); if (low[j].high > line) break; }
-      if (line - from >= BOUNCE * atr && line - low[higher].low >= RETURN * (line - from) && low[higher].low > from) return { at, higher, line };
+    if (k < i - 1 && line > shut && line < c.close && line > low[k + 1].high) {
+      let top = k, from = low[k].low;
+      for (let j = k - 1; j >= first; j--) if (low[j].high > low[top].high) top = j;
+      for (let j = k - 1; j >= top; j--) { from = Math.min(from, low[j].low); if (low[j].high > line) break; }
+      let at = k; for (let j = k; j > top; j--) if (low[j].low < low[at].low) at = j;
+      const rose = at < k && (at === k - 1 || line >= low[k - 1].high);
+      if (top < at && rose && line - from >= BOUNCE * atr && line - low[higher].low >= RETURN * (line - from) && low[higher].low > from) return { top, at, higher, line };
     }
     shut = Math.max(shut, low[k].close);
     if (higher === i || low[k].low < low[higher].low) higher = k;
@@ -61,38 +69,75 @@ function turnAt(low, i, atr, back) {
 }
 
 function buys(bars, from, use) {
-  const low = bars["15m"], a15 = C.atrs(low), a4 = C.atrs(bars["4h"]), out = [], had = new Set();
-  const zones = ["1h", "4h"].flatMap((tf) => Z.zones(bars[tf], TF[tf]).map((z) => ({ ...z, tf, what: "zone" })));
-  const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf]).map((g) => ({ ...g, tf, what: "gap" })))];
+  const low = bars["15m"], h1 = bars["1h"], atr = Object.fromEntries(["15m", "1h", "4h", "1d"].map((tf) => [tf, C.atrs(bars[tf])])), lows1 = C.swings(h1, H, false), tops4 = C.swings(bars["4h"], TF["4h"], true), out = [], had = new Set();
+  const fits = (tf) => (z) => { const a = atr[tf][C.count(bars[tf], TF[tf], z.knownAt) - 1]; return z.hi - z.lo <= TALL * a; };
+  const zones = ["1h", "4h"].flatMap((tf) => Z.zones(bars[tf], TF[tf]).filter(fits(tf)).map((z) => ({ ...z, tf, what: "zone" })));
+  const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf]).filter(fits(tf)).map((g) => ({ ...g, tf, what: "gap" })))];
   const breaks = Object.fromEntries(["1d", "4h", "1h"].map((tf) => [tf, M.events(bars[tf], tf, ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt)]));
   const side = (tf, t) => (breaks[tf].findLast((e) => e.knownAt <= t) || { dir: 0 }).dir;
+  // the levels the fall took: they stood under price at its top, or in the hour of its low
+  const taken = (turn) => [turn.topAt, turn.lowAt].map((t) => C.count(h1, H, t)).filter((k) => k > 0 && k < h1.length)
+    .flatMap((k) => C.levelsUnder(bars, lows1, k)).filter((l) => turn.low < l.p);
 
-  for (let i = Math.max(use.back, C.count(low, Q, from)); i < low.length; i++) {
-    const turn = turnAt(low, i, a15[i], use.back);
-    if (!turn || had.has(low[turn.at].time)) continue;
-    const c = low[i], t = c.time + Q, l = low[turn.at], now = C.minutes(t), four = C.count(bars["4h"], TF["4h"], t) - 1;
-    if (four < 0) continue;
-
-    const off = use.near * a4[four];
-    const carried = places.filter((p) => p.knownAt <= l.time && standing(p, t) && l.low <= p.hi + off && l.low >= p.lo - off).sort((a, b) => b.lo - a.lo)[0] || null;
+  // the turn the last closed candle of a timeframe made, in prices and times
+  function turnOn(tf, t) {
+    const b = bars[tf], i = C.count(b, TF[tf], t) - 1;
+    if (i < use.back || b[i].time + TF[tf] !== t) return null;
+    const x = turnAt(b, i, atr[tf][i], use.back);
+    if (!x) return null;
     let high = -Infinity, gap = null;
-    for (let k = turn.higher; k <= i; k++) { high = Math.max(high, low[k].high); if (k >= turn.higher + 2 && low[k].low > low[k - 2].high) gap = low[k].low; }
-    const offers = { line: turn.line, half: (low[turn.higher].low + high) / 2, gap };
-    const entry = use.entry === "meet" ? middle(Object.values(offers).filter((p) => p !== null && p <= c.close)) : offers[use.entry];
-    const said = { t, way: "his", dir: 1, line: turn.line, low: l.low, higherLow: low[turn.higher].low, bias: { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) },
-      place: carried && { tf: carried.tf, what: carried.what, lo: carried.lo, hi: carried.hi }, facts: { internal1h: side("1h", t), gap: gap !== null } };
-    const skip = (why) => out.push({ ...said, kind: "skip", why, order: null });
+    for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && b[k].low > b[k - 2].high) gap = b[k].low; }
+    return { tf, t, topAt: b[x.top].time, lowAt: b[x.at].time, low: b[x.at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
+  }
 
-    if (use.place && !carried) { skip("no place"); continue; }
-    if (now < OPEN || now >= SHUT) { skip("hours"); continue; }
-    if (entry === null || entry === undefined || entry > c.close) { skip("no way back"); continue; }
-    const behind = Math.min(l.low, carried ? carried.lo : l.low), stop = behind - STOP_ROOM * (entry - behind), risk = entry - stop;
-    const next = zones.filter((z) => z.dir === -1 && z.tf === "4h" && standing(z, t) && z.hi > entry).sort((a, b) => a.lo - b.lo)[0];
-    if (!next) { skip("no zone to aim at"); continue; }
-    const target = next.lo - TARGET_ROOM * risk, r = (target - entry) / risk;
-    if (!(r >= 1) || !(target > c.close)) { skip("under 1R"); continue; }
-    had.add(l.time);
-    out.push({ ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: { entry, stop, target, r } });
+  // the place that carries the turn, or null. One that lies over it and ends a little further makes it longer
+  function placeOf(turn, t) {
+    const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
+    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo - off).sort((a, b) => b.lo - a.lo)[0];
+    if (!first) return null;
+    const lo = Math.max(...there.filter((p) => p.hi > first.lo && p.hi <= first.hi && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
+    return { tf: first.tf, what: first.what, lo: lo === -Infinity ? first.lo : lo, hi: first.hi, entered: turn.low <= first.hi };
+  }
+
+  // what is said of a turn at t, price closed at `price`
+  function read(turn, t, price) {
+    const now = C.minutes(t), place = placeOf(turn, t), hour = h1[C.count(h1, H, t) - 1], levels = taken(turn), back = levels.filter((x) => hour && hour.close > x.p);
+    const bias = { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, day = (x) => x.name === "day";
+    const offers = { line: turn.line, half: (turn.higherLow + turn.high) / 2, gap: turn.gap };
+    const entry = use.entry === "meet" ? middle(Object.values(offers).filter((p) => p !== null && p <= price)) : offers[use.entry];
+    const said = { t, turnAt: turn.t, tf: turn.tf, way: "his", dir: 1, line: turn.line, low: turn.low, higherLow: turn.higherLow, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
+    const no = (why, kind = "skip") => ({ ...said, kind, why, order: null });
+
+    if (use.place && !place) return no("no place");
+    if (use.reason && bias["4h"] !== 1 && !back.some(day)) return levels.some(day) ? no("the hour has not closed back over the level", "wait") : no("against the 4H, yesterday's level not taken");
+    if (now < OPEN || now >= SHUT) return no("hours");
+    if (entry === null || entry === undefined || entry > price) return no("no way back");
+    const behind = place && place.entered ? Math.min(turn.low, place.lo) : turn.low, stop = behind - STOP_ROOM * (entry - behind), risk = entry - stop;
+    const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1];
+    const next = zones.filter((z) => z.dir === -1 && z.tf === "4h" && standing(z, t) && z.hi > entry && z.lo - entry <= reach).sort((a, b) => a.lo - b.lo)[0];
+    const last = next ? null : tops4.findLast((s) => s.knownAt <= t && s.p > price && s.p - entry <= reach);
+    if (!next && !last) return no("nothing to aim at");
+    const target = (next ? next.lo : last.p) - TARGET_ROOM * risk, r = (target - entry) / risk;
+    if (!(r >= 1) || !(target > price)) return no("under 1R");
+    return { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: { entry, stop, target, r } };
+  }
+
+  // each timeframe holds its newest turn while it waits
+  const waits = {};
+  for (let i = C.count(low, Q, from); i < low.length; i++) {
+    const c = low[i], t = c.time + Q;
+    if (C.count(bars["4h"], TF["4h"], t) < 1) continue;
+    for (const tf of use.on) {
+      const fresh = turnOn(tf, t);
+      let turn = fresh || waits[tf] || null;
+      if (turn && (c.low < turn.low || t - turn.t > WAIT)) turn = null;
+      waits[tf] = turn;
+      if (!turn || had.has(turn.low) || !(fresh || t % H === 0)) continue;
+      const e = read(turn, t, c.close);
+      if (e.kind !== "wait") waits[tf] = null;
+      if (e.order) had.add(turn.low);
+      if (fresh || e.kind !== "wait") out.push(e);
+    }
   }
   return out;
 }

@@ -36,9 +36,24 @@ function swings(bars, ms, up, n = 2) {
 }
 function atrs(bars) { let a = null; return bars.map((c, i) => { const p = bars[i - 1], tr = p ? Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)) : c.high - c.low; a = a === null ? tr : (a * 13 + tr) / 14; return a; }); }
 
+// the levels that lay under price when the 1H candle k opened: yesterday's low, the last 4H low, the last 1H swing lows price has not
+// been under since. lows1: the 1H swing lows
+function levelsUnder(bars, lows1, k) {
+  const h1 = bars["1h"], h4 = bars["4h"], d1 = bars["1d"], t = h1[k].time, day = d1[count(d1, DAY, t) - 1], four = h4[count(h4, 4 * H, t) - 1], list = [];
+  if (day) list.push({ name: "day", p: day.low });
+  if (four) list.push({ name: "4h", p: four.low });
+  let under = Infinity;
+  for (let j = lows1.length - 1, back = k - 1, n = 0; j >= 0 && n < 5; j--) {
+    const s = lows1[j]; if (s.knownAt > t) continue; if (s.t < t - 5 * DAY) break;
+    for (; back > s.i; back--) under = Math.min(under, h1[back].low);
+    if (under > s.p) { list.push({ name: "swing", p: s.p }); n++; }
+  }
+  return list.filter((l) => h1[k].open > l.p);
+}
+
 // the buys of one market, in the prices given
 function buys(bars, from, use) {
-  const low = bars["15m"], h1 = bars["1h"], h4 = bars["4h"], d1 = bars["1d"], out = [], a15 = atrs(low);
+  const low = bars["15m"], h1 = bars["1h"], h4 = bars["4h"], out = [], a15 = atrs(low);
   const zones = [["1h", h1], ["4h", h4]].flatMap(([tf, b]) => Z.zones(b, TF[tf]).map((z) => ({ ...z, tf })));
   const live = (dir, t) => zones.filter((z) => z.dir === dir && z.knownAt <= t && (z.brokenAt === null || z.brokenAt > t));
   const lows1 = swings(h1, H, false), tops1 = swings(h1, H, true), highs = swings(low, Q, true), lows = swings(low, Q, false);
@@ -49,21 +64,9 @@ function buys(bars, from, use) {
   const emaAt = (tf, t) => { const k = count(bars[tf], TF[tf], t) - 1; return k < 0 ? 0 : ema[tf][k].state; };
   let i = count(low, Q, from), hunt = null;
 
-  // the levels that lay under price when the 1H candle k opened
-  function levels(k) {
-    const t = h1[k].time, day = d1[count(d1, DAY, t) - 1], four = h4[count(h4, 4 * H, t) - 1], list = [];
-    if (day) list.push({ name: "day", p: day.low }); if (four) list.push({ name: "4h", p: four.low });
-    let under = Infinity;
-    for (let j = lows1.length - 1, back = k - 1, n = 0; j >= 0 && n < 5; j--) {
-      const s = lows1[j]; if (s.knownAt > t) continue; if (s.t < t - 5 * DAY) break;
-      for (; back > s.i; back--) under = Math.min(under, h1[back].low);
-      if (under > s.p) { list.push({ name: "swing", p: s.p }); n++; }
-    }
-    return list.filter((l) => h1[k].open > l.p);
-  }
   // lines 1 to 3 at the close of the 1H candle k
   function swept(k) {
-    const c = h1[k], t = c.time + H, taken = use.sweep ? levels(k).filter((l) => c.low < l.p && c.close > l.p) : [{ name: "none", p: c.low }];
+    const c = h1[k], t = c.time + H, taken = use.sweep ? levelsUnder(bars, lows1, k).filter((l) => c.low < l.p && c.close > l.p) : [{ name: "none", p: c.low }];
     if (!taken.length) return null;
     const z = live(1, c.time).filter((x) => c.low <= x.hi && c.close >= x.lo).sort((a, b) => b.hi - a.hi)[0];
     return use.place && !z ? null : { t, low: c.low, at: c.time, zone: z || null, taken: [...new Set(taken.map((l) => l.name))] };
@@ -111,4 +114,4 @@ function both(rule, bars, from, u) {
   const sells = rule(over, from, u).map((o) => ({ ...o, dir: -1, line: -o.line, low: -o.low, bias: Object.fromEntries(Object.entries(o.bias).map(([k, v]) => [k, -v || 0])), facts: flipFacts(o.facts), order: { entry: -o.order.entry, stop: -o.order.stop, target: -o.order.target, r: o.order.r } }));
   return [...rule(bars, from, u), ...sells].sort((a, b) => a.t - b.t);
 }
-module.exports = { orders, both, swings, atrs, count, minutes, CARD };
+module.exports = { orders, both, swings, atrs, count, minutes, levelsUnder, CARD };
