@@ -955,6 +955,73 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("22:00, no entry after this", self.said("step", "16"))
         self.assertEqual(self.t.here()["moment"], self.NOW + 13 * HOUR)
 
+    def school(self):
+        """A day Claude may look at that nobody opened."""
+        may, self.t.may_look = self.t.may_look, lambda _id: True
+        self.addCleanup(setattr, self.t, "may_look", may)
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(self.t._decisions())
+
+    def refused(self, words, *args):
+        with self.assertRaises(SystemExit) as e:
+            self.said(*args)
+        self.assertIn(words, str(e.exception))
+
+    def test_a_school_day_goes_on_only_after_the_decision_was_written(self):
+        """Round 5: a reader ran five steps in one go and wrote each decision with the later candles seen."""
+        self.school()
+        place = [["supply", "1h", "08:00", 150, 140]]
+        self.said("show", json.dumps({"places": place}), "--tf", "15m")
+        self.said("step", "8")
+        at = self.t.here()["moment"]
+        close = f"{self.t.bars_at(self.t.here(), '15m', 1)[-1][4]:.2f}"
+        self.refused("First the decision at 09:45", "step")
+        self.refused("First the decision", "go", "10:15")
+        self.refused("not the close", "decide", str(float(close) + 0.05), '{"kind": "look"}')  # fmt: skip
+        self.refused("kind", "decide", close, "{}")
+        self.refused("added here", "decide", close, '{"kind": "look", "at": "09:00"}')
+        self.assertEqual(self.t.here()["moment"], at, "nothing moved")
+        self.said("decide", close, '{"kind": "look", "why": "no turn"}')
+        self.said("go", "09:15")
+        self.said("go", "09:45")
+        self.refused("candle by candle", "go", "22:00")
+        self.said("step", "1")
+        self.assertEqual(self.t.here()["moment"], at + 15 * 60000)
+        rows = self.t.decided(self.t.here()["id"])
+        self.assertEqual([r["kind"] for r in rows][:2], ["stop", "look"])
+        self.assertEqual({r["at"] for r in rows[:2]}, {"09:45"})
+
+    def test_a_day_that_is_over_runs_to_its_end_without_more_decisions(self):
+        self.school()
+        self.said("step", "1")
+        close = f"{self.t.bars_at(self.t.here(), '15m', 1)[-1][4]:.2f}"
+        self.said("decide", close, '{"kind": "end", "result": "-1R"}')
+        self.said("go", "22:00")
+        self.assertTrue(self.t.day_over(self.t.here()))
+        self.assertIn("No position on this day. At 22:00 price stood at", self.said("after"))  # fmt: skip
+        self.said("deal", "again", self.t.here()["id"])
+        self.assertFalse(self.t.day_over(self.t.here()), "a new reading")
+
+    def test_the_way_back_and_the_close_past_it_in_one_candle_is_a_stop(self):
+        """Round 5, the shape of a turn step ran past: the candle dips and closes over the high before it."""
+        rows = [[0, 99.63, 99.67, 99.47, 99.59], [1, 99.62, 99.76, 99.59, 99.75], [2, 99.77, 100.21, 99.7, 100.16]]  # fmt: skip
+        c = [3, 100.16, 100.24, 99.97, 100.24]
+        self.assertEqual(self.t.bounces_passed(rows, c), ([100.21], []))
+        self.assertEqual(self.t.bounces_passed(rows, [3, 100.16, 100.24, 100.15, 100.24]), ([], []))  # fmt: skip
+
+    def test_a_place_price_goes_through_is_a_stop(self):
+        self.open_day()
+        self.said("show", json.dumps({"places": [["supply", "1h", "08:00", 125, 118]]}), "--tf", "15m")  # fmt: skip
+        said = [self.said("step", "1") for _ in range(4)]
+        self.assertEqual(sum("price went through the 1h supply 125.00 to 118.00" in x for x in said), 1)  # fmt: skip
+
+    def test_the_places_stay_when_only_a_way_does_not_fit(self):
+        self.open_day()
+        ask = {"places": [["supply", "1h", "08:00", 101, 97]], "ways": [["A", "up", [5, 900]]]}  # fmt: skip
+        said = self.said("show", json.dumps(ask), "--tf", "15m")
+        self.assertIn("The ways are not drawn, the rest is", said)
+        self.assertEqual([d["tool"] for d in self.skill()], ["rect"])
+
     def test_a_close_past_a_bounce_is_named_once_and_both_ways(self):
         """Round 3 of the training: step ran past turns whose bounce had a higher candle beside it. The shape of his own selection."""
         rows = [(109, 109.4, 104, 104.2), (104.2, 104.4, 100, 101), (101, 103, 100.8, 102.6)]  # fmt: skip

@@ -52,6 +52,13 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | The low went through a place | It carries nothing. Take the next one the low stands in, or stands just off without touching | Round 4 |
 | 4H internal arrow and swing differ | The internal arrow leads, until the next break. A close back inside does not end it | Ours |
 | Against the 4H, price is back at the line before the hour closed | The order may be set only after the hour closes, when price is still past the line | Ours |
+| A quarter of the height: of which zone? | Of the place the turn stands in | Round 5, one chart turned on 0.41 against 0.4125 |
+| Price stands in a 4H supply and a 4H demand at once | Where the ENTRY stands counts, not price. No buy whose entry is inside the supply, no sell whose entry is inside the demand | Round 5 |
+| A new 4H zone in the way, closed an hour ago | It counts from the close that completed it. The nearest one is the target | Round 5: 0.28R, not 1.14R |
+| Visits before a zone was complete | Do not count | The script does so |
+| Closed back by 0.01 or 0.02 | Closed back | A close is a close |
+| A new trade after a target the same day | Yes, by his account rules (5 a day, 3 a side). After a stop: no | His rules |
+| Which candles make yesterday? | The chart's daily candle, not midnight Berlin | The chart's own line |
 | One strong candle, then the drop out of it | A zone: that whole candle, wicks included | His weekly supply: the candle before the drop counted down to its low |
 | How old may a zone be? | Any age, while no wick went through its far edge | Ours |
 | Yesterday's level was taken and closed back, later price went past it again | The last closed 1H candle before the order must be back inside | Ours |

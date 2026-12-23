@@ -14,7 +14,11 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back. A new
                                 timeframe opens wide (190 candles), on the same one his own zoom stays
   step [N]                      candle by candle on the 15m, each in numbers, up to N of them (8 when not said). It stops by itself
-                                where a reader must decide: price comes into a drawn place, a close past a bounce, 22:00
+                                where a reader must decide: price comes into a drawn place or through it, a close past a bounce, 22:00.
+                                On a school day it goes on only once that stop has its decision
+  decide CLOSE JSON             a school day: the decision at this candle, written before the next one is seen. CLOSE is the
+                                candle's close as step said it, JSON one line or a list of them, each with its "kind". The
+                                day and the time are added, into playground/decisions.jsonl
   zone TF demand|supply TIME [TIME]          the zone his way that holds a candle, its whole pause (two TIMEs: those
                                 candles from the highest to the lowest wick)
   near TF [supply|demand]       the closest demand and the closest supply to price now, found and drawn by the code in place of
@@ -34,7 +38,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   line PRICE [WORDS], note TIME PRICE WORDS, select TF TIME TIME [LETTER]
   play [DAYS]                   the last position played to its end, minute by minute, his chart follows (no days said: to its stop or target)
   after                         what price did in the two days after the last position ended. Only once the day is read to its end
-                                (22:00 or later), and a position set on this day afterwards is no longer blind
+                                (22:00 or later), and a position set on this day afterwards is no longer blind. A day
+                                without a position: the two days after its 22:00
   score                         every position played so far, the ones set blind apart
   undo, clear [--shown]         the last drawing of Claude's gone, all of them gone
   draw FILE [--shown]           many drawings at once, in place of the ones there
@@ -684,6 +689,13 @@ def cmd_show(a):
             views[of] = (min(c[3] for c in rows), max(c[2] for c in rows))
             bars[of] = (rows, ms)
     bad = clean.faults(kept + fresh, views, bars)
+    ways_ = [d for d in fresh if d["layer"] == "ways"]
+    if bad and ways_ and len(fresh) > len(ways_):
+        # the places stay when only a way does not fit: without them step has nowhere to stop (rounds 4 and 5)
+        rest = [d for d in fresh if d["layer"] != "ways"]
+        if not clean.faults(kept + rest, views, bars):
+            print("The ways are not drawn, the rest is:\n  " + "\n  ".join(dict.fromkeys(bad)))  # fmt: skip
+            fresh, bad = rest, []
     if bad:
         raise SystemExit(
             "Not drawn, the chart would be hard to read:\n  "
@@ -712,6 +724,10 @@ def cmd_deal(a):
         got = P.day(a.go, here()["id"])
     start = blind_days.start(blind_days.one(got["id"]))
     w = P.send_to(got["id"], start + 60 * MIN, "5m")
+    if a.go == "again" and in_school(
+        w
+    ):  # a new reading: nothing of the one before is owed or over
+        _write_down([{"day": w["id"], "at": "01:00", "kind": "again", "moment": w["moment"]}])  # fmt: skip
     print(f"Day {got['id']}, a {got['weekday']}, at {clock(w['moment'], start)}.")
     print(f"His page: http://localhost:1111{got['href']}")
 
@@ -742,6 +758,11 @@ def cmd_go(a):
             raise SystemExit("The weekly of a school day is read in words: read --tf 1w.")  # fmt: skip
         if tf == "1d":
             a.show = min(a.show or 40, 40)
+        eight, shut, far = (moment(f"d+0 {x}", w["start"], None) if x else w.get("far", now) for x in ("08:00", "22:00", None))  # fmt: skip
+        if to > max(far, eight):
+            first_decide(w)
+            if far < shut and not day_over(w):
+                raise SystemExit("Between 08:00 and 22:00 a school day goes on candle by candle: step.")  # fmt: skip
     # a new timeframe opens wide. On the same one his own zoom stays, step after step
     # a jump back or far on opens wide too: the newest candle stood in the middle of the old stretch (23 Dec 2026)
     jump = a.time and a.time[0] not in "+-" and not 0 <= to - now <= 40 * step
@@ -828,8 +849,77 @@ def bounces_passed(rows, c):
                 break  # an older one was closed past before
             if line > top(after) and shut <= line < s * c[4] and line - away > 0.5 * size:  # fmt: skip
                 got.append(s * line)
+        # the way back and the close past it in one candle (round 5: 3 turns were passed by)
+        new = len(rows) > 1 and top(rows[-1]) > top(rows[-2])
+        if new and (line := top(rows[-1])) < s * c[4] and line - end(c) > 0.5 * size:  # fmt: skip
+            got.insert(0, s * line)
         out.append(got)
     return tuple(out)
+
+
+def _decisions():
+    return os.path.join(P._dir(), "decisions.jsonl")
+
+
+def decided(day):
+    """The stops and decisions of the day's newest reading as they were written, oldest first."""
+    try:
+        with open(_decisions(), encoding="utf-8") as f:
+            rows = [r for r in map(json.loads, f) if r["day"] == day]
+    except FileNotFoundError:
+        return []
+    last = max((i for i, r in enumerate(rows) if r["kind"] == "again"), default=-1)
+    return rows[last + 1 :]
+
+
+def _write_down(rows):
+    with open(_decisions(), "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+
+
+def in_school(w):
+    return may_look(w["id"]) and not is_open(w["id"])
+
+
+def first_decide(w):
+    """A school day goes on only once its last stop has a decision. A reader of round 5 ran five steps in one go and wrote what it
+    thought of each afterwards, with the later candles seen (23 Dec 2026): the brief forbade it, and that was not enough."""
+    rows = decided(w["id"]) if in_school(w) else []
+    if rows and rows[-1]["kind"] == "stop":
+        raise SystemExit(f"First the decision at {rows[-1]['at']}, before any later candle: decide CLOSE JSON.")  # fmt: skip
+
+
+def day_over(w):
+    """A stop hit, or the day closed with a skip or a look back: nothing is left to decide."""
+    return any(
+        r["kind"] in ("skip", "after")
+        or (r["kind"] == "end" and str(r.get("result")).startswith("-"))
+        for r in decided(w["id"])
+    )
+
+
+def cmd_decide(a):
+    w = here()
+    if not in_school(w):
+        raise SystemExit("Decisions are kept on a school day only.")
+    try:
+        rows = json.loads(a.what)
+    except ValueError:
+        raise SystemExit("No JSON. See -h, decide.") from None
+    rows = rows if isinstance(rows, list) else [rows]
+    if not rows or not all(isinstance(r, dict) and r.get("kind") for r in rows):
+        raise SystemExit('Each decision needs its "kind".')
+    if any(
+        r["kind"] in ("stop", "again") or {"day", "at", "moment"} & set(r) for r in rows
+    ):
+        raise SystemExit("The day and the time are added here. A turn that closed earlier: \"closed\": \"10:15\".")  # fmt: skip
+    last = bars_at({**w, "moment": w["moment"] // (15 * MIN) * 15 * MIN}, "15m", 1)
+    if not last or abs(last[-1][4] - a.close) > 0.0051:
+        raise SystemExit("That is not the close of the last 15m candle. Look at it first, then decide.")  # fmt: skip
+    at = clock(w["moment"], w["start"]).split()[-1]
+    head = {"day": w["id"], "at": at, "moment": w["moment"]}
+    _write_down([{**head, **r} for r in rows])
+    print(f"Written at {at}: {', '.join(r['kind'] for r in rows)}.")
 
 
 def cmd_step(a):
@@ -839,11 +929,12 @@ def cmd_step(a):
         raise SystemExit("The day is blind, so Claude gets no candles.")
     if not 1 <= a.n <= 16:
         raise SystemExit("step N: 1 to 16 candles.")
+    first_decide(w)
     step = 15 * MIN
     at = w["moment"] // step * step
     shut = _at(_there(at).date(), 22, 0)
     places = [
-        (d["tf"], *sorted(p["p"] for p in d["points"]))
+        (d["tf"], d["zone"]["side"], *sorted(p["p"] for p in d["points"]))
         for d in P.drawings(w["id"])["skill"]
         if d.get("layer") == "places" and d["tool"] == "rect" and not d.get("was")
     ]
@@ -859,8 +950,16 @@ def cmd_step(a):
             inside = lambda x, lo, hi: x[3] <= hi and x[2] >= lo  # noqa: E731
             stop += [
                 f"price came into the {tf} place {hi:.2f} to {lo:.2f}"
-                for tf, lo, hi in places
+                for tf, _, lo, hi in places
                 if inside(c, lo, hi) and not (before and inside(before, lo, hi))
+            ]
+            # a wick through the far edge uses a place up, in his way
+            spent = lambda x, side, lo, hi: x[3] < lo if side == "demand" else x[2] > hi  # noqa: E731
+            stop += [
+                f"price went through the {tf} {side} {hi:.2f} to {lo:.2f}"
+                for tf, side, lo, hi in places
+                if spent(c, side, lo, hi)
+                and not (before and spent(before, side, lo, hi))  # fmt: skip
             ]
             over, under = bounces_passed(rows[-48:], c)
             if over:
@@ -874,6 +973,8 @@ def cmd_step(a):
             stop.append("22:00, no entry after this")
         if stop:
             print("Stopped: " + ". ".join(stop) + ".")
+            if in_school(w) and not day_over(w):
+                _write_down([{"day": w["id"], "at": clock(at, w["start"]).split()[-1], "kind": "stop", "moment": at, "why": stop}])  # fmt: skip
             break
     w = P.send_to(w["id"], at, w.get("tf") or "15m")
     print(f"At {clock(at, w['start'])}.")
@@ -1547,9 +1648,26 @@ def after(day, side, t, e, s, g, out):
     return after_exit.look(rows, side, e, s, g, out["kind"], out["filled"], out["end"])
 
 
+def after_no_trade(w):
+    """The look back of a day left out: how far price went both ways in the two days after its 22:00."""
+    shut = moment("d+0 22:00", w["start"], None)
+    if max(w["moment"], w.get("far", 0)) < shut:
+        raise SystemExit("First the day to 22:00. This shows what came later.")
+    rows = day_minutes(w["id"])(shut - 60 * MIN, shut + after_exit.AFTER)
+    then = [r for r in rows if r[0] >= shut]
+    if not then or then is rows:
+        raise SystemExit("No candles after 22:00.")
+    was = next((r[4] for r in reversed(rows) if r[0] < shut), then[0][1])
+    top, low = max(then, key=lambda r: r[2]), min(then, key=lambda r: r[3])
+    print(f"No position on this day. At 22:00 price stood at {was:.2f}. In the two days after: up to {top[2]:.2f} ({clock(top[0], w['start'])}), down to {low[3]:.2f} ({clock(low[0], w['start'])}).")  # fmt: skip
+    P.send_to(w["id"], max(w["moment"], shut + after_exit.AFTER), w.get("tf") or "15m")
+
+
 def cmd_after(_a):
     """The look back. It shows what came later, so it waits until nothing is left to decide on the day."""
     w = here()
+    if not any(d["tool"] in ("long", "short") for d in P.drawings(w["id"])["skill"]):
+        return after_no_trade(w)
     _, side, t, e, s, g, order = last_position(w)
     out, start = played_to_its_end(w["id"], side, t, e, s, g, order), w["start"]
     done = max(out["end"], moment("d+0 22:00", start, None))
@@ -1566,6 +1684,7 @@ def cmd_play(a):
     w = here()
     if a.days is not None and a.days < 1:
         raise SystemExit("play DAYS: 1 or more.")
+    first_decide(w)
     start = w["start"]
     d, side, t, e, s, g, order = last_position(w)
     ask = (w["id"], side, t, e, s, g, order)
@@ -1692,6 +1811,9 @@ def main(argv=None):
     p.add_argument("--show", type=int)
     p = sub.add_parser("step")
     p.add_argument("n", nargs="?", type=int, default=8)
+    p = sub.add_parser("decide")
+    p.add_argument("close", type=float)
+    p.add_argument("what")
     p = sub.add_parser("show")
     p.add_argument("what")
     p.add_argument("--tf")

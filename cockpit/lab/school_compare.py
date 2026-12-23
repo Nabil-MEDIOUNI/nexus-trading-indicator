@@ -32,7 +32,9 @@ def of_log(path, day, start):
     with open(path, encoding="utf-8") as f:
         for line in f:
             e = json.loads(line) if line.strip() else {}
-            if e.get("day") == day:
+            if e.get("day") == day and e.get("kind") == "again":
+                rows = []  # dealt again: a new reading (playground.py decide keeps them all)
+            elif e.get("day") == day:
                 rows.append({**e, "t": at(e.get("at"), start)})
     orders = [dict(e, result=None) for e in rows if e.get("kind") == "order"]
     ends = [e for e in rows if e.get("kind") == "end"]

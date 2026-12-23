@@ -19,9 +19,9 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-23 December 2026, 23:37: rounds 1 to 4 are settled. **Round 5 runs** (since 23:38, charts 10ea8292b0, 9eb49aba7b, ce661c911e): two fresh readers, the code frozen at the commit of this
-line. Each order now logs two stops: behind the whole place (his SOL trade) and behind the turn's own high or low (his Thursday trade).
-Beside it: the lead of [features.md](features.md), the 4H break, gets its card and its bar.
+23 December 2026: rounds 1 to 5 are settled. Next: round 6, three new charts, two fresh readers, the code frozen at the commit of this line. The readers
+write with `decide`, their logs are `playground/decisions.jsonl` in each desk's folder. Then the prompter. Each turn logs two stops: behind the
+whole place and behind the turn's own high or low. Beside it: the card of the 4H break in [features.md](features.md) waits for its second program.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 
@@ -31,7 +31,7 @@ The least that proves levels 1 to 5: 20 charts for the readers and 30 new ones f
 | Step | Expected | What could move it |
 |---|---|---|
 | Rounds 3 and 4 settled, the prompter's list | Done 23 Dec, 23:37 | |
-| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts so far (one order, one left out by both). The usage limit |
+| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts in rounds 1 to 4. Round 5 does not count. The usage limit |
 | The script does the same as the readers on 30 new charts, and draws it | 26 or 27 Dec | A rule it cannot see |
 | The years of history, then the Check weeks once, then the accounts | 27 or 28 Dec | The answer may be no: then the losses are read and the next version starts |
 | The blind year, the full report, ready in Live, paused | 29 to 31 Dec, only if every step before it passed | Any no before it |
@@ -105,6 +105,7 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 | 2 | 3, two readers | 4H supply the same on 3 of 3 (one edge 0.22 apart), 4H demand on 2 of 3 | none the same | no shared order | R1 1 order filled a day, R2 waited more | Zones, the night, used up targets, the look back, `step` |
 | 3 | 3, two readers | the same 4H supply on 2 of 3, demand on 2 of 3. The script's rule, unseen charts: 18 of their 19 zones | one shared turn (09:30), one took it, one not | no shared order | each took 1 or 2 trades the other left out | The line first, the 4H place carries the stop, no order in any opposite 4H zone, a turn's size, `step` at every bounce |
 | 4 | 3, two readers | the bias on all 3, supply on 2 | the same three turns named on the two charts with orders | 0 of 2, one chart left out by both | one trade each that the other left out for want of 1R | An older day's level, a place gone through, a zone's visits. The script then left all three out, as each reader did two |
+| 5 | 3, two readers | on all 3 | **30 of 37 and 39 turns the same** | 1 of 3: both left it out | one trade each time only reader 1 took | Reader 1 does not count: 24 of 65 decisions written after later candles. `step` now refuses that. The script left all three out, as reader 2 did |
 
 What the script did on the same charts: round 1 one of three the same to the price as both readers (Monday), round 2 two of three the same as reader 1, none as
 reader 2. Its rules were made from these charts.
@@ -139,7 +140,9 @@ Round 3 adds 5 orders of the readers: 1 at the target, 4 at the stop (one too ne
 ## What four rounds say
 
 Both readers and the script name nearly the same turns. What differs is which zone carries the stop, and so whether 1R is there. The count
-says the stop behind the turn's own low earns more (`features.md`). If both readers agree with that stop in rounds 5 and 6 and not with
+says the stop behind the turn's own low earns more (`features.md`). **Round 5:** on the 30 turns both saw, the stop behind the turn's own high or low was
+the same within 0.02 on 25. The orders differed on which zone stood behind. Reader 1 had seen some later candles, so round 6 has to say it again.
+If both readers agree with that stop in rounds 5 and 6 and not with
 the other, the simpler one is proposed to him.
 
 ## Open
