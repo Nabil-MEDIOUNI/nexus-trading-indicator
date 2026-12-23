@@ -38,6 +38,7 @@
 // Berlin, makes its low at 08:39 and closes back above the Asia low at 08:56. The evening's plants are at 22:00 Berlin
 // (the open away), 22:40 (the fast minute) and 23:59 (the last minute).
 "use strict";
+const fs = require("fs");
 const path = require("path");
 const { DatabaseSync } = require("node:sqlite");
 
@@ -123,7 +124,9 @@ function days() {
 }
 
 function build(dir) {
-  const file = path.join(dir, "known-history.sqlite"), db = new DatabaseSync(file);
+  // a folder an older run left behind, under the same process number, can hold one already: never into that one
+  let file = path.join(dir, "known-history.sqlite"); for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `known-history-${i}.sqlite`);
+  const db = new DatabaseSync(file);
   db.exec("CREATE TABLE agg (pair TEXT, tf TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL)");
   db.exec("CREATE TABLE m1 (pair TEXT, t INTEGER, o REAL, h REAL, l REAL, c REAL, v REAL)");
   const m1 = db.prepare("INSERT INTO m1 VALUES (?, ?, ?, ?, ?, ?, 1)"), agg = db.prepare("INSERT INTO agg VALUES (?, ?, ?, ?, ?, ?, ?, 1)");

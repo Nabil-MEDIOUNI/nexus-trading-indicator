@@ -11,6 +11,8 @@ would hold the very move that made its bias, so it knows the future (the first v
   --now    each trade entered at the price of its moment instead of its limit, when that still pays 1R
   --only=break    one way in alone, so the other ways take none of its places
   --against       every trade on the other side: a direction that is worth something loses there
+  --card='{}'     the confirmation card (lab/card.js) in place of the reader, with its switches, on the half "learn" alone: the
+           other half is kept for the one rule that is chosen at the end
   --flip   the check of the count itself: a coin says each trade's side. Every line must then be as good as random."""
 
 import bisect
@@ -57,7 +59,7 @@ def awake(t):
     return 8 <= datetime.datetime.fromtimestamp(t / 1000, BERLIN).hour < 22
 
 
-def played(rows, times, t, side, price, order, tick):
+def played(rows, times, t, side, price, order, tick, until=None):
     """One order from its moment on: (R, when it is over) or (None, when). A trade open on Sunday counts at the last close."""
     i = bisect.bisect_left(times, t)
     left = rows[i:]
@@ -83,6 +85,8 @@ def played(rows, times, t, side, price, order, tick):
     )
     filled = info.get("filled_at")
     end = res["at"] if res["at"] else times[-1]
+    if until and (filled is None or filled >= until):
+        return None, min(end, until)  # an order of his hours ends at 22:00
     if filled is None or res["exit"] == "cancelled":
         # price reached the target before the order filled: the move went without us, the order is taken away then
         gone = (x[0] for x in left if (x[2] >= g if side == 1 else x[3] <= g))
@@ -142,6 +146,8 @@ class Week:
 
 def market(coin, flip="", also="", now=False, only=""):
     weeks = study_weeks()
+    if also.startswith("{"):
+        weeks = [w for w in weeks if half(w) == "learn"]
     run = subprocess.run(
         [
             node_path.node(),
@@ -178,7 +184,7 @@ def market(coin, flip="", also="", now=False, only=""):
             if o["order"]["r"] < 1 or (only and o["way"] != only):
                 continue
             side, price, order = o["dir"], o["price"], o["order"]
-            r, free = played(w.rows, w.times, o["t"], side, price, order, w.tick)
+            r, free = played(w.rows, w.times, o["t"], side, price, order, w.tick, o.get("until"))  # fmt: skip
             if r is None:
                 continue
             row = {
@@ -188,17 +194,18 @@ def market(coin, flip="", also="", now=False, only=""):
             row["half"], row["random"] = half(week), []
             far = {k: order[k] / price - 1 for k in ("entry", "stop", "target")}
             for _ in range(RANDOM):
-                asked[rnd.choice(others)].append((row, side, far, rnd.random()))
+                lasts = o["until"] - o["t"] if o.get("until") else 0
+                asked[rnd.choice(others)].append((row, side, far, rnd.random(), lasts))
             out.append(row)
     for week, entries in asked.items():
         w = Week(db, coin, week)
         if not w.moments:
             continue
-        for row, side, far, u in entries:
+        for row, side, far, u, lasts in entries:
             t = w.moments[int(u * len(w.moments))]
             p, k = w.closes[t], w.move / move[row["week"]]
             order = {x: p * (1 + v * k) for x, v in far.items()}
-            r, _ = played(w.rows, w.times, t, side, p, order, w.tick)
+            r, _ = played(w.rows, w.times, t, side, p, order, w.tick, t + lasts if lasts else None)  # fmt: skip
             if r is not None:
                 row["random"].append(r)
     for row in out:
@@ -244,8 +251,9 @@ def main():
         else "",
     )
     only = next((x[7:] for x in sys.argv if x.startswith("--only=")), "")
-    args = [x for x in args if not x.startswith("--only=")]
-    also = "return" if "--return" in sys.argv else ""
+    card = next((x[7:] for x in sys.argv if x.startswith("--card=")), "")
+    args = [x for x in args if not x.startswith(("--only=", "--card="))]
+    also = card or ("return" if "--return" in sys.argv else "")
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
         for coin, weeks, left_out, got in pool.map(
             market, *zip(*[(c, flip, also, "--now" in sys.argv, only) for c in COINS])

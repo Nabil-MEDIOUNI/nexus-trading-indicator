@@ -182,3 +182,8 @@ test("the server's tests can build it: the command prints the same answer", () =
   assert.ok(fs.statSync(got.file).size > 0);
   fs.rmSync(out, { recursive: true, force: true });
 });
+
+test("a folder an older run left behind does not stop the build", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "known-")), a = H.build(dir), b = H.build(dir);
+  assert.notStrictEqual(a.file, b.file); assert.ok(fs.existsSync(b.file)); fs.rmSync(dir, { recursive: true, force: true });
+});

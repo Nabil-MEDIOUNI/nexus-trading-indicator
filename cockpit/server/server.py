@@ -878,7 +878,9 @@ class AppHandler(
             parsed.path == "/api/playground/where"
         ):  # where he is on the day (day_playground.py)
             status_api.refuse_other_site(self.headers)
-            return self._json(200, day_playground.set_where(self.read_json_body()))
+            return self._json(
+                200, day_playground.set_where(self.read_json_body(), page=True)
+            )
         if (
             parsed.path == "/api/playground/drawings"
         ):  # his own drawings of the day (day_playground.py)

@@ -3,23 +3,30 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
 
   python cockpit/tools/playground.py ...
   deal [random|prev|next]       a new day, his open page goes to it. The market stays unnamed
+  deal school                   a calm day in the school's disguise, for Claude to read in his Chrome: it may look at this one
   where                         the chart he copied last, then the day, the moment and the timeframe on his screen, and every
                                 drawing on it in numbers
   read [--tf 4h ...]            what the code sees at the moment: structure, breaks, zones, gaps, liquidity, levels, sessions
   open                          he is done with the day: Claude may read its candles, and it is never blind again
   candles TF [N]                the last N candles in numbers (12 when not said), of an open day only
-  go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back, the last N in view
+  go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back. A new
+                                timeframe opens wide (190 candles), on the same one his own zoom stays
   zone TF demand|supply TIME [TIME]          the zone his way that holds a candle, its whole pause (two TIMEs: those
                                 candles from the highest to the lowest wick)
   near TF [supply|demand]       the closest demand and the closest supply to price now, found and drawn by the code in place of
                                 the zones before
-  map [--tf 4h] [--show 120]    every timeframe's zones on one chart, the big ones cut down to the smaller one inside them, and
+  map [--tf 4h] [--show 190]    every timeframe's zones on one chart, the big ones cut down to the smaller one inside them, and
                                 the two ways price can go (A up first, B down first)
   watch [--days 5]              the chart plays on to the next step of A or B: a zone reached, the turn with its order, or the
                                 place where the idea is wrong. By code alone (lab/either-or.js), noted in playground/reads.jsonl
   yes [N ...], no N WORDS       his word on the zones of Claude's, N as where counts them (yes alone: every one still open)
   zones                         every zone he judged: how many were right the first time, by timeframe
   pos long|short ENTRY STOP TARGET           a position at the moment
+  show JSON [--tf TF]           Claude's own reading by purpose, one clean picture, refused when it would be hard to read:
+                                {"places": [["supply", "1h", "01:00", HIGH, LOW], ...],
+                                 "ways": [["A", "up first", [10, PRICE], [30, PRICE]], ["B", ...]]   (candles ahead, price)
+                                 "entry": [HIGH, LOW, "gap, half, line"], "trade": ["long", ENTRY, STOP, TARGET]}
+                                A new layer replaces its own. Of ways, entry and trade one stands at a time
   line PRICE [WORDS], note TIME PRICE WORDS, select TF TIME TIME [LETTER]
   play [DAYS]                   the last position played to its end, minute by minute, his chart follows (30 days when not said)
   score                         every position played so far, the ones set blind apart
@@ -54,7 +61,10 @@ from zoneinfo import ZoneInfo
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "server"))
 
+# last, and the script's own place at the front gone: kraken_history.py is here and in the server's folder
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE] + [HERE]
 import blind_days  # noqa: E402
+import clean_drawings as clean  # noqa: E402
 import clock as desk_clock  # noqa: E402
 import data_home  # noqa: E402
 import market_candles  # noqa: E402
@@ -259,6 +269,11 @@ def is_open(day_id):
         return False
 
 
+def may_look(day_id):
+    """Whether Claude may see the chart: the day is open, or wears the school's disguise."""
+    return is_open(day_id) or "stretch" in (blind_days.rows().get(day_id) or {})
+
+
 def cmd_open(_a):
     w = here()
     if not is_open(w["id"]):
@@ -274,7 +289,7 @@ def walled(w):
     """(a time in words, a price in words) of the day on his screen: exact once it is open, before that the side and the
     distance only."""
     now = w["moment"]
-    if is_open(w["id"]):
+    if may_look(w["id"]):
         return (lambda ms: clock(ms, w["start"])), (lambda p: f"{p:.2f}")
     rows = bars_at(w, "5m", 1)
     p0 = rows[-1][4] if rows else None
@@ -299,7 +314,7 @@ def say_drawing(d, start, w=None):
     price = whole
     if w:
         at, price = walled(w)
-        if d.get("zone") and not is_open(w["id"]):
+        if d.get("zone") and not may_look(w["id"]):
             return f"rect {(d.get('style') or {}).get('text')!r}"  # its edges are for his eyes
     pts = d.get("points") or []
     t = d.get("tool")
@@ -358,7 +373,7 @@ def say_shown():
     what = " ".join(x for x in (f.get("coin"), f.get("tf")) if x)
     when = f", at {at(f['moment'])} Berlin" if f.get("moment") else ", live"
     print(f"The chart he copied last, {berlin(f['at'])} Berlin: {what}{when}")
-    if play and not is_open(play["id"]):
+    if play and not may_look(play["id"]):
         print(f"  Its picture is not for Claude. {NO_LOOK}")
     else:
         print(f"  Picture: {f['png']}")
@@ -410,6 +425,17 @@ def cmd_where(_a):
 def points_of(d, w):
     at, px = walled(w)
     return " to ".join(f"{px(q['p'])} at {at(q['t'])}" for q in d["was"])
+
+
+# how much of the chart he wants to see, on every timeframe: two days of 15m, a month of 4H, the newest candle at about 70
+# percent of the width (the trader, 23 Dec 2026: "i like seeing things the bigger picture, i like to know what's on the left")
+WIDE = 190
+
+
+def wide(w, tf):
+    """The candles a view holds when nobody says. A school day's daily stays short: a long one names the market to a model."""
+    school = may_look(w["id"]) and not is_open(w["id"])
+    return {"1w": 20, "1d": 40}.get(tf, WIDE) if school else WIDE
 
 
 def say_far(w):
@@ -561,15 +587,117 @@ def cmd_clear(a):
 
 def add(w, d):
     P.save_skill(w["id"], P.drawings(w["id"])["skill"] + [d])
-    if d.get("zone") and not is_open(w["id"]):
+    if d.get("zone") and not may_look(w["id"]):
         print(f"Drawn: {d['style']['text']}")  # its edges are for his eyes
     else:
         print("Drawn: " + say_drawing(d, w["start"], w))
 
 
+def cmd_show(a):
+    """Claude's reading on his chart by purpose, one clean picture (tools/clean_drawings.py): places, then ways, then the
+    entry, then the trade. Nothing changes when the picture would be hard to read."""
+    w = here()
+    if not may_look(w["id"]):
+        raise SystemExit("Claude draws by sight only on a school day. Here: map, near.")
+    try:
+        ask = json.loads(a.what)
+    except ValueError:
+        raise SystemExit("No JSON. See -h, show.") from None
+    if not isinstance(ask, dict) or not ask or set(ask) - set(clean.LAYERS):
+        raise SystemExit(f"The layers: {', '.join(clean.LAYERS)}.")
+    now, tf = w["moment"], w.get("tf") or "15m"
+    if "ways" in ask or "entry" in ask:
+        tf = a.tf or tf
+    if tf not in TF_MIN:
+        raise SystemExit(f"A timeframe: one of {', '.join(TF_MIN)}.")
+    step, fresh = TF_MIN[tf] * MIN, []
+
+    def put(tool, points, layer, of, text=None, **more):
+        d = made(tool, points, now, text, layer=layer, tf=of, seen=now, **more)
+        d["vis"] = clean.higher(of)
+        fresh.append(d)
+        return d
+
+    try:
+        for side, of, first, hi, lo in ask.get("places") or []:
+            t = moment(first, w["start"], now)
+            pts = [
+                {"t": t, "p": float(hi)},
+                {"t": now + 150 * TF_MIN[of] * MIN, "p": float(lo)},
+            ]
+            zone = {"tf": of, "side": side}
+            d = put(
+                "rect",
+                pts,
+                "places",
+                of,
+                f"{NAMES.get(of, of.upper())} {side}",
+                zone=zone,
+            )
+            d["style"]["fill"] = ZONE_FILL[side]
+        ways = ask.get("ways") or []
+        if len(ways) > 2:
+            raise SystemExit("Two ways at the most: A and B.")
+        for name, words, *legs in ways:
+            if any(not 0 < n <= clean.ROOM for n, _ in legs) or not legs:
+                raise SystemExit(f"A way goes 1 to {clean.ROOM} candles ahead.")
+            pts = [{"t": now, "p": price_now(w)}]
+            pts += [{"t": now + int(n) * step, "p": float(p)} for n, p in legs]
+            d = put("path", pts, "ways", tf, f"{name}. {words}", way=name)
+            d["style"].update(color=WAY, width=2, dash=0)
+            # its room ahead is counted in candles of this timeframe: on a lower one it runs out of the view
+            d["vis"] = {x: False for x in clean.TFS if x != tf}
+        if ask.get("entry"):
+            hi, lo, words = ask["entry"]
+            pts = [
+                {"t": now, "p": float(hi)},
+                {"t": now + clean.ROOM * step, "p": float(lo)},
+            ]
+            d = put("rect", pts, "entry", tf, words)
+            d["style"]["fill"] = "rgba(41, 98, 255, 0.25)"
+        if ask.get("trade"):
+            side, entry, stop, target = ask["trade"]
+            put_pos(w, side, float(entry), float(stop), float(target), fresh)
+    except (KeyError, TypeError, ValueError):
+        raise SystemExit("That does not read as the lines of -h, show.") from None
+    gone = set().union(*(clean.leave(x) for x in ask))
+    old = P.drawings(w["id"])["skill"]
+    # what is of no layer was drawn by an older command: it goes too, one he corrected himself stays
+    kept = [
+        d for d in old if d.get("was") or (d.get("layer") and d["layer"] not in gone)
+    ]
+    views, bars = {}, {}
+    for of in clean.TFS[1:]:
+        ms = TF_MIN[of] * MIN
+        rows = blind_days.candles(w["id"], of, now - wide(w, of) * ms, now, until=now)[
+            "candles"
+        ]
+        if rows:
+            views[of] = (min(c[3] for c in rows), max(c[2] for c in rows))
+            bars[of] = (rows, ms)
+    bad = clean.faults(kept + fresh, views, bars)
+    if bad:
+        raise SystemExit(
+            "Not drawn, the chart would be hard to read:\n  "
+            + "\n  ".join(dict.fromkeys(bad))
+        )
+    P.save_skill(w["id"], kept + fresh)
+    for d in fresh:
+        print("Drawn: " + say_drawing(d, w["start"], w))
+
+
+def price_now(w):
+    rows = blind_days.candles(w["id"], "1m", w["moment"] - 1440 * MIN, w["moment"] - 1)[
+        "candles"
+    ]
+    if not rows:
+        raise SystemExit("No candles at this moment.")
+    return rows[-1][4]
+
+
 def cmd_deal(a):
-    if a.go == "random":
-        got = P.day("random")
+    if a.go in ("random", "school"):
+        got = P.day("random", school=a.go == "school")
     else:
         got = P.day(a.go, here()["id"])
     start = blind_days.start(blind_days.one(got["id"]))
@@ -598,13 +726,24 @@ def cmd_go(a):
         to = now
     if a.show is not None and not 1 <= a.show <= 1000:
         raise SystemExit("--show: how many candles, 1 to 1000.")
+    if may_look(w["id"]) and not is_open(w["id"]):
+        # a year of weeks, or of days, names a market to a model, stretched or not: read says them in words
+        if tf == "1w":
+            raise SystemExit("The weekly of a school day is read in words: read --tf 1w.")  # fmt: skip
+        if tf == "1d":
+            a.show = min(a.show or 40, 40)
+    # a new timeframe opens wide. On the same one his own zoom stays, step after step
+    # a jump back or far on opens wide too: the newest candle stood in the middle of the old stretch (23 Dec 2026)
+    jump = a.time and a.time[0] not in "+-" and not 0 <= to - now <= 40 * step
+    if a.show is None and (tf != w.get("tf") or jump):
+        a.show = wide(w, tf)
     if not blind_days.candles(w["id"], "1m", to - 1440 * MIN, to - 1)["candles"]:
         raise SystemExit("No candles there. A day has 52 weeks before it, 26 after.")
     if to < w["start"] - 7 * 1440 * MIN:
         raise SystemExit("Claude goes no further back than a week before the day.")
     w = P.send_to(w["id"], to, tf, a.show * step if a.show else None)
     print(f"{tf}, at {clock(to, w['start'])}.")
-    if not is_open(w["id"]):
+    if not may_look(w["id"]):
         print(NO_LOOK)
     say_far(w)
 
@@ -631,7 +770,7 @@ def cmd_read(a):
         "start": w["start"],
         "bars": {tf: bars_at(w, tf, 1000) for tf in every},
         "show": tfs,
-        "quiet": not is_open(w["id"]),
+        "quiet": not may_look(w["id"]) or (not is_open(w["id"]) and "1w" in tfs),
     }
     print(ask_node(ask).rstrip())
 
@@ -640,7 +779,7 @@ def cmd_candles(a):
     w = here()
     if a.tf not in TF_MIN or not 1 <= a.n <= 200:
         raise SystemExit(f"candles TF N: {', '.join(TF_MIN)}, and 1 to 200 of them.")
-    if not is_open(w["id"]):
+    if not may_look(w["id"]):
         raise SystemExit(
             "The day is blind, so Claude gets no candles. Once he is done with it: open."
         )
@@ -707,9 +846,12 @@ def cmd_zone(a):
     print(f"  {n} candle{'' if n == 1 else 's'}.")
 
 
+NAMES = {"15m": "15m", "5m": "5m", "1w": "Weekly", "1d": "Daily"}
+
+
 def draw_zone(w, tf, side, t, lo, hi, place=None, until=None):
     now = w["moment"]
-    name = {"15m": "15m", "5m": "5m", "1w": "Weekly", "1d": "Daily"}.get(tf, tf.upper())
+    name = NAMES.get(tf, tf.upper())
     points = [{"t": t, "p": hi}, {"t": until or now, "p": lo}]
     # its number on the chart, so he can say "2 is wrong"
     used = [
@@ -760,7 +902,7 @@ def cmd_near(a):
             continue
         draw_zone(w, tf, side, z["t"], z["lo"], z["hi"])
         gap = max(z["lo"] - price, price - z["hi"]) / price * 100
-        far = f"{gap:.1f}% away" if gap < 10 or is_open(w["id"]) else "far away"
+        far = f"{gap:.1f}% away" if gap < 10 or may_look(w["id"]) else "far away"
         print(
             f"  {z['n']} candles, {far}, price came back "
             f"{z['tested']} time{'' if z['tested'] == 1 else 's'}."
@@ -790,12 +932,12 @@ def cmd_map(a):
         # each zone comes on the timeframe that gave its place
         zs = [(s, z) for s in ("supply", "demand") for z in got[s] if z["from"] == tf]
         if a.walk:
-            P.send_to(w["id"], now, tf, 90 * TF_MIN[tf] * MIN)
+            P.send_to(w["id"], now, tf, wide(w, tf) * TF_MIN[tf] * MIN)
             time.sleep(a.walk / 2)
         for side, z in zs:
             z["id"] = draw_zone(w, z["tf"], side, z["t"], z["lo"], z["hi"], tf, end)
             far = z["far"] / price * 100
-            say = f"{far:.1f}% away" if far < 10 or is_open(w["id"]) else "far away"
+            say = f"{far:.1f}% away" if far < 10 or may_look(w["id"]) else "far away"
             times = "time" if z["tested"] == 1 else "times"
             print(f"  {say}, price came back {z['tested']} {times}.")
         if a.walk:
@@ -814,6 +956,7 @@ def cmd_map(a):
         else:
             print(f"No clean {side} to target: no {name}.")
     reading({"day": w["id"], "from": now, "said": now, "at": now, "order": False})
+    a.show = a.show or wide(w, a.tf)
     P.send_to(w["id"], now, a.tf, a.show * TF_MIN[a.tf] * MIN, zones=True)
     print(f"His chart: {a.tf}, the last {a.show} candles.")
 
@@ -1029,16 +1172,22 @@ def order_of(w, side, t, entry, stop):
 
 
 def cmd_pos(a):
-    w = here()
-    side = 1 if a.side == "long" else -1
-    if not side * (a.entry - a.stop) > 0 or not side * (a.target - a.entry) > 0:
+    w, got = here(), []
+    put_pos(w, a.side, a.entry, a.stop, a.target, got)
+    add(w, got[0])
+
+
+def put_pos(w, name, entry, stop, target, out):
+    """A position at the moment, into the list it is saved with."""
+    side = {"long": 1, "short": -1}[name]
+    if not side * (entry - stop) > 0 or not side * (target - entry) > 0:
         raise SystemExit("A long has its stop under and its target over the entry.")
     t = w["moment"]
-    pts = [{"t": t, "p": a.entry}, {"t": t, "p": a.stop}, {"t": t, "p": a.target}]
-    order, p = order_of(w, side, t, a.entry, a.stop)
+    pts = [{"t": t, "p": entry}, {"t": t, "p": stop}, {"t": t, "p": target}]
+    order, p = order_of(w, side, t, entry, stop)
     blind = w.get("far", t) <= t and not is_open(w["id"])
-    add(w, made(a.side, pts, t, set=t, blind=blind))
-    print(f"  {order}, {abs(a.entry / p - 1) * 100:.1f}% away.")
+    out.append(made(name, pts, t, set=t, blind=blind, layer="trade"))
+    print(f"  {order}, {abs(entry / p - 1) * 100:.1f}% away.")
     if not blind:
         say_far(w)
 
@@ -1110,7 +1259,7 @@ def cmd_watch(a):
         play_to(w, e["t"], a.pace)
         show_step(w, e, start, price, blind)
         order = e["kind"] == "order"
-        P.send_to(w["id"], w["moment"], "15m", 120 * step, zones=True)
+        P.send_to(w["id"], w["moment"], "15m", WIDE * step, zones=True)
         reading({**read, "said": e["t"], "at": w["moment"], "order": order})
         if order:
             return
@@ -1123,7 +1272,7 @@ def play_to(w, to, pace):
     while at < to:
         at = min(at + leap, to)
         # 30 hours of 15m candles, the zones near price with them: he sees candles, not lines
-        w.update(P.send_to(w["id"], at, "15m", 120 * step, zones=True))
+        w.update(P.send_to(w["id"], at, "15m", WIDE * step, zones=True))
         time.sleep(pace)
 
 
@@ -1339,7 +1488,7 @@ def main(argv=None):
         p.add_argument("--shown", action="store_true")
     p = sub.add_parser("deal")
     p.add_argument(
-        "go", nargs="?", default="random", choices=("random", "prev", "next")
+        "go", nargs="?", default="random", choices=("random", "school", "prev", "next")
     )
     p = sub.add_parser("read")
     p.add_argument("--tf", nargs="+")
@@ -1350,6 +1499,9 @@ def main(argv=None):
     p.add_argument("time", nargs="?")
     p.add_argument("--tf")
     p.add_argument("--show", type=int)
+    p = sub.add_parser("show")
+    p.add_argument("what")
+    p.add_argument("--tf")
     p = sub.add_parser("zone")
     p.add_argument("tf")
     p.add_argument("side", choices=("demand", "supply"))
@@ -1360,7 +1512,7 @@ def main(argv=None):
     p.add_argument("side", nargs="?", choices=["supply", "demand"])
     p = sub.add_parser("map")
     p.add_argument("--tf", default="4h", choices=["15m", "1h", "4h", "1d"])
-    p.add_argument("--show", type=int, default=120)
+    p.add_argument("--show", type=int)
     p.add_argument("--walk", type=float, default=0, metavar="SECONDS")
     p = sub.add_parser("watch")
     p.add_argument("--order", action="store_true")

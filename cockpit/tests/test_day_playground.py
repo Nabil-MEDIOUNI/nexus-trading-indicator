@@ -48,6 +48,8 @@ class DayPlayground(base.ServerCase):
         with contextlib.suppress(OSError):  # each test deals from a new record
             os.remove(blind_days.path())
         blind_helper.day("BTC", "2024-03-05")
+        with contextlib.suppress(OSError):  # no command of another test
+            os.remove(os.path.join(day_playground._dir(), "go.json"))
 
     def raw(self, path):
         host, port = self.httpd.server_address[:2]
@@ -360,6 +362,46 @@ def tool():
     return m
 
 
+class SchoolDay(base.ServerCase):
+    """A day of the school: stretched, half of them upside down, calm, and Claude may look at it."""
+
+    def test_the_disguise_keeps_a_candle_a_candle_and_turns_the_highest_wick_into_the_lowest(self):  # fmt: skip
+        r = {"base": 50.0, "vol": 10, "shift": 0, "date": "2024-03-05"}
+        c = [0, 50, 55, 48, 52, 20]
+        plain = blind_days.show(r, c)
+        self.assertEqual(plain[1:5], [100, 110, 96, 104])
+        for k in (2.0, -2.0, -0.5):
+            x = blind_days.show({**r, "stretch": k}, c)
+            self.assertAlmostEqual(x[1], 100)
+            self.assertTrue(x[3] <= min(x[1], x[4]) <= max(x[1], x[4]) <= x[2], x)
+            self.assertAlmostEqual(x[2 if k > 0 else 3], 100 * 1.1**k, 3)
+            self.assertAlmostEqual(x[4], 100 * 1.04**k, 3)
+
+    def test_only_a_calm_day_is_dealt_and_its_usual_day_is_five_percent(self):
+        start = readable_days.midnight("2024-06-05")
+        day0 = start - start % 86400000
+        rows = [[day0 + (i - 28) * 86400000, 100, 102, 100, 101, 1] for i in range(36)]
+        fetch = lambda rs: lambda _c, _tf, a, b: [x for x in rs if a <= x[0] <= b]  # noqa: E731, E501  # fmt: skip
+        with unittest.mock.patch.object(blind_days.B, "fetch", fetch(rows)):
+            seen = {blind_days.disguise("BTC", start) for _ in range(40)}
+        self.assertEqual(len(seen), 2, "some stand upside down")
+        self.assertEqual(sum(seen), 0)
+        self.assertAlmostEqual(1.02 ** max(seen), 1.0513, 3)
+        for wild in (27, 31):  # the day before, and one it is played into
+            shock = [list(x) for x in rows]
+            shock[wild][2] = 112
+            with unittest.mock.patch.object(blind_days.B, "fetch", fetch(shock)):
+                self.assertIsNone(blind_days.disguise("BTC", start))
+        with unittest.mock.patch.object(blind_days.B, "fetch", fetch(rows[:10])):
+            self.assertIsNone(blind_days.disguise("BTC", start), "too few days to say")
+
+    def test_claude_may_look_at_a_school_day_and_at_no_other_blind_one(self):
+        t = tool()
+        for rows, may in (({"a": {"stretch": -2.0}}, True), ({"a": {}}, False), ({}, False)):  # fmt: skip
+            with unittest.mock.patch.object(blind_days, "rows", return_value=rows):
+                self.assertEqual(t.may_look("a"), may)
+
+
 class ClaudesCommands(base.ServerCase):
     """tools/playground.py: Claude reads, moves and draws by a command, in the day's own words, never past its moment."""
 
@@ -408,6 +450,93 @@ class ClaudesCommands(base.ServerCase):
     def skill(self):
         return day_playground.drawings(self.ID)["skill"]
 
+    def test_a_reading_is_drawn_by_purpose_and_a_messy_one_never_reaches_the_chart(self):  # fmt: skip
+        show = lambda tf="15m", **k: self.said("show", json.dumps(k), "--tf", tf)  # noqa: E731
+        layers = lambda: sorted((d["layer"], d["style"].get("text", "")) for d in self.skill())  # noqa: E731, E501  # fmt: skip
+        with self.assertRaises(
+            SystemExit
+        ):  # an ordinary blind day is not for Claude's eyes
+            show(places=[])
+        look = unittest.mock.patch.object(self.t, "may_look", return_value=True)
+        look.start()
+        self.addCleanup(look.stop)
+        bars = [[0, 100, 110, 90, 100, 1]]
+        rows = unittest.mock.patch.object(self.t.blind_days, "candles", return_value={"candles": bars})  # fmt: skip
+        rows.start()
+        self.addCleanup(rows.stop)
+        self.said("line", "101", "an old one")
+        places = [
+            ["supply", "4h", "02:00", 108, 106],
+            ["demand", "1h", "03:00", 95, 93],
+        ]
+        show(places=places)
+        both = [("places", "1H demand"), ("places", "4H supply")]
+        self.assertEqual(layers(), both, "what no layer owns is gone")
+        vis = {d["style"]["text"]: d["vis"] for d in self.skill()}
+        self.assertEqual(vis["1H demand"], {"1w": False, "1d": False, "4h": False})
+        ways = [["A", "up first", [10, 106]], ["B", "down first", [10, 95], [30, 100]]]
+        show(ways=ways)
+        self.assertEqual(layers(), [*both, ("ways", "A. up first"), ("ways", "B. down first")])  # fmt: skip
+        way = next(d for d in self.skill() if d["layer"] == "ways")
+        self.assertNotIn("15m", way["vis"])
+        self.assertIs(way["vis"]["5m"], False)
+        show(entry=[101, 100, "gap, half"])
+        self.assertEqual(layers(), [("entry", "gap, half"), *both], "the ways have done their work")  # fmt: skip
+        show(trade=["long", 100, 98, 105])
+        self.assertEqual(layers(), [*both, ("trade", "")])
+        before = self.skill()
+        for bad, why in (
+            ({"places": [*places, ["demand", "4h", "02:00", 94, 92]]}, "lie on each other"),
+            ({"places": [["supply", "1h", "02:00", 104, 103], ["supply", "1h", "02:00", 103, 102.5]]}, "names of"),
+            ({"places": [["supply", "1h", "02:00", 104, 103.95]]}, "is a line"),
+            ({"places": [["supply", "1h", "02:00", 109 - 2 * i, 108 - 2 * i] for i in range(4)]}, "3 at the most"),
+            ({"entry": [101, 100, "a name that goes on and on and on"]}, "too long"),
+            ({"ways": [*ways, ways[0]]}, "Two ways"),
+            ({"ways": [["A", "up", [60, 106]]]}, "candles ahead"),
+            ({"mess": []}, "The layers"),
+            ({"places": [["supply", "4h"]]}, "does not read"),
+        ):  # fmt: skip
+            with self.assertRaisesRegex(SystemExit, why, msg=bad):
+                show(**bad)
+        self.assertEqual(self.skill(), before, "a refused picture changes nothing")
+        show(places=[])
+        self.assertEqual(layers(), [("trade", "")])
+
+    def test_a_way_stays_in_the_view_and_moves_as_price_does(self):
+        clean = self.t.clean
+        bars = [[i * 10, 100 + i % 2, 102 + i % 2, 99, 101, 1] for i in range(50)]
+        way = lambda *p: {"tool": "path", "layer": "ways", "style": {"text": "A"}, "vis": {}, "points": [{"t": 500 + t * 10, "p": x} for t, x in p]}  # noqa: E731, E501  # fmt: skip
+        said = lambda d, view=(90, 110): " ".join(clean.faults([d], {"15m": view}, {"15m": (bars, 10)}))  # noqa: E731, E501  # fmt: skip
+        self.assertEqual(said(way((0, 100), (5, 103), (9, 101))), "")
+        self.assertIn("a leg of 5 candles goes 1.5 times as far", said(way((0, 100), (5, 106))))  # fmt: skip
+        self.assertIn("runs out of the 15m view", said(way((0, 100), (5, 103)), (99, 101)))  # fmt: skip
+
+    def test_a_jump_opens_wide_and_a_step_keeps_his_zoom(self):
+        asked = []
+        send = self.t.P.send_to
+        with unittest.mock.patch.object(self.t.P, "send_to", side_effect=lambda i, m, tf, fit=None, *r: asked.append(fit) or send(i, m, tf, fit)):  # fmt: skip
+            self.said("go", "10:00", "--tf", "15m")
+            self.said("go", "+1")
+            self.said("go", "11:00")
+            self.said("go", "d+0 08:00")
+        self.assertTrue(asked[0] and asked[3])
+        self.assertEqual(asked[1:3], [None, None])
+
+    def test_a_page_still_on_the_day_before_never_takes_the_new_one_back(self):
+        other = "cdcdcdcd20"
+        blind_helper.day("BTC", "2024-03-07", other)
+        day_playground.send_to(self.ID, self.NOW, "1d")
+        old = {"id": other, "moment": self.NOW + 2 * 86400000, "tf": "5m"}
+        day_playground.set_where(old, page=True)
+        day_playground.set_where({"id": self.ID, "moment": self.NOW - HOUR, "tf": "5m"}, page=True)  # fmt: skip
+        self.assertEqual(day_playground.where()["id"], self.ID)
+        self.assertEqual(day_playground.where()["moment"], self.NOW)
+        go = os.path.join(day_playground._dir(), "go.json")
+        long_ago = {**day_playground._read(go, {}), "at": 1}
+        day_playground._write(go, long_ago)
+        day_playground.set_where(old, page=True)  # he went there himself
+        self.assertEqual(day_playground.where()["id"], other)
+
     def test_a_time_reads_back_as_it_was_said(self):
         for ms in (0, 13 * HOUR, -HOUR, -14 * 24 * HOUR, 5 * 24 * HOUR):
             words = self.t.clock(T0 + ms, T0)
@@ -445,7 +574,14 @@ class ClaudesCommands(base.ServerCase):
         got = day_playground.drawings(self.ID)["go"]
         self.assertEqual((got["id"], got["moment"]), (self.ID, self.NOW))
         self.said("go", "--show", "50")
-        self.assertEqual(day_playground.drawings(self.ID)["go"]["fit"], 50 * HOUR)
+        fit = lambda: day_playground.drawings(self.ID)["go"].get("fit")  # noqa: E731
+        self.assertEqual(fit(), 50 * HOUR)
+        # "why you always have to zoom in like that?": a new timeframe opens wide, a step leaves his own zoom alone
+        for tf, step in (("4h", 4 * HOUR), ("1d", 24 * HOUR), ("15m", HOUR / 4), ("1h", HOUR)):  # fmt: skip
+            self.said("go", "--tf", tf)
+            self.assertEqual(fit(), 190 * step, tf)
+        self.said("go", "+0")
+        self.assertIsNone(fit())
         for bad in (("d+9 09:00",), ("--tf", "7m"), ("--show", "0"), ("x",)):
             with self.assertRaises(SystemExit, msg=bad):
                 self.said("go", *bad)

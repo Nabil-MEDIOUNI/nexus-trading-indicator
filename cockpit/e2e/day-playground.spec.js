@@ -124,7 +124,9 @@ test("the page goes where Claude's command says, within two seconds, and a comma
   go({ moment: NINE, tf: "15m", fit: 40 * 900000 });
   await expect(page.locator("#rpTime")).toHaveText("Tue 09:00", { timeout: 3000 });
   await expect(page.locator('#cvTfs [data-tf="15m"]')).toHaveAttribute("aria-selected", "true");
-  await expect.poll(() => page.evaluate(() => { const v = ChartView.chart.viewSpan(), r = ChartView.chart.chart.timeScale().getVisibleLogicalRange(); return v && Math.round(r.to - r.from); })).toBeLessThan(50);
+  await expect.poll(() => page.evaluate(() => { const v = ChartView.chart.viewSpan(), r = ChartView.chart.chart.timeScale().getVisibleLogicalRange(); return v && Math.round(r.to - r.from); })).toBeLessThan(62);
+  const part = await page.evaluate(() => { const c = ChartView.chart; return c.xOf(c.bars.at(-1).time) / c.chart.timeScale().width(); });
+  expect(part).toBeGreaterThan(0.63); expect(part).toBeLessThan(0.75); // the newest candle where he likes it, empty room beside it (23 Dec 2026)
   await expect.poll(() => page.evaluate(() => ChartView.chart.priceAuto())).toBe(true); // every candle asked is in sight, up and down
   await page.keyboard.press("Shift+ArrowRight"); await expect(page.locator("#rpTime")).toHaveText("Tue 09:15"); // his own hand again
   await page.waitForTimeout(1300); await expect(page.locator("#rpTime")).toHaveText("Tue 09:15");
@@ -151,6 +153,19 @@ test("a map: the zones and paths near price stand in the view, a far one never p
   draw([box("supply", top + r * 0.2, top + r * 0.25), box("demand", low - r * 0.25, low - r * 0.2), box("far supply", top + r * 9, top + r * 10), way]); go();
   await expect.poll(async () => (await seen()).in, { timeout: 6000 }).toEqual(["demand", "supply", "way"]);
   expect((await seen()).part).toBeGreaterThan(0.44); // the candles keep about half of the height
+});
+
+// "readable and clean" (23 Dec 2026): a name lay under the Nexus table, and one of a box half out of the view was not there
+test("a box's name stands beside the Nexus table and in the part of the box that is seen, and a place of 1H is not on the 4H", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5 && document.getElementById("cvTable").offsetWidth);
+  const at = await page.evaluate(() => { const c = ChartView.chart, t = document.getElementById("cvTable").getBoundingClientRect(), o = document.getElementById("cvChart").getBoundingClientRect(), p = (y) => c.series.coordinateToPrice(y), h = c.chart.paneSize().height; return { t: c.bars.at(-20).time, now: c.moment(), a: p(t.top - o.top + 20), b: p(t.top - o.top + 50), c: p(h - 60), d: p(h + 200), left: t.left - o.left, h }; });
+  const box = (id, hi, lo) => ({ id, tool: "rect", at: at.now, seen: at.now, locked: true, template: null, vis: { "4h": false }, style: { text: "1H supply" }, points: [{ t: at.t, p: hi }, { t: at.now + 86400000, p: lo }] });
+  const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [box("under", at.a, at.b), box("low", at.c, at.d)] }));
+  const spots = () => page.evaluate(() => Object.fromEntries(ChartView.tools.list.filter((d) => ChartView.tools.nameOf(d)).map((d) => [d.id, ChartView.tools.nameOf(d)])));
+  await expect.poll(async () => Object.keys(await spots()).sort(), { timeout: 5000 }).toEqual(["low", "under"]);
+  const s = await spots(); expect(s.under.x).toBeLessThan(at.left); expect(s.low.y).toBeGreaterThan(at.h - 60); expect(s.low.y).toBeLessThan(at.h);
+  expect((await (await page.request.get(`${app.url}/api/playground/drawings?id=${BLIND_ID}`)).json()).skill[0].vis).toEqual({ "4h": false });
 });
 
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {

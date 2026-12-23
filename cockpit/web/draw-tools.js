@@ -653,6 +653,9 @@ const DrawTools = (function () {
       if (!inSight(d, size, q ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : P)) return; // it left the chart, and its mark with it
       const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
       const top = tableBox(); if (S.meets({ x, y, w: 44, h: 16 }, top)) x = Math.max(2, top.left - 50);
+      // a place that began left of the view: its mark stands after the legend, never on its words (23 Dec 2026)
+      const row = $("cvLegend"), g = cur === "main" && row && row.offsetWidth ? row.getBoundingClientRect() : null, o = g && el.getBoundingClientRect();
+      if (g && S.meets({ x, y, w: 18, h: 16 }, { left: g.left - o.left, right: g.right - o.left, top: g.top - o.top, bottom: g.bottom - o.top })) x = g.right - o.left + 6;
       ctx.save(); S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
     }
     // whether any of a drawing is on its pane: a line across it, or the box of its points
@@ -736,7 +739,8 @@ const DrawTools = (function () {
         ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
         if (s.border && !/,\s*0\)$/.test(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]); }
         if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
-        if (s.text && x1 < size.width) text(ctx, s.text, Math.min(x2, size.width) - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold); // its name stays whole at the view's edge
+        // its name stays whole at the view's edge, in the middle of what is seen of the box, and beside the Nexus table, never under it
+        if (s.text && x1 < size.width && y1 < size.height && y2 > 0) { const q = nameSpot(ctx, d, x1, x2, y1, y2, size); text(ctx, s.text, q.x, q.y, s.textColor, s.fontSize, "right", "middle", s.bold); }
       } else if (d.tool === "fib") {
         const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : ser().coordinateToPrice(b.y);
         if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
@@ -870,6 +874,14 @@ const DrawTools = (function () {
       return d.tool === "note" ? P.slice(0, 1) : P;
     }
 
+    // where a box writes its name: its right end and its middle line. Kept beside the drawing, never on it: a drawing is saved whole
+    const nameAt = new WeakMap();
+    function nameSpot(ctx, d, x1, x2, y1, y2, size) {
+      const s = d.style, y = (Math.max(0, y1) + Math.min(size.height, y2)) / 2, o = tableBox(); let x = Math.min(x2, size.width) - 6;
+      ctx.save(); ctx.font = `${s.bold ? "600 " : ""}${s.fontSize}px sans-serif`; const w = ctx.measureText(s.text).width * 1.1; ctx.restore();
+      if (S.meets({ x: x - w, y: y - s.fontSize * 0.7, w, h: s.fontSize * 1.4 }, o) && o.left - 8 - w > x1) x = o.left - 8;
+      const at = { x, y, w }; nameAt.set(d, at); return at;
+    }
     // a run's handle: in the middle of its side, or just under the Nexus table where that lies over it
     function sideY(x, q) { const mid = (q.y1 + q.y2) / 2, o = tableBox(); return o && x > o.left - 6 && x < o.right + 6 && mid > o.top - 6 && mid < o.bottom + 6 ? o.bottom + 10 : mid; }
 
@@ -1821,6 +1833,7 @@ const DrawTools = (function () {
     function setMemory(m, c) { endWriting(true); flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
     return { get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+      nameOf: (d) => nameAt.get(d) || null, // where its name stood at the last paint
       at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, chipBox: (d) => formOf(d).chip, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 

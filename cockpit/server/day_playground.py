@@ -147,7 +147,7 @@ def _dealable(coin, dates):
     return [d for d in dates if first <= d <= last] if first else []
 
 
-def day(go="random", day_id=None):
+def day(go="random", day_id=None, school=False):
     """The day asked: a random one of every market, or the same unnamed market's previous or next day."""
     p, rnd = pool(), random.SystemRandom()
     if go == "random":
@@ -155,8 +155,8 @@ def day(go="random", day_id=None):
         # the market first, each as likely as the other: a market with more days would be the better guess
         for c in rnd.sample(MARKETS, len(MARKETS)):
             ds = _fresh(c, _dealable(c, p.get(c, [])), named)
-            for d in rnd.sample(ds, min(5, len(ds))):
-                r = blind_days.make(c, d, "random")
+            for d in rnd.sample(ds, min(20 if school else 5, len(ds))):
+                r = blind_days.make(c, d, "school" if school else "random", school=school)  # fmt: skip
                 if r:
                     return _answer(r)
         raise HttpError(
@@ -409,8 +409,19 @@ def change_skill(body):
     return {"skill": kept}
 
 
-def set_where(body):
-    """Where he is, and the furthest this day was ever played (`far`): a trade set before it was not blind any more."""
+def late(day_id, moment):
+    """Whether the page speaks of before Claude's last command: it follows within a second, a new day takes it longer to open.
+    A day just dealt went back to the old one so (23 Dec 2026)."""
+    go = _read(os.path.join(_dir(), "go.json"), {})
+    ago = clock.now_ms() - go.get("at", 0)
+    return (go.get("id") != day_id and 0 <= ago < 8000) or (
+        go.get("moment") != moment and 0 <= ago < 1200
+    )
+
+
+def set_where(body, page=False):
+    """Where he is, and the furthest this day was ever played (`far`): a trade set before it was not blind any more. page: his
+    page says it, not Claude's command."""
     body = body if isinstance(body, dict) else {}
     day_id, moment = _known(body.get("id")), body.get("moment")
     if not isinstance(moment, int) or isinstance(moment, bool):
@@ -427,7 +438,8 @@ def set_where(body):
             "tf": str(body.get("tf") or "")[:4],
             "far": far,
         }
-        _write(os.path.join(_dir(), "where.json"), w)
+        if not (page and late(day_id, moment)):
+            _write(os.path.join(_dir(), "where.json"), w)
     return w
 
 

@@ -13,6 +13,10 @@ command prints, uses the id and the shown day:
           years a market is known by stay out of sight.
   right   and it ends 26 weeks after the day, for every day. Up to the present, the distance to the last candle was the date.
 
+  school  a day dealt for Claude to look at in his Chrome wears one disguise more ("stretch"): every move is stretched or
+          pressed until a usual day is 5 percent high to low, and half of the days stand upside down. Only calm days are
+          dealt so. Claude named 5 of 21 stretched charts, all of a known shock (lab/school.py), and none of 40 calm ones.
+
 The sealed record is packed, not encrypted: no search, listing or glance shows a name. Opening it takes a deliberate step.
 A price history is public, and Claude knows most of it by its shape. The wall in tools/playground.py keeps that shape from
 Claude, and docs/simulator.md says what was measured."""
@@ -20,6 +24,7 @@ Claude, and docs/simulator.md says what was measured."""
 import base64
 import functools
 import json
+import math
 import os
 import secrets
 import statistics
@@ -39,6 +44,7 @@ LEFT = 52 * 7 * B.DAY  # how far left of the day the chart goes
 RIGHT = (
     26 * 7 * B.DAY
 )  # how far past it: the same for every day (23 Dec 2026: the way to the last candle told its date)
+USUAL = 0.05  # a usual day of the school, high to low
 _lock = threading.RLock()
 _book = {"key": None, "rows": {}}
 
@@ -122,7 +128,21 @@ def first_date(coin):
     return _firsts[coin]
 
 
-def make(coin, date, how, cut=None, key=None, root=None):
+def disguise(coin, start, rnd=secrets):
+    """The power every price of a school day is raised to, below 0 upside down. None for a day not calm: one of the 8 days
+    before it, or of the days it is played into, moved more than twice the usual."""
+    days = [r for r in B.fetch(coin, "1d", start - 29 * B.DAY, start + 6 * B.DAY) if r[3] > 0]  # fmt: skip
+    if len(days) < 30:
+        return None
+    moves = [math.log(r[2] / r[3]) for r in days]
+    before = [m for r, m in zip(days, moves) if r[0] + B.DAY <= start + B.DAY]
+    usual = statistics.median(before)
+    if not usual or max(moves[-14:]) > 2 * usual:
+        return None
+    return round(USUAL / usual, 4) * rnd.choice((1, -1))
+
+
+def make(coin, date, how, cut=None, key=None, root=None, school=False):
     """A day sealed under a new id. None when it has no price before its start (nothing to count from). key: the same day of
     the same question again (an example of a trial) keeps its id. root: the day he came from by Previous or Next. cut: nothing at or after that true moment is ever sent."""
     with _lock:
@@ -133,6 +153,9 @@ def make(coin, date, how, cut=None, key=None, root=None):
         start = readable_days.midnight(date)
         base = B.day_base(B.minutes(coin, start - B.DAY, start - B.M), start)
         if not base:
+            return None
+        stretch = disguise(coin, start) if school else None
+        if school and stretch is None:
             return None
         month = B.fetch(coin, "5m", start - 16 * B.DAY, start - 5 * B.M)
         vols = [r[5] for r in month if len(r) > 5 and r[5]]
@@ -149,7 +172,7 @@ def make(coin, date, how, cut=None, key=None, root=None):
         }
         if cut is not None:
             row["cut"] = cut
-        for name, v in (("key", key), ("root", root)):
+        for name, v in (("key", key), ("root", root), ("stretch", stretch)):
             if v:
                 row[name] = v
         return _seal(row)
@@ -176,17 +199,20 @@ def _six(v):
 
 
 def price(r, p):
+    if "stretch" in r:
+        return _six(100.0 * (p / r["base"]) ** r["stretch"])
     return _six(p * 100.0 / r["base"])
 
 
 def show(r, c):
     """A true candle as the day shows it."""
     v = c[5] if len(c) > 5 and c[5] else 0
+    high, low = (3, 2) if r.get("stretch", 1) < 0 else (2, 3)
     return [
         c[0] + r["shift"],
         price(r, c[1]),
-        price(r, c[2]),
-        price(r, c[3]),
+        price(r, c[high]),
+        price(r, c[low]),
         price(r, c[4]),
         float(f"{v * 100.0 / r['vol']:.4g}"),
     ]
@@ -253,4 +279,4 @@ def tick(day_id):
     r = one(day_id)
     at = readable_days.midnight(r["date"])
     step = position_result.tick_of_rows(B.minutes(r["coin"], at - B.DAY, at - B.M))
-    return (step or r["base"] * 1e-5) * 100.0 / r["base"]
+    return (step or r["base"] * 1e-5) * 100.0 / r["base"] * abs(r.get("stretch", 1))

@@ -82,17 +82,19 @@
   // Claude moves the chart by a command (tools/playground.py go, fit): the page goes to that day, timeframe and moment, and
   // shows the stretch asked. One asked before this page opened is not followed: he went where he is himself
   let followed = Date.now();
+  // a day this page went to for Claude still gets the stretch asked, once its chart is in (23 Dec 2026: the candles lay at the left)
+  const GO = "nexusPlayGo"; try { const was = sessionStorage.getItem(GO); if (was) { sessionStorage.removeItem(GO); const [id, at] = was.split(" "); if (id === ID) followed = Number(at) - 1; } } catch (e) { /* no storage: the page's own view */ }
   async function follow(go) {
     if (!go || !(go.at > followed) || typeof ChartView === "undefined" || !ChartView.chart) return;
     followed = go.at;
-    if (go.id !== ID) { box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
+    if (go.id !== ID) { try { sessionStorage.setItem(GO, `${go.id} ${go.at}`); } catch (e) { /* the page's own view */ } box.leave(); location.assign(go.href.replace("/5m?", `/${go.tf || "5m"}?`).replace(/&t=-?\d+/, `&t=${Math.round((go.moment - parseInt((/[?&]d=([0-9a-z]+)/.exec(go.href) || [])[1] || "", 36) * 60000) / 60000)}`)); return; }
     const c = ChartView.chart, tf = go.tf && $("cvTfs").querySelector(`[data-tf="${go.tf}"]`);
     if (c.replay.state().playing) c.replay.pause();
     if (tf && ChartView.view.tf !== go.tf) { tf.click(); for (let i = 0; i < 80 && c.state.ready !== `${ChartView.view.coin}|${go.tf}`; i++) await new Promise((ok) => setTimeout(ok, 100)); }
     if (c.moment() !== go.moment) await c.replay.startAt(go.moment);
-    // the last candles asked fill the view, their whole height too, with room beside the newest so the Nexus table hides none
+    // the last candles asked fill the view, their whole height too, the newest at about 70 percent of the width, so the Nexus table hides none
     // (23 Dec 2026: a price scale he had moved kept the zones out of sight)
-    if (go.fit) { c.chart.priceScale("right").applyOptions({ autoScale: true }); c.showLast(go.fit, go.zones ? 0.2 : 0.12); }
+    if (go.fit) { c.chart.priceScale("right").applyOptions({ autoScale: true }); c.showLast(go.fit, 0.4); }
     // a map: Claude's zones and paths near price stand in the view too, the nearest first, as long as the candles keep about
     // half of its height. A far zone waits out of sight until price comes nearer (the trader, 23 Dec 2026, of candles pressed flat by a
     // zone 25 percent away: "how aweful the chart would look like"). A double click on the price scale fits the candles again
