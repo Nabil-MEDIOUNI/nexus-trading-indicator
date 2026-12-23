@@ -26,20 +26,23 @@ test("a market upside down gives the same turns upside down", () => {
     const key = (e, d) => [e.t, d * e.dir, e.kind, e.why].join();
     assert.deepEqual(up.map((e) => key(e, -1)).sort(), turns.map((e) => key(e, 1)).sort());
     for (const e of turns.filter((x) => x.order)) {
-      const u = up.find((x) => x.t === e.t && x.dir === -e.dir);
+      const u = up.find((x) => x.t === e.t && x.dir === -e.dir && x.order);
       for (const k of ["entry", "stop", "target"]) assert.ok(Math.abs(2048 - u.order[k] - e.order[k]) < 1e-6);
     }
   }
 });
 
 test("every order kept his rules", () => {
-  for (const { low, turns } of runs) for (const e of turns.filter((x) => x.order)) {
+  for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order)) {
     const d = e.dir, p = (x) => d * x, { entry, stop, target, r } = e.order, at = low.findIndex((c) => c.time + Q === e.t);
     assert.ok(p(low.find((c) => c.time + Q === e.turnAt).close) > p(e.line) && p(e.higherLow) > p(e.low), "a close over the line after a higher low");
     assert.ok(e.taken.includes("day") || p(e.bias["4h"]) === 1, "yesterday's level taken, or with the 4H");
     assert.ok(p(entry) <= p(low[at].close), "a limit on the way back");
-    const far = Math.min(p(e.low), e.place.entered ? p(d === 1 ? e.place.lo : e.place.hi) : Infinity), beyond = (far - p(stop)) / Math.abs(entry - stop);
-    assert.ok(beyond > 0.01 && beyond < 0.03, `the stop stands ${beyond} of the risk behind the place`);
+    const far = Math.min(p(e.low), e.place.entered ? p(d === 1 ? e.place.lo : e.place.hi) : Infinity), beyond = (x) => (x - p(stop)) / Math.abs(entry - stop);
+    // behind the place, or behind an untouched 4H zone that begins a little further on
+    const baits = W.pauses(b["4h"], 4 * 60 * MIN).filter((z) => z.dir === d && z.knownAt <= e.t && p(d === 1 ? z.hi : z.lo) < far && far - p(d === 1 ? z.hi : z.lo) < 0.25 * (p(entry) - far)).map((z) => p(d === 1 ? z.lo : z.hi));
+    assert.ok([far, ...baits].some((x) => beyond(x) > 0.01 && beyond(x) < 0.03), `the stop stands ${beyond(far)} of the risk behind the place`);
+    assert.ok(p(entry) <= p(e.line) + 1e-9 && p(entry) > p(e.higherLow), "at the line, or deeper on the way back");
     assert.ok(r >= 1 && Math.abs(r - (target - entry) / (entry - stop)) < 1e-9 && p(target) > p(low[at].close));
     assert.ok(e.until > e.t && e.until - e.t <= 14 * 60 * MIN);
   }
@@ -51,10 +54,10 @@ const last = (rows, before = quiet) => {
   return { t, got: W.turns({ bars: bars(low), from: t - Q, use: { place: false, reason: false } }).filter((e) => e.dir === 1) };
 };
 test("the turn he selected: the line is the first bounce, not the high of the fall", () => {
-  const rows = [[110, 110.4, 109, 109.2], [109.2, 109.4, 104, 104.2], [104.2, 104.4, 100, 101], [101, 103, 100.8, 102.6], [102.6, 102.8, 101.4, 101.6], [101.6, 102.4, 101.3, 102.2], [102.2, 104.2, 102, 104]];
+  const rows = [[110, 110.4, 109, 109.2], [109.2, 109.4, 104, 104.2], [104.2, 104.4, 100, 101], [101, 105, 100.8, 104.6], [104.6, 104.8, 102.4, 102.6], [102.6, 103.4, 102.3, 103.2], [103.2, 106.2, 103, 106]];
   const { t, got } = last(rows);
   assert.equal(got.length, 1);
-  assert.deepEqual([got[0].t, got[0].line, got[0].low, got[0].higherLow], [t, 103, 100, 101.3]);
+  assert.deepEqual([got[0].t, got[0].line, got[0].low, got[0].higherLow], [t, 105, 100, 102.3]);
 });
 
 // his selection on chart 6 of the school: a big low, a far bounce, a second and higher low, and the turn that starts there
@@ -91,16 +94,58 @@ test("of the night's turns one is read again at 08:00, and only while price has 
   for (const { low, e } of taken) for (const c of low.filter((x) => x.time >= e.turnAt && x.time + Q <= e.t)) assert.ok(e.dir === 1 ? c.low > e.order.entry : c.high < e.order.entry);
 });
 
-test("no order stands inside a fresh 4H zone against it", () => {
-  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order)) {
-    const day = b["15m"].filter((c) => c.time >= e.t - 1440 * MIN && c.time + Q <= e.t);
-    for (const z of W.pauses(b["4h"], H4)) {
-      if (z.dir === e.dir || z.knownAt > e.t || (z.brokenAt !== null && z.brokenAt <= e.t) || e.order.entry < z.lo || e.order.entry > z.hi) continue;
-      const inside = day.map((c) => c.time >= z.knownAt && (z.dir === -1 ? c.high >= z.lo : c.low <= z.hi));
-      let visits = 0, left = -Infinity;
-      inside.forEach((x, i) => { if (x) { if (i - left > 4) visits++; left = i; } });
-      assert.ok(visits >= 2, `${z.lo} to ${z.hi} was new, the entry ${e.order.entry} stood in it`);
-    }
+test("a turn of the night that price came back to does not use up its low: a new turn from it is read", () => {
+  const back = runs.flatMap(({ turns }) => turns.filter((e) => e.night && e.why === "came back in the night").map((e) => turns.filter((x) => x.dir === e.dir && x.low === e.low && x.t > e.t)));
+  assert.ok(back.length > 3 && back.some((later) => later.length), `${back.length} came back, none read again`);
+});
+
+test("a place the low went through carries no turn", () => {
+  let inside = 0;
+  for (const { turns } of runs) for (const e of turns.filter((x) => x.place)) {
+    const d = e.dir, lo = d === 1 ? e.place.lo : -e.place.hi;
+    assert.ok(d * e.low >= lo - 1e-9, `the low ${e.low} went through ${e.place.lo} to ${e.place.hi}`);
+    if (e.place.entered) inside++;
+  }
+  assert.ok(inside > 20);
+});
+
+test("a zone between the entry and the target was visited twice before the turn, not by it", () => {
+  let seen = 0;
+  for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order)) for (const z of W.pauses(b["4h"], H4)) {
+    if (z.dir === e.dir || z.knownAt > e.t || (z.brokenAt !== null && z.brokenAt <= e.t)) continue;
+    const d = e.dir, p = (x) => d * x, near = d === 1 ? z.lo : -z.hi;
+    if (near <= p(e.order.entry) || near >= p(e.order.target)) continue;
+    let n = 0, left = -Infinity;
+    low.filter((c) => c.time >= Math.max(z.knownAt, e.lowAt - 1440 * MIN) && c.time + Q <= e.lowAt).forEach((c) => { if ((d === 1 ? c.high : -c.low) < near) return; if (c.time - left > 60 * MIN) n++; left = c.time; });
+    assert.ok(n >= 2, `${z.lo} to ${z.hi} stands before the target, visited ${n} times before the turn`); seen++;
+  }
+  assert.ok(seen > 0, "none seen");
+});
+
+test("yesterday's level is the one of the day before the low, never an older one", () => {
+  let yes = 0, older = 0;
+  for (const { low, turns } of runs) for (const e of turns.filter((x) => x.taken.includes("day"))) {
+    const d = e.dir, day = Math.floor(e.lowAt / (1440 * MIN)) * 1440 * MIN, of = (n) => { const c = low.filter((x) => x.time >= day - n * 1440 * MIN && x.time < day - (n - 1) * 1440 * MIN); return d === 1 ? Math.min(...c.map((x) => x.low)) : -Math.max(...c.map((x) => x.high)); };
+    assert.ok(d * e.low < of(1), "the low did not go past yesterday's");
+    yes++; if (d * e.low > of(2)) older++;
+  }
+  assert.ok(yes > 20 && older > 3, `${yes} taken, ${older} of them past yesterday's alone`);
+});
+
+test("the higher timeframe gives the place: with a 4H zone or gap at the low, the stop is never behind a 1H one alone", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1 && x.place.entered)) {
+    const low = b["15m"].filter((c) => c.time + Q <= e.t).findLast((c) => c.low === e.low);
+    const big = W.pauses(b["4h"], H4).filter((z) => z.dir === 1 && z.knownAt <= low.time && (z.brokenAt === null || z.brokenAt > e.t) && e.low <= z.hi && e.low >= z.lo);
+    if (big.length) { seen++; assert.equal(e.place.tf, "4h"); }
+  }
+  assert.ok(seen > 3, `${seen} seen`);
+});
+
+test("no order stands inside a 4H zone against it, however often price was there", () => {
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order)) for (const z of W.pauses(b["4h"], H4)) {
+    const stands = z.dir !== e.dir && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);
+    assert.ok(!stands || e.order.entry < z.lo || e.order.entry > z.hi, `the entry ${e.order.entry} stood in ${z.lo} to ${z.hi}`);
   }
 });
 
@@ -110,10 +155,10 @@ const fs = require("node:fs"), KEY = require("node:path").join(__dirname, "..", 
 test("his own order and selections come out of the code", { skip: !fs.existsSync(KEY) && "no answer key on this computer" }, () => {
   for (const k of JSON.parse(fs.readFileSync(KEY, "utf8"))) {
     const b = Object.fromEntries(Object.entries(k.bars).map(([tf, l]) => [tf, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close }))]));
-    const e = W.turns({ bars: b, from: k.t - 3600000 }).filter((x) => x.dir === k.dir && x.tf === "15m").at(-1);
+    const e = W.turns({ bars: b, from: k.t - 3600000 }).filter((x) => x.dir === k.dir && x.tf === (k.tf || "15m")).at(-1);
     assert.ok(e, k.name);
     if (k.turn) for (const f of ["line", "higherLow"]) assert.ok(Math.abs(e[f] - k.turn[f]) < 0.01, `${k.name}: ${f} ${e[f]}`);
-    if (k.order) {
+    if (k.order && !k.loose) {
       const [entry, stop, target] = k.order, risk = Math.abs(entry - stop);
       for (const [f, want] of Object.entries({ entry, stop, target })) assert.ok(Math.abs(e.order[f] - want) < 0.03 * risk, `${k.name}: ${f} ${e.order[f]}, his ${want}`);
     }

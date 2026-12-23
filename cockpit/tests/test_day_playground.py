@@ -947,20 +947,27 @@ class ClaudesCommands(base.ServerCase):
         # from 09:00 price rises one a minute: 100 to 115 in the first candle, and it closes over every swing before it
         place = [["supply", "1h", "08:00", 150, 140]]
         self.said("show", json.dumps({"places": place}), "--tf", "15m")
-        self.assertIn("a close over the last swing high 100.50", self.said("step", "8"))
-        self.assertEqual(self.t.here()["moment"], self.NOW + 15 * 60000)
         out = self.said("step", "8")
         self.assertIn("price came into the 1h place 150.00 to 140.00", out)
-        self.assertEqual(out.count("d+0 Tue 09:"), 3, "two candles and the moment")
+        self.assertEqual(out.count("d+0 Tue 09:"), 4, "three candles and the moment")
         self.assertEqual(self.t.here()["moment"], self.NOW + 45 * 60000)
         self.said("go", "21:30")
         self.assertIn("22:00, no entry after this", self.said("step", "16"))
         self.assertEqual(self.t.here()["moment"], self.NOW + 13 * HOUR)
 
-    def test_the_last_swings_are_the_newest_ones_with_two_candles_on_each_side(self):
-        rows = [[i, 0, h, h - 1, 0] for i, h in enumerate((5, 6, 9, 7, 6, 7, 8, 12))]
-        self.assertEqual(self.t.last_swings(rows), (9, 5))
-        self.assertEqual(self.t.last_swings(rows[:4]), (None, None))
+    def test_a_close_past_a_bounce_is_named_once_and_both_ways(self):
+        """Round 3 of the training: step ran past turns whose bounce had a higher candle beside it. The shape of his own selection."""
+        rows = [(109, 109.4, 104, 104.2), (104.2, 104.4, 100, 101), (101, 103, 100.8, 102.6)]  # fmt: skip
+        rows += [(102.6, 102.8, 101.4, 101.6), (101.6, 102.4, 101.3, 102.2)]
+        rows = [[i, *r] for i, r in enumerate(rows)]
+        down = lambda r: [r[0], *(200 - v for v in (r[1], r[3], r[2], r[4]))]  # noqa: E731
+        c = [5, 102.2, 104.2, 102, 104]
+        self.assertEqual(self.t.bounces_passed(rows, c), ([102.8, 103], []))
+        self.assertEqual(
+            self.t.bounces_passed([*map(down, rows)], down(c)), ([], [97.2, 97])
+        )
+        again = [6, 104, 105, 103.8, 104.3]
+        self.assertEqual(self.t.bounces_passed([*rows, c], again), ([], []))
 
     def test_the_look_back_waits_until_the_day_is_read(self):
         """The trader, 23 Dec 2026: "learning from seeing what the price did after hitting TP/SL"."""

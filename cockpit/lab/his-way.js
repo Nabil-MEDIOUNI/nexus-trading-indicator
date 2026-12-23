@@ -6,20 +6,22 @@
 //   2 the place    what carries the idea: a 1H or 4H zone or gap, known before the low, that price reached or all but reached
 //   3 the reason   the 4H points the same way. Against it only once the low took yesterday's low and the 1H closed back over it. Taken
 //                  but not closed back over yet is waited for: the turn is read again at each hour's close for four hours
-//   4 the entry    one limit on the way back. Three prices offer themselves: the line, the half from the higher low to the high of
-//                  the break, the near edge of the gap its candles left. "meet" takes the middle one of them
+//   4 the entry    one limit on the way back, at the line: both his trades were filled when price was back there. Only when the line
+//                  pays less than 1R the next deeper one that does: the half from the higher low to the high of the break, or the near
+//                  edge of the gap its candles left
 //   5 the stop     a little of the risk behind the low, and behind the whole place once price was in it: one that lies over it
-//                  and ends a little further counts with it (his SOL short stood over two gaps). Never behind a nearer small low
+//                  and ends a little further counts with it (his SOL short stood over two gaps). Never behind a nearer small low.
+//                  A 4H zone price never came back to, less than a quarter of the risk further on, draws price to it: then behind that one
 //   6 the target   a little before the next 4H zone. A 1H zone on the way does not count: both his trades went past one, at 0.4R and
-//                  at 0.8R. Nor does a 4H zone price was back in twice within a day: SOL had dipped twice into the nearer
+//                  at 0.8R. Nor does a 4H zone price was back in twice in the day before the turn's low: SOL had dipped twice into the nearer
 //                  one, he aimed at the next. With no 4H zone within two daily ATRs, the last 4H swing high
-//   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. One order a low. Of the turns since midnight only the
+//   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. One order a low. Of the turns since 22:00 only the
 //                  newest is read again at 08:00, when price has not been back to its entry since
 //
 //   turns({ bars, from, use }) -> every turn, oldest first, a sell is a buy on the market turned over:
 //     { t, turnAt, tf, kind: "order" | "wait" | "skip", why, way, dir, line, low, higherLow, taken, place, facts, until, order }
 //   orders(...) the ones with an order alone, the shape lab/card.js gives
-//   use: { on, back, near, entry: "meet" | "line" | "half" | "gap", place, reason }
+//   use: { on, back, near, place, reason }
 //     on      the timeframes a turn is read on. back: how many of its candles back the fall may have begun
 //     near    how far price may stay off a place, in ATRs of the 4H
 //     place   false takes a turn anywhere, its stop behind the low. reason: false asks for no level and no bias
@@ -28,13 +30,16 @@
 const M = require("../engine/map-events.js"), Z = require("../engine/supply-demand.js"), C = require("./card.js"), { TF } = require("./reader.js");
 
 const Q = TF["15m"], H = TF["1h"], WAIT = 4 * H, OPEN = 8 * 60, SHUT = 22 * 60;
-const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, entry: "meet", place: true, reason: true });
+const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, place: true, reason: true });
 const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk: 2 percent behind the place, 2 to 4 before the zone, in both his trades
 const REACH = 2;                            // daily ATRs: as far as a target may stand, hours to two days away
 const JOIN = 0.25;                          // of the place's height: how much further another one may reach and still count with it
 const LEFT = 0.5;                           // of an ATR: how far price must leave a pause for a zone
 const TALL = 2.5;                           // ATRs of its timeframe: a taller one is an old wick, no place. His own target zone had 1.6
-const BOUNCE = 1, RETURN = 0.25;            // a bounce is one ATR of the 15m, a higher low gives a quarter of it back
+const BAIT = 0.25;                          // of the risk: an untouched 4H zone so near behind the stop is where price goes first. His SOL stop
+                                            // left one alone that began 0.44 of it further on
+const SIZE = 2, BOUNCE = 1, RETURN = 0.6;    // ATRs of its timeframe: from the low to the line (his smallest 2.1), the last bounce, the way back to the
+                                            // higher low (his smallest 0.62)
 
 // the zones of one timeframe by his rule (engine/supply-demand.js baseOf): the whole pause, wicks included. A zone counts once price
 // went half an ATR away from its near edge, and until a wick goes through its far edge: what rested there is taken. One that price
@@ -78,7 +83,6 @@ function visits(z, bars) {
   bars.forEach((c, k) => { if (c.time < z.knownAt || c.high < z.lo) return; if (k - left > 4) n++; left = k; });
   return n;
 }
-const middle = (list) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
 // the turn that the candle i closed, or null: the newest bounce it closed over first. The bounce may start at the big low or at a
 // higher low after it (his turn on chart 6 of the school did). The big low is the lowest since the top the fall began at
@@ -93,7 +97,7 @@ function turnAt(low, i, atr, back) {
       for (let j = k - 1; j >= top; j--) { from = Math.min(from, low[j].low); if (low[j].high > line) break; }
       let at = k; for (let j = k; j > top; j--) if (low[j].low < low[at].low) at = j;
       const rose = at < k && (at === k - 1 || line >= low[k - 1].high);
-      if (top < at && rose && line - from >= BOUNCE * atr && line - low[higher].low >= RETURN * (line - from) && low[higher].low > from) return { top, at, higher, line };
+      if (top < at && rose && line - low[at].low >= SIZE * atr && line - from >= BOUNCE * atr && line - low[higher].low >= RETURN * atr && low[higher].low > from) return { top, at, higher, line };
     }
     shut = Math.max(shut, low[k].close);
     if (higher === i || low[k].low < low[higher].low) higher = k;
@@ -108,9 +112,12 @@ function buys(bars, from, use) {
   const places = [...zones.filter((z) => z.dir === 1), ...["1h", "4h"].flatMap((tf) => gaps(bars[tf], TF[tf]).filter(fits(tf)).map((g) => ({ ...g, tf, what: "gap" })))];
   const breaks = Object.fromEntries(["1d", "4h", "1h"].map((tf) => [tf, M.events(bars[tf], tf, ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt)]));
   const side = (tf, t) => (breaks[tf].findLast((e) => e.knownAt <= t) || { dir: 0 }).dir;
-  // the levels the fall took: they stood under price at its top, or in the hour of its low
-  const taken = (turn) => [turn.topAt, turn.lowAt].map((t) => C.count(h1, H, t)).filter((k) => k > 0 && k < h1.length)
-    .flatMap((k) => C.levelsUnder(bars, lows1, k)).filter((l) => turn.low < l.p);
+  // the levels the fall took: they stood under price at its top, or in the hour of its low. Yesterday is the day before the low's own:
+  // a fall that began a day earlier had an older day's low under it, which is no level any more (round 4, 24 Dec 2026)
+  const taken = (turn) => {
+    const day = bars["1d"][C.count(bars["1d"], TF["1d"], turn.lowAt) - 1], near = [turn.topAt, turn.lowAt].map((t) => C.count(h1, H, t)).filter((k) => k > 0 && k < h1.length).flatMap((k) => C.levelsUnder(bars, lows1, k)).filter((l) => l.name !== "day");
+    return [...(day && turn.top > day.low ? [{ name: "day", p: day.low }] : []), ...near].filter((l) => turn.low < l.p);
+  };
 
   // the turn the last closed candle of a timeframe made, in prices and times
   function turnOn(tf, t) {
@@ -120,13 +127,14 @@ function buys(bars, from, use) {
     if (!x) return null;
     let high = -Infinity, gap = null;
     for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && b[k].low > b[k - 2].high) gap = b[k].low; }
-    return { tf, t, topAt: b[x.top].time, lowAt: b[x.at].time, low: b[x.at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
+    return { tf, t, topAt: b[x.top].time, top: b[x.top].high, lowAt: b[x.at].time, low: b[x.at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
   }
 
-  // the place that carries the turn, or null. One that lies over it and ends a little further makes it longer
+  // the place that carries the turn, or null. His word: the higher timeframe gives the place, so a 4H one comes before a 1H one. A place
+  // the low went through carries nothing (round 4). One that lies over it and ends a little further makes it longer
   function placeOf(turn, t) {
     const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
-    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo - off).sort((a, b) => b.lo - a.lo)[0];
+    const there = places.filter((p) => p.knownAt <= turn.lowAt && standing(p, t)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || b.lo - a.lo)[0];
     if (!first) return null;
     const lo = Math.max(...there.filter((p) => p.hi > first.lo && p.hi <= first.hi && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
     return { tf: first.tf, what: first.what, lo: lo === -Infinity ? first.lo : lo, hi: first.hi, entered: turn.low <= first.hi };
@@ -136,25 +144,33 @@ function buys(bars, from, use) {
   function read(turn, t, price) {
     const now = C.minutes(t), place = placeOf(turn, t), hour = h1[C.count(h1, H, t) - 1], levels = taken(turn), back = levels.filter((x) => hour && hour.close > x.p);
     const bias = { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, big = (x) => x.name === "day";
-    const offers = { line: turn.line, half: (turn.higherLow + turn.high) / 2, gap: turn.gap };
-    const entry = use.entry === "meet" ? middle(Object.values(offers).filter((p) => p !== null && p <= price)) : offers[use.entry];
-    const said = { t, turnAt: turn.t, tf: turn.tf, way: "his", dir: 1, line: turn.line, low: turn.low, higherLow: turn.higherLow, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
+    const offers = [turn.line, ...[(turn.higherLow + turn.high) / 2, turn.gap].filter((p) => p !== null && p < turn.line && p > turn.higherLow).sort((a, b) => b - a)];
+    const said = { t, turnAt: turn.t, tf: turn.tf, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
     const no = (why, kind = "skip") => ({ ...said, kind, why, order: null });
 
     if (use.place && !place) return no("no place");
     if (use.reason && bias["4h"] !== 1 && !back.some(big)) return levels.some(big) ? no("the hour has not closed back over the level", "wait") : no("against the 4H, yesterday's level not taken");
     if (now < OPEN || now >= SHUT) return no("hours");
-    if (entry === null || entry === undefined || entry > price) return no("no way back");
-    const behind = place && place.entered ? Math.min(turn.low, place.lo) : turn.low, stop = behind - STOP_ROOM * (entry - behind), risk = entry - stop;
-    const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1], day = low.slice(C.count(low, Q, t - TF["1d"]), C.count(low, Q, t));
-    const against = zones.filter((z) => z.dir === -1 && z.tf === "4h" && standing(z, t) && z.hi >= entry && z.lo - entry <= reach && visits(z, day) < 2).sort((a, b) => a.lo - b.lo);
+    const orders = offers.map((entry) => orderAt(entry, turn, place, t, price)), first = orders.find((o) => o.order) || orders[0];
+    return first.order ? { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: first.order } : no(first.why);
+  }
+
+  // the order with its entry at one price: { order } or { why } there is none
+  function orderAt(entry, turn, place, t, price) {
+    const no = (why) => ({ why }), first = place && place.entered ? Math.min(turn.low, place.lo) : turn.low;
+    if (entry > price) return no("no way back");
+    const big = zones.filter((z) => z.tf === "4h" && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
+    const bait = big.filter((z) => z.dir === 1 && z.hi < first && first - z.hi < BAIT * (entry - first) && !past(z).some((c) => c.low <= z.hi)).sort((a, b) => b.hi - a.hi)[0];
+    const behind = bait ? bait.lo : first, stop = behind - STOP_ROOM * (entry - behind), risk = entry - stop;
+    const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1], before = low.slice(C.count(low, Q, turn.lowAt - TF["1d"]), C.count(low, Q, turn.lowAt)); // the turn's own touches use nothing up
+    const against = big.filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach).sort((a, b) => a.lo - b.lo);
     if (against.some((z) => z.lo <= entry)) return no("inside an opposite 4H zone");
-    const next = against[0];
+    const next = against.find((z) => visits(z, before) < 2);
     const last = next ? null : tops4.findLast((s) => s.knownAt <= t && s.p > price && s.p - entry <= reach);
     if (!next && !last) return no("nothing to aim at");
     const target = (next ? next.lo : last.p) - TARGET_ROOM * risk, r = (target - entry) / risk;
     if (!(r >= 1) || !(target > price)) return no("under 1R");
-    return { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: { entry, stop, target, r } };
+    return { order: { entry, stop, target, r } };
   }
 
   // each timeframe holds its newest turn while it waits. The night's newest is kept for 08:00
@@ -162,12 +178,12 @@ function buys(bars, from, use) {
   let night = null;
   for (let i = C.count(low, Q, from); i < low.length; i++) {
     const c = low[i], t = c.time + Q, now = C.minutes(t);
-    if (now === 0) night = null;
+    if (now === SHUT) night = null;
     if (night && c.low < night.low) night = null;
     if (now === OPEN && night) {
       const e = read(night, t, c.close), late = e.order && low.slice(C.count(low, Q, night.t), i + 1).some((x) => x.low <= e.order.entry);
       out.push({ ...e, night: true, ...(late ? { kind: "skip", why: "came back in the night", order: null } : {}) });
-      if (e.order) had.add(night.low);
+      if (e.order && !late) had.add(night.low); // one never traded does not use its low up: a new turn from it counts
       night = null;
     }
     if (C.count(bars["4h"], TF["4h"], t) < 1) continue;
@@ -180,7 +196,7 @@ function buys(bars, from, use) {
       const e = read(turn, t, c.close);
       if (e.kind !== "wait") waits[tf] = null;
       if (e.order) had.add(turn.low);
-      if (e.why === "hours" && now < OPEN) night = turn;
+      if (e.why === "hours" && !(now >= OPEN && now < SHUT)) night = turn;
       if (fresh || e.kind !== "wait") out.push(e);
     }
   }

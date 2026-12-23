@@ -6,10 +6,10 @@ Lines 2 and 3 are for a trade against the 4H. With the 4H they are written down,
 
 | # | Question | Yes means (a rule code can check) | Where Nexus shows it |
 |---|---|---|---|
-| 1 | Is price at a real place? | In a 1H or higher zone that a strong move left, with no better untouched zone or open gap just behind it. In the middle of a range: no | Zones, by eye. FVG layer off |
-| 2 | Was liquidity taken there? | Named BEFORE it happens: yesterday's high or low, the last 4H high or low, a session's high or low, equal highs or lows, the edge of the range. A wick goes past it and a candle closes back inside | PDH, PDL, P4HH, P4HL, EQH, EQL, the session boxes |
+| 1 | Is price at a real place? | In a 1H or higher zone that a strong move left: the low that starts the turn has its wick in it. In the middle of a range: no. An untouched 4H zone just behind: `his-trades.md`, Decided | Zones, by eye. FVG layer off |
+| 2 | Was liquidity taken there? | Named BEFORE it happens: yesterday's high or low, the last 4H high or low, a session's high or low, equal highs or lows, the edge of the range. Against the 4H only yesterday's high or low will do. A wick goes past it and a candle closes back inside | PDH, PDL, P4HH, P4HL, EQH, EQL, the session boxes |
 | 3 | Is it a sweep and not a break? | The candle's body closes back. The 1H close decides, for a 4H or a day's level too. One hour past it and a later one back still counts. A 15m body past it says nothing yet | The closed candle, never the open one |
-| 4 | Did control change? | His turn (`his-trades.md`): a low, a bounce, a higher low, then a 15m close over the bounce's high. That high is the line | CHoCH, checked against the swings by eye: the label can sit on a small bump |
+| 4 | Did control change? | His turn (`his-trades.md`): a low, a bounce, a higher low, then a close over the bounce's high, on the 15m or the 4H. That high is the line | CHoCH, checked against the swings by eye: the label can sit on a small bump |
 | 5 | Is there room? | At least 1R from the entry to the next 4H place. The stop goes behind the whole place, as in his own trades (`his-trades.md`). None of the three entries gives 1R: no trade | The places drawn |
 | 6 | Did it leave with force? | The candles of the turn left a gap (15m or 5m) | 5m and 15m candles |
 | 7 | Do the EMAs agree? | See below. One more reason, never the reason | The two lines, the table's EMA column |

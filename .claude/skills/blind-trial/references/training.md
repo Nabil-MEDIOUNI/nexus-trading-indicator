@@ -19,9 +19,24 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, about midnight: rounds 1 and 2 are settled and written down. The code was changed after round 2 (zones, the night, used up targets), so its match on
-those six charts is no proof. Next: round 3 on new charts, two fresh readers with [reader-brief.md](reader-brief.md) and the code frozen at the commit of this line,
-then the prompter.
+24 December 2026, 01:00: rounds 1 to 4 are settled. Next: round 5, three new charts, two fresh readers, the code frozen at the commit of this
+line. Each order now logs two stops: behind the whole place (his SOL trade) and behind the turn's own high or low (his Thursday trade).
+Beside it: the lead of [features.md](features.md), the 4H break, gets its card and its bar.
+
+## When (Berlin time, written 24 December 2026, 00:10. Every update to him ends with this, corrected)
+
+Measured: two readers need about 10 minutes for 3 charts, a whole round with settling and tests about 30. Two readers use about 300,000 tokens.
+The least that proves levels 1 to 5: 20 charts for the readers and 30 new ones for the script, 17 rounds, 9 hours. Expected with learning: 20 to 35 rounds, 10 to 18 hours.
+
+| Step | Expected | What could move it |
+|---|---|---|
+| Round 3 settled, the prompter's list | 24 Dec, 01:00 | |
+| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 1 of 6 charts so far. The usage limit |
+| The script does the same as the readers on 30 new charts, and draws it | 26 or 27 Dec | A rule it cannot see |
+| The years of history, then the Check weeks once, then the accounts | 27 or 28 Dec | The answer may be no: then the losses are read and the next version starts |
+| The blind year, the full report, ready in Live, paused | 29 to 31 Dec, only if every step before it passed | Any no before it |
+
+A guess with reasons, no promise. When a date slips, say it at once with the reason, and correct this table.
 
 ## A round
 
@@ -86,6 +101,8 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 | 0 | 6, one read twice | same demand, same supply | same candle, not his | 99.10 and 99.28, not his | both waited | `his-trades.md` |
 | 1 | 3, two readers | bias 3 of 3, zones near price mostly, the 4H supply's edge not | 2 of 3 first turns the same candle, one read by one alone | entry within 0.01 on 2 of 2 shared orders, stop and target on 1 of 2 | the same turns left out on Friday, not on Thursday | `his-trades.md`, Decided. Orders end at 22:00, a silent market says so |
 | 2 | 3, two readers | 4H supply the same on 3 of 3 (one edge 0.22 apart), 4H demand on 2 of 3 | none the same | no shared order | R1 1 order filled a day, R2 waited more | Zones, the night, used up targets, the look back, `step` |
+| 3 | 3, two readers | the same 4H supply on 2 of 3, demand on 2 of 3. The script's rule, unseen charts: 18 of their 19 zones | one shared turn (09:30), one took it, one not | no shared order | each took 1 or 2 trades the other left out | The line first, the 4H place carries the stop, no order in any opposite 4H zone, a turn's size, `step` at every bounce |
+| 4 | 3, two readers | the bias on all 3, supply on 2 | the same three turns named on the two charts with orders | 0 of 2, one chart left out by both | one trade each that the other left out for want of 1R | An older day's level, a place gone through, a zone's visits. The script then left all three out, as each reader did two |
 
 What the script did on the same charts: round 1 one of three the same to the price as both readers (Monday), round 2 two of three the same as reader 1, none as
 reader 2. Its rules were made from these charts.
@@ -100,11 +117,35 @@ Too few to change anything. What to watch:
 - Monday's short was stopped, then went to its target, for both readers and the script alike. Its look back changed its size with a target one cent
   apart (0.38R or 1.34R past the stop), so one trade proves nothing.
 
+Round 4 adds 2 orders: 1 at the target, 1 at the stop (wrong way).
+
+Round 3 adds 5 orders of the readers: 1 at the target, 4 at the stop (one too near by 0.23R, two the wrong way, one too early).
+
+## The prompter's list after round 3 (a fresh agent, read only)
+
+| It found | Done |
+|---|---|
+| The middle of line, half and gap can never give his Thursday entry | The line first, his two trades decide |
+| Two who always skip would agree on everything | Charts both left out are counted apart |
+| Pages against pages: opposite zones, targets of a retracement, the turn's timeframe, the night | One answer each in `his-trades.md` |
+| `step` runs past turns whose bounce has a higher candle beside it | Stops at every close past a bounce |
+| EMAs and kill zones are asked for but never logged | Fields in each order's line |
+| The script draws nothing and has no A and B, and never changes its mind on a waiting order | Open: before level 5 |
+| 18 of 20 can be reached by luck, and rules change between rounds | Open: the 20 charts of the pass must all come after the last change of a rule |
+| The no future test runs on made up markets only | Run on the nine charts: cut at 58 moments, none differs. Again after each change of the script |
+
+## What four rounds say
+
+Both readers and the script name nearly the same turns. What differs is which zone carries the stop, and so whether 1R is there. The count
+says the stop behind the turn's own low earns more (`features.md`). If both readers agree with that stop in rounds 5 and 6 and not with
+the other, the simpler one is proposed to him.
+
 ## Open
+
+- His 4H short of Thursday: the script now finds the same turn and line. Its stop does not come out: he set it over Wednesday's high, the script goes to the
+  far high of the whole fall.
 
 - His word on chart 6 (`his-trades.md`, "Open").
 - The script on round 1, its rules made from it, so no proof: his SOL order within 3 percent of the risk, both his selections on the
   same candle. Monday 10:00 the same turn, entry and stop as both readers, another target (97.96, theirs 100.20).
-- The code misses a zone both readers drew (4bceed6fa8, 4H demand 97.93 to 100.18): the move after it closed 0.14 short of one range.
-  Count how often that happens before changing the zone rule.
 - Thursday 10:15 and 19:00 the script sold against the 4H, no reader named these turns. New charts say who slips.

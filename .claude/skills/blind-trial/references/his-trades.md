@@ -29,8 +29,8 @@ drawings, not from what others teach. **This page leads. Where another page says
 
 1. **The turn (15m):** a low, a bounce, a higher low, then a close over the bounce's high. The line is that bounce's high. Not the far
    high of the whole fall: Claude waited for that on chart 6 and came late.
-2. **The entry:** a limit where price comes back to: the line, the gap its candles left, the half from the higher low to the high of the
-   break. Best where they meet. Chart 6: line 98.75, half 98.78, gap 98.69 to 98.90.
+2. **The entry:** a limit at **the line**. Both his trades were filled when price was back at it, in neither he waited for the half. Only
+   when the line pays less than 1R: the next deeper one that pays it, the half (higher low to the high of the break) or the gap's near edge. Chart 6: line 98.75, half 98.78, gap 98.69 to 98.90.
 3. **The stop:** behind the whole place that carries the idea (the far edge of the gap or zone, or the last big swing), a tick or two
    further. In both trades it is about 2 percent of the risk beyond. Never behind the nearest small high or low.
 4. **The target:** the next 4H zone the bias points to, a little before its edge. In both trades 2 to 4 percent of the risk before it.
@@ -45,6 +45,16 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Question | Answer | Why |
 |---|---|---|
 | Does a 1H zone on the way count as the next place? | No. 1R is measured to the 4H zone. Name the 1H one, nothing more | Both his trades went past one: SOL at 0.4R, the other at 0.8R |
+| A 1H zone inside a 4H zone or gap. Which is the place? | The 4H one, and its far edge carries the stop | His word: the higher timeframe the place, the smaller one inside the edges. Round 3: a stop behind the 1H one was hit by 0.05R, then came the target |
+| An untouched 4H zone begins just behind the stop | Within a quarter of the risk: the stop goes behind that one too. Under 1R then: no trade. Further on: leave it | Ours. SOL left one alone that began 0.44 of the risk further on. Two readers lost at one 0.2R behind |
+| How big must a turn be? | From the low to the line two average 15m candles (the last 14 closed ones, the ATR), and the way back to the higher low at least 0.6 of one. On the 4H the same with 4H candles | His four: 2.1 the smallest size, 0.62 the smallest way back |
+| Which day is yesterday? | The day before the day of the turn's low. An older day's high or low is no level any more | Round 4: the script sold on one two days old |
+| The low went through a place | It carries nothing. Take the next one the low stands in, or stands just off without touching | Round 4 |
+| 4H internal arrow and swing differ | The internal arrow leads, until the next break. A close back inside does not end it | Ours |
+| Against the 4H, price is back at the line before the hour closed | The order may be set only after the hour closes, when price is still past the line | Ours |
+| One strong candle, then the drop out of it | A zone: that whole candle, wicks included | His weekly supply: the candle before the drop counted down to its low |
+| How old may a zone be? | Any age, while no wick went through its far edge | Ours |
+| Yesterday's level was taken and closed back, later price went past it again | The last closed 1H candle before the order must be back inside | Ours |
 | Two places lie over each other. Which edge carries the stop? | The further one, when it ends only a little further (a quarter of the height) | SOL: 4H gap to 97.69, 1H gap to 98.00, his stop 98.07 |
 | Price came near a place and never touched it. The stop? | Just behind the swing, not behind the place | The other short: gap from 101.70, high 101.52, stop 101.57 |
 | Price is in the place. Zone edge or swing? | Always the place's far edge. Less than 1R then: no trade | Rule 5 above |
@@ -55,11 +65,10 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | The line | The highest high between the low and the higher low, on a candle after the low's own. A wick over it moves it up | Ours, fits both selections |
 | The higher low | Has a candle of its own, after the bounce and before the close | Ours, fits both selections |
 | No 4H zone within two daily ranges, or price inside one | The last 4H swing high or low. Inside an opposite 4H zone: no trade that way | Ours |
-
 | When does a trade close? | At its stop or its target, any day later. Only the entry belongs to 08:00 to 22:00 | His word, 23 Dec: "closing is only when hits TP/SL" |
-| A turn that closed in the night | Of the night's turns only the newest counts, read again at 08:00, and only while price has not been back to its entry | Ours |
-| When is a zone used up? | A wick goes through its far edge, or a newer one stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
-| Which 4H zone is the target? | The next one price was not already back in twice within a day | SOL had dipped twice into the nearer one, he aimed at the next |
+| A turn that closed in the night | Of the turns since 22:00 only the newest one from a place counts, buy or sell, read again at 08:00, and only while price has not been back to its entry. One that is over blocks nothing: a new turn from the same low or high counts | Ours |
+| When is a zone used up? | A wick goes through its far edge, or a newer one of the same timeframe stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
+| Which 4H zone is the target? | The next one price was not already back in twice in the 24 hours before the turn's low. The turn's own touches do not count. A visit: a wick into it after at least an hour outside | SOL had dipped twice into the nearer one, he aimed at the next |
 | How far must price leave a pause to make a zone? | Half an average candle of that timeframe | Ours: 34 of the readers' 44 zones, 19 with a full one and a gap |
 | A zone taller than 2.5 average candles of its timeframe | Is no place | Ours. His own target zone had 1.6 |
 

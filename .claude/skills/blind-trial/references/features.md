@@ -1,0 +1,115 @@
+# Which Nexus features help, counted
+
+His word, 24 December 2026: "find what nexus features to use to help find the entry and Sl/Tp", "claude knows when to skip the day and
+when to take the trade". Readers and script writers use this page. A new setup starts from it.
+
+**How it was counted.** Every turn of his shape on the 7 markets, entered at his line, played to its stop or target, with no other
+filter. 31 questions about what Nexus showed at that moment, a list fixed before the first count. The Study weeks lie in two halves by a
+fixed draw. A question is found on the first half and asked once more on the second. Command: `python cockpit/lab/feature_count.py`.
+
+## The first half (24 December 2026): 4,980 trades, every turn taken -0.036R a trade
+
+| Question | Yes | No | t of the difference |
+|---|---|---|---|
+| Daily: price over both EMAs, the fast over the slow (for a buy) | +0.099R | -0.106R | 2.9 |
+| 4H internal structure points the same way | +0.060R | -0.109R | 2.7 |
+| 4H EMAs the same way | +0.095R | -0.089R | 2.5 |
+| The turn closed in a kill zone | +0.035R | -0.097R | 2.5 |
+| of those, London | +0.062R | -0.071R | 2.1 |
+| Price went into the place, not only near it | -0.079R | +0.077R | -2.5 |
+
+The other 25 say nothing either way (t under 2). Among them many we lean on: which level was taken, equal lows, a gap left, the 15m
+CHoCH label, volume, the 1H side, a zone against a gap, a 4H place against a 1H one, room of 2R.
+
+With 31 questions a t of 3.2 is needed before one alone may be believed. None has it. So nothing here is a fact yet.
+
+## Written before the second half was opened (24 December 2026, about 00:35)
+
+1. **Take:** daily EMAs the same way, and the turn closed in a kill zone. His stop, his target. First half: +0.216R on 803 trades.
+   Holds when the second half reads above 0 with t 1.65 or more.
+2. **Skip:** neither the daily EMAs, nor the 4H EMAs, nor the 4H structure point the same way. First half: -0.172R on 2,152 trades, t -4.4.
+   Holds when the second half reads under 0 with t -1.65 or less.
+3. The six questions above, each alone: holds when the difference has the same sign with t 2.4 or more.
+
+## The second half, opened once (24 December 2026, 00:40): 5,525 trades, every turn taken -0.006R a trade
+
+| Written before | First half | Second half | Held? |
+|---|---|---|---|
+| Take: daily EMAs with it, in a kill zone | +0.216R (t 2.5) | +0.004R (t 0.1) | **No** |
+| Skip: daily EMAs, 4H EMAs and 4H structure all not with it | -0.172R (t -4.4) | -0.066R (t -1.5) | **No**, though the sign is the same |
+| Daily EMAs, yes less no | +0.205R (t 2.9) | +0.143R (t 2.2) | **No** by the bar of 2.4. The nearest of all |
+| 4H structure, 4H EMAs | +0.169R, +0.184R | +0.061R, +0.058R (t 1.0, 0.8) | **No** |
+| Kill zone, London | +0.131R, +0.133R | -0.028R, -0.040R | **No**, the sign turned |
+| Price went into the place | -0.155R | -0.076R (t -1.3) | **No** |
+
+## What a reader and a script writer take from it
+
+1. **No single thing Nexus shows makes this turn pay.** Taken every time it earns nothing. The edge is not in the shape.
+2. **The daily EMAs are the one question worth keeping.** With them the turns earned +0.099R and +0.088R a trade, against them -0.106R and
+   -0.054R. A lead, no proof. Say on every order whether the daily is with it.
+3. **A kill zone is a time to look, no reason to enter.** In the halves it was worth +0.13R and then -0.03R.
+4. **A level taken, a gap left, a CHoCH label, volume:** no difference in either direction on the first half. Name them, never count them
+   as proof. Three of them together are not a better trade.
+5. These halves are used up for these questions. The Check weeks and the blind year are untouched, and stay so until one rule is written.
+
+## Where the stop stands: the same entries, two stops
+
+| | First half | Second half |
+|---|---|---|
+| Behind the low of the turn, less behind the whole place. Target the 4H zone | +0.046R a trade (t 3.5) | +0.033R (t 2.7) |
+| The same, target 2R | +0.037R (t 3.0) | +0.053R (t 4.2) |
+| Behind the higher low, less behind the low of the turn. Target 2R | -0.039R (t -1.8) | -0.028R (t -1.3) |
+
+**The best place on average is a little behind the low of the turn**: the whole 4H place costs more than it saves, and the higher low is too
+near. It was not written down before, but it shows on both halves by itself. His SOL stop stood behind the whole place. The readers go on
+doing it his way, because the training copies him. A later setup is tried with both stops, and he is told.
+
+A target of 1R, 2R, 3R or the next 4H zone: no difference that holds. The target does not make the edge.
+
+## A or B at a level: a close past it, or a wick that closes back
+
+JeaFx's sentence ([Always wait for this](https://www.youtube.com/watch?v=JD_sWSjIiJE), 0:00 to 6:04): a candle that closes past a swing goes
+on, one that is rejected turns. Counted on every first touch of a swing on both sides, `node cockpit/lab/level-ways.js`. The question:
+does price go one average candle of that timeframe the way it says before it goes one the other way? 50 in 100 is a coin.
+
+| At the swing of | A close past it goes on: first half, second half | A wick past it turns: first half, second half |
+|---|---|---|
+| 15m | 48.1, 47.8 | 49.2, 49.6 |
+| 1H | 49.3, 49.5 | 48.3, 48.8 |
+| 4H | **57.1, 52.6** (t 4.2, 1.7) | 45.6, 47.6 |
+| Yesterday's high or low, read on the 1H | 50.9, 49.5 | 48.6, 51.5 |
+
+- **A 4H close past a 4H swing tends to go on.** It held by the bar written before, just so, and half as strong. The one close that says something.
+- **A wick past a swing turns nothing by itself**, on no timeframe. A sweep alone is no reason for scenario B.
+- **After a 15m break price comes back a little more often than not.** So wait for the way back, as he does. Never chase it.
+- So A and B are drawn to be ready for both. The level itself does not say which one it will be. The 4H close says a little.
+
+## When to stay out: what teachers say, not counted yet
+
+[When to avoid trading](https://www.youtube.com/watch?v=lVX67RYizV8) (DodgysDD): before the 08:30 New York news and until a clean structure
+stands after it (0:25), when price cuts back and forth without taking a high or low cleanly (2:00), the day before the US jobs report (4:02),
+after a morning that already moved well (5:03). [Top down](https://www.youtube.com/watch?v=csZXLLu0KzU) (JeaFx): no trade while the daily and
+the hourly differ (0:28). Of these only the last has a number here: with the daily EMAs it was the better side on both halves.
+Outside evidence says the same and no more: trends over days are the best supported effect in crypto, and it is weaker after real fills
+([Han, Kang and Ryu](https://acfr.aut.ac.nz/__data/assets/pdf_file/0009/918729/Time_Series_and_Cross_Sectional_Momentum_in_the_Cryptocurrency_Market_with_IA.pdf)).
+
+What this cannot say: how he chooses. He takes few of these turns. The count takes all of them.
+
+## The lead: enter at the 4H close that breaks a 4H swing (24 December 2026, 01:00)
+
+`cockpit/lab/four-hour.js`. A 4H candle is the first past a 4H swing and closes past it, between 08:00 and 22:00. Stop a little behind the
+last 4H swing on the other side. Target 2R. Both halves of the Study weeks, every signal taken:
+
+| Entry | First half | Second half |
+|---|---|---|
+| At the close | +0.097R on 1,022 (t 1.9) | +0.080R on 1,075 (t 1.5) |
+| At the close, daily EMAs with it | +0.178R on 462 (t 2.3) | +0.103R on 491 (t 1.5) |
+| **Waiting for the way back to the broken line** | -0.032R on 685 | +0.063R on 707 |
+
+- Other swing sizes (1, 3, 5 candles a side) and a 3R target: all above 0. Six of 7 markets above 0, LTC at 0. Eight of 10 years above 0.
+- Beside random entries of the same side and distances, one trade at a time, first half: +0.155R better, t 1.4. Thin.
+- **Waiting costs here.** A break that is good leaves. The one that comes back to the line is more often the weak one. On the 15m it is the
+  other way round: there price does come back.
+- Why it is no setup yet: found by looking, about 36 versions were read. The profit sits in trades whose stop is three 4H candles wide or
+  more, so they run for days. In 2024 and 2025 the daily version lost a little. A year holds few of them on one account.
+- Next: one version written down with its bar, then the Check weeks once. Not before the bar and the accounts are written.

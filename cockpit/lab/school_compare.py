@@ -4,8 +4,8 @@
   python cockpit/lab/school_compare.py LOG LOG [--days ID,ID]     the readers' logs, one JSON object a line
 
 The code trades the day by the trader's account rules: one trade at a time, no trade after a stop, an order off at 22:00. An
-agreement is the same side within an hour, with entry, stop and target each within a tenth of the risk. A chart where both left
-everything out agrees too."""
+agreement is the same side within an hour, with entry, stop and target each within a tenth of the risk. A chart both left out
+is counted apart: two who always wait would agree on all of them."""
 
 import json
 import os
@@ -160,6 +160,7 @@ def main(args):
                         {
                             "charts": 0,
                             "whole": 0,
+                            "empty": 0,
                             "same": 0,
                             "exact": 0,
                             "alone": [0, 0],
@@ -167,7 +168,8 @@ def main(args):
                     ),
                 )
                 t["charts"] += 1
-                t["whole"] += a["alone"] == [0, 0] and a["same"] == a["exact"]
+                t["whole"] += a["alone"] == [0, 0] and 0 < a["same"] == a["exact"]
+                t["empty"] += a["alone"] == [0, 0] and not a["same"]
                 t["same"] += a["same"]
                 t["exact"] += a["exact"]
                 t["alone"] = [
@@ -176,7 +178,7 @@ def main(args):
     print()
     for (i, j), t in totals.items():
         print(
-            f"{names[i]} and {names[j]}: {t['whole']} of {t['charts']} charts the same to the price. {t['same']} shared orders, {t['exact']} to the price. Alone: {t['alone'][0]} and {t['alone'][1]}."
+            f"{names[i]} and {names[j]}: {t['whole']} of {t['charts']} charts with orders the same to the price, {t['empty']} left out by both. {t['same']} shared orders, {t['exact']} to the price. Alone: {t['alone'][0]} and {t['alone'][1]}."
         )
 
 

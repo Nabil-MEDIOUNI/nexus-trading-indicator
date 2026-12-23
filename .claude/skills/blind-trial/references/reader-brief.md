@@ -32,21 +32,23 @@ once, make your own tab, close it at the end. Never touch another tab or any pag
 For each chart: `deal again ID` prints an address. Open it on your port, wait 4 seconds, only then `go 08:00 --tf 4h`.
 
 **Commands.** `go --tf 1h` the timeframe. `step 8` the next 15m candles one by one, it stops by itself where price comes into a place you
-drew, at a close past the last swing, and at 22:00. `candles 15m 12` numbers. `read --tf 4h 1h` what the code sees: a help, not the truth. Your zones come
+drew, at every close past the high or low of a bounce, and at 22:00. It names no turn: that is for you to judge. `candles 15m 12` numbers. `read --tf 4h 1h` what the code sees: a help, not the truth. Your zones come
 from the candles by his rule. `show --tf 15m '{"places":[["supply","4h","d-1 13:00",HIGH,LOW]],"ways":[["A","short name",[8,PRICE],[30,PRICE]],["B",...]]}'`
 (names up to 26 letters), `show --tf 15m '{"trade":["long",ENTRY,STOP,TARGET]}'`, `play` (to its stop or target), `after` (the look back).
 
 **Each chart**
 
 0. Write the rules down from memory (`recall`, in `mistakes.md`), then compare.
+0b. Your address: take the one `deal again` prints and put your own port in place of 1111.
 1. 08:00, top down by the table in `mistakes.md`: the daily, the 4H, the 1H, the 15m (a screenshot each, scale 0.6). Log the bias, at most 2 supplies and 2 demands near price with
    exact edges, and the named highs and lows. Name what the night did: which turn closed last, and whether price was back since. Draw it.
-2. Forward with `step` only. At every stop look, think and write the decision BEFORE the next step. Never jump, never go back to change one.
+2. Forward with `step` only. At every stop look, think and write the decision BEFORE the next step. Never jump, never go back to change one. Look at the
+   picture at each place and each turn, not only at the numbers.
 3. At every stop ask both ways: did a buy turn close here, did a sell turn close here? Look for all three legs: reversal, continuation, retracement.
 4. An order is one limit with stop and target typed, 1R or more, set and filled between 08:00 and 22:00. Not filled by 22:00, or price at the
    target first: it is over. **Only the entry belongs to the day. A filled trade runs until its stop or its target, any day later. Nobody closes it, nobody
    moves its stop.** While it is open there is no second one. After a stop the day is over.
-5. Before each order say what proves you wrong, and why this place and not the nearest one.
+5. Any no or unclear answer on lines 1 to 5 of the card: no order. Before each order say what proves you wrong, and why this place and not the nearest one.
 6. **The look back**, once the day is read to 22:00 and the trade has ended, never earlier: `after`. It says what price did in the two days
    after. Look at the chart, then answer its four questions in the log (below). Then the chart is finished.
 
@@ -54,7 +56,7 @@ from the candles by his rule. `show --tf 15m '{"places":[["supply","4h","d-1 13:
 
     {"day":ID,"at":"08:00","kind":"places","bias":"4H down, daily up","supply":[[HIGH,LOW,"4h"]],"demand":[[HIGH,LOW,"1h"]],"levels":[...]}
     {"day":ID,"at":"11:15","kind":"turn","side":"long","line":P,"low":P,"higher_low":P,"taken":true|false,"why":"..."}
-    {"day":ID,"at":"11:15","kind":"order","leg":"reversal|continuation|retracement","side":"long","entry":P,"stop":P,"target":P,"r":1.6,"wrong_if":"..."}
+    {"day":ID,"at":"11:15","kind":"order","leg":"reversal|continuation|retracement","side":"long","entry":P,"stop":P,"target":P,"r":1.6,"place":[HIGH,LOW,"4h"],"taken":"PDH|...|none","stop_swing":"PRICE a little behind the turn's own high or low, whatever the place says, and its R","behind_stop":"the next 4H zone behind it and how far, in R","session":"London|NY AM|NY PM|none","emas":"with|against","wrong_if":"..."}
     {"day":ID,"at":"12:40","kind":"end","result":"+1.6R|-1R|not filled|taken off","why":"..."}
     {"day":ID,"at":"22:00","kind":"after","name":"stop too near|...","plan_followed":true|false,"plan_right_then":true|false,"lesson":"..."}
     {"day":ID,"at":"22:00","kind":"skip","why":"the one reason"}

@@ -14,7 +14,7 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back. A new
                                 timeframe opens wide (190 candles), on the same one his own zoom stays
   step [N]                      candle by candle on the 15m, each in numbers, up to N of them (8 when not said). It stops by itself
-                                where a reader must decide: price comes into a drawn place, a close past the last swing, 22:00
+                                where a reader must decide: price comes into a drawn place, a close past a bounce, 22:00
   zone TF demand|supply TIME [TIME]          the zone his way that holds a candle, its whole pause (two TIMEs: those
                                 candles from the highest to the lowest wick)
   near TF [supply|demand]       the closest demand and the closest supply to price now, found and drawn by the code in place of
@@ -809,18 +809,27 @@ def cmd_candles(a):
         )
 
 
-def last_swings(rows):
-    """The newest swing high and low of closed candles: an extreme with two candles on either side that do not pass it."""
-    high = low = None
-    for i in range(len(rows) - 3, 1, -1):
-        near = [rows[k] for k in (i - 2, i - 1, i + 1, i + 2)]
-        if high is None and all(x[2] <= rows[i][2] for x in near):
-            high = rows[i][2]
-        if low is None and all(x[3] >= rows[i][3] for x in near):
-            low = rows[i][3]
-        if high is not None and low is not None:
-            break
-    return high, low
+def bounces_passed(rows, c):
+    """The bounces a candle closes past for the first time: (their highs it closed over, their lows it closed under), the newest
+    first. A bounce is a candle the next one did not pass and price went away from again, by more than half an average candle (his smallest way back is 0.62).
+    Every turn starts with one, but it is no turn by itself: the reader judges."""
+    size = sum(x[2] - x[3] for x in rows[-14:]) / max(1, len(rows[-14:]))
+    out = []
+    for up in (True, False):
+        s = 1 if up else -1
+        top = lambda x: s * (x[2] if up else x[3])  # noqa: E731, B023
+        end = lambda x: s * (x[3] if up else x[2])  # noqa: E731, B023
+        got, shut, away = [], float("-inf"), float("inf")
+        for i in range(len(rows) - 2, -1, -1):
+            after = rows[i + 1]
+            shut, away = max(shut, s * after[4]), min(away, end(after))
+            line = top(rows[i])
+            if shut >= s * c[4]:
+                break  # an older one was closed past before
+            if line > top(after) and shut <= line < s * c[4] and line - away > 0.5 * size:  # fmt: skip
+                got.append(s * line)
+        out.append(got)
+    return tuple(out)
 
 
 def cmd_step(a):
@@ -853,11 +862,11 @@ def cmd_step(a):
                 for tf, lo, hi in places
                 if inside(c, lo, hi) and not (before and inside(before, lo, hi))
             ]
-            high, low = last_swings(rows)
-            if high is not None and c[4] > high >= before[4]:
-                stop.append(f"a close over the last swing high {high:.2f}")
-            if low is not None and c[4] < low <= before[4]:
-                stop.append(f"a close under the last swing low {low:.2f}")
+            over, under = bounces_passed(rows[-48:], c)
+            if over:
+                stop.append(f"a close over the bounce high {over[0]:.2f}")
+            if under:
+                stop.append(f"a close under the bounce low {under[0]:.2f}")
             rows.append(c)
         else:
             print(f"{clock(at - step, w['start'])}  no trade")
