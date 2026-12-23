@@ -13,6 +13,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   candles TF [N]                the last N candles in numbers (12 when not said), of an open day only
   go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back. A new
                                 timeframe opens wide (190 candles), on the same one his own zoom stays
+  step [N]                      candle by candle on the 15m, each in numbers, up to N of them (8 when not said). It stops by itself
+                                where a reader must decide: price comes into a drawn place, a close past the last swing, 22:00
   zone TF demand|supply TIME [TIME]          the zone his way that holds a candle, its whole pause (two TIMEs: those
                                 candles from the highest to the lowest wick)
   near TF [supply|demand]       the closest demand and the closest supply to price now, found and drawn by the code in place of
@@ -30,7 +32,9 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
                                  "entry": [HIGH, LOW, "gap, half, line"], "trade": ["long", ENTRY, STOP, TARGET]}
                                 A new layer replaces its own. Of ways, entry and trade one stands at a time
   line PRICE [WORDS], note TIME PRICE WORDS, select TF TIME TIME [LETTER]
-  play [DAYS]                   the last position played to its end, minute by minute, his chart follows (30 days when not said)
+  play [DAYS]                   the last position played to its end, minute by minute, his chart follows (no days said: to its stop or target)
+  after                         what price did in the two days after the last position ended. Only once the day is read to its end
+                                (22:00 or later), and a position set on this day afterwards is no longer blind
   score                         every position played so far, the ones set blind apart
   undo, clear [--shown]         the last drawing of Claude's gone, all of them gone
   draw FILE [--shown]           many drawings at once, in place of the ones there
@@ -65,6 +69,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "server"))
 
 # last, and the script's own place at the front gone: kraken_history.py is here and in the server's folder
 sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE] + [HERE]
+sys.path.append(os.path.join(HERE, "..", "lab"))
+import after_exit  # noqa: E402
 import blind_days  # noqa: E402
 import clean_drawings as clean  # noqa: E402
 import clock as desk_clock  # noqa: E402
@@ -803,6 +809,68 @@ def cmd_candles(a):
         )
 
 
+def last_swings(rows):
+    """The newest swing high and low of closed candles: an extreme with two candles on either side that do not pass it."""
+    high = low = None
+    for i in range(len(rows) - 3, 1, -1):
+        near = [rows[k] for k in (i - 2, i - 1, i + 1, i + 2)]
+        if high is None and all(x[2] <= rows[i][2] for x in near):
+            high = rows[i][2]
+        if low is None and all(x[3] >= rows[i][3] for x in near):
+            low = rows[i][3]
+        if high is not None and low is not None:
+            break
+    return high, low
+
+
+def cmd_step(a):
+    """The replay one 15m candle after the other. It decides nothing: it stops where the reader has to look."""
+    w = here()
+    if not may_look(w["id"]):
+        raise SystemExit("The day is blind, so Claude gets no candles.")
+    if not 1 <= a.n <= 16:
+        raise SystemExit("step N: 1 to 16 candles.")
+    step = 15 * MIN
+    at = w["moment"] // step * step
+    shut = _at(_there(at).date(), 22, 0)
+    places = [
+        (d["tf"], *sorted(p["p"] for p in d["points"]))
+        for d in P.drawings(w["id"])["skill"]
+        if d.get("layer") == "places" and d["tool"] == "rect" and not d.get("was")
+    ]
+    rows = blind_days.candles(w["id"], "15m", at - 96 * step, at - 1, until=at)["candles"]  # fmt: skip
+    print("open time, open, high, low, close")
+    for _ in range(a.n):
+        at += step
+        new = blind_days.candles(w["id"], "15m", at - step, at - 1, until=at)["candles"]
+        stop = []
+        if new:
+            c, before = new[-1], rows[-1] if rows else None
+            print(f"{clock(c[0], w['start'])}  {' '.join(f'{p:.2f}' for p in c[1:5])}")
+            inside = lambda x, lo, hi: x[3] <= hi and x[2] >= lo  # noqa: E731
+            stop += [
+                f"price came into the {tf} place {hi:.2f} to {lo:.2f}"
+                for tf, lo, hi in places
+                if inside(c, lo, hi) and not (before and inside(before, lo, hi))
+            ]
+            high, low = last_swings(rows)
+            if high is not None and c[4] > high >= before[4]:
+                stop.append(f"a close over the last swing high {high:.2f}")
+            if low is not None and c[4] < low <= before[4]:
+                stop.append(f"a close under the last swing low {low:.2f}")
+            rows.append(c)
+        else:
+            print(f"{clock(at - step, w['start'])}  no trade")
+        if at == shut:
+            stop.append("22:00, no entry after this")
+        if stop:
+            print("Stopped: " + ". ".join(stop) + ".")
+            break
+    w = P.send_to(w["id"], at, w.get("tf") or "15m")
+    print(f"At {clock(at, w['start'])}.")
+    say_far(w)
+
+
 ZONE_FILL = {"demand": "rgba(8, 153, 129, 0.2)", "supply": "rgba(247, 82, 95, 0.2)"}
 
 
@@ -1023,8 +1091,9 @@ def his_turns(day, end, use=None):
         ms = TF_MIN[tf] * MIN
         rows = blind_days.candles(day, tf, start - 1000 * ms, end)["candles"]
         bars[tf] = [c[:5] for c in rows if c[0] + ms <= end]
-    ask = {"bars": bars, "from": moment("d+0 08:00", start, None) - 1, "use": use or {}}
-    return json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js")))
+    ask = {"bars": bars, "from": start, "use": use or {}}
+    got = json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js")))
+    return [e for e in got if e["t"] >= moment("d+0 08:00", start, None)]
 
 
 def cmd_script(a):
@@ -1398,6 +1467,16 @@ def _ledger():
     return os.path.join(P._dir(), "played.jsonl")
 
 
+def played_to_its_end(day, side, t, e, s, g, order):
+    """An order played until its stop or target, however many days later (the trader, 23 Dec 2026: "closing is only when hits
+    TP/SL"). A few days first, more only when it still runs. The replay itself ends 26 weeks after the day."""
+    for days in (5, 30, 7 * 26):
+        out = played_out(day, side, t, e, s, g, order, days)
+        if out["kind"] != "open":
+            break
+    return out
+
+
 def played_out(day, side, t, e, s, g, order, days):
     """One order played on a day's minutes, strictly: what became of it and when it was over. An order set in his hours is taken
     off at 22:00, and one whose target price reached first is over too."""
@@ -1440,18 +1519,48 @@ def played_out(day, side, t, e, s, g, order, days):
     return {"kind": kind, "end": end, "last": last, "filled": None if off else filled, "res": res, "rows": rows}  # fmt: skip
 
 
-def cmd_play(a):
-    w = here()
+def last_position(w):
+    """Claude's newest position on the day: (the drawing, its side, when it was set, entry, stop, target, how it enters)."""
     ds = [d for d in P.drawings(w["id"])["skill"] if d["tool"] in ("long", "short")]
     if not ds:
         raise SystemExit("Claude has no position on this day. Set one: pos.")
-    if a.days < 1:
-        raise SystemExit("play DAYS: 1 or more.")
-    d, start = ds[-1], w["start"]
+    d = ds[-1]
     e, s, g = (p["p"] for p in d["points"][:3])
     side, t = (1 if d["tool"] == "long" else -1), d.get("set", d["points"][0]["t"])
-    order, _ = order_of(w, side, t, e, s)
-    out = played_out(w["id"], side, t, e, s, g, order, a.days)
+    return d, side, t, e, s, g, order_of(w, side, t, e, s)[0]
+
+
+def after(day, side, t, e, s, g, out):
+    """What price did after an order that played_to_its_end ended, or None when it is still open or was refused."""
+    if out["kind"] not in ("stop", "target", "gone", "off"):
+        return None
+    rows = day_minutes(day)(t, out["end"] + after_exit.AFTER)
+    return after_exit.look(rows, side, e, s, g, out["kind"], out["filled"], out["end"])
+
+
+def cmd_after(_a):
+    """The look back. It shows what came later, so it waits until nothing is left to decide on the day."""
+    w = here()
+    _, side, t, e, s, g, order = last_position(w)
+    out, start = played_to_its_end(w["id"], side, t, e, s, g, order), w["start"]
+    done = max(out["end"], moment("d+0 22:00", start, None))
+    if w["moment"] < done and w.get("far", 0) < done:
+        raise SystemExit("First the trade to its end (play) and the day to 22:00. This shows what came later.")  # fmt: skip
+    if out["kind"] not in ("stop", "target", "gone", "off"):
+        raise SystemExit("The position never ended, so nothing came after it.")
+    print(after_exit.say(after(w["id"], side, t, e, s, g, out)))
+    tf = w.get("tf") or "15m"
+    P.send_to(w["id"], max(w["moment"], out["end"] + after_exit.AFTER), tf)
+
+
+def cmd_play(a):
+    w = here()
+    if a.days is not None and a.days < 1:
+        raise SystemExit("play DAYS: 1 or more.")
+    start = w["start"]
+    d, side, t, e, s, g, order = last_position(w)
+    ask = (w["id"], side, t, e, s, g, order)
+    out = played_out(*ask, a.days) if a.days else played_to_its_end(*ask)
     kind, end, filled, res = out["kind"], out["end"], out["filled"], out["res"]
     if filled:
         print(f"{d['tool']}, {order}: filled {clock(filled, start)}.")
@@ -1492,6 +1601,8 @@ def cmd_play(a):
         why = "Not filled" if not filled else "Still open"
         print(
             f"{why} after {a.days} day{'' if a.days == 1 else 's'}."
+            if a.days and res["exit"] != "no trade"
+            else f"{why} where the replay of this day ends."
             if res["exit"] != "no trade"
             else "No trade: " + res.get("why", "")
         )
@@ -1570,6 +1681,8 @@ def main(argv=None):
     p.add_argument("time", nargs="?")
     p.add_argument("--tf")
     p.add_argument("--show", type=int)
+    p = sub.add_parser("step")
+    p.add_argument("n", nargs="?", type=int, default=8)
     p = sub.add_parser("show")
     p.add_argument("what")
     p.add_argument("--tf")
@@ -1614,8 +1727,9 @@ def main(argv=None):
     p.add_argument("first")
     p.add_argument("last")
     p.add_argument("letter", nargs="?", default=None)
+    sub.add_parser("after")
     p = sub.add_parser("play")
-    p.add_argument("days", nargs="?", type=int, default=30)
+    p.add_argument("days", nargs="?", type=int)  # none: to its stop or target
     a = ap.parse_args(argv)
     try:
         globals()[f"cmd_{a.cmd}"](a)

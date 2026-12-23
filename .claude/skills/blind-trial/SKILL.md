@@ -44,7 +44,8 @@ and internal, the steps for a buy, the entry, the stop, the target, when to skip
 
 ## Before the card: from his eye (the day playground)
 
-**The training, its levels and state:** `references/training.md`.
+**The training, its levels and state:** `references/training.md`. Every agent works from one brief, `references/reader-brief.md`, and the book of
+mistakes, `references/mistakes.md`.
 
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).
 

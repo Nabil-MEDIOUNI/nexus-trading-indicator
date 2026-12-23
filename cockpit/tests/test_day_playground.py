@@ -932,6 +932,50 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("reached the target before the order filled", said)
         self.assertNotIn("filled d+", said)
 
+    def test_a_trade_runs_to_its_stop_or_target_however_many_days(self):
+        """The trader, 23 Dec 2026: "closing is only when hits TP/SL"."""
+        flat = [[self.NOW + i * 60000, 100, 100.5, 99.5, 100, 1] for i in range(8 * 1440)]  # fmt: skip
+        end = self.NOW + 8 * 1440 * 60000
+        self.minutes = [m for m in self.minutes if m[0] < self.NOW] + flat
+        self.minutes.append([end, 100, 105, 100, 105, 1])
+        self.said("pos", "long", "100", "98", "104")
+        out = self.said("play")
+        self.assertIn("Ended at the target, d+8 Wed 09:00: +2.00R.", out)
+
+    def test_a_step_goes_candle_by_candle_and_stops_where_a_reader_must_look(self):
+        self.open_day()
+        # from 09:00 price rises one a minute: 100 to 115 in the first candle, and it closes over every swing before it
+        place = [["supply", "1h", "08:00", 150, 140]]
+        self.said("show", json.dumps({"places": place}), "--tf", "15m")
+        self.assertIn("a close over the last swing high 100.50", self.said("step", "8"))
+        self.assertEqual(self.t.here()["moment"], self.NOW + 15 * 60000)
+        out = self.said("step", "8")
+        self.assertIn("price came into the 1h place 150.00 to 140.00", out)
+        self.assertEqual(out.count("d+0 Tue 09:"), 3, "two candles and the moment")
+        self.assertEqual(self.t.here()["moment"], self.NOW + 45 * 60000)
+        self.said("go", "21:30")
+        self.assertIn("22:00, no entry after this", self.said("step", "16"))
+        self.assertEqual(self.t.here()["moment"], self.NOW + 13 * HOUR)
+
+    def test_the_last_swings_are_the_newest_ones_with_two_candles_on_each_side(self):
+        rows = [[i, 0, h, h - 1, 0] for i, h in enumerate((5, 6, 9, 7, 6, 7, 8, 12))]
+        self.assertEqual(self.t.last_swings(rows), (9, 5))
+        self.assertEqual(self.t.last_swings(rows[:4]), (None, None))
+
+    def test_the_look_back_waits_until_the_day_is_read(self):
+        """The trader, 23 Dec 2026: "learning from seeing what the price did after hitting TP/SL"."""
+        self.said("pos", "long", "100", "98", "104")
+        self.said("play")
+        with self.assertRaises(SystemExit) as e:
+            self.said("after")
+        self.assertIn("the day to 22:00", str(e.exception))
+        self.said("go", "22:00")
+        self.assertIn("target early", self.said("after"))
+        self.assertGreater(self.t.here()["moment"], self.NOW + 24 * HOUR)
+        self.said("go", "09:00")
+        self.said("pos", "long", "100", "98", "104")
+        self.assertFalse(self.skill()[-1].get("blind"), "the day was seen")
+
     def test_a_quiet_hour_before_the_moment_still_has_its_last_candle(self):
         self.open_day()
         self.minutes = [m for m in self.minutes if m[0] < self.NOW - HOUR]

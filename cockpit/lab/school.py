@@ -292,6 +292,7 @@ def result(db, c, t, side, order):
     ).fetchone()[0]
     tick = C.position_result.tick_of_rows(rows[:1440]) or 1e-6
     r, end = C.played(rows, [x[0] for x in rows], t, side, p, order, tick)
+    r = None if r == C.OPEN else r  # still open where the weeks end: no known result
     return {"R": None if r is None else round(r, 2), "end": end, "state": "played" if r is not None else "never filled, or no known result"}  # fmt: skip
 
 

@@ -17,17 +17,26 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 | 6 The code is true | Below, "How a script is trusted" | Every line yes | Partly |
 | 7 The money | Study weeks, then Check weeks once, then accounts | The bar of the trial, frozen before (`SKILL.md`) | Not started |
 
+## Where it stands (change this line at each step)
+
+24 December 2026, about midnight: rounds 1 and 2 are settled and written down. The code was changed after round 2 (zones, the night, used up targets), so its match on
+those six charts is no proof. Next: round 3 on new charts, two fresh readers with [reader-brief.md](reader-brief.md) and the code frozen at the commit of this line,
+then the prompter.
+
 ## A round
 
 1. **Deal** 3 charts of the school on the training desks (`desk` below). Two fresh readers read the same 3, each on its own desk.
+   Both get [reader-brief.md](reader-brief.md), the one brief, and nothing else.
 2. **Log** each decision before the next candle, one JSON line: day, time, kind, side, prices, reason.
 3. **The script** reads the same charts. Nobody tells it what the readers did.
 4. **Compare** line by line. Each difference has one of four causes: a rule with two meanings, a reader's slip, a bug, or a rule that
    is missing. Settle it from the candles, never by who won.
-5. **Change one thing**, with a test. A rule that came from a chart is tried on new charts, never on that one.
-6. **The prompter**: every third round a fresh agent reads his words and this page, and asks what was forgotten, what is unproved and what
+5. **Look back**: what price did after each stop and target (`after`, and the comparison prints it for the script). By its rules in the brief:
+   never one trade, wins too, counted over all rounds. Every mistake goes into [mistakes.md](mistakes.md) by its name, its count one higher.
+6. **Change one thing**, with a test. A rule that came from a chart is tried on new charts, never on that one.
+7. **The prompter**: every third round a fresh agent reads his words and this page, and asks what was forgotten, what is unproved and what
    to do next. Its list goes under "Open".
-7. **Write** the round into the table below. A win or a loss is never the mark. The mark is: did it follow the plan, and was the plan right?
+8. **Write** the round into the table below. A win or a loss is never the mark. The mark is: did it follow the plan, and was the plan right?
 
 Why so: people learn to read by many cases with quick, honest feedback and by going back over each one
 ([Klein's four, in this paper](https://www.cambridge.org/core/product/8617E24876A7EACAFCAF96807B71C850/core-reader)). A copy of an expert that
@@ -76,6 +85,20 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 |---|---|---|---|---|---|---|
 | 0 | 6, one read twice | same demand, same supply | same candle, not his | 99.10 and 99.28, not his | both waited | `his-trades.md` |
 | 1 | 3, two readers | bias 3 of 3, zones near price mostly, the 4H supply's edge not | 2 of 3 first turns the same candle, one read by one alone | entry within 0.01 on 2 of 2 shared orders, stop and target on 1 of 2 | the same turns left out on Friday, not on Thursday | `his-trades.md`, Decided. Orders end at 22:00, a silent market says so |
+| 2 | 3, two readers | 4H supply the same on 3 of 3 (one edge 0.22 apart), 4H demand on 2 of 3 | none the same | no shared order | R1 1 order filled a day, R2 waited more | Zones, the night, used up targets, the look back, `step` |
+
+What the script did on the same charts: round 1 one of three the same to the price as both readers (Monday), round 2 two of three the same as reader 1, none as
+reader 2. Its rules were made from these charts.
+
+## The look back, all rounds
+
+Six charts, 13 orders of the two readers: 5 at the stop, 2 at the target, 5 never filled because price reached the target first, 1 taken off by its reader.
+Too few to change anything. What to watch:
+
+- Five of 13 never filled, missed by 0.26 to 0.94 of the risk. The half and the gap may ask for too much. His own SOL entry stood at the line and filled in 2 minutes.
+- One short was stopped to the tick and then went to its target. The stop stood at the place's edge plus 2 percent of the risk.
+- Monday's short was stopped, then went to its target, for both readers and the script alike. Its look back changed its size with a target one cent
+  apart (0.38R or 1.34R past the stop), so one trade proves nothing.
 
 ## Open
 

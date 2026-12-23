@@ -1,0 +1,49 @@
+# The book of mistakes
+
+His word, 24 December 2026: "making mistakes meaning there's something wrong you doing so keep stress testing and check what other mistakes you
+making", "you should not forget when learning". Read it before every chart. One line a mistake, never merged, never shortened. A mistake met again
+raises its count and its line gets the better question. It leaves the list only when a test in the code or a command makes it impossible.
+
+Why a book: agents that wrote down in words why a try failed and read it before the next one did better
+([Reflexion](https://arxiv.org/abs/2303.11366)). The same paper warns that they judge themselves badly. So a line comes from the candles or from a
+second reader, never from a feeling. And what is asked again is kept better than what is read again
+([a review of classroom studies, among others](https://par.nsf.gov/servlets/purl/10518320)). So each reader writes the rules down from memory first.
+
+## Before each chart, from memory, into the log
+
+`{"day":ID,"at":"08:00","kind":"recall","turn":"...","entry":"...","stop":"...","target":"...","skip":"...","mistake_i_watch":"..."}`
+
+One short line each, before opening a page again. Then compare with `his-trades.md` and correct yourself in the next line. A wrong recall is worth telling
+in the report: it means the page is not clear.
+
+## Top down, in this order, never skipped (his word: "top down analysis is the correct way to trade")
+
+| Look at | Answer before going lower |
+|---|---|
+| Weekly in words, daily | Which way did the last break go? Where is price between the last swing high and low? |
+| 4H | Bias. The nearest supply over price and demand under it, by candles. Which one is price going to? Which was just used? |
+| 1H | The place inside that one, its gap. Which named high or low was taken, and did the hour close back? |
+| 15m | Only now the turn: low, bounce, higher low, close over the bounce |
+
+A 15m turn without an answer on the 4H is no trade, however good it looks.
+
+## The mistakes
+
+"before" means met before the counting began with round 3. From there on each count is read from a log.
+
+| # | The mistake | Seen | Ask yourself before the order | Made impossible by |
+|---|---|---|---|---|
+| 1 | Waiting for the far high of the whole fall instead of the first bounce, so the turn was missed | 1 (chart 6) | Is there a nearer bounce that price already closed over? | The script, his chart as test |
+| 2 | Rushing: an entry before any turn closed | before | Which 15m candle closed over which line? | |
+| 3 | Steps of up to 8 candles, so turns inside them were seen late | before | | `step` stops at each event |
+| 4 | Looking for the buy only, a sell turn closed meanwhile | before | Did a turn close the other way in the last hour? | |
+| 5 | Forgetting the turn that closed in the night | before | Which turn closed last before 08:00, was price back since? | The script, 24 Dec |
+| 6 | "Taken" said of a level price only came near | before | Did a wick go past it? By how much? | The script |
+| 7 | A 1H zone on the way counted as the target, so a good trade was skipped as under 1R | before | Is this a 4H zone? | The script |
+| 8 | A stop on the exact edge of the place, hit to the tick, then the target | 1 | Is it past the whole place and every wick in it? | |
+| 9 | An order in the middle of a 4H zone against it | before | Am I buying inside a supply? | The script, 24 Dec |
+| 10 | A zone already used up drawn as fresh | before | Did a wick go through its far edge? Is a newer one inside it? | The script, 24 Dec |
+| 11 | A trade closed because the day or the week was over | before | Its stop or its target, nothing else | The code, 24 Dec |
+| 12 | A number written from the eye instead of the candles | before | Where was it read? | |
+| 13 | Drawings on top of each other, a chart zoomed in too far | before | Can he read every candle and every name? | `show` refuses, a new timeframe opens wide |
+| 14 | A later price told by a command before the day was read | before | | `play` and `after`, tests |

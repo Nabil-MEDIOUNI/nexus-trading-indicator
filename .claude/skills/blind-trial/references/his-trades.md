@@ -55,7 +55,13 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | The line | The highest high between the low and the higher low, on a candle after the low's own. A wick over it moves it up | Ours, fits both selections |
 | The higher low | Has a candle of its own, after the bounce and before the close | Ours, fits both selections |
 | No 4H zone within two daily ranges, or price inside one | The last 4H swing high or low. Inside an opposite 4H zone: no trade that way | Ours |
-| A zone taller than four ranges of its timeframe | Is no place: one old wick stretched it | Ours |
+
+| When does a trade close? | At its stop or its target, any day later. Only the entry belongs to 08:00 to 22:00 | His word, 23 Dec: "closing is only when hits TP/SL" |
+| A turn that closed in the night | Of the night's turns only the newest counts, read again at 08:00, and only while price has not been back to its entry | Ours |
+| When is a zone used up? | A wick goes through its far edge, or a newer one stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
+| Which 4H zone is the target? | The next one price was not already back in twice within a day | SOL had dipped twice into the nearer one, he aimed at the next |
+| How far must price leave a pause to make a zone? | Half an average candle of that timeframe | Ours: 34 of the readers' 44 zones, 19 with a full one and a gap |
+| A zone taller than 2.5 average candles of its timeframe | Is no place | Ours. His own target zone had 1.6 |
 
 ## Open, only he can say
 

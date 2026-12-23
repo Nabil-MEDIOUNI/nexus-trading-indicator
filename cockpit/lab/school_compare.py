@@ -49,9 +49,8 @@ def of_code(day, start):
         if e["kind"] != "order" or e["t"] < free:
             continue
         o = e["order"]
-        out = G.played_out(
-            day, e["dir"], e["t"], o["entry"], o["stop"], o["target"], "limit", 5
-        )
+        ask = (day, e["dir"], e["t"], o["entry"], o["stop"], o["target"])
+        out = G.played_to_its_end(*ask, "limit")
         said = {
             "target": f"+{o['r']:.2f}R",
             "stop": "-1R",
@@ -64,6 +63,7 @@ def of_code(day, start):
                 "side": "long" if e["dir"] == 1 else "short",
                 **o,
                 "result": said.get(out["kind"], out["kind"]),
+                "after": G.after_exit.say(G.after(*ask, out)),
             }
         )
         free = out["end"]
@@ -128,6 +128,9 @@ def main(args):
                 f"  {name}: "
                 + ("; ".join(text(o, start) for o in x["orders"]) or "no order")
             )
+            for o in x["orders"]:
+                if o.get("after"):
+                    print(f"    {o['after']}")
         for i, x in enumerate(who):
             for o in x["orders"]:
                 for j, y in enumerate(who):

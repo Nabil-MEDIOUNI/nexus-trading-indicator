@@ -214,7 +214,7 @@ class School(unittest.TestCase):
         opened, plays = [], []
 
         class Made:
-            def __init__(self, _db, _coin, week):
+            def __init__(self, _db, _coin, week, _part):
                 a = C.ms_of(week)
                 self.week, self.tick, self.move = week, 0.01, 0.01
                 opened.append(week)
@@ -234,7 +234,7 @@ class School(unittest.TestCase):
             unittest.mock.patch.object(C, "played", play),
             unittest.mock.patch.object(C.data_home, "history_db", lambda: self.db),
         ):
-            _, read, _, out = C.market("SOL")
+            _, read, _, _, out = C.market("SOL")
         self.assertEqual((read, len(out)), (3, 3))
         self.assertEqual(len(plays), 3 + 3 * C.RANDOM)
         self.assertTrue(all(0 <= t - a < C.WEEK for a, t in plays))
@@ -252,6 +252,25 @@ class School(unittest.TestCase):
             C.market("SOL")
         own = [a for a, _ in plays].count(C.ms_of(weeks[0]))
         self.assertEqual(own, 1, "the trade itself, no random one")
+
+    def test_a_trade_runs_on_into_the_next_week_of_its_part_and_never_into_another(self):  # fmt: skip
+        """The trader, 23 Dec 2026: "closing is only when hits TP/SL". No trade is closed because its week is over."""
+        a, db = C.ms_of("2021-01-04"), sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE m1 (pair, t, o, h, l, c)")
+        flat = [("SOL", t, 100, 100.2, 99.8, 100) for t in range(a, a + 2 * C.WEEK, 60000)]  # fmt: skip
+        hit = a + C.WEEK + 30 * HOUR
+        db.executemany("INSERT INTO m1 VALUES (?,?,?,?,?,?)", [r if r[1] != hit else ("SOL", hit, 100, 105, 100, 100) for r in flat])  # fmt: skip
+        order = {"entry": 100.0, "stop": 98.0, "target": 104.0, "r": 2.0}
+
+        def ends(part):
+            w = C.Week(db, "SOL", "2021-01-04", part)
+            self.assertTrue(all(a <= t < a + C.WEEK for t in w.moments))
+            return C.played(w.rows, w.times, a + 100 * HOUR, 1, 100.0, order, w.tick)
+
+        r, end = ends({a, a + C.WEEK})
+        self.assertAlmostEqual(r, 2.0)
+        self.assertGreaterEqual(end, hit)
+        self.assertEqual(ends({a})[0], C.OPEN)
 
     def test_a_coin_turns_an_order_over_and_keeps_its_r(self):
         o = {"price": 100, "dir": 1, "order": {"entry": 99, "stop": 97, "target": 104, "r": 2.5}}  # fmt: skip

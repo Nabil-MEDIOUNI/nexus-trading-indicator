@@ -1,8 +1,9 @@
 """The reader (lab/reader.js) counted on the Study weeks of the trader's 7 markets: the same script he watches on a blind day,
 nothing chosen. The trader, 23 Dec 2026: "seemed like staged ... this should work for any chart at any time".
 
-One trade at a time on a market, played by the strict player to its end or to its Sunday, where an open one is valued at the last
-close. Beside each trade stand random ones: the same side, the same distances, at random moments of OTHER weeks of the same
+One trade at a time on a market, played by the strict player to its stop or its target, however many days later (the trader, 23 Dec
+2026: "closing is only when hits TP/SL"). It runs on through the weeks after it as long as they belong to the same part. One still
+open where another part begins has no known result: it is left out and counted, never closed by hand. Beside each trade stand random ones: the same side, the same distances, at random moments of OTHER weeks of the same
 year on that market, the distances sized to that week's own movement. Never the same week: a moment of the days before the trade
 would hold the very move that made its bias, so it knows the future (the first version did that, 23 Dec 2026).
 
@@ -43,6 +44,7 @@ SILENT = (
     60 * MIN
 )  # so long without a candle while a trade is open: its result is not known
 BERLIN, RANDOM = ZoneInfo("Europe/Berlin"), 20
+OPEN = "open"
 
 
 def study_weeks():
@@ -60,7 +62,7 @@ def awake(t):
 
 
 def played(rows, times, t, side, price, order, tick, until=None):
-    """One order from its moment on: (R, when it is over) or (None, when). A trade open on Sunday counts at the last close."""
+    """One order from its moment on: (R, when it is over), or (None, when) without a trade, or (OPEN, when) still open at the end."""
     i = bisect.bisect_left(times, t)
     left = rows[i:]
     if not left:
@@ -97,9 +99,7 @@ def played(rows, times, t, side, price, order, tick, until=None):
     if any(b - a > SILENT for a, b in zip(times[j : k - 1], times[j + 1 : k])):
         return None, end
     r = res["R"]
-    if r is None:
-        r = side * (left[-1][4] - info["fill"]) / abs(e - s)
-    return r, end
+    return (OPEN if res["exit"] not in ("stop", "target") or r is None else r), end
 
 
 def half(week):
@@ -126,16 +126,20 @@ def at_once(o):
 class Week:
     """One market's week of minutes, with what the random entries need of it."""
 
-    def __init__(self, db, coin, week):
-        a = ms_of(week)
+    def __init__(self, db, coin, week, part):
+        """part: the weeks that may be read, as the ms of their Mondays."""
+        a = end = ms_of(week)
+        while end in part or end == a:
+            end += WEEK
         self.rows = db.execute(
             "SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t",
-            (coin, a, a + WEEK),
+            (coin, a, end),
         ).fetchall()
+        first = self.rows[: bisect.bisect_left(self.rows, (a + WEEK,))]
         self.times = [r[0] for r in self.rows]
         self.tick = position_result.tick_of_rows(self.rows[:1440])
         self.closes = {}
-        for r in self.rows:
+        for r in first:
             self.closes[r[0] - r[0] % Q + Q] = r[4]
         last = a + WEEK - 86400000
         self.moments = sorted(t for t in self.closes if awake(t) and t < last)
@@ -170,9 +174,10 @@ def market(coin, flip="", also="", now=False, only=""):
             by[o["week"]].append(o)
     db = sqlite3.connect(f"file:{data_home.history_db()}?mode=ro", uri=True, timeout=60)
     rnd, left_out, out, move = random.Random(f"reader {coin} {flip}"), 0, [], {}
+    part, free, still = {ms_of(w) for w in weeks}, 0, 0
     asked = collections.defaultdict(list)  # week -> the random entries it plays
     for week in read:
-        w, free = Week(db, coin, week), 0
+        w = Week(db, coin, week, part)
         move[week] = w.move
         others = [x for x in read if x[:4] == week[:4] and x != week] or read
         for o in by[week]:
@@ -185,7 +190,8 @@ def market(coin, flip="", also="", now=False, only=""):
                 continue
             side, price, order = o["dir"], o["price"], o["order"]
             r, free = played(w.rows, w.times, o["t"], side, price, order, w.tick, o.get("until"))  # fmt: skip
-            if r is None:
+            still += r == OPEN
+            if r is None or r == OPEN:
                 continue
             row = {
                 x: o[x] for x in ("coin", "week", "t", "way", "dir", "bias", "facts")
@@ -198,7 +204,7 @@ def market(coin, flip="", also="", now=False, only=""):
                 asked[rnd.choice(others)].append((row, side, far, rnd.random(), lasts))
             out.append(row)
     for week, entries in asked.items():
-        w = Week(db, coin, week)
+        w = Week(db, coin, week, part)
         if not w.moments:
             continue
         for row, side, far, u, lasts in entries:
@@ -206,12 +212,12 @@ def market(coin, flip="", also="", now=False, only=""):
             p, k = w.closes[t], w.move / move[row["week"]]
             order = {x: p * (1 + v * k) for x, v in far.items()}
             r, _ = played(w.rows, w.times, t, side, p, order, w.tick, t + lasts if lasts else None)  # fmt: skip
-            if r is not None:
+            if r is not None and r != OPEN:
                 row["random"].append(r)
     for row in out:
         got = row["random"]
         row["random"] = round(statistics.fmean(got), 3) if got else None
-    return coin, len(read), left_out, out
+    return coin, len(read), left_out, still, out
 
 
 def say(name, rows):
@@ -255,11 +261,11 @@ def main():
     args = [x for x in args if not x.startswith(("--only=", "--card="))]
     also = card or ("return" if "--return" in sys.argv else "")
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
-        for coin, weeks, left_out, got in pool.map(
+        for coin, weeks, left_out, still, got in pool.map(
             market, *zip(*[(c, flip, also, "--now" in sys.argv, only) for c in COINS])
         ):
             rows += got
-            print(f"{coin}: {weeks} weeks read, {len(got)} trades, {left_out} left out while one was open", flush=True)  # fmt: skip
+            print(f"{coin}: {weeks} weeks read, {len(got)} trades, {left_out} left out while one was open, {still} still open where another part begins", flush=True)  # fmt: skip
     if args:
         with open(args[0], "w", encoding="utf-8") as f:
             f.writelines(json.dumps(x) + "\n" for x in rows)
