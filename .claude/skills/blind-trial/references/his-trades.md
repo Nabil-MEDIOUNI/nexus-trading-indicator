@@ -90,3 +90,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 - How far the way back may miss the line before the order moves up.
 - An order set before 22:00 that would fill in the night: taken off at 22:00 here.
 - The stop on chart 6: under the big low 97.72 (his way so far) or under a higher low.
+
+## Not his
+
+The short and the long on day `01e05878a1` were drawn by Claude in his chart on 23 December 2026, not by him. Count the two trades above only.
