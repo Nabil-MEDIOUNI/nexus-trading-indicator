@@ -27,7 +27,8 @@ Both are kept, so we know how far the eye can be trusted.
 
 `python cockpit/lab/drill.py ask CONCEPT` moves your desk to a random moment and asks. Look at the chart. `eye JSON` is your answer from the picture alone.
 Only then `python cockpit/tools/playground.py candles TF N`, and `say JSON`. It says right or wrong and shows the key. After a miss, say in one line what you saw and what was there.
-**Only closed candles count.** The newest candle `candles` prints is closed: every question stands at a close. Never use `read`, `near`, `map`, `zone`, `script` or `watch` in a
+A day asks a concept once on each timeframe, then another comes. Open the address once only: the page follows. A moment where the printed numbers cannot settle the answer is never asked.
+**Over and under are strict: an equal price is neither.** **Only closed candles count.** The newest candle `candles` prints is closed: every question stands at a close. Never use `read`, `near`, `map`, `zone`, `script` or `watch` in a
 drill: they hold the answer.
 
 ## The words
@@ -37,10 +38,10 @@ closed over (its close is over that candle's high), closed under, both wicks (it
 
 **extremes.** The highest high and the lowest low of the last 48 closed candles.
 
-**break.** A swing high is a candle whose high is not under the one before it and is over the one after it. It is known once the one after it closed. A swing low the
+**break.** A swing high is a candle whose high is not under the one before it and is over the one after it (of two equal highs side by side, the later one). It is known once the one after it closed. A swing low the
 other way round. Only the newest swing high and the newest swing low stand. A break: a candle closes over the newest swing high while the close before it was not over it. Each swing breaks once.
 The same downwards. The candle that makes a swing known may itself break the other side. `kind`: CHoCH when the break before it went the other way, BOS when it went the same way. `line` is the swing's price.
-To find it: start at the newest candle and go back until a close passes the swing that stood then.
+To find it: start at the newest candle and go back until a close passes the swing that stood then. That gives the line. Then go on back to the break before it: its direction decides the kind.
 
 **gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of
 an average candle (the mean high to low of the last 14, about). The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
@@ -70,5 +71,11 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 
 | Date | Concept | Reader | By eye | In the end | What was wrong |
 |---|---|---|---|---|---|
+| 24 Dec, 00:37 | candle | 1 | 19 of 19 fresh | 19 of 19 | Passed, with the tie guessed right once |
+| 24 Dec, 00:37 | extremes | 1 | 15 of 15 fresh | 15 of 15 | Not counted as passed: 5 of the 20 repeated |
+| 24 Dec, 00:37 | break | 1 | 12 of 13 fresh | 13 of 13 | Not counted as passed: 7 of the 20 repeated |
 
 ## Slips
+
+- A swing low that was over the low before it, so no swing (break, 15m). The line was right, the kind wrong.
+- The day label stands at 01:00 or 02:00 Berlin, where the daily candle turns, not at midnight. Never count hours from it.

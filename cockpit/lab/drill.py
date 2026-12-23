@@ -35,7 +35,23 @@ EYE, END = (
     0.25,
     0.02,
 )  # how far a price may be off, in average candles: by eye, and in the end
-A_DAY = 6  # questions of one day before another is dealt
+# a day asks a concept once on each timeframe, then another day comes: a second question there showed the same numbers again, and the first
+# reader's 20 breaks were only 13 fresh ones (24 Dec 2026)
+FRAMES = {"levels": ("1h",), "session": ("15m",)}
+
+
+def frames_left(concept, asked):
+    """The timeframes this day has not yet asked the concept on."""
+    return [
+        tf
+        for tf in FRAMES.get(concept, ("15m", "1h", "4h"))
+        if [concept, tf] not in asked
+    ]
+
+
+def printed(p):
+    """A price as `candles` prints it."""
+    return float(f"{p:.2f}" if p >= 10 else f"{p:.4g}")
 
 
 def _path(name):
@@ -79,11 +95,19 @@ def right(key, said, unit, room):
     return parts, off
 
 
-def key_of(s):
+def key_of(s, as_printed=False):
     w = {"id": s["id"], "moment": s["moment"]}
     bars = {tf: G.bars_at(w, tf, n) for tf, n in (("15m", 600), ("1h", 500), ("4h", 400), ("1d", 200))}  # fmt: skip
-    ask = {"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": {k: [r[:5] for r in rows] for k, rows in bars.items()}}  # fmt: skip
+    px = printed if as_printed else float
+    rows = {k: [[r[0], *map(px, r[1:5])] for r in l] for k, l in bars.items()}  # noqa: E741
+    ask = {"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": rows}
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
+
+
+def settled(s):
+    """Whether the printed numbers give the key too: a tie in the second decimal asks for luck, not for reading."""
+    k = key_of(s)
+    return all(right(k["key"], key_of(s, True)["key"], k["unit"], END)[0].values())
 
 
 def ask(concept):
@@ -93,22 +117,28 @@ def ask(concept):
     if concept not in CONCEPTS:
         raise SystemExit(f"One of: {', '.join(CONCEPTS)}.")
     rnd = random.SystemRandom()
-    if not s.get("id") or s.get("asked", 0) >= A_DAY:
+    if not isinstance(s.get("asked"), list) or not frames_left(concept, s["asked"]):
         got = G.P.day("random", school=True)
-        s = {"id": got["id"], "href": got["href"], "asked": 0}
+        s = {"id": got["id"], "href": got["href"], "asked": []}
     start = G.blind_days.start(G.blind_days.one(s["id"]))
-    tf = "15m" if concept == "session" else "1h" if concept == "levels" else rnd.choice(("15m", "1h", "4h"))  # fmt: skip
-    step = G.TF_MIN[tf] * G.MIN
-    at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN // step * step
-    s |= {"concept": concept, "tf": tf, "moment": at // step * step, "open": True, "eye": None}  # fmt: skip
-    s["asked"] += 1
+    for _ in range(20):
+        tf = rnd.choice(frames_left(concept, s["asked"]))
+        step = G.TF_MIN[tf] * G.MIN
+        at = start + rnd.randrange(8 * 60, 22 * 60) * G.MIN
+        s |= {"concept": concept, "tf": tf, "moment": at // step * step, "eye": None}
+        if settled(s):
+            break
+    else:
+        _state({"id": None})
+        raise SystemExit("This day holds no clear question. Ask again.")
+    s |= {"open": True, "asked": [*s["asked"], [concept, tf]]}
     old = [d for d in G.P.drawings(s["id"])["skill"] if d.get("was")]
     G.P.save_skill(s["id"], old)
     G.P.send_to(s["id"], s["moment"], tf, G.WIDE * step)
     _state(s)
-    print(f"{concept}, on the {tf}, at {G.clock(s['moment'], start)}. Question {s['asked']} of {A_DAY} on this day.")  # fmt: skip
-    if s["asked"] == 1:
-        print(f"A new day, open it on your desk's own port: {s['href']}")
+    print(f"{concept}, on the {tf}, at {G.clock(s['moment'], start)}.")
+    if len(s["asked"]) == 1:
+        print("A new day. The page you have open follows by itself. Only when none is open yet: " + s["href"])  # fmt: skip
     print(FORM[concept])
 
 

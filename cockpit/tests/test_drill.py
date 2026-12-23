@@ -35,6 +35,15 @@ class Grade(unittest.TestCase):
     def test_how_far_a_price_is_off_is_kept_in_average_candles(self):
         self.assertEqual(D.right({"high": 10.0}, {"high": 11}, 2.0, 0.25)[1], {"high": 0.5})  # fmt: skip
 
+    def test_a_day_asks_a_concept_once_on_each_timeframe(self):
+        asked = [["break", "1h"], ["zone", "4h"]]
+        self.assertEqual(D.frames_left("break", asked), ["15m", "4h"])
+        self.assertEqual(D.frames_left("levels", [["levels", "1h"]]), [])
+        self.assertEqual(D.frames_left("candle", asked), ["15m", "1h", "4h"])
+
+    def test_a_price_rounds_as_candles_prints_it(self):
+        self.assertEqual([D.printed(p) for p in (99.3449, 7.12349)], [99.34, 7.123])
+
 
 if __name__ == "__main__":
     unittest.main()
