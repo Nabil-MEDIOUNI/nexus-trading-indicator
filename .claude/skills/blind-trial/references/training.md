@@ -19,7 +19,7 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-23 December 2026, 23:37: rounds 1 to 4 are settled. Next: round 5, three new charts, two fresh readers, the code frozen at the commit of this
+23 December 2026, 23:37: rounds 1 to 4 are settled. **Round 5 runs** (since 23:38, charts 10ea8292b0, 9eb49aba7b, ce661c911e): two fresh readers, the code frozen at the commit of this
 line. Each order now logs two stops: behind the whole place (his SOL trade) and behind the turn's own high or low (his Thursday trade).
 Beside it: the lead of [features.md](features.md), the 4H break, gets its card and its bar.
 
