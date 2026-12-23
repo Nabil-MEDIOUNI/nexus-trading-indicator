@@ -67,7 +67,7 @@
       nav.innerHTML = (sys ? `<h2 class="rs-shelf">${esc(sysName)}</h2>${SYS_PARTS.map(link).join("")}
         <h2 class="rs-shelf" id="helpSetupsH" hidden>Setups by rank</h2>
         <div class="help-find" hidden><input id="helpQ" type="search" placeholder="Find a setup" aria-label="Find a setup" autocomplete="off"><select id="helpWin" aria-label="Window"><option value="">Every window</option></select></div>
-        <div id="helpList" class="help-list" role="list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.filter(([k]) => !(desk() && k === "simulator")).map(link).join("");
+        <div id="helpList" class="help-list"></div><h2 class="rs-shelf">Everywhere</h2>` : "") + HOME_PARTS.filter(([k]) => !(desk() && k === "simulator")).map(link).join("");
       nav.dataset.system = sys;
       if (sys && !(root.SystemPath && SystemPath.name(sys)) && root.SystemPath) SystemPath.ready().then(() => { if (shown && SystemPath.name(sys)) { nav.innerHTML = ""; paintNav(partNow()); } });
     }
@@ -84,8 +84,7 @@
     if (!fams.length) { list.innerHTML = ""; list.removeAttribute("role"); return; }
     const q = find.q.trim().toLowerCase(), rows = fams.filter((x) => (!find.win || windowOf(x.family) === find.win) && (!q || x.family.toLowerCase().includes(q)));
     $("helpSetupsH").innerHTML = `Setups by rank <span class="help-n">${rows.length}</span>`;
-    if (rows.length) list.setAttribute("role", "list"); else list.removeAttribute("role"); // no row: a line, not a list
-    list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" role="listitem" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : emptyLine(fams.length ? EMPTY.noMatch : EMPTY.none);
+    list.innerHTML = rows.length ? rows.map((x) => `<a href="${hrefOf({ setup: x.family })}" data-help-setup="${esc(slug(x.family))}"${now.setup && slug(x.family) === now.setup ? ' aria-current="page"' : ""}><span class="help-rank mono">#${x.rank || "-"}</span><span class="help-fam">${esc(said(x.family))}</span></a>`).join("") : emptyLine(fams.length ? EMPTY.noMatch : EMPTY.none);
     scrollFade(nav);
   }
 

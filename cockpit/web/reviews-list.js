@@ -92,6 +92,7 @@
     }) + pg.pager;
     RV.listEmpty = !pg.rows.length;
     if (RV.listEmpty) $("reviewItems").innerHTML = `<li class="review-list-empty">${RV.emptyHere(RV.emptyKey())}</li>`;
+    if (RV.emptyKey() === "failed") $("reviewCount").textContent = "Not loaded"; // never "0 trades" of a list that was not read
   }
   Object.assign(RV, { paintFilters, folded, withDays, withStages, showCur, paintList });
 })(ReviewsParts);

@@ -276,7 +276,7 @@ document.addEventListener("click", (e) => {
 
 
 // ---------------------------------------------------------------- dialogs opened from the top bar
-function openDialog(id) { const d = $(id); if (!d.open) d.showModal(); }
+function openDialog(id) { const d = $(id); if (d.open) return; d.showModal(); const h = d.querySelector("h2"); if (h) { h.tabIndex = -1; h.focus(); } } // the focus on the title, so no tooltip opens over it
 $("shortcutsBtn").addEventListener("click", () => openDialog("shortcutsDialog"));
 // Help is a page (web/help-view.js): the rail's Help and the footer's How it works open it on The Simulator
 $("footHelpBtn").addEventListener("click", () => { history.pushState({ nx: 1 }, "", "/help"); showView("help", false); });

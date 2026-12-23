@@ -284,6 +284,17 @@ class DayPlayground(base.ServerCase):
         self.assertEqual(got[0]["points"][0]["t"], nine)
         self.assertEqual(got[0]["at"], nine + 5 * 60000)
         self.assertIn("BTC, 2024-03-05 (Tuesday), 5m, at 09:00 Berlin", out.getvalue())
+        # at 09:00 it is not on his chart yet, so where only counts it. At 09:05 it is
+        self.assertIn("1 drawing lies after this moment.", out.getvalue())
+        self.assertNotIn("102.0", out.getvalue())
+        self.api.call(
+            "POST",
+            "/api/playground/where",
+            {"coin": "BTC", "from": frm, "moment": nine + 5 * 60000, "tf": "5m"},
+        )
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            tool.main(["where"])
         self.assertIn(
             "long at 09:00: entry 100.0, stop 99.0, target 102.0 (2.00R), shown from 09:05",
             out.getvalue(),

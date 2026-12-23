@@ -264,6 +264,18 @@ table.trades { width: 100%; table-layout: auto; border-collapse: collapse; }
 .cv-ctx .cx-field input[aria-invalid="true"] { border-color: var(--neg); }
 .cv-ctx .cx-why { margin: 4px 12px 4px 0; color: var(--neg); font-size: 12px; line-height: 1.4; }
 .cv-ctx .cx-why:empty { display: none; }
+.cv-ctx .cx-say { margin: 4px 12px 4px 0; color: #50535e; font-size: 12px; line-height: 1.4; }
+/* a menu longer than its room: an arrow on a fade at each cut edge says that more is there (chart-menu.js) */
+.cv-ctx .cx-more, .dt-bar .cx-more { position: sticky; z-index: 1; display: none; justify-content: center; height: 24px; color: #50535e; pointer-events: none; }
+.cx-more .ic { width: 16px; height: 16px; }
+.cv-ctx .cx-up { top: -6px; margin: -6px 0 -18px; align-items: flex-start; background: linear-gradient(#fff 60%, rgba(255, 255, 255, 0)); }
+.cx-up .ic { transform: rotate(180deg); }
+.cv-ctx .cx-down { bottom: -6px; margin: -18px 0 -6px; align-items: flex-end; background: linear-gradient(rgba(255, 255, 255, 0), #fff 40%); }
+.cv-ctx.more-up .cx-up, .cv-ctx.more-down .cx-down, .dt-bar.more-up .cx-up, .dt-bar.more-down .cx-down { display: flex; }
+/* the drawing rail's own (tool-rail.js): over its first or last button, which a click still reaches */
+.dt-bar .cx-more { flex: none; width: 100%; height: 20px; z-index: 2; }
+.dt-bar .cx-up { top: -6px; margin: 0 0 -20px; align-items: flex-start; background: linear-gradient(#fff 60%, rgba(255, 255, 255, 0)); }
+.dt-bar .cx-down { bottom: -6px; margin: -20px 0 0; align-items: flex-end; background: linear-gradient(rgba(255, 255, 255, 0), #fff 40%); }
 
 /* the coin picker, like TradingView's symbol search */
 .sym-pick { position: relative; }
@@ -442,3 +454,5 @@ html.booting #main, html.booting .foot { visibility: hidden; }
 html.top-wait .top-right { visibility: hidden; }
 html.booting *, html.booting *::before, html.booting *::after { transition: none !important; animation: none !important; }
 
+.cv-empty .btn { pointer-events: auto; } /* the rest of the empty chart lets the mouse through */
+@media (max-width: 767px) { html .cv-empty .empty-state .btn { min-height: 44px; } }

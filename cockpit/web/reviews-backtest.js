@@ -63,7 +63,7 @@
   }
   async function loadBacktestTradesNow() {
     // the archived forward trades too, for the reviews (the lists leave them out)
-    try { RV.backtestTrades = (await api("GET", "/api/backtest/trades?archived=1&lean=1")).trades || []; } catch (e) { RV.backtestTrades = []; RV.hint("The found setups could not be loaded: " + e.message); }
+    try { RV.backtestTrades = (await api("GET", "/api/backtest/trades?archived=1&lean=1")).trades || []; RV.failedBacktest = false; } catch (e) { RV.backtestTrades = []; RV.failedBacktest = true; RV.hint("The found setups could not be loaded: " + e.message); }
     for (const [id, g] of early) { const i = RV.backtestTrades.findIndex((f) => f.id === id); if (i >= 0) { const full = Object.assign({}, RV.backtestTrades[i], g); delete full.lean; RV.backtestTrades[i] = full; } }
     early.clear();
     if (RV.pendingBacktestRoute) { // a found trade's page opened by its address; one already shown from its own record keeps its chart
@@ -185,6 +185,7 @@
   // every empty state of Reviews, Backtest, Forward and Live, written once (ui-kit.js emptyState draws it). The screen shows
   // one: in the trade's place while no trade is open (the list then holds none), in the list while a trade is open
   const EMPTY = {
+    failed: { icon: "alert", title: "The trades did not load", text: "The server gave no answer. Nothing is lost, the trades are kept on this computer.", action: { label: "Try again", attr: "data-review-reload" } },
     forward: { icon: "pulse", title: "No forward trade yet", text: "Each trade the detector closes live shows here. The detector starts with the play button at the top." },
     live: { icon: "live", title: "No live trade now", text: "The trades the detector is forming or holding show here while it runs." },
     backtest: { icon: "backtest", title: "No backtest trade yet", text: "The backtest's trades come here in one import." },
@@ -201,6 +202,7 @@
   // which empty state the list stands in now: "" while it has rows or its trades are still loading
   function emptyKey() {
     if (!RV.listEmpty) return "";
+    if (isBacktest() ? RV.failedBacktest : RV.failedReviews) return "failed"; // never "no trade yet" of a list that was not read
     if (isBacktest()) return !RV.backtestTrades ? "" : filtersOn() ? "filtered" : filter.kind || "found";
     if (!RV.trades) return "";
     if (filter.source === "bin") return "bin";
@@ -298,6 +300,7 @@
       pg.pager;
     RV.listEmpty = !pg.rows.length;
     if (RV.listEmpty) $("reviewItems").innerHTML = `<li class="review-list-empty">${emptyHere(emptyKey())}</li>`;
+    if (emptyKey() === "failed") { $("reviewCount").textContent = "Not loaded"; $("reviewCountSum").hidden = true; } // never "0 trades" of a list that was not read
     // the forward test and the backtest open on their first trade, so the chart beside the list is always one of them
     // an address that waits for its trade (pendingRoute, pendingBacktestRoute, or a trade page in the address bar) wins over the first trade
     const waiting = () => RV.pendingRoute || RV.pendingBacktestRoute || /^\/(live|forward|backtest)\/trade\/./.test(SystemPath.path());
@@ -525,7 +528,7 @@
       ${ticketHtml(f)}
       ${f.live && ["near", "forming", "entry", "active"].includes(f.live.state) ? "" : false ? `<p class="review-outcome"><span class="review-res">Forming since ${esc(RV.hhmm.format(new Date(f.live.since || f.orderAt)))}</span><span class="k"> ${f.plan && f.plan.entry > 0 ? "planned: the position if the turn closed now" : f.plan && f.plan.level > 0 ? `the level taken: ${esc(price(f.plan.level))}` : "no position yet, the confirmation has not closed"}</span></p>${f.plan && f.plan.entry > 0 ? `<div class="review-nums review-planned">${RV.numsHtml({ entry: f.plan.entry, stop: f.plan.stop, target: f.plan.target })}</div>` : ""}` : pos && pos.entry > 0 ? `<div class="review-nums">${RV.numsHtml(pos)}</div>` : ""}
       ${leadHtml(f)}${sameTakeHtml(f)}
-      ${f.result ? `<p class="review-outcome"><span class="review-res ${RV.resultClass(f.result)}">${RV.resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}${styleOf(f) ? `<span class="k" id="reviewStyleOf" data-style="${styleOf(f)}">, ${esc(NexusHoldingStyle.name(styleOf(f)))}</span>` : ""}</p><p class="review-check" id="reviewCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
+      ${f.result ? `<p class="review-outcome"><span class="review-res ${RV.resultClass(f.result)}">${RV.resultText(f.result)}</span>${f.result.at ? `<span class="k"> ${esc(berlin.format(new Date(f.result.at)))}</span>` : ""}${styleOf(f) ? `<span class="k" id="reviewStyleOf" data-style="${styleOf(f)}">${esc(NexusHoldingStyle.name(styleOf(f)))}</span>` : ""}</p><p class="review-check" id="reviewCheck" role="status" aria-live="polite">${checkHtml(checks.get(f.id))}</p>` : ""}
       ${facts || f.study ? `<section class="review-sec"><h4 class="review-sec-h">What happened</h4>${facts ? `<ol class="review-redo-lines">${facts}</ol>` : ""}${f.study ? `<p class="k">${esc(f.study)}</p>` : ""}</section>` : ""}
       ${f.claude && f.claude.why ? `<section class="review-sec"><h4 class="review-sec-h">${f.adjusted ? "Claude's view of the order as found, before the stop was adjusted" : "Claude's view"}</h4><p class="review-story">${esc(f.claude.why)}</p>${f.claude.against && f.claude.against !== "none" ? `<p class="k">Against it: ${esc(f.claude.against)}</p>` : ""}</section>` : ""}
 `;

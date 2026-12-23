@@ -116,7 +116,7 @@
     const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
     const head = `<colgroup><col class="c-mkt"><col class="c-side"><col class="c-since"><col class="c-trig"><col class="c-px"><col class="c-px"><col class="c-px"><col class="c-r"><col class="c-prog"></colgroup><thead><tr><th scope="col">Market</th><th scope="col">Side</th><th scope="col">Since</th><th scope="col" class="num">Entry</th><th scope="col" class="num">Stop</th><th scope="col" class="num">Target</th><th scope="col" class="num">Price</th><th scope="col" class="num">Open R</th><th scope="col">Progress</th></tr></thead>`;
     const sec = (name, icon, note, cls) => `<tr class="sec${cls ? ` ${cls}` : ""}"><td colspan="${MINE_COLS}"><span class="sec-name">${ic(icon)}${name}</span>${note ? `<span class="sec-note">${note}</span>` : ""}</td></tr>`;
-    // a section with no trade holds a quiet hyphen: the detections' table below says when nothing is detected at all
+    // a section with no trade says so in one quiet line: the detections' table below says when nothing is detected at all
     const empty = (t) => `<tr><td colspan="${MINE_COLS}" class="mine-nil"><span>${t}</span></td></tr>`;
     // the trader: "a feeling of dashboard with charts and cards ... reduce duplication", then "you can do way better and
     // optimize and make it more comprehensive": three cells in the panel's own look, each a headline number, then its facts as
@@ -183,7 +183,7 @@
     const bySkip = lefts.some((f) => f.book.skipped), byRules = lefts.some((f) => !f.book.skipped);
     const leftNote = bySkip && byRules ? "Some by your rules, the others skipped by you" : bySkip ? "You skipped these" : "Your rules do not propose these";
     el.innerHTML = `<div class="acct-stats acct-dash">${stats}${choices}</div>
-      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty(NIL)}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty(NIL)}${leftRows ? sec("Left out", "i-stop", leftNote, "mine-left-sec") + leftRows : ""}</tbody></table></div>`;
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Your trade and the next"><table id="dayMine" class="trades day-table day-mine">${head}<tbody>${sec("Your trade", "i-check", yourNote)}${yours || empty("No trade open")}${sec("Next", "i-hourglass", nextNote)}${nextRows || empty("No trade next")}${leftRows ? sec("Left out", "i-stop", leftNote, "mine-left-sec") + leftRows : ""}</tbody></table></div>`;
     if (root.NexusAccountChart) NexusAccountChart.draw($("dayAcctChart"), { start: B.start, now: Date.now(), points: B.path || [], floorPct: B.floorPct, targetPct: B.targetPct, height: 96, label: `Account ${B.account || 1}: ${pct2(eq)} since ${since}, the floor at ${B.floorPct}%, the target at +${B.targetPct}%` });
   }
   // the panel's prices and the open trade's R, live from Kraken's price
@@ -211,7 +211,7 @@
   async function load() {
     try {
       const [a, , b] = await Promise.all([
-        fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/backtest/trades?live=1&brief=1", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`the server answered ${r.status}`); return r.json(); }),
         root.NexusChoices && NexusChoices.load ? NexusChoices.load() : null, // his choices, for the head's cell and the rows
         fams.size ? null : fetch("/api/setups/records", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
       ]);
@@ -235,7 +235,7 @@
       // the trades that ended, for the cards ("if trades of that session closed, say so")
       done = dedupe((a.trades || []).filter((f) => f.source === "live" && f.entry > 0 && f.result && Number.isFinite(f.result.R))).filter(known);
       loaded = true; loadFail = "";
-    } catch (e) { loadFail = "The server does not answer. Live shows what it had and asks again every 30 seconds."; } // the last list stays
+    } catch (e) { loadFail = `The server does not answer. Live ${loaded ? "shows what it had and " : ""}asks again every 30 seconds.`; } // the last list stays
     const lf = $("dayFail"); if (lf) { lf.hidden = !loadFail; lf.textContent = loadFail; }
     watch();
     paint();
@@ -327,7 +327,7 @@
   }
   function paint() {
     if (!shown) return;
-    if (!loaded) { skeleton(); return; }
+    if (!loaded) { skeleton(); return; } // a first answer that failed too: grey bars under the line that says so, never "No detection now"
     const now = Date.now(), today = dayKey.format(new Date(now)), isToday = todayCohort(now);
     // Each card counts only entries in this occurrence of its session.
     if (root.NexusKillzones) {

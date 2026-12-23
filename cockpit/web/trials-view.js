@@ -53,7 +53,7 @@
     if (failed) { el.innerHTML = head + emptyState(EMPTY.failed); return; }
     if (!list) { el.innerHTML = head + `<div class="tr-wait" aria-busy="true"><span class="skel-bar" style="width:240px"></span></div>`; return; }
     if (!list.length) { el.innerHTML = head + emptyState(EMPTY.none); return; }
-    const rows = list.map((t) => `<tr class="tr-row" data-href="/trials/${esc(t.id)}" tabindex="0"><td><span class="tr-name"><b>${esc(t.name || t.id)}</b><span class="k">${esc(t.said)}</span></span></td><td class="num" data-l="Version">${t.version}</td><td data-l="Step">${esc(STEP[t.step] || t.step)}</td><td>${pill(t.state)}</td><td class="mono hide-narrow" data-l="Started">${t.createdAt ? esc(day.format(new Date(t.createdAt))) : NIL}</td></tr>`).join("");
+    const rows = list.map((t) => `<tr class="tr-row" data-href="/trials/${esc(t.id)}" tabindex="0"><td><span class="tr-name"><b>${esc(t.name || t.id)}</b><span class="k">${esc(t.said)}</span></span></td><td class="num" data-l="Version">${t.version}</td><td data-l="Step">${esc(STEP[t.step] || t.step)}</td><td data-l="State">${pill(t.state)}</td><td class="mono hide-narrow" data-l="Started">${t.createdAt ? esc(day.format(new Date(t.createdAt))) : NIL}</td></tr>`).join("");
     el.innerHTML = head + card("Every trial", "Newest first. Open one to see its steps.", `<div class="tbl-wrap"><table class="rp-table tr-table"><thead><tr><th scope="col">Idea</th><th scope="col" class="num">Version</th><th scope="col">Last step</th><th scope="col">State</th><th scope="col" class="hide-narrow">Started</th></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
 

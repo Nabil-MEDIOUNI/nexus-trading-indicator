@@ -7,22 +7,28 @@
 const ToolRail = (function () {
   const S = DrawShapes, KEY = "nexusToolGroups";
   const kept = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
-  const nameOf = (t) => DrawTools.NAMES[t];
+  const nameOf = (t) => S.TOOL_NAMES[t] || DrawTools.NAMES[t];
   function attach({ bar, wrap, el, home, pick }) {
     const boxes = [...bar.querySelectorAll("[data-grp]")], of = (g) => boxes.find((b) => b.dataset.grp === g);
     const groupOf = (t) => Object.keys(S.GROUPS).find((g) => S.GROUPS[g].includes(t));
     let open = null;
+    // a rail longer than its room scrolls: an arrow on a fade at the cut edge says that more is there, as in a long menu
+    // (23 Dec 2026: at 600 px high the last button was cut and nothing said so)
+    const edge = (way) => { const d = document.createElement("div"); d.className = "cx-more cx-" + way; d.setAttribute("aria-hidden", "true"); d.innerHTML = '<svg class="ic sm" focusable="false"><use href="#i-down"/></svg>'; return d; };
+    bar.prepend(edge("up")); bar.append(edge("down"));
+    const cut = () => { const left = bar.scrollHeight - bar.clientHeight; bar.classList.toggle("more-up", left > 1 && bar.scrollTop > 1); bar.classList.toggle("more-down", left > 1 && bar.scrollTop < left - 1); };
+    bar.addEventListener("scroll", cut, { passive: true }); new ResizeObserver(cut).observe(bar); cut();
     const menu = ChartMenu.attach({ wrap, el, home, run: (act, name) => pick(name) });
     function wear(g, t) {
       const b = of(g).querySelector("[data-tool]"); if (b.dataset.tool === t) return;
       b.dataset.tool = t; b.setAttribute("aria-label", nameOf(t)); b.dataset.tip = `${nameOf(t)}${S.HINT[t] ? `: ${S.HINT[t]}` : ""} (${S.KEYS[t]})`;
-      b.querySelector("use").setAttribute("href", `#i-draw-${t}`);
+      b.querySelector("use").setAttribute("href", `#i-${S.iconOf(t)}`);
     }
     for (const [g, t] of Object.entries(kept())) if (S.GROUPS[g] && S.GROUPS[g].includes(t) && of(g)) wear(g, t); // as he left them
     function list(g) {
       const box = of(g), tool = box.querySelector("[data-tool]"), r = box.getBoundingClientRect(), w = wrap.getBoundingClientRect(), on = tool.dataset.tool;
       open = g; tool.setAttribute("aria-expanded", "true");
-      menu.open(() => S.GROUPS[g].map((t) => ["tool", nameOf(t), S.KEYS[t], false, `draw-${t}`, { worn: t === on, name: t }]), r.right - w.left + 4, r.top - w.top - 7);
+      menu.open(() => S.GROUPS[g].map((t) => ["tool", nameOf(t), S.KEYS[t], false, S.iconOf(t), { worn: t === on, name: t }]), r.right - w.left + 4, r.top - w.top - 7);
     }
     // the list went, whatever closed it: its arrow says so
     new MutationObserver(() => { if (el.hidden && open) { of(open).querySelector("[data-tool]").setAttribute("aria-expanded", "false"); open = null; } }).observe(el, { attributes: true, attributeFilter: ["hidden"] });

@@ -164,6 +164,158 @@ class ShownCharts(test_server.ServerCase):
         )
 
 
+def minutes(rows):
+    """Stored minutes of BTC from 09:00, taken away again by the caller."""
+    path = data_home.history_db()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS m1 (pair TEXT NOT NULL, t INTEGER NOT NULL, o REAL NOT NULL, h REAL NOT NULL,"
+        " l REAL NOT NULL, c REAL NOT NULL, v REAL NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (pair, t)) WITHOUT ROWID"
+    )
+    db.executemany(
+        "INSERT INTO m1 VALUES (?,?,?,?,?,?,1,1)",
+        [("BTC", NINE + i * 60000, *r) for i, r in enumerate(rows)],
+    )
+    db.commit()
+    return db
+
+
+class NothingLater(test_server.ServerCase):
+    """In a replay nothing after its moment is kept or said (23 Dec 2026: a band cut in the picture still told its later low)."""
+
+    AT = NINE + 300000
+
+    def test_the_desk_takes_nothing_timed_after_the_moment(self):
+        point = {"id": "n", "tool": "number", "n": 1, "text": "1"}
+        box = {"id": "b", "tool": "rect", "n": 2}
+        early, late = {"t": NINE, "p": 100}, {"t": self.AT + 60000, "p": 77.7}
+        shown_charts.save(
+            body(
+                {
+                    "coin": "BTC",
+                    "moment": self.AT,
+                    "drawings": [
+                        {**point, "points": [early]},
+                        {**box, "points": [early, late]},
+                        {**point, "id": "after", "points": [late]},
+                        {**RUN, "points": [early, {"t": NINE + 600000, "p": 66.6}]},
+                    ],
+                }
+            )
+        )
+        f = shown_charts.last()
+        self.assertEqual([d["id"] for d in f["drawings"]], ["n", "b"])
+        self.assertEqual(f["drawings"][1]["points"], [early])
+        self.assertEqual(f["later"], 2)
+        with open(f["png"][:-4] + ".json", encoding="utf-8") as g:
+            text = g.read()
+        for later in ("77.7", "66.6", "99.5", str(self.AT + 60000)):
+            self.assertNotIn(later, text)
+        self.assertIn("2 drawings lie after this moment.", said("where"))
+
+    def test_a_file_of_before_is_cut_when_it_is_read(self):
+        shown_charts.save(body({"coin": "BTC", "moment": self.AT, "drawings": []}))
+        path = shown_charts.last()["png"][:-4] + ".json"
+        with open(path, encoding="utf-8") as g:
+            f = json.load(g)
+        with open(path, "w", encoding="utf-8") as g:
+            json.dump({**f, "drawings": [RUN]}, g)
+        out = said("where")
+        self.assertNotIn("99.5", out)
+        self.assertIn("1 drawing lies after this moment.", out)
+
+    def test_live_nothing_is_cut(self):
+        shown_charts.save(body({"drawings": [RUN]}))
+        self.assertEqual(shown_charts.last()["drawings"], [RUN])
+
+    def test_where_reads_his_drawings_of_the_day_up_to_the_moment(self):
+        day_playground.set_where(
+            {"coin": "BTC", "from": FROM, "moment": self.AT, "tf": "5m"}
+        )
+        db = minutes(
+            [(100 + i, 101 + i, 99 + i, 100.5 + i) for i in range(5)]
+            + [(50, 999, 11, 60)] * 6
+        )
+        pts = lambda *p: [{"t": NINE + m * 60000, "p": v} for m, v in p]  # noqa: E731
+        try:
+            day_playground.save_mine(
+                {
+                    "coin": "BTC",
+                    "from": FROM,
+                    "put": [
+                        {**RUN, "points": pts((0, 999), (10, 11)), "tf": "5m"},
+                        {"id": "t", "tool": "trend", "points": pts((0, 100), (9, 888))},
+                        {"id": "l", "tool": "rect", "points": pts((6, 777), (9, 666))},
+                    ],
+                    "drop": [],
+                }
+            )
+            out = said("where")
+        finally:
+            db.execute("DELETE FROM m1 WHERE pair='BTC'")
+            db.commit()
+            db.close()
+        his = out[out.index("His drawings") :]
+        self.assertIn("His drawings: 2", his)
+        self.assertIn("1 candle, first 09:00, last 09:00, ends 09:05", his)
+        self.assertIn("highest wick 105.0, lowest wick 99.0", his)
+        self.assertIn("close 104.5", his)
+        self.assertIn("1 drawing lies after this moment.", his)
+        for later in ("999", "888", "777", "666", " 11"):
+            self.assertNotIn(later, his)
+
+
+class ClaudeDrawsAnywhere(test_server.ServerCase):
+    """What Claude draws goes onto the chart he showed last, whatever chart it is."""
+
+    def draw(self, items, *args):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump({"drawings": items}, f)
+        try:
+            return said("draw", f.name, *args)
+        finally:
+            os.unlink(f.name)
+
+    def test_a_coins_a_reviews_and_a_trials_chart_take_it_in_once(self):
+        for chart in ("coin:ETH", "review:ab12", "trial:t1:3"):
+            shown_charts.save(body({"chart": chart, "page": chart, "moment": NINE}))
+            self.assertIn("the chart he showed last", self.draw([ITEM], "--shown"))
+            ask = lambda **b: self.api.call(  # noqa: E731
+                "POST", "/api/chart/shown", {"claude": chart, **b}
+            )
+            status, got = ask()
+            self.assertEqual(status, 200)
+            [d] = got["drawings"]
+            self.assertTrue(d["id"].startswith("skill-"))
+            self.assertEqual(d["points"], [{"t": NINE, "p": 100}])
+            self.assertEqual(ask(taken="another")[1], {})
+            self.assertEqual(ask()[1]["id"], got["id"])
+            self.assertEqual(ask(taken=got["id"])[1], {})
+            self.assertEqual(ask()[1], {})
+            said("clear", "--shown")
+            self.assertEqual(ask()[1]["drawings"], [])
+
+    def test_a_day_of_the_playground_keeps_its_own_way(self):
+        shown_charts.save(body({"coin": "BTC", "play": {"coin": "BTC", "from": FROM}}))
+        self.assertIn("BTC " + DATE, self.draw([ITEM], "--shown"))
+        self.assertEqual(
+            [d["id"] for d in day_playground.drawings("BTC", FROM)["skill"]],
+            ["skill-1"],
+        )
+        said("clear", "--shown")
+        self.assertEqual(day_playground.drawings("BTC", FROM)["skill"], [])
+
+    def test_a_chart_without_a_name_is_refused(self):
+        for bad in (None, "", 5, "x" * 301):
+            self.assertEqual(
+                self.api.call("POST", "/api/chart/shown", {"claude": bad})[0], 400
+            )
+
+
+ITEM = {"tool": "number", "text": "1", "points": [{"t": "09:00", "p": 100}]}
+
+
 class ClaudeDraws(test_server.ServerCase):
     def draw(self, items):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:

@@ -173,13 +173,13 @@ test.describe("on the live chart", () => {
   });
 
   // what Claude reads: the chart as he sees it, its drawings and its table with it
-  test("the picture Claude reads holds the drawings and the Nexus table where it stands", async ({ page }) => {
+  test("the picture Claude reads holds the drawings, and the Nexus table above the candles", async ({ page }) => {
     await openChart(page); await expect(page.locator("#cvTable")).toHaveAttribute("data-stage", "full");
     const look = () => page.evaluate(async () => {
       const url = ChartView.picture(), im = new Image(); im.src = url; await im.decode();
       const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
       const host = document.getElementById("cvChart").getBoundingClientRect(), k = im.width / host.width, r = document.querySelector("#cvTable").getBoundingClientRect();
-      const d = x.getImageData(0, 0, im.width, im.height).data, t = r.width ? x.getImageData(Math.round((r.left - host.left) * k), Math.round((r.top - host.top) * k), Math.round(r.width * k), Math.round(r.height * k)).data : [];
+      const d = x.getImageData(0, 0, im.width, im.height).data, t = r.width ? x.getImageData(im.width - Math.round((r.width + 8) * k), Math.round(8 * k), Math.round(r.width * k), Math.round(r.height * k)).data : []; // above the candles, at the right
       let pink = 0, up = 0, down = 0, ink = 0; const near = (a, i, q) => Math.abs(a[i] - q[0]) + Math.abs(a[i + 1] - q[1]) + Math.abs(a[i + 2] - q[2]) < 30;
       const rgb = (s) => (document.querySelector(s) ? getComputedStyle(document.querySelector(s)).color.match(/\d+/g).map(Number) : [-999, 0, 0]), U = rgb("#cvTable .up"), D = rgb("#cvTable .down");
       for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] < 40 && d[i + 2] > 240) pink++;
@@ -207,7 +207,7 @@ test.describe("on the live chart", () => {
       const host = document.getElementById("cvChart"), k = im.width / host.clientWidth, d = x.getImageData(0, 0, im.width, im.height).data;
       let pink = 0, words = 0; const band = im.height - Math.round(host.clientHeight * k);
       for (let i = 0; i < d.length; i += 4) { if (d[i] > 240 && d[i + 1] < 40 && d[i + 2] > 240) pink++; if (Math.floor(i / 4 / im.width) < band && d[i] < 120) words++; }
-      const H = host.getBoundingClientRect(), r = document.querySelector("#cvTable").getBoundingClientRect(), t = x.getImageData(Math.round((r.left - H.left) * k), Math.round((r.top - H.top) * k) + band, Math.round(r.width * k), Math.round(r.height * k)).data;
+      const r = document.querySelector("#cvTable").getBoundingClientRect(), t = x.getImageData(im.width - Math.round((r.width + 8) * k), Math.round(8 * k), Math.round(r.width * k), Math.round(r.height * k)).data; // in the strip above the candles, at its right
       const [q] = [...document.querySelectorAll("#cvTable .up, #cvTable .down")].map((e) => getComputedStyle(e).color.match(/\d+/g).map(Number)); let arrows = 0, dark = 0; // dark: the table's own ground
       for (let i = 0; i < t.length; i += 4) if (Math.abs(t[i] - q[0]) + Math.abs(t[i + 1] - q[1]) + Math.abs(t[i + 2] - q[2]) < 30) arrows++;
       for (let i = 0; i < t.length; i += 4) if (t[i] < 70 && t[i + 1] < 70 && t[i + 2] < 80) dark++;
@@ -217,7 +217,7 @@ test.describe("on the live chart", () => {
     expect(file.suggestedFilename()).toMatch(/^nexus-ALGO-15m-/);
     expect(seen.band).toBeGreaterThanOrEqual(28); // a line of its own above the candles, never over them
     expect(seen.words).toBeGreaterThan(100); // with words on it
-    expect(seen.arrows, "the table's arrows, where the table stands").toBeGreaterThan(8);
+    expect(seen.arrows, "the table's arrows, beside the words").toBeGreaterThan(8);
     expect(seen.dark, "on the table's ground").toBeGreaterThan(0.6);
     expect(await page.evaluate(() => ChartView.pictureTitle().name)).toBe("ALGO / U.S. Dollar, 15m, Kraken");
   });

@@ -17,6 +17,8 @@ const toast = (page) => page.locator("#toast");
 const candle = (page, back, y = 250) => page.evaluate(([back, y]) => { const c = ChartView.chart, r = document.getElementById("cvChart").getBoundingClientRect(); return [r.left + c.xOf(c.bars.at(-back).time), r.top + y]; }, [back, y]);
 const mode = (page) => page.evaluate(() => ChartView.tools.select("select"));
 const mark = async (page, a, b) => { await mode(page); await page.mouse.move(...(await candle(page, a))); await page.mouse.down(); await page.mouse.move(...(await candle(page, b)), { steps: 5 }); await page.mouse.up(); };
+// the chart takes its place a moment after a replay starts: a drag measured before that would begin on another candle
+const still = (page) => page.evaluate(async () => { const at = () => JSON.stringify(ChartView.chart.chart.timeScale().getVisibleLogicalRange()); let was = "", n = 0; while (n < 8) { await new Promise(requestAnimationFrame); const now = at(); n = now === was ? n + 1 : 0; was = now; } });
 const truth = (page, a, b) => page.evaluate(([a, b]) => { const B = ChartView.chart.bars, l = B.slice(B.length - a, B.length - b + 1); return { n: l.length, from: l[0].time, last: l.at(-1).time, high: Math.max(...l.map((x) => x.high)), low: Math.min(...l.map((x) => x.low)), open: l[0].open, close: l.at(-1).close }; }, [a, b]);
 const run = (page, i = 0) => page.evaluate((i) => ChartView.tools.runOf(ChartView.tools.list[i]), i);
 const middle = (page, i = 0) => page.evaluate((i) => { const q = ChartView.tools.spanOf(ChartView.tools.list[i]), r = document.getElementById("cvChart").getBoundingClientRect(); return [r.left + (q.x1 + q.x2) / 2, r.top + (q.y1 + q.y2) / 2]; }, i);
@@ -53,11 +55,11 @@ test.describe("a run of candles", () => {
     await mode(page); await page.mouse.dblclick(...(await candle(page, 30))); expect((await run(page, 1)).n).toBe(1); expect((await list(page)).map((d) => d.style.text)).toEqual(["A", "B"]);
   });
 
-  test("its sides move by whole candles, the arrows take it along, the chart still moves under it", async ({ page }) => {
+  test("its sides move by whole candles, the arrows never move it, the chart still moves under it", async ({ page }) => {
     await openChart(page); await mark(page, 50, 45); const [, my] = await middle(page), q = await page.evaluate(() => { const q = ChartView.tools.spanOf(ChartView.tools.list[0]), r = document.getElementById("cvChart").getBoundingClientRect(); return r.left + q.x2; });
     await page.mouse.move(q, my); await page.mouse.down(); await page.mouse.move((await candle(page, 41))[0], my + 60, { steps: 5 }); await page.mouse.up(); expect(await run(page)).toMatchObject(await truth(page, 50, 41));
-    await page.keyboard.press("ArrowLeft"); expect(await run(page)).toMatchObject(await truth(page, 51, 42));
-    const from = () => page.evaluate(() => ChartView.chart.chart.timeScale().getVisibleLogicalRange().from), was = await from(), [x, y] = await middle(page); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 5 }); await page.mouse.up(); expect(await from()).toBeLessThan(was - 1); expect(await run(page)).toMatchObject(await truth(page, 51, 42));
+    for (const k of ["ArrowLeft", "ArrowRight", "ArrowUp", "Shift+ArrowLeft"]) await page.keyboard.press(k); expect(await run(page)).toMatchObject(await truth(page, 50, 41)); // its words would name other candles (23 Dec 2026)
+    const from = () => page.evaluate(() => ChartView.chart.chart.timeScale().getVisibleLogicalRange().from), was = await from(), [x, y] = await middle(page); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 5 }); await page.mouse.up(); expect(await from()).toBeLessThan(was - 1); expect(await run(page)).toMatchObject(await truth(page, 50, 41));
   });
 
   test("on another timeframe it covers the same time, and says the same", async ({ page }) => {
@@ -66,7 +68,7 @@ test.describe("a run of candles", () => {
   });
 
   test("in a replay it never reaches past the moment and never says a candle after it", async ({ page }) => {
-    await openChart(page); await page.evaluate(async () => { const c = ChartView.chart; await c.replay.startAt(c.bars[c.bars.length - 40].time); });
+    await openChart(page); await page.evaluate(async () => { const c = ChartView.chart; await c.replay.startAt(c.bars[c.bars.length - 40].time); }); await still(page);
     await mark(page, 12, 1); const t = await truth(page, 12, 1), m = await page.evaluate(() => ChartView.chart.moment()); expect((await run(page)).to).toBeLessThanOrEqual(m); expect(await run(page)).toMatchObject(t);
     await page.evaluate(() => ChartView.chart.replay.back(4)); const cut = await run(page), h = await truth(page, 8, 1); expect(cut).toMatchObject({ ...h, cut: true, n: 8 }); expect(cut.to).toBe(await page.evaluate(() => ChartView.chart.moment()));
     await page.evaluate(() => ChartView.chart.replay.back(9)); expect(await run(page)).toBe(null); expect(await page.evaluate(() => ChartView.tools.shownNow(ChartView.tools.list[0]))).toBe(false);
@@ -123,7 +125,7 @@ test.describe("the picture", () => {
   });
 
   test("while the replay plays: one moment in the picture, and it plays on", async ({ page }) => {
-    await openChart(page); await page.evaluate(async () => { const c = ChartView.chart; await c.replay.startAt(c.bars[c.bars.length - 60].time); }); await mark(page, 20, 10); await page.evaluate(() => ChartView.chart.replay.play(5)); await page.evaluate(() => ChartShare.copy(ChartView.tools.list[0])); await expect(toast(page)).toHaveText(/copied/);
+    await openChart(page); await page.evaluate(async () => { const c = ChartView.chart; await c.replay.startAt(c.bars[c.bars.length - 60].time); }); await still(page); await mark(page, 20, 10); await page.evaluate(() => ChartView.chart.replay.play(5)); await page.evaluate(() => ChartShare.copy(ChartView.tools.list[0])); await expect(toast(page)).toHaveText(/copied/);
     expect(await page.evaluate(() => [ChartView.chart.replay.state().playing, ChartView.chart.replay.speed])).toEqual([true, 5]); const m = await page.evaluate(() => ChartView.chart.moment()); await expect.poll(() => page.evaluate(() => ChartView.chart.moment())).toBeGreaterThan(m); keepShot("picture-in-replay", (await clip(page)).b64);
   });
 

@@ -255,7 +255,7 @@ test.describe("the desk", () => {
     await expect(page.locator("#accountsBody .rp-tile .rp-k").first()).toHaveText(/^Account 1/i);
     await expect(page.locator("#acChart svg path")).toHaveCount(1);
     const row = page.locator("#accountsBody tr.ac-row").first();
-    await expect(row).toHaveAttribute("aria-expanded", "true"); // the running account opens
+    await expect(row.locator(".ac-name")).toHaveAttribute("aria-expanded", "true"); // the running account opens
     await expect(page.locator("#accountsBody .ac-trades thead th")).toHaveText(["Market", "Side", "Setup", "Entered", "Closed", "Held", "Result", "Account"]);
     // every trade row's side sits on its text's middle line, in its colour (the trader: "icons are well aligned next to its text")
     const sides = await page.locator("#accountsBody .ac-trades .side").evaluateAll((els) => els.map((e) => { const i = e.querySelector(".ic").getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.lastChild); const t = r.getBoundingClientRect(); return [Math.abs((i.top + i.bottom) / 2 - (t.top + t.bottom) / 2), getComputedStyle(e).color]; }));
@@ -277,13 +277,13 @@ test.describe("the desk", () => {
     await expect.poll(() => page.evaluate(() => SystemPath.path())).toBe(decodeURIComponent(href).replace(/%7C/g, "|") === href ? href : href);
     await page.goBack();
     await expect.poll(() => path(page)).toBe("/accounts");
-    await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#accountsBody tr.ac-row .ac-name").first()).toHaveAttribute("aria-expanded", "true");
     // the whole row folds, at its far end too (the trader's rule for fold rows). In view first: the way back restores the
     // scroll, which may leave the row below the window, where a mouse click lands on nothing
     await row.scrollIntoViewIfNeeded();
     const box = await row.boundingBox();
     await page.mouse.click(box.x + box.width - 12, box.y + box.height / 2);
-    await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#accountsBody tr.ac-row .ac-name").first()).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("#accountsBody .ac-trades")).toHaveCount(0);
   });
 
@@ -295,16 +295,16 @@ test.describe("the desk", () => {
     await home(page);
     await page.locator("#railAccounts").click();
     const row = page.locator("#accountsBody tr.ac-row").first();
-    await expect(row).toHaveAttribute("aria-expanded", "true"); // the running account opens
+    await expect(row.locator(".ac-name")).toHaveAttribute("aria-expanded", "true"); // the running account opens
     let release, asked; const held = new Promise((r) => { release = r; }), seen = new Promise((r) => { asked = r; });
     await page.route(/\/api\/accounts$/, async (route) => { asked(); await held; await route.continue(); });
     await page.evaluate(() => { window.__acDone = false; AccountsView.load().then(() => { window.__acDone = true; }); }); // the next answer
     await seen; // on its way, held back
     await row.click(); // he folds it while the answer is on its way
-    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(row.locator(".ac-name")).toHaveAttribute("aria-expanded", "false");
     release();
     await expect.poll(() => page.evaluate(() => window.__acDone)).toBe(true); // the answer is painted
-    await expect(page.locator("#accountsBody tr.ac-row").first()).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#accountsBody tr.ac-row .ac-name").first()).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator("#accountsBody .ac-trades")).toHaveCount(0);
   });
 

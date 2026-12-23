@@ -18,13 +18,15 @@ const ReviewsView = (function (RV) {
   // ---- data, showing and hiding, the address
   async function loadTrades() {
     loadFlags();
-    try { RV.trades = (await api("GET", "/api/reviews/trades")).trades; RV.trades.forEach(RV.withDrawings); RV.sendKept(); }
-    catch (e) { RV.trades = []; $("reviewCount").textContent = NexusText.plainText("The trades could not be loaded: " + e.message); }
+    try { RV.trades = (await api("GET", "/api/reviews/trades")).trades; RV.trades.forEach(RV.withDrawings); RV.sendKept(); RV.failedReviews = false; }
+    catch (e) { RV.trades = []; RV.failedReviews = true; RV.hint("The trades could not be loaded: " + e.message); }
     paintList();
     const want = RV.pendingRoute; RV.pendingRoute = null;
     if (want) route(want);
     else if (!isBacktest() && !RV.cur && !RV.draft && !RV.picking) paintDetail(); // nothing opens by itself, the trader picks
   }
+  // the failed list's Try again
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-review-reload]")) { loadTrades(); loadBacktestTrades(); } });
   function show() {
     fromQuery();
     if (RV.active) return;

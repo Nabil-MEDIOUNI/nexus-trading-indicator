@@ -414,24 +414,24 @@ test.describe("Reviews", () => {
     // drawing read the minutes while the history was catching up, took the missing ones for no trade, and kept that answer.
     seed(app, 1);
     let cut = true, served = 0;
-    // the drawing's own reads (draw-tools.js minutesFor: from one candle before the entry to 1, 4 or 16 days after it), on 1m
+    // the drawing's own reads (draw-tools.js windowOf: from one candle before the entry to a day after it), on 1m
     // and on the 5m it falls back to: none of those candles is stored yet, the whole read is a hole
     const TF = { "1m": 60000, "5m": 300000 };
     await page.route(/\/api\/candles\?coin=ALGO&tf=(1m|5m)&/, async (route) => {
       const u = new URL(route.request().url()), tf = u.searchParams.get("tf"), from = +u.searchParams.get("from"), to = +u.searchParams.get("to"), ms = TF[tf];
-      if (!cut || (to - from - ms) % 86400000 !== 0) return route.fallback(); // to the saved candles (fixtures.js)
+      if (!cut || to - from < 86400000 || to - from > 86400000 + 240000) return route.fallback(); // to the saved candles (fixtures.js)
       await route.fulfill({ json: { coin: "ALGO", tf, candles: [], forming: null, holes: [[from, to - (to % ms)]], complete: false, gone: false, missing: false, closedOnly: true } });
       served++;
     });
     await openReviews(page);
     await page.evaluate(() => ChartView.chart.replay.step(3));
     const look = () => page.evaluate(() => { const d = ChartView.tools.list.find((x) => x.id === "trade-position"), L = d && ChartView.tools.lookOf(d); return L ? { fill: !!L.fill, color: L.fill && L.fill.color, state: (L.labels.find((x) => x.kind === "state") || {}).text || null } : null; });
-    // the drawing has its answer with the holes (on 1m, then the 5m it falls back to): no block, no state, nothing is known past
-    // the hole (before the answer the chart's own candles stand in as a first guess, as always)
+    // the drawing has its answer with the holes (on 1m, then the 5m it falls back to): no block, no result, and it says that the
+    // minutes are not known (before the answer the chart's own candles stand in as a first guess, as always)
     await expect.poll(() => served, { timeout: 30000 }).toBeGreaterThanOrEqual(2);
-    await expect.poll(look, { timeout: 10000 }).toEqual({ fill: false, color: null, state: null });
+    await expect.poll(look, { timeout: 10000 }).toEqual({ fill: false, color: null, state: expect.stringMatching(/^Not known: no 1m candles from /) });
     await page.waitForTimeout(1500);
-    expect(await look()).toEqual({ fill: false, color: null, state: null });
+    expect(await look()).toEqual({ fill: false, color: null, state: expect.stringMatching(/^Not known: no 1m candles from /) });
     cut = false; // the history has caught up: the drawing asks again by itself, no reload
     await expect.poll(async () => (await look()).fill, { timeout: 40000 }).toBe(true);
     const L = await look();

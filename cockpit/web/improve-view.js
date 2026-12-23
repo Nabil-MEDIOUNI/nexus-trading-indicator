@@ -27,7 +27,7 @@
     if (!fams) { body.innerHTML = head + '<div aria-busy="true"><span class="skel-bar" style="width:60%;height:14px;margin:12px 0"></span></div>'; return; }
     if (!fams.length) { body.innerHTML = head + emptyState(EMPTY.none); return; }
     const list = fams.slice().sort((a, z) => (a.rank || 1e9) - (z.rank || 1e9));
-    body.innerHTML = head + `<section class="rp-card"><div class="tbl-wrap"><table class="rp-table"><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Backtest</th><th scope="col" class="num">Won</th><th scope="col" class="num">Forward</th><th scope="col" class="num">Won</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div></section>`;
+    body.innerHTML = head + `<section class="rp-card"><div class="tbl-wrap"><table class="rp-table improve-table"><thead><tr><th scope="col">Setup</th><th scope="col" class="num">Backtest</th><th scope="col" class="num">Won</th><th scope="col" class="num">Forward</th><th scope="col" class="num">Won</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div></section>`;
   }
   root.ImproveView = { show() { shown = true; paint(); load(); }, hide() { shown = false; } };
 })(window);

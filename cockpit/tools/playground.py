@@ -6,12 +6,18 @@ outside the platform. This tool lets Claude see where he is and what he drew, an
                                                           the number the picture gives it. Then the day, the moment and the
                                                           timeframe on his screen, and his drawings of the day (a position
                                                           read as entry, stop, target, a selection as its candles)
-  python cockpit/tools/playground.py draw FILE [--coin C --date YYYY-MM-DD]
-                                                          the skill's drawings of a day (his day on screen when not named):
+  python cockpit/tools/playground.py draw FILE [--shown | --coin C --date YYYY-MM-DD]
+                                                          the skill's drawings, on the chart he showed or moved last: a coin's
+                                                          chart, a review, a trial's example, or his day of the playground.
+                                                          --shown takes the chart he showed last, --coin and --date a day.
                                                           FILE is {"drawings": [{tool, points: [{t, p}], text, at}]}, t and at
-                                                          as "HH:MM" Berlin on that day or a minute in ms. Each drawing shows
-                                                          once the replay reaches its `at` (its last point when not given)
-  python cockpit/tools/playground.py clear [--coin C --date YYYY-MM-DD]   the skill's drawings of the day taken away
+                                                          as "HH:MM" Berlin on that day, as "YYYY-MM-DD HH:MM" or a minute in
+                                                          ms. On a day each drawing shows once the replay reaches its `at`
+                                                          (its last point when not given)
+  python cockpit/tools/playground.py clear [--shown | --coin C --date YYYY-MM-DD]   the skill's drawings there taken away
+
+In a replay nothing after its moment is said: a drawing that reaches past it is read up to the moment, one that lies after it
+is only counted.
 
 Tools: horzray, hline, vline, cross, text, number (1 point), path (2 or more), rect and ellipse (2 corners), fib, trend,
 arrow, measure, prange, drange (2), note (the candle it points at, then its box), brush and highlight (2 to 200), long and
@@ -66,7 +72,84 @@ def moment(v, date):
         return int(v)
     if isinstance(v, str) and len(v) == 5 and v[2] == ":":
         return readable_days.midnight(date) + (int(v[:2]) * 60 + int(v[3:])) * MIN
-    raise SystemExit(f"A time is HH:MM Berlin or a minute in ms, not {v!r}.")
+    if isinstance(v, str) and len(v) == 16 and v[10] == " ":
+        try:
+            when = datetime.datetime.strptime(v, "%Y-%m-%d %H:%M")
+        except ValueError:
+            when = None
+        if when:
+            return int(when.replace(tzinfo=BERLIN).timestamp() * 1000)
+    raise SystemExit(
+        f"A time is HH:MM or YYYY-MM-DD HH:MM Berlin, or a minute in ms, not {v!r}."
+    )
+
+
+def minutes_of(coin, a, b):
+    """The stored minutes of a coin from a to b, b left out: (t, open, high, low, close)."""
+    path = data_home.history_db()
+    if not os.path.exists(path):
+        return []
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
+    try:
+        return db.execute(
+            "SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t",
+            (coin, a, b),
+        ).fetchall()
+    finally:
+        db.close()
+
+
+def known(d, now, coin):
+    """A drawing as it is known at the replay's moment, or None when all of it lies after. The same rule as the page's
+    (web/draw-tools.js known): a run is read again from the minutes up to the moment, a later point stands at the moment, at
+    the last close, or at his own price when he drew it from there."""
+    pts = d.get("points") or []
+    if all(p["t"] <= now for p in pts):
+        return d
+    t, first = d.get("tool"), min(p["t"] for p in pts)
+    if t == "select":
+        rows = minutes_of(coin, pts[0]["t"], now)
+        if not rows:
+            return None
+        tf = d.get("tf") if d.get("tf") in TF_MIN else "5m"
+        step = TF_MIN[tf] * MIN
+        opens = {pts[0]["t"] + ((r[0] - pts[0]["t"]) // step) * step for r in rows}
+        return {
+            **d,
+            "points": [
+                {"t": pts[0]["t"], "p": max(r[2] for r in rows)},
+                {"t": now, "p": min(r[3] for r in rows)},
+            ],
+            "run": {
+                "n": len(opens),
+                "last": max(opens),
+                "o": rows[0][1],
+                "c": rows[-1][4],
+            },
+        }
+    his = isinstance(d.get("seen"), (int, float)) and d["seen"] <= now
+    if not his and (pts[0]["t"] if t == "note" else first) > now:
+        return None
+    if not his and t in ("path", "brush", "highlight"):
+        return {**d, "points": [p for p in pts if p["t"] <= now]}
+    own = his or t in ("long", "short", "note")
+    rows = [] if own else minutes_of(coin, now - 1440 * MIN, now)
+    if not own and not rows:
+        return {**d, "points": [p for p in pts if p["t"] <= now]}
+    return {
+        **d,
+        "points": [
+            p if p["t"] <= now else {"t": now, "p": p["p"] if own else rows[-1][4]}
+            for p in pts
+        ],
+    }
+
+
+def say_later(n, pad="  "):
+    if n:
+        print(
+            f"{pad}{n} {'drawing lies' if n == 1 else 'drawings lie'} after this moment."
+        )
 
 
 def frm_of(date):
@@ -162,6 +245,7 @@ def say_shown():
         mark = ", the one he picked" if d.get("id") == f.get("selected") else ""
         off = "" if d.get("shown", True) else ", not shown now"
         print(f"    #{d.get('n')} {who}{say_drawing(d, day)}{mark}{off}")
+    say_later(f.get("later") or 0)
 
 
 def cmd_where(_a):
@@ -174,17 +258,22 @@ def cmd_where(_a):
     print(
         f"{coin}, {date} ({datetime.date.fromisoformat(date).strftime('%A')}), {w.get('tf') or '?'}, at {clock(w['moment'], date)} Berlin"
     )
-    got = P.drawings(coin, w["from"])
-    print(f"His drawings: {len(got['mine'])}")
-    for i, d in enumerate(got["mine"]):
+    got, now = P.drawings(coin, w["from"]), w["moment"]
+    mine = [x for x in (known(d, now, coin) for d in got["mine"]) if x]
+    skill = [d for d in got["skill"] if d.get("at", 0) <= now]
+    skill = [x for x in (known(d, now, coin) for d in skill) if x]
+    print(f"His drawings: {len(mine)}")
+    for i, d in enumerate(mine):
         print(f"  #{i + 1} " + say_drawing(d, date))
-    print(f"The skill's drawings: {len(got['skill'])}")
-    for i, d in enumerate(got["skill"]):
+    say_later(len(got["mine"]) - len(mine))
+    print(f"The skill's drawings: {len(skill)}")
+    for i, d in enumerate(skill):
         print(
-            f"  #{len(got['mine']) + i + 1} "
+            f"  #{len(mine) + i + 1} "
             + say_drawing(d, date)
             + f", shown from {clock(d.get('at', 0), date)}"
         )
+    say_later(len(got["skill"]) - len(skill))
 
 
 def run_of(coin, d, date):
@@ -200,17 +289,7 @@ def run_of(coin, d, date):
     a, b = moment(d["from"], date), moment(d["to"], date)
     if b < a:
         raise SystemExit("A selection ends at or after its first candle.")
-    path = data_home.history_db()
-    rows = []
-    if os.path.exists(path):
-        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=30)
-        try:
-            rows = db.execute(
-                "SELECT t, o, h, l, c FROM m1 WHERE pair=? AND t>=? AND t<? ORDER BY t",
-                (coin, a, b + step),
-            ).fetchall()
-        finally:
-            db.close()
+    rows = minutes_of(coin, a, b + step)
     if not rows:
         raise SystemExit(f"No stored minutes of {coin} there, so no candles to select.")
     opens = {a + ((r[0] - a) // step) * step for r in rows}
@@ -225,8 +304,31 @@ def run_of(coin, d, date):
     )
 
 
+def shown_chart(a):
+    """The chart he showed last, when Claude is to draw there: asked for, or newer than what he did on the playground. None for
+    a day of the playground."""
+    if a.coin and a.date:
+        return None
+    f, w = shown_charts.last(), P.where()
+    if f.get("play") or not f.get("chart"):
+        if a.shown and not f.get("play"):
+            raise SystemExit("He has shown no chart yet.")
+        return None
+    return f if a.shown or f["at"] >= (w or {}).get("at", 0) else None
+
+
 def cmd_draw(a):
-    coin, date = day_named(a)
+    chart = shown_chart(a)
+    if chart:
+        coin = chart.get("coin") or ""
+        date = datetime.datetime.fromtimestamp(
+            (chart.get("moment") or chart["at"]) / 1000, BERLIN
+        ).strftime("%Y-%m-%d")
+    elif a.shown:
+        play = shown_charts.last()["play"]
+        coin, date = play["coin"], play["date"]
+    else:
+        coin, date = day_named(a)
     with open(a.file, encoding="utf-8") as f:
         raw = json.load(f)
     items = raw.get("drawings") if isinstance(raw, dict) else raw
@@ -250,7 +352,7 @@ def cmd_draw(a):
         )
         out.append(
             {
-                "id": f"skill-{i + 1}",
+                "id": f"skill-{chart['at']}-{i + 1}" if chart else f"skill-{i + 1}",
                 "tool": d.get("tool"),
                 "points": pts,
                 "style": style,
@@ -261,15 +363,33 @@ def cmd_draw(a):
             }
         )
     try:
-        P.save_skill(coin, date, out)
+        if chart:
+            shown_charts.draw_for(chart["chart"], out)
+        else:
+            P.save_skill(coin, date, out)
     except HttpError as err:
         raise SystemExit(err.message if hasattr(err, "message") else str(err)) from None
+    if chart:
+        print(
+            f"{len(out)} drawings for the chart he showed last ({chart.get('page') or coin}). They come onto it within seconds, or when he opens it."
+        )
+        return
     print(
         f"{len(out)} drawings on {coin} {date}. They show on his chart once the replay reaches each one."
     )
 
 
 def cmd_clear(a):
+    f = shown_chart(a)
+    if f:
+        shown_charts.draw_for(f["chart"], [])
+        print(
+            f"The skill's drawings of the chart he showed last ({f.get('page') or f['chart']}) are taken away."
+        )
+        return
+    if a.shown:
+        play = shown_charts.last()["play"]
+        a.coin, a.date = play["coin"], play["date"]
     coin, date = day_named(a)
     P.save_skill(coin, date, [])
     print(f"The skill's drawings of {coin} {date} are taken away.")
@@ -287,6 +407,7 @@ def main(argv=None):
         p = sub.add_parser(name)
         if name == "draw":
             p.add_argument("file")
+        p.add_argument("--shown", action="store_true")
         p.add_argument("--coin")
         p.add_argument("--date")
     a = ap.parse_args(argv)

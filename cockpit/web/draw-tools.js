@@ -294,7 +294,7 @@ const DrawTools = (function () {
   function attach(nc, ui) {
     const chart = nc.chart, el = chart.chartElement().parentElement;
     let coin = null, list = [], tool = "cursor", draft = null, selected = null, drag = null, magnet = true, hover = null, snap = null, hoverD = null;
-    const undo = [], redo = [];
+    const undo = [], redo = [], STEPS = 1000; let forgot = false; // forgot: said once a chart, when its oldest step went
     // what else can be in his hand: a stroke, the eraser's way, a press that places one point, the words being written
     let stroke = null, erasing = null, tap = null, writing = null, keep = false, anchor = null, ofPos = null, numbered = false;
     const busyHand = () => !!(draft || drag || dd || writing || erasing || tap);
@@ -311,7 +311,7 @@ const DrawTools = (function () {
     function commit(before, style) {
       save(); // the page may answer a change with one of its own (a review's position springs back): one step holds both
       const ops = stepOf(before);
-      if (ops.length) { undo.push({ ops, style: style ? { tool: style[0], was: style[1], now: mine()[style[0]] || null } : null }); if (undo.length > 100) undo.shift(); redo.length = 0; }
+      if (ops.length) { undo.push({ ops, style: style ? { tool: style[0], was: style[1], now: mine()[style[0]] || null } : null }); if (undo.length > STEPS) { undo.shift(); if (!forgot) { forgot = true; if (typeof toast === "function") toast(`Undo goes back ${STEPS.toLocaleString("en-GB")} steps. Older ones are gone.`); } } redo.length = 0; }
       redraw();
     }
     // a list as it comes in: each drawing keeps its own style (what is missing filled in) and has an id of its own
@@ -406,7 +406,7 @@ const DrawTools = (function () {
       endWriting(true); // words he was still writing are his, on the chart he wrote them on
       flush(); // the previous coin's last change first
       letGo();
-      coin = c; undo.length = 0; redo.length = 0; loaded = false; list = []; saved = new Map();
+      coin = c; undo.length = 0; redo.length = 0; forgot = false; loaded = false; list = []; saved = new Map();
       if (ui.memory) { list = dress((ui.memory.load && ui.memory.load(c)) || []); loaded = true; redraw(); paintMenu(); return; }
       redraw(); paintMenu();
       await readCoin(c);
@@ -476,7 +476,7 @@ const DrawTools = (function () {
     const paneAt = (p) => { const top = nc.rsiTop ? nc.rsiTop() : null; return top != null && rsiSer() && p.y >= top ? "rsi" : "main"; };
     const into = (p, pane) => ({ x: p.x, y: p.y - topOf(pane) });
     // ---- coordinates: pixel <-> time / price, with the weak magnet
-    const xAt = (t) => (nc.xAt ? nc.xAt(t) : nc.xOf(t)); // every drawing at its exact minute, on any timeframe
+    const xAt = (t) => (nc.xFree ? nc.xFree(t) : nc.xAt ? nc.xAt(t) : nc.xOf(t)); // every drawing at its exact minute, on any timeframe, in the room after the last candle too
     const px = (pt) => ({ x: xAt(pt.t), y: ser().priceToCoordinate(pt.p) });
     // a drawing's points in pixels. The tools of the canvas read a time between two candles, and past the last one, as it was drawn
     const pixelsOf = (d) => (S.has(d.tool) ? d.points.map((q) => ({ x: nc.xFree(q.t), y: ser().priceToCoordinate(q.p) })) : d.points.map(px));
@@ -520,11 +520,49 @@ const DrawTools = (function () {
       const x1 = nc.xFree(r.from, true), x2 = nc.xFree(r.to, true), y1 = nc.series.priceToCoordinate(r.high), y2 = nc.series.priceToCoordinate(r.low);
       return [x1, x2, y1, y2].some((v) => v == null) ? null : { x1: Math.min(x1, x2), x2: Math.max(x1, x2), y1: Math.min(y1, y2), y2: Math.max(y1, y2) };
     }
+    // the next letter of a run of candles. The highest one given on this chart is kept in the browser, so the letter of a run he
+    // took away names nothing else later (ui.key says which chart this is, chart-view.js)
+    const LETTERS = "nexusLetters";
+    function nextLetter(given) { // given: the letter a run was just made with, kept
+      const k = ui.key ? ui.key() : coin; let all = {}; try { all = JSON.parse(localStorage.getItem(LETTERS) || "{}") || {}; } catch (e) { /* storage blocked */ }
+      const got = S.nextLetter(labels(), Number(all[k]) || 0); if (!given) return got.letter;
+      const n = [...String(given)].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0); delete all[k]; all[k] = Math.max(n, got.n - 1);
+      for (const old of Object.keys(all).slice(0, -300)) delete all[old]; // the newest 300 charts
+      try { localStorage.setItem(LETTERS, JSON.stringify(all)); } catch (e) { /* storage blocked */ }
+      return given;
+    }
     const labels = (but) => list.filter((d) => d.tool === "select" && d !== but).map((d) => d.style.text);
     // when it is reached: its first moment, a note's candle, a text's place. In a replay it shows from there on, or from the
     // moment he himself drew it at when he drew in the room ahead (seen)
     const firstOf = (d) => (d.tool === "note" || d.points.length === 1 ? d.points[0].t : d.points.reduce((m, q) => Math.min(m, q.t), Infinity));
-    function stamp(d) { const m = nowOf(); if (S.has(d.tool) && m != null && firstOf(d) > m) d.seen = m; else delete d.seen; return d; }
+    // seen: the replay stood at this moment when he drew it, and a part of it reaches past that. Its prices are his then, no
+    // candle's from later. A position's right edge always lies ahead, so only its entry counts
+    function stamp(d) { const m = nowOf(), far = isPosition(d) ? d.points[0].t : d.points.reduce((a, q) => Math.max(a, q.t), -Infinity); if (m != null && far > m) d.seen = m; else delete d.seen; return d; }
+    // A drawing as it may leave a chart that stands in a replay (Show Claude, a picture, a link's view): nothing of it is
+    // later than the replay's moment (23 Dec 2026: a run's end and its lowest price went out whole). null: all of it is
+    // later. A run is read again from the candles up to the moment. A point after the moment stands at the moment, at the
+    // last close known, or at his own price when he drew it from there. shape: for a picture, where his own room ahead stays
+    function known(d, shape) {
+      const m = nowOf(); if (m == null) return d;
+      if (d.tool === "select") { const r = runOf(d); return !r ? null : !r.cut ? d : { ...d, points: [{ t: r.from, p: r.high }, { t: r.to, p: r.low }], run: { n: r.n, last: r.last, o: r.open, c: r.close }, cut: true }; }
+      if (d.points.every((q) => q.t <= m)) return d;
+      const his = Number.isFinite(d.seen) && d.seen <= m, pos = isPosition(d), last = nc.bars[nc.bars.length - 1]; if (his && shape) return d;
+      if (!his && firstOf(d) > m) return null;
+      if (!his && (d.tool === "path" || S.STROKES.includes(d.tool))) return { ...d, points: d.points.filter((q) => q.t <= m), cut: true };
+      return { ...d, points: d.points.map((q, i) => (q.t <= m ? q : { t: shape && pos ? q.t : m, p: his || pos || (d.tool === "note" && i === 1) || !last ? q.p : last.close })), cut: true };
+    }
+    // for the frames of a picture: the drawings as they are known at the moment, and no Nexus table over them
+    let still = null, picturing = false;
+    const onPane = () => still || list;
+    function pictured(on) { picturing = !!on; over = null; overAt = -1e9; still = on && nowOf() != null ? list.map((d) => known(d, true)).filter(Boolean) : null; redraw(); }
+    // where the Nexus table lies over the chart, in the chart's own pixels. Read ten times a second at the most
+    let over = null, overAt = -1e9;
+    function tableBox() {
+      if (picturing || cur !== "main") return null;
+      if (performance.now() - overAt < 100) return over; overAt = performance.now();
+      const e = $("cvTable"), a = e && e.offsetWidth && getComputedStyle(e).visibility !== "hidden" ? e.getBoundingClientRect() : null, o = a && el.getBoundingClientRect();
+      return (over = a ? { left: a.left - o.left, right: a.right - o.left, top: a.top - o.top, bottom: a.bottom - o.top } : null);
+    }
     const reached = (d) => { if (!S.has(d.tool)) return true; const m = nowOf(); return m == null || firstOf(d) <= m || (Number.isFinite(d.seen) && d.seen <= m); };
     // the price distance of 1R a range is read by: the position that was selected when it was drawn, else the trade under review
     const riskFor = (d) => { const q = d.style.of && list.find((x) => x.id === d.style.of && isPosition(x)); return q ? Math.abs(q.points[0].p - q.points[1].p) : ui.risk ? ui.risk() : null; };
@@ -538,8 +576,13 @@ const DrawTools = (function () {
       const t2 = z ? z.t : nc.slotTime(b.x), n = Math.round(Math.abs((nc.xFree(t2) - nc.xFree(a.t)) / chart.timeScale().options().barSpacing)), mins = Math.round(Math.abs(t2 - a.t) / 60000);
       return [`${n} candle${n === 1 ? "" : "s"}, ${lengthOf(mins)}`];
     }
-    const lengthOf = (mins) => (mins < 120 ? `${mins} min` : mins < 2880 ? `${+(mins / 60).toFixed(1)} h` : `${+(mins / 1440).toFixed(1)} d`);
-    const envOf = (d, size, on) => ({ size, P: pixelsOf(d), next: d === draft ? hover : null, on, writing: !!writing && writing.d === d, dash: dashOf, when: (t) => (ui.stamp ? ui.stamp(t) : berlin(t)), span: spanOf, reading, fmt });
+    // 45 min, 3 h 15 min, 2 d 5 h
+    function lengthOf(mins) {
+      if (mins < 60) return `${mins} min`;
+      const h = mins < 2880 ? Math.floor(mins / 60) : Math.round(mins / 60), rest = mins - h * 60; if (mins < 2880) return `${h} h${rest ? ` ${rest} min` : ""}`;
+      return `${Math.floor(h / 24)} d${h % 24 ? ` ${h % 24} h` : ""}`;
+    }
+    const envOf = (d, size, on) => ({ size, over: tableBox(), P: pixelsOf(d), next: d === draft ? hover : null, on, writing: !!writing && writing.d === d, dash: dashOf, when: (t) => (ui.stamp ? ui.stamp(t) : berlin(t)), span: spanOf, reading, fmt });
     const paneSize = (pane) => ({ width: chart.timeScale().width() || el.clientWidth, height: paneHeight(pane) });
     // the lines a drawing is made of, for the click and the eraser
     function formOf(d) {
@@ -555,6 +598,7 @@ const DrawTools = (function () {
     function pointAt(x, y, useMagnet) {
       let t = nc.timeOf(x), p = ser().coordinateToPrice(y);
       if (t == null || p == null) return null;
+      const free = useMagnet && (!magnet || ctrl || cur !== "main"), there = free && nc.timeFree ? nc.timeFree(x) : t; // the magnet off: the point lies under the pointer. With it on, on a candle. timeOf counts from one candle's middle to the next, up to half a candle beside it (23 Dec 2026)
       if (useMagnet && magnet && !ctrl && cur === "main") { // (the RSI pane has no candle to snap to) // Ctrl held: the magnet lets go, like TradingView
         const b = nc.barAt(t + nc.tfMs() / 2);
         // only the candle that holds the pointer's time: after the last candle there is none (2026-10-04: barAt gave the last
@@ -566,7 +610,7 @@ const DrawTools = (function () {
           if (best !== null) return { t: b.time, p: best, snapped: true };
         }
       }
-      return { t, p };
+      return { t: there == null ? t : there, p };
     }
     // a moment n candles on, at the same place inside its candle. Counted in the chart's own candles and not in minutes: where
     // candles are missing the chart shows none of that time, and a drawing moved by minutes fell behind the hand there
@@ -584,7 +628,7 @@ const DrawTools = (function () {
       attached(p) { this.p = p; }, detached() { this.p = null; }, paneViews() { return [this._v]; }, updateAllViews() {},
       // a horizontal ray with "show price" puts its price on the price scale in its own color, like TradingView
       priceAxisViews() {
-        return list.filter((d) => ["horzray", "hline", "cross"].includes(d.tool) && d.style.showPrice && paneOf(d) === "main" && shownNow(d)).map((d) => ({
+        return onPane().filter((d) => ["horzray", "hline", "cross"].includes(d.tool) && d.style.showPrice && paneOf(d) === "main" && shownNow(d)).map((d) => ({
           coordinate: () => ser().priceToCoordinate(d.points[0].p), text: () => fmt(d.points[0].p), textColor: () => "#ffffff",
           backColor: () => toHex(d.style.color), visible: () => true, tickVisible: () => true,
         }));
@@ -596,25 +640,34 @@ const DrawTools = (function () {
       if (pane === "main" && selected && !drag) placeSoon(); // the chart moved or rescaled: the bar finds its place again
       inPane(pane, () => {
         if (stroke && stroke.tf !== nc.tf) dropHand(); // the timeframe changed under a stroke: it ends here, nothing of it is kept
-        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; drawOne(ctx, size, d, d === selected); ctx.restore(); }
+        for (const d of painted()) if (shownNow(d) && paneOf(d) === pane) { ctx.save(); if (erasing && erasing.gone.has(d.id)) ctx.globalAlpha = 0.25; drawOne(ctx, size, d, !!selected && d.id === selected.id); ctx.restore(); }
         if (tool === "select" && !draft && mouse && pane === "main" && nc.bars.length) hoverCandle(ctx);
         if (draft && paneOf(draft) === pane) drawOne(ctx, size, draft, true);
         if (writing && writing.fresh && paneOf(writing.d) === pane) drawOne(ctx, size, writing.d, false);
         if (writing) placeWriting();
-        for (const d of list) if (shownNow(d) && paneOf(d) === pane) tagOne(ctx, size, d);
+        for (const d of onPane()) if (shownNow(d) && paneOf(d) === pane) tagOne(ctx, size, d);
         if (snap && pane === "main") drawSnap(ctx, size);
       });
     }
     // the candle a click would start on
-    function hoverCandle(ctx) { const b = nc.barNear(mouse.x), x1 = nc.xFree(b.time, true), y1 = nc.series.priceToCoordinate(b.high), y2 = nc.series.priceToCoordinate(b.low); if (x1 == null || y1 == null) return; ctx.save(); ctx.fillStyle = "rgba(41, 98, 255, 0.12)"; ctx.fillRect(x1, y1 - 2, chart.timeScale().options().barSpacing, Math.max(2, y2 - y1) + 4); ctx.restore(); }
+    const overCandles = (x) => { const s = nc.slotTime(x), b = nc.bars; return s != null && b.length > 0 && s >= b[0].time && s <= b[b.length - 1].time; }; // the room beside the candles holds none to mark
+    function hoverCandle(ctx) { if (!overCandles(mouse.x)) return; const b = nc.barNear(mouse.x), x1 = nc.xFree(b.time, true), y1 = nc.series.priceToCoordinate(b.high), y2 = nc.series.priceToCoordinate(b.low); if (x1 == null || y1 == null) return; ctx.save(); ctx.fillStyle = "rgba(41, 98, 255, 0.12)"; ctx.fillRect(x1, y1 - 2, chart.timeScale().options().barSpacing, Math.max(2, y2 - y1) + 4); ctx.restore(); }
     // Claude's drawings wear a small C, never taken for his own. In a picture made for Claude each drawing wears its number too,
     // the one its line in the text has
     const byClaude = (d) => /^skill-/.test(d.id) || d.by === "claude";
     function tagOne(ctx, size, d) {
       if (!numbered && !byClaude(d)) return;
       const q = d.tool === "select" ? spanOf(d) : null, P = q ? [{ x: q.x1, y: q.y1 - 21 }] : pixelsOf(d).filter((v) => v.x != null && v.y != null); if (!P.length) return;
+      if (!inSight(d, size, q ? [{ x: q.x1, y: q.y1 }, { x: q.x2, y: q.y2 }] : P)) return; // it left the chart, and its mark with it
       const at = P.reduce((a, v) => (v.y < a.y ? v : a)), y = Math.max(2, Math.min(size.height - 18, at.y - (d.tool === "number" ? 40 : 21))); let x = Math.max(2, Math.min(size.width - 40, at.x + (q ? 24 : 5)));
+      const top = tableBox(); if (S.meets({ x, y, w: 44, h: 16 }, top)) x = Math.max(2, top.left - 50);
       ctx.save(); if (numbered) x += S.mark(ctx, `#${numbered.get(d.id)}`, x, y, byClaude(d) ? S.CLAUDE : "#131722") + 3; if (byClaude(d)) S.mark(ctx, "C", x, y, S.CLAUDE); ctx.restore();
+    }
+    // whether any of a drawing is on its pane: a line across it, or the box of its points
+    function inSight(d, size, P) {
+      const xs = P.map((q) => q.x), ys = P.map((q) => q.y), wide = ["hline", "cross"].includes(d.tool), far = wide || d.tool === "horzray" || d.style.extendRight;
+      const inX = wide || (Math.min(...xs) <= size.width && (far || Math.max(...xs) >= 0)), inY = d.tool === "vline" || (Math.min(...ys) <= size.height && Math.max(...ys) >= 0);
+      return (inX && inY) || (d.tool === "cross" && xs[0] >= 0 && xs[0] <= size.width);
     }
     // the RSI pane's own layer, on its line (made when the pane is there, again when the pane was made anew)
     const rsiPrim = {
@@ -639,7 +692,7 @@ const DrawTools = (function () {
     // and a click where two lie takes the position (2026-10-05). The primitive itself is above every indicator (zOrder top).
     const isPosition = (d) => d.tool === "long" || d.tool === "short";
     // A run of selected candles is under every other drawing, so nothing on those candles is hidden or out of reach.
-    const painted = () => list.filter((d) => d.tool === "select").concat(list.filter((d) => !isPosition(d) && d.tool !== "select"), list.filter(isPosition));
+    const painted = () => { const l = onPane(); return l.filter((d) => d.tool === "select").concat(l.filter((d) => !isPosition(d) && d.tool !== "select"), l.filter(isPosition)); };
     function line(ctx, a, b, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dashOf(dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
     function text(ctx, s, x, y, color, size, align, base, bold) { ctx.font = `${bold ? "600 " : ""}${size}px -apple-system, "Segoe UI", sans-serif`; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = base || "middle"; ctx.fillText(s, x, y); }
     const handle = (ctx, q) => { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#2962FF"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
@@ -715,9 +768,11 @@ const DrawTools = (function () {
         if (m) {
           const fs = s.fontSize || 12; ctx.font = `${fs}px -apple-system, "Segoe UI", sans-serif`;
           const w = Math.max(...m.lines.map((t) => ctx.measureText(t).width)) + 16, h = m.lines.length * (fs + 4) + 8;
-          const x = Math.max(4, Math.min(size.width - w - 4, mx - w / 2)), y = up ? Math.max(4, y1 - h - 6) : Math.min(size.height - h - 4, y2 + 6);
-          ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 3); else ctx.rect(x, y, w, h); ctx.fill();
-          m.lines.forEach((t, k) => text(ctx, t, x + w / 2, y + 4 + fs / 2 + 2 + k * (fs + 4), s.textColor, fs, "center"));
+          const q = S.rulerLabel({ x1, x2, y1, y2 }, w, h, up, size, tableBox());
+          if (q) {
+            ctx.fillStyle = col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(q.x, q.y, w, h, 3); else ctx.rect(q.x, q.y, w, h); ctx.fill();
+            m.lines.forEach((t, k) => text(ctx, t, q.x + w / 2, q.y + 4 + fs / 2 + 2 + k * (fs + 4), s.textColor, fs, "center"));
+          }
         }
       } else if (d.tool === "long" || d.tool === "short") {
         const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
@@ -756,14 +811,15 @@ const DrawTools = (function () {
           const colour = { target: "#22ab94", stop: "#f7525f", state: "rgba(120,123,134,0.85)", rr: "#22ab94" };
           for (const lb of L.labels) {
             ctx.font = `${s.fontSize || 12}px -apple-system, "Segoe UI", sans-serif`;
-            const w = ctx.measureText(lb.text).width + 16, h = 24, x = (xa + xb) / 2 - w / 2;
+            const w = ctx.measureText(lb.text).width + 16, h = 24, x0 = (xa + xb) / 2 - w / 2, top = tableBox(), x = S.meets({ x: x0, y: lb.y - h / 2, w, h }, top) ? top.left - w - 6 : x0;
             ctx.fillStyle = colour[lb.kind]; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, lb.y - h / 2, w, h, lb.kind === "rr" ? 4 : 3); else ctx.rect(x, lb.y - h / 2, w, h); ctx.fill();
             if (lb.kind === "rr") { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.stroke(); }
             text(ctx, lb.text, x + w / 2, lb.y, s.textColor, s.fontSize || 12, "center");
           }
         }
       }
-      if (sel || d === hoverD) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
+      if (d.tool === "select" && (sel || d === hoverD)) { const b = spanOf(d); if (b) for (const q of handlesOf(d)) if (q.y > b.y2) line(ctx, { x: q.x, y: b.y2 }, q, "#2962FF", 1, 0); } // the handle under the table hangs on its side
+      if (sel || (hoverD && d.id === hoverD.id)) for (const q of handlesOf(d)) handle(ctx, q); // like TradingView: the anchor points show on hover too
       ctx.restore();
     }
     // What a position shows besides its two zones, worked out once for the drawing and for the tests:
@@ -782,18 +838,26 @@ const DrawTools = (function () {
       const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
       const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
       const ye = ser().priceToCoordinate(e.p), ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
-      const { path, exit, entered } = tradePath(d, e, st, tg, up);
+      const { path, exit, entered, blind, guess, noMinutes } = tradePath(d, e, st, tg, up);
       const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
       const labels = [
         { kind: "target", text: `Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`, y: yt - up * 16 },
         { kind: "stop", text: `Stop: ${fmt(Math.abs(st.p - e.p))} (${pct(st.p)}%) 1R`, y: ys + up * 16 },
       ];
+      const now = Date.now(), still = nc.moment && nc.moment() != null && nc.moment() <= e.t, unsure = still ? "" : guess ? "Reading the candles" : noMinutes ? "Not known: no 1m candles there" : blind != null && ((nc.moment && nc.moment() != null) || now - blind > 15 * 60000) ? `Not known: no 1m candles from ${ui.when ? ui.when(blind) : berlin(blind)}` : "";
       let fill = null;
       labels.push({ kind: "rr", text: `Risk/reward ratio: ${rr.toFixed(2)}`, y: ye + Math.sign(yt - ye) * 16 });
       if (entered != null && path.length) {
         const last = path[path.length - 1], pl = (up * (last.p - e.p)) / risk, win = pl >= 0;
         fill = { t1: entered, t2: last.t, p1: e.p, p2: last.p, win, color: deeper(win ? d.style.profit : d.style.stop) };
-        labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R`, y: ye + Math.sign((win ? yt : ys) - ye) * (win ? 44 : 16) });
+        if (!guess && !unsure) labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R`, y: ye + Math.sign((win ? yt : ys) - ye) * (win ? 44 : 16) });
+      }
+      // no result is made up: the minutes are on their way, or the desk has none from there
+      if (unsure) labels.push({ kind: "state", text: unsure, y: ye + Math.sign(ys - ye) * 16 });
+      // a flat position: its labels stand one after the other, away from the entry line, and never on each other (23 Dec 2026)
+      for (const [kind, y0] of [["target", yt], ["stop", ys]]) {
+        const lb = labels.find((x) => x.kind === kind), side = Math.sign(y0 - ye) || (kind === "target" ? -up : up), inner = labels.filter((x) => x !== lb && x.kind !== "target" && x.kind !== "stop" && Math.sign(x.y - ye) === side).map((x) => Math.abs(x.y - ye));
+        if (inner.length) lb.y = ye + side * Math.max(Math.abs(lb.y - ye), Math.max(...inner) + 28);
       }
       return { end: Math.max(tEnd, fill ? fill.t2 : 0), fill, labels };
     }
@@ -805,10 +869,13 @@ const DrawTools = (function () {
         return [{ x: xa, y: ser().priceToCoordinate(d.points[0].p), i: 0 }, { x: xa, y: ser().priceToCoordinate(d.points[1].p), i: 1 }, { x: xa, y: ser().priceToCoordinate(d.points[2].p), i: 2 }, { x: xb, y: ser().priceToCoordinate(d.points[0].p), i: 3 }];
       }
       if (S.STROKES.includes(d.tool) || d.tool === "text") return []; // moved whole
-      if (d.tool === "select") { const q = d.points.length > 1 ? spanOf(d) : null; return q ? [{ x: q.x1, y: (q.y1 + q.y2) / 2, i: 0 }, { x: q.x2, y: (q.y1 + q.y2) / 2, i: 1 }] : []; }
+      if (d.tool === "select") { const q = d.points.length > 1 ? spanOf(d) : null; return q ? [{ x: q.x1, y: sideY(q.x1, q), i: 0 }, { x: q.x2, y: sideY(q.x2, q), i: 1 }] : []; }
       const P = pixelsOf(d).map((q, i) => Object.assign(q, { i }));
       return d.tool === "note" ? P.slice(0, 1) : P;
     }
+
+    // a run's handle: in the middle of its side, or just under the Nexus table where that lies over it
+    function sideY(x, q) { const mid = (q.y1 + q.y2) / 2, o = tableBox(); return o && x > o.left - 6 && x < o.right + 6 && mid > o.top - 6 && mid < o.bottom + 6 ? o.bottom + 10 : mid; }
 
     // ---- hit testing
     const distSeg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy); };
@@ -886,19 +953,21 @@ const DrawTools = (function () {
     // with holes is asked again every 20 seconds, as a window that reaches the present is. An answer of holes only is an answer
     // too (never "none", which lets the chart's own candles stand in as a guess). A timer asks again when nothing repaints.
     const fetchedAt = new Map(), refreshing = new Set();
-    function minutesFor(e, to) {
-      const coin = nc.coin, key = `${coin}|${e.t}|${to}`, got = minutes.get(key);
-      const ask = (tf) => CandleClient.get(coin, tf, e.t - CandleClient.TF_MS[tf], to, false).then((r) => ({ bars: r.bars, holes: r.holes || [], bms: CandleClient.TF_MS[tf] }), () => ({ bars: [], holes: [[e.t - (e.t % 60000), to]], bms: 60000 }));
-      const fetch = () => ask("1m").then((r) => (r.bars.length ? r : ask("5m").then((r5) => (r5.bars.length || !r.holes.length ? r5 : r)))).then((r) => { refreshing.delete(key); fetchedAt.set(key, Date.now()); const told = r.bars.length || r.holes.length; if (told || typeof minutes.get(key) !== "object") minutes.set(key, told ? r : "none"); minutesVer++; if (coin === nc.coin) redraw(); if (r.holes.length) setTimeout(() => { if (minutes.get(key) === r) { minutesVer++; if (coin === nc.coin) redraw(); } }, 20500); });
+    // One window of candles, [from, to] by their opens: { bars, holes, bms }, "loading", or "none" when the desk has none there
+    // and knows of none missing. Never more than the 5000 candles the desk gives at once. Minutes fall back to 5m candles
+    function windowOf(tf, from, to) {
+      const coin = nc.coin, key = `${coin}|${tf}|${from}|${to}`, got = minutes.get(key);
+      if (typeof CandleClient === "undefined") return "none";
+      const ask = (x) => CandleClient.get(coin, x, x === tf ? from : from + CandleClient.TF_MS[tf] - CandleClient.TF_MS[x], to, false).then((r) => ({ bars: r.bars, holes: r.holes || [], bms: CandleClient.TF_MS[x] }), () => ({ bars: [], holes: [[from - (from % 60000), to]], bms: CandleClient.TF_MS[tf] }));
+      const fetch = () => ask(tf).then((r) => (r.bars.length || tf !== "1m" ? r : ask("5m").then((r5) => (r5.bars.length || !r.holes.length ? r5 : r)))).then((r) => { refreshing.delete(key); fetchedAt.set(key, Date.now()); const told = r.bars.length || r.holes.length; if (told || typeof minutes.get(key) !== "object") minutes.set(key, told ? r : "none"); minutesVer++; if (coin === nc.coin) redraw(); if (r.holes.length) setTimeout(() => { if (minutes.get(key) === r) { minutesVer++; if (coin === nc.coin) redraw(); } }, 20500); });
       if (got !== undefined) {
         const at = fetchedAt.get(key) || 0, unsure = got === "none" || (typeof got === "object" && got.holes.length > 0);
-        if (got !== "loading" && (to > at - 60000 || unsure) && Date.now() - at > 20000 && !refreshing.has(key) && typeof CandleClient !== "undefined") { refreshing.add(key); fetch(); }
+        if (got !== "loading" && (to > at - 60000 || unsure) && Date.now() - at > 20000 && !refreshing.has(key)) { refreshing.add(key); fetch(); }
         return got;
       }
-      if (typeof CandleClient === "undefined") return "none";
       minutes.set(key, "loading");
       fetch();
-      if (minutes.size > 200) minutes.delete(minutes.keys().next().value);
+      if (minutes.size > 400) minutes.delete(minutes.keys().next().value);
       return "loading";
     }
     // a trade still running at the chart's present: its last point is the chart's live price (the minutes end at the last closed
@@ -922,24 +991,31 @@ const DrawTools = (function () {
       return { path: w.path, exit: w.exit ? w.path[w.path.length - 1] : null, entered: w.entered, blind: w.blind };
     }
     // A trade runs until its stop or its target is touched (the trader's rule: no time exit), so the drawn width never ends
-    // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). The minutes are asked for one day
-    // after the entry, then 4, then 16, only as far as the trade is still open and the chart's moment is later; worked out
-    // once per position, moment and candles (it is asked for on every repaint).
-    const DAY = 86400000, played = new Map();
+    // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). Its minutes come a day first, then
+    // in windows the desk gives at once (23 Dec 2026: 4 days were asked at once, the desk refused, and a result was shown all
+    // the same), until the trade ends, reaches now, or reaches minutes the desk does not have. The exchange itself stops some
+    // 40 times a year, so even a trade of months asks a few. Worked out once per position, moment and candles (it is asked for
+    // on every repaint).
+    const DAY = 86400000, MIN = 60000, PIECE = 4000, played = new Map();
     function tradePath(d, e, st, tg, up) {
       const m = nc.moment ? nc.moment() : null, limit = m == null ? Infinity : m, tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null;
       const key = [nc.coin, nc.tf, d.tool, d.market ? 1 : 0, e.t, e.p, st.p, tg.p, limit, minutesVer, nc.bars.length, tail && tail.time, tail && tail.close].join("|"), had = played.get(key);
       if (had) return had;
       const keep = (r) => { if (played.size > 60) played.delete(played.keys().next().value); played.set(key, r); return r; };
-      let best = null, waiting = false;
-      for (const days of [1, 4, 16]) {
-        const to = e.t + days * DAY, fine = minutesFor(e, to);
-        if (typeof fine !== "object") { waiting = fine === "loading"; break; } // loading or none: what the shorter reach gave, or the chart's own candles
-        best = playMinutes(fine, d, e, st, tg, up, limit);
-        if (best.blind != null) return keep(best); // the minutes from there are not in yet: drawn up to them, never guessed past them
-        if (best.exit || limit <= to || to >= Date.now()) return keep(liveTail(best, d, e, st, tg, up, limit));
+      const end = Math.min(limit, Date.now()), near = Math.ceil((e.t + DAY) / MIN) * MIN, first = windowOf("1m", e.t - MIN, near - MIN), waiting = first === "loading";
+      if (typeof first === "object") {
+        const all = { bars: first.bars.slice(), holes: first.holes.slice(), bms: first.bms };
+        let best = playMinutes(all, d, e, st, tg, up, limit);
+        const done = () => best.exit || best.blind != null, reading = () => keep({ ...best, guess: true }), again = () => { best = playMinutes(all, d, e, st, tg, up, limit); return done(); };
+        const take = (w) => { const z = all.bars.length ? all.bars[all.bars.length - 1].time : -Infinity; for (const b of w.bars) if (b.time > z) all.bars.push(b); for (const h of w.holes) all.holes.push(h); };
+        if (best.blind != null) return keep(best); // the minutes from there are not in: drawn up to them, never guessed past them
+        if (best.exit || near >= end) return keep(liveTail(best, d, e, st, tg, up, limit));
+        for (let t = near; t < end; t += PIECE * MIN) {
+          const w = windowOf("1m", t, t + (PIECE - 1) * MIN); if (w === "loading") return reading();
+          if (typeof w === "object") { take(w); if (again()) return keep(best.exit ? liveTail(best, d, e, st, tg, up, limit) : best); }
+        }
+        return keep(liveTail(best, d, e, st, tg, up, limit));
       }
-      if (best) return keep(best);
       // The chart's own candles stand in. While the minutes are on their way this is a first guess, kept inside the drawn
       // width as it always was (a later candle that touches the entry must not open a trade its own minutes would not).
       const path = [], tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
@@ -951,7 +1027,7 @@ const DrawTools = (function () {
         if (hitStop || hitTarget) { exit = { t: b.time, p: hitStop ? st.p : tg.p }; path.push(exit); break; } // one candle touching both counts the stop
         path.push({ t: b.time, p: b.close });
       }
-      return keep({ path, exit, entered, guess: waiting }); // guess: the minutes are still on their way, the answer may change
+      return keep({ path, exit, entered, guess: waiting, noMinutes: !waiting && path.length > 0 }); // guess: the minutes are still on their way, the answer may change. noMinutes: the desk has none, so no result is said
     }
 
     // ---- creating, selecting, dragging
@@ -968,7 +1044,7 @@ const DrawTools = (function () {
     function newDrawing(t, pt) {
       const d = { id: newId(t), tool: t, points: [S.has(t) ? bare(pt) : pt], style: defaultOf(t), template: null };
       if (t === "number") { const b = nc.barNear(nc.xFree(pt.t)); d.style.text = S.nextNumber(list.filter((x) => x.tool === "number").map((x) => x.style.text)); if (cur === "main" && b && pt.p < (b.high + b.low) / 2) d.style.below = true; }
-      if (t === "select") d.style.text = S.nextLetter(labels());
+      if (t === "select") d.style.text = nextLetter();
       if (["measure", "prange"].includes(t) && ofPos) d.style.of = ofPos;
       if (t === "long" || t === "short") {
         const r = atrAt(pt.t) || pt.p * 0.01, up = t === "long" ? 1 : -1; // one ATR(14) of this timeframe: a 4H position is a 4H size
@@ -980,7 +1056,7 @@ const DrawTools = (function () {
       if (POINTS[t] !== 1 || !pt) return null;
       const before = snapshot();
       if (instead) list = list.filter((x) => x.id !== instead);
-      const d = newDrawing(t, pt);
+      const d = stamp(newDrawing(t, pt));
       list.push(d); selected = d; commit(before); select("cursor"); paintMenu();
       return d;
     }
@@ -997,7 +1073,7 @@ const DrawTools = (function () {
       const hold = () => { try { el.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone */ } };
       if (tool === "erase") { block(true); erasing = { gone: new Set(), from: at }; const h = hit(at); if (h) rub(h.d, true); hold(); redraw(); return; }
       if (tool === "select") {
-        const b = nc.barNear(at.x); if (!b) return;
+        const b = nc.barNear(at.x); if (!b || (!draft && !overCandles(at.x))) return; // begun beside the candles: nothing is marked
         if (draft) { mark(draft, anchor, b.time); finishDraft(); return; }
         if (e.shiftKey && selected && selected.tool === "select") { extend(selected, b.time); return; }
         selected = null; paintMenu(); anchor = b.time; draft = mark(newDrawing("select", { t: b.time, p: b.high }), anchor, anchor);
@@ -1028,6 +1104,18 @@ const DrawTools = (function () {
       const pane = paneAt(b);
       inPane(pane, () => { const p = into(a, pane), q = into(b, pane); for (const d of list) if (!erasing.gone.has(d.id) && shownNow(d) && paneOf(d) === pane && S.crosses(formOf(d), p, q, 4)) rub(d); });
     }
+    // Two fingers side by side move the chart, with a tool in hand or none (23 Dec 2026: they did nothing). The library zooms
+    // when they part or close, this moves the chart by the way their middle goes. Up and down once the price scale is his
+    let two = null;
+    const middleOf = (e) => (e.touches.length === 2 ? { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 } : null);
+    for (const type of ["touchstart", "touchend", "touchcancel"]) el.addEventListener(type, (e) => { two = middleOf(e); }, { capture: true, passive: true });
+    el.addEventListener("touchmove", (e) => {
+      const m = middleOf(e), was = two; two = m; if (!m || !was) return;
+      const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(), dx = (m.x - was.x) / (ts.options().barSpacing || 1), dy = m.y - was.y;
+      if (r && dx) ts.setVisibleLogicalRange({ from: r.from - dx, to: r.to - dx });
+      const ps = chart.priceScale("right"), v = nc.priceAuto && !nc.priceAuto() && dy ? ps.getVisibleRange() : null, a = v ? nc.series.coordinateToPrice(0) : null, b = v ? nc.series.coordinateToPrice(dy) : null;
+      if (a != null && b != null) ps.setVisibleRange({ from: v.from + a - b, to: v.to + a - b });
+    }, { capture: true, passive: true });
     // the drawing in hand is let go: what a canvas tool began ends here. True when there was one
     function letUp(e) {
       const at = local(e), t = tap, from = press; press = null;
@@ -1109,9 +1197,11 @@ const DrawTools = (function () {
       }
       paintMenu(); redraw(); handsFree();
     }
+    const picking = () => el.classList.contains("rp-picking");
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") { if (!fingers.size) pinched = false; fingers.add(e.pointerId); if (fingers.size > 1) { pinched = true; if (press || tap || stroke || erasing) dropHand(); if (drag) { drag.d.points = drag.orig; drag = null; } block(false); redraw(); return; } }
       if (e.button !== 0) return;
+      if (picking()) return; // the click that picks the replay's first candle is the replay's: it selects and draws nothing
       if (writing) { e.preventDefault(); e.stopPropagation(); endWriting(true); return; } // a click beside the words saves them, and does nothing more
       // a click on the chart takes the keys from a field of the page: Delete then removes the selected drawing instead of
       // going into the name the trader typed last (found 2026-10-06: the canvas takes no focus, so the field kept it)
@@ -1125,7 +1215,7 @@ const DrawTools = (function () {
         e.preventDefault(); e.stopPropagation();
         if (!draft) {
           draft = newDrawing(tool, pt); if (pane === "rsi") draft.pane = "rsi";
-          if (POINTS[tool] === 1) { const before = snapshot(); list.push(draft); selected = draft; draft = null; commit(before); rest(); paintMenu(); }
+          if (POINTS[tool] === 1) { const before = snapshot(); list.push(stamp(draft)); selected = draft; draft = null; commit(before); rest(); paintMenu(); }
           else { block(true); if (POINTS[tool] === 2) { press = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); } }
         } else {
           const last = draft.points[draft.points.length - 1];
@@ -1160,6 +1250,7 @@ const DrawTools = (function () {
     }
     el.addEventListener("pointermove", (e) => {
       if (writing || (pinched && e.pointerType === "touch")) return;
+      if (picking()) { if (hoverD || snap) { hoverD = null; snap = null; redraw(); } return; }
       if (erasing) { const q = local(e); rubAlong(erasing.from, q); erasing.from = q; redraw(); return; }
       if (stroke) {
         if (stroke.tf !== nc.tf) { dropHand(); redraw(); handsFree(); return; }
@@ -1283,10 +1374,10 @@ const DrawTools = (function () {
       if (!draft) return;
       stroke = null;
       if (draft.tool === "note" && draft.points.length > 1) { const d = draft; draft = null; block(false); write(d, true); return; } // the words come before it is a drawing
-      if (S.has(draft.tool)) stamp(draft);
+      stamp(draft);
       const ok = S.STROKES.includes(draft.tool) ? draft.points.length > 1 : draft.tool === "path" ? draft.points.length >= 2 : draft.points.length >= POINTS[draft.tool];
       const before = snapshot();
-      const made = ok ? draft : null; if (ok) { list.push(draft); selected = draft; }
+      const made = ok ? draft : null; if (ok) { list.push(draft); selected = draft; if (draft.tool === "select") nextLetter(draft.style.text); }
       draft = null; block(false); if (ok) commit(before); rest(); if (made && made.tool === "select") selected = made; paintMenu(); redraw(); handsFree();
     }
     document.addEventListener("keydown", (e) => {
@@ -1332,7 +1423,7 @@ const DrawTools = (function () {
     // a pasted number is the next one, a pasted run of candles has a letter and candles of its own
     function asNew(d) {
       if (d.tool === "number" && /^\d+$/.test(d.style.text || "")) d.style.text = S.nextNumber(list.filter((x) => x.tool === "number").map((x) => x.style.text));
-      if (d.tool === "select") { d.style.text = S.nextLetter(labels()); if (nc.bars.length) mark(d, d.points[0].t, d.points[1].t - 60000); }
+      if (d.tool === "select") { d.style.text = nextLetter(); nextLetter(d.style.text); if (nc.bars.length) mark(d, d.points[0].t, d.points[1].t - 60000); }
       delete d.at; delete d.by; return d;
     }
     // where a copy was taken: its coin, and its shape, candles across and pixels down from its first point. On the coin it came
@@ -1361,11 +1452,14 @@ const DrawTools = (function () {
     // undo step a press, a locked drawing never. TradingView reads no modifier there, so Ctrl moves the same. Shift moves ten
     // (2026-10-31, the trader: "when pressing shift or ctrl and arrows"). The step is one he can see, a pixel of the price scale or the price's fifth digit, the
     // larger of the two (22 Dec 2026: one tick of BTC is 0.01, which moved nothing he could see). While a drawing is selected
-    // the arrows are its own, as in TradingView: they do not step the replay or scroll the chart then. In the capture phase,
-    // so the chart's own arrow keys (the replay's Shift+Right) never see the press.
+    // the arrows are its own, as in TradingView: they do not scroll the chart then. Two exceptions (23 Dec 2026). In a replay
+    // Shift+Left and Shift+Right step the replay, always. And a run of candles is never moved by a key: its letter would name
+    // other candles than the ones he marked, so the arrows are the chart's. Its sides and Shift and a click change it. In the
+    // capture phase, so the chart's own arrow keys never see a press that moved a drawing.
     document.addEventListener("keydown", (e) => {
       if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || !selected || draft || drag || dlg.open || e.altKey || el.offsetParent === null) return;
       if (e.target && e.target.closest && e.target.closest("input, textarea, select, dialog, [role=menu], [contenteditable=true]")) return; // an open menu has its own arrows
+      if (selected.tool === "select" || (e.shiftKey && /Left|Right/.test(e.key) && nc.replay && nc.replay.on)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (selected.locked || selected.hidden) return;
       moveBy(selected, e.key, e.shiftKey ? 10 : 1);
@@ -1380,10 +1474,6 @@ const DrawTools = (function () {
       const e = Math.pow(10, Math.floor(Math.log10(px1))), k = px1 / e; return +(e * (k <= 1.0001 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10)).toPrecision(3);
     }
     function moveBy(d, key, n) {
-      if (d.tool === "select") { // by its candles, its prices are theirs
-        const k = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0; if (!k || !nc.bars.length) return;
-        const before = snapshot(); mark(d, barsOn(d.points[0].t, k), barsOn(lastOf(d), k)); commit(before); paintMenu(); return;
-      }
       const tick = inPane(paneOf(d), () => stepAt(d.points[0].p));
       const bars = key === "ArrowRight" ? n : key === "ArrowLeft" ? -n : 0;
       const dp = key === "ArrowUp" ? n * tick : key === "ArrowDown" ? -n * tick : 0;
@@ -1456,7 +1546,7 @@ const DrawTools = (function () {
         (d.style.fill !== undefined ? SWATCH("dtFill", "Fill color", d.style.fill, "Fill color") : "") +
         (d.style.width !== undefined ? `<label class="sr" for="dtWidth">Line width</label><select id="dtWidth" data-tip="Line width">${(S.WIDTHS[d.tool] || [1, 2, 3, 4]).map((w) => `<option value="${w}"${w === d.style.width ? " selected" : ""}>${w}px</option>`).join("")}</select>` : "") +
         (d.style.dash !== undefined ? `<label class="sr" for="dtDash">Line style</label><select id="dtDash" data-tip="Line style">${[["0", "Solid"], ["2", "Dashed"], ["1", "Dotted"]].map(([v, n]) => `<option value="${v}"${+v === d.style.dash ? " selected" : ""}>${n}</option>`).join("")}</select>` : "") +
-        (S.WRITTEN.includes(d.tool) ? `<button type="button" class="dt-icon dt-plain" id="dtWords" aria-label="Edit text" data-tip="Edit text (Enter)"${d.locked ? " disabled" : ""}>${icon("pencil")}</button>` : d.style.text !== undefined ? `<label class="sr" for="dtText">${d.tool === "select" ? "Label" : "Text"}</label><input type="text" id="dtText" value="${escRaw(d.style.text || "")}" placeholder="${d.tool === "select" ? "Label" : "Text"}" size="8"${d.tool === "select" ? ` maxlength="${S.LABEL_MOST}"` : ""}>` : "") +
+        (S.WRITTEN.includes(d.tool) ? `<button type="button" class="dt-icon dt-plain" id="dtWords" aria-label="Edit text" data-tip="Edit text (Enter)"${d.locked ? " disabled" : ""}>${icon("pencil")}</button>` : d.style.text !== undefined ? `<label class="sr" for="dtText">${d.tool === "select" ? "Label" : "Text"}</label><input type="text" id="dtText" value="${escRaw(d.style.text || "")}" placeholder="${d.tool === "select" ? "Label" : "Text"}" size="8"${d.tool === "select" ? ` maxlength="${S.LABEL_MOST}" data-tip="Label, up to ${S.LABEL_MOST} characters"` : ""}>` : "") +
         `<span class="dt-div" aria-hidden="true"></span>` +
         `<button type="button" class="dt-icon dt-plain" id="dtSet" aria-label="Settings" data-tip="Settings"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9 1.8v2.1M9 14.1v2.1M1.8 9h2.1M14.1 9h2.1M3.9 3.9l1.5 1.5M12.6 12.6l1.5 1.5M3.9 14.1l1.5-1.5M12.6 5.4l1.5-1.5" stroke="currentColor" stroke-width="1.2"/></svg></button>` +
         (ui.link && ui.canLink(d) ? `<button type="button" class="dt-icon dt-plain" id="dtLink" aria-label="Copy link to this drawing" data-tip="Copy link">${icon("link")}</button>` : "") +
@@ -1554,7 +1644,15 @@ const DrawTools = (function () {
     // Claude's drawings leave the chart, his stay. An undo brings them back
     function clearClaude() { if (!list.some(byClaude)) return; const before = snapshot(); if (selected && byClaude(selected)) selected = null; list = list.filter((d) => !byClaude(d)); commit(before); paintMenu(); }
     // every drawing with its number, his first and then Claude's, in the order the desk keeps them
-    const named = () => list.filter((d) => !byClaude(d)).concat(list.filter(byClaude)).map((d, i) => ({ n: i + 1, d }));
+    // in a replay as they are known at its moment. Those after it are left out (laterCount says how many)
+    const named = () => list.filter((d) => !byClaude(d)).concat(list.filter(byClaude)).map((d) => known(d)).filter(Boolean).map((d, i) => ({ n: i + 1, d })), laterCount = () => list.filter((d) => !known(d)).length;
+    // Claude's drawings of a chart he showed (tools/playground.py draw, chart-share.js): put beside his, in place of the ones
+    // drawn there before. One undo takes them away. False when his hand is busy, it is tried again
+    function putClaude(l) {
+      if (busyHand() || !loaded) return false;
+      const before = snapshot(); list = dress(list.filter((d) => !/^skill-/.test(d.id)).concat(clone(l).map((d) => ({ ...d, by: "claude" })))); if (selected) selected = list.find((d) => d.id === selected.id) || null;
+      commit(before); paintMenu(); return true;
+    }
     // the numbers on the chart, for a picture made for Claude
     function numbers(on) { numbered = on ? new Map(named().map((x) => [x.d.id, x.n])) : false; redraw(); }
     function pick(d) { selected = d; hoverD = null; paintMenu(); redraw(); }
@@ -1643,7 +1741,8 @@ const DrawTools = (function () {
     // a stroke and a run of candles are not typed point by point: what they cover is said instead
     function strokeWords(d) {
       const r = d.tool === "select" ? runOf(d) : null, T = d.points.map((q) => q.t), P = d.points.map((q) => q.p), row = (a, b) => `<div class="ind-f"><span>${a}</span><span class="dt-time">${b}</span></div>`;
-      return row("From", berlin(r ? r.from : Math.min(...T))) + row("To", berlin(r ? r.to : Math.max(...T))) + row("Highest", fmt(r ? r.high : Math.max(...P))) + row("Lowest", fmt(r ? r.low : Math.min(...P)));
+      const from = r ? r.from : Math.min(...T), to = r ? r.to : Math.max(...T), at = (t) => (ui.whenIn ? ui.whenIn(t, from, to) : berlin(t));
+      return row("From", at(from)) + row("To", at(to)) + row("Highest", fmt(r ? r.high : Math.max(...P))) + row("Lowest", fmt(r ? r.low : Math.min(...P)));
     }
     function openSettings(d) { dd = d; ddBefore = clone(d); ddTab = "style"; ddPaint(); if (!dlg.open) dlg.showModal(); $("dtDlgTitle").focus(); }
     // a price that cannot be: none at 0 or below, none far beyond every candle the chart holds (22 Dec 2026: 1e30 was taken)
@@ -1708,8 +1807,8 @@ const DrawTools = (function () {
     function setList(l) { endWriting(true); letGo(); list = dress(l); redraw(); paintMenu(); }
     function setMemory(m, c) { endWriting(true); flush(); ui.memory = m || null; return setCoin(c); }
     function tradeOf(d) { return tradePath(d, d.points[0], d.points[1], d.points[2], d.tool === "long" ? 1 : -1); }
-    return { write, rename, zone, keepAsMine, clearClaude, named, numbers, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
-      at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
+    return { get inPicture() { return picturing; }, known, laterCount, pictured, putClaude, lengthOf, write, rename, zone, keepAsMine, clearClaude, named, numbers, reached: (d) => reached(d), byClaude, runOf: (d) => runOf(d), spanOf: (d) => spanOf(d), mark: (d, a, b) => mark(d, a, b), boundsOf: (d) => inPane(paneOf(d), () => { const P = pixelsOf(d).concat(handlesOf(d)); return { x1: Math.min(...P.map((q) => q.x)), x2: Math.max(...P.map((q) => q.x)) }; }), get keep() { return keep; }, set keep(on) { setKeep(on); }, get writing() { return !!writing; }, lookOf: (d) => positionLook(d), paintOrder: () => painted().map((d) => d.tool), measureOf: (d) => measure(d), setCoin, setList, sync, setMemory, tradeOf, select, place, pick, wear, lock, hide, askRemove, templatesOf, saveTemplate, deleteTemplate, restoreTemplates,
+      at(x, y) { const r = el.getBoundingClientRect(), h = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? hit({ x: x - r.left, y: y - r.top }) : null; return h ? h.d : null; }, shownNow, chipBox: (d) => formOf(d).chip, get loaded() { return loaded; }, clear, showAll, get hovered() { return hoverD; }, get selected() { return selected; }, openSettings: (d) => openSettings(d), get hiddenCount() { return list.filter((d) => d.hidden).length; }, get snap() { return snap; }, get list() { return list; }, get tool() { return tool; }, get magnet() { return magnet; }, undo: doUndo, redo: doRedo };
   }
 
   return { attach, DEFAULTS, TEMPLATES, NAMES, defaultOf, newId, numberOf, box, keptNames, shelf };

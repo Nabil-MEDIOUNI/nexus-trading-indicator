@@ -28,7 +28,7 @@ button.live-status:focus-visible { outline: 2px solid var(--accent); outline-off
 .ac-table tr.ac-row:hover td { background: var(--hover); }
 .ac-table tr.ac-row td:first-child { font-weight: 600; white-space: nowrap; }
 .ac-fold { display: inline-flex; margin-right: 6px; color: var(--ink3); transition: transform .15s; }
-.ac-table tr.ac-row[aria-expanded="false"] .ac-fold { transform: rotate(-90deg); }
+.ac-table .ac-name[aria-expanded="false"] .ac-fold { transform: rotate(-90deg); }
 .ac-table tr.ac-trade td { background: var(--bg); }
 .ac-table .ac-fam { color: var(--ink2); }
 .ac-table td.mono { white-space: nowrap; }
@@ -134,7 +134,7 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 .ac-table .side.buy, .ac-trades .side.buy { color: var(--pos); } .ac-table .side.sell, .ac-trades .side.sell { color: var(--neg); }
 .ac-table .side .ic, .ac-trades .side .ic { width: 14px; height: 14px; }
 .ac-table tr.ac-row td { vertical-align: middle; }
-.ac-name { display: inline-flex; align-items: center; gap: 6px; } /* inside the cell: a cell itself must stay a table cell */
+.ac-name { padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; } /* inside the cell: a cell itself must stay a table cell */
 .ac-fold { margin-right: 0; }
 .ac-table tr.ac-in > td { padding: 4px 0 12px 28px; border-bottom: 1px solid var(--line); }
 .ac-trades { table-layout: fixed; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
@@ -190,8 +190,8 @@ html[data-tab="live"] .top-acct { display: none; } /* Live shows the account in 
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
   .review:not(.review-nochart):not(.review-list-open) { grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); }
-  .review:not(.review-nochart):not(.review-list-open) > .review-panel { border-right: 1px solid var(--line); border-bottom: 0; max-height: calc(100vh - var(--topbar-h, 49px) - 32px); overflow-y: auto; position: sticky; top: calc(var(--topbar-h, 49px) + 8px); align-self: start; }
-  .review:not(.review-nochart):not(.review-list-open) > .review-chart { height: calc(100vh - var(--topbar-h, 49px) - 32px); position: sticky; top: calc(var(--topbar-h, 49px) + 8px); }
+  .review:not(.review-nochart):not(.review-list-open) > .review-panel { border-right: 1px solid var(--line); border-bottom: 0; max-height: calc(100vh - var(--topbar-h, 49px) - 34px); overflow-y: auto; position: sticky; top: calc(var(--topbar-h, 49px) + 8px); align-self: start; }
+  .review:not(.review-nochart):not(.review-list-open) > .review-chart { height: calc(100vh - var(--topbar-h, 49px) - 34px); position: sticky; top: calc(var(--topbar-h, 49px) + 8px); }
 }
 @media (max-width: 1023px) {
   .review:not(.review-nochart):not(.review-list-open) > .review-chart { order: -1; height: 58vh; }
@@ -584,9 +584,13 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   /* the coin's row, the panels' buttons at its right end */
   html[data-tab="chart"] .mk-strip { flex-wrap: nowrap; min-height: 48px; padding: 4px 172px 4px 8px; gap: 12px; }
   html[data-tab="chart"] .mk-strip .sym-pick { margin-right: 0; flex: none; }
-  html[data-tab="chart"] .mk-stats { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 4px 16px; overflow-x: auto; scrollbar-width: none; }
-  html[data-tab="chart"] .mk-stats::-webkit-scrollbar { display: none; }
-  html[data-tab="chart"] #chartTab > .cv-rail { position: absolute; top: 0; right: 0; height: 48px; box-sizing: border-box; flex-direction: row; align-items: center; gap: 2px; padding: 4px 8px 4px 4px; border: 0; background: var(--surface); }
+  /* the price and its day's change, one over the other: five figures in one row went past the edge by 310 px and nothing said
+     so (23 Dec 2026). The change's colour and sign say what it is, its name stays for a screen reader */
+  html[data-tab="chart"] .mk-stats { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; align-content: center; }
+  html[data-tab="chart"] .mk-stats > div { min-width: 0; }
+  html[data-tab="chart"] .mk-stats > div:nth-child(n + 3) { display: none; }
+  html[data-tab="chart"] .mk-stats dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-tab="chart"] #chartTab > .cv-rail { position: absolute; top: 0; right: 0; height: 47px; box-sizing: border-box; flex-direction: row; align-items: center; gap: 2px; padding: 4px 8px 4px 4px; border: 0; background: var(--surface); }
   html[data-tab="chart"] .cv-rail button { width: 40px; height: 40px; }
   /* the tools' row */
   html[data-tab="chart"] .cv-bar.chart-bar { flex-wrap: nowrap; gap: 4px; min-height: 48px; padding: 4px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -700,8 +704,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .review-pager .btn { width: 44px; height: 44px; }
   .review-sidelinks .review-binlink { min-height: 44px; padding: 12px 16px; }
   /* the filters: a sheet above the bottom bar, the page dimmed behind it. A tap on the dim closes it (it belongs to the summary) */
-  .review-tools .review-more[open] > summary::before { content: ""; display: block; position: fixed; left: 0; right: 0; top: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 18; background: rgba(20, 23, 31, .32); cursor: default; }
-  .review-tools .review-more > .review-filters { position: fixed; left: 0; right: 0; top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 19; max-height: 70dvh; overflow-y: auto; gap: 12px; padding: 20px 16px 16px; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); }
+  .review-tools .review-more[open] > summary::before { content: ""; display: block; position: fixed; left: 0; right: 0; top: 0; bottom: calc(57px + env(safe-area-inset-bottom, 0px)); z-index: 18; background: rgba(20, 23, 31, .32); cursor: default; }
+  .review-tools .review-more > .review-filters { position: fixed; left: 0; right: 0; top: auto; bottom: calc(57px + env(safe-area-inset-bottom, 0px)); z-index: 19; max-height: 70dvh; overflow-y: auto; gap: 12px; padding: 20px 16px 16px; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -12px 32px rgba(20, 23, 31, .14); }
   .review-tools .review-filters .review-clear { min-height: 44px; }
   /* the trade: Back, then the chart from edge to edge */
   .review:not(.review-nochart):not(.review-list-open) > .review-panel > .review-back { left: 16px; height: 40px; }
@@ -739,8 +743,8 @@ html[data-tab="help"] #main { padding-bottom: 0; } /* the Help page fills the wi
   .review-talk, .review.no-list .review-talk { position: fixed; z-index: 22; top: calc(var(--topbar-h, 49px) + 12px); bottom: 12px; left: calc(var(--rail-w, 68px) + 12px); right: 12px; width: auto; }
 }
 @media (max-width: 767px) {
-  .review-talk-back, .review.no-list .review-talk-back { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-  .review-talk, .review.no-list .review-talk { top: calc(var(--topbar-h, 49px) + 8px); bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; border: 0; border-radius: 16px 16px 0 0; }
+  .review-talk-back, .review.no-list .review-talk-back { bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
+  .review-talk, .review.no-list .review-talk { top: calc(var(--topbar-h, 49px) + 8px); bottom: calc(57px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; border: 0; border-radius: 16px 16px 0 0; }
 }
 /* a small laptop: the talk covers the trade's page and a little of the chart, the rest of the chart stays in view beside it */
 @media (min-width: 1024px) and (max-width: 1279px) {

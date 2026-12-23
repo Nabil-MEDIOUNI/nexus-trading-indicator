@@ -3,12 +3,19 @@ and human, we both be on the same page"): one press on the page keeps the pictur
 tools/playground.py `where` names the newest one, so Claude opens the file with no paste.
 
   POST /api/chart/shown {png: base64, facts: {...}}   -> {at, name}
+  POST /api/chart/shown {claude: chart}               -> what Claude drew for that chart and it did not take in yet, or {}
+  POST /api/chart/shown {claude: chart, taken: id}    -> {}: the chart has them now
+
+In a replay nothing kept here is later than the replay's moment. The page cuts what it sends, and this side checks it again
+(at_the_moment), so a page of before never tells Claude a price of later. What Claude draws on a chart of the playground goes
+with the day (day_playground.py). On every other chart it waits here until that chart takes it in and keeps it as its own.
 
 A day of the playground keeps its pictures beside the day (<data>/playground/shown), every other chart in the `shared` folder
 of the data home. The newest 50 of each folder stay. Nothing here goes into git."""
 
 import base64
 import binascii
+import hashlib
 import json
 import os
 import re
@@ -44,15 +51,78 @@ def _bad(why):
     return HttpError(400, "bad_request", why)
 
 
+def at_the_moment(facts):
+    """The facts with nothing after the moment of the replay they were shown in. A run of candles that reaches past it goes
+    whole, as its highest and lowest wick may be of later. Any other drawing keeps its points up to the moment. The ones with
+    nothing left are counted in `later`."""
+    m = facts.get("moment")
+    if not shared._is_number(m):
+        return facts
+    kept, later = [], facts.get("later")
+    later = later if isinstance(later, int) and not isinstance(later, bool) else 0
+    for d in facts.get("drawings") or []:
+        if not isinstance(d, dict):
+            continue
+        pts = [p for p in d.get("points") or [] if isinstance(p, dict)]
+        run = d.get("run") if isinstance(d.get("run"), dict) else {}
+        times = [run.get(k) for k in ("from", "to", "last")]
+        good = [p for p in pts if shared._is_number(p.get("t")) and p["t"] <= m]
+        past = len(good) < len(pts) or any(
+            shared._is_number(t) and t > m for t in times
+        )
+        if past and (not good or run or d.get("tool") == "select"):
+            later += 1
+            continue
+        kept.append({**d, "points": good} if past else d)
+    return {**facts, "drawings": kept, "later": later}
+
+
+# ---- what Claude draws on a chart he showed (tools/playground.py draw and clear)
+
+
+def _claude_file(chart):
+    if not isinstance(chart, str) or not 1 <= len(chart) <= 300:
+        raise _bad("The chart: its name as the page gives it.")
+    d = os.path.join(shared_dir(), "claude")
+    return os.path.join(
+        d, hashlib.sha256(chart.encode("utf-8")).hexdigest()[:32] + ".json"
+    )
+
+
+def draw_for(chart, drawings):
+    """Claude's drawings for a chart, in place of the ones the tool drew there before. An empty list takes them away."""
+    path = _claude_file(chart)
+    day_playground.check_drawings(drawings)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with _lock:
+        got = {"id": secrets.token_hex(8), "chart": chart, "drawings": drawings}
+        day_playground._write(path, got)
+    return got
+
+
+def claude_for(body):
+    """What waits for a chart, or word that the chart took it in."""
+    path = _claude_file(body.get("claude"))
+    with _lock:
+        got = day_playground._read(path, {})
+        if body.get("taken") and got.get("id") == body["taken"]:
+            os.remove(path)
+            return {}
+    return got if not body.get("taken") else {}
+
+
 def save(body):
     """One picture and its facts kept under a name no other has. The picture is written first, so facts without a picture are
     never found."""
     body = body if isinstance(body, dict) else {}
+    if "claude" in body:
+        return claude_for(body)
     facts = body.get("facts")
     if not isinstance(facts, dict) or len(json.dumps(facts)) > MOST_FACTS:
         raise _bad("The facts of the chart: an object, not too large.")
     if not isinstance(facts.get("drawings", []), list):
         raise _bad("The drawings of the chart: a list.")
+    facts = at_the_moment(facts)
     try:
         png = base64.b64decode(str(body.get("png") or ""), validate=True)
     except (binascii.Error, ValueError):
@@ -113,5 +183,5 @@ def last():
         except (OSError, ValueError):
             continue
         if os.path.exists(path + ".png"):
-            return {**facts, "png": os.path.abspath(path + ".png")}
+            return {**at_the_moment(facts), "png": os.path.abspath(path + ".png")}
     return {}

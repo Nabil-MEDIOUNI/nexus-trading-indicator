@@ -340,7 +340,7 @@ label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radi
 @media (prefers-reduced-motion: reduce) { :is(#dayTable, #dayMine) .day-catch .ic { animation: none; } }
 /* a list row's setup rank, as Live's family rows show it */
 .review-items .row2 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.review-rank { flex: none; font: 600 11px/1 var(--mono); color: var(--ink2); padding: 3px 5px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.review-rank { flex: none; font: 600 11px/1 var(--mono); color: var(--ink2); padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }
 .review-items .row2 .review-rank + .nm { flex: 1; min-width: 0; }
 
 /* in review, and where a review comes from */

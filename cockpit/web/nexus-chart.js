@@ -225,10 +225,10 @@
         },
         textColor: () => "#ffffff",
         backColor: () => { const b = state.bars[state.bars.length - 1]; return b && b.close < b.open ? THEME.down : THEME.up; },
-        visible: () => { const b = state.bars[state.bars.length - 1], ms = TF_MS[state.tf]; return !!b && !!ms && b.time + ms > Date.now() && !state.until; },
+        visible: () => { const b = state.bars[state.bars.length - 1], ms = TF_MS[state.tf]; return !!b && !!ms && b.time + ms > Date.now() && !state.until && !(self.tagAside && self.tagAside()); },
         tickVisible: () => false,
       }],
-      attached(p) { this.p = p; this.timer = setInterval(() => this.p && this.p.requestUpdate(), 1000); },
+      attached(p) { this.p = p; this.timer = setInterval(() => { if (!this.p) return; paintTag(); this.p.requestUpdate(); }, 1000); },
       detached() { clearInterval(this.timer); this.p = null; },
       updateAllViews() {}, priceAxisViews() { return this._views; },
     };
@@ -310,6 +310,16 @@
     self.moveAlertLine = (id, price) => { const x = alertById.get(id); if (x) x.applyOptions({ price }); };
     // the y of a price in the chart's own box (the alert tags sit on their lines)
     self.yOfPrice = (p) => series.priceToCoordinate(p);
+    // The newest candle scrolled out of view: the tag on the price scale is the last visible candle's close then, not the
+    // price now. It goes grey, with no line and no countdown, so nobody (and no picture) reads it as the live price (23 Dec 2026)
+    let aside = false;
+    self.tagAside = () => aside;
+    function paintTag() {
+      const r = state.bars.length ? chart.timeScale().getVisibleLogicalRange() : null, now = !!r && Math.ceil(r.to) < base() + state.bars.length - 1;
+      if (now === aside) return;
+      aside = now; series.applyOptions({ priceLineColor: aside ? "#787b86" : "", priceLineVisible: !aside });
+    }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(paintTag);
     // the width of the price scale at the right (the alert rows end where it starts)
     self.priceScaleWidth = () => chart.priceScale("right").width();
     self.mainPaneHeight = () => chart.panes()[0].getHeight(); // the price pane, above a lower one such as the RSI

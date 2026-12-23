@@ -253,7 +253,7 @@
     el.innerHTML = `<div class="set-wrap"><nav class="set-nav" aria-label="Settings">${navHtml}</nav><article class="set-body">${BODY[part]()}</article></div>`;
     setTitle(partsNow().find(([k]) => k === part)[1], "Settings");
     const nav = el.querySelector(".set-nav"); scrollFade(nav, nav.querySelector('[aria-current="page"]')); // a phone: one row that scrolls sideways
-    if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin" })} Berlin time.`; }).catch(() => {});
+    if (part === "about") fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((v) => { const n = $("setVersion"); if (n) n.textContent = `Running since ${new Date(v.started).toLocaleString("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} Berlin time.`; }).catch(() => {});
     if (part === "data") wire();
     if (part === "trading") { wireTrading(); wireFresh(); wireGuard(); }
     if (part === "simulator") { wireSim(); wireSimSwitch(); }

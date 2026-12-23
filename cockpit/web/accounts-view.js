@@ -14,6 +14,7 @@
   const NIL = '<span class="nil" aria-label="none">-</span>';
   // the page's empty states, each written once (ui-kit.js emptyState draws them)
   const EMPTY = {
+    failed: { icon: "alert", title: "The accounts did not load", text: "The server gave no answer. The page asks again every 30 seconds.", action: { label: "Try again", attr: "data-accounts-retry" } },
     none: { icon: "wallet", title: "No account yet", text: "The account the detector's trades play against shows here." },
     trades: { icon: "list", title: "No trade in this account yet", text: "Each trade the detector enters plays in the running account and shows here." },
   };
@@ -42,6 +43,7 @@
 
   function paint() {
     const el = $("accountsBody"); if (!el || !shown) return;
+    if (!data && failed) { el.innerHTML = `<div class="rp-head"><h2>Accounts</h2></div>${emptyState(EMPTY.failed)}`; return; }
     if (!data) {
       const sk = (w) => `<span class="skel-bar" style="width:${w}px"></span>`;
       el.innerHTML = `<div class="rp-head"><h2>Accounts</h2><span class="k">${failed ? esc(failed) : sk(180)}</span></div><div class="rp-tiles">${["Account", "To the target", "Above the floor", "Today", "Trades"].map((l) => tile(l, sk(70), sk(110))).join("")}</div><section class="rp-card"><div class="rp-card-h"><h3>The path</h3></div><div class="ac-chart" aria-busy="true"></div></section>`;
@@ -70,7 +72,7 @@
   }
   function accountRow(a) {
     const k = keyOf(a), isOpen = open.has(k), own = mine(a), cl = closed(a), w = cl.filter((t) => t.R > 0).length, res = resultOf(a);
-    const row = `<tr class="ac-row" data-acc="${k}" tabindex="0" aria-expanded="${isOpen}"><td><span class="ac-name"><span class="ac-fold">${ic("i-down")}</span>Account ${esc(nameOf(a))}</span></td><td class="mono" data-l="Started">${esc(day.format(new Date(a.start)))}</td><td class="mono hide-narrow" data-l="Ended">${a.end ? esc(day.format(new Date(a.end))) : NIL}</td><td class="num hide-narrow" data-l="Days">${Math.max(0, Math.round(days(a) * 10) / 10)}</td><td>${res ? `<span class="pill sm ${res[1]}">${res[0]}</span>` : `<span class="pill sm">Running</span>`}</td><td class="num" data-l="Trades">${own.length}</td><td class="num hide-narrow" data-l="Won">${cl.length ? `${Math.round((100 * w) / cl.length)}%` : NIL}</td><td class="num ${tone(a.equityPct)}" data-l="Balance">${pc(a.equityPct)}</td><td class="num hide-narrow" data-l="Highest">${pc(a.peakPct)}</td><td class="num hide-narrow" data-l="Lowest">${pc(a.lowPct)}</td></tr>`;
+    const row = `<tr class="ac-row" data-acc="${k}"><td><button type="button" class="ac-name" aria-expanded="${isOpen}"><span class="ac-fold">${ic("i-down")}</span>Account ${esc(nameOf(a))}</button></td><td class="mono" data-l="Started">${esc(day.format(new Date(a.start)))}</td><td class="mono hide-narrow" data-l="Ended">${a.end ? esc(day.format(new Date(a.end))) : NIL}</td><td class="num hide-narrow" data-l="Days">${Math.max(0, Math.round(days(a) * 10) / 10)}</td><td>${res ? `<span class="pill sm ${res[1]}">${res[0]}</span>` : `<span class="pill sm">Running</span>`}</td><td class="num" data-l="Trades">${own.length}</td><td class="num hide-narrow" data-l="Won">${cl.length ? `${Math.round((100 * w) / cl.length)}%` : NIL}</td><td class="num ${tone(a.equityPct)}" data-l="Balance">${pc(a.equityPct)}</td><td class="num hide-narrow" data-l="Highest">${pc(a.peakPct)}</td><td class="num hide-narrow" data-l="Lowest">${pc(a.lowPct)}</td></tr>`;
     if (!isOpen) return row;
     // the trades in their own small table under the account's row: their own columns, fixed, so every row lines up
     const held = (t) => { const ms = (t.exitAt || Date.now()) - t.orderAt, m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24); return `${d ? `${d}d ${h % 24}h` : h ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`}${t.exitAt ? "" : " so far"}`; };
@@ -122,12 +124,13 @@
   // a trade's row opens its page in place (main.js reads the address on popstate)
   const openTrade = (tr) => { history.pushState({ nx: 1 }, "", tr.dataset.href); dispatchEvent(new PopStateEvent("popstate", { state: { nx: 1 } })); };
   document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("[data-accounts-retry]")) { load(); return; }
     const trade = e.target.closest && e.target.closest("#accountsBody tr.ac-trade[data-href]"); if (trade) { openTrade(trade); return; }
     const tr = e.target.closest && e.target.closest("#accountsBody tr.ac-row"); if (!tr) return; // the whole row folds (the trader's rule)
     const k = tr.dataset.acc; if (open.has(k)) open.delete(k); else open.add(k);
-    paint(); const b = document.querySelector(`#accountsBody tr.ac-row[data-acc="${k}"]`); if (b) b.focus();
+    paint(); const b = document.querySelector(`#accountsBody tr.ac-row[data-acc="${k}"] .ac-name`); if (b) b.focus();
   });
-  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#accountsBody tr.ac-row, #accountsBody tr.ac-trade")) { e.preventDefault(); e.target.click(); } });
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#accountsBody tr.ac-trade")) { e.preventDefault(); e.target.click(); } });
   addEventListener("resize", () => { if (shown && data) paint(); });
   document.addEventListener("nexus-fresh", () => { data = null; open.clear(); first = true; if (shown) load(); });
   function show() { shown = true; paint(); load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 30000); }

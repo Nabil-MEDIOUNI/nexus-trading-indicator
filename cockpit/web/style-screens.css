@@ -36,11 +36,11 @@
   #statisticsBody .rp-records-t thead th:nth-child(1) { grid-column: 2; } #statisticsBody .rp-records-t thead th:nth-child(2) { grid-column: 3; } #statisticsBody .rp-records-t thead th:nth-child(3) { grid-column: 4; }
   #statisticsBody .rp-records-t thead th:nth-child(n + 4) { display: none; }
   #statisticsBody .rp-records-t tbody tr { row-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  #statisticsBody .rp-records-t tbody th[scope="row"] { grid-column: 1 / 4; grid-row: 1; font-weight: 600; }
+  #statisticsBody .rp-records-t tbody th[scope="row"] { grid-column: 1 / 3; grid-row: 1; font-weight: 600; }
   #statisticsBody .rp-records-t tbody td { grid-row: 2; }
   #statisticsBody .rp-records-t tbody td:nth-of-type(n + 4) { grid-row: 3; }
   #statisticsBody .rp-records-t tbody td:nth-of-type(3n + 1) { grid-column: 2; } #statisticsBody .rp-records-t tbody td:nth-of-type(3n + 2) { grid-column: 3; } #statisticsBody .rp-records-t tbody td:nth-of-type(3n) { grid-column: 4; }
-  #statisticsBody .rp-records-t tbody td:last-child { grid-column: 4; grid-row: 1; }
+  #statisticsBody .rp-records-t tbody td:last-child { grid-column: 3 / 5; grid-row: 1; }
   #statisticsBody .rp-records-t tbody td:last-child::before { content: "Difference "; color: var(--ink3); font-family: var(--font); font-size: var(--text-xs); }
   #statisticsBody .rp-records-t tbody tr::before { content: "Backtest"; grid-column: 1; grid-row: 2; }
   #statisticsBody .rp-records-t tbody tr::after { content: "Forward"; grid-column: 1; grid-row: 3; }
@@ -1126,3 +1126,119 @@ html.lab-bridge #main { margin-left: 0 !important; }
 html.play-day[data-tab="chart"] #chartTab#chartTab#chartTab, html.play-day[data-tab="chart"] #chartTab#chartTab#chartTab.no-side { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chart"; }
 html.play-day #cvSide, html.play-day #labGrip, html.play-day #cvReplay { display: none !important; } /* Replay: the day is always in its replay */
 @media (max-width: 767px) { html.play-day[data-tab="chart"] #chartTab > #cvRoot { height: 100%; flex: 1 1 auto; } }
+/* ---- the look, swept empty and full (23 Dec 2026, e2e/look-sweep.spec.js) ----
+   One report table on every page (Accounts, Statistics, Improve, Trials), as the Simulator's already was: its text starts
+   on its card's edge, under the heading, and ends on it. No line under its last row. One typeface for its words and its
+   numbers, the numbers in tabular figures. The trades table inside an account is a box of its own and keeps its padding */
+#main .rp-table :is(th, td) { font-family: var(--font); font-variant-numeric: tabular-nums; }
+#main .rp-card .rp-table:not(.ac-trades) > :is(thead, tbody) > tr > :is(th, td):first-child { padding-left: 0; }
+#main .rp-card .rp-table:not(.ac-trades) > :is(thead, tbody) > tr > :is(th, td):last-child { padding-right: 0; }
+#main .rp-card .rp-table > tbody > tr:last-child, #main .rp-card .rp-table > tbody > tr:last-child > * { border-bottom: 0; }
+/* the second line of headings under Backtest and Forward keeps its columns' own padding: it does not reach the edges */
+#main .rp-card .rp-records-t > thead > tr:last-child > th { padding-left: 8px; padding-right: 8px; }
+/* a setup's name wraps, a name with no space too: it never pushes the numbers out of the card */
+#main :is(.rp-records-t, .improve-table) th[scope="row"] { min-width: 14ch; white-space: normal; overflow-wrap: anywhere; }
+#accountsBody .ac-fam { overflow-wrap: anywhere; }
+@container rpbody (max-width: 799px) { #main .rp-records-t th[scope="row"] { min-width: 0; } }
+/* a tablet: the account's place in the top bar, its day is one press away. With an account named "1.1" the bar ran past the
+   window's edge (3px at 768) and the whole page scrolled sideways */
+@media (min-width: 521px) and (max-width: 899px) { .top-acct-day { display: none; } }
+/* a link inside Settings' texts has the platform's colour, never the browser's blue */
+#settingsTab .set-body p a:not(.btn), #settingsTab .set-body li a:not(.btn) { color: var(--accent); }
+/* a panel as high as the window with nothing open: its empty state in the middle of what is seen, not at its top */
+@media (min-width: 1280px) { .review.review-nochart > .review-panel > .review-detail:has(> .empty-state:only-child) { display: grid; align-content: center; } }
+@media (max-width: 767px) {
+  /* the day's total ends on the rows' own right edge */
+  .review-items .review-day-btn { padding: 0; }
+  /* the pages of a long list stand on the bar at the window's foot (57px), no strip of the list between them */
+  :is(.review.review-nochart, .review.review-list-open) .review-pager { bottom: calc(57px + env(safe-area-inset-bottom, 0px)); }
+  /* the account's three figures in one row, as on every wider screen */
+  .acct-dash .dash-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .acct-dash .dash-figs > div:nth-child(3) { grid-column: auto; }
+  #liveTab .day-bar .day-seg button { padding: 0 8px; }
+  /* the trials, a row each: the idea on the whole width, then its four facts under their names (the idea stood in a column
+     70px wide, cut after two words, and the day it started was left out) */
+  .trials-page .tr-table, .trials-page .tr-table > tbody { display: block; }
+  .trials-page .tr-table > thead { display: none; }
+  .trials-page .tr-table tr.tr-row { display: grid; grid-template-columns: 1fr 1.4fr 1.4fr 1.6fr; align-items: start; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .trials-page .tr-table tr.tr-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  #main .rp-card .tr-table tr.tr-row > td { padding: 0; border: 0; height: auto; text-align: left; }
+  .trials-page .tr-table tr.tr-row > td:first-child { grid-column: 1 / -1; max-width: none; }
+  .trials-page .tr-table tr.tr-row > td.hide-narrow { display: block; }
+  .trials-page .tr-table td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 4px; color: var(--ink3); font-size: var(--text-xs); }
+  /* Improve: a setup's name on the whole width, its four numbers under it (the last column stood past the card's edge) */
+  .improve-table, .improve-table > :is(thead, tbody) { display: block; }
+  .improve-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; border-bottom: 1px solid var(--line); }
+  #main .rp-card .improve-table > :is(thead, tbody) > tr > :is(th, td) { padding: 8px 0; border-bottom: 0; }
+  .improve-table thead th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #main .rp-card .improve-table tbody th[scope="row"] { grid-column: 1 / -1; padding: 8px 0 0; }
+}
+/* a trial's example: its number on the first line of its words, however many lines his why takes, and every row's words at
+   one left edge (the number stood in the middle of a long why, and 10 pushed its row to the right) */
+.trials-page .tr-ex-n { align-self: start; min-width: 2ch; text-align: right; }
+.trials-page .tr-drawn a:not(.btn) { color: var(--accent); }
+@media (min-width: 768px) { .trials-page .review-seg { width: fit-content; } }
+/* a row's words on one line: the side and its arrow, and the account's name beside its fold, stood 2px off the other cells */
+#main .rp-table .side { display: inline-flex; align-items: baseline; gap: 4px; line-height: inherit; vertical-align: baseline; }
+#main .rp-table .side .ic { align-self: center; margin: 0; }
+#main .ac-table .ac-fold { vertical-align: middle; margin-top: -2px; }
+.set-facts > :last-child { border-bottom: 0; }
+@media (min-width: 1280px) { #main .ac-trades .ac-sty::before { content: "\00b7"; margin: 0 4px; } }
+@media (max-width: 1279px) { #main .ac-trades .ac-sty { display: block; color: var(--ink3); } } /* the trade's style apart from its setup's name: "low break Scalping" read as one name */
+
+/* dialogs and a trade's page (e2e/look-sweep.spec.js, the layers) */
+.btn.plain.danger { background: none; border-color: transparent; color: var(--neg); } /* a Delete in each row of a list is quiet, the filled red is a confirm's */
+.btn.plain.danger:hover:not(:disabled) { background: #fbeeed; }
+@media (min-width: 521px) {
+  .alert-new { flex-wrap: nowrap; }
+  .alert-new label:has(#alertName) { flex: 1; min-width: 0; }
+  .alert-new #alertName { width: 100%; }
+  .alert-new input[type="number"] { width: 112px; }
+}
+.review-detail .review-sec { padding: 16px 0 0; } /* every part of a trade starts at one left edge */
+.review-path { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; } /* the talk and the story, a half each */
+.review-nums { display: flex; flex-wrap: wrap; } /* four in a row, a long price takes the next line, never its neighbour's room */
+.review-nums > div { flex: 1 0 calc(25% - 8px); min-width: max-content; }
+.review-nums { gap: 12px 8px; }
+.review-outcome { gap: 4px 8px; }
+.review-top .review-top-acts { gap: 8px; }
+.review-sim { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.review-flags ul { display: grid; gap: 8px; margin-top: 8px; }
+.review-ready.review-done { margin-top: 8px; }
+.review-coins { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.day-log-dlg .day-log-bar { padding: 0; }
+.day-log-nav { gap: 8px; }
+.day-choices-dlg .tbl-wrap { margin: 0; padding: 0; }
+.day-choices-open, .day-choices-form { grid-template-columns: minmax(0, 1fr); } /* a long name wraps inside the dialog, it never widens it */
+.day-choices-open { gap: 8px; }
+.day-choices-alert > *, .day-choices-form .dash-kv dd { min-width: 0; overflow-wrap: anywhere; }
+.keys td { vertical-align: baseline; }
+.review-detail { overflow-wrap: anywhere; } /* a long name wraps in the trade's panel, the panel never scrolls sideways */
+.review-path { padding-left: 16px; padding-right: 16px; }
+.review-path button { padding: 4px; }
+@media (max-width: 767px) { .review-path { padding-left: 12px; padding-right: 12px; } }
+.review-similar > p.k { margin: 0 0 8px; }
+.alert-row .coin { min-width: 64px; } .alert-row .price { min-width: 96px; }
+.day-choices-score tr > :first-child { padding-left: 0; } .day-choices-score tr > :last-child { padding-right: 0; }
+#shortcutsDialog h2:focus { outline: none; } /* the title holds the focus when the list opens, it is not a control */
+#liveTab table tr.empty-row > td:last-child { padding: 0; } /* the empty state is as wide as its box: the last cell's own room pushed it 32px past and the desk scrolled sideways */
+tr.empty-row .empty-state { box-sizing: border-box; }
+.day-log-t > *, .day-log-who > *, .day-log-fam { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.day-log-btn { min-height: 24px; margin: -5px 0; } /* a target of 24px in a line of 14 (WCAG 2.5.8), the line keeps its height */
+.rp-card .empty-line { padding-left: 0; padding-right: 0; }
+@media (max-width: 767px) { #liveTab .day-bar .day-seg button { flex: 1 0 auto; padding: 0 4px; } }
+@media (min-width: 768px) { #liveTab .kz-cards .kz { box-sizing: border-box; min-height: 119px; } } /* room for two lines of counts from the first paint: the desk under it never moves when they come (web.dev, layout shift) */
+@media (min-width: 1024px) and (max-width: 1279px) { #main .ac-trades td.ac-fam { max-width: none; min-width: 16ch; white-space: normal; } } /* the setup's name wraps on a small laptop, it was cut after five letters */
+.day-log-dlg .review-link { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 767px) { #liveTab table:not(:has(tr[data-id])) thead th:not(:first-child) { padding-left: 8px; } #liveTab table:not(:has(tr[data-id])) thead th { padding-right: 8px; } } /* an empty table fits the phone, it scrolled 11px for nothing */
+.review-items .empty-state .btn { display: inline-flex; align-items: center; justify-content: center; width: auto; height: var(--ctl, 32px); font-size: var(--text-sm); font-weight: 500; padding: 0 12px; border: 1px solid var(--field); border-radius: var(--ctl-r, 6px); background: var(--surface); } /* the empty list's button keeps the look of a button, a row's rule took it */
+#liveTab > .load-fail { margin: 8px; }
+/* a short window (a laptop with its browser bars): the rail fits its height, Help and Settings stay in view */
+@media (min-width: 768px) and (max-height: 660px) {
+  .rail { padding-top: 8px; padding-bottom: 8px; }
+  .rail .rail-btn, html.rail-icons .rail .rail-btn { height: 32px; }
+  .rail-group + .rail-group { margin-top: 8px; }
+  .rail-group:has(+ .rail-foot), html:not(.in-system) .rail-group:has(+ .sys-rail + .rail-foot) { margin-bottom: 8px; }
+  .rail-foot { padding-top: 4px; }
+  .rail .rail-h { margin-top: 0; margin-bottom: 0; }
+}

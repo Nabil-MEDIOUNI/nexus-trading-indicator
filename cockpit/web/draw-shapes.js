@@ -59,7 +59,9 @@ const DrawShapes = (function () {
   };
   const toolOf = (e) => { if (!e.altKey || e.ctrlKey || e.metaKey || !/^Key[A-Z]$/.test(e.code || "")) return null; const k = `Alt+${e.shiftKey ? "Shift+" : ""}${e.code.slice(3)}`; return Object.keys(KEYS).find((t) => KEYS[t] === k) || null; };
   // the groups of the tool rail: one button each, the last tool used on it, the rest in its list
-  const GROUPS = { lines: ["trend", "arrow", "hline", "vline", "cross"], shapes: ["ellipse", "brush", "highlight"], words: ["text", "note", "number"], ruler: ["measure", "prange", "drange"] };
+  const GROUPS = { lines: ["trend", "arrow", "hline", "vline", "cross"], shapes: ["ellipse", "brush", "highlight"], words: ["text", "note", "number"], ruler: ["measure", "prange", "drange", "select"] };
+  // a tool's own name on the rail, where the drawing it makes is called something else
+  const TOOL_NAMES = { select: "Select candles" }, ICONS = { select: "candles" }, iconOf = (t) => ICONS[t] || `draw-${t}`;
   const HINT = { measure: "price, percent, candles, time and R" };
 
   // ---- words
@@ -130,6 +132,18 @@ const DrawShapes = (function () {
   function seg(ctx, a, b, s, env) { ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 1; ctx.setLineDash(env.dash(s.dash)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
   function head(ctx, a, b, size, color) { if (Math.hypot(b.x - a.x, b.y - a.y) < 2) return; const k = Math.atan2(b.y - a.y, b.x - a.x); ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(b.x, b.y); for (const o of [-0.45, 0.45]) ctx.lineTo(b.x - size * Math.cos(k + o), b.y - size * Math.sin(k + o)); ctx.closePath(); ctx.fill(); }
   function write(ctx, t, x, y, s, color, align = "left") { ctx.font = fontOf(s); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(t, x, y); }
+  // two boxes that meet, and the first place of a label that is on the chart and clear of what lies over it (the Nexus table)
+  const meets = (b, o) => !!o && b.x < o.right && b.x + b.w > o.left && b.y < o.bottom && b.y + b.h > o.top;
+  const onPane = (b, size) => b.x >= 0 && b.x + b.w <= size.width && b.y >= 0 && b.y + b.h <= size.height;
+  const freeOf = (spots, size, over) => spots.find((b) => onPane(b, size) && !meets(b, over)) || spots.find((b) => !meets(b, over)) || spots[0];
+  // a ruler's label: over its box (or under it), moved inside the chart. None once the box itself has left the chart (22 Dec
+  // 2026: it stayed at the edge, and got into the pictures)
+  function rulerLabel(b, w, h, up, size, over) {
+    if (b.x2 < 0 || b.x1 > size.width || b.y2 < 0 || b.y1 > size.height) return null;
+    const x = Math.max(4, Math.min(size.width - w - 4, (b.x1 + b.x2) / 2 - w / 2)), top = Math.max(4, b.y1 - h - 6), foot = Math.min(size.height - h - 4, b.y2 + 6), a = up ? top : foot, z = up ? foot : top;
+    const spots = [{ x, y: a, w, h }, { x, y: z, w, h }]; if (over) spots.push({ x: over.left - w - 6, y: a, w, h });
+    return freeOf(spots, size, over);
+  }
   function tag(ctx, t, x, y, s, size) { const w = Math.ceil(widthOf(s, t)) + 8, h = (s.fontSize || 10) + 6, b = { x: Math.max(2, Math.min(size.width - w - 2, x)), y, w, h }; ctx.fillStyle = "rgba(255, 255, 255, 0.9)"; round(ctx, b, 3); ctx.fill(); write(ctx, t, b.x + 4, y + h / 2, s, s.textColor); }
   function paint(ctx, d, env) {
     const s = d.style, P = env.P, size = env.size, a = P[0], b = P[1] || env.next || a;
@@ -141,8 +155,8 @@ const DrawShapes = (function () {
     } else if (d.tool === "hline" || d.tool === "vline" || d.tool === "cross") {
       if (d.tool !== "vline") seg(ctx, { x: 0, y: a.y }, { x: size.width, y: a.y }, s, env);
       if (d.tool !== "hline") seg(ctx, { x: a.x, y: 0 }, { x: a.x, y: size.height }, s, env);
-      if (d.tool !== "hline") tag(ctx, env.when(d.points[0].t), a.x + 4, size.height - (s.fontSize || 10) - 12, s, size);
-      if (s.text) tag(ctx, s.text, d.tool === "hline" ? size.width : a.x + 4, d.tool === "vline" ? size.height - 2 * (s.fontSize || 10) - 22 : a.y - (s.fontSize || 10) - 10, s, size);
+      if (d.tool !== "hline" && a.x >= 0 && a.x <= size.width) tag(ctx, env.when(d.points[0].t), a.x + 4, size.height - (s.fontSize || 10) - 12, s, size);
+      if (s.text && (d.tool === "hline" || (a.x >= 0 && a.x <= size.width))) tag(ctx, s.text, d.tool === "hline" ? size.width : a.x + 4, d.tool === "vline" ? size.height - 2 * (s.fontSize || 10) - 22 : a.y - (s.fontSize || 10) - 10, s, size);
     } else if (d.tool === "ellipse") {
       const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
       ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2); ctx.fillStyle = s.fill; ctx.fill();
@@ -168,18 +182,23 @@ const DrawShapes = (function () {
       else { seg(ctx, { x: a.x, y: y1 }, { x: a.x, y: y2 }, l, env); seg(ctx, { x: b.x, y: y1 }, { x: b.x, y: y2 }, l, env); seg(ctx, { x: a.x, y: my }, { x: b.x, y: my }, l, env); if (x2 - x1 > 10) head(ctx, { x: a.x, y: my }, { x: b.x, y: my }, 8, s.color); }
       const lines = env.reading(d, b); if (!lines.length) return;
       const fs = s.fontSize || 12, w = Math.ceil(Math.max(...lines.map((t) => widthOf(s, t)))) + 16, h = lines.length * (fs + 4) + 8, up = b.y <= a.y;
-      const q = { x: Math.max(4, Math.min(size.width - w - 4, mx - w / 2)), y: up ? Math.max(4, y1 - h - 6) : Math.min(size.height - h - 4, y2 + 6), w, h };
+      const q = rulerLabel({ x1, x2, y1, y2 }, w, h, up, size, env.over); if (!q) return;
       round(ctx, q, 3); ctx.fillStyle = s.color; ctx.fill(); lines.forEach((t, i) => write(ctx, t, q.x + w / 2, q.y + 4 + (i + 0.5) * (fs + 4), s, s.textColor, "center"));
     } else if (d.tool === "select") {
       const q = env.span(d); if (!q) return;
       ctx.fillStyle = s.fill; ctx.fillRect(q.x1, q.y1, q.x2 - q.x1, q.y2 - q.y1);
       if (seen(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = env.on ? 2 : s.width; ctx.strokeRect(q.x1, q.y1, q.x2 - q.x1, q.y2 - q.y1); }
-      if (s.text) { const c = chipOf(d, q); round(ctx, c, 4); ctx.fillStyle = solid(s.border); ctx.fill(); write(ctx, c.words, c.x + c.w / 2, c.y + c.h / 2 + 0.5, { ...s, bold: true }, s.textColor, "center"); }
+      if (s.text) { const c = chipOf(d, q, env); round(ctx, c, 4); ctx.fillStyle = solid(s.border); ctx.fill(); write(ctx, c.words, c.x + c.w / 2, c.y + c.h / 2 + 0.5, { ...s, bold: true }, s.textColor, "center"); }
     }
   }
   const solid = (c) => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m && seen(c) ? `rgb(${m[1]}, ${m[2]}, ${m[3]})` : BLUE; };
-  // a selection's name over its band, inside it where the chart ends
-  function chipOf(d, q) { const s = d.style, h = (s.fontSize || 12) + 6, words = String(s.text), w = Math.max(h, Math.ceil(widthOf({ ...s, bold: true }, words)) + 10); return { x: q.x1, y: q.y1 - h - 3 >= 0 ? q.y1 - h - 3 : q.y1 + 3, w, h, words }; }
+  // a selection's name over its band, inside it where the chart ends. Where the Nexus table lies over that corner it goes to
+  // the band's other corner, then under the band
+  function chipOf(d, q, env) {
+    const s = d.style, h = (s.fontSize || 12) + 6, words = String(s.text), w = Math.max(h, Math.ceil(widthOf({ ...s, bold: true }, words)) + 10), size = (env && env.size) || { width: Infinity, height: Infinity };
+    const y = q.y1 - h - 3 >= 0 ? q.y1 - h - 3 : q.y1 + 3, first = { x: q.x1, y, w, h, words }; if (!env || !meets(first, env.over)) return first;
+    return freeOf([first, { ...first, x: q.x2 - w }, { ...first, y: q.y2 + 3 }, { ...first, x: q.x2 - w, y: q.y2 + 3 }], size, env.over);
+  }
   function outline(ctx, b) { ctx.strokeStyle = BLUE; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4); }
 
   // ---- what it covers: the lines it is made of (the eraser rubs out what it crosses), and the room a click finds it in
@@ -196,7 +215,7 @@ const DrawShapes = (function () {
     if (d.tool === "text") return boxed(boxOf(d, P, w)); if (d.tool === "number") return boxed(pillOf(d, P));
     if (d.tool === "note") { const q = boxed(boxOf(d, P, w)); return { ...q, segs: q.segs.concat([[a, b]]) }; }
     if (d.tool === "prange" || d.tool === "drange") return { segs: box4(x1, y1, x2, y2), room: [x1, y1, x2, y2] };
-    if (d.tool === "select") { const q = env.span(d); return q ? { segs: box4(q.x1, q.y1, q.x2, q.y2), room: [q.x1, q.y1, q.x2, q.y2], chip: d.style.text ? chipOf(d, q) : null } : { segs: [] }; }
+    if (d.tool === "select") { const q = env.span(d); return q ? { segs: box4(q.x1, q.y1, q.x2, q.y2), room: [q.x1, q.y1, q.x2, q.y2], chip: d.style.text ? chipOf(d, q, env) : null } : { segs: [] }; }
     return { segs: chain(P) };
   }
   const within = (p, r, k) => p.x >= r[0] - k && p.x <= r[2] + k && p.y >= r[1] - k && p.y <= r[3] + k;
@@ -214,8 +233,11 @@ const DrawShapes = (function () {
   // a small mark beside a drawing: "C" says Claude drew it, "#3" is its name in the text Claude reads
   function mark(ctx, words, x, y, color) { const s = { fontSize: 10, bold: true }, w = Math.max(16, Math.ceil(widthOf(s, words)) + 8), b = { x, y, w, h: 16 }; round(ctx, b, 8); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.stroke(); write(ctx, words, x + w / 2, y + 8.5, s, "#ffffff", "center"); return w; }
 
-  const nextLetter = (used) => { const has = new Set(used); for (let k = 0; ; k++) for (let i = 0; i < 26; i++) { const n = String.fromCharCode(65 + i) + (k || ""); if (!has.has(n)) return n; } };
+  // the letters of the runs of candles: A to Z, then AA, AB. One is never given twice on a chart, so a letter in a talk names
+  // one run for good: `most` is the highest place given so far (0 for none), the answer the next one free, with its place
+  const letterAt = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+  function nextLetter(used, most = 0) { const has = new Set(used); let n = Math.max(most, ...used.filter((t) => /^[A-Z]$/.test(t)).map((t) => t.charCodeAt(0) - 64)); do n++; while (has.has(letterAt(n))); return { n, letter: letterAt(n) }; }
   const nextNumber = (texts) => String(texts.reduce((m, t) => { const k = /^\d+/.exec(t || ""); return k ? Math.max(m, +k[0]) : m; }, 0) + 1);
-  return { DEFAULTS, FIELDS, NAMES, POINTS, HOW, KEYS, GROUPS, HINT, WIDTHS, STROKES, WRITTEN, ONE_TIP, SHIFTED, TEXT_MOST, LABEL_MOST, CLAUDE, FONT, toolOf, fontOf, linesOf, boxOf, pillOf, thin, straight, paint, form, hit, crosses, mark, dist, nextLetter, nextNumber, has: (t) => t in POINTS };
+  return { DEFAULTS, FIELDS, NAMES, POINTS, HOW, KEYS, GROUPS, HINT, WIDTHS, STROKES, WRITTEN, ONE_TIP, SHIFTED, TEXT_MOST, LABEL_MOST, CLAUDE, FONT, toolOf, fontOf, linesOf, boxOf, pillOf, thin, straight, paint, form, hit, crosses, mark, dist, rulerLabel, meets, freeOf, letterAt, TOOL_NAMES, iconOf, nextLetter, nextNumber, has: (t) => t in POINTS };
 })();
 if (typeof module !== "undefined") module.exports = DrawShapes;

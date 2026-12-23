@@ -213,7 +213,8 @@ class HisMarketsFirst(Case):
         # one call a second each (here 0.3 s): never two calls of one market closer than its pause
         for pair, ts in times.items():
             self.assertEqual(len(ts), 3, pair)
-            self.assertTrue(all(b - a >= 0.29 for a, b in zip(ts, ts[1:])), (pair, ts))
+            # Windows counts time in steps of about 16 ms, so a pause of 0.3 s can read 0.284 s
+            self.assertTrue(all(b - a >= 0.27 for a, b in zip(ts, ts[1:])), (pair, ts))
         # side by side: eight slices of three calls in about the time of one (one after the other: 8 x 0.9 s)
         self.assertLess(took, 3.0, took)
 

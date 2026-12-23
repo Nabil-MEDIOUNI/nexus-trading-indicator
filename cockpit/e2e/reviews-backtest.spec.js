@@ -174,7 +174,7 @@ test.describe("Reviews", () => {
     await page.keyboard.press("Escape"); // the filters' menu closes
     // the trade's page says its label beside its result
     await page.locator("#reviewItems button[data-backtest-id]").first().click();
-    await expect(page.locator("#reviewStyleOf")).toHaveText(", Swing trading");
+    await expect(page.locator("#reviewStyleOf")).toHaveText("Swing trading");
     await page.locator("#reviewsTab .review-more summary").click();
     await page.selectOption("#reviewStyle", "");
     await expect(page.locator("#reviewCount")).toHaveText("5 trades");

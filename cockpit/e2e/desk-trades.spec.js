@@ -567,7 +567,8 @@ test.describe("the desk", () => {
         const s = await page.locator(".review-more > .review-filters").boundingBox();
         expect(Math.round(s.x)).toBe(0);
         expect(Math.round(s.width)).toBe(w);
-        expect(Math.abs(s.y + s.height - (h - 64))).toBeLessThanOrEqual(1); // on the bottom bar
+        const bar = await page.locator(".rail").boundingBox(); // the bar itself, not a guess of its height: a strip of the list showed between them
+        expect(Math.abs(s.y + s.height - bar.y)).toBeLessThanOrEqual(1);
         expect(await page.locator("#reviewResult").evaluate((x) => x.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
         await page.mouse.click(w / 2, 200); // the dimmed page closes the sheet, the trade under it stays shut
         await expect(page.locator(".review-more")).not.toHaveAttribute("open", "");

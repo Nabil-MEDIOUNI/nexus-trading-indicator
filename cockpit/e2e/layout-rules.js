@@ -157,12 +157,12 @@ async function layoutProblems(page, root = "body", { skip = [], noUpper = true }
       const drawnLeft = (k) => {
         const rs = [...ink(k) ? [ink(k)] : []];
         for (const d of k.querySelectorAll(":scope > *, :scope > * > *")) if (seen(d) && boxed(d) && !d.matches("button, a, .btn, .pill, input, select, textarea")) rs.push(d.getBoundingClientRect());
-        return rs.length ? { left: Math.min(...rs.map((b) => b.left)), right: Math.max(...rs.map((b) => b.right)), top: Math.min(...rs.map((b) => b.top)) } : null;
+        return rs.length ? { left: Math.min(...rs.map((b) => b.left)), right: Math.max(...rs.map((b) => b.right)), top: Math.min(...rs.map((b) => b.top)), bottom: Math.max(...rs.map((b) => b.bottom)) } : null;
       };
       const boxes = kids.filter((k) => getComputedStyle(k).textAlign !== "center" && !boxed(k)).map((k) => ({ k, r: drawnLeft(k) })).filter((x) => x.r);
       if (boxes.length < 2) continue;
       // only blocks one above the other (a row of things side by side has its own lefts)
-      const stacked = boxes.every((x, i) => i === 0 || x.r.top >= boxes[i - 1].r.top - 1);
+      const stacked = boxes.every((x, i) => i === 0 || (x.r.top >= boxes[i - 1].r.top - 1 && !(x.r.top < boxes[i - 1].r.bottom - 1 && x.r.left > boxes[i - 1].r.right)));
       if (!stacked) continue;
       const base = Math.min(...boxes.map((x) => x.r.left));
       for (const x of boxes) {

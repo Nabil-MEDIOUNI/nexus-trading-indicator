@@ -12,6 +12,8 @@
   let all = [], source = "system", loaded = false, fams = [];
   try { const k = localStorage.getItem(KEY); source = ["forward", "backtest", "system"].includes(k) ? k : "system"; } catch (e) { /* storage blocked */ }
   const Rs = (x, plus = true) => (x == null ? "" : `${plus && x > 0 ? "+" : ""}${Math.round(x * 100) / 100}R`);
+  // in a table every result has two decimals, so the points of a column stand under each other
+  const Rt = (x) => { if (x == null) return ""; const v = Math.round(x * 100) / 100; return `${v > 0 ? "+" : ""}${(v || 0).toFixed(2)}R`; };
   const pct = (x) => (x == null ? "" : `${Math.round(x * 100)}%`);
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const when = (ms) => (ms ? berlin.format(new Date(ms)) : "");
@@ -105,6 +107,7 @@
   // the page's empty texts, each written once: a view with no trade as the one empty state (ui-kit.js emptyState), a card
   // with nothing in it as a short line (ui-kit.js emptyLine)
   const EMPTY = {
+    failed: { icon: "alert", title: "The trades did not load", text: "The server gave no answer. Nothing is lost, the trades are kept on this computer.", action: { label: "Try again", attr: "data-statistics-retry" } },
     system: { icon: "stats", title: "No trade yet", text: "The backtest's trades and the forward test's closed trades are measured here." },
     forward: { icon: "stats", title: "No forward trade has closed yet", text: "Each trade the detector closes live is measured here." },
     backtest: { icon: "stats", title: "No backtest trade yet", text: "The backtest's trades are measured here once they come in." },
@@ -142,14 +145,16 @@
     const body = $("statisticsBody"); if (!body) return;
     const trades = pick();
     const s = NexusStatistics.summary(trades), eq = NexusStatistics.equity(trades);
+    const noAnswer = !!failed && !all.length; // nothing was ever read: never "no trade yet"
     const seg = `<div class="seg rp-src" role="group" aria-label="Which trades">${SOURCES.map(([k, t]) => `<button type="button" data-src="${k}" aria-pressed="${k === source}">${t}</button>`).join("")}</div><select id="rpStyle" class="rp-style" aria-label="Style" data-tip="By how long a trade was held"><option value="">Any style</option>${NexusHoldingStyle.KEYS.map((k) => `<option value="${k}"${k === style ? " selected" : ""}>${NexusHoldingStyle.name(k)}</option>`).join("")}</select>`;
     // the trader: "I'm not sure on how many years you are backtesting, it should be visible": the period the trades span
     const ts = trades.map((t) => t.entryTime || t.entryAt || t.exitAt).filter(Number.isFinite), d0 = ts.length ? Math.min(...ts) : null, d1 = ts.length ? Math.max(...ts) : null;
     const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "short", year: "numeric" });
     const yrs = d0 != null ? (d1 - d0) / (365.25 * 864e5) : 0;
     const span = d0 != null ? ` <span class="rp-span" id="rpSpan">${yrs >= 1 ? `${yrs.toFixed(1)} years` : ((n) => `${n} day${n === 1 ? "" : "s"}`)(Math.max(1, Math.round((d1 - d0) / 864e5)))}: ${dayFmt.format(new Date(d0))} to ${dayFmt.format(new Date(d1))}</span>` : "";
-    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
+    const head = `<div class="rp-head"><h2>Statistics</h2>${seg}<p class="rp-n${s.enough ? "" : " few"}" id="rpN">${noAnswer ? "" : loaded ? sampleNote(s.n) : '<span class="skel-bar skel-in" style="width:80px"></span>'}</p></div><p class="rp-says" id="rpSays">${SAYS[source]}${loaded ? span : ' <span class="rp-span"><span class="skel-bar skel-in" style="width:250px"></span></span>'}</p>`;
     if (!loaded) { body.innerHTML = skeleton(head); return; }
+    if (noAnswer) { body.innerHTML = head + emptyState(EMPTY.failed); return; }
     if (!s.n) {
       body.innerHTML = head + emptyState(EMPTY[style ? "style" : source] || EMPTY.system) + edgeHtml();
       return;
@@ -193,13 +198,13 @@
   }
   function keyTable(list, label, empty) {
     if (!list.length) return emptyLine(empty || EMPTY.card);
-    const rows = list.map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rs(x.avgR)}</td><td class="num">${Rs(x.totalR)}</td></tr>`).join("");
+    const rows = list.map((x) => `<tr><th scope="row">${esc(x.name)}${x.enough ? "" : ' <span class="rp-few">few</span>'}</th><td class="num">${x.n}</td><td class="num">${pct(x.winRate)}</td><td class="num">${Rt(x.avgR)}</td><td class="num">${Rt(x.totalR)}</td></tr>`).join("");
     return `<table class="rp-table rp-key"><thead><tr><th scope="col">${esc(label)}</th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th><th scope="col" class="num">Total</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   function afterLossHtml(trades, whole) {
     const a = NexusStatistics.afterLoss(trades);
     if (!a.n) return emptyLine(EMPTY.afterLoss);
-    return `<table class="rp-table rp-key rp-key3"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rs(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rs(whole.expectancy)}</td></tr></tbody></table>`;
+    return `<table class="rp-table rp-key rp-key3"><thead><tr><th scope="col"><span class="sr">Which trades</span></th><th scope="col" class="num">Trades</th><th scope="col" class="num">Won</th><th scope="col" class="num">Average</th></tr></thead><tbody><tr><th scope="row">After a loss</th><td class="num">${a.n}</td><td class="num">${pct(a.winRate)}</td><td class="num">${Rt(a.expectancy)}</td></tr><tr><th scope="row">All trades</th><td class="num">${whole.n}</td><td class="num">${pct(whole.winRate)}</td><td class="num">${Rt(whole.expectancy)}</td></tr></tbody></table>`;
   }
   // each family, its forward record beside its backtest, the most trusted first: does the edge hold live?
   // grouped under Backtest and Forward, the order is the rank (the trusted first), a hyphen where there is no trade, the
@@ -209,7 +214,7 @@
     const fams = famsMine();
     if (!fams.length) return "";
     const nil = (c) => `<td class="num k${c}">-</td>`;
-    const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rs(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
+    const cell = (p) => (p.n ? `<td class="num grp">${p.n}</td><td class="num">${pct(p.win)}</td><td class="num">${Rt(p.R / p.n)}</td>` : nil(" grp") + nil("") + nil(""));
     const gap = (f) => { if (!f.forward.n || !f.backtest.n) return nil(" grp"); const d = Math.round(100 * (f.forward.win - f.backtest.win)); return `<td class="num grp ${d >= 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</td>`; };
     const shown = recordsAll ? fams : fams.slice(0, 10);
     const rows = shown.map((f) => `<tr><th scope="row">${esc(f.family)}</th>${cell(f.backtest)}${cell(f.forward)}${gap(f)}</tr>`).join("");
@@ -225,7 +230,7 @@
     try { const r = await fetch("/api/setups/records", { cache: "no-store" }); if (!r.ok) throw new Error(`the server answered ${r.status}`); fams = (await r.json()).families || []; } catch (e) { failed = failed || `The families could not be loaded (${e.message}).`; }
     loaded = true; render();
     const body = $("statisticsBody");
-    if (failed && body) body.insertAdjacentHTML("afterbegin", `<p class="load-fail" role="alert">${esc(failed)} <button type="button" class="btn sm" data-statistics-retry>Try again</button></p>`);
+    if (failed && body && all.length) body.insertAdjacentHTML("afterbegin", `<p class="load-fail" role="alert">${esc(failed)} <button type="button" class="btn sm" data-statistics-retry>Try again</button></p>`);
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-statistics-retry]")) load(); });
   document.addEventListener("click", (e) => {

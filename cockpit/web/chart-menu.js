@@ -9,7 +9,7 @@
 //   side: () => rows         the row opens a list at its side: on hover, Right arrow, Enter, a click or a tap
 //   worn: true or false      one of a choice, marked when it is the one in use. name: which one, given to run
 //   bin: words               a small bin beside the row, its words said aloud. A click runs "bin" with the row's name
-//   field: { label, most, value, save(text) -> "" when done, a line that says why not, or null to go on typing }
+//   field: { label, most, value, say (a line under it), save(text) -> "" when done, a line that says why not, or null to go on typing }
 //                            a click turns the row into a field in its place. Enter saves
 // Escape and the Left arrow close one level at a time. A click outside, the wheel over the chart, a new size of the window and
 // another page close all of it. chart-view.js closes it on a step of the replay and on another coin or timeframe.
@@ -28,10 +28,15 @@ const ChartMenu = (function () {
     let give = null, rows = [], sideRows = [], from = null, xy = [0, 0], timer = 0, naming = null; // from: the act of the row whose list is open. naming: the field in hand
     const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
     const rowOf = (act) => el.querySelector(`.cx-row[data-ctx="${act}"]`), specOf = (act, name) => (side.hidden ? rows : [...rows, ...sideRows]).find((r) => r && r[0] === act && (name == null || (r[5] && r[5].name === name)));
-    const fill = (box, list) => { box.innerHTML = list.map((r) => (r ? rowHtml(r) : '<hr role="separator">')).join(""); };
+    // a menu longer than its room scrolls: an arrow on a fade at the cut edge says that more is there (23 Dec 2026)
+    const edge = (way) => `<div class="cx-more cx-${way}" aria-hidden="true">${icon("down", "sm")}</div>`;
+    const cut = (box) => { const more = box.scrollHeight - box.clientHeight > 1; box.classList.toggle("more-up", more && box.scrollTop > 1); box.classList.toggle("more-down", more && box.scrollTop < box.scrollHeight - box.clientHeight - 1); };
+    const fill = (box, list) => { box.innerHTML = edge("up") + list.map((r) => (r ? rowHtml(r) : '<hr role="separator">')).join("") + edge("down"); cut(box); };
+    for (const box of [el, side]) { box.addEventListener("scroll", () => cut(box), { passive: true }); new ResizeObserver(() => cut(box)).observe(box); }
     const clamp = (v, size, room) => Math.max(GAP, Math.min(v, room - size - GAP));
     const focusFirst = (box) => { const b = box.querySelector('[aria-checked="true"]') || box.querySelector(".cx-row:not(:disabled)"); if (b) b.focus(); };
-    function place() {
+    function place() { stand(); cut(el); cut(side); }
+    function stand() {
       const W = wrap.clientWidth, H = wrap.clientHeight;
       el.style.left = clamp(xy[0], el.offsetWidth, W) + "px"; el.style.top = clamp(xy[1], el.offsetHeight, H) + "px";
       if (side.hidden) return;
@@ -78,7 +83,7 @@ const ChartMenu = (function () {
     function field(act) {
       const spec = specOf(act), box = sideRows.includes(spec) ? side : el, row = box.querySelector(`.cx-row[data-ctx="${act}"]`); if (!spec || !row) return;
       const f = spec[5].field, form = document.createElement("div"); form.className = "cx-field";
-      form.innerHTML = `<div class="cx-line"><input type="text" id="cxName" maxlength="${f.most}" autocomplete="off" spellcheck="false" aria-label="${escRaw(f.label)}" placeholder="${escRaw(f.label)}" aria-describedby="cxWhy"><button type="button" class="cx-bin cx-ok" data-ctx="fieldok" aria-label="${escRaw(spec[1])}">${icon("check", "sm")}</button></div><p class="cx-why" id="cxWhy" role="alert"></p>`;
+      form.innerHTML = `<div class="cx-line"><input type="text" id="cxName" maxlength="${f.most}" autocomplete="off" spellcheck="false" aria-label="${escRaw(f.label)}" placeholder="${escRaw(f.label)}" aria-describedby="${f.say ? "cxSay " : ""}cxWhy"><button type="button" class="cx-bin cx-ok" data-ctx="fieldok" aria-label="${escRaw(spec[1])}">${icon("check", "sm")}</button></div>${f.say ? `<p class="cx-say" id="cxSay">${f.say}</p>` : ""}<p class="cx-why" id="cxWhy" role="alert"></p>`;
       row.replaceWith(form); naming = { act, box, save: f.save, form }; const input = form.querySelector("input"); input.value = f.value || ""; place(); input.focus({ preventScroll: true }); input.select(); form.scrollIntoView({ block: "nearest" });
     }
     function endField() { // back to the row it was
