@@ -28,14 +28,19 @@ def at(text, start):
 
 
 def of_log(path, day, start):
-    rows = []
+    """A reader's first reading of a day. One dealt again was seen before, so what it says is not blind."""
+    readings = [[]]
     with open(path, encoding="utf-8") as f:
         for line in f:
             e = json.loads(line) if line.strip() else {}
-            if e.get("day") == day and e.get("kind") == "again":
-                rows = []  # dealt again: a new reading (playground.py decide keeps them all)
-            elif e.get("day") == day:
-                rows.append({**e, "t": at(e.get("at"), start)})
+            if e.get("day") != day:
+                continue
+            if e.get("kind") == "again":
+                readings.append([])
+            else:
+                readings[-1].append({**e, "t": at(e.get("at"), start)})
+    read = lambda rows: any(e.get("kind") in ("places", "turn", "order") for e in rows)  # noqa: E731
+    rows = next(filter(read, readings), [])
     orders = [dict(e, result=None) for e in rows if e.get("kind") == "order"]
     ends = [e for e in rows if e.get("kind") == "end"]
     for o, end in zip(orders, ends, strict=False):

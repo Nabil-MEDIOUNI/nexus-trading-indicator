@@ -19,9 +19,9 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-23 December 2026: rounds 1 to 5 are settled. Next: round 6, three new charts, two fresh readers, the code frozen at the commit of this line. The readers
-write with `decide`, their logs are `playground/decisions.jsonl` in each desk's folder. Then the prompter. Each turn logs two stops: behind the
-whole place and behind the turn's own high or low. Beside it: the card of the 4H break in [features.md](features.md) waits for its second program.
+24 December 2026, 00:15: rounds 1 to 6 are settled. A critic (a fresh agent, read only) questions the method before round 7: does agreement lead to the
+goal, which rules are guesses of ours, what is the cheapest test of an edge. Its list is worked through first. Then round 7, three new charts, two fresh readers.
+Logs: `playground/decisions.jsonl` in each desk's folder. The card of the 4H break in [features.md](features.md) waits for its second program.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 
@@ -31,7 +31,7 @@ The least that proves levels 1 to 5: 20 charts for the readers and 30 new ones f
 | Step | Expected | What could move it |
 |---|---|---|
 | Rounds 3 and 4 settled, the prompter's list | Done 23 Dec, 23:37 | |
-| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts in rounds 1 to 4. Round 5 does not count. The usage limit |
+| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts in rounds 1 to 4, 2 of 3 in round 6. Round 5 does not count. The usage limit |
 | The script does the same as the readers on 30 new charts, and draws it | 26 or 27 Dec | A rule it cannot see |
 | The years of history, then the Check weeks once, then the accounts | 27 or 28 Dec | The answer may be no: then the losses are read and the next version starts |
 | The blind year, the full report, ready in Live, paused | 29 to 31 Dec, only if every step before it passed | Any no before it |
@@ -106,6 +106,7 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 | 3 | 3, two readers | the same 4H supply on 2 of 3, demand on 2 of 3. The script's rule, unseen charts: 18 of their 19 zones | one shared turn (09:30), one took it, one not | no shared order | each took 1 or 2 trades the other left out | The line first, the 4H place carries the stop, no order in any opposite 4H zone, a turn's size, `step` at every bounce |
 | 4 | 3, two readers | the bias on all 3, supply on 2 | the same three turns named on the two charts with orders | 0 of 2, one chart left out by both | one trade each that the other left out for want of 1R | An older day's level, a place gone through, a zone's visits. The script then left all three out, as each reader did two |
 | 5 | 3, two readers | on all 3 | **30 of 37 and 39 turns the same** | 1 of 3: both left it out | one trade each time only reader 1 took | Reader 1 does not count: 24 of 65 decisions written after later candles. `step` now refuses that. The script left all three out, as reader 2 did |
+| 6 | 3, two readers, clean | the zones differed on 2 | 17 of 28 and 21 turns the same | **1 of 3 the same order to the price**, 1 left out by both | 1: one sold at 13:30, the other at 15:15 | On the 17: the turn's own stop the same on 14, the zone's on 7, the target on 8 |
 
 What the script did on the same charts: round 1 one of three the same to the price as both readers (Monday), round 2 two of three the same as reader 1, none as
 reader 2. Its rules were made from these charts.
@@ -142,8 +143,9 @@ Round 3 adds 5 orders of the readers: 1 at the target, 4 at the stop (one too ne
 Both readers and the script name nearly the same turns. What differs is which zone carries the stop, and so whether 1R is there. The count
 says the stop behind the turn's own low earns more (`features.md`). **Round 5:** on the 30 turns both saw, the stop behind the turn's own high or low was
 the same within 0.02 on 25. The orders differed on which zone stood behind. Reader 1 had seen some later candles, so round 6 has to say it again.
-If both readers agree with that stop in rounds 5 and 6 and not with
-the other, the simpler one is proposed to him.
+**Round 6, clean, says it again:** 14 of 17
+against 7 of 17. The target is the next 4H zone, so it differs as often as the zone: 8 of 17. The zone is where two people part, not the turn.
+Proposed to him: the stop behind the turn's own high or low. Until his word the training keeps his way, behind the place.
 
 ## Open
 

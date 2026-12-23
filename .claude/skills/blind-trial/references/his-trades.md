@@ -77,7 +77,13 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | When is a zone used up? | A wick goes through its far edge, or a newer one of the same timeframe stands inside it | Ours, fits what two readers kept and dropped on 6 charts |
 | Which 4H zone is the target? | The next one price was not already back in twice in the 24 hours before the turn's low. The turn's own touches do not count. A visit: a wick into it after at least an hour outside | SOL had dipped twice into the nearer one, he aimed at the next |
 | How far must price leave a pause to make a zone? | Half an average candle of that timeframe | Ours: 34 of the readers' 44 zones, 19 with a full one and a gap |
-| A zone taller than 2.5 average candles of its timeframe | Is no place | Ours. His own target zone had 1.6 |
+| A zone taller than 2.5 average candles of its timeframe | Is no place, also when only the candle that came in makes it tall. Never cut it by hand. The average is the one when price left the pause | Ours, as the script. His own target zone had 1.6 |
+| Does a zone too tall still stop a target beyond it? | No. It is no place at all | Ours |
+| Does the average candle count the one that just closed? | Yes, the last 14 with it | As the script |
+| Stands just off a place without touching: how far? | At most a quarter of an average 4H candle | Ours, as the script |
+| The last 4H swing as a target: which? | The newest one known at the moment that price has not passed | As the script |
+| A newer turn the same way while the order waits | The order stays until it is filled, off or its target came first | Round 6 |
+| Two turns in the night from one low | The newer one | As the script |
 
 ## Open, only he can say
 

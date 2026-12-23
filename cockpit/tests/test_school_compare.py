@@ -31,6 +31,19 @@ class Compare(unittest.TestCase):
             S.same(a, order(0, stop=97.7, target=103.3)), ["stop", "target"]
         )
 
+    def test_a_day_dealt_again_keeps_its_first_blind_reading(self):
+        """Round 6: a reader dealt a chart again to write its look back, and its order was gone from the comparison."""
+        start = S.G.moment("d+0 00:00", 1709593200000, None)
+        one = {"day": "x", "at": "10:00", "kind": "order", "side": "long"}
+        rows = [{"day": "x", "kind": "again"}, {"day": "x", "kind": "recall"}, {**one, "entry": 1}]  # fmt: skip
+        rows += [{"day": "x", "kind": "again"}, {**one, "entry": 2}, {"day": "x", "at": "22:00", "kind": "after"}]  # fmt: skip
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "log.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(map(json.dumps, rows)))
+            got = S.of_log(path, "x", start)
+        self.assertEqual([o["entry"] for o in got["orders"]], [1])
+
     def test_each_order_is_paired_once(self):
         got = S.agree({"orders": [order(0), order(HOUR // 2)]}, {"orders": [order(0)]})
         self.assertEqual(got, {"same": 1, "exact": 1, "alone": [1, 0]})

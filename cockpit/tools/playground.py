@@ -587,8 +587,11 @@ def cmd_clear(a):
         )
         return
     w = here()
-    his = [d for d in P.drawings(w["id"])["skill"] if d.get("was")]
+    had = P.drawings(w["id"])["skill"]
+    his = [d for d in had if d.get("was")]
     P.save_skill(w["id"], his)
+    if any(d["tool"] in ("long", "short") and not d.get("was") for d in had):
+        print("The position went too: play and after no longer know it. undo takes back only the last drawing.")  # fmt: skip
     print(
         "The skill's drawings of this day are taken away."
         + (f" {len(his)} that he corrected stay." if his else "")
@@ -729,7 +732,9 @@ def cmd_deal(a):
     ):  # a new reading: nothing of the one before is owed or over
         _write_down([{"day": w["id"], "at": "01:00", "kind": "again", "moment": w["moment"]}])  # fmt: skip
     print(f"Day {got['id']}, a {got['weekday']}, at {clock(w['moment'], start)}.")
-    print(f"His page: http://localhost:1111{got['href']}")
+    print(
+        f"His page: http://localhost:1111{got['href']} (on another desk its own port)"
+    )
 
 
 def cmd_go(a):
@@ -914,12 +919,33 @@ def cmd_decide(a):
     ):
         raise SystemExit("The day and the time are added here. A turn that closed earlier: \"closed\": \"10:15\".")  # fmt: skip
     last = bars_at({**w, "moment": w["moment"] // (15 * MIN) * 15 * MIN}, "15m", 1)
-    if not last or abs(last[-1][4] - a.close) > 0.0051:
+    # the look back has moved the chart two days on, mid candle: nothing is left to be blind to
+    back = day_over(w) or w.get("far", 0) > moment("d+0 22:00", w["start"], None)
+    if not back and (not last or abs(last[-1][4] - a.close) > 0.0051):
         raise SystemExit("That is not the close of the last 15m candle. Look at it first, then decide.")  # fmt: skip
     at = clock(w["moment"], w["start"]).split()[-1]
     head = {"day": w["id"], "at": at, "moment": w["moment"]}
     _write_down([{**head, **r} for r in rows])
     print(f"Written at {at}: {', '.join(r['kind'] for r in rows)}.")
+
+
+def events_of(w):
+    """What becomes of the position on the day, each with its minute, so that step stops there. It is said only once it is past."""
+    if not any(d["tool"] in ("long", "short") for d in P.drawings(w["id"])["skill"]):
+        return []
+    _, side, t, e, s, g, order = last_position(w)
+    if t > w["moment"]:
+        return []
+    out = played_to_its_end(w["id"], side, t, e, s, g, order)
+    say = {
+        "stop": "the trade ended at its stop",
+        "target": "the trade ended at its target",
+        "gone": "price reached the target before the order filled, so the order is over",
+    }
+    got = [(out["filled"] + MIN, "the order is filled")] if out["filled"] else []
+    if out["kind"] in say:
+        got.append((out["end"], say[out["kind"]]))
+    return [x for x in got if x[0] > w["moment"]]
 
 
 def cmd_step(a):
@@ -939,6 +965,7 @@ def cmd_step(a):
         if d.get("layer") == "places" and d["tool"] == "rect" and not d.get("was")
     ]
     rows = blind_days.candles(w["id"], "15m", at - 96 * step, at - 1, until=at)["candles"]  # fmt: skip
+    events = events_of(w)
     print("open time, open, high, low, close")
     for _ in range(a.n):
         at += step
@@ -969,6 +996,7 @@ def cmd_step(a):
             rows.append(c)
         else:
             print(f"{clock(at - step, w['start'])}  no trade")
+        stop += [words for t, words in events if at - step < t <= at]
         if at == shut:
             stop.append("22:00, no entry after this")
         if stop:

@@ -1002,6 +1002,26 @@ class ClaudesCommands(base.ServerCase):
         self.said("deal", "again", self.t.here()["id"])
         self.assertFalse(self.t.day_over(self.t.here()), "a new reading")
 
+    def test_a_step_stops_where_the_order_fills_and_where_the_trade_ends(self):
+        """Round 6: a reader stepped seven candles past the target."""
+        self.open_day()
+        self.said("pos", "long", "100", "98", "104")
+        out = self.said("step", "8")
+        self.assertIn("the order is filled", out)
+        self.assertIn("the trade ended at its target", out)
+        self.assertEqual(self.t.here()["moment"], self.NOW + 15 * 60000)
+        self.assertNotIn("the trade ended", self.said("step", "1"))
+        self.assertIn("The position went too", self.said("clear"))
+
+    def test_the_look_back_is_written_wherever_it_left_the_chart(self):
+        self.school()
+        self.said("step", "1")
+        close = f"{self.t.bars_at(self.t.here(), '15m', 1)[-1][4]:.2f}"
+        self.said("decide", close, '{"kind": "end", "result": "-1R"}')
+        self.said("go", "22:00")
+        self.said("after")
+        self.assertIn("after", self.said("decide", "0", '{"kind": "after", "name": "wrong way"}'))  # fmt: skip
+
     def test_the_way_back_and_the_close_past_it_in_one_candle_is_a_stop(self):
         """Round 5, the shape of a turn step ran past: the candle dips and closes over the high before it."""
         rows = [[0, 99.63, 99.67, 99.47, 99.59], [1, 99.62, 99.76, 99.59, 99.75], [2, 99.77, 100.21, 99.7, 100.16]]  # fmt: skip
