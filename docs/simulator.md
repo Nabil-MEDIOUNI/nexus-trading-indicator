@@ -115,7 +115,7 @@ What this does not stop, and what is done about it:
 | Limit | What is done |
 |---|---|
 | The record is packed, not encrypted, and the history is on this computer. An agent with file access could look | The skill forbids it. The real test runs an agent with one command and no file access, checked on 23 December 2026 |
-| A famous year can be known by its shape | 52 weeks only, far levels are not said by `read`, and nobody guesses the market |
+| Claude knows old charts by heart. Measured 23 Dec 2026, a fresh Claude with no tools, asked for market and month: 52 weekly candles 21 of 21 days, the old `read` 20 of 21, two days of candles with the far levels 15 of 42 | The wall in `tools/playground.py`: a blind day shows Claude no candle, no price and no picture, only the side and the distance of what the scripts found. Then 0 of 42, and 3 of 42 once four more days were played on. `open` ends a day so its candles can be learned from. Proof never rests on Claude: only the code, which remembers nothing, is counted over years |
 | The page's own requests hold candles after the moment, as every replay's do | The chart cuts them, and the commands never read past the moment. A trial's example is cut on the server |
 | The season stays: a session keeps its hours only while the clocks change on the same dates | It tells the month at most, never the year or the market |
 | A market's own price step can be worked out from many exact prices | The candles Claude reads have two decimals. A chart's own prices stay exact, or the zones and stops would be wrong |

@@ -2,13 +2,30 @@
 
 Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 23 December 2026.
 
-## What we do
-He and Claude read blind days together in his Chrome. The code draws the closest demand and supply to price, he confirms or
-corrects by number, and each answer is saved. The rule is code, never a model's opinion.
+## The point of it all
+His word, 23 December 2026: "we trying to build all the neccessary scripts that in snyc and order will untimately beconmes my
+eyes and hands and no need for inteliggnece no more". So every piece he sees on a chart becomes a script, and the scripts run
+in his order. Claude writes the scripts and talks with him. It never decides what a trade is.
 
-The path: 1 zones judged on many days (at least 30 answers). 2 each correction fixes the rule, not one chart. 3 the code
-alone on unseen days. 4 the next pieces the same way: the turn, the entry, the stop, the target. 5 years of days, then Kraken
-accounts, then a setup that warns him live.
+- **The playground** is the classroom: a blind day where he shows what he sees.
+- **The skill** is the method and the memory between sessions.
+- **The answer key** (his yes, no and corrections) is the exam every script must pass.
+- **The platform** is where the scripts end up: they watch, backtest and warn him live.
+
+## The scripts, in his order
+| # | Script | Answers | State |
+|---|---|---|---|
+| 1 | Zones | Where are the closest demand and supply, on each timeframe? | Works, being corrected by his answers |
+| 2 | Bias | Which way do the weekly, daily and 4H point? | The table reads it. Not yet held against his answers |
+| 3 | Trigger | Did price reach the zone, take liquidity and turn (change of character)? | The pieces are measured. His rule is not written |
+| 4 | Plan | Entry, stop beyond the level, target at the next zone, at least 1R | Not started |
+| 5 | Skip | When does he leave it? | Not started |
+| 6 | Proof | The same scripts over years, against random entries, on Kraken accounts | The trial runner exists |
+| 7 | Live | The warning about 5 minutes before | Exists, waits for a proven setup |
+
+A script goes on to the next one when it agrees with him on at least 9 of 10 new zones or moments it never saw, over at least 30
+(Claude's proposal, he can change it). What he expects of himself: say yes or no by number, move what is wrong, say why in one
+sentence.
 
 ## How he wants it
 - His words lead: "up to weekly", "down to 1h". One timeframe at a time, lower only on his word. Never zones stacked.
@@ -26,12 +43,9 @@ accounts, then a setup that warns him live.
 | Every word he said, and his rules | `~/.claude/requirements/` |
 
 ## Open now
-1. **Claude recognises charts from memory.** He said: "we can't have that no more we should solve it now". Measured before: from
-   52 weekly candles a fresh Claude named market and date on 21 of 21 days, from 60 daily ones 17 of 21, from 60 of 4H 5 of 21.
-   Being built: a wall in `playground.py`, so its answers hold nothing a chart is known by, measured again after. Until it
-   stands: `near` draws on the weekly and daily, and Claude takes no candles, no `read` and no screenshot of them. Never open
-   the sealed record. A day that is recognised is said so and dropped, its market and date never named.
+1. The wall stands since 23 December (`reading-days.md`, What is blind): on a blind day Claude gets no candle, no price and no
+   picture. A fresh Claude then named 0 of 42 days, and 3 of 42 after four more days were played. Never go round it.
 2. Two rules agreed but not in the code yet: a supply starts at the latest turn, not at older candles in the same place. A
    pause inside a range that price has not left is no zone. Both rest on his short "alright" and "great".
-3. Nothing of 23 December after commit `1797168a` is committed. It needs clean full runs: unit, server, lint, every browser
-   file. One server test failed in the last run (`test_exam_ledger`, a double click on the exam), cause not known yet.
+3. Committed and pushed on 23 December on his word (`0cca3a11` and the commit after it, the wall). Any later push again only on his word. The GitHub repository is
+   public.

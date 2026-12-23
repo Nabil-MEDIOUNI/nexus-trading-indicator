@@ -451,6 +451,7 @@ class ClaudesCommands(base.ServerCase):
         self.assertEqual(day_playground.where()["moment"], self.NOW)
 
     def test_nothing_after_the_moment_is_read_or_drawn_on(self):
+        self.open_day()
         self.minutes = [
             m if m[0] < self.NOW else [m[0], 777, 777, 777, 777, 1]
             for m in self.minutes
@@ -498,6 +499,34 @@ class ClaudesCommands(base.ServerCase):
         day_playground.save_skill(day, [])
         with self.assertRaises(SystemExit):
             self.said("undo")
+
+    def open_day(self):
+        self.said("open")
+        self.addCleanup(os.remove, self.t._opened())
+
+    def test_a_blind_day_shows_claude_no_candle_and_no_price_until_he_is_done_with_it(
+        self,
+    ):
+        day, old = day_playground.where()["id"], self.NOW - 40 * 24 * HOUR
+        for tf in ("5m", "15m", "1h", "4h", "1d", "1w"):
+            with self.assertRaises(SystemExit, msg=tf):
+                self.said("candles", tf, "3")
+        d = {"id": "skill-old", "tool": "rect", "style": {}, "at": self.NOW}
+        d["points"] = [{"t": old, "p": 163.21}, {"t": self.NOW, "p": 101.77}]
+        day_playground.save_skill(day, [d])
+        out = self.said("where") + self.said("read") + self.said("go", "--tf", "1h")
+        self.assertIn("no screenshot", out)
+        self.assertIn("an earlier candle at 63% over price", out)
+        self.assertNotIn("d-40", out)
+        # every number with decimals is a distance, never a price
+        self.assertEqual(re.findall(r"\d+\.\d+(?!\d*%)", out), [], out)
+        self.open_day()
+        self.assertEqual(len(self.said("candles", "1h", "3").splitlines()), 4)
+        out = self.said("where")
+        self.assertIn("at 163.21", out)
+        self.assertIn("NOT BLIND: Claude opened this day", out)
+        self.said("pos", "short", "100", "101", "98")
+        self.assertFalse(self.skill()[-1]["blind"])
 
     def test_near_draws_the_closest_zones_or_says_there_is_none(self):
         out = self.said("near", "1h")  # quiet candles: nothing to draw
@@ -576,6 +605,7 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("Set blind: 0 played", self.said("score"))
 
     def test_a_quiet_hour_before_the_moment_still_has_its_last_candle(self):
+        self.open_day()
         self.minutes = [m for m in self.minutes if m[0] < self.NOW - HOUR]
         self.assertIn("d+0 Tue 07:55", self.said("candles", "5m", "1"))
         self.assertEqual(len(self.said("candles", "5m", "3").splitlines()), 4)
@@ -605,13 +635,14 @@ class ClaudesCommands(base.ServerCase):
 
     def test_a_position_says_its_order_and_how_far_it_is(self):
         self.assertIn(
-            "limit, the price is 100.00, 1.0% away.",
+            "limit, 1.0% away.",
             self.said("pos", "long", "99", "98", "102"),
         )
         self.assertIn("stop order", self.said("pos", "long", "150", "140", "170"))
         self.assertIn("at the market", self.said("pos", "short", "100", "101", "98"))
 
     def test_the_skill_draws_a_file_in_berlin_time(self):
+        self.open_day()
         pts = [{"t": "09:00", "p": p} for p in (100, 99, 102)]
         items = {"drawings": [{"tool": "long", "points": pts, "at": "09:05"}]}
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
@@ -627,7 +658,7 @@ class ClaudesCommands(base.ServerCase):
         self.assertNotIn("102.0", out)
         self.said("go", "+1")
         self.assertIn(
-            "long at d+0 Tue 09:00: entry 100.0, stop 99.0, target 102.0 (2.00R), shown from d+0 Tue 09:05",
+            "long at d+0 Tue 09:00: entry 100.00, stop 99.00, target 102.00 (2.00R), shown from d+0 Tue 09:05",
             self.said("where"),
         )
 

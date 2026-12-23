@@ -176,13 +176,17 @@ class ShownCharts(test_server.ServerCase):
         )
         self.assertEqual(status, 200)
         self.assertGreater(got["at"], 0)
+        png = shown_charts.last()["png"]
+        self.assertNotIn(png, said("where"))  # the day is blind: no picture of it
+        said("open")
+        self.addCleanup(os.remove, os.path.join(day_playground._dir(), "opened.txt"))
         out = said("where")
-        self.assertIn("Picture: " + shown_charts.last()["png"], out)
+        self.assertIn("Picture: " + png, out)
         self.assertIn(": 5m, at d+0 Mon 09:15 Berlin", out)
         self.assertIn("#1 Claude's number '1': d+0 Mon 09:00 at 100", out)
         self.assertIn(
-            "#2 selected candles A on 5m: 2 candles, first d+0 Mon 09:00, last d+0 Mon 09:05, ends d+0 Mon 09:10, highest wick 101.5, "
-            "lowest wick 99.5, open 100.0, close 101.0, the one he picked",
+            "#2 selected candles A on 5m: 2 candles, first d+0 Mon 09:00, last d+0 Mon 09:05, ends d+0 Mon 09:10, highest wick 101.50, "
+            "lowest wick 99.50, open 100.00, close 101.00, the one he picked",
             out,
         )
 
@@ -281,8 +285,8 @@ class NothingLater(test_server.ServerCase):
         self.assertIn(
             "1 candle, first d+0 Mon 09:00, last d+0 Mon 09:00, ends d+0 Mon 09:05", his
         )
-        self.assertIn("highest wick 105.0, lowest wick 99.0", his)
-        self.assertIn("close 104.5", his)
+        self.assertIn("highest wick 75% over price, lowest wick 65% over price", his)
+        self.assertIn("close 74% over price", his)
         self.assertIn("1 drawing lies after this moment.", his)
         for later in ("999", "888", "777", "666", " 11"):
             self.assertNotIn(later, his)

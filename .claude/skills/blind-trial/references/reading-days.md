@@ -10,9 +10,15 @@ counts the pattern over years.
   last price before the day), a weekday and a clock time. Never a market, never a date.
 - **Never look behind it.** Do not open `cockpit/data/playground/sealed.txt`, the price history or a chart of a real market
   to find out which day it is. Do not guess the market aloud. If you believe you know the day, say so and deal another.
-- What this cannot stop, said to him plainly: the history is on this computer, so an agent with file access could dig. A
-  famous year may still be known by its shape. So the real test (below) runs an agent that has this one command and nothing
-  else. The season can be worked out too, from the hour a week opens. Do not reason about it.
+- **The wall.** Claude knows old charts by heart: from a year of weekly candles it named market and month on 21 of 21 days.
+  Two days of exact candles with the far levels still named 15 of 42. So on a blind day Claude gets no candle and no price: the
+  scripts draw, and say the side, the distance and how often price came back. He judges with his eyes. **Never take a
+  screenshot of a blind chart, on any timeframe**, never read its candles another way, and ask him for no picture of it. A
+  picture he pastes himself can give the day away: say so if it does.
+- **When he is done with a day**, `open` lets Claude read its candles, to learn why a zone was wrong. The day is never blind
+  again.
+- What this cannot stop, said to him plainly: the history is on this computer, so an agent with file access could dig. So the
+  real test (below) runs an agent that has this one command and nothing else. The season can be worked out too, from the hour a week opens. Do not reason about it.
 - The chart goes 52 weeks back and 26 weeks past the day, the same for every day. The end of the candles says nothing.
 - A day once played further is known. The command says "NOT BLIND" and counts what is set there apart. Deal a new day for a
   trade that should count.
@@ -27,7 +33,7 @@ browser for what a command does.
 | Deal a day, another | `deal`, `deal next` |
 | Know where he is | `where` (his drawings too, whenever he says "here" or "this one") |
 | Read the chart | `read` for every timeframe, `read --tf 4h 1h` for two (a third of the text) |
-| Check candles | `candles 15m 8` |
+| Learn from a day he is done with | `open`, then `candles 1h 48` |
 | Move his chart | `go 14:00`, `go +4 --tf 15m`, `go --tf 4h --show 120` |
 | Draw | `zone 1h demand "d-1 21:00"` (the last pause candle, the zone his way), `line 101.2 Asia high`, `note "d+0 07:00" 99.8 the turn`, `select 15m 13:00 13:45 A` |
 | The closest demand and supply | `near 4h` (one timeframe at a time) |
@@ -40,8 +46,8 @@ never from a picture. A picture is for how the chart looks to him.
 
 ## How a day goes
 
-1. `deal`. Then the weekly, the daily, 4H, 1H, 15m in that order. On each: `go --tf <tf> --show 120` so the whole move and
-   its left side are in view, say in two sentences what is there, and draw the one or two zones that matter.
+1. `deal`. Then the weekly, the daily, 4H, 1H, 15m in that order. On each: `near <tf>`, then `go --tf <tf> --show 70` so the whole move and
+   its left side are in his view, and say in two sentences what the script found.
 2. No trade plan until he asks. He says when to go down a timeframe.
 3. Before a trade, write the checklist (below) with yes or no on each line, and what would make you wrong. This is written
    before `play`, never after.

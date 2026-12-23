@@ -6,7 +6,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   where                         the chart he copied last, then the day, the moment and the timeframe on his screen, and every
                                 drawing on it in numbers
   read [--tf 4h ...]            what the code sees at the moment: structure, breaks, zones, gaps, liquidity, levels, sessions
-  candles TF [N]                the last N candles in numbers (12 when not said)
+  open                          he is done with the day: Claude may read its candles, and it is never blind again
+  candles TF [N]                the last N candles in numbers (12 when not said), of an open day only
   go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back, the last N in view
   zone TF demand|supply TIME [TIME]          the zone his way that holds a candle, its whole pause (two TIMEs: those
                                 candles from the highest to the lowest wick)
@@ -62,6 +63,13 @@ from http_utils import HttpError  # noqa: E402
 MIN = 60000
 BERLIN = ZoneInfo("Europe/Berlin")
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440, "1w": 10080}
+# The wall (23 Dec 2026: "this happened again, we can't have that no more we should solve it now"). Claude knows old charts by
+# heart. A year of weekly candles named the market and the month on 21 of 21 days. Two days of exact candles, or the far
+# distances, named next to none, but both together still named 15 of 42. So while a day is blind Claude gets no candle and no
+# price: what the scripts found, on which side, and how far off. `open` ends the day for him to be learned from, and it is
+# never blind again. The code always sees everything, and he judges with his own eyes.
+KNOWN = 2 * 1440 * MIN
+NO_LOOK = "Claude takes no screenshot of a blind chart. He looks, the scripts draw."
 LONG_TEXT = ("text", "note")  # words of up to 500 characters, any other tool's 80
 
 
@@ -224,14 +232,66 @@ def berlin(ms):
     )
 
 
-def price(p):
+def whole(p):
     """A price without the tail a drag leaves behind."""
     return f"{p:.8g}" if isinstance(p, float) and p != round(p, 6) else str(p)
 
 
-def say_drawing(d, start):
-    """One drawing in words. start: the shown 00:00 of a blind day, or None for whole Berlin dates."""
+def _opened():
+    return os.path.join(P._dir(), "opened.txt")
+
+
+def is_open(day_id):
+    """Whether he is done with the day and Claude may look at it."""
+    try:
+        with open(_opened(), encoding="ascii") as f:
+            return day_id in f.read().split()
+    except OSError:
+        return False
+
+
+def cmd_open(_a):
+    w = here()
+    if not is_open(w["id"]):
+        os.makedirs(P._dir(), exist_ok=True)
+        with open(_opened(), "a", encoding="ascii") as f:
+            f.write(w["id"] + "\n")
+    print(
+        "Open: Claude may read its candles now. Nothing set on it from here on is blind."
+    )
+
+
+def walled(w):
+    """(a time in words, a price in words) of the day on his screen: exact once it is open, before that the side and the
+    distance only."""
+    now = w["moment"]
+    if is_open(w["id"]):
+        return (lambda ms: clock(ms, w["start"])), (lambda p: f"{p:.2f}")
+    rows = bars_at(w, "5m", 1)
+    p0 = rows[-1][4] if rows else None
+
+    def at(ms):
+        return clock(ms, w["start"]) if ms > now - KNOWN else "an earlier candle"
+
+    def px(p):
+        if not p0:
+            return "a price"
+        off = abs(p / p0 - 1) * 100
+        far = f"{off:.0f}%" if off >= 10 else f"{off:.1f}%"
+        return f"{far} {'over' if p > p0 else 'under'} price"
+
+    return at, px
+
+
+def say_drawing(d, start, w=None):
+    """One drawing in words. start: the shown 00:00 of a blind day, or None for whole Berlin dates. w: the day on his
+    screen, for Claude behind the wall."""
     at = (lambda ms: clock(ms, start)) if start is not None else berlin
+    price = whole
+    if w:
+        at, price = walled(w)
+        if d.get("zone") and not is_open(w["id"]):
+            return f"rect {(d.get('style') or {}).get('text')!r}"  # its edges are for his eyes
     pts = d.get("points") or []
     t = d.get("tool")
     text = (d.get("style") or {}).get("text") or d.get("text") or ""
@@ -284,11 +344,15 @@ def say_shown():
         print("The chart he copied last is of a day from before the days were blind.")
         return
     day = play.get("start")
+    w = {**play, "moment": f.get("moment") or day} if play else None
     at = (lambda ms: clock(ms, day)) if play else berlin
     what = " ".join(x for x in (f.get("coin"), f.get("tf")) if x)
     when = f", at {at(f['moment'])} Berlin" if f.get("moment") else ", live"
     print(f"The chart he copied last, {berlin(f['at'])} Berlin: {what}{when}")
-    print(f"  Picture: {f['png']}")
+    if play and not is_open(play["id"]):
+        print(f"  Its picture is not for Claude. {NO_LOOK}")
+    else:
+        print(f"  Picture: {f['png']}")
     if play:
         print(f"  Day: {play['id']}")
     ds = [d for d in f.get("drawings") or [] if isinstance(d, dict)]
@@ -297,7 +361,7 @@ def say_shown():
         who = "Claude's " if d.get("by") == "claude" else ""
         mark = ", the one he picked" if d.get("id") == f.get("selected") else ""
         off = "" if d.get("shown", True) else ", not shown now"
-        print(f"    #{d.get('n')} {who}{say_drawing(d, day)}{mark}{off}")
+        print(f"    #{d.get('n')} {who}{say_drawing(d, day, w)}{mark}{off}")
     say_later(f.get("later") or 0)
 
 
@@ -316,16 +380,16 @@ def cmd_where(_a):
     skill = [x for x in (known(d, now, minutes) for d in skill) if x]
     print(f"His drawings: {len(mine)}")
     for i, d in enumerate(mine):
-        print(f"  #{i + 1} " + say_drawing(d, start))
+        print(f"  #{i + 1} " + say_drawing(d, start, w))
     say_later(len(got["mine"]) - len(mine))
     print(f"The skill's drawings: {len(skill)}")
     for i, d in enumerate(skill):
         print(
             f"  #{len(mine) + i + 1} "
-            + say_drawing(d, start)
-            + f", shown from {clock(d.get('at', 0), start)}"
+            + say_drawing(d, start, w)
+            + f", shown from {walled(w)[0](d.get('at', 0))}"
             + (
-                f", HE CHANGED IT, Claude drew {points_of(d, start)}"
+                f", HE CHANGED IT, Claude drew {points_of(d, w)}"
                 if d.get("was")
                 else ""
             )
@@ -334,11 +398,14 @@ def cmd_where(_a):
     say_shown()
 
 
-def points_of(d, start):
-    return " to ".join(f"{q['p']:g} at {clock(q['t'], start)}" for q in d["was"])
+def points_of(d, w):
+    at, px = walled(w)
+    return " to ".join(f"{px(q['p'])} at {at(q['t'])}" for q in d["was"])
 
 
 def say_far(w):
+    if is_open(w["id"]):
+        print("NOT BLIND: Claude opened this day to learn from it.")
     if w.get("far", 0) > w["moment"]:
         print(
             f"NOT BLIND: this day was already seen up to {clock(w['far'], w['start'])}."
@@ -485,7 +552,10 @@ def cmd_clear(a):
 
 def add(w, d):
     P.save_skill(w["id"], P.drawings(w["id"])["skill"] + [d])
-    print("Drawn: " + say_drawing(d, w["start"]))
+    if d.get("zone") and not is_open(w["id"]):
+        print(f"Drawn: {d['style']['text']}")  # its edges are for his eyes
+    else:
+        print("Drawn: " + say_drawing(d, w["start"], w))
 
 
 def cmd_deal(a):
@@ -521,8 +591,12 @@ def cmd_go(a):
         raise SystemExit("--show: how many candles, 1 to 1000.")
     if not blind_days.candles(w["id"], "1m", to - 1440 * MIN, to - 1)["candles"]:
         raise SystemExit("No candles there. A day has 52 weeks before it, 26 after.")
+    if to < w["start"] - 7 * 1440 * MIN:
+        raise SystemExit("Claude goes no further back than a week before the day.")
     w = P.send_to(w["id"], to, tf, a.show * step if a.show else None)
     print(f"{tf}, at {clock(to, w['start'])}.")
+    if not is_open(w["id"]):
+        print(NO_LOOK)
     say_far(w)
 
 
@@ -548,6 +622,7 @@ def cmd_read(a):
         "start": w["start"],
         "bars": {tf: bars_at(w, tf, 1000) for tf in every},
         "show": tfs,
+        "quiet": not is_open(w["id"]),
     }
     print(ask_node(ask).rstrip())
 
@@ -556,14 +631,18 @@ def cmd_candles(a):
     w = here()
     if a.tf not in TF_MIN or not 1 <= a.n <= 200:
         raise SystemExit(f"candles TF N: {', '.join(TF_MIN)}, and 1 to 200 of them.")
+    if not is_open(w["id"]):
+        raise SystemExit(
+            "The day is blind, so Claude gets no candles. Once he is done with it: open."
+        )
     rows = bars_at(w, a.tf, a.n)
     if not rows:
         raise SystemExit("No candles at this moment.")
-    print("open time, open, high, low, close, volume (100 is usual for 5 minutes)")
+    print("open time, open, high, low, close")
     # two decimals are a hundredth of a percent. Every figure would let a market's own price step be read off
     px = lambda p: f"{p:.2f}" if p >= 10 else f"{p:.4g}"  # noqa: E731
     for c in rows:
-        print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}  {c[5]:.3g}")
+        print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}")
 
 
 ZONE_FILL = {"demand": "rgba(8, 153, 129, 0.2)", "supply": "rgba(247, 82, 95, 0.2)"}
@@ -616,7 +695,7 @@ def cmd_zone(a):
     else:
         t, lo, hi, n = turn_of(w, a.tf, a.side, a.first)
     draw_zone(w, a.tf, a.side, t, lo, hi)
-    print(f"  {n} candle{'' if n == 1 else 's'}, {lo:g} to {hi:g}.")
+    print(f"  {n} candle{'' if n == 1 else 's'}.")
 
 
 def draw_zone(w, tf, side, t, lo, hi):
@@ -659,8 +738,9 @@ def cmd_near(a):
             continue
         draw_zone(w, tf, side, z["t"], z["lo"], z["hi"])
         gap = max(z["lo"] - price, price - z["hi"]) / price * 100
+        far = f"{gap:.1f}% away" if gap < 10 or is_open(w["id"]) else "far away"
         print(
-            f"  {z['n']} candles, {gap:.1f}% away, price came back "
+            f"  {z['n']} candles, {far}, price came back "
             f"{z['tested']} time{'' if z['tested'] == 1 else 's'}."
         )
 
@@ -806,9 +886,9 @@ def cmd_pos(a):
     t = w["moment"]
     pts = [{"t": t, "p": a.entry}, {"t": t, "p": a.stop}, {"t": t, "p": a.target}]
     order, p = order_of(w, side, t, a.entry, a.stop)
-    blind = w.get("far", t) <= t
+    blind = w.get("far", t) <= t and not is_open(w["id"])
     add(w, made(a.side, pts, t, set=t, blind=blind))
-    print(f"  {order}, the price is {p:.2f}, {abs(a.entry / p - 1) * 100:.1f}% away.")
+    print(f"  {order}, {abs(a.entry / p - 1) * 100:.1f}% away.")
     if not blind:
         say_far(w)
 
@@ -909,7 +989,7 @@ def cmd_undo(_a):
     if not last:
         raise SystemExit("Nothing of Claude's is on this day.")
     P.save_skill(w["id"], [d for d in got if d is not last])
-    print("Taken away: " + say_drawing(last, w["start"]))
+    print("Taken away: " + say_drawing(last, w["start"], w))
 
 
 def main(argv=None):
@@ -919,7 +999,7 @@ def main(argv=None):
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("where", "score", "undo", "zones"):
+    for name in ("where", "score", "undo", "zones", "open"):
         sub.add_parser(name)
     for name in ("draw", "clear"):
         p = sub.add_parser(name)

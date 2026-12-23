@@ -31,7 +31,8 @@ const clip = (page) => page.evaluate(async () => {
   return { types: it.types, w: im.width, h: im.height, bytes: b.size, clear, dark, b64: await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(b); }) };
 });
 const keepShot = (name, b64) => { if (SHOTS) fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(b64, "base64")); };
-const where = (app) => execFileSync("python", [path.join(__dirname, "..", "tools", "playground.py"), "where"], { env: { ...process.env, NEXUS_JOURNAL_DIR: app.dir, PYTHONIOENCODING: "utf-8" }, encoding: "utf-8", windowsHide: true }).replace(/\r/g, "");
+const playground = (app, cmd) => execFileSync("python", [path.join(__dirname, "..", "tools", "playground.py"), cmd], { env: { ...process.env, NEXUS_JOURNAL_DIR: app.dir, PYTHONIOENCODING: "utf-8" }, encoding: "utf-8", windowsHide: true }).replace(/\r/g, "");
+const where = (app) => playground(app, "where");
 
 test.describe("a run of candles", () => {
   test.beforeEach(chartStart);
@@ -178,8 +179,9 @@ test.describe("a day of the playground", () => {
     await open(page, app); await mark(page, 13, 2); const t = await truth(page, 13, 2); await shot(page, "playground-selection"); await expect.poll(async () => (await (await page.request.get(`${app.url}/api/playground/drawings?id=${BLIND_ID}`)).json()).mine.length).toBe(1);
     expect(await page.evaluate(() => ChartShare.textOf(ChartView.tools.list[0]))).not.toMatch(/2024|Mar/); await page.evaluate(() => { window.__words = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { window.__words.push(String(s)); return f.call(this, s, ...a); }; });
     await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/chart/shown") && /"facts"/.test(r.request().postData() || "")), page.evaluate(() => ChartShare.copy(ChartView.tools.list[0]))]); const said = await page.evaluate(() => window.__words.join(" ")); expect(said).toContain("5m"); expect(said).not.toMatch(/BTC|Dollar|Kraken|BLIND/); expect(said).toContain("Tue 10:00"); expect(said).not.toMatch(/2024|\bMar\b/);
+    const blind = where(app); expect(blind).not.toContain("Picture:"); expect(blind).not.toMatch(/\d+\.\d+(?!\d*%)/); playground(app, "open"); // while the day is blind Claude gets no picture and no price of it
     const out = where(app); if (SHOTS) fs.copyFileSync(/Picture: (.+)/.exec(out)[1].trim(), `${SHOTS}/picture-playground.png`); expect(out).toContain(path.join("playground", "shown")); expect(out).toContain(`Day ${BLIND_ID}`); expect(out).not.toMatch(/BTC|2024/);
-    const line = `selected candles A on 5m: 12 candles, first d+0 Tue 08:55, last d+0 Tue 09:50, ends d+0 Tue 09:55, highest wick ${t.high}, lowest wick ${t.low}, open ${t.open}, close ${t.close}`; expect(out.split(line)).toHaveLength(3); // in what he showed, and in his drawings of the day
+    const line = `selected candles A on 5m: 12 candles, first d+0 Tue 08:55, last d+0 Tue 09:50, ends d+0 Tue 09:55, highest wick ${t.high.toFixed(2)}, lowest wick ${t.low.toFixed(2)}, open ${t.open.toFixed(2)}, close ${t.close.toFixed(2)}`; expect(out.split(line)).toHaveLength(3); // in what he showed, and in his drawings of the day
   });
   test("he corrects a zone Claude drew: it is kept over a reload under its link, and where says both", async ({ app, page }) => {
     const nine = Date.parse("2024-03-05T08:00Z"), dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true }); await open(page, app);

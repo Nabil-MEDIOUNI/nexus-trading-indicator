@@ -29,6 +29,13 @@ test("every timeframe in words, by days from the start, with no date and in few 
   }
 });
 
+test("the wall: a time and a price are said of the last two days only, of older ones the side and the distance", () => {
+  const b = bars(), said = read({ moment: NOW, start: START, bars: b });
+  for (const m of said.matchAll(/d([+-]\d+) \w{3} (\d\d):(\d\d)/g)) assert.ok(Number(m[1]) * 1440 + Number(m[2]) * 60 + Number(m[3]) >= 540 - 2880, m[0]);
+  for (const n of ["WEEKLY", "DAILY", "4H"]) assert.match(said, new RegExp(`^${n}: [^\\d]*$`, "m")); // no old range in numbers
+  assert.doesNotMatch(said, /undefined|NaN/);
+});
+
 test("one timeframe asked, one timeframe said, the same words as in the full reading", () => {
   const all = read({ moment: NOW, start: START, bars: bars() }).split("\n"), one = read({ moment: NOW, start: START, bars: bars(), show: ["1h"] }).split("\n");
   assert.equal(one.filter((l) => /^\S/.test(l)).length, 2); for (const l of one) assert.ok(all.includes(l), l);

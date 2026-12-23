@@ -14,7 +14,8 @@ command prints, uses the id and the shown day:
   right   and it ends 26 weeks after the day, for every day. Up to the present, the distance to the last candle was the date.
 
 The sealed record is packed, not encrypted: no search, listing or glance shows a name. Opening it takes a deliberate step.
-A price history is public, so a famous year can still be known by its shape. docs/simulator.md says what that means."""
+A price history is public, and Claude knows most of it by its shape. The wall in tools/playground.py keeps that shape from
+Claude, and docs/simulator.md says what was measured."""
 
 import base64
 import functools
