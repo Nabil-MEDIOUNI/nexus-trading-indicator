@@ -33,7 +33,7 @@ const Indicators = (function () {
         show("equal", "Equal highs / lows"),
         { id: "eqThreshold", label: "Threshold (ATR)", type: "float", def: 0.1, min: 0.01, max: 1, step: 0.01, group: "Equal highs / lows" },
         show("table", "Market direction table"),
-        show("fvg", "Fair value gaps"), // on by default, the trader: "keep FVG enabled always"
+        show("fvg", "Fair value gaps", false), // off by default with the three below (the trader, 2026-12-23: "have these disabled by default for our entire platform")
         { id: "fvg_strongMult", label: "Strong candle: body at least x the average", type: "float", def: 1.3, min: 1, max: 5, step: 0.1, group: "Fair value gaps" },
         { id: "fvg_lookback", label: "Average body over candles", type: "int", def: 20, min: 5, max: 200, group: "Fair value gaps" },
         { id: "fvg_minGapPct", label: "Minimum gap (% of price)", type: "float", def: 0.1, min: 0, max: 5, step: 0.01, group: "Fair value gaps" },
@@ -49,7 +49,7 @@ const Indicators = (function () {
         { id: "fvg_htfPerSide", label: "Nearest gaps per side, higher timeframes", type: "int", def: 1, min: 1, max: 30, group: "Fair value gaps" },
         { id: "fvg_fresh", label: "Only gaps price has not come back into", type: "bool", def: true, group: "Fair value gaps" },
         { id: "fvg_minAtr", label: "Minimum gap height (x ATR 14, 0 = off)", type: "float", def: 0.25, min: 0, max: 5, step: 0.05, group: "Fair value gaps" },
-        show("liquidity", "Liquidity Swings"),
+        show("liquidity", "Liquidity Swings", false),
         { id: "liq_length", label: "Pivot lookback", type: "int", def: 14, min: 1, max: 100, group: "Liquidity Swings" },
         { id: "liq_area", label: "Swing area", type: "select", def: "Wick Extremity", options: ["Wick Extremity", "Full Range"], group: "Liquidity Swings" },
         { id: "liq_filter", label: "Filter areas by", type: "select", def: "Count", options: ["Count", "Volume"], group: "Liquidity Swings" },
@@ -84,11 +84,11 @@ const Indicators = (function () {
     },
   };
   const START = ["nexus", "volume"];
-  let st = { added: START.slice(), values: {}, v: 9 };
+  let st = { added: START.slice(), values: {}, v: 10 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.added)) {
-      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 9 };
+      st = { added: s.added.filter((k) => DEFS[k]), values: s.values || {}, v: 10 };
       if (!s.v || s.v < 2) {
         // until 2026-10-03 FVG, Liquidity Swings, S/R channels and RSI were indicators of their own: their values move into Nexus
         const nx = (st.values.nexus = st.values.nexus || {});
@@ -114,6 +114,9 @@ const Indicators = (function () {
       if (!s.v || s.v < 8) { if (!st.added.includes("volume")) st.added.push("volume"); }
       // the fair value gaps on again, once, also where an earlier step hid them (the trader: "keep FVG enabled always")
       if (!s.v || s.v < 9) { const nx = (st.values.nexus = st.values.nexus || {}); nx.fvg = true; }
+      // 2026-12-23: the fair value gaps, the liquidity swings, the S/R channels and the RSI off, once, also where they were on
+      // before. The trader can switch each on again
+      if (!s.v || s.v < 10) Object.assign((st.values.nexus = st.values.nexus || {}), { fvg: false, liquidity: false, srchannel: false, rsi: false });
     }
   } catch (e) { /* storage blocked */ }
   const subs = [];

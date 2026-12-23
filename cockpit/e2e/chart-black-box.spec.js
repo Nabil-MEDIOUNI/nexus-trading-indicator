@@ -140,7 +140,7 @@ test.describe("a run of candles", () => {
 test.describe("a position", () => {
   const D = 86400000, M = 60000;
   // the desk's minutes made up: price stands at the entry, and on day `day` the answer's minute touches what the test says
-  const minutes = async (page, at, holes = []) => { const asked = []; await page.route(/\/api\/candles\?.*tf=1m/, (r) => { const u = new URL(r.request().url()), a = +u.searchParams.get("from"), b = +u.searchParams.get("to"); asked.push((b - a) / M + 1); const out = []; if ((b - a) / M + 1 > 5000) return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "bad_request", message: "That range holds more than 5000 candles." }) }); for (let t = Math.ceil(a / M) * M; t <= b && t < at.until; t += M) out.push([t, ...at.bar(t), 1]); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf: "1m", candles: out, forming: null, holes: holes.filter((h) => h[1] >= a && h[0] <= b), complete: true, gone: false, missing: false, closedOnly: true }) }); }); return asked; };
+  const minutes = async (page, at, holes = []) => { const asked = []; await page.route(/\/api\/candles\?.*tf=1m/, (r) => { const u = new URL(r.request().url()), a = +u.searchParams.get("from"), b = +u.searchParams.get("to"); asked.push((b - a) / M + 1); const out = []; if ((b - a) / M + 1 > 5000) return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "bad_request", message: "That range holds more than 5000 candles." }) }); for (let t = Math.ceil(a / M) * M; t <= b && t < at.until; t += M) if (!at.has || at.has(t)) out.push([t, ...at.bar(t), 1]); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ coin: "ALGO", tf: "1m", candles: out, forming: null, holes: holes.filter((h) => h[1] >= a && h[0] <= b), complete: true, gone: false, missing: false, closedOnly: true }) }); }); return asked; };
   const long = (e, p) => ({ id: "p", tool: "long", points: [{ t: e.time, p }, { t: e.time, p: p * 0.95 }, { t: e.time, p: p * 1.1 }, { t: e.time + 20 * 900000, p }] });
 
   test("a trade of days asks in windows the desk allows and is played to its end", async ({ page }) => {
@@ -154,9 +154,29 @@ test.describe("a position", () => {
     for (const [first, second, want] of [["up", "down", "Closed +2.00R"], ["down", "up", "Closed -1.00R"], ["both", "up", "Closed -1.00R"]]) { await minutes(page, { until: now, bar: (t) => (t === k + 2 * M ? end[first] : t === k + 5 * M ? end[second] : [p, p * 1.001, p * 0.999, p]) }); await page.evaluate(() => CandleClient.clear && CandleClient.clear()); const q = { ...long(e, p + (first === "down" ? 1e-6 : first === "both" ? 2e-6 : 0)) }; q.points[0].t = q.points[1].t = q.points[2].t = e.time + (first === "down" ? M : first === "both" ? 2 * M : 0); await place(page, [q]); await expect.poll(() => stateOf(page), { timeout: 15000 }).toBe(want); await page.unroute(/\/api\/candles\?.*tf=1m/); }
   });
 
-  test("minutes the desk does not have: it says so, never a result", async ({ page }) => {
+  test("a gap with candles after it: the colour goes on with them to the end, and the state names the gap", async ({ page }) => {
+    // the trader, 23 Dec 2026: "the color is not following", on a long that stopped at 5 hours without candles
+    await openChart(page); const now = await page.evaluate(() => Date.now()), e = { time: Math.floor((now - 5 * D) / 900000) * 900000 }, p = 1, gap = e.time + 1.5 * D, back = gap + 332 * M, hit = back + D;
+    const look = () => page.evaluate(() => { const T = ChartView.tools, d = T.list[0], L = T.lookOf(d); return { t2: L.fill && L.fill.t2, p2: L.fill && L.fill.p2, end: L.end }; });
+    const bar = (t) => (t === hit ? [p, p, p * 0.94, p] : t >= back ? [p, p * 0.99, p * 0.97, p * 0.98] : [p, p * 1.001, p * 0.999, p]);
+    await minutes(page, { until: now, bar, has: (t) => t < gap || t >= back }, [[gap, back - M]]); await place(page, [long(e, p)]);
+    await expect.poll(() => stateOf(page), { timeout: 15000 }).toMatch(/^Closed -1\.00R, no candles from \d\d \w+ 2026, \d\d:\d\d$/);
+    const L = await look(); expect(L.t2).toBe(hit); expect(L.p2).toBeCloseTo(0.95, 9); expect(L.end).toBeGreaterThanOrEqual(hit); await shot(page, "past-a-gap");
+  });
+
+  test("a trade of years is played to its end in a few reads", async ({ page }) => {
+    await openChart(page); const now = await page.evaluate(() => Date.now()), H = 3600000, e = { time: Math.floor((now - 1500 * D) / 900000) * 900000 }, p = 1, hit = e.time + 1200 * D + 77 * M, hours = [];
+    const asked = await minutes(page, { until: now, bar: (t) => (t === hit ? [p, p * 1.12, p, p] : [p, p * 1.001, p * 0.999, p]) });
+    await page.route(/\/api\/candles\?.*tf=1h/, (r) => { const u = new URL(r.request().url()), a = +u.searchParams.get("from"), b = Math.min(+u.searchParams.get("to"), now); if (b - a < 1000 * H) return r.fallback(); hours.push(a); const out = []; for (let t = Math.ceil(a / H) * H; t <= b; t += H) out.push([t, p, t <= hit && hit < t + H ? p * 1.12 : p * 1.001, p * 0.999, p, 1]); return r.fulfill({ json: { coin: u.searchParams.get("coin"), tf: "1h", candles: out, forming: null, holes: [], complete: true, gone: false, missing: false, closedOnly: true } }); });
+    await place(page, [long(e, p)]); await expect.poll(() => stateOf(page), { timeout: 20000 }).toBe("Closed +2.00R"); expect(await page.evaluate(() => ChartView.tools.lookOf(ChartView.tools.list[0]).fill.t2)).toBe(hit);
+    expect(asked.length).toBeLessThan(9); expect(hours.length).toBeLessThan(12);
+  });
+
+  test("minutes the desk does not have, and none after them: it says so, never a result", async ({ page }) => {
     await openChart(page); const now = await page.evaluate(() => Date.now()), e = { time: Math.floor((now - 5 * D) / 900000) * 900000 }, p = 1, gap = e.time + 3 * D;
-    await minutes(page, { until: now, bar: (t) => (t > gap + 60 * M ? [p, p * 1.2, p, p] : [p, p * 1.001, p * 0.999, p]) }, [[gap, gap + 60 * M]]); await place(page, [long(e, p)]);
+    await minutes(page, { until: now, bar: () => [p, p * 1.001, p * 0.999, p], has: (t) => t < gap }, [[gap, now]]);
+    await page.route(/\/api\/candles\?.*tf=5m/, (r) => { const u = new URL(r.request().url()), a = +u.searchParams.get("from"), b = +u.searchParams.get("to"); return b < gap || a < e.time ? r.fallback() : r.fulfill({ json: { coin: "ALGO", tf: "5m", candles: [], forming: null, holes: [[a, b]], complete: true, gone: false, missing: false, closedOnly: true } }); }); // nor 5m ones
+    await place(page, [long(e, p)]);
     await expect.poll(() => stateOf(page), { timeout: 15000 }).toMatch(/^Not known: no 1m candles from \d\d \w+ 2026, \d\d:\d\d$/); await shot(page, "not-known");
   });
 });

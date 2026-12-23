@@ -31,4 +31,8 @@ const barFaults = (page) => page.evaluate(() => {
   return bad;
 });
 
-module.exports = { chartStart, openChart, at, bar, barFaults };
+// The gaps, the liquidity swings, the S/R channels and the RSI are off by default (the trader, 2026-12-23). A test that reads what
+// they draw starts with them on
+const partsOn = (page, parts = ["fvg", "liquidity"]) => page.addInitScript((l) => { try { if (!localStorage.getItem("nexusIndicators")) localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: { nexus: Object.fromEntries(l.map((k) => [k, true])) }, v: 10 })); } catch (e) { /* storage blocked */ } }, parts);
+
+module.exports = { partsOn, chartStart, openChart, at, bar, barFaults };

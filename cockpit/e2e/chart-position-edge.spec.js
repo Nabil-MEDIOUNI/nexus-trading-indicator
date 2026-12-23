@@ -45,17 +45,25 @@ async function endedLater(page) {
   await settled(page, /^Closed/); const l = await holds(page);
   expect(l.edge - l.drawn).toBeGreaterThan(20); // the trade went on past the drawn width
   expect(await cursor(page, l.drawn, l.zone)).toBe("pointer"); // the old edge is the middle of the box now: it moves the box
-  await drag(page, l.edge, l.y, -60); // the box reaches as far as the trade went: nothing to make shorter
-  expect(await look(page)).toMatchObject({ width: l.width, end: l.end });
-  await drag(page, l.edge, l.y, 50); // from where it is shown
-  const wide = await look(page); expect(Math.abs(wide.edge - (l.edge + 50))).toBeLessThan(12); expect(wide.width).toBe(wide.end);
+  // his to make thinner than the trade (the trader, 23 Dec 2026: "it should be fluid"): the edge stays where he left it, the
+  // colour ends at the candle under it, the result stays the trade's
+  const by = (l.edge - l.left) * 0.4; await drag(page, l.edge, l.y, -by);
+  const candle = await page.evaluate(() => ChartView.chart.chart.timeScale().options().barSpacing); // the edge goes from candle to candle
+  const thin = await look(page); expect(Math.abs(thin.edge - (l.edge - by))).toBeLessThan(Math.max(12, candle + 1)); expect(thin.width).toBe(thin.end); expect(thin.end).toBeLessThan(l.trade);
+  expect(thin.trade).toBeLessThanOrEqual(thin.end); expect(thin.state).toBe(l.state); expect(await cursor(page, thin.edge, thin.y)).toBe("ew-resize");
+  await drag(page, (thin.edge + thin.left) / 2, thin.zone, -30); // moved whole it keeps the width he gave it
+  const there = await look(page); expect(there.end).toBe(there.width); expect(Math.abs(there.edge - there.left - (thin.edge - thin.left))).toBeLessThan(candle + 1);
+  expect(there.end).toBeLessThan(thin.end);
+  await page.keyboard.press("Control+z"); expect((await look(page)).end).toBe(thin.end);
+  await drag(page, thin.edge, thin.y, l.edge - thin.edge + 50); // and wider than the trade again
+  const wide = await look(page); expect(Math.abs(wide.edge - (l.edge + 50))).toBeLessThan(Math.max(12, candle + 1)); expect(wide.width).toBe(wide.end);
 }
 async function endedInside(page) {
   expect(await put(page, 26, true)).toBe(true);
   await settled(page, /^Closed/); const l = await holds(page);
   expect(l.trade).toBeLessThan(l.width); expect(Math.abs(l.edge - l.drawn)).toBeLessThan(0.5);
-  await drag(page, l.edge, l.y, -(l.edge - l.left) + 4); // all the way to the entry: it stops where the trade ended
-  const short = await look(page); expect(short.end).toBe(l.trade); expect(short.width).toBe(l.trade);
+  await drag(page, l.edge, l.y, -(l.edge - l.left) + 4); // all the way to the entry: one candle wide, the least there is
+  const short = await look(page); expect(short.end).toBeLessThan(l.trade); expect(short.width).toBe(short.end); expect(short.edge).toBeGreaterThan(short.left + 1); expect(short.state).toBe(l.state);
   expect(await cursor(page, short.edge, short.y)).toBe("ew-resize");
 }
 async function openInAReplay(page) {

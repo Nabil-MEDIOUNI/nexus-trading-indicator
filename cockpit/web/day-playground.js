@@ -92,7 +92,24 @@
     if (c.moment() !== go.moment) await c.replay.startAt(go.moment);
     // the last candles asked fill the view, their whole height too, with room beside the newest so the Nexus table hides none
     // (23 Dec 2026: a price scale he had moved kept the zones out of sight)
-    if (go.fit) { c.chart.priceScale("right").applyOptions({ autoScale: true }); c.showLast(go.fit, 0.12); }
+    if (go.fit) { c.chart.priceScale("right").applyOptions({ autoScale: true }); c.showLast(go.fit, go.zones ? 0.2 : 0.12); }
+    // a map: Claude's zones and paths near price stand in the view too, the nearest first, as long as the candles keep about
+    // half of its height. A far zone waits out of sight until price comes nearer (the trader, 23 Dec 2026, of candles pressed flat by a
+    // zone 25 percent away: "how aweful the chart would look like"). A double click on the price scale fits the candles again
+    if (go.fit && go.zones) {
+      await new Promise((ok) => setTimeout(ok, 120)); // the drawings that came with this are in
+      const end = c.bars.at(-1); if (!end) return;
+      let lo = Infinity, hi = -Infinity; for (const b of c.bars) if (b.time >= end.time - go.fit) { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); }
+      const most = (hi - lo) * 1.6, held = (d) => (d.zone || d.way) && !(d.at > go.moment) || (["long", "short"].includes(d.tool) && d.at <= go.moment && d.at > go.moment - go.fit);
+      const grown = (d) => { const p = d.points.slice(0, 3).map((q) => q.p); return [Math.min(lo, ...p), Math.max(hi, ...p)]; };
+      let left = skill.filter(held);
+      while (left.length) {
+        left.sort((a, b) => { const [x, y] = grown(a), [u, v] = grown(b); return (y - x) - (v - u); });
+        const [a, b] = grown(left.shift()); if (b - a > most) break; lo = a; hi = b;
+      }
+      const pad = (hi - lo) * 0.05, scale = c.series.priceScale();
+      if (hi > lo) { scale.applyOptions({ autoScale: false }); scale.setVisibleRange({ from: lo - pad, to: hi + pad }); }
+    }
   }
   async function readSkill() {
     try {

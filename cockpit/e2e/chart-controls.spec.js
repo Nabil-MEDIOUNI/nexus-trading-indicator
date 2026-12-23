@@ -227,9 +227,9 @@ test.describe("on the live chart", () => {
     await page.evaluate(() => { const c = ChartView.chart; c.replay.startAt(c.bars[c.bars.length - 60].time); });
     const st = () => page.evaluate(() => { const s = ChartView.chart.replay.state(); return { playing: s.playing, back: !!s.backward, moment: s.moment }; });
     await page.locator("#rpSpeed").selectOption("1");
-    await page.locator("#rpStep").click(); const a = (await st()).moment;
+    await page.locator("#rpStep").click(); const a = (await st()).moment; await page.locator("#rpStep").click(); const one = (await st()).moment - a;
     await page.keyboard.press("Space");
-    expect((await st()).playing).toBe(true); expect((await st()).moment).toBe(a); // it plays, no step of its own
+    expect((await st()).playing).toBe(true); expect((await st()).moment).toBe(a + 2 * one); // it plays: its first step at the press, no second one of the button's
     await page.keyboard.press("Space"); expect((await st()).playing).toBe(false);
     // a drawing tool in hand, then the timeframe clicked while it plays
     await page.locator('#dtBar [data-tool="rect"]').click(); await page.keyboard.press("Space"); expect((await st()).playing).toBe(true);

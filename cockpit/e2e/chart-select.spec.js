@@ -23,7 +23,7 @@ const truth = (page, a, b) => page.evaluate(([a, b]) => { const B = ChartView.ch
 const run = (page, i = 0) => page.evaluate((i) => ChartView.tools.runOf(ChartView.tools.list[i]), i);
 const middle = (page, i = 0) => page.evaluate((i) => { const q = ChartView.tools.spanOf(ChartView.tools.list[i]), r = document.getElementById("cvChart").getBoundingClientRect(); return [r.left + (q.x1 + q.x2) / 2, r.top + (q.y1 + q.y2) / 2]; }, i);
 const openMenu = async (page, i = 0) => { await page.mouse.click(...(await middle(page, i)), { button: "right" }); await page.locator('#cvCtx [data-ctx="sel"]').click(); await expect(page.locator("#cvCtxSide")).toBeVisible(); };
-const act = (page, a) => page.locator(`#cvCtxSide [data-ctx="${a}"]`).click();
+const act = (page, a) => page.locator(`${/^(dlink|dpic)$/.test(a) ? "#cvCtx" : "#cvCtxSide"} [data-ctx="${a}"]`).first().click();
 // what the clipboard holds: its types, and the picture's size and pixels
 const clip = (page) => page.evaluate(async () => {
   const [it] = await navigator.clipboard.read(), b = await it.getType("image/png"), im = await createImageBitmap(b), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d"); x.drawImage(im, 0, 0);
@@ -77,7 +77,7 @@ test.describe("a run of candles", () => {
 
   test("its menu: the words, a zone of its own, a new name, removed", async ({ page }) => {
     await openChart(page); await mark(page, 40, 30); await mark(page, 25, 20); const t = await truth(page, 40, 30); await openMenu(page);
-    await expect(page.locator("#cvCtxSide .cx-words")).toHaveText(["Copy link", "Copy as picture", "Copy as text", "Make a zone", "Rename", "Remove"]); await shot(page, "selection-menu-1440");
+    await expect(page.locator("#cvCtxSide .cx-words")).toHaveText(["Copy as text", "Make a zone", "Rename", "Remove"]); expect(await page.locator("#cvCtx > * .cx-words, #cvCtx > .cx-words").allTextContents()).toEqual(expect.arrayContaining(["Copy link to these candles", "Copy as picture"])); await shot(page, "selection-menu-1440");
     await act(page, "dtext"); const words = await page.evaluate(() => navigator.clipboard.readText()), fp = (p) => page.evaluate((p) => fmtPrice(p), p);
     expect(words).toContain("Selected candles A: ALGO 15m, Berlin time"); expect(words).toContain("11 candles"); expect(words).toContain(`Highest wick ${await fp(t.high)}, lowest wick ${await fp(t.low)}`); expect(words).toContain(`First open ${await fp(t.open)}, last close ${await fp(t.close)}`);
     const berlin = (ms) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }); for (const x of [t.from, t.last, t.last + 900000]) expect(words).toContain(berlin(x));

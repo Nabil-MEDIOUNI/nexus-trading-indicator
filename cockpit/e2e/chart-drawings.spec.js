@@ -1,7 +1,7 @@
 // The Chart tab's drawings: every Nexus drawing on its candle, and the drawing tools (the trader's 7 favorites, the weak
 // magnet, templates, undo and redo, saved on the server per coin), positions and their settings.
 const { test, expect, ALGO, installKraken, installSocket } = require("./fixtures");
-const { chartStart, openChart, at, bar } = require("./chart-helpers");
+const { partsOn, chartStart, openChart, at, bar } = require("./chart-helpers");
 const path = require("path");
 
 test.beforeEach(chartStart);
@@ -55,9 +55,10 @@ test.describe("drawings sit on their candles", () => {
     expect(layout.map((x) => x.text).sort()).toEqual(["FVG (1H)", "FVG (4H)"]);
     const [a, b] = layout.sort((x, y) => x.top - y.top);
     expect(b.top).toBeGreaterThanOrEqual(a.bottom); // one under the other, not on top of each other
-    // the real gaps: on by default (the trader: "keep FVG enabled always"). The 1H and 4H ones on a 15m chart are drawn in
+    // the real gaps: off by default since 2026-12-23, drawn once he switches them on. The 1H and 4H ones on a 15m chart are drawn in
     // their own colours, the chart's own in the trader's black
-    expect(await page.evaluate(() => ChartView.chart.shown().fvg)).toBe(true);
+    expect(await page.evaluate(() => { const s = ChartView.chart.shown(); return [s.fvg, s.liquidity, s.srchannel, s.rsi]; })).toEqual([false, false, false, false]);
+    expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => /FVG|Liq/.test(i.text || "")).length)).toBe(0);
     await page.evaluate(() => Indicators.set("nexus", { fvg: true }));
     await page.waitForFunction(() => ChartView.chart.shown().fvg);
     await page.evaluate(() => ChartView.chart.render());
@@ -94,7 +95,7 @@ test.describe("the drawing tools", () => {
     // 2026-10-06: "reset chart view should also reset the rsi. also i should be able to draw within the rsi area like in
     // tradingview". A click in the RSI pane was read on the candles' price scale: the drawing landed far off the screen.
     // 2026-11-12: the RSI pane is off by default, the trader switches it on in the Nexus settings
-    await page.addInitScript(() => { try { localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: { nexus: { rsi: true } }, v: 5 })); } catch (e) { /* storage blocked */ } });
+    await page.addInitScript(() => { try { localStorage.setItem("nexusIndicators", JSON.stringify({ added: ["nexus", "volume"], values: { nexus: { rsi: true } }, v: 10 })); } catch (e) { /* storage blocked */ } });
     await openChart(page);
     await page.waitForFunction(() => ChartView.chart.rsiTop() != null);
     const g = await page.evaluate(() => { const r = document.getElementById("cvChart").getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width, rsiTop: ChartView.chart.rsiTop() }; });
@@ -877,7 +878,7 @@ test.describe("the drawing tools", () => {
     await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|5m");
     expect(await page.evaluate(() => ChartView.chart.shown().srchannel)).toBe(false);
     expect(await page.evaluate(() => ChartView.chart.state.baseItems.filter((i) => i.type === "box" && i.extend).length)).toBe(0);
-    await page.evaluate(() => Indicators.set("nexus", { srchannel: true }));
+    await page.evaluate(() => Indicators.set("nexus", { srchannel: true, liquidity: true }));
     const levels = () => page.evaluate(() => {
       const items = ChartView.chart.state.baseItems;
       return {
@@ -905,6 +906,7 @@ test.describe("the drawing tools", () => {
     // the trader on the BTC buy of 30 Sep: "why liq (4h) is shown in smaller timeframes here when it was already swept, where
     // candles touched it? ... such misleading info will lead to false trades". The 4H line ran on because no 4H candle closed
     // under it (the pine's rule on its own chart); every candle under the 4H had traded through it two days before.
+    await partsOn(page);
     await openChart(page);
     const bad = async () => page.evaluate(() => {
       const c = ChartView.chart, st = c.state, b = st.bars, ctx = st.ctx || {}, last = b[b.length - 1], out = [];

@@ -39,6 +39,7 @@ sentence.
 | His rule for a zone, and the lessons | `reading-days.md` |
 | The rule as code | `cockpit/engine/supply-demand.js`, its test `cockpit/tests/supply-demand.test.js` |
 | His answers with their candles (the answer key) | `cockpit/data/playground/zones.jsonl` (`playground.py zones` counts them) |
+| What the code saw and decided on each day, step by step | `cockpit/data/playground/reads.jsonl`, the trades' R in `played.jsonl` |
 | Claude's commands on his chart | `python cockpit/tools/playground.py -h`, `where` says the day on his screen |
 | Every word he said, and his rules | `~/.claude/requirements/` |
 
@@ -49,3 +50,40 @@ sentence.
    pause inside a range that price has not left is no zone. Both rest on his short "alright" and "great".
 3. Committed and pushed on 23 December on his word (`0cca3a11` and the commit after it, the wall). Any later push again only on his word. The GitHub repository is
    public.
+4. **For later, "not now" (23 December):** once a setup exists the chart teaches it. "if we have a setup, it's like we making a
+   tutorial", and "it's not only zones", every indicator. Each step of the setup lights up on the candles or the level it
+   speaks of, in reading order from where he starts looking, with one short line of words, the rest faded. Each step is lit by
+   its own script, only once its candle closed, so the replay teaches what Live would have shown.
+5. **First day read by code alone (23 December, day 71e944b861).** `map`, then `watch`, then `play`. Claude's lean was A, price did
+   B. A buy turn at 05:00 was refused (his hours), the one at 14:30 was taken at 1.07R and stopped, -1R. Bought against the 4H
+   and the daily internal, both bearish. (Its result is unknown: the exchange was silent with the trade open.) Questions for the code, none a rule yet: only trade with the 4H internal? ask for more
+   than 1R? a demand never touched before? To be counted over many Study days, then his word.
+6. **His trade on the same day, missed by the script (23 December).** "that was a clean 4h choch and then waited for price to go
+   back", "there's no prefered, a professional trader react to what the price is acctually doing". Checked by code: the 15m turned
+   down Thu 11:00, the 1H 12:00, the 4H 13:00 (CHoCH, between the zones). Price came back, his short filled 16:43 and reached its
+   target before the 4H demand Fri 02:25, +1.68R. He drew it after the day was seen, so it is a lesson and no result. The script
+   only took a turn inside a zone, and Claude had told him to ignore one in the middle: wrong for a 4H CHoCH.
+7. **The reader and its first counts (23 December).** `cockpit/lab/reader.js` reads any chart his way (see reading-days.md). On his day
+   it takes the Thursday short by itself: entry at the broken low, stop behind the nearest supply over the high, 1.93R at the 4H
+   demand. That day helped to write it, so it proves nothing ("seemed like staged ... this should work for any chart at any time").
+   Counted on every Study week of the 7 markets, one trade at a time, beside random entries of the same side and distances in other
+   weeks of the same year (`python cockpit/lab/reader_count.py FILE`, 40 seconds):
+
+   | Trades | Number | Won | R a trade | Random | Better by |
+   |---|---|---|---|---|---|
+   | All, to a clean zone only | 2,822 | 36% | -0.072 | -0.025 | -0.046 (t -1.7) |
+   | A zone holds (A) | 2,077 | 35% | -0.129 | -0.016 | -0.113 (t -3.5) |
+   | A zone breaks (B) | 546 | 39% | +0.131 | -0.048 | +0.179 (t 2.3) |
+   | The 4H turns | 199 | 42% | -0.031 | -0.062 | +0.030 (t 0.3) |
+
+   No edge yet. Trading back from a zone at the first 15m turn loses against chance. Going with a break is above it in both halves
+   of the weeks (t 1.3 and 1.9), but its 10 best trades carry it (+0.02R without them): a clue, no proof.
+   **The checker was wrong once.** The first random entries came from the trade's own week, so some stood before the move that
+   made the bias and knew it. That gave false t values up to 5. `--flip` (a coin for each trade's side) is the test of the count:
+   it must find nothing, and now it does. Run it after every change of the count.
+8. **Twelve of his ideas, named before the count** (`python cockpit/lab/reader_facts.py FILE`): weekly, daily, 4H and 1H internal with
+   the trade, EMAs of the daily and 4H, the kill zones, a zone never touched, a zone of the daily or weekly, a quick answer in the
+   zone, 2R or more. None is worth t 2.5 on "learn" and 1.6 on "confirm". The nearest: the 1H internal already with the trade
+   (t 1.9 and 1.8). JeaFx asks for the same: a 1H close, a 5m one "does not count" (24:00).
+9. **The school** (`school.md`): Claude reads random charts in disguise itself, before the scripts are trusted to. First results, 23 Dec: Claude no better than chance on 120
+   charts, A loses, and B entered at once is the candidate for a trial, on his word.

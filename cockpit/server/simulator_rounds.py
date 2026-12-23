@@ -259,7 +259,15 @@ def drawings_of(drawings):
             {
                 "id": d["id"],
                 "tool": d["tool"],
-                "points": [{"t": p["t"], "p": p["p"]} for p in pts],
+                # own: a position's width he set himself
+                "points": [
+                    {
+                        "t": p["t"],
+                        "p": p["p"],
+                        **({"own": True} if p.get("own") else {}),
+                    }
+                    for p in pts
+                ],
                 "style": d.get("style", {}),
                 **(
                     {"template": d["template"]}

@@ -74,9 +74,15 @@ const ChartView = (function () {
     return `coin:${view.coin}`;
   }
   const berlinStamp = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}-${p.hour}-${p.minute}`; }; // a picture's name, in Berlin time as everywhere
+  // while the replay plays, once a second: the browser asks for the tab's icon again at every address and slows a page down that
+  // writes too many (23 Dec 2026: 30 a second). A pause and a step write it at once
+  let addressTimer = 0, addressAt = 0;
   function writeAddress() {
+    clearTimeout(addressTimer); addressTimer = 0;
     if (review || sim || !/^\/chart(\/|$)/.test(location.pathname)) return;
-    const r = chartObj && chartObj.replay.on ? chartObj.replay.state().moment : null, url = addressOf(r);
+    const s = chartObj && chartObj.replay.on ? chartObj.replay.state() : null, wait = s && (s.playing || s.backward) ? addressAt + 1000 - Date.now() : 0;
+    if (wait > 0) { addressTimer = setTimeout(writeAddress, wait); return; }
+    addressAt = Date.now(); const url = addressOf(s ? s.moment : null);
     if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
   }
   // ---- a link to one drawing (the trader, 22 Dec 2026: "copy link to a drawing in a chart"): the page's own address with
@@ -937,17 +943,16 @@ const ChartView = (function () {
       ...(written && !claude ? [["dwrite", "Edit text", "Enter", !!d.locked, "pencil"]] : []),
       ["tpl", "Template", on ? esc(on.name) : t.plain ? "Default" : "", false, "brush", { side: () => templateItems(ctxDrawing() || d) }],
       null,
-      ...(d.tool === "select" ? [] : [["dlink", "Copy link to this drawing", linkable(d) ? "" : "not kept", !linkable(d), "link"], ["dpic", "Copy as picture", "", false, "camera"]]),
+      ["dlink", d.tool === "select" ? "Copy link to these candles" : "Copy link to this drawing", linkable(d) ? "" : "not kept", !linkable(d), "link"], ["dpic", "Copy as picture", d.tool === "select" ? "Alt+S" : "", false, "camera"],
       ["dlock", d.locked ? "Unlock" : "Lock", "", false, "lock"],
       ["dhide", "Hide", "", false, "eye-off"],
       ["dremove", "Remove this drawing", d.locked ? "locked" : "Del", !!d.locked, "eraser"],
     ];
   }
-  // what he does with the candles he selected (the trader, 22 Dec 2026: "copy their link or copy as photo")
+  // what he does with the candles he selected (the trader, 22 Dec 2026: "copy their link or copy as photo").
+  // The link and the picture stand in the first list, as for every drawing (23 Dec 2026: he did not find them a list deeper)
   function selectionItems(d) {
     return [
-      ["dlink", "Copy link", linkable(d) ? "" : "not kept", !linkable(d), "link"],
-      ["dpic", "Copy as picture", "Alt+S", false, "camera"],
       ["dtext", "Copy as text", "", false, "copy"],
       null,
       ["dzone", "Make a zone", "", false, "draw-rect"],

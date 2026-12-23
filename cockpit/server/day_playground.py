@@ -436,12 +436,14 @@ def where():
     return w if w.get("id") else {}  # one of before the days were blind names a market
 
 
-def send_to(day_id, moment, tf, fit=None):
+def send_to(day_id, moment, tf, fit=None, zones=False):
     """Claude moves the chart (tools/playground.py go, fit): the open page of the playground follows within a second."""
     w = set_where({"id": day_id, "moment": moment, "tf": tf})
     r = blind_days.one(day_id)
     go = {"at": w["at"], "id": day_id, "moment": moment, "tf": tf, "href": href(r)}
     if fit:
         go["fit"] = fit
+        if zones:  # Claude's zones and paths inside the view too
+            go["zones"] = True
     _write(os.path.join(_dir(), "go.json"), go)
     return w

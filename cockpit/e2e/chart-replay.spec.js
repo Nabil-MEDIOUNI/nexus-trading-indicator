@@ -352,6 +352,18 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
     expect(errors).toEqual([]);
   });
 
+  test("Play moves at the press, both ways, and a playing replay leaves the address and the tab's icon alone", async ({ page }) => {
+    // the trader, 23 Dec 2026: "the platform is lagging when hitting" play. The first candle came a whole step later (a second at
+    // 1 candle/s), and every candle wrote the address, for which the browser asked for the icon again
+    await open(page, 60);
+    const moved = await page.evaluate(() => { const c = ChartView.chart, a = c.moment(); c.replay.play(1); const b = c.moment(); c.replay.playBack(1); const d = c.moment(); c.replay.pause(); return [b - a, d - b]; });
+    expect(moved).toEqual([M15, -M15]);
+    let icons = 0; page.on("request", (r) => { if (/icon\.svg/.test(r.url())) icons++; });
+    const got = await page.evaluate(async () => { const c = ChartView.chart; let n = 0; const was = history.replaceState; history.replaceState = function () { n++; return was.apply(this, arguments); }; const a = c.moment(); c.replay.play(10); await new Promise((r) => setTimeout(r, 2500)); c.replay.pause(); history.replaceState = was; return { n, steps: (c.moment() - a) / 900000, at: new URLSearchParams(location.search).get("at"), m: c.moment() }; });
+    expect(got.steps).toBeGreaterThan(15); expect(got.n).toBeLessThanOrEqual(4); expect(icons).toBeLessThanOrEqual(5);
+    expect(Date.parse(got.at)).toBe(got.m); // at the pause the address holds the moment
+  });
+
   test("backward to the first candle of the history, then it pauses there, and never before the replay's first moment", async ({ page }) => {
     const errors = errorsOf(page);
     await open(page, 60);
@@ -396,6 +408,9 @@ test.describe("the replay played backward (the trader, 2026-12-14: \"same as mov
       for (const k of ["view", "x"]) { delete now[k]; delete fresh[k]; }
       expect(now, `round ${round} at ${new Date(now.moment).toISOString()}`).toEqual(fresh);
       const tf = tfs[round];
+      // the saved 5m candles begin later than the others: the walk goes on from where every timeframe has some (23 Dec 2026: how far
+      // it had walked hung on the clock, and before the first 5m candle the switch rightly said there are none)
+      if (tf === "5m") await page.evaluate((m) => ChartView.chart.replay.startAt(Math.max(m, ChartView.chart.replay.state().moment)), ALGO.m5[60].time);
       if (tf !== (await page.evaluate(() => ChartView.chart.tf))) {
         await page.locator(`#cvTfs [data-tf="${tf}"]`).click();
         await page.waitForFunction((tf) => ChartView.chart.state.ready === `ALGO|${tf}` && ChartView.chart.replay.on, tf);

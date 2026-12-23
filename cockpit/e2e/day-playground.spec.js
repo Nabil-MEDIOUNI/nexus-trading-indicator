@@ -134,6 +134,25 @@ test("the page goes where Claude's command says, within two seconds, and a comma
   await expect(page).toHaveURL(/\/chart\/BLIND\/1h\?play=1&b=bbbbbbbbbb&d=gypic&t=540/, { timeout: 4000 });
 });
 
+// "have all supply and demand" (23 Dec 2026): the far zones of a map lay out of sight and were brought in by hand
+test("a map: the zones and paths near price stand in the view, a far one never presses the candles flat", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5);
+  const T0 = NINE - 60 * 900000, END = NINE + 14 * 900000, dir = path.join(app.dir, "playground", "drawings");
+  const go = () => fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at: Date.now(), id: BLIND_ID, href: DAY, moment: NINE, tf: "15m", fit: 60 * 900000, zones: true }));
+  const draw = (l) => fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: Date.now(), drawings: l })); fs.mkdirSync(dir, { recursive: true });
+  const seen = () => page.evaluate(([from, at]) => {
+    const c = ChartView.chart, h = c.chart.paneSize().height, w = c.chart.timeScale().width(), b = c.bars.filter((x) => x.time >= from), y = (p) => c.series.priceToCoordinate(p), top = Math.max(...b.map((x) => x.high)), low = Math.min(...b.map((x) => x.low));
+    if (c.state.tf !== "15m" || c.moment() !== at) return null;
+    return { top, low, part: (y(low) - y(top)) / h, in: ChartView.tools.list.filter((d) => d.points.every((q) => y(q.p) > 0 && y(q.p) < h) && c.xOf(d.points.at(-1).t) < w - 5).map((d) => d.id).sort() };
+  }, [T0, NINE]);
+  draw([]); go(); await expect.poll(seen, { timeout: 6000 }).not.toBeNull();
+  const { top, low } = await seen(), r = top - low, box = (id, a, b) => ({ id, tool: "rect", at: NINE, seen: NINE, locked: true, template: null, style: { text: id }, zone: { tf: "4h", side: a > top ? "supply" : "demand" }, points: [{ t: T0, p: b }, { t: END, p: a }] });
+  const way = { id: "way", tool: "path", at: NINE, seen: NINE, locked: true, template: null, style: { text: "A. up first" }, way: "A", points: [{ t: NINE, p: low + r / 2 }, { t: END, p: top + r * 0.2 }] };
+  draw([box("supply", top + r * 0.2, top + r * 0.25), box("demand", low - r * 0.25, low - r * 0.2), box("far supply", top + r * 9, top + r * 10), way]); go();
+  await expect.poll(async () => (await seen()).in, { timeout: 6000 }).toEqual(["demand", "supply", "way"]);
+  expect((await seen()).part).toBeGreaterThan(0.44); // the candles keep about half of the height
+});
+
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");

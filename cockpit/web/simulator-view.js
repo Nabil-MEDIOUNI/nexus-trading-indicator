@@ -26,7 +26,7 @@
   const WINDOWS = [["asia", "Asia", "02:00 to 06:00"], ["london", "London", "08:00 to 11:00"], ["after_london", "After London", "11:00 to 15:30"], ["ny_am", "NY AM", "15:30 to 17:00"], ["ny_midday", "NY midday", "17:00 to 19:30"], ["ny_pm", "NY PM", "19:30 to 22:00"], ["after_ny_pm", "After NY PM", "22:00 to 02:00"]];
   // the layers a day's chart shows, each with the settings it stands for. RSI, S/R channels and Volume start off
   const LAYERS = [["table", "Nexus table", ["direction_table"], "Always shown with Structure"], ["structure", "Structure", ["structure", "choch_bos"]], ["ema", "EMA channel", ["ema"]], ["fvg", "Fair value gaps", ["fvg"]], ["liquidity", "Liquidity swings", ["liquidity_swings"]], ["sessions", "Sessions", ["sessions", "previous_levels", "equal_levels"]], ["rsi", "RSI", ["rsi"]], ["sr", "S/R channels", ["sr_channels"]], ["volume", "Volume", ["volume"]]];
-  const LAYERS_OFF = ["rsi", "sr", "volume"];
+  const LAYERS_OFF = ["fvg", "liquidity", "rsi", "sr", "volume"];
   const AFTER = [["live", "Live"], ["backtest", "Backtest"], ["forward", "Forward"]]; // a system's own pages, by the rail's names
   const crumbs = (list) => `<nav class="crumbs" aria-label="Breadcrumb"><ol>${list.map(([label, href], i) => (i === list.length - 1 ? `<li aria-current="page">${esc(label)}</li>` : `<li><a href="${href}">${esc(label)}</a></li>`)).join("")}</ol></nav>`;
   const fmtR = (v) => { const x = Math.round(v * 10) / 10; return `${x > 0 ? "+" : ""}${(x === 0 ? 0 : x).toFixed(1)}R`; };

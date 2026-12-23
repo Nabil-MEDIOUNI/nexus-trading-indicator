@@ -736,7 +736,7 @@ const DrawTools = (function () {
         ctx.fillStyle = s.fill; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
         if (s.border && !/,\s*0\)$/.test(s.border)) { ctx.strokeStyle = s.border; ctx.lineWidth = s.width; ctx.setLineDash(dashOf(s.dash)); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]); }
         if (s.middle && s.middle.show) line(ctx, { x: x1, y: (y1 + y2) / 2 }, { x: x2, y: (y1 + y2) / 2 }, s.middle.color, 1, s.middle.dash);
-        if (s.text) text(ctx, s.text, x2 - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold);
+        if (s.text && x1 < size.width) text(ctx, s.text, Math.min(x2, size.width) - 6, (y1 + y2) / 2, s.textColor, s.fontSize, "right", "middle", s.bold); // its name stays whole at the view's edge
       } else if (d.tool === "fib") {
         const a = P[0], b = P[1] || hover || a, pa = d.points[0].p, pb = d.points[1] ? d.points[1].p : ser().coordinateToPrice(b.y);
         if (s.trend) line(ctx, a, b, s.trend.color, s.trend.width, s.trend.dash);
@@ -828,9 +828,11 @@ const DrawTools = (function () {
     const deeper = (c) => { const a = alphaOf(c); return /rgba\(/.test(c) ? c.replace(/,\s*[\d.]+\)$/, `, ${+(1 - Math.pow(1 - a, 3)).toFixed(3)})`) : c; };
     function positionLook(d) {
       const e = d.points[0], st = d.points[1], tg = d.points[2], up = d.tool === "long" ? 1 : -1;
-      const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs();
+      // the width: his once he set it (own: the right edge dragged), never held by the stop or the target (the trader, 23 Dec
+      // 2026: "it should be fluid"). Until then the box reaches as far as the trade went
+      const tEnd = d.points[3] ? d.points[3].t : e.t + 25 * nc.tfMs(), own = !!(d.points[3] && d.points[3].own);
       const ye = ser().priceToCoordinate(e.p), ys = ser().priceToCoordinate(st.p), yt = ser().priceToCoordinate(tg.p);
-      const { path, exit, entered, blind, guess, noMinutes } = tradePath(d, e, st, tg, up);
+      const { path, exit, entered, blind, gap, guess, noMinutes } = tradePath(d, e, st, tg, up);
       const risk = Math.abs(e.p - st.p), rr = Math.abs(tg.p - e.p) / risk, pct = (p) => ((Math.abs(p - e.p) / e.p) * 100).toFixed(2);
       const labels = [
         { kind: "target", text: `Target: ${fmt(Math.abs(tg.p - e.p))} (${pct(tg.p)}%) ${rr.toFixed(2)}R`, y: yt - up * 16 },
@@ -841,8 +843,10 @@ const DrawTools = (function () {
       labels.push({ kind: "rr", text: `Risk/reward ratio: ${rr.toFixed(2)}`, y: ye + Math.sign(yt - ye) * 16 });
       if (entered != null && path.length) {
         const last = path[path.length - 1], pl = (up * (last.p - e.p)) / risk, win = pl >= 0;
-        fill = { t1: entered, t2: last.t, p1: e.p, p2: last.p, win, color: deeper(win ? d.style.profit : d.style.stop) };
-        if (!guess && !unsure) labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R`, y: ye + Math.sign((win ? yt : ys) - ye) * (win ? 44 : 16) });
+        // the block to the trade's end, or to where price stood at the edge he set himself. The state says the whole trade
+        const shown = own ? path.filter((x) => x.t <= tEnd).pop() : last, up2 = shown && up * (shown.p - e.p) >= 0;
+        if (shown) fill = { t1: entered, t2: shown.t, p1: e.p, p2: shown.p, win: up2, color: deeper(up2 ? d.style.profit : d.style.stop) };
+        if (!guess && !unsure) labels.push({ kind: "state", text: `${exit ? "Closed" : "Open"} ${win ? "+" : ""}${pl.toFixed(2)}R${gap != null ? `, no candles from ${ui.when ? ui.when(gap) : berlin(gap)}` : ""}`, y: ye + Math.sign((win ? yt : ys) - ye) * (win ? 44 : 16) });
       }
       // no result is made up: the minutes are on their way, or the desk has none from there
       if (unsure) labels.push({ kind: "state", text: unsure, y: ye + Math.sign(ys - ye) * 16 });
@@ -899,7 +903,8 @@ const DrawTools = (function () {
       for (let k = order.length - 1; k >= 0; k--) { // the topmost first
         const d = order[k]; if (!shownNow(d) || paneOf(d) !== where) continue;
         const H = handlesOf(d);
-        for (const q of H) if (Math.hypot(q.x - p.x, q.y - p.y) <= HIT_PX + 2) return { d, handle: q.i };
+        let dot = null, near = HIT_PX + 2.001; for (const q of H) { const far = Math.hypot(q.x - p.x, q.y - p.y); if (far < near) { near = far; dot = q; } } // the nearest: on a thin box two are in reach
+        if (dot) return { d, handle: dot.i };
         if (S.has(d.tool)) { if (S.hit(formOf(d), p, HIT_PX)) return { d }; continue; }
         const P = d.points.map(px), w = el.clientWidth;
         if (d.tool === "horzray" && p.x >= P[0].x - HIT_PX && Math.abs(p.y - P[0].y) <= HIT_PX) return { d };
@@ -971,23 +976,28 @@ const DrawTools = (function () {
       if (tail.time + nc.tfMs() < lastT) return best; // the minutes run past the chart's last candle: they are the truth
       const p = tail.close, hit = up * (p - st.p) <= 0 ? st.p : up * (p - tg.p) >= 0 ? tg.p : null;
       const path = best.path.filter((x) => x.t <= tail.time).concat([{ slot: tail.time, t: Math.min(now, tail.time + nc.tfMs()), p: hit != null ? hit : p }]);
-      return { path, exit: hit != null ? path[path.length - 1] : null, entered: best.entered };
+      return { path, exit: hit != null ? path[path.length - 1] : null, entered: best.entered, gap: best.gap };
     }
     // The trade on a list of minutes, up to the limit (the chart's moment), played by the one player the review's badge and the
     // server use (engine/position-play.js, 2026-10-31: this drawing had its own copy, without the jump over the entry and
     // without the holes): one point per chart candle, the last close inside it at that minute's own close (exact to the
-    // minute on any timeframe, as the position's own edges). blind: the first missing minute the trade reached, nothing is
-    // drawn past it.
+    // minute on any timeframe, as the position's own edges). The block follows the candles he sees (the trader, 23 Dec 2026: "make
+    // sure position drawing is always accurate with candles"): missing minutes with candles after them (the exchange stood
+    // still) do not end it, the state names the gap (gap: its first minute). blind: the first missing minute with no candle
+    // after it up to the limit, nothing is drawn past it. The records stay strict: they leave a trade with a gap out.
     function playMinutes(fine, d, e, st, tg, up, limit) {
-      const w = NexusPositionPlay.walk(fine.bars, { side: up, entryTime: e.t, entry: e.p, stop: st.p, target: tg.p, market: !!d.market }, fine.holes, { limit, bms: fine.bms, slotOf: (t) => { const s = nc.barAt(t); return s ? s.time : t; } });
-      return { path: w.path, exit: w.exit ? w.path[w.path.length - 1] : null, entered: w.entered, blind: w.blind };
+      let k = fine.bars.length; while (k && fine.bars[k - 1].time + fine.bms > limit) k--;
+      const seen = k ? fine.bars[k - 1].time : -Infinity; // the last candle known at the limit
+      const w = NexusPositionPlay.walk(fine.bars, { side: up, entryTime: e.t, entry: e.p, stop: st.p, target: tg.p, market: !!d.market }, fine.holes.filter((h) => h[1] > seen), { limit, bms: fine.bms, slotOf: (t) => { const s = nc.barAt(t); return s ? s.time : t; } });
+      const last = w.path.length ? w.path[w.path.length - 1].t : -Infinity, gaps = fine.holes.filter((h) => h[1] <= seen && h[1] >= e.t && h[0] < last).map((h) => Math.max(h[0], e.t));
+      return { path: w.path, exit: w.exit ? w.path[w.path.length - 1] : null, entered: w.entered, blind: w.blind, gap: gaps.length ? Math.min(...gaps) : null };
     }
     // A trade runs until its stop or its target is touched (the trader's rule: no time exit), so the drawn width never ends
     // it (2026-10-05: a narrow position said "Open +0.36R" under the badge "Stop hit -1R"). Its minutes come a day first, then
     // in windows the desk gives at once (23 Dec 2026: 4 days were asked at once, the desk refused, and a result was shown all
-    // the same), until the trade ends, reaches now, or reaches minutes the desk does not have. The exchange itself stops some
-    // 40 times a year, so even a trade of months asks a few. Worked out once per position, moment and candles (it is asked for
-    // on every repaint).
+    // the same), until the trade ends or reaches now. After three windows the hours say which of them matter: one whose hours
+    // reach neither the entry (not in yet) nor the stop and the target (in) is passed over, so a trade of years asks a few.
+    // The last two are always read. Worked out once per position, moment and candles (it is asked for on every repaint).
     const DAY = 86400000, MIN = 60000, PIECE = 4000, played = new Map();
     function tradePath(d, e, st, tg, up) {
       const m = nc.moment ? nc.moment() : null, limit = m == null ? Infinity : m, tail = nc.bars.length ? nc.bars[nc.bars.length - 1] : null;
@@ -998,15 +1008,30 @@ const DrawTools = (function () {
       if (typeof first === "object") {
         const all = { bars: first.bars.slice(), holes: first.holes.slice(), bms: first.bms };
         let best = playMinutes(all, d, e, st, tg, up, limit);
-        const done = () => best.exit || best.blind != null, reading = () => keep({ ...best, guess: true }), again = () => { best = playMinutes(all, d, e, st, tg, up, limit); return done(); };
+        const done = () => !!best.exit, reading = () => keep({ ...best, guess: true }), again = () => { best = playMinutes(all, d, e, st, tg, up, limit); return done(); };
         const take = (w) => { const z = all.bars.length ? all.bars[all.bars.length - 1].time : -Infinity; for (const b of w.bars) if (b.time > z) all.bars.push(b); for (const h of w.holes) all.holes.push(h); };
-        if (best.blind != null) return keep(best); // the minutes from there are not in: drawn up to them, never guessed past them
-        if (best.exit || near >= end) return keep(liveTail(best, d, e, st, tg, up, limit));
+        if (best.exit || near >= end) return keep(best.blind != null ? best : liveTail(best, d, e, st, tg, up, limit));
+        const HOUR = 60 * MIN, SPAN = PIECE * HOUR;
+        // may the trade begin or end in [a, b]? By the hours of it, each with the close before it. Hours not there: read it
+        const matters = (a, b) => {
+          const levels = best.entered == null ? [e.p] : [st.p, tg.p]; let was = null, any = false;
+          for (let s = Math.floor((a - HOUR) / SPAN) * SPAN; s <= b; s += SPAN) {
+            const w = windowOf("1h", s, s + SPAN - HOUR); if (w === "loading") return w;
+            if (typeof w !== "object") return true;
+            for (const c of w.bars) {
+              if (c.time > b) break;
+              if (c.time + HOUR > a) { any = true; const lo = Math.min(c.low, was == null ? c.low : was), hi = Math.max(c.high, was == null ? c.high : was); if (levels.some((p) => lo <= p && p <= hi)) return true; }
+              was = c.close;
+            }
+          }
+          return !any;
+        };
         for (let t = near; t < end; t += PIECE * MIN) {
+          if (t >= near + 3 * PIECE * MIN && t + 2 * PIECE * MIN < end) { const m = matters(t, t + PIECE * MIN); if (m === "loading") return reading(); if (!m) continue; }
           const w = windowOf("1m", t, t + (PIECE - 1) * MIN); if (w === "loading") return reading();
-          if (typeof w === "object") { take(w); if (again()) return keep(best.exit ? liveTail(best, d, e, st, tg, up, limit) : best); }
+          if (typeof w === "object") { take(w); if (again()) return keep(best); }
         }
-        return keep(liveTail(best, d, e, st, tg, up, limit));
+        return keep(best.blind != null ? best : liveTail(best, d, e, st, tg, up, limit)); // blind: drawn up to there, never guessed past it
       }
       // The chart's own candles stand in. While the minutes are on their way this is a first guess, kept inside the drawn
       // width as it always was (a later candle that touches the entry must not open a trade its own minutes would not).
@@ -1279,7 +1304,7 @@ const DrawTools = (function () {
         // by its minutes, so it stays exact to the minute. A point those minutes take more than a candle from the hand (candles
         // are missing on the way) goes by candles
         const move = (t) => { const x0 = xAt(t), x1 = xAt(t + dt); return x0 != null && x1 != null && Math.abs(x1 - x0 - dx) > w ? barsOn(t, n) : t + dt; };
-        d.points = drag.orig.map((q) => ({ t: move(q.t), p: q.p + dp }));
+        d.points = drag.orig.map((q) => ({ ...q, t: move(q.t), p: q.p + dp })); // a width of his own stays his
       } else if (d.tool === "long" || d.tool === "short") {
         // The left dot on the entry line is the anchor, as in TradingView (the trader, 2026-10-13): it moves the entry up and
         // down and the start left and right. The stop and the target keep their prices and stand at the new start, the right
@@ -1288,13 +1313,11 @@ const DrawTools = (function () {
         if (drag.handle === 0) {
           const s = drag.orig[1].p, g = drag.orig[2].p, gap = Math.abs(g - s) * 0.02, lo = Math.min(s, g) + gap, hi = Math.max(s, g) - gap;
           const e = Math.min(hi, Math.max(lo, pt.p)), end = drag.orig[3].t, t0 = Math.min(pt.t, end - nc.tfMs());
-          d.points = drag.orig.map((q, i) => (i === 3 ? { t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
+          d.points = drag.orig.map((q, i) => (i === 3 ? { ...q, t: end, p: e } : { t: t0, p: i === 0 ? e : q.p }));
         }
         else if (drag.handle === 3) {
-          // the box always reaches as far as the trade went, so the edge stops there: a pull further left gives the shortest box
-          // there is, and one already drawn shorter than its trade stays as it was
-          const L = positionLook(d), least = Math.max(drag.orig[0].t + nc.tfMs(), L.fill ? L.fill.t2 : 0), had = drag.orig[3] ? drag.orig[3].t : least;
-          d.points[3] = { t: pt.t > least ? pt.t : Math.min(had, least), p: d.points[0].p };
+          // as wide as he likes, one candle at the least, whatever the trade did: from now on the width is his own
+          d.points[3] = { t: Math.max(pt.t, drag.orig[0].t + nc.tfMs()), p: d.points[0].p, own: true };
         }
         else d.points[drag.handle] = { t: drag.orig[drag.handle].t, p: onItsSide(d, drag.handle, pt.p) };
       } else d.points[drag.handle] = pt;

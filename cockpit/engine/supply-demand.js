@@ -81,8 +81,8 @@
   // under price, the supply over it: a zone price stands in says nothing of where it goes next. A zone counts once price went at
   // least 1 ATR(14) away from its near edge, and until a wick goes through its far edge: what rested there is taken. Of two at
   // the same distance the newer one. tested: how often price came back to it from outside
-  function nearest(bars, price) {
-    const n = bars.length, best = { 1: null, "-1": null }, taken = new Set(); let atr = null;
+  function open(bars, price) {
+    const n = bars.length, out = [], taken = new Set(); let atr = null;
     const atrs = bars.map((b, i) => { const p = bars[i - 1], tr = p ? Math.max(b.high - b.low, Math.abs(b.high - p.close), Math.abs(b.low - p.close)) : b.high - b.low; atr = atr === null ? tr : (atr * 13 + tr) / 14; return i >= 14 ? atr : null; });
     for (let i = 1; i < n - 1; i++) for (const dir of [1, -1]) {
       const g = baseOf(bars, i, dir); if (!g || taken.has(dir * g.leaves)) continue; taken.add(dir * g.leaves);
@@ -94,11 +94,47 @@
         if (up ? c.high >= g.hi + a : c.low <= g.lo - a) went = true;
       }
       if (broken || !went) continue;
-      const far = up ? price - g.hi : g.lo - price, was = best[dir];
-      if (!was || far <= was.far) best[dir] = { lo: g.lo, hi: g.hi, t: bars[i].time, n: g.leaves - i + 1, tested, far };
+      out.push({ dir, lo: g.lo, hi: g.hi, t: bars[i].time, end: bars[g.leaves].time, n: g.leaves - i + 1, tested, far: up ? price - g.hi : g.lo - price });
     }
-    const say = (z) => z && { lo: z.lo, hi: z.hi, t: z.t, n: z.n, tested: z.tested };
-    return { demand: say(best[1]), supply: say(best[-1]) };
+    // it starts at the latest turn, not at older candles in the same place (agreed 23 Dec 2026): one that price made later, back
+    // inside an older one, takes its place. A 4H supply of 17 candles and 19 percent had hidden the clean one inside it. A
+    // smaller one inside the same pause does not: his daily supply of 11 candles stays whole
+    return out.filter((z, i) => !out.some((y, k) => k > i && y.dir === z.dir && y.t >= z.end && y.lo >= z.lo && y.hi <= z.hi)).map(({ end: _, ...z }) => z);
   }
-  return { zones, standing, baseOf, around, nearest, DEFAULTS };
+  const closest = (list, dir) => list.reduce((best, z) => (z.dir === dir && (!best || z.far <= best.far) ? z : best), null);
+  function nearest(bars, price) {
+    const all = open(bars, price), say = (z) => z && { lo: z.lo, hi: z.hi, t: z.t, n: z.n, tested: z.tested };
+    return { demand: say(closest(all, 1)), supply: say(closest(all, -1)) };
+  }
+  // every timeframe's zones on one chart, without zones on top of each other (his word, 23 Dec 2026: "have all supply and
+  // demand, but we can expect zones collapse", "we just need the picture of where the price can go"). The higher timeframe says
+  // the place, a lower one inside it the edges, one step down at a time (JeaFx, youtu.be/GKN-iVjJpyA, 03:15, 08:31, 09:00).
+  //   Refined   the weekly and the daily down to the 4H zone inside. A 4H zone stays whole: a 1H piece of it can lie at its far
+  //             end, and price may turn before. Of several inside, one price has not come
+  //             back to yet goes first, then the furthest from price ("the extreme zone", 09:10).
+  //   Collapse  of two that still meet: a daily or 4H zone wholly inside the other takes its place, else the higher timeframe's
+  //             stays. So a 1H zone shows only where nothing higher stands.
+  //   by { "1w": closed bars, "1d", "4h", "1h" } -> { demand: [], supply: [] }, the closest first, each { lo, hi, t, n, tested,
+  //   far, tf (whose edges), from (whose place) }
+  const STEPS = ["1w", "1d", "4h", "1h"];
+  function layers(by, price) {
+    const all = Object.fromEntries(STEPS.map((tf) => [tf, open(by[tf] || [], price)])), out = {};
+    const inside = (a, b) => a.lo >= b.lo && a.hi <= b.hi, meet = (a, b) => a.lo <= b.hi && a.hi >= b.lo, rank = (tf) => STEPS.indexOf(tf);
+    for (const [side, dir] of [["demand", 1], ["supply", -1]]) {
+      let kept = [];
+      for (const from of STEPS) {
+        let z = closest(all[from], dir); if (!z) continue; z = { ...z, tf: from, from };
+        for (const tf of STEPS.slice(rank(from) + 1, 3)) {
+          const l = all[tf].filter((x) => x.dir === dir && inside(x, z)).sort((a, b) => !!a.tested - !!b.tested || b.far - a.far); if (l.length) z = { ...l[0], tf, from };
+        }
+        // the ones before come from a higher timeframe
+        let stays = true;
+        kept = kept.filter((k) => { if (!stays || !meet(k, z)) return true; if (from !== "1h" && inside(z, k) && !inside(k, z)) { z.from = rank(k.from) < rank(z.from) ? k.from : z.from; return false; } stays = false; return true; });
+        if (stays) kept.push(z);
+      }
+      out[side] = kept.sort((a, b) => a.far - b.far).map(({ dir: _, ...z }) => z);
+    }
+    return out;
+  }
+  return { zones, standing, baseOf, around, open, nearest, layers, DEFAULTS };
 });

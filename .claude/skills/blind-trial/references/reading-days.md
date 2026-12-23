@@ -48,6 +48,26 @@ never from a picture. A picture is for how the chart looks to him.
 
 1. `deal`. Then the weekly, the daily, 4H, 1H, 15m in that order. On each: `near <tf>`, then `go --tf <tf> --show 70` so the whole move and
    its left side are in his view, and say in two sentences what the script found.
+   When he keeps a higher zone on a lower chart ("let's keep the 1h", 23 December): `near 1h demand` puts that one side back in
+   place of the lower one, the other side stays.
+   When he asks for the whole picture, `map` (23 December: "have all supply and demand, but we can expect zones collapse",
+   "we just need the picture of where the price can go"). The higher timeframe gives the place, the smaller zone inside it the
+   edges, as JeaFx does (youtu.be/GKN-iVjJpyA, 08:31 and 09:00). The weekly and the daily are cut down to the 4H zone inside. A 4H
+   zone stays whole, a 1H zone shows only where nothing higher stands. `--walk 4`
+   takes his chart through the weekly, daily, 4H and 1H, each zone coming on its own timeframe. Two paths show the two ways, A up
+   first, B down first, and only to a clean zone ("a/b should only be drawn when we have clean zones to target"): 4H or higher,
+   price came back once at most, within two daily ATRs. None is preferred: "a professional trader react to what the price is
+   actually doing".
+   Then `watch` plays on in front of him to the next step, by code alone (`cockpit/lab/reader.js`), `watch --order` to the next order.
+   Three ways in: the 4H turns (CHoCH) anywhere, a zone holds (the 15m turns in it), a zone breaks (a 15m close beyond it, with the
+   move). One limit at the level that broke, the stop behind the zone, the target before the next clean zone, or the reason for no
+   order. After `play` the read goes on where the trade ended.
+   Claude watches the screen while the script runs, on a day he is done with (`open`), and says what looks wrong. It never decides.
+   Say where each way is wrong before it plays. Each step is noted in `cockpit/data/playground/reads.jsonl`, in percent and R,
+   never a price. `play` ends the trade and writes its R in `played.jsonl` under the same drawing. His words on zones are in
+   `zones.jsonl`. A thing seen on a day is only a question for the code. It becomes a rule when it is measured over many days and
+   changes the R. Never change the script for one day: count it first
+   (`python cockpit/lab/reader_count.py`, every Study week of the 7 markets beside random entries, under two minutes).
 2. No trade plan until he asks. He says when to go down a timeframe.
 3. Before a trade, write the checklist (below) with yes or no on each line, and what would make you wrong. This is written
    before `play`, never after.

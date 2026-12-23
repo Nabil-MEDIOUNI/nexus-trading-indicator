@@ -86,3 +86,47 @@ test("standing: the unbroken ones, nearest first, two a side", () => {
 });
 
 test("few or no candles are no zone and no error", () => { for (const n of [0, 1, 14, 15, 16]) assert.deepEqual(Z.zones(chart([]).slice(0, n), H), []); });
+
+// 23 Dec 2026: "have all supply and demand, but we can expect zones collapse", "we just need the picture of where the price can go"
+test("layers: a big zone is cut down to the untested, furthest smaller one inside it, a 4H zone stays whole", () => {
+  // the big pause 93 to 95 holds a smaller pause of its own
+  const h4 = chart([[100, 100.2, 94, 94.2], [94.2, 95, 93, 94.6], [94.6, 105, 94.4, 104.8], [104.8, 107, 104, 106]]).map((b) => ({ ...b, time: b.time * 4 }));
+  const h1 = chart([[100, 100.2, 94, 94.1], [94.1, 94.5, 93.6, 94.2], [94.2, 99, 94.1, 98.8], [98.8, 107, 98.5, 106]]);
+  const own = Z.nearest(h4, 106).demand, low = Z.nearest(h1, 106).demand, got = Z.layers({ "1d": h4, "4h": h1 }, 106);
+  assert.ok(own.lo <= low.lo && own.hi >= low.hi, "the made up small zone lies in the big one");
+  assert.deepEqual(got.demand.map((z) => [z.tf, z.from, z.lo, z.hi]), [["4h", "1d", low.lo, low.hi]]);
+  assert.deepEqual(Z.layers({ "4h": h4, "1h": h1 }, 106).demand.map((z) => [z.tf, z.from, z.lo, z.hi]), [["4h", "4h", own.lo, own.hi]]);
+  assert.deepEqual(Z.layers({ "4h": h4 }, 106).demand.map((z) => [z.tf, z.from, z.lo, z.hi]), [["4h", "4h", own.lo, own.hi]]);
+  assert.deepEqual(Z.layers({}, 106), { demand: [], supply: [] });
+});
+
+test("layers: no two zones of a side ever meet, each is a real zone of its timeframe, the closest first (200 made up charts)", () => {
+  let seed = 11; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const up = (b, n) => { const o = []; for (let i = 0; i + n <= b.length; i += n) { const g = b.slice(i, i + n); o.push({ time: g[0].time, open: g[0].open, high: Math.max(...g.map((x) => x.high)), low: Math.min(...g.map((x) => x.low)), close: g[n - 1].close }); } return o; };
+  let seen = 0, cut = 0;
+  for (let run = 0; run < 200; run++) {
+    const b = []; let p = 100;
+    for (let i = 0; i < 1600; i++) { const o = p, c = o + (rnd() - 0.5) * (rnd() < 0.12 ? 4 : 0.9); b.push({ time: i * H, open: o, high: Math.max(o, c) + rnd() * 0.3, low: Math.min(o, c) - rnd() * 0.3, close: c }); p = c; }
+    const by = { "1h": b, "4h": up(b, 4), "1d": up(b, 24), "1w": up(b, 168) }, got = Z.layers(by, p);
+    for (const [side, l] of Object.entries(got)) {
+      l.forEach((z, i) => {
+        seen++; if (z.tf !== z.from) cut++;
+        assert.ok(side === "demand" ? z.hi < p : z.lo > p, "wholly on its side of price");
+        assert.ok(by[z.tf].some((x) => x.time === z.t), "it starts at a candle of its timeframe");
+        assert.ok(!i || l[i - 1].far <= z.far, "the closest first");
+        for (const y of l.slice(i + 1)) assert.ok(z.lo > y.hi || z.hi < y.lo, `run ${run}: ${side} ${z.tf} and ${y.tf} lie on each other`);
+      });
+      const near = Z.nearest(by["1h"], p)[side]; if (near) assert.ok(l.length, "a side with a zone is never empty");
+    }
+  }
+  assert.ok(seen > 400 && cut > 50, `${seen} zones, ${cut} cut down`);
+});
+
+test("a zone price made later, back inside an older one, takes its place, a smaller pause inside the same one does not", () => {
+  // a wide supply, price falls out of it, comes back up into it, turns there and falls again
+  const wide = [[100, 106, 99.5, 105.5], [105.5, 112, 104, 106], [106, 107, 96, 96.5], [96.5, 97, 90, 90.5]], back = [[90.5, 100, 90, 99.5], [99.5, 107.8, 99, 107.5], [107.5, 108, 106.5, 107], [107, 107.2, 99, 99.5], [99.5, 100, 92, 92.5], [92.5, 93, 88, 88.5]];
+  const b = chart([...wide, ...back]), all = Z.open(b, 88.5).filter((z) => z.dir === -1), hi = Math.max(...all.map((z) => z.hi));
+  assert.equal(hi, 108, JSON.stringify(all)); // the one of 112 held the newer one and is gone
+  assert.equal(Z.nearest(b, 88.5).supply.hi, 108);
+  assert.ok(all.every((z) => !("end" in z)));
+});

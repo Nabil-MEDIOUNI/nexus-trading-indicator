@@ -4,7 +4,8 @@
 const { test, expect, seedBlind, blindUrl } = require("./fixtures");
 
 test.use({ system: false });
-test.beforeEach(({ app }) => { seedBlind(app); });
+const { partsOn } = require("./chart-helpers");
+test.beforeEach(({ app, page }) => { seedBlind(app); return partsOn(page); });
 const MIN = 60000, DAY = 1440 * MIN, TF = { "1m": MIN, "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": DAY, "1w": 7 * DAY };
 const D0 = Date.parse("2024-03-05T00:00Z"), FIRST = D0 - 40 * DAY;
 const SPIKE = D0 + 3 * 60 * MIN; // 03:00 UTC: the day's high, hours before a 1m chart of the evening starts

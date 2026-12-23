@@ -71,7 +71,7 @@ test("the first visit: no simulation yet, a new one made with one form, its firs
   await expect(page.locator(".sim-sum dt")).toHaveText(["Name", "Windows", "Style", "Markets"]);
   await expect(page.locator(".sim-sum")).toContainText("Scalping");
   await expect(page.locator(".sim-sum")).toContainText("All 73");
-  expect(await page.locator("input[name=simLayer]:not(:checked)").evaluateAll((l) => l.map((x) => x.value))).toEqual(["rsi", "sr", "volume"]);
+  expect(await page.locator("input[name=simLayer]:not(:checked)").evaluateAll((l) => l.map((x) => x.value))).toEqual(["fvg", "liquidity", "rsi", "sr", "volume"]);
   await page.getByRole("button", { name: "Change the style" }).click();
   await expect(page.locator("#simStepH")).toHaveText("Step 3 of 5: Style");
   await page.locator("#simNewGo").click();

@@ -4,9 +4,10 @@
 // a few weeks. For each the chart and the Nexus table show a clear state, nothing throws, every drawn price is the coin's own
 // and nothing drawn lies after the chart's moment. The engine's side of the same cases: tests/chart-edge-cases.test.js.
 const { test, expect, ASOF } = require("./fixtures");
-const { chartStart } = require("./chart-helpers");
+const { chartStart, partsOn } = require("./chart-helpers");
 
 test.beforeEach(chartStart);
+test.beforeEach(({ page }) => partsOn(page)); // every drawing under the candles that break indicators
 
 const { COINS, TF_MS, MIN, inRange, fakeCoins, show, errorsOf } = require("./fake-coins");
 

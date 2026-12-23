@@ -50,7 +50,8 @@ function read({ moment, start, bars, show, quiet }) {
   return out.join("\n");
 }
 // the zone that holds one candle, his way (engine/supply-demand.js around): { zone: { dir, t }, bars: closed ones } as JSON
-// zone { price } instead: the closest demand and supply to that price
-const zoneAt = ({ zone, bars }) => { const b = bars.map(([time, open, high, low, close]) => ({ time, open, high, low, close })); return JSON.stringify(zone.price ? Z.nearest(b, zone.price) : Z.around(b, zone.dir, zone.t)); };
-if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write((q.zone ? zoneAt(q) : read(q)) + "\n"); }); }
+// zone { price } instead: the closest demand and supply to that price. layers { price }: every timeframe's, bars by timeframe
+const barsOf = (l) => l.map(([time, open, high, low, close]) => ({ time, open, high, low, close }));
+const zoneAt = ({ zone, bars }) => { const b = barsOf(bars); return JSON.stringify(zone.price ? Z.nearest(b, zone.price) : Z.around(b, zone.dir, zone.t)); };
+if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write((q.layers ? JSON.stringify(Z.layers(Object.fromEntries(Object.entries(q.bars).map(([k, l]) => [k, barsOf(l)])), q.layers.price)) : q.zone ? zoneAt(q) : read(q)) + "\n"); }); }
 module.exports = { read, KNOWN };

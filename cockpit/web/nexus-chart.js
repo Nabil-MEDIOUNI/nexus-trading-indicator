@@ -29,7 +29,7 @@
   const HTF_NAME = { 15: "15min", 60: "1H", 240: "4H", 1440: "D", 10080: "W" };
   // the higher timeframes' levels in play: the nearest one below price (or holding it) and the nearest above, at most two (  // engine/drawn.js holds the one copy of what the chart draws, the entry read reads from it too)
   const aroundPrice = (list, lo, hi, p) => root.NexusDrawn.aroundPrice(list, lo, hi, p);
-  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: true, srchannel: false, fvg: true, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true };
+  const DEFAULT_LAYERS = { nexus: true, volume: true, liquidity: false, srchannel: false, fvg: false, swings: true, breaks: true, ema: true, sessions: true, levels: true, equal: true, table: true, rsi: false, htf: true };
   const LAYER_KEY = "nexusLwcLayers";
 
   const berlin = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
@@ -856,14 +856,17 @@
         return self.replay.startAt(Math.max(first, state.tf === "1M" ? openAfter(CandleClient.openAt("1M", open - (rp.partial ? 0 : 1)), -(n - 1)) : open - (rp.partial ? n - 1 : n) * ms));
       },
       // the speed is kept by the clock, not by the timer: a tick steps as many candles as the time since Play asks, so 30 candles/s
-      // is 30 a second (2026-12-21, the stress of the day playground: one candle a tick of at least 50 ms held it at 20)
-      play(perSecond = 1) { rp.moved = true; if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; const t0 = performance.now(); let done = 0; rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; if (due > 0) { done += due; self.replay.step(due); } }, Math.min(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); },
+      // is 30 a second (2026-12-21, the stress of the day playground: one candle a tick of at least 50 ms held it at 20). The first
+      // candle comes at the press, not a step later (23 Dec 2026: "lagging when hitting" play, a whole second at 1 candle/s).
+      // At a Simulator day's edge the day moves first: a step there asked for candles not yet given and held the next ones up
+      play(perSecond = 1) { rp.moved = true; if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = 1; const t0 = performance.now(); let done = 0; rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; if (due > 0) { done += due; self.replay.step(due); } }, Math.min(50, 1000 / perSecond)); if (opts.onReplay) opts.onReplay(self.replay.state()); if (rp.timer && rp.dir > 0 && !(rp.limit != null && rp.moment >= rp.limit)) self.replay.step(1); },
       // the play backward, at the same speeds: candle by candle to the first moment the chart can show, then it pauses
       playBack(perSecond = 1) { rp.moved = true;
         if (!rp.on) return; self.replay.pause(); rp.speed = perSecond; rp.dir = -1;
         const t0 = performance.now(); let done = 0;
         rp.timer = setInterval(() => { const due = Math.floor(((performance.now() - t0) * perSecond) / 1000) - done; for (let k = 0; k < due; k++) { done++; if (stepBack() === "start") { self.replay.pause(); return; } } }, Math.min(50, 1000 / perSecond));
         if (opts.onReplay) opts.onReplay(self.replay.state());
+        if (rp.timer && rp.dir < 0 && stepBack() === "start") self.replay.pause();
       },
       stepBack,
       pause() { clearInterval(rp.timer); rp.timer = 0; rp.dir = 0; if (opts.onReplay && rp.on) opts.onReplay(self.replay.state()); },
