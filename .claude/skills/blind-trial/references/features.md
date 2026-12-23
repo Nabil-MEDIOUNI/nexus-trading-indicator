@@ -123,8 +123,20 @@ out of nothing. The next 60 said -0.018R. So the measure is fair, and a t of 2 o
 
 **What was left out above, said here (24 December 2026, 00:35).** One trade at a time on the first half, the lead itself lost: minus 0.028R on 356 trades. It
 was "better by 0.155R" only because random entries read minus 0.183R, and in that comparison 286 of 642 trades were still open where the weeks end and were dropped. 164 of the 315
-Study weeks have no Study week after them, so trades are cut there. **The card below is on hold.** First the count is repaired: enter only in weeks followed by another Study week,
-value random entries the same way, print the share cut. Then it is read again, on the Study weeks only.
+Study weeks have no Study week after them, so trades are cut there. **The card below is on hold.** The count was repaired:
+
+**The repaired count (24 December 2026, `python cockpit/lab/four_count.py`).** Entries only in the 151 weeks followed by another Study week, open trades at their last price
+(2 to 9 in 100), four random entries beside each, certainty by weeks. Random now reads about zero, as it must: minus 0.045R to +0.091R.
+
+| Daily EMAs with it | Trades | R a trade | Better than random | Since 2022, better than random |
+|---|---|---|---|---|
+| 1R | 694 | +0.073R | +0.093R (t 1.4) | minus 0.021R |
+| **2R, the card** | 681 | +0.175R | +0.148R (t 1.6) | **minus 0.018R** on 319 |
+| 3R | 674 | +0.250R | +0.250R (t 2.2) | +0.144R (t 0.9) on 318 |
+
+One trade at a time at 2R: 178 trades in 151 weeks, +0.177R, better by 0.086R (t 0.7).
+**Verdict: on hold.** About 36 versions were read, and the best t is 2.2. The card's version did nothing beyond chance since 2022. The Check weeks are not spent on it, and 3R is not
+taken instead because it looks best here: that would be choosing by the result. It may come back as one part of a setup, never as the setup.
 
 ## The card of the 4H break, written before any unseen week (23 December 2026, 23:44)
 
