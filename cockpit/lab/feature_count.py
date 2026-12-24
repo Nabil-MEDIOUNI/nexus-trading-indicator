@@ -4,7 +4,7 @@ features to use to help find the entry and Sl/Tp", "know when to skip the day an
 Every turn of his shape (lab/his-way.js, without its place and reason, so nothing is chosen before it is asked) on his 7 markets,
 its order played by the strict player to its stop or its target. The questions are a fixed list written before any count
 (lab/features.js LIST). For each: the R a trade when the answer is yes, when it is no, and how sure the difference is, counted by
-whole weeks (trades that run for days overlap: by days a coin flip market looked sure, 23 Dec 2026, lab/null_walk.py). With 31 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
+whole weeks (trades that run for days overlap: by days a coin flip market looked sure, 23 Dec 2026, lab/null_walk.py). With 32 questions one in twenty looks good by luck alone, so a question found on the half "learn" is asked once more on
 the half "confirm", and only what holds on both is told to anyone.
 
   python cockpit/lab/feature_count.py [FILE]             the half learn, the trades go to FILE as JSON lines
@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULE = {"rule": "his", "features": True, "place": False, "reason": False}
 ROOM = 0.02  # of the risk behind the price that carries a stop, as his own
 WEEK = 7 * 86400000
-SURE = 3.2  # the t one of 31 questions needs on "learn" alone (5 in 100 for the whole list, two sided)
+SURE = 3.2  # the t one of 32 questions needs on "learn" alone (5 in 100 for the whole list, two sided)
 ENOUGH = 30  # weeks on each side, or nothing is said
 
 

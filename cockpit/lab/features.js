@@ -41,7 +41,14 @@ const LIST = Object.freeze([
   ["volume", "the closing candle had 1.5 times the volume of the 20 before it"],
   ["big", "from the low to the line three average candles or more"],
   ["far", "the target pays 2R or more"],
+  ["chop", "the last 24 closed hours went nowhere: from the first to the last close less than a tenth of all their steps added up"], // written 24 Dec 2026, before its count
 ]);
+
+// 25 closes, 24 steps: how much of the way led anywhere. A walk without direction keeps about a fifth
+function chopped(b) {
+  const c = b.map((x) => x.close), way = c.slice(1).reduce((x, p, i) => x + Math.abs(p - c[i]), 0);
+  return b.length === 25 && way > 0 && Math.abs(c.at(-1) - c[0]) < way / 10;
+}
 
 const over = (b) => ({ ...b, open: -b.open, high: -b.low, low: -b.high, close: -b.close });
 
@@ -78,10 +85,10 @@ function reader(given, dir) {
       london: now === "London", nyam: now === "NYAM", nypm: now === "NYPM", killzone: ["London", "NYAM", "NYPM"].includes(now),
       gap: turn.facts.gap, choch: inner("15m").some((e) => e.kind === "choch" && e.dir === 1 && e.knownAt > turn.lowAt && e.knownAt <= t),
       cheap: entry < (day.high + day.low) / 2, spent: today.length > 0 && Math.max(...today.map((c) => c.high)) - Math.min(...today.map((c) => c.low)) >= range[last("1d", t)],
-      volume: usual > 0 && low[k].volume >= 1.5 * usual, big: price(turn.line) - at >= 3 * a, far: turn.order.r >= 2,
+      volume: usual > 0 && low[k].volume >= 1.5 * usual, big: price(turn.line) - at >= 3 * a, far: turn.order.r >= 2, chop: chopped(h1.slice(0, C.count(h1, H, t)).slice(-25)),
     };
     got.tookAny = got.tookDay || got.took4h || got.tookSwing || got.tookWeek || got.tookSession || got.tookEqual;
     return got;
   };
 }
-module.exports = { reader, LIST };
+module.exports = { reader, LIST, chopped };

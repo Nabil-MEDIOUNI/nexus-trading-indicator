@@ -62,3 +62,9 @@ test("yesterday's level, its middle, the hours and the volume, asked from the ra
     assert.equal(got.far, e.order.r >= 2);
   }
 });
+
+test("chop: hours that go back and forth, never a day that led somewhere, the same for a buy and a sell", () => {
+  const { chopped } = require("../features.js"), bars = (p) => p.map((close) => ({ close })), saw = Array.from({ length: 25 }, (_, i) => 100 + (i % 2)), up = Array.from({ length: 25 }, (_, i) => 100 + i);
+  assert.equal(chopped(bars(saw)), true); assert.equal(chopped(bars(up)), false); assert.equal(chopped(bars(up.map((p) => -p))), false); assert.equal(chopped(bars(saw.map((p) => -p))), true);
+  assert.equal(chopped(bars(saw.slice(1))), false, "too few hours say nothing");
+});

@@ -84,7 +84,7 @@ does price go one average candle of that timeframe the way it says before it goe
 - **After a 15m break price comes back a little more often than not.** So wait for the way back, as he does. Never chase it.
 - So A and B are drawn to be ready for both. The level itself does not say which one it will be. The 4H close says a little.
 
-## When to stay out: what teachers say, not counted yet
+## When to stay out: what teachers say
 
 [When to avoid trading](https://www.youtube.com/watch?v=lVX67RYizV8) (DodgysDD): before the 08:30 New York news and until a clean structure
 stands after it (0:25), when price cuts back and forth without taking a high or low cleanly (2:00), the day before the US jobs report (4:02),
@@ -92,6 +92,13 @@ after a morning that already moved well (5:03). [Top down](https://www.youtube.c
 the hourly differ (0:28). Of these only the last has a number here: with the daily EMAs it was the better side on both halves.
 Outside evidence says the same and no more: trends over days are the best supported effect in crypto, and it is weaker after real fills
 ([Han, Kang and Ryu](https://acfr.aut.ac.nz/__data/assets/pdf_file/0009/918729/Time_Series_and_Cross_Sectional_Momentum_in_the_Cryptocurrency_Market_with_IA.pdf)).
+
+**A morning that already moved well** was counted without being named here: the question `spent` (today already moved a whole average day) is one of the 31 above and said nothing. Skipping small ranges, by size
+and on Fridays was tried too (TRIED.md, row 36) and failed on the second span of years.
+
+**Chop, written before its count (24 December 2026, 01:38).** The question `chop`: the last 24 closed hours went nowhere, less than a tenth of their steps added up. One size, no other is tried.
+**Skip a chopping day** holds when the turns taken in chop earn less than the others with t minus 2.5 or lower on the first half, and then, asked once, with t minus 1.65 or lower on the second half with
+the turns in chop under 0. Anything else is a no, and the second half is not opened for it.
 
 What this cannot say: how he chooses. He takes few of these turns. The count takes all of them.
 
