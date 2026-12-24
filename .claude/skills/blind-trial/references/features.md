@@ -299,3 +299,11 @@ goes on. A coin that breaks alone is one trader's push, and is faded. Who loses:
 **Counted, 24 December, 05:09. It fails, the second half stays closed.** Five markets or more: +0.074R on 421, better than random by 0.118R (t 1.1). Fewer: +0.047R on 200,
 better by 0.080R (t 0.6). The difference is 0.026R (t 0.2). The whole market moving along says nothing about a break, and so the clue at the turns
 (t 2.465) is weaker than it looked: its reason did not hold on the trades it was not found on.
+
+## The days of planned US news (`cockpit/lab/news_count.py`)
+
+Written on 24 December 2026 before any count. `news`: the day of a planned rate decision, inflation or jobs report. `eve`: the day before the jobs report, which DodgysDD
+[stays out of](https://www.youtube.com/watch?v=lVX67RYizV8). All known days ahead. Tried once on another setup: no difference. Never on his turns.
+
+- **A reason to stay out** when turns on such days earn less than on other days by t 2.5 by whole weeks, first half, 100 trades or more. Then once on the second half, t 1.65.
+- **Killed by** missing that. A day that is better by as much would be told too, and needs its own card.
