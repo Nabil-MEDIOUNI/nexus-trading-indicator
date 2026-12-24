@@ -353,4 +353,21 @@ Written on 24 December 2026 before any result. Another kind of trade, found by a
 - What they made is what random entries on the same side of the same years made: the market's rise, not the rule. Since 2022 both lost.
 - How sure: from the spread seen, a true +0.20R over random would have read about t 2.4 on the trend and t 1.7 on the weekend. So the trend is a clear no. The weekend is a no by its bar, on too few trades to rule out a small edge.
 - Single coins (Bitcoin +0.278R and +0.400R) are seven looks each, and random buys of Bitcoin made +0.269R beside the trend. No version is made from them.
-- Not done: an edge planted in the candles to show that this count finds it.
+- An edge planted into the past trades: done at 07:46, the last part of this page.
+
+## Can the count find an edge at all? (`cockpit/lab/plant_count.py`, 24 December, 07:46)
+
+An edge of known size was planted into the 1,133 past trades of his way (losers taken out by a coin until the rest was that much better than random), then the days were drawn again 400 times.
+
+| Planted | Trades | Middle t | Passes t 2.5 | Passes t 2.0 |
+|---|---|---|---|---|
+| 0 | 1,048 | 0.0 | 0 of 100 | 2 of 100 |
+| +0.10R | 926 | 1.6 | 20 of 100 | 40 of 100 |
+| +0.15R | 901 | 2.4 | 48 of 100 | 68 of 100 |
+| +0.20R | 859 | 3.1 | 79 of 100 | 90 of 100 |
+| +0.30R | 806 | 4.5 | 98 of 100 | 99 of 100 |
+
+- **What it says:** with about 900 trades the bar of t 2.5 finds an edge of +0.20R four times in five, one of +0.10R once in five. So "missed the bar" on that many trades rules out a big edge, not a small one.
+- **His way itself:** 0.081R worse than random (t -1.6). One of +0.10R would have to lie about 3.5 spreads higher, so that is a clear no.
+- **No old number is reopened by this.** A bar is not moved after a result. From now on each bar is written with what it can see: the planted edge first, then the count.
+- **What it does not say:** the edge was planted in the results, not in the candles. That the script reads the candles right is checked by the readers and by its own tests.
