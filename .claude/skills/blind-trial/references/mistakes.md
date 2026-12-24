@@ -89,3 +89,5 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 54 | The bar of a marked run lay on the candles and took the next click | 1 (24 Dec, a test found it) | Does a bar of controls cover candles while a tool is in hand? | `e2e/chart-select.spec.js`, 24 Dec |
 | 55 | A dashed turn called "High" from memory of older charts, Nexus says HH | 1 (24 Dec) | Is it above the last High or HH, with no "Low" named since? HH. Else High. Lows the same way round | `lab/concepts-check.js`, by eye the rule |
 | 56 | The volume was painted over the candles and the names, so an LL on a tall bar went pale | 1 (24 Dec) | Is every name as dark as the others? | `e2e/chart-drawings.spec.js`, 24 Dec |
+| 57 | The violet frame cut a joined name, "HH · EQH" | 1 (24 Dec) | Is the whole name inside its frame? | `tools/light-stress.js`, 24 Dec |
+| 58 | A tag's pointer ran through a name of Nexus, PDH | 1 (24 Dec) | Does any pointer cross a name? | `tests/chart-light.test.js`, 24 Dec |

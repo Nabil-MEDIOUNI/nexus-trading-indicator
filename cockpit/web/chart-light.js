@@ -14,12 +14,29 @@
   const MARK = "#673ab7", INK = "#131722", MANY = 6, DARK = 0.36;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
   const over = (a, b, pad = 0) => Math.max(0, Math.min(a.x2 + pad, b.x2) - Math.max(a.x1 - pad, b.x1)) * Math.max(0, Math.min(a.y2 + pad, b.y2) - Math.max(a.y1 - pad, b.y1));
+  const TURN = /^(HH|LH|HL|LL|High|Low)( |$)/; // a name of a swing point, alone or first of a joined one
   const boxOf = (pts) => ({ x1: Math.min(...pts.map((p) => p.x)), x2: Math.max(...pts.map((p) => p.x)), y1: Math.min(...pts.map((p) => p.y)), y2: Math.max(...pts.map((p) => p.y)) });
   const grow = (b, x, y = x) => ({ x1: b.x1 - x, x2: b.x2 + x, y1: b.y1 - y, y2: b.y2 + y });
 
+  // where the pointer runs: from a tag's edge to the thing. null: they stand side by side, no pointer
+  function leadOf(a, b) {
+    const p = { x: clamp((b.x1 + b.x2) / 2, a.x1 + 8, a.x2 - 8), y: clamp((b.y1 + b.y2) / 2, a.y1, a.y2) }, q = { x: clamp(p.x, b.x1, b.x2), y: clamp(p.y, b.y1, b.y2) };
+    return Math.hypot(p.x - q.x, p.y - q.y) > 5 ? [p, q] : null;
+  }
+  // does a pointer run through this box?
+  function runs([p, q], b) {
+    let lo = 0, hi = 1;
+    for (const [a, d, from, to] of [[p.x, q.x - p.x, b.x1, b.x2], [p.y, q.y - p.y, b.y1, b.y2]]) {
+      if (!d) { if (a <= from || a >= to) return false; continue; }
+      const m = (from - a) / d, n = (to - a) / d; lo = Math.max(lo, Math.min(m, n)); hi = Math.min(hi, Math.max(m, n));
+    }
+    return lo < hi;
+  }
   // Where a tag of w by h stands beside its thing: never on another lit thing, a tag, the table, the legend or the words, inside the pane, and on
   // as few candles as can be, on a name only when nothing else is left. The nearest such place wins. null: there is no room at all
-  function place(at, w, h, pane, never, candles, names = []) {
+  function place(at, w, h, pane, never, candles, names = [], end = () => at) {
+    // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
+    const things = never.concat(names.filter((n) => n.y2 - n.y1 > 4)), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) : 0; };
     let best = null;
     for (const d of [12, 28, 48, 76, 112, 160, 220, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
@@ -27,7 +44,7 @@
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + names.filter((n) => over(b, n, 2) > 0).length * 500;
+        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + names.filter((n) => over(b, n, 2) > 0).length * 500 + crossed(b);
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }
@@ -165,7 +182,9 @@
         const y = [Y(f.hi), Y(f.lo)]; return ok(y) ? { box: { x1: q[0] - w / 2, x2: q[1] + w / 2, y1: y[0], y2: y[1] } } : null;
       }
       if (f.kind === "box") { const q = [X(f.t), X(f.to), Y(f.hi), Y(f.lo)]; return ok(q) ? { box: { x1: q[0], x2: Math.max(q[1], q[0] + 2), y1: q[2], y2: q[3] } } : null; }
-      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 6, x2: q[0] + 6, y1: q[1] - 6, y2: q[1] + 6 } } : null; /* Nexus writes no name there: the turn itself */ return ok(q) ? { box: { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) } } : null; }
+      if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 6, x2: q[0] + 6, y1: q[1] - 6, y2: q[1] + 6 } } : null; /* Nexus writes no name there: the turn itself */ if (!ok(q)) return null;
+        const b = { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) }, n = ((c.layer && c.layer.labelLayout) || []).find((z) => TURN.test(z.text) && z.left <= q[0] && z.right >= q[0] && (f.up ? z.bottom <= q[1] + 1 && z.top > q[1] - 44 : z.top >= q[1] - 1 && z.bottom < q[1] + 44));
+        return { box: n ? { x1: Math.min(b.x1, n.left), x2: Math.max(b.x2, n.right), y1: Math.min(b.y1, n.top), y2: Math.max(b.y2, n.bottom) } : b }; } // the whole name goes inside, "HH · EQH" is wider than HH (24 Dec 2026)
       if (f.kind === "price") { const y = Y(f.p); return y == null ? null : f.t != null ? { box: { x1: X(f.t) - 8, x2: X(f.t) + 8, y1: y - 8, y2: y + 8 } } : { box: { x1: P.x2, x2: el.clientWidth, y1: y - 10, y2: y + 10 } }; }
       if (f.kind === "dom") { const b = f.el.isConnected ? rectOf(f.el) : null; return b ? { box: b } : null; }
       const line = (l) => l.map((q) => ({ x: c.xOf(q.t), y: Y(q.p) })).filter((q) => ok([q.x, q.y]));
@@ -222,8 +241,8 @@
         x.tagAt = x.loupeAt = null; if (!x.s) continue; const at = wrap(x.s), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
-        if (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names); if (x.loupeAt) never.push(x.loupeAt); }
-        if (x.tag) { const wide1 = Math.ceil(g.measureText(x.tag).width) + 20; x.tagAt = place(x.loupeAt || by, wide1, 26, P, never, seen, names); if (x.tagAt) never.push(x.tagAt); }
+        if (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5)); if (x.loupeAt) never.push(x.loupeAt); }
+        if (x.tag) { const wide1 = Math.ceil(g.measureText(x.tag).width) + 20; x.by = by; x.tagAt = place(x.loupeAt || by, wide1, 26, P, never, seen, names, (b) => (x.loupeAt || x.f.kind === "dom" ? null : pointed(x, b))); if (x.tagAt) never.push(x.tagAt); }
         x.by = by;
       }
     }
@@ -236,9 +255,9 @@
       });
       return best ? { x1: best.x, x2: best.x, y1: best.y, y2: best.y } : x.by;
     }
+    const pointed = (x, t) => (x.s.box ? grow(x.s.box, 5) : x.s.fat ? x.by : onLine(x, t)); // where the pointer of tag t ends
     function lead(g, a, b) { // from a tag's edge to the thing
-      const p = { x: clamp((b.x1 + b.x2) / 2, a.x1 + 8, a.x2 - 8), y: clamp((b.y1 + b.y2) / 2, a.y1, a.y2) }, q = { x: clamp(p.x, b.x1, b.x2), y: clamp(p.y, b.y1, b.y2) };
-      if (Math.hypot(p.x - q.x, p.y - q.y) > 5) { g.strokeStyle = MARK; g.lineWidth = 1.25; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+      const l = leadOf(a, b); if (l) { g.strokeStyle = MARK; g.lineWidth = 1.25; g.beginPath(); g.moveTo(l[0].x, l[0].y); g.lineTo(l[1].x, l[1].y); g.stroke(); } return l;
     }
     // where everything stands on the screen now, in pixels, as one text. Not the chart's settings: when only the height of the window changes they stay
     // the same and every price moves (his picture, 24 Dec 2026: way B lit beside itself)
@@ -273,9 +292,9 @@
       // the tags last, over the dark, each once its light is open
       lit.forEach((x, i) => {
         if (!x.s) return; const a = clamp((age - i * GAP - TRAVEL - OPEN * 0.7) / 200, 0, 1); if (a < 1) whole = false; if (a <= 0) return; g.save(); g.globalAlpha = a;
-        if (x.loupeAt) { lead(g, x.loupeAt, grow(wrap(x.s), 5)); loupe(g, x.loupeAt, x.f, c, theme); }
+        x.lead = null; if (x.loupeAt) { x.lead = lead(g, x.loupeAt, grow(wrap(x.s), 5)); loupe(g, x.loupeAt, x.f, c, theme); }
         if (x.tagAt) {
-          const t = x.tagAt; if (!x.loupeAt && x.f.kind !== "dom") lead(g, t, x.s.box ? grow(x.s.box, 5) : x.s.fat ? x.by : onLine(x, t)); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
+          const t = x.tagAt; if (!x.loupeAt && x.f.kind !== "dom") x.lead = lead(g, t, pointed(x, t)); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
           g.fillStyle = INK; g.font = '600 12px -apple-system, "Segoe UI", sans-serif'; g.textBaseline = "middle"; g.fillText(x.tag, t.x1 + 10, (t.y1 + t.y2) / 2 + 0.5);
         }
         g.restore();
@@ -317,7 +336,7 @@
       if (goal.to != null && !twice) { await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); if (live()) await reach(list, clear, live, true); }
     }
     const self = {
-      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lit: x.s && { ...wrap(x.s) } })); },
+      get on() { return lit.length > 0; }, get tags() { return lit.map((x) => ({ text: x.tag, at: x.tagAt && { ...x.tagAt }, loupe: x.loupeAt && { ...x.loupeAt }, lead: x.lead, lit: x.s && { ...wrap(x.s) } })); },
       // the answer: what stands in the light, read from the chart, and what the chart does not show. Resolves once it stands
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));

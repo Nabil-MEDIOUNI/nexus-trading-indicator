@@ -70,5 +70,8 @@ test("a tag never lies on a lit thing or outside, takes the place with the fewes
   const at = { x1: 390, x2: 410, y1: 190, y2: 210 }, above = { x1: 300, x2: 500, y1: 0, y2: 185 }; assert.ok(place(at, 120, 26, pane, [at], [above]).y1 > 185);
   assert.equal(place(at, 120, 26, pane, [pane], []), null);
   // a name of Nexus weighs more than any candle: the tag goes over candles before it goes over P4HL (24 Dec 2026)
+  // the pointer runs through no name: a word close above the thing, a candle on each side: the free place above the word is not taken (24 Dec 2026)
+  const word = { x1: 385, x2: 415, y1: 160, y2: 172 }, wall = [{ x1: 470, x2: 480, y1: 0, y2: 400 }, { x1: 320, x2: 330, y1: 0, y2: 400 }, { x1: 390, x2: 410, y1: 212, y2: 400 }], p = place(at, 120, 26, pane, [at], wall, [word]), mid = Math.max(p.x1 + 8, Math.min(p.x2 - 8, 400));
+  assert.ok(p.y2 > 172 || mid < word.x1 || mid > word.x2, JSON.stringify(p));
   const name = { x1: 300, x2: 500, y1: 150, y2: 190 }, all = [{ x1: 0, x2: 800, y1: 195, y2: 400 }], b2 = place(at, 120, 26, pane, [at], all, [name]); assert.ok(b2.x2 <= name.x1 || b2.x1 >= name.x2 || b2.y2 <= name.y1 || b2.y1 >= name.y2);
 });

@@ -10,7 +10,7 @@ time left to the next concept (208). Rounds of five: `lab/train.py deal candles 
 Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (205 to 207). The high of a 1H turn has no name
 until its hour closes: that is Nexus, no fault. Passed only with 20 clean charts in a row, so each drawing fault begins the count again.
 Open for concept 9: a volume bar in the middle can lie under the words. Open for concept 3: on a narrow window a level can end under the Nexus table, its tag's pointer then runs across the table.
-Count of now: charts 28 to 31 clean, 16 more to pass (chart 27 had the last drawing fault, chart 30 one wrong name by eye).
+Count of now (24 Dec, 16:30): 36 charts, the count of clean ones begins again after chart 36. Chart 33: the frame cut "HH · EQH". Chart 36: a pointer line through PDH. Both fixed. Where a chart is crowded (three magnified candles on a phone) a pointer can still cross a name: 21 of 1,209 tags in the stress. He wrote (209): tell him before moving forward. Stopped on chart 36, wait for his go (210: no start before he says so, finish the validations, commit and push).
 
 ## Before it: the flashlight
 "don't start the training yet. what i would expect from you is highlighting mechanism". It is built: [flashlight.md](flashlight.md). His training prompt
