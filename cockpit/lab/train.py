@@ -4,8 +4,8 @@ eyes first and write your answer down. Only then let the script answer. Then che
   python cockpit/lab/train.py deal CONCEPT N      N charts never asked before, the first one on the desk
   python cockpit/lab/train.py look K              chart K of them, bare, it stands until the next is asked
   python cockpit/lab/train.py answer FILE         the answers by eye, a list in the order dealt. Then the script answers, the minutes judge both,
-                                                  and each chart comes back with what was read drawn on it
-  python cockpit/lab/train.py again               the drawings of the last answers once more, nothing graded
+                                                  and each chart comes back with what was read lit on it
+  python cockpit/lab/train.py again               the last answers shown once more, nothing graded
   python cockpit/lab/train.py score               the last 20 of each concept: by eye, by script, faults of the drawings
   python cockpit/lab/train.py fault N WORDS           a drawing fault seen on chart N of the last answers
   python cockpit/lab/train.py stress CONCEPT N    no chart: the script against the minutes at N random moments, hard ones first
@@ -98,38 +98,24 @@ def raw_candles(day, tf, moment):
 RAW = {"candles": raw_candles}
 
 
-# ---- what the reading looks like on the chart
-def level(w, t, price, words, over, tf):
-    now, ms = w["moment"], G.TF_MIN[tf] * MIN
-    d = G.made("path", [{"t": t, "p": price}, {"t": now + 14 * ms, "p": price}], now, words, mark=True, seen=now)  # fmt: skip
-    d["style"].update(width=1, dash=1, color=G.MARK, along="above" if over else "below")
-    return d
-
-
-def draw_candles(w, tf, got):
-    ms, at = G.TF_MIN[tf] * MIN, got["at"]
-    many = LOOK.get(tf, 48)
-    pair = B.candles(w["id"], tf, at["before"], at["last"], until=w["moment"])["candles"]  # fmt: skip
-    hi, lo = max(c[2] for c in pair), min(c[3] for c in pair)
-    pad = 0.12 * (hi - lo)
-    box = G.made("rect", [{"t": at["before"], "p": hi + pad}, {"t": at["last"] + ms, "p": lo - pad}], w["moment"], mark=True, seen=w["moment"])  # fmt: skip
-    box["style"].update(fill=G.GLOW, border=G.MARK, width=1)
-    kinds = {"strength": f"strength {got['side']}: the body is half of it or more", "shift up": "pushed down and bought back: the lower wick is half of it or more", "shift down": "pushed up and sold back: the upper wick is half of it or more", "indecision": "indecision: no side won", "flat": "flat"}  # fmt: skip
+# ---- what the reading looks like on the chart: the flashlight on each thing, and what the light has to say of it
+def show_candles(tf, got):
+    """Each step: what is lit, the words, and the numbers the chart itself must give back."""
+    at, many = got["at"], LOOK.get(tf, 48)
+    last, before = ({"on": "candle", "t": at[k]} for k in ("last", "before"))
+    side = {"up": "It closed up", "down": "It closed down", "flat": "It closed where it opened"}[got["side"]]  # fmt: skip
+    yield [last], f"{G.NAMES.get(tf, tf.upper())}, the last closed candle. {side}, {{1.open}} to {{1.close}}.", {}  # fmt: skip
+    part = {"strength": "body", "shift up": "lower wick", "shift down": "upper wick"}.get(got["kind"])  # fmt: skip
+    kinds = {"strength": f"Strength {got['side']}: the body is half of it or more.", "shift up": "Pushed down and bought back: the lower wick is half of it or more.", "shift down": "Pushed up and sold back: the upper wick is half of it or more.", "indecision": "Indecision: no part is half of it, no side won.", "flat": "Flat: price did not move."}  # fmt: skip
+    yield [{**last, "part": part} if part else last], kinds[got["kind"]], {}
     past = {"closed over": "It closed over the candle before", "closed under": "It closed under the candle before", "wick over": "Only its wick went over the candle before", "wick under": "Only its wick went under the candle before", "both wicks": "Its wicks went past both ends of the candle before", "inside": "It stayed inside the candle before"}  # fmt: skip
-    yield [], f"{G.NAMES.get(tf, tf.upper())}. First the last closed candle."
-    yield [box], f"It is {kinds[got['kind']]}. {past[got['past']]}."
-    yield (
-        [
-            level(w, at["high"], got["high"], f"High {got['high']:.2f}", True, tf),
-            level(w, at["low"], got["low"], f"Low {got['low']:.2f}", False, tf),
-        ],
-        f"The highest high and lowest low of the last {many} candles. The {got['newer']} is the newer one."
-        if got["newer"] != "one candle"
-        else f"One candle made both ends of the last {many}.",
-    )
+    yield [before, last], f"{past[got['past']]}, {{1.low}} to {{1.high}}.", {}
+    ends = [{"on": "candle", "t": at[k], "part": k, "tag": f"{k.capitalize()} {got[k]:.2f}"} for k in ("high", "low")]  # fmt: skip
+    new = f"The {got['newer']} is the newer one." if got["newer"] != "one candle" else "One candle made both."  # fmt: skip
+    yield ends, f"The highest high and the lowest low of the last {many} candles. {new}", {0: ("high", got["high"]), 1: ("low", got["low"])}  # fmt: skip
 
 
-DRAW = {"candles": draw_candles}
+SHOW = {"candles": show_candles}
 
 
 # ---- the round
@@ -230,19 +216,20 @@ def move(w, s):
 
 
 def show(items, stand):
-    """Each chart again, with the script's reading drawn a step at a time."""
+    """Each chart again, the reading pointed at a step at a time. The chart's own numbers are held against the raw minutes."""
     for i, s in enumerate(items, 1):
         w = {"id": s["id"], "moment": s["moment"], "start": B.start(B.one(s["id"]))}
         G.P.save_skill(s["id"], [])
         move(w, s)
-        on = []
-        for more, words in DRAW[s["concept"]](w, s["tf"], s["script"]):
-            on += more
-            if more:
-                G.P.save_skill(s["id"], on)
-            G.tell(w, words)
-        print(f"{i}. drawn", flush=True)
+        off = []
+        for on, words, must in SHOW[s["concept"]](s["tf"], s["script"]):
+            told = G.light(w, on, words) or []
+            off += [f"{k} {told[n].get(k)}, it was {v}" for n, (k, v) in must.items() if n >= len(told) or abs(told[n].get(k, 1e9) - v) > 1e-6]  # fmt: skip
+        print(f"{i}. shown" + (f", WRONG on the chart: {'. '.join(off)}" if off else ""), flush=True)  # fmt: skip
+        if off:
+            fault(i, "the light: " + ". ".join(off))
         time.sleep(stand)
+        G.light(w, [])
 
 
 def answer(file, stand):

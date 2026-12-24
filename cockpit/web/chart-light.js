@@ -278,7 +278,8 @@
     // Out of it: the view goes there by the least that is enough. It widens to twice his view or 190 candles (his picture of 23 Dec) at the most,
     // counted from the view he had, so a tour of many steps never creeps wider and wider (24 Dec 2026: a 4H zone
     // that began 48 days before pulled the whole chart back to its start)
-    async function reach(list) {
+    // clear: where the words of this step stand. What is lit never lies under them (24 Dec 2026: they covered the very low they spoke of)
+    async function reach(list, clear) {
       const P = pane(), W = P.x2, H = P.y2, q = list.filter((x) => !["dom", "price", "volume"].includes(x.f.kind)).map((x) => shape(x.f)).filter(Boolean).map(wrap); if (!q.length || !c.camera) return;
       const v = c.chart.timeScale().getVisibleLogicalRange(), r = c.chart.priceScale("right").getVisibleRange(); if (!v || !r) return;
       const span = v.to - v.from; if (!left || Math.abs(span - left) > 1.5) home = span; // he, or the replay, changed the view: it counts from there
@@ -286,7 +287,8 @@
       const need = (a, b, size) => (b - a < size * 0.7 ? [a, b] : b < 60 ? [b - 60, b] : a > size - 60 ? [a, a + 60] : null), join = (l) => (l.length ? [Math.min(...l.map((x) => x[0])), Math.max(...l.map((x) => x[1]))] : null);
       // the way from the stretch seen, 0 to size, to one that holds [a, b]
       const to = (n, size, first, end) => { if (!n || (n[0] >= first - 1 && n[1] <= size - end + 1)) return null; const lo = Math.min(0, n[0] - first), hi = Math.max(size, n[1] + end); if (hi - lo <= Math.min(most(size), size * (size === W ? 1.15 : 2))) return [lo, hi]; return n[1] - n[0] + first + end > size ? [n[1] + end - Math.min(most(size), n[1] - n[0] + first + end), n[1] + end] : n[0] - first < 0 ? [n[0] - first, n[0] - first + size] : [n[1] + end - size, n[1] + end]; };
-      const x = to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), y = to(join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), H, 20, 48), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
+      const x = to(join(q.map((b) => need(b.x1, b.x2, W)).filter(Boolean)), W, 24, 24), up = join(q.map((b) => need(b.y1, b.y2, H)).filter(Boolean)), foot = clear && (x || q.some((b) => b.x1 < clear.x2 + 12 && b.x2 > clear.x1 - 12)) ? Math.max(48, H - clear.y1 + 14) : 48, y = to(up, H, 20, foot), goal = {}, l0 = c.chart.timeScale().timeToIndex(Math.floor(c.bars[0].time / 1000), false) || 0, per = (v.to - v.from) / W;
+      if (y && foot > 48) y[1] = Math.max(y[1], (up[1] * H - foot * y[0]) / (H - foot)); // a wider view draws everything smaller, the words stay as they are
       if (x) Object.assign(goal, { from: v.from + x[0] * per - l0, to: v.from + x[1] * per - l0 });
       if (y) { const hi = c.series.coordinateToPrice(y[0]), lo = c.series.coordinateToPrice(y[1]); if (hi != null && lo != null && hi > lo) Object.assign(goal, { hi, lo }); }
       if (goal.to != null || goal.hi != null) await c.camera.to(goal, calm() ? 0 : 600);
@@ -298,7 +300,7 @@
       async show(step) {
         const mine = ++going, list = (step && step.on ? step.on : []).slice(0, MANY), got = list.map((g) => ({ g, f: find(c, g, view()) })), good = got.filter((x) => !x.f.missing), told = got.map((x) => (x.f.missing ? { on: x.g.on, missing: x.f.missing } : { on: x.g.on, name: x.f.name, ...x.f.facts }));
         if (!good.length) { self.off(); return told; }
-        await reach(good); if (mine !== going) return told;
+        const at = step.clear, e = el.getBoundingClientRect(); await reach(good, at && { x1: at.left - e.left, x2: at.right - e.left, y1: at.top - e.top }); if (mine !== going) return told;
         for (const x of good) { const b = shape(x.f), a = b && wrap(b), P = pane(); if (x.f.kind !== "dom" && x.f.kind !== "price" && (!a || a.x2 < P.x1 || a.x1 > P.x2 || a.y2 < P.y1 || a.y1 > P.y2)) told[got.indexOf(x)] = { on: x.g.on, missing: "That lies outside the view." }; }
         const was = lit.filter((x) => x.s).map((x) => wrap(x.s)).pop(); from = was ? { x: (was.x1 + was.x2) / 2, y: (was.y1 + was.y2) / 2 } : null;
         lit = good.map((x) => ({ f: x.f, tag: x.g.tag != null ? String(x.g.tag).slice(0, 60) : x.f.own && nameBox(x.f) ? "" : x.f.name })); want = DARK; sig = ""; t0 = performance.now(); if (done) { const d = done; done = null; d(); }

@@ -2,7 +2,12 @@
 
 Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 14:25.
 
-## First: the flashlight, then the training waits for his go (his word, 24 December 2026)
+## The training runs (his word, 24 December 2026: "we should start the concepts trainig")
+
+Concept 1, first round of 5 on 24 December: by eye 4, by script 5, one drawing fault (the words on the low, fixed). Not passed. Next: `lab/train.py
+deal candles 5` on the training desk, once he says go on. Open for concept 9: a volume bar in the middle can lie under the words.
+
+## Before it: the flashlight
 "don't start the training yet. what i would expect from you is highlighting mechanism". It is built: [flashlight.md](flashlight.md). His training prompt
 (number 190 in the archive of his words) starts with concept 1 only on his go: `cockpit/lab/train.py deal candles 5` for a new round, the old one was seen.
 

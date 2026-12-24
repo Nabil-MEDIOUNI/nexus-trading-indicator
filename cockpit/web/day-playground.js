@@ -101,6 +101,12 @@
   // the one line of what happens and why, under the candles
   let words = null, wordsTimer = 0;
   function unsay() { clearTimeout(wordsTimer); if (words) words.classList.remove("on"); }
+  // where a line would stand, before it is said: the light keeps what it points at clear of it
+  function placeOf(text) {
+    if (!text) return null;
+    const e = document.createElement("div"); e.className = "play-say"; e.style.visibility = "hidden"; e.textContent = say(text); $("cvChart").appendChild(e);
+    const r = e.getBoundingClientRect(); e.remove(); return r;
+  }
   function sayIt(text) {
     if (!text) { unsay(); return; }
     if (!words) { words = document.createElement("div"); words.className = "play-say"; words.setAttribute("role", "status"); $("cvChart").appendChild(words); }
@@ -172,9 +178,9 @@
     for (let i = 0; i < 100 && ChartView.chart.state.full !== `${ChartView.view.coin}|${ChartView.view.tf}`; i++) await pause(50); // Nexus has drawn all it draws here
     const on = step.on || [], got = on.map((g) => light.find(g)), word = (v) => (typeof v === "number" ? v.toFixed(2) : v == null ? "?" : String(v));
     if (got.some((g) => g.missing)) { light.off(); unsay(); return on.map((g, i) => (got[i].missing ? { on: g.on, missing: got[i].missing } : { on: g.on, name: got[i].name })); } // one thing is not on this chart: no words of it either
-    if (step.say != null) sayIt(String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k])));
+    const line = step.say == null ? null : String(step.say).replace(/\{(\d)\.(\w+)\}/g, (all, n, k) => word(got[n - 1] && got[n - 1].facts && got[n - 1].facts[k])); if (line != null) sayIt(line);
     if (!on.length) { light.off(); return []; }
-    const told = await light.show(step); if (told.some((g) => g.missing)) { light.off(); unsay(); } return told;
+    const told = await light.show({ ...step, clear: placeOf(line) }); if (told.some((g) => g.missing)) { light.off(); unsay(); } return told;
   }
   async function run() {
     if (moving) return;

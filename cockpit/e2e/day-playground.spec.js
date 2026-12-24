@@ -226,7 +226,7 @@ test("a map: the zones and paths near price stand in the view, a far one never p
     if (c.state.tf !== "15m" || c.moment() !== at) return null;
     return { top, low, part: (y(low) - y(top)) / h, in: ChartView.tools.list.filter((d) => d.points.every((q) => y(q.p) > 0 && y(q.p) < h) && c.xOf(d.points.at(-1).t) < w - 5).map((d) => d.id).sort() };
   }, [T0, NINE]);
-  draw([]); go(); await expect.poll(seen, { timeout: 6000 }).not.toBeNull();
+  draw([]); go(); await expect.poll(seen, { timeout: 15000 }).not.toBeNull(); // the replay plays the 32 candles there one by one, 4.4 s and more on a busy computer
   const { top, low } = await seen(), r = top - low, box = (id, a, b) => ({ id, tool: "rect", at: NINE, seen: NINE, locked: true, template: null, style: { text: id }, zone: { tf: "4h", side: a > top ? "supply" : "demand" }, points: [{ t: T0, p: b }, { t: END, p: a }] });
   const way = { id: "way", tool: "path", at: NINE, seen: NINE, locked: true, template: null, style: { text: "A. up first" }, way: "A", points: [{ t: NINE, p: low + r / 2 }, { t: END, p: top + r * 0.2 }] };
   draw([box("supply", top + r * 0.2, top + r * 0.25), box("demand", low - r * 0.25, low - r * 0.2), box("far supply", top + r * 9, top + r * 10), way]); go();

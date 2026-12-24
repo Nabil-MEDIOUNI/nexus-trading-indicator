@@ -103,3 +103,18 @@ test("the light stands on the thing after every way he can move the chart: the p
   };
   for (const [name, move] of Object.entries(moves)) { await move(); await page.waitForTimeout(350); expect(await off(), name).toBeLessThan(1.5); }
 });
+
+// 24 Dec 2026, the training's first round: "the lowest low of the last 24 candles" stood on the very low it spoke of
+test("the words never lie on what they speak of, a low at the chart's foot too", async ({ page, app }) => {
+  const [t, foot] = await page.evaluate(async () => {
+    const c = ChartView.chart, w = c.chart.timeScale().width(), near = c.bars.filter((b) => { const x = c.xOf(b.time); return x > w * 0.35 && x < w * 0.65; }), b = near.reduce((a, x) => (x.low < a.low ? x : a)), top = Math.max(...near.map((x) => x.high));
+    const H = c.mainPaneHeight(), y = () => c.series.priceToCoordinate(b.low);
+    for (let k = 0; k < 200 && y() < H - 55; k++) await c.camera.to({ hi: top, lo: b.low + (top - b.low) * k * 0.002 }, 0);
+    return [b.time, H - y()]; // about 52 px over the foot, just where the view alone would have stayed
+  });
+  expect(foot).toBeGreaterThan(48); expect(foot).toBeLessThan(56);
+  write(app, "light", { on: [{ on: "candle", t, part: "low", tag: "Low" }], say: "The highest high and the lowest low of the last 24 candles. The low is the newer one." });
+  await expect(page.locator(".play-say.on")).toBeVisible({ timeout: 5000 }); await page.waitForFunction(() => { const x = ChartView.chart.light.tags[0]; return x && x.lit; });
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); const gap = await page.evaluate(() => { const say = document.querySelector(".play-say").getBoundingClientRect(), el = document.querySelector(".cv-light").getBoundingClientRect(); return say.top - el.top - ChartView.chart.light.tags[0].lit.y2; });
+  expect(gap, "room between the low and the words, in px").toBeGreaterThan(8);
+});
