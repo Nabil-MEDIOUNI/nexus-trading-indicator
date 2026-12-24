@@ -342,3 +342,15 @@ Written on 24 December 2026 before any result. Another kind of trade, found by a
 - **The bar for each**, both Study halves once: 100 trades or more, +0.10R or more, better than random entries of the same year, side and distances by t 2.0 by whole weeks, above 0R in
   both halves and since 2022. **Killed by** any miss. No versions. A pass goes to the gate for the Check weeks.
 - **What it can see** (`--power`): a true +0.20R would read t 1.1 to 3.2 on the trend's 573 trades. The weekend has fewer, so a miss there can also mean too few trades, and is then told so.
+
+**Counted once, 24 December, 05:46. Both miss the bar and are closed. The Check weeks stay untouched.**
+
+| | Trades | R a trade | Better than random by | First half, second half | Since 2022 |
+|---|---|---|---|---|---|
+| Trend | 573 | +0.092R | -0.049R (t -0.6) | +0.102R, +0.085R | -0.144R on 245 |
+| Weekend | 228 | +0.117R | +0.024R (t 0.2) | +0.163R, +0.064R | -0.193R on 128 |
+
+- What they made is what random entries on the same side of the same years made: the market's rise, not the rule. Since 2022 both lost.
+- How sure: from the spread seen, a true +0.20R over random would have read about t 2.4 on the trend and t 1.7 on the weekend. So the trend is a clear no. The weekend is a no by its bar, on too few trades to rule out a small edge.
+- Single coins (Bitcoin +0.278R and +0.400R) are seven looks each, and random buys of Bitcoin made +0.269R beside the trend. No version is made from them.
+- Not done: an edge planted in the candles to show that this count finds it.
