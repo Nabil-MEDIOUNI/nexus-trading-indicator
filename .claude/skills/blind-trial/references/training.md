@@ -19,7 +19,12 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 
 ## Where it stands (change this line at each step)
 
-24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
+24 December 2026, 06:45: **the page and the script are held against each other, row by row.** Rounds 15 to 18 found four faults in the script one chart at a time, so a fresh checker compares every
+rule of `his-trades.md` with `cockpit/lab/his-way.js` and back. Next, in this order: settle each finding from his own trades or words, a test that fails without each change, the count again, then two readers
+at once on six new charts (desk 1 and desk 2, about 10 minutes a pair), held against the script. The mark is 9 of 10 the same over 30 new charts since the last changed rule: 0 of 30 now. All five backbone steps have passed.
+Money: no edge, every idea of the night closed (`features.md`).
+
+Before that, 24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
 checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Step 2 passed (`draw`, 19 of 20 the second time). Step 3 passed (levels, session, ema). Step 4, `topdown`: 6 of 10 the first time, key and words mended. Passed, 20 of 20 (01:59). Step 5, `ways` (A and B): 20 of 20 at 02:24, not counted, because B and the 15m turn never came up. Then with every kind of question 16 of 18 (03:02), two slips. Passed, 20 of 20 (03:37). **Steps 1 to 5 passed.** Step 6: round 7 settled (03:52), the same on 2 of 3. Round 8 (04:19) the same on 2 of 3, round 9 (04:33) on 3 of 3 with the script the same. Running since 04:34: round 10, one fresh reader on 3 new charts (desk 1) to be held against the script, and the prompter (read only). The full browser run passed, 765 tests (01:59). Resume: `drill.py score` on each desk, the table "Results" there.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
@@ -30,10 +35,10 @@ The least that proves levels 1 to 5: 20 charts for the readers and 30 new ones f
 | Step | Expected | What could move it |
 |---|---|---|
 | Rounds 3 and 4 settled, the prompter's list | Done 23 Dec, 23:37 | |
-| Two readers agree 9 of 10 | 25 or 26 Dec | They agreed on 2 of 12 charts in rounds 1 to 4, 2 of 3 in round 6. Round 5 does not count. The usage limit |
+| Two readers agree 9 of 10 (since round 10: one reader and the script) | 25 or 26 Dec | They agreed on 2 of 12 charts in rounds 1 to 4, 2 of 3 in round 6. Round 5 does not count. The usage limit |
 | The script does the same as the readers on 30 new charts, and draws it | 26 or 27 Dec | A rule it cannot see |
-| The years of history, then the Check weeks once, then the accounts | 27 or 28 Dec | The answer may be no: then the losses are read and the next version starts |
-| The blind year, the full report, ready in Live, paused | 29 to 31 Dec, only if every step before it passed | Any no before it |
+| The years of history, then the Check weeks once, then the accounts | **Slipped, no date.** The first half of the past was counted for his way: -0.111R on 1,191, no better than random | An idea that passes its bar |
+| The blind year, the full report, ready in Live, paused | **Slipped, no date.** 1 January is not expected any more (24 Dec, 05:49) | The step before it |
 
 The time: Berlin comes from `node` or Python's zoneinfo, never from `TZ=... date` in Git Bash, which has no zone data and prints UTC. The Windows clock is Berlin's own. An hour was added twice on 23 December.
 
