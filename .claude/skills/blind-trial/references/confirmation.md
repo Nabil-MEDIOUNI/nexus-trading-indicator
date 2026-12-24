@@ -6,7 +6,7 @@ Lines 2 and 3 are for a trade against the 4H. With the 4H they are written down,
 
 | # | Question | Yes means (a rule code can check) | Where Nexus shows it |
 |---|---|---|---|
-| 1 | Is price at a real place? | In a 1H or higher zone that a strong move left: the low that starts the turn has its wick in it. In the middle of a range: no. An untouched 4H zone just behind: `his-trades.md`, Decided | Zones, by eye. FVG layer off |
+| 1 | Is price at a real place? | In a 1H or higher zone that a strong move left: the low that starts the turn has its wick in it, or stands off it by a quarter of an average 4H candle at most. In the middle of a range: no. An untouched 4H zone just behind: `his-trades.md`, Decided | Zones, by eye. FVG layer off |
 | 2 | Was liquidity taken there? | Named BEFORE it happens: yesterday's high or low, the last 4H high or low, a session's high or low, equal highs or lows, the edge of the range. Against the 4H only yesterday's high or low will do. A wick goes past it and a candle closes back inside | PDH, PDL, P4HH, P4HL, EQH, EQL, the session boxes |
 | 3 | Is it a sweep and not a break? | The candle's body closes back. The 1H close decides, for a 4H or a day's level too. One hour past it and a later one back still counts. A 15m body past it says nothing yet | The closed candle, never the open one |
 | 4 | Did control change? | His turn (`his-trades.md`): a low, a bounce, a higher low, then a close over the bounce's high, on the 15m or the 4H. That high is the line | CHoCH, checked against the swings by eye: the label can sit on a small bump |
