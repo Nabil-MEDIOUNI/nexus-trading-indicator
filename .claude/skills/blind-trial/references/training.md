@@ -181,6 +181,10 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 **24 December, 05:46, where the money stands.** Trend held for days and the weekend's break missed too, both lost since 2022. None of the night's ideas passes (`features.md`, from "His clean setup" on). No more filters on the 15m turn. A fresh agent
 looks through all records for another kind of trade, its bar comes before its count. The rounds in Chrome go on: script against reader, 30 new charts since round 11.
 
+**New data, looked for on 24 December, nothing downloaded.** Headlines: [CryptoVision](https://data.mendeley.com/datasets/3c3xtxtfb6/2), free (CC BY 4.0), titles with date and time, 2017 to 2025. Its page
+states no file size and no time zone. Before any use: the time zone, and a model that labels old headlines may remember what price did next, so the labels need a check for that. Funding and open interest: no
+free history confirmed yet, and one search found no study that tests them on unseen days. A download waits for the trader's word (the lab held them the same way on 20 December). Not asked, only noted.
+
 ## Open
 
 - The chart, seen by readers on 24 December: BOS and ChoCH names cover candles, session edges and EMA ends on 15m and 1H. New York Lunch is nearly white. A window made narrow leaves the candles at its left edge (390 px).
