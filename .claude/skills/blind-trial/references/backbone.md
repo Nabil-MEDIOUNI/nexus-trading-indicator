@@ -36,12 +36,15 @@ drill: they hold the answer.
 **candle.** The last closed candle. `side`: up when it closed over its open. `past`, against the candle before it, the first that fits:
 closed over (its close is over that candle's high), closed under, both wicks (it went over the high and under the low and closed inside), wick over, wick under, inside. A close decides, a wick only tried.
 
-**extremes.** The highest high and the lowest low of the last 48 closed candles.
+**extremes.** The highest high and the lowest low of the last 48 closed candles, counted as printed: a quiet market has candles missing, so never by the hour.
 
 **break.** A swing high is a candle whose high is not under the one before it and is over the one after it (of two equal highs side by side, the later one). It is known once the one after it closed. A swing low the
 other way round. Only the newest swing high and the newest swing low stand. A break: a candle closes over the newest swing high while the close before it was not over it. Each swing breaks once.
-The same downwards. The candle that makes a swing known may itself break the other side. `kind`: CHoCH when the break before it went the other way, BOS when it went the same way. `line` is the swing's price.
+The same downwards. Each close does two things, in this order: first it makes the
+candle before it a swing, if that is one, and from then on the older swing of that side no longer counts. Only then is it measured against the newest swing high and the newest swing low. So a close over an old swing
+high is no break when the same close made a higher one known. It may break the other side. `kind`: CHoCH when the break before it went the other way, BOS when it went the same way. `line` is the swing's price.
 To find it: start at the newest candle and go back until a close passes the swing that stood then. That gives the line. Then go on back to the break before it: its direction decides the kind.
+Check every candle against both its neighbours: a swing can be one small candle, and one not seen gives the wrong line or the wrong kind.
 
 **gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of an average candle (`ask` says how big that is).
 Look at every three in a row from the newest back, both ways up and down: the first that counts is the answer. The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
@@ -79,6 +82,9 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 00:37 | break | 1 | 12 of 13 fresh | 13 of 13 | Not counted as passed: 7 of the 20 repeated |
 | 24 Dec, 00:46 | gap | 2 | 14 of 20 | 17 of 20 | Not passed: 2 newer gaps not seen, 1 on the limit of the size |
 | 24 Dec, 00:46 | zone | 2 | 5 of 20 | 14 of 20 | Not passed: 6 misses, 2 of them on a rule that gave nothing where a clean pause stood |
+| 24 Dec, 00:58 | gap | 3 | 19 of 20 | 20 of 20 | **Passed** |
+| 24 Dec, 00:58 | extremes | 3 | 20 of 20 | 20 of 20 | **Passed**, the eye helped by numbers of the same day |
+| 24 Dec, 00:58 | break | 3 | 16 of 20 | 17 of 20 | Not passed: 2 small swings not seen, 1 on words that allowed two answers |
 
 ## Slips
 
@@ -87,3 +93,5 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 - A newer gap not seen, twice (1H). Go triple by triple from the newest back.
 - A close past the far edge not seen, so a pause taken that had already ended (zone, 15m).
 - The leaving candle's own wick left out of the far edge (zone, 4H).
+- A small swing low not seen, twice (break, 15m): once the line was wrong, once the kind.
+- An old swing high taken after the same close had made a newer one known (break, 4H).
