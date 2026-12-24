@@ -1,16 +1,29 @@
 # Where we are, for a new session
 
-Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, after 16:12.
+Read this first, then `reading-days.md`. Change it in the same turn whenever something here changes. Last change: 24 December 2026, 19:13.
 
-## The training runs (his word, 24 December 2026: "we should start the concepts trainig")
+## The training (his words 190, all of it holds)
 
-With him (197): one chart, he confirms, his fix shown again and put into the script. Concept 1's count began again from zero when the swing
-points became Nexus's own (198). He confirmed the charts one by one (199 to 204), then asked for quick rounds on every timeframe and always the
-time left to the next concept (208). Rounds of five: `lab/train.py deal candles 5`, `look K`, the answers by eye first, `answer FILE`, `score`.
-Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (205 to 207). The high of a 1H turn has no name
-until its hour closes: that is Nexus, no fault. Passed only with 20 clean charts in a row, so each drawing fault begins the count again.
-Open for concept 9: a volume bar in the middle can lie under the words. Open for concept 3: on a narrow window a level can end under the Nexus table, its tag's pointer then runs across the table.
-Count of now (24 Dec, 16:30): 36 charts, the count of clean ones begins again after chart 36. Chart 33: the frame cut "HH · EQH". Chart 36: a pointer line through PDH. Both fixed. Where a chart is crowded (three magnified candles on a phone) a pointer can still cross a name: 21 of 1,209 tags in the stress. He wrote (209): tell him before moving forward. Stopped on chart 36, wait for his go (210: no start before he says so, finish the validations, commit and push).
+**Concept 1 is passed (24 December, 19:09): candles, highs and lows on every timeframe.** 108 charts from 15:03 on. The last 20 (charts 89 to 108):
+20 right by eye, 20 by the script, no drawing fault. Checks at its end: 300 random moments of the script against the raw minutes with 0 different,
+504 wrong answers put in on purpose with 504 caught, his own trades read as before (4 of 6).
+**Concept 2 waits for his go** (209, 210: "don't start until say so"): structure, internal and swing, BOS, CHoCH.
+
+What concept 1 taught:
+- Nexus gives the names. Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (198, 205 to 207).
+- The eye was wrong 4 times, all in the first 47 charts: twice what kind of candle it was, once a dashed name, once "inside" where the close was over.
+  Since then the sums are written out from the exact prices, before the script answers. The script was wrong in none of the 108.
+- 22 charts had a drawing fault, all of them in how a thing is lit or written, none in what Nexus says. All fixed for every chart, rows up to 67 in [mistakes.md](mistakes.md).
+- The high of a 1H turn has no name until its hour closes: that is Nexus, no fault.
+- A light shown for a moment without its box is the step between two boxes. Look again after 2 seconds before calling it a fault.
+- He asked (214) whether these were real bugs. Say it plainly: most were small, the highlighter's. He kept the full bar (215).
+
+How a round goes: `lab/train.py deal candles 5`, `look K`, the answers by eye first, `answer FILE`, every drawing looked at, `fault N WORDS`, `score`.
+Always say the time left to the next concept (208), tell him before moving on (209). Clean charts in a row: each drawing fault begins the 20 again.
+
+Still weak, each taken up in its concept: words BOS and CHoCH can touch candles (2). On a narrow window a level can end under the Nexus table and its
+pointer runs across the table (3). A volume bar in the middle can lie under the words (9). On very crowded charts a tag can stand 70 to 130 px off. A new
+day's chart first shows off centre and slides to its place.
 
 ## Before it: the flashlight
 "don't start the training yet. what i would expect from you is highlighting mechanism". It is built: [flashlight.md](flashlight.md). His training prompt
