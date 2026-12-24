@@ -96,6 +96,7 @@ Before you settle on a 1H place, go through every 1H close since its leaving can
 1. `place`: the one place (4H, or 1H where no standing 4H zone is touched) price stands in, edges included. `null` when price stands in none: then nothing is drawn, `a` and `b` are `null` and `turn` is no. A moment inside two places is never asked.
 2. **A, the place holds:** price turns there and goes to the clean place on its own side. In a demand to the near edge of `above`, its low. In a supply to the near edge of `below`, its high.
 3. **B, the place breaks:** price goes through and on to the clean place behind it. In a demand to the high of `below`, in a supply to the low of `above`.
+   No clean way: when a standing place on that way touches the one price stands in (a supply for a way up, a demand for a way down), price meets it first. Then that way is `null`, whatever lies behind.
 4. A way counts only when it pays 1R or more, else it is `null`, as it is with no clean place. For A the risk runs from price to the far edge of the place, the reward from price to the target. For B the risk is the height of the place, the reward runs
    from the far edge to the target. (The far edge of a demand is its low, of a supply its high.)
    A zone is over, or has gone its half candle, only by closed candles of its own timeframe, even when a lower timeframe or the open candle is already past. Equal edges touch.
@@ -103,9 +104,9 @@ Before you settle on a 1H place, go through every 1H close since its leaving can
 
 What ends each, to say beside the drawing: a 15m close past the far edge ends A and starts B. A 15m close back past the near edge ends B. Neither way is preferred: the event decides.
 
-While `turn` is no, A only waits: name it "A. waits for the turn". When it is yes, "A. the place holds". With B `null` say in words what ends A.
+While `turn` is no, A only waits: name it "A. waits for the turn". When it is yes, "A. the place holds". With B `null` say in words what ends A. When `turn` is yes and A is `null`, say "turned, but pays under 1R" or "turned, no clean way".
 
-Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge, only for a way that counts.
+Drawn: the place and the two targets as `places`, then `ways` from swing to swing, a leg, a smaller way back, a leg to the target's near edge, only for a way that counts. On the 1H or the 15m, on the 4H when a target lies far. The first legs of A and B part at once, never both the same way. Draw only after `say`: `show` checks how it looks, never whether it is right.
 `show '{"ways": [["A", "the place holds", [6, PRICE], [10, PRICE], [22, PRICE]], ["B", "the place breaks", [6, PRICE], [10, PRICE], [22, PRICE]]]}'` (candles ahead, price). It refuses what would be hard to read and says why.
 
 ## Results
@@ -130,6 +131,7 @@ Drawn: the place and the two targets as `places`, then `ways` from swing to swin
 | 24 Dec, 01:37 | topdown | 9 | 0 of 10 | 6 of 10 | Not passed. Daily, 4H and bias right 10 of 10. Three slips on small 1H zones, one on the 4H's average candle, which `ask` did not print. In 4 of 10 a target touched the place price stood in: left out from now on |
 | 24 Dec, 01:59 | topdown | 10 | 0 of 20 | 20 of 20 | **Passed** on 20 days. By eye the directions 15 and 17 of 20, the edges never: the numbers settle every place |
 | 24 Dec, 02:24 | ways | 11 | 4 of 20 | 20 of 20 | **Not counted as passed.** No place in 12, B never, the turn never: left to chance the questions tested half of the words. Now every kind is dealt. In 5 of 5 drawings the name of A lay on the target's edge: moved |
+| 24 Dec, 03:02 | ways | 12 | 0 of 18 | 16 of 18 | Not passed. Every kind came up. Two slips: a 4H zone ended too early, a nearer 4H place left out of the answer. Stopped at 18: the desk had no new day left. Once A ran through a standing demand the picture did not show: such a way is none from now on |
 
 **Step 4, top down, is passed.** What the reader found weak for trading, open for step 5: a target 0.04 away, one 0.21 tall, one 9 percent away, and no place on the side of the bias.
 
@@ -148,4 +150,6 @@ Drawn: the place and the two targets as `places`, then `ways` from swing to swin
 - The leaving candle's own wick left out of the far edge (zone, 4H).
 - A small swing low not seen, twice (break, 15m): once the line was wrong, once the kind.
 - A tiny newer zone inside the older one not seen, so the older one drawn though it was over (draw, 1H).
+- A zone ended too early: its far edge had moved with a later wick of the pause, and the close was held against the old one (ways, 4H).
+- A nearer place in the notes and not in the answer (ways, 4H). Read the answer against the notes before it is sent.
 - An old swing high taken after the same close had made a newer one known (break, 4H).

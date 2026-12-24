@@ -97,7 +97,7 @@ def right(key, said, unit, room):
     return parts, off
 
 
-def key_of(s, as_printed=False, bend=1, flat=False):
+def key_of(s, as_printed=False, bend=1, flat=False, **more):
     w = {"id": s["id"], "moment": s["moment"]}
     bars = {tf: G.bars_at(w, tf, n) for tf, n in (("15m", 600), ("1h", 500), ("4h", 400), ("1d", 200))}  # fmt: skip
     px = printed if as_printed else float
@@ -109,6 +109,7 @@ def key_of(s, as_printed=False, bend=1, flat=False):
         "bend": bend,
         "flat": flat,
         "bars": rows,
+        **more,
     }
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "drill.js")))
 
@@ -159,16 +160,28 @@ def next_kind(rows, rnd):
     return min(WAYS, key=lambda k: (sum(k in h for h in had) / WAYS[k], rnd.random()))
 
 
-def look_for(want, rnd, days=60):
+def look_for(want, rnd, most=60):
     """(day, moment, its key) of a clear ways question that has `want` in it."""
-    for _ in range(days):
-        got = G.P.day("random", school=True)
+    # a look costs no day: looking on new ones had used up a whole desk (24 Dec 2026). Every reader is a fresh one, so a day of an
+    # earlier round is as good as any, and one of this round never comes twice
+    asked = {r["id"] for r in _rows()}
+    ids = [i for i in G.blind_days.rows() if i not in asked and G.may_look(i)]
+    rnd.shuffle(ids)
+    for n in range(most):
+        got = G.P.dealt(ids[n]) if n < len(ids) else G.P.day("random", school=True)
         start = G.blind_days.start(G.blind_days.one(got["id"]))
-        for q in rnd.sample(range(8 * 4, 22 * 4), 12):
-            s = {"id": got["id"], "concept": "ways", "tf": "15m", "moment": start + q * 15 * G.MIN}  # fmt: skip
-            key = key_of(s)["key"]
-            if key["place"] != "several" and want in kinds(key) and (k := settled(s)):
-                return got, s["moment"], k
+        at = [start + q * 15 * G.MIN for q in rnd.sample(range(8 * 4, 22 * 4), 14 * 4)]
+        s = {"id": got["id"], "concept": "ways", "tf": "15m", "moment": max(at)}
+        tried = 0
+        for moment, key in zip(at, key_of(s, moments=at), strict=True):
+            if key["place"] == "several" or want not in kinds(key):
+                continue
+            k = settled({**s, "moment": moment})
+            tried += 1
+            if k and want in kinds(k["key"]):
+                return got, moment, k
+            if tried == 6:  # such moments of one day look alike
+                break
     raise SystemExit("No clear question found. Ask again.")
 
 

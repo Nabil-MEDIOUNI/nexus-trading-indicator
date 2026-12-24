@@ -2,6 +2,7 @@
 // of each definition are in the blind-trial skill, references/backbone.md. The key says what that page says, nothing else.
 //   bend: the limits in average candles held that much harder or softer (1), to see whether a question sits on one
 //   flat: every zone measured with today's average candle, not with the one it formed in
+//   moments: the same question at many moments of one day, a list of keys (to look for one worth asking)
 //   stdin { concept, tf, moment, bend, flat, bars: { "15m": [[t, o, h, l, c]], "1h", "4h", "1d" } }   -> { key, unit }, unit an average candle, for topdown and ways units too: those of the 4H and the 1H
 "use strict";
 const M = require("../engine/market.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js");
@@ -47,9 +48,9 @@ const topDown = ({ all, moment, bend, flat }) => {
   const h4 = standing(all["4h"], "4h", moment, bend, flat), h1 = standing(all["1h"], "1h", moment, bend, flat).filter((z) => !h4.some((y) => y.lo <= z.hi && y.hi >= z.lo)), places = [...h4, ...h1];
   const say = (z) => z && { tf: z.tf, high: z.hi, low: z.lo }, here = places.filter((z) => z.lo <= price && z.hi >= price), inside = new Set(here.map((z) => z.dir)), apart = (z) => !here.some((y) => y.lo <= z.hi && y.hi >= z.lo);
   const above = best(places.filter((z) => z.dir === -1 && z.lo > price && apart(z)), (z) => -z.lo), below = best(places.filter((z) => z.dir === 1 && z.hi < price && apart(z)), (z) => z.hi);
-  return { daily: daily && daily.dir, four: four && four.dir, bias: daily && four && daily.dir === four.dir ? daily.dir : "split", inside: inside.size === 2 ? "both" : inside.has(1) ? "demand" : inside.has(-1) ? "supply" : "none", above: say(above), below: say(below), here };
+  return { daily: daily && daily.dir, four: four && four.dir, bias: daily && four && daily.dir === four.dir ? daily.dir : "split", inside: inside.size === 2 ? "both" : inside.has(1) ? "demand" : inside.has(-1) ? "supply" : "none", above: say(above), below: say(below), here, places };
 };
-const topdown = (q) => { const { here, ...said } = topDown(q); return said; };
+const topdown = (q) => { const { here, places, ...said } = topDown(q); return said; };
 // A and B at the one place price stands in. A: it holds, price goes back to the clean place on that side. B: it breaks, price goes on to the
 // clean place behind it. Each only when it pays 1R (the trader: "can't win less than 1R"): A from price with the stop behind the place, B from
 // the far edge with the stop behind the near one. turn: the 15m broke A's way since the last close outside the place
@@ -58,7 +59,9 @@ const ways = (q) => {
   if (!t.here.length) return { place: null, a: null, b: null, turn: "no" };
   if (t.here.length > 1) return { place: "several" };
   const [z] = t.here, up = z.dir === 1, [far, near] = up ? [z.lo, z.hi] : [z.hi, z.lo], goal = (p, to) => p && (to ? p.low : p.high);
-  const a = goal(up ? t.above : t.below, up), b = goal(up ? t.below : t.above, !up), pays = (to, from, stop) => (to !== null && Math.abs(to - from) >= q.bend * Math.abs(from - stop) ? to : null);
+  // a place on the way that touches this one: price meets it first, so there is no clean way past it
+  const blocked = (dir) => t.places.some((y) => y !== z && y.dir === -dir && y.lo <= z.hi && y.hi >= z.lo && (dir === 1 ? y.hi > price : y.lo < price));
+  const a = blocked(z.dir) ? null : goal(up ? t.above : t.below, up), b = blocked(-z.dir) ? null : goal(up ? t.below : t.above, !up), pays = (to, from, stop) => (to !== null && Math.abs(to - from) >= q.bend * Math.abs(from - stop) ? to : null);
   const l = q.all["15m"], out = l.findLastIndex((c) => c.close < z.lo || c.close > z.hi), turn = lastBreak({ b: l });
   return { place: { tf: z.tf, side: up ? "demand" : "supply", high: z.hi, low: z.lo }, a: pays(a, price, far), b: pays(b, far, near), turn: turn && turn.dir === (up ? "up" : "down") && l.length - 1 - turn.ago > out ? "yes" : "no" };
 };
@@ -86,5 +89,5 @@ function key({ concept, tf, moment, bend = 1, flat = false, bars }) {
   const b = all[tf], unit = C.atrs(b).at(-1);
   return { key: CONCEPTS[concept]({ all, b, tf, moment, unit, bend, flat }), unit, ...(["topdown", "ways"].includes(concept) && { units: { "4h": C.atrs(all["4h"]).at(-1), "1h": C.atrs(all["1h"]).at(-1) } }) };
 }
-if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(key(JSON.parse(s))))); }
+if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write(JSON.stringify(q.moments ? q.moments.map((moment) => key({ ...q, moment }).key) : key(q))); }); }
 module.exports = { key, CONCEPTS };
