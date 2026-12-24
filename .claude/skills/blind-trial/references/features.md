@@ -329,3 +329,16 @@ through it, and misses the winners that leave. Readers noted it in rounds 10, 11
 
 So the orders that never fill are not where the money is. **The 15m turn is closed as a source of money**: its place, reason, entry, stop, 34 yes or no questions, the news
 and the other markets were all counted. The script stays, it reads as he does. The next idea must be another kind of trade, not one more filter.
+
+## Two slower trades (`cockpit/lab/slow.js`, `slow_count.py`)
+
+Written on 24 December 2026 before any result. Another kind of trade, found by a fresh agent in the records and in what others measured. Seen before: only how many trades there are.
+
+- **"trend"**: a coin's daily close over its 20 closes before, until a close under the middle of the last 20. At 08:00 buy, stop one average day below, 2R. Buys alone. Source:
+  [Catching Crypto Trends](https://concretumgroup.com/wp-content/uploads/2026/02/Catching-Crypto-Trends.pdf), Bitcoin 2015 to 2025, Sharpe 1.60 at 20 days. [A rerun](https://dev.to/oluomotoso/we-re-ran-21-published-crypto-trading-results-slow-trend-cut-drawdown-not-return-3h69)
+  found less after 2022. Who loses: those who sell strength early. Nearest here: TREND20, +0.097R, no better than its side alone, its stop was much nearer.
+- **"weekend"**: Monday 08:00, a stop order past the high (low) of Saturday and Sunday with the same state, stop at the range's middle, 2R. Source: [Concretum](https://concretumgroup.com/seasonality-in-bitcoin-intraday-trend-trading/),
+  Bitcoin 2018 to 2025. Who loses: those who faded a thin weekend's move.
+- **The bar for each**, both Study halves once: 100 trades or more, +0.10R or more, better than random entries of the same year, side and distances by t 2.0 by whole weeks, above 0R in
+  both halves and since 2022. **Killed by** any miss. No versions. A pass goes to the gate for the Check weeks.
+- **What it can see** (`--power`): a true +0.20R would read t 1.1 to 3.2 on the trend's 573 trades. The weekend has fewer, so a miss there can also mean too few trades, and is then told so.
