@@ -630,7 +630,17 @@ class ClaudesCommands(base.ServerCase):
                 "liquidity"
             )  # no gap: the order waits at the line, and no FVG is drawn
             self.assertNotIn("15m FVG", [d["style"].get("text") for d in T.on_day(T.here())])  # fmt: skip
-            story.update(missing=["back"], order=None)
+            # A and B stay beside the sweep, and with no level and no zone swept there is no V and no order
+            way = T.made("path", [{"t": now, "p": 104.0}, {"t": now + 9 * q, "p": 120.0}], now, "A. up", mark=False, seen=now)  # fmt: skip
+            T.add(T.here(), {**way, "way": True})
+            story.update(missing=["taken"], order=None)
+            self.assertIn(
+                "No V: no level and no zone was swept", self.said("liquidity")
+            )
+            left = T.on_day(T.here())
+            self.assertTrue([d for d in left if d.get("way")])
+            self.assertFalse([d for d in left if len(d["points"]) == 3 and d["points"][1]["p"] == 110.0])  # fmt: skip
+            story.update(missing=["back"])
             self.assertIn(
                 "Not ready: price has not closed back", self.said("liquidity")
             )

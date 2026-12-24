@@ -1925,7 +1925,7 @@ def weighs(e):
 
 
 KILLZONES = {"London": "London", "NYAM": "New York AM", "NYPM": "New York PM"}
-LACKS = {"held": "the turn did not hold", "taken": "no liquidity was taken before it", "back": "price has not closed back past the level"}  # fmt: skip
+LACKS = {"held": "the turn did not hold", "taken": "no level and no zone was swept before it, so it is no V", "back": "price has not closed back past the level"}  # fmt: skip
 
 
 def cmd_liquidity(a):
@@ -1936,7 +1936,9 @@ def cmd_liquidity(a):
     got, bars = liquidity_of(w, w["moment"], [a.tf])
     if not got:
         raise SystemExit(f"No CHoCH on the {a.tf} today yet.")
-    draw_story(w, got[-1], bars)
+    if a.lesson:  # one concept, no position: the picture with A and B first, then the sweep and its V
+        script_map(w, 2)
+    draw_story(w, got[-1], bars, trade=not a.lesson)
 
 
 def liquidity_of(w, until, tfs):
@@ -1946,7 +1948,7 @@ def liquidity_of(w, until, tfs):
         ms = TF_MIN[tf] * MIN
         rows = blind_days.candles(w["id"], tf, start - 1000 * ms, until, until=until)["candles"]  # fmt: skip
         bars[tf] = [c[:5] for c in rows if c[0] + ms <= until]
-    ask = {"bars": bars, "from": start, "tfs": tfs}
+    ask = {"bars": bars, "from": min(start, until - 1440 * MIN), "tfs": tfs}
     return json.loads(ask_node(ask, os.path.join("..", "lab", "liquidity.js"))), bars
 
 
@@ -1968,13 +1970,14 @@ def at_place(o):
     return BACK[o["at"]] + (f", where {' and '.join(BACK[x] for x in o['with'])} lie{'' if len(o['with']) > 1 else 's'} too" if o["with"] else "")  # fmt: skip
 
 
-def draw_story(w, e, bars):
-    """One story on the chart, a step at a time, as it stands at the moment. True when its order is on the chart."""
+def draw_story(w, e, bars, trade=True):
+    """One story on the chart, a step at a time, as it stands at the moment. True when its order is on the chart. A and B stay beside
+    it: they were taken off here once, and he missed them (24 Dec 2026). trade False: the reading alone, no gap, no order."""
     now, start, tf = w["moment"], w["start"], e["tf"]
     side, down = "short" if e["dir"] == -1 else "long", e["dir"] == -1
     on_tf(w, tf)
     with one_picture(w):
-        keep(w, [d for d in on_day(w) if not d.get("mark") and not d.get("way") and d.get("by") != "liquidity"])  # fmt: skip
+        keep(w, [d for d in on_day(w) if not d.get("mark") and d.get("by") != "liquidity"])  # fmt: skip
 
     def line(points, words="", color=MARK, width=2, dash=0):
         d = made("path", points, now, words, mark=True, seen=now)
@@ -2003,12 +2006,23 @@ def draw_story(w, e, bars):
         add(w, d)
     if levels:
         tell(w, f"Liquidity: price ran {'over' if down else 'under'} {' and '.join(x['name'] for x in levels)}, then closed back.")  # fmt: skip
+    at = e["facts"]["place"]
+    if at and at["what"] == "zone":
+        tell(w, f"Price came into the {stand(at)} {at['lo']:.2f} to {at['hi']:.2f}.")
+    if (
+        "taken" in e["missing"]
+    ):  # no level, no zone: no V, whatever its shape (the trader, 24 Dec 2026)
+        print(f"No V: {LACKS['taken']}.")
+        tell(w, f"A turn, but {LACKS['taken']}.")
+        return
     # both arms between the same two prices, so a V looks like a V and never like a checkmark (the trader, 24 Dec 2026)
     v = e["v"]
     line([{"t": min(v["from"], e["point"]["t"] - TF_MIN[tf] * MIN), "p": v["level"]}, e["point"], {"t": v["to"], "p": v["level"]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"{SHAPE[v['word']]}. Its {'top' if down else 'low'} is {e['point']['p']:.2f}.")  # fmt: skip
     line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"{tf} CHoCH {'down' if down else 'up'} at {said_at(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
+    if not trade:
+        return
     if e["missing"]:
         print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
         tell(w, f"No {side} yet: {', '.join(LACKS[x] for x in e['missing'])}.")
@@ -2782,6 +2796,7 @@ def main(argv=None):
     p.add_argument("--walk", type=float, default=1.5, metavar="SECONDS")
     p = sub.add_parser("liquidity")
     p.add_argument("--tf", choices=("5m", "15m"), default="15m")
+    p.add_argument("--lesson", action="store_true")
     p = sub.add_parser("watch")
     p.add_argument("--order", action="store_true")
     p.add_argument("--days", type=int, default=5)

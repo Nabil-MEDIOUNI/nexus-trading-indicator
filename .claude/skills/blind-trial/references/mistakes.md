@@ -67,3 +67,6 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 32 | A new reader written without what the older one had learned: two of his three places to enter, his stop and his target were lost | 1 (24 Dec) | Did you read `concepts.md` first, and does `python cockpit/lab/shown.py` still find his trades? | `lab/shown.py`, one piece for stop and target, 24 Dec |
 | 33 | What only weighs made a must: no order without an FVG. His own SOL short had none | 1 (24 Dec) | Would his four orders pass this rule? | `lab/shown.py`, 24 Dec |
 | 34 | A checkmark drawn and called a V | every turn before 24 Dec | Do both arms end at the CHoCH line, and is it as fast back as it came? | `lab/v-shape.js`, 24 Dec |
+| 35 | An order at an FVG price had already come back to (06:30, order at 08:00) | 1 (24 Dec, he saw it) | Did any wick reach the gap since its third candle? | `lab/liquidity.js` and its test, 24 Dec |
+| 36 | A and B taken off the chart once a sweep was drawn | every sweep from 12:04 to 13:12 on 24 Dec | Are both ways still there after your drawing? | `test_day_playground.py`, 24 Dec |
+| 37 | A turn after a 15m swing alone called a V | until 24 Dec, 13:12 | Which level or zone was swept? None, no V | `lab/liquidity.js` and its test, 24 Dec |

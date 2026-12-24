@@ -2,7 +2,7 @@
 // then they generate a choch ... a FVG was shown and wait for price to mitigate it". A buy is the same on the market turned over:
 //   1 level    a high that rested there: last week's, yesterday's, the last 4H candle's, a finished session's, equal highs, a swing high.
 //              One counts until the first candle trades through it
-//   2 taken    the run up since the last CHoCH up traded through it. The highest wick is the point of the V
+//   2 taken    price came into a supply zone, or the run up since the last CHoCH up traded through it. The highest wick is the point of the V
 //   3 back     a candle closed under the level again
 //   4 choch    Nexus writes a CHoCH down on this timeframe
 //   5 return   an order waits where price comes back to. His three places (23 Dec 2026: "wait for the price to come back to the same level
@@ -68,16 +68,19 @@ function onOne(bars, from, tf, sides) {
     const point = { t: low[at].time, p: worst(low[at]) }, turned = breaks.find((x) => x.dir === -d && x.knownAt > e.knownAt);
     const taken = rest[d].filter((l) => l.takenAt >= low[first].time && l.takenAt <= point.t);
     const mine = gaps.filter((g) => g.kind === "fvg" && g.dir === d && g.drawnAt >= point.t), over = new Set();
+    // a V is one only where price swept a level the chart draws or came into a supply or demand zone (24 Dec 2026). A 15m swing alone is neither
+    const side = { exits: sides[d], turn: { low: d * point.p, lowAt: point.t, whole: false } }; side.place = side.exits.placeOf(side.turn, e.knownAt);
+    const inZone = !!(side.place && side.place.entered && side.place.what === "zone"), swept = taken.filter((l) => !/15m swing/.test(l.name)), needs = inZone ? null : swept;
     const v = V.shape(low, at, shut - 1, e.level, d, atr[at]);
     let got = null, gap = null;
     // the moment the last of the four is there
     for (let i = at; i < low.length; i++) {
       const c = low[i], t = c.time + ms;
       if (i >= shut && (s(worst(c)) < s(point.p) || (turned && turned.knownAt <= t))) break;
-      for (const g of mine) if (g.knownAt <= t && s(c.close) < s(d === 1 ? g.lo : g.hi)) over.add(g);
-      if (i < shut - 1) continue; // a gap closed through before the CHoCH is over too
+      for (const g of mine) if (c.time >= g.knownAt && s(worst(c)) <= s(d === 1 ? g.hi : g.lo)) over.add(g); // price came back to it: mitigated, used up (24 Dec 2026)
+      if (i < shut - 1) continue; // a gap price came back to before the CHoCH is used up too
       gap = mine.findLast((g) => g.knownAt <= t && !over.has(g)) || null;
-      if (taken.some((l) => s(c.close) > s(l.p))) { got = { i, t }; break; }
+      if (!needs || needs.some((l) => s(c.close) > s(l.p))) { got = { i, t }; break; }
     }
     // ready in the night: the one that still stands at 08:00 is his at 08:00 (24 Dec 2026: a clean short of 07:15 was never told)
     const best = (n) => Math.max(...low.slice(at, n + 1).map((c) => s(d === 1 ? c.high : c.low))); // the furthest price of the leg by a candle
@@ -89,9 +92,9 @@ function onOne(bars, from, tf, sides) {
     }
     const tell = (got, gap, moved) => {
     const t = got ? got.t : e.knownAt, close = low[C.count(low, ms, t) - 1].close, back = taken.filter((l) => s(close) > s(l.p));
-    const missing = taken.length ? (back.length ? [] : ["back"]) : ["taken"];
+    const missing = !needs ? [] : needs.length ? (needs.some((l) => s(close) > s(l.p)) ? [] : ["back"]) : ["taken"];
     if (!got && !missing.length) missing.push("held"); // a later candle broke the point before price closed back
-    const side = { exits: sides[d], turn: { low: d * point.p, lowAt: point.t, whole: false } }; side.place = side.exits.placeOf(side.turn, t);
+    side.place = side.exits.placeOf(side.turn, t);
     const p = side.place && side.place.entered ? side.place : null, place = p && { tf: p.tf, what: p.what, lo: d === 1 ? p.lo : -p.hi, hi: d === 1 ? p.hi : -p.lo, t: p.t };
     const facts = {
       place, killzone: E.sessionOf(t), ema: d * emaAt(tf, t) || 0, swing: d * last(swing[tf], t) || 0,

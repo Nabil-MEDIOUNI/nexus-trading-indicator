@@ -18,6 +18,8 @@ test("a ready story has every step, each true of the candles closed by then", ()
     }
     const g = e.gap && F.fvgs(seen, Q).find((x) => x.t1 === e.gap.t && x.dir === e.dir);
     if (e.gap) assert.ok(g && g.lo === e.gap.lo && g.hi === e.gap.hi && g.t1 >= e.point.t && !g.closedThroughAt, "a gap by Nexus' rule, after the point, still open");
+    if (e.gap) assert.ok(seen.filter((c) => c.time >= e.gap.knownAt).every((c) => s(worst(c)) > s(e.dir === 1 ? e.gap.hi : e.gap.lo)), "price has not come back to it");
+    const place = e.facts.place; assert.ok((place && place.what === "zone") || e.taken.some((x) => !/15m swing/.test(x.name)), "a level or a zone was swept, never a 15m swing alone");
     assert.ok(M.events(seen, "15m", ["internal"]).some((x) => x.kind === "choch" && x.dir === e.dir && x.knownAt === e.choch.t && x.level === e.choch.level), "Nexus wrote that CHoCH");
     assert.equal(e.t, Math.max(e.t, e.choch.t, e.gap ? e.gap.knownAt : 0));
   }
@@ -84,7 +86,7 @@ test("a story ready in the night stands at 08:00 when price did not come back to
 
 test("a sell is the buy of the market turned over", () => {
   const { low, from, all } = runs[0], over = low.map((c) => ({ ...c, open: 4096 - c.open, high: 4096 - c.low, low: 4096 - c.high, close: 4096 - c.close }));
-  const key = (e, d) => `${e.t} ${d * e.dir} ${e.choch.t} ${e.point.t} ${e.taken.length}`;
-  const got = L.stories({ bars: bars(over), from }), near = (list, d) => list.filter((e) => e.missing.includes("taken")).map((e) => key(e, d)).sort();
+  const key = (e, d) => `${d * e.dir} ${e.choch.t} ${e.point.t} ${e.taken.length}`;
+  const got = L.stories({ bars: bars(over), from }), near = (list, d) => list.filter((e) => !e.taken.length).map((e) => key(e, d)).sort();
   assert.deepEqual(near(got, -1), near(all, 1));
 });
