@@ -15,7 +15,8 @@ A page of lessons must grow by single lines, never be rewritten into a shorter o
 
 1. `his-trades.md`: his entry, stop and target. **It leads over every other page.** Its table "Decided" settles what two people could read two ways.
 2. `confirmation.md` and `legs.md` (without their "Counted" tables): the turn, the sweep, the three legs, the EMAs, the sessions.
-3. `reading-days.md`, only "How he draws a zone".
+3. `backbone.md`: what a break, a zone, a level, a session, the bias, the two places, A and B and the 15m turn ARE, to the candle, each tested alone. For these words it leads over every other page, `reading-days.md` too.
+   For his entry, stop and target `his-trades.md` leads. Its `ways` measures what A pays from the price of the moment. An order is measured from its own entry and stop, so A may pay there though it did not at the moment.
 4. `mistakes.md`: what went wrong before. Again before every chart, and its top down table leads each morning.
 
 Nothing else of the repo, no `cockpit/data`, no `sealed.txt`, no git history, no log of another reader, no price history. Never guess the market
@@ -41,7 +42,7 @@ from the candles by his rule. `show --tf 15m '{"places":[["supply","4h","d-1 13:
 
 0. Write the rules down from memory (`recall`, in `mistakes.md`), then compare.
 0b. Your address: take the one `deal again` prints and put your own port in place of 1111.
-1. 08:00, top down by the table in `mistakes.md`: the daily, the 4H, the 1H, the 15m (a screenshot each, scale 0.6). Log the bias, at most 2 supplies and 2 demands near price with
+1. 08:00, top down by the table in `mistakes.md` and the steps of `topdown` and `ways` in `backbone.md`, with `candles 1d 30`, `candles 4h 200`, `candles 1h 200` (edges come from numbers, never from the picture): the daily, the 4H, the 1H, the 15m (a screenshot each, scale 0.6). Log the bias, at most 2 supplies and 2 demands near price with
    exact edges, and the named highs and lows. Name what the night did: which turn closed last, and whether price was back since. Draw it.
 2. Forward with `step` only. At every stop look, think and write the decision BEFORE the next step. Never jump, never go back to change one. Never
    put two steps, or a decision and the step after it, in one command: a reader of round 5 did, and 24 of the 65 decisions were written with later candles seen, so the
