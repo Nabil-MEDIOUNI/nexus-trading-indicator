@@ -273,3 +273,14 @@ Who loses: whoever fades one coin against the whole market. Close to it and dead
   is not counted twice. Only moments when five markets or more had an arrow.
 - **The bar**, first half: 100 trades or more, above 0R a trade, better than those others by t 2.5 by whole weeks. Then once on the second half: above 0R, t 1.65.
 - **Killed by** missing any of these. Five is not changed afterwards.
+
+**Counted, 24 December, 04:58. It misses the bar by a hair (t 2.465, 2.5 asked), so the second half stays closed.**
+
+| Own 4H points the turn's way, and | R a trade | Trades |
+|---|---|---|
+| five markets or more agree | +0.106R (t 1.3 against zero) | 996 |
+| fewer agree | -0.159R | 633 |
+
+The strongest clue of this night, and no edge: without its ten best trades it makes +0.01R, the five best of its 140 weeks earn more than the whole, and 2020
+(-0.30R) and 2025 (-0.22R) lost. Weeks shuffled by a coin give a t this large 2 times in 100, and it was the fifth idea tried tonight. A next version needs a reason of
+its own, written first, not a lower bar.
