@@ -109,7 +109,19 @@ test("two candles side by side share one magnified box, the older one is named B
   await show(page, [{ on: "candle", back: 2 }]); expect(await page.evaluate(() => ChartView.chart.light.tags[0].text)).toMatch(/^Closed /);
 });
 
-// the training, 24 Dec 2026: on a daily the frames of two neighbours cut into each other, and a pointer ran through the next candle's body
+// the training, 24 Dec 2026: the name HL stood under the candles beside its low, and one big frame took in the low, the name and six candles
+test("a swing whose name found room only further off is framed at its own point", async ({ page }) => {
+  await page.waitForFunction(() => ChartView.chart.state.overlay && ChartView.chart.state.overlay.swings.labels.length);
+  const t = await page.evaluate(() => {
+    const c = ChartView.chart, l = c.state.overlay.swings.labels.at(-1);
+    // the name keeps its distance from the point on any scale, as the chart's own does
+    const far = () => { const x = c.xOf(l.t), y = c.yOfPrice(l.y), top = l.isHigh ? y - 40 : y + 28; return [{ text: `${l.text} · ChoCH`, left: x - 28, right: x + 28, top, bottom: top + 12 }]; };
+    Object.defineProperty(c.layer, "labelLayout", { configurable: true, get: far, set: () => {} }); return l.t;
+  });
+  await show(page, [{ on: "swing", t }]); const [b, x] = await page.evaluate((t) => { const c = ChartView.chart, l = c.state.overlay.swings.labels.at(-1); return [c.light.tags[0].lit, { x: c.xOf(t), y: c.yOfPrice(l.y) }]; }, t);
+  expect(b.y2 - b.y1).toBeLessThan(20); expect(b.x2 - b.x1).toBeLessThan(20); expect(Math.abs((b.y1 + b.y2) / 2 - x.y)).toBeLessThan(2); expect(Math.abs((b.x1 + b.x2) / 2 - x.x)).toBeLessThan(2);
+});
+
 test("the light of one candle never washes out the frame of the one beside it", async ({ page }) => {
   for (const on of [[{ on: "candle", back: 2 }, { on: "candle", back: 1 }], [{ on: "candle", back: 1 }, { on: "candle", back: 2 }]]) {
     await show(page, on); await page.waitForTimeout(300);
@@ -121,6 +133,7 @@ test("the light of one candle never washes out the frame of the one beside it", 
   }
 });
 
+// the training, 24 Dec 2026: on a daily the frames of two neighbours cut into each other, and a pointer ran through the next candle's body
 test("on wide candles two neighbours' frames never touch, the older is named Before, no pointer runs through a candle", async ({ page }) => {
   await page.evaluate(() => { const c = ChartView.chart, n = c.bars.length; c.chart.timeScale().setVisibleLogicalRange({ from: n - 32, to: n + 12 }); }); await page.waitForTimeout(400);
   for (let back = 1; back < 9; back++) {

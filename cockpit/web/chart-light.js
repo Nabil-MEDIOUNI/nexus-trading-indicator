@@ -11,7 +11,7 @@
 //          { on: "drawing", id } { on: "price", p } { on: "box", t, to, hi, lo } { on: "path", points: [{ t, p }] }
 "use strict";
 (function (root) {
-  const MARK = "#673ab7", INK = "#131722", MANY = 6, DARK = 0.36;
+  const MARK = "#673ab7", INK = "#131722", MANY = 6, DARK = 0.36, SMALL = 14; // SMALL: px a candle, from there on it is seen without the loupe
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2);
   const over = (a, b, pad = 0) => Math.max(0, Math.min(a.x2 + pad, b.x2) - Math.max(a.x1 - pad, b.x1)) * Math.max(0, Math.min(a.y2 + pad, b.y2) - Math.max(a.y1 - pad, b.y1));
   const TURN = /^(HH|LH|HL|LL|High|Low)( |$)/; // a name of a swing point, alone or first of a joined one
@@ -35,23 +35,25 @@
   }
   // Where a tag of w by h stands beside its thing: never on another lit thing, a tag, the table, the legend or the words, inside the pane, and on
   // as few candles as can be, on a name only when nothing else is left. The nearest such place wins. null: there is no room at all
-  function place(at, w, h, pane, never, candles, names = [], end = () => at, kept = null) {
+  function place(at, w, h, pane, never, candles, names = [], end = () => at, kept = null, leads = []) {
     // nor does its pointer run through a name, another lit thing or a tag (24 Dec 2026: one ran through PDH). A level's line it may cross
     const words = names.filter((n) => n.y2 - n.y1 > 4), lines = names.filter((n) => n.y2 - n.y1 <= 4); // over a level's line only before a pointer across the chart
     const own = (to, n) => over(to, n, 1) > 0 && n.x1 + n.x2 > 2 * to.x1 && n.x1 + n.x2 < 2 * to.x2; // the frame reaches a little over the candle beside it: that one is not its own
-    const things = never.concat(words), crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, things.filter((n) => over(to, n, 1) <= 0 && runs(l, n)).length * 300) + Math.min(240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? 20 + 2 * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
+    const crossed = (b) => { const to = end(b), l = to && leadOf(b, to); return l ? Math.min(450, never.filter((n) => !own(to, n) && runs(l, n)).length * 300 + words.filter((n) => over(to, n) < 0.5 * over(n, n) && runs(l, n)).length * 300) + Math.min(h > 100 ? 400 : 240, candles.reduce((s, n) => s + (!own(to, n) && runs(l, n) ? (h > 100 ? 110 : 40) + (n.x2 - n.x1 > SMALL ? 4 : 2) * (n.x2 - n.x1) : 0), 0)) /* a wide candle weighs more: on a daily one ran through its body */ : 0; };
     let best = null;
     for (const d of [12, 20, 28, 38, 48, 62, 76, 94, 112, 136, 160, 190, 220, 260, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
       // beside, but lower or higher: past a level that starts at the thing itself (24 Dec 2026: PDL sent the name of its low across the chart)
       const lower = [[at.x2 + d, at.y2 - 14], [at.x1 - d - w, at.y2 - 14], [at.x2 + d, at.y1 + 14 - h], [at.x1 - d - w, at.y1 + 14 - h]];
+      // a tall thing: level with its top or its foot too (24 Dec 2026: a daily candle's name stood 223 px away)
+      const edges = at.y2 - at.y1 > h + 8 ? [at.y1, at.y2 - h].flatMap((y) => [[at.x2 + d, y], [at.x1 - d - w, y]]) : [];
       // where it stood a step before, if that is near: a box that stays is easier to follow than one that jumps (24 Dec 2026)
       const gap = kept && Math.hypot(Math.max(0, kept.x1 - at.x2, at.x1 - kept.x2), Math.max(0, kept.y1 - at.y2, at.y1 - kept.y2)), stay = kept && d === 12 && gap < 80 ? [[kept.x1, kept.y1]] : [];
-      const spots = [[cx - w / 2, at.y1 - d - h], [cx - w / 2, at.y2 + d], [at.x2 + d, cy - h / 2], [at.x1 - d - w, cy - h / 2], ...lower, [at.x2 + d * 0.7, at.y1 - d * 0.7 - h], [at.x2 + d * 0.7, at.y2 + d * 0.7], [at.x1 - d * 0.7 - w, at.y1 - d * 0.7 - h], [at.x1 - d * 0.7 - w, at.y2 + d * 0.7], ...stay];
+      const spots = [[cx - w / 2, at.y1 - d - h], [cx - w / 2, at.y2 + d], [at.x2 + d, cy - h / 2], [at.x1 - d - w, cy - h / 2], ...lower, [at.x2 + d * 0.7, at.y1 - d * 0.7 - h], [at.x2 + d * 0.7, at.y2 + d * 0.7], [at.x1 - d * 0.7 - w, at.y1 - d * 0.7 - h], [at.x1 - d * 0.7 - w, at.y2 + d * 0.7], ...edges, ...stay];
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = (i === 12 ? 0 : d + i * 0.5) + Math.min(400, candles.reduce((s, c) => { const o = over(b, c, 2); return s + (o > 0 ? 10 + o * 0.4 : 0); }, 0)) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? 100 : 0) + crossed(b);
+        const cost = (i === 12 + edges.length ? 0 : d + i * 0.5) + Math.min(400, candles.reduce((s, c) => { const o = over(b, c, 2); return s + (o > 0 ? 10 + o * 0.4 : 0); }, 0)) + words.filter((n) => over(b, n, 2) > 0).length * 500 + (lines.some((n) => over(b, n, 2) > 0) ? (h > 100 ? 20 : 100) : 0) /* a big box may lie on an empty stretch of a level's line sooner than send its pointer through candles */ + leads.filter((l) => runs(l, b)).length * 300 /* nor on the pointer of an earlier tag (24 Dec 2026) */ + crossed(b);
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }
@@ -159,7 +161,7 @@
 
   // The loupe: the candles that matter drawn large, beside them, for the chart itself stays wide (the trader, 23 Dec 2026: "why you always have to
   // zoom in like that?"). It holds the lit candles and up to two on each side, in the chart's own colours
-  const LOUPE = { w: 176, h: 168 }, SMALL = 14; // px a candle: from there on it is seen without
+  const LOUPE = { w: 176, h: 168 };
   function loupe(g, r, f, c, theme) {
     const all = c.bars, i = all.indexOf(f.l[0]), j = all.indexOf(f.l[f.l.length - 1]), l = all.slice(Math.max(0, i - 2), j + 3), hi = Math.max(...l.map((x) => x.high)), lo = Math.min(...l.map((x) => x.low)), pad = 20, tall = hi - lo || 1;
     const y = (p) => r.y1 + pad + ((hi - p) / tall) * (r.y2 - r.y1 - 2 * pad), step = (r.x2 - r.x1 - 20) / l.length;
@@ -191,6 +193,7 @@
       if (f.kind === "box") { const q = [X(f.t), X(f.to), Y(f.hi), Y(f.lo)]; return ok(q) ? { box: { x1: q[0], x2: Math.max(q[1], q[0] + 2), y1: q[2], y2: q[3] } } : null; }
       if (f.kind === "point") { const q = [c.xOf(f.t), Y(f.p)]; if (f.bare) return ok(q) ? { box: { x1: q[0] - 6, x2: q[0] + 6, y1: q[1] - 6, y2: q[1] + 6 } } : null; /* Nexus writes no name there: the turn itself */ if (!ok(q)) return null;
         const b = { x1: q[0] - 11, x2: q[0] + 11, y1: q[1] - (f.up ? 17 : 4), y2: q[1] + (f.up ? 4 : 17) }, n = ((c.layer && c.layer.labelLayout) || []).find((z) => TURN.test(z.text) && z.left <= q[0] && z.right >= q[0] && (f.up ? z.bottom <= q[1] + 1 && z.top > q[1] - 44 : z.top >= q[1] - 1 && z.bottom < q[1] + 44));
+        if (n && (f.up ? q[1] - n.bottom : n.top - q[1]) > 16) return { box: { x1: q[0] - 6, x2: q[0] + 6, y1: q[1] - 6, y2: q[1] + 6 } }; /* its name found room only further off: the turn itself, not the candles between (24 Dec 2026) */
         return { box: n ? { x1: Math.min(b.x1, n.left), x2: Math.max(b.x2, n.right), y1: Math.min(b.y1, n.top), y2: Math.max(b.y2, n.bottom) } : b }; } // the whole name goes inside, "HH · EQH" is wider than HH (24 Dec 2026)
       if (f.kind === "price") { const y = Y(f.p); return y == null ? null : f.t != null ? { box: { x1: X(f.t) - 8, x2: X(f.t) + 8, y1: y - 8, y2: y + 8 } } : { box: { x1: P.x2, x2: el.clientWidth, y1: y - 10, y2: y + 10 } }; }
       if (f.kind === "dom") { const b = f.el.isConnected ? rectOf(f.el) : null; return b ? { box: b } : null; }
@@ -259,16 +262,17 @@
         if (!big(x) || !big(y) || x.two || y.two || x.f.l.length + y.f.l.length > 3) continue;
         const [one, other] = lit.indexOf(x) < lit.indexOf(y) ? [x, y] : [y, x]; one.two = other.two = x.f.l.concat(y.f.l); other.host = one; one.mate = other;
       }
+      const leads = []; // the pointers of the tags placed so far
       for (const x of lit) {
         if (!x.s) continue; const at = x.host ? wrap(x.s) : both(x), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
-        if (!x.host && x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5), stood); if (x.loupeAt) { never.push(x.loupeAt); stood = x.loupeAt; } }
+        if (!x.host && x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names, () => grow(at, 5), stood, leads); if (x.loupeAt) { never.push(x.loupeAt); stood = x.loupeAt; const l = leadOf(x.loupeAt, grow(at, 5)); if (l) leads.push(l); } }
         const size = (z) => Math.ceil(g.measureText(z.said).width) + 20, pair = x.mate && x.loupeAt && x.tag && x.mate.tag ? (x.f.l[0].time < x.mate.f.l[0].time ? [x, x.mate] : [x.mate, x]) : null;
         if (pair) { // their two names stand as one block, the older one on top
-          const t = place(x.loupeAt, Math.max(...pair.map(size)), 58, P, never, seen, names, () => null);
+          const t = place(x.loupeAt, Math.max(...pair.map(size)), 58, P, never, seen, names, () => null, null, leads);
           pair.forEach((z, k) => { z.by = by; z.tagAt = t && { x1: t.x1, x2: t.x1 + size(z), y1: t.y1 + 32 * k, y2: t.y1 + 32 * k + 26 }; }); if (t) never.push(t);
-        } else if (x.tag && !(x.host && x.host.tag)) { const wide1 = Math.ceil(g.measureText(x.said).width) + 20, box = x.host ? x.host.loupeAt : x.loupeAt; x.by = by; x.tagAt = place(box || by, wide1, 26, P, never, seen, names, (b) => (box || x.f.kind === "dom" ? null : pointed(x, b))); if (x.tagAt) never.push(x.tagAt); }
+        } else if (x.tag && !(x.host && x.host.tag)) { const wide1 = Math.ceil(g.measureText(x.said).width) + 20, box = x.host ? x.host.loupeAt : x.loupeAt; x.by = by; x.tagAt = place(box || by, wide1, 26, P, never, seen, names, (b) => (box || x.f.kind === "dom" ? null : pointed(x, b)), null, leads); if (x.tagAt) { never.push(x.tagAt); const to = !box && x.f.kind !== "dom" && pointed(x, x.tagAt), l = to && leadOf(x.tagAt, to); if (l) leads.push(l); } }
         x.by = by;
       }
     }

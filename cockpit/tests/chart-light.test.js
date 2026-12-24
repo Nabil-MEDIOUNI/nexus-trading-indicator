@@ -76,6 +76,19 @@ test("a tag never lies on a lit thing or outside, takes the place with the fewes
   // PDL starts at its low, the words stand right under it, another tag on its left: the name still stands close, its pointer over no candle (24 Dec 2026)
   const low = { x1: 385, x2: 415, y1: 190, y2: 220 }, busy = Array.from({ length: 80 }, (_, i) => ({ x1: i * 10, x2: i * 10 + 6, y1: 90, y2: 186 })), foot = [low, { x1: 100, x2: 700, y1: 256, y2: 300 }, { x1: 290, x2: 372, y1: 195, y2: 230 }];
   const near = place(low, 80, 26, pane, foot, busy, [{ x1: 400, x2: 800, y1: 198, y2: 200 }], () => low); assert.ok(near.x1 - low.x2 < 30 && near.x1 > low.x2 && near.y1 > 200, JSON.stringify(near));
+  // four scenes of the training the placing got wrong (24 Dec 2026). Each ends with where the box or the tag has to be
+  const reach = { x1: 385, x2: 415, y1: 185, y2: 215 }, bars = (l) => l.map(([x1, x2, y1, y2]) => ({ x1, x2, y1, y2 })), big = (c, n) => place(at, 160, 160, pane, [at], bars(c), n, () => reach);
+  // a name right over the thing: the box stands beside, its pointer does not cut the name
+  const cut = big([[468, 476, 214, 246], [493, 503, 171, 201], [342, 352, 178, 247]], bars([[384, 416, 176, 188]])); assert.ok(cut.x1 >= 416 || cut.x2 <= 384 || cut.y1 >= 215, `the pointer runs through the name: ${JSON.stringify(cut)}`);
+  // candles on the left: the box goes to the right, its pointer runs through none
+  const clear = big([[453, 462, 189, 274], [470, 476, 150, 194], [361, 368, 177, 262], [400, 408, 279, 307], [319, 325, 110, 134]], bars([[406, 760, 271, 273]])); assert.ok(clear.x1 > 415, `the pointer runs through a candle: ${JSON.stringify(clear)}`);
+  // the frame of the candle beside it touches its own: the tag never points through that one
+  const beside = { x1: 413, x2: 437, y1: 170, y2: 230 }, shut = bars([[300, 500, 0, 150], [300, 500, 250, 400]]), tag = place(at, 120, 26, pane, [at, beside, ...shut], bars([[340, 346, 195, 205]]), [], () => reach); assert.ok(tag.x2 < 385, `the pointer runs through the other frame: ${JSON.stringify(tag)}`);
+  // a tag never lies on the pointer of an earlier one
+  const free = place(at, 120, 26, pane, [at], [], [], () => reach, null, [[{ x: 400, y: 100 }, { x: 400, y: 185 }]]); assert.ok(free.y1 >= 185 || free.x1 >= 400 || free.x2 <= 400, `on another pointer: ${JSON.stringify(free)}`);
+  // a tall candle, its middle and its corners taken: the tag stands at its top edge, not across the chart
+  const tall = { x1: 390, x2: 410, y1: 150, y2: 230 }, tight = place(tall, 120, 26, pane, [tall], [], [], () => tall), taken = bars([[300, 384, 0, 400], [416, 600, 0, 143], [416, 600, 183, 400], [300, 600, 236, 400], [300, 600, 0, 143]]);
+  assert.ok(tight); const edge = place(tall, 120, 26, pane, [tall, ...taken], [], [], () => tall); assert.ok(edge && edge.x1 - tall.x2 < 30, `far from its candle: ${JSON.stringify(edge)}`);
   // a box stays where it stood a step before, unless a candle is under it now or the thing is far away
   const was = { x1: 180, x2: 340, y1: 120, y2: 280 }, stays = (c, a = at) => { const p = place(a, 160, 160, pane, [a], c, [], () => a, was); return p.x1 === 180 && p.y1 === 120; };
   assert.ok(stays([])); assert.ok(!stays([{ x1: 200, x2: 206, y1: 0, y2: 400 }])); assert.ok(!stays([], { x1: 690, x2: 710, y1: 190, y2: 210 }));
