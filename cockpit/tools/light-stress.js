@@ -25,7 +25,7 @@ async function look([seedIn, spoilt]) {
   ];
   const span = () => { const v = c.chart.timeScale().getVisibleLogicalRange(); return v.to - v.from; }, first = span(), W = () => el.clientWidth - c.priceScaleWidth(), H = () => c.mainPaneHeight();
   const over = (p, q) => Math.min(p.x2, q.x2) - Math.max(p.x1, q.x1) > 0.5 && Math.min(p.y2, q.y2) - Math.max(p.y1, q.y1) > 0.5, rect = (e) => { if (!e || !e.offsetWidth) return null; const p = e.getBoundingClientRect(), q = el.getBoundingClientRect(); return { x1: p.left - q.left, x2: p.right - q.left, y1: p.top - q.top, y2: p.bottom - q.top }; };
-  const fault = (on, why) => out.push(`${on}: ${why}`); let lights = 0, tags = 0, bare = 0, missing = 0;
+  const fault = (on, why) => out.push(`${on}: ${why}`); let lights = 0, tags = 0, bare = 0, missing = 0, named = 0;
   const words = document.createElement("div"); words.className = "play-say on"; document.getElementById("cvChart").appendChild(words); // words of every length, as the desk says them
   for (const on of sets) {
     if (!on.length) continue; words.textContent = "what this step says ".repeat(1 + Math.floor(r() * 7)); const told = await light.show({ on, clear: words.getBoundingClientRect() }), what = on.map((g) => [g.on, g.part || g.name || g.which || ""].join(" ").trim()).join(" + ");
@@ -53,20 +53,20 @@ async function look([seedIn, spoilt]) {
     T.forEach((x, i) => {
       for (const q of [x.at, x.loupe]) {
         if (!q) continue; if (q.x1 < 0 || q.y1 < 0 || q.x2 > W() + 0.5 || q.y2 > H() + 0.5) fault(what, "a tag leaves the chart"); for (const z of [table, legend, said]) if (z && over(q, z)) fault(what, "a tag lies on the table, the legend or the words");
-        for (const z of lit) if (over(q, z)) fault(what, "a tag lies on a lit thing"); T.forEach((w, j) => { for (const z of [w.at, w.loupe]) if (z && (j > i || (j === i && z !== q)) && over(q, z)) fault(what, "two tags on each other"); });
+        for (const z of lit) if (over(q, z)) fault(what, "a tag lies on a lit thing"); if (c.layer.labelLayout.some((n) => n.right > 0 && n.left < W() && over(q, { x1: n.left, x2: n.right, y1: n.top, y2: n.bottom }))) named++; T.forEach((w, j) => { for (const z of [w.at, w.loupe]) if (z && (j > i || (j === i && z !== q)) && over(q, z)) fault(what, "two tags on each other"); });
       }
       if (x.text) { tags++; if (!x.at) bare++; }
     });
     if (span() > Math.max(first * 2, 190) * 1.03) fault(what, `the view went from ${Math.round(first)} to ${Math.round(span())} candles`); // twice his view or 190 candles at the most
   }
-  words.remove(); light.off(); await new Promise((ok) => setTimeout(ok, 60)); if (document.querySelector(".cv-light")) fault("off", "the dark stays"); return { out, lights, tags, bare, missing };
+  words.remove(); light.off(); await new Promise((ok) => setTimeout(ok, 60)); if (document.querySelector(".cv-light")) fault("off", "the dark stays"); return { out, lights, tags, bare, missing, named };
 }
 async function glide() {
   const c = ChartView.chart, sets = [[{ on: "candle", back: 1 }], [{ on: "ema" }], [{ on: "leg" }, { on: "swing" }], [{ on: "session" }], [{ on: "candle", back: 40 }]], gaps = []; let was = 0, go = true; const tick = (t) => { if (was) gaps.push(t - was); was = t; if (go) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
   for (const on of sets) await c.light.show({ on }); go = false; c.light.off(); gaps.sort((a, b) => a - b); return { frames: gaps.length, middle: gaps[gaps.length >> 1], worst: gaps.at(-1), slow: gaps.filter((x) => x > 34).length };
 }
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome", headless: true }), t0 = Date.now(), all = { charts: 0, lights: 0, tags: 0, bare: 0, missing: 0 }, faults = [], jobs = Array.from({ length: moving ? Math.min(charts, 6) : charts }, (_, i) => ({ day: pick(days), tf: TFS[i % 4], size: SIZES[Math.floor(i / 4) % 4], minute: 5 * Math.floor(rnd() * 288), seed: Math.floor(rnd() * 1e6), i }));
+  const browser = await chromium.launch({ channel: "chrome", headless: true }), t0 = Date.now(), all = { charts: 0, lights: 0, tags: 0, bare: 0, missing: 0, named: 0 }, faults = [], jobs = Array.from({ length: moving ? Math.min(charts, 6) : charts }, (_, i) => ({ day: pick(days), tf: TFS[i % 4], size: SIZES[Math.floor(i / 4) % 4], minute: 5 * Math.floor(rnd() * 288), seed: Math.floor(rnd() * 1e6), i }));
   const one = async () => {
     const ctx = await browser.newContext({ reducedMotion: moving ? "no-preference" : "reduce" }), page = await ctx.newPage(); page.on("pageerror", (e) => { console.log(`An error in the page: ${e.message}`); process.exit(2); });
     for (let j; (j = jobs.shift()); ) {
@@ -78,12 +78,12 @@ async function glide() {
       await page.evaluate(() => ChartView.chart.light.show({ on: [{ on: "candle", back: 4, tag: "" }, { on: "ema", tag: "" }] })); await page.setViewportSize({ width: j.size[0], height: j.size[1] - 110 }); await page.waitForTimeout(150);
       const off = await page.evaluate(() => { const c = ChartView.chart, b = c.bars.at(-5), l = c.light.tags[0]; return l && l.lit ? Math.max(Math.abs(l.lit.y1 - c.series.priceToCoordinate(b.high)), Math.abs(l.lit.y2 - c.series.priceToCoordinate(b.low))) : 999; });
       if (off > 1.5) faults.push(`${where}: the light stands ${Math.round(off)} px beside its candle after the height changed`); await page.setViewportSize({ width: j.size[0], height: j.size[1] }); await page.waitForTimeout(100);
-      const got = await page.evaluate(look, [j.seed, spoil]); all.charts++; for (const k of ["lights", "tags", "bare", "missing"]) all[k] += got[k]; faults.push(...got.out.map((x) => `${where}: ${x}`));
+      const got = await page.evaluate(look, [j.seed, spoil]); all.charts++; for (const k of ["lights", "tags", "bare", "missing", "named"]) all[k] += got[k]; faults.push(...got.out.map((x) => `${where}: ${x}`));
     }
     await ctx.close();
   };
   await Promise.all(Array.from({ length: moving ? 1 : 4 }, one)); await browser.close();
   for (const f of faults.slice(0, 25)) console.log(f);
-  console.log(`${all.charts} charts, ${all.lights} lights, ${all.tags} tags (${all.bare} found no room), ${all.missing} things a chart did not show. ${faults.length} faults. ${Math.round((Date.now() - t0) / 1000)} s`);
+  console.log(`${all.charts} charts, ${all.lights} lights, ${all.tags} tags (${all.bare} found no room, ${all.named} on a name of Nexus), ${all.missing} things a chart did not show. ${faults.length} faults. ${Math.round((Date.now() - t0) / 1000)} s`);
   process.exit(spoil ? (faults.length ? 0 : 1) : faults.length ? 1 : 0);
 })();

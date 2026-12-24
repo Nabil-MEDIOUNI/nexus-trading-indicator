@@ -1,0 +1,36 @@
+// The training's concept 1 (lab/concepts.js): the last closed candle, and the swing points by Nexus's own names, the way the second build of the
+// indicator reads them (lab/concepts-check.js). lab/train.py holds both against the raw minutes of real days, and against the chart.
+"use strict";
+const test = require("node:test"), assert = require("node:assert"), { read, kind } = require("../concepts.js"), { swings } = require("../concepts-check.js");
+const MIN = 60000, T0 = Date.UTC(2001, 0, 1), TF = { "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440 };
+
+// a made up market: a slow wave with a smaller one on it, minute by minute, no luck in it
+const minutes = (n, seed) => { let p = 100; return Array.from({ length: n }, (_, i) => { const o = p; p = 100 + 6 * Math.sin((i + seed * 700) / 900) + 2 * Math.sin(i / 170 + seed) + 0.3 * Math.sin(i * 1.7); return [T0 + i * MIN, o, Math.max(o, p) + 0.05, Math.min(o, p) - 0.05, p]; }); };
+const candles = (m, tf) => { const out = [], step = TF[tf] * MIN; for (const c of m) { const t = c[0] - (c[0] % step), b = out.at(-1); if (!b || b[0] !== t) out.push([t, ...c.slice(1)]); else { b[2] = Math.max(b[2], c[2]); b[3] = Math.min(b[3], c[3]); b[4] = c[4]; } } return out; };
+const ask = (tf, n, seed, keep = 1000) => { const m = minutes(n, seed); return { concept: "candles", tf, moment: T0 + n * MIN, bars: Object.fromEntries(Object.keys(TF).map((k) => [k, candles(m, k).slice(-keep)])) }; };
+const said = (r) => [1, 2, 3, 4].map((k) => `${r[`word ${k}`]} ${r[`price ${k}`]}`);
+
+test("the four swing points are the second build's, on every timeframe and in the middle of a candle", () => {
+  let n = 0; for (const tf of ["5m", "15m", "1h", "4h"]) for (let seed = 0; seed < 6; seed++) { const q = ask(tf, 20011 + seed * 397, seed), a = read(q); assert.deepEqual(said(a), said(swings(q)), `${tf} ${seed}`); assert.ok(a["word 4"]); n++; } assert.equal(n, 24);
+});
+test("points older than the 5m candles given still count (24 Dec 2026: the check left them out)", () => {
+  for (let seed = 0; seed < 6; seed++) { const q = ask("5m", 20011, seed, 300); assert.deepEqual(said(read(q)), said(swings(q))); assert.ok(read(q)["word 4"]); }
+});
+test("a point is Nexus's word, never the highest of so many candles", () => {
+  const r = read(ask("1h", 20011, 1)); for (const k of [1, 2, 3, 4]) assert.ok(["HH", "LH", "HL", "LL", "High", "Low"].includes(r[`word ${k}`])); assert.equal(r.points.length, 4); assert.equal(r.high, undefined);
+});
+test("a body just under half is no strength", () => {
+  assert.equal(kind([0, 101.08, 101.34, 99.58, 100.21]), "indecision"); assert.equal(kind([0, 101.08, 101.34, 99.58, 100.19]), "strength"); assert.equal(kind([0, 99.24, 99.36, 98.78, 99.15]), "shift up"); assert.equal(kind([0, 1, 1, 1, 1]), "flat");
+});
+test("no repaint: a point once named keeps its word and price, minute by minute", () => {
+  const m = minutes(9000, 3), all = Object.fromEntries(Object.keys(TF).map((k) => [k, k])); let named = 0;
+  for (const tf of ["15m", "1h"]) {
+    let was = null;
+    for (let n = 7600; n < 9000; n++) {
+      const cut = m.slice(0, n), r = read({ concept: "candles", tf, moment: T0 + n * MIN, bars: Object.fromEntries(Object.keys(all).map((k) => [k, candles(cut, k)])) }), now = said(r);
+      if (was) { for (const x of was.slice(1, 3)) assert.ok(now.includes(x), `${tf} minute ${n}: ${x} is gone, now ${now}`); if (now[2] !== was[2]) named++; }
+      was = now;
+    }
+  }
+  assert.ok(named >= 6, `only ${named} points were named`);
+});

@@ -63,4 +63,6 @@ test("a tag never lies on a lit thing or outside, takes the place with the fewes
   for (const at of [{ x1: 390, x2: 410, y1: 190, y2: 210 }, { x1: 0, x2: 10, y1: 0, y2: 10 }, { x1: 790, x2: 800, y1: 390, y2: 400 }]) { const b = place(at, 120, 26, pane, [at], []); assert.ok(b && !hits(b, at)); assert.ok(b.x1 >= 0 && b.x2 <= 800 && b.y1 >= 0 && b.y2 <= 400); }
   const at = { x1: 390, x2: 410, y1: 190, y2: 210 }, above = { x1: 300, x2: 500, y1: 0, y2: 185 }; assert.ok(place(at, 120, 26, pane, [at], [above]).y1 > 185);
   assert.equal(place(at, 120, 26, pane, [pane], []), null);
+  // a name of Nexus weighs more than any candle: the tag goes over candles before it goes over P4HL (24 Dec 2026)
+  const name = { x1: 300, x2: 500, y1: 150, y2: 190 }, all = [{ x1: 0, x2: 800, y1: 195, y2: 400 }], b2 = place(at, 120, 26, pane, [at], all, [name]); assert.ok(b2.x2 <= name.x1 || b2.x1 >= name.x2 || b2.y2 <= name.y1 || b2.y1 >= name.y2);
 });

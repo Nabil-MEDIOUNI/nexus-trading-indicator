@@ -3,7 +3,7 @@
 //   stdin { concept, tf, moment, bars: { "5m": [[t, o, h, l, c]], ... } }   -> the reading
 "use strict";
 const MIN = 60000, TF = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
-const LOOK = { "1d": 24 }; // candles the highest high and the lowest low are taken from: 48, on the daily 24, for a school chart shows 40 of them
+const O = require("../engine/nexus-overlay.js"), SWINGS = 4;
 
 // one candle by its shape. body: half of its range or more and it went one way (strength). Else a wick of half or more: one side was thrown
 // back (shift). Else nobody won (indecision). The halves are ours, teachers name no number
@@ -15,16 +15,23 @@ const kind = ([, o, h, l, c]) => {
   if (up * 2 >= range) return "shift down";
   return "indecision";
 };
-const candles = ({ b, tf }) => {
+// the last swing points as Nexus draws them, the newest last, with its word: HH, LH, HL, LL, High or Low (the trader, 24 Dec 2026: "the levels
+// you marked are the LH and LL of the 1H swing"). Under 1H Nexus draws the swings of the 1H. The newest one can still be forming: the open candle counts
+const swings = (bars, tf) => {
+  const B = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 }))]));
+  const s = O.overlay({ tfMin: TF[tf] / MIN, candles: B[tf], h1: B["1h"] || [], h4: B["4h"] || [], d: B["1d"] || [], w: [] }).swings;
+  const l = s.labels.map((x) => ({ word: x.text, p: x.y, t: x.t })); if (s.live && s.live.y1 != null) l.push({ word: s.live.text, p: s.live.y2, t: s.live.t2 });
+  const last = l.slice(-SWINGS), out = { points: last.map((x) => x.t) }; last.forEach((x, k) => { out[`word ${k + 1}`] = x.word; out[`price ${k + 1}`] = x.p; }); return out;
+};
+const candles = ({ open, b, tf }) => {
   const c = b.at(-1), p = b.at(-2), [, o, h, l, x] = c;
   const past = x > p[2] ? "closed over" : x < p[3] ? "closed under" : h > p[2] && l < p[3] ? "both wicks" : h > p[2] ? "wick over" : l < p[3] ? "wick under" : "inside";
-  const last = b.slice(-(LOOK[tf] || 48)), top = last.findLast((k) => k[2] === Math.max(...last.map((y) => y[2]))), low = last.findLast((k) => k[3] === Math.min(...last.map((y) => y[3])));
-  return { side: x > o ? "up" : x < o ? "down" : "flat", kind: kind(c), past, high: top[2], low: low[3], newer: top[0] > low[0] ? "high" : top[0] < low[0] ? "low" : "one candle", at: { high: top[0], low: low[0], last: c[0], before: p[0] } };
+  return { side: x > o ? "up" : x < o ? "down" : "flat", kind: kind(c), past, ...swings(open, tf), at: { last: c[0], before: p[0] } };
 };
 const CONCEPTS = { candles };
 const read = ({ concept, tf, moment, bars }) => {
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c[0] + TF[k] <= moment)]));
-  return CONCEPTS[concept]({ all, b: all[tf], tf, moment });
+  return CONCEPTS[concept]({ all, open: bars, b: all[tf], tf, moment });
 };
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write(JSON.stringify(Array.isArray(q) ? q.map(read) : read(q))); }); }
 module.exports = { read, kind, CONCEPTS };

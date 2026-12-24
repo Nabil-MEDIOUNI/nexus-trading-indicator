@@ -4,8 +4,9 @@ Read this first, then `reading-days.md`. Change it in the same turn whenever som
 
 ## The training runs (his word, 24 December 2026: "we should start the concepts trainig")
 
-Concept 1, first round of 5 on 24 December: by eye 4, by script 5, one drawing fault (the words on the low, fixed). Not passed. Next: `lab/train.py
-deal candles 5` on the training desk, once he says go on. Open for concept 9: a volume bar in the middle can lie under the words.
+With him (197): one chart, he confirms, his fix shown again and put into the script. Concept 1's count began again from zero when the swing
+points became Nexus's own (198). He confirmed the swing points of the 1H chart 497aeb14e4. Next, at his word: `lab/train.py deal candles 1`.
+Open for concept 9: a volume bar in the middle can lie under the words.
 
 ## Before it: the flashlight
 "don't start the training yet. what i would expect from you is highlighting mechanism". It is built: [flashlight.md](flashlight.md). His training prompt

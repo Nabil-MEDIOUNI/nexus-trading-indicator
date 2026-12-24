@@ -18,8 +18,8 @@
   const grow = (b, x, y = x) => ({ x1: b.x1 - x, x2: b.x2 + x, y1: b.y1 - y, y2: b.y2 + y });
 
   // Where a tag of w by h stands beside its thing: never on another lit thing, a tag, the table, the legend or the words, inside the pane, and on
-  // as few candles as can be. The nearest such place wins. null: there is no room at all
-  function place(at, w, h, pane, never, candles) {
+  // as few candles as can be, on a name only when nothing else is left. The nearest such place wins. null: there is no room at all
+  function place(at, w, h, pane, never, candles, names = []) {
     let best = null;
     for (const d of [12, 28, 48, 76, 112, 160, 220, 300]) {
       const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
@@ -27,7 +27,7 @@
       for (const [i, [x0, y0]] of spots.entries()) {
         const x = i < 2 ? clamp(x0, pane.x1 + 4, pane.x2 - w - 4) : x0, b = { x1: x, x2: x + w, y1: y0, y2: y0 + h };
         if (b.x1 < pane.x1 + 4 || b.x2 > pane.x2 - 4 || b.y1 < pane.y1 + 4 || b.y2 > pane.y2 - 4 || never.some((n) => over(b, n, 6) > 0)) continue;
-        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4);
+        const cost = d + i * 0.5 + Math.min(400, candles.reduce((s, c) => s + over(b, c, 2), 0) * 0.4) + names.filter((n) => over(b, n, 2) > 0).length * 500;
         if (!best || cost < best.cost) best = { ...b, cost };
       }
     }
@@ -163,14 +163,14 @@
       if (f.kind === "dom") { const b = f.el.isConnected ? rectOf(f.el) : null; return b ? { box: b } : null; }
       const line = (l) => l.map((q) => ({ x: c.xOf(q.t), y: Y(q.p) })).filter((q) => ok([q.x, q.y]));
       if (f.kind === "band") { const a = line(f.a), b = line(f.b); return a.length > 1 && b.length > 1 ? { pts: a.map((q, i) => ({ x: q.x, y: (q.y + (b[i] || q).y) / 2 })), fat: a.map((q, i) => Math.abs(q.y - (b[i] || q).y)) } : null; }
-      const l = line(f.pts); if (l.length < 2) return null;
+      const l = line(f.pts); if (l.length < 2) return null; const ends = [l[0].x, l[l.length - 1].x]; // the marker pen stops where the line does, never through its name
       // a level is lit to the end of its own name, wherever the chart had room for it
       // a break too: its word stands on its line, or beside it when another name had that place
       const own = f.word && ((c.layer && c.layer.labelLayout) || []).filter((q) => q.text.split(" · ").includes(f.word) && Math.abs((q.top + q.bottom) / 2 - l[0].y) < 14).map((q) => ({ q, far: Math.max(0, q.left - l[1].x, l[0].x - q.right) })).sort((p, q) => p.far - q.far)[0];
       if (own && own.far < 60) { if (own.q.right > l[1].x) l.push({ x: own.q.right, y: l[1].y }); if (own.q.left < l[0].x) l.unshift({ x: own.q.left, y: l[0].y }); }
       const word = f.level && ((c.layer && c.layer.labelLayout) || []).find((q) => q.text.split(" · ").includes(f.level)); if (word) l.push({ x: Math.max(l[1].x, word.right), y: l[1].y });
       if (f.room) for (const q of l) q.y += f.room * 5; // its word stands on that side of it
-      return { pts: l };
+      return f.word || f.level ? { pts: l, ends } : { pts: l };
     }
     // where a drawing's own name stands (draw-tools.js nameOf), while it is in the view
     const nameBox = (f) => { const at = f.own && o.view && (o.view().nameOf || (() => null))(f.own), P = pane(); return at && at.x > P.x1 && at.x + at.w < P.x2 && at.y > P.y1 + 6 && at.y < P.y2 - 6 ? { x1: at.x - 5, x2: at.x + at.w + 5, y1: at.y - 9, y2: at.y + 9 } : null; };
@@ -199,8 +199,10 @@
     // a tag and a loupe, placed once and carried along. Placed again when the chart moved them onto something
     function settle() {
       const P = pane(), never = lit.map((x) => x.s && grow(wrap(x.s), 3)).concat(["cvLegend", "cvTable"].map((id) => rectOf(document.getElementById(id))), [...el.querySelectorAll(".play-say.on")].map(rectOf)).filter(Boolean);
-      const w = wide(), b = c.bars, seen = []; for (let i = b.length - 1; i >= 0; i--) { const x = c.xOf(b[i].time); if (x == null || x < -w) break; if (x < P.x2) seen.push({ x1: x - w / 2, x2: x + w / 2, y1: Y(b[i].high), y2: Y(b[i].low) }); }
+      const w = wide(), b = c.bars, seen = [], names = []; for (let i = b.length - 1; i >= 0; i--) { const x = c.xOf(b[i].time); if (x == null || x < -w) break; if (x < P.x2) seen.push({ x1: x - w / 2, x2: x + w / 2, y1: Y(b[i].high), y2: Y(b[i].low) }); }
       for (const x of lit) { const n = nameBox(x.f); if (n) never.push(n); }
+      // the names Nexus writes (LH, P4HL, CHoCH): no tag on them while there is room beside (24 Dec 2026: one lay on P4HL)
+      for (const q of (c.layer && c.layer.labelLayout) || []) names.push({ x1: q.left, x2: q.right, y1: q.top, y2: q.bottom });
       // the ways A and B, and every other drawn line: no tag on them where there is room beside (24 Dec 2026: PDH's lay on A)
       for (const d of view().drawings || []) {
         if (!["path", "trend", "arrow"].includes(d.tool) || d.hidden || (d.vis || {})[c.tf] === false) continue;
@@ -212,10 +214,19 @@
         x.tagAt = x.loupeAt = null; if (!x.s) continue; const at = wrap(x.s), near = { x1: clamp(at.x1, P.x1, P.x2), x2: clamp(at.x2, P.x1, P.x2), y1: clamp(at.y1, P.y1, P.y2), y2: clamp(at.y2, P.y1, P.y2) };
         // a long line is named at its middle, a level near its newest end
         const by = x.s.pts && near.x2 - near.x1 > 160 ? (() => { const q = x.s.pts.filter((p) => p.x >= P.x1 && p.x <= P.x2), m = q[Math.floor(q.length / 2)] || x.s.pts[0]; return q.length > 2 ? { x1: m.x - 8, x2: m.x + 8, y1: m.y - 10, y2: m.y + 10 } : { ...near, x1: near.x2 - 120 }; })() : near;
-        if (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen); if (x.loupeAt) never.push(x.loupeAt); }
-        if (x.tag) { const wide1 = Math.ceil(g.measureText(x.tag).width) + 20; x.tagAt = place(x.loupeAt || by, wide1, 26, P, never, x.loupeAt ? [] : seen); if (x.tagAt) never.push(x.tagAt); }
+        if (x.f.loupe && w * x.f.l.length < SMALL * 3 && w < SMALL) { x.loupeAt = place(by, LOUPE.w, LOUPE.h, P, never, seen, names); if (x.loupeAt) never.push(x.loupeAt); }
+        if (x.tag) { const wide1 = Math.ceil(g.measureText(x.tag).width) + 20; x.tagAt = place(x.loupeAt || by, wide1, 26, P, never, seen, names); if (x.tagAt) never.push(x.tagAt); }
         x.by = by;
       }
+    }
+    // the place on a line nearest to its tag: the pointer ends there, on the line itself
+    function onLine(x, a) {
+      const e = x.s.ends, up = (x.f.room || 0) * 5, m = { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 }, P = pane(); let best = null;
+      x.s.pts.forEach((q, i) => {
+        if (!i) return; const p = x.s.pts[i - 1], dx = q.x - p.x, dy = q.y - p.y, k = clamp(((m.x - p.x) * dx + (m.y - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1), o = { x: clamp(p.x + dx * k, e ? e[0] : -1e9, e ? e[1] : 1e9), y: p.y + dy * k - up }, far = Math.hypot(o.x - m.x, o.y - m.y);
+        if (o.x >= P.x1 && o.x <= P.x2 && (!best || far < best.far)) best = { ...o, far };
+      });
+      return best ? { x1: best.x, x2: best.x, y1: best.y, y2: best.y } : x.by;
     }
     function lead(g, a, b) { // from a tag's edge to the thing
       const p = { x: clamp((b.x1 + b.x2) / 2, a.x1 + 8, a.x2 - 8), y: clamp((b.y1 + b.y2) / 2, a.y1, a.y2) }, q = { x: clamp(p.x, b.x1, b.x2), y: clamp(p.y, b.y1, b.y2) };
@@ -241,7 +252,7 @@
         const own = nameBox(x.f); if (own && open >= 1) hole(g, (m) => rounded(g, own, m), 1);
         if (x.s.pts) {
           const run = until(x.s.pts, open), fat = x.s.fat ? Math.min(60, Math.max(...x.s.fat) + 14) : 16; hole(g, (m) => stroke(g, run, fat + 2 * m), 1);
-          if (!x.s.fat) { g.save(); g.strokeStyle = "rgba(103, 58, 183, 0.45)"; stroke(g, run.map((q) => ({ x: q.x, y: q.y - (x.f.room || 0) * 5 })), 3); g.restore(); } // the line itself, as with a marker pen: two lines close by are told apart
+          if (!x.s.fat) { g.save(); g.strokeStyle = "rgba(103, 58, 183, 0.45)"; const e = x.s.ends; stroke(g, run.map((q) => ({ x: e ? clamp(q.x, e[0], e[1]) : q.x, y: q.y - (x.f.room || 0) * 5 })), 3); g.restore(); } // the line itself, as with a marker pen: two lines close by are told apart
           if (open < 1) { const h = run[run.length - 1]; g.save(); g.fillStyle = MARK; g.globalAlpha = 0.9; g.beginPath(); g.arc(h.x, h.y, 4, 0, 7); g.fill(); g.restore(); }
         } else {
           const cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2, air = x.f.kind === "dom" ? -1 : 5 /* the table's rows touch, their frames do not cross */, hw = mix(12, Math.max(air < 0 ? 0 : 10, (at.x2 - at.x1) / 2 + air), open), hh = mix(12, Math.max(air < 0 ? 0 : 9, (at.y2 - at.y1) / 2 + air), open), b = { x1: cx - hw, x2: cx + hw, y1: cy - hh, y2: cy + hh }; hole(g, (m) => rounded(g, b, m), 1);
@@ -256,7 +267,7 @@
         if (!x.s) return; const a = clamp((age - i * GAP - TRAVEL - OPEN * 0.7) / 200, 0, 1); if (a < 1) whole = false; if (a <= 0) return; g.save(); g.globalAlpha = a;
         if (x.loupeAt) { lead(g, x.loupeAt, grow(wrap(x.s), 5)); loupe(g, x.loupeAt, x.f, c, theme); }
         if (x.tagAt) {
-          const t = x.tagAt; if (!x.loupeAt && x.f.kind !== "dom") lead(g, t, x.s.box ? grow(x.s.box, 5) : x.by); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
+          const t = x.tagAt; if (!x.loupeAt && x.f.kind !== "dom") lead(g, t, x.s.box ? grow(x.s.box, 5) : x.s.fat ? x.by : onLine(x, t)); g.fillStyle = "#fff"; g.strokeStyle = MARK; g.lineWidth = 1; g.beginPath(); g.roundRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1, 6); g.fill(); g.stroke();
           g.fillStyle = INK; g.font = '600 12px -apple-system, "Segoe UI", sans-serif'; g.textBaseline = "middle"; g.fillText(x.tag, t.x1 + 10, (t.y1 + t.y2) / 2 + 0.5);
         }
         g.restore();

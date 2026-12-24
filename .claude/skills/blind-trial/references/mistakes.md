@@ -73,3 +73,5 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 38 | The light stood beside way B after the window's height changed | 1 (24 Dec, he saw it) | Does the light still stand on its thing after the window or the scale changed? | `e2e/chart-light.spec.js`, 24 Dec |
 | 39 | My words lay on the low they spoke of | 1 (24 Dec, first round) | Is all that is lit free of the words? | `e2e/chart-light.spec.js`, `tools/light-stress.js`, 24 Dec |
 | 40 | Called strength by eye, the body was just under half (0.88 of 1.76 as shown, rounded) | 1 (24 Dec, first round) | Close to half? Then measure body and range before the word | the eye, 24 Dec |
+| 41 | Highs and lows by my own count of 48 candles, where Nexus names them LH and LL | 1 (24 Dec, he saw it) | Which word does Nexus write there, and which level sits on it? | `lab/concepts.js`, `lab/tests/concepts.test.js`, 24 Dec |
+| 42 | My label lay on a name of Nexus, its pointer beside its line | 1 (24 Dec) | Are all names free, does each pointer end on its line? | `tests/chart-light.test.js`, 24 Dec |

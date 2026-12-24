@@ -5,7 +5,7 @@ eyes first and write your answer down. Only then let the script answer. Then che
   python cockpit/lab/train.py look K              chart K of them, bare, it stands until the next is asked
   python cockpit/lab/train.py answer FILE         the answers by eye, a list in the order dealt. Then the script answers, the minutes judge both,
                                                   and each chart comes back with what was read lit on it
-  python cockpit/lab/train.py again               the last answers shown once more, nothing graded
+  python cockpit/lab/train.py again               the last charts read again by the script and shown, nothing graded
   python cockpit/lab/train.py score               the last 20 of each concept: by eye, by script, faults of the drawings
   python cockpit/lab/train.py fault N WORDS           a drawing fault seen on chart N of the last answers
   python cockpit/lab/train.py stress CONCEPT N    no chart: the script against the minutes at N random moments, hard ones first
@@ -28,9 +28,13 @@ P, B, MIN = G.P, G.blind_days, G.MIN
 EYE = 0.25  # how far a price by eye may be off, in average candles
 TFS = ("5m", "15m", "1h", "4h", "1d")
 FORM = {
-    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "high": PRICE, "low": PRICE, "newer": "high|low|one candle"}',
+    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last',
 }
-LOOK = {"1d": 24}
+
+
+def bars(day, moment):
+    w = {"id": day, "moment": moment}
+    return {tf: [c[:5] for c in G.bars_at(w, tf, 1000)] for tf in TFS}
 
 
 # ---- the raw minutes, read apart from the script: its own candles, its own words
@@ -71,8 +75,16 @@ def shape(o, h, l, c):  # noqa: E741
     return "indecision"
 
 
+def swings(day, tf, moment):
+    """The swing points of the second build (lab/concepts-check.js)."""
+    ask = [{"tf": tf, "moment": moment, "bars": bars(day, moment)}]
+    return json.loads(G.ask_node(ask, os.path.join("..", "lab", "concepts-check.js")))[
+        0
+    ]
+
+
 def raw_candles(day, tf, moment):
-    rows = built(day, tf, moment, LOOK.get(tf, 48))
+    rows = built(day, tf, moment, 2)
     (_, _, ph, pl, _), (_, o, h, l, c) = rows[-2:]  # noqa: E741
     past = "inside"
     if h > ph:
@@ -83,15 +95,11 @@ def raw_candles(day, tf, moment):
         past = "closed over"
     if c < pl:
         past = "closed under"
-    high, low = max(r[2] for r in rows), min(r[3] for r in rows)
-    th, tl = [max(r[0] for r in rows if r[i] == p) for i, p in ((2, high), (3, low))]
     return {
         "side": "flat" if c == o else "up" if c > o else "down",
         "kind": shape(o, h, l, c),
         "past": past,
-        "high": high,
-        "low": low,
-        "newer": "one candle" if th == tl else "high" if th > tl else "low",
+        **swings(day, tf, moment),
     }
 
 
@@ -101,7 +109,7 @@ RAW = {"candles": raw_candles}
 # ---- what the reading looks like on the chart: the flashlight on each thing, and what the light has to say of it
 def show_candles(tf, got):
     """Each step: what is lit, the words, and the numbers the chart itself must give back."""
-    at, many = got["at"], LOOK.get(tf, 48)
+    at = got["at"]
     last, before = ({"on": "candle", "t": at[k]} for k in ("last", "before"))
     side = {"up": "It closed up", "down": "It closed down", "flat": "It closed where it opened"}[got["side"]]  # fmt: skip
     yield [last], f"{G.NAMES.get(tf, tf.upper())}, the last closed candle. {side}, {{1.open}} to {{1.close}}.", {}  # fmt: skip
@@ -110,9 +118,12 @@ def show_candles(tf, got):
     yield [{**last, "part": part} if part else last], kinds[got["kind"]], {}
     past = {"closed over": "It closed over the candle before", "closed under": "It closed under the candle before", "wick over": "Only its wick went over the candle before", "wick under": "Only its wick went under the candle before", "both wicks": "Its wicks went past both ends of the candle before", "inside": "It stayed inside the candle before"}  # fmt: skip
     yield [before, last], f"{past[got['past']]}, {{1.low}} to {{1.high}}.", {}
-    ends = [{"on": "candle", "t": at[k], "part": k, "tag": f"{k.capitalize()} {got[k]:.2f}"} for k in ("high", "low")]  # fmt: skip
-    new = f"The {got['newer']} is the newer one." if got["newer"] != "one candle" else "One candle made both."  # fmt: skip
-    yield ends, f"The highest high and the lowest low of the last {many} candles. {new}", {0: ("high", got["high"]), 1: ("low", got["low"])}  # fmt: skip
+    points = [{"on": "swing", "t": t} for t in got["points"]]
+    named = ", ".join(f"{{{k}.word}} {{{k}.price}}" for k in range(1, len(points) + 1))
+    whose = (
+        "1H swing" if tf in ("5m", "15m") else f"{G.NAMES.get(tf, tf.upper())} swing"
+    )
+    yield points, f"{whose}, as Nexus names it: {named}.", {k: {"word": got[f"word {k + 1}"], "price": got[f"price {k + 1}"]} for k in range(len(points))}  # fmt: skip
 
 
 SHOW = {"candles": show_candles}
@@ -147,9 +158,7 @@ def script(items):
     """The script's reading of each {concept, id, tf, moment}."""
     asks = []
     for s in items:
-        w = {"id": s["id"], "moment": s["moment"]}
-        bars = {tf: [c[:5] for c in G.bars_at(w, tf, 300)] for tf in TFS}
-        asks.append({"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": bars})  # fmt: skip
+        asks.append({"concept": s["concept"], "tf": s["tf"], "moment": s["moment"], "bars": bars(s["id"], s["moment"])})  # fmt: skip
     return json.loads(G.ask_node(asks, os.path.join("..", "lab", "concepts.js")))
 
 
@@ -224,12 +233,15 @@ def show(items, stand):
         off = []
         for on, words, must in SHOW[s["concept"]](s["tf"], s["script"]):
             told = G.light(w, on, words) or []
-            off += [f"{k} {told[n].get(k)}, it was {v}" for n, (k, v) in must.items() if n >= len(told) or abs(told[n].get(k, 1e9) - v) > 1e-6]  # fmt: skip
+            for n, facts in must.items():
+                it = told[n] if n < len(told) else {}
+                off += [f"{k} {it.get(k)}, it was {v}" for k, v in facts.items() if (abs(it.get(k, 1e9) - v) > 1e-6 if isinstance(v, float) else it.get(k) != v)]  # fmt: skip
         print(f"{i}. shown" + (f", WRONG on the chart: {'. '.join(off)}" if off else ""), flush=True)  # fmt: skip
         if off:
             fault(i, "the light: " + ". ".join(off))
-        time.sleep(stand)
-        G.light(w, [])
+        if i < len(items):  # the last one stays lit: he looks at it and says yes or no
+            time.sleep(stand)
+            G.light(w, [])
 
 
 def answer(file, stand):
@@ -351,7 +363,10 @@ def main(argv=None):
     elif a.do == "look":
         look(a.k)
     elif a.do == "again":
-        show(kept("round.json")["items"], a.stand)
+        items = kept("round.json")[
+            "items"
+        ]  # read again: a rule he corrected shows at once
+        show([{**s, "script": x} for s, x in zip(items, script(items), strict=True)], a.stand)  # fmt: skip
     elif a.do == "fault":
         fault(a.n, a.words)
     elif a.do == "stress":
