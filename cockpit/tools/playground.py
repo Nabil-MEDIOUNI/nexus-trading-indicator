@@ -707,6 +707,9 @@ def cmd_show(a):
     P.save_skill(w["id"], kept + fresh)
     for d in fresh:
         print("Drawn: " + say_drawing(d, w["start"], w))
+    # ways are seen on their own timeframe only: four readers drew them and looked at another one
+    if a.tf and a.tf != w.get("tf"):
+        cmd_go(argparse.Namespace(time=None, tf=a.tf, show=None))
 
 
 def price_now(w):
@@ -811,6 +814,17 @@ def cmd_read(a):
     print(ask_node(ask).rstrip())
 
 
+def averages(rows):
+    """The average candle at each candle's close, as the script and the chart take it (lab/card.js atrs, Wilder's ATR of 14). Readers
+    took a plain mean of the last 14 and got 0.53 where the script had less, so one turn was two candles for one of them only (24 Dec 2026)."""
+    out, last = [], None
+    for c in rows:
+        true = c[2] - c[3] if last is None else max(c[2], last) - min(c[3], last)
+        out.append(true if not out else (out[-1] * 13 + true) / 14)
+        last = c[4]
+    return out
+
+
 def cmd_candles(a):
     w = here()
     if a.tf not in TF_MIN or not 1 <= a.n <= 200:
@@ -819,14 +833,21 @@ def cmd_candles(a):
         raise SystemExit(
             "The day is blind, so Claude gets no candles. Once he is done with it: open."
         )
-    rows = bars_at(w, a.tf, a.n)
+    ms, before = (
+        TF_MIN[a.tf] * MIN,
+        250,
+    )  # so many candles on, the first one's size no longer shows
+    rows = bars_at(w, a.tf, a.n + before)
     if not rows:
         raise SystemExit("No candles at this moment.")
-    print("open time, open, high, low, close")
+    size = averages(rows)[-a.n :]
+    rows = rows[-a.n :]
+    print("open time, open, high, low, close, the average candle at its close")
     # two decimals are a hundredth of a percent. Every figure would let a market's own price step be read off
     px = lambda p: f"{p:.2f}" if p >= 10 else f"{p:.4g}"  # noqa: E731
-    for c in rows:
-        print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}")
+    for c, x in zip(rows, size):
+        last = f"{x:.3f}" if c[0] + ms <= w["moment"] else "open"
+        print(f"{clock(c[0], w['start'])}  {' '.join(map(px, c[1:5]))}  {last}")
     # a market without a trade repeats its last candle here, and a reader took it for a new one (23 Dec 2026)
     late = w["moment"] - rows[-1][0] - TF_MIN[a.tf] * MIN
     if late >= TF_MIN[a.tf] * MIN:

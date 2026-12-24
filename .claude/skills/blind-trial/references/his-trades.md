@@ -47,7 +47,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Does a 1H zone on the way count as the next place? | No. 1R is measured to the 4H zone. Name the 1H one, nothing more | Both his trades went past one: SOL at 0.4R, the other at 0.8R |
 | A 1H zone inside a 4H zone or gap. Which is the place? | The 4H one, and its far edge carries the stop | His word: the higher timeframe the place, the smaller one inside the edges. Round 3: a stop behind the 1H one was hit by 0.05R, then came the target |
 | An untouched 4H zone begins just behind the stop | Within a quarter of the risk: the stop goes behind that one too. Under 1R then: no trade. Further on: leave it | Ours. SOL left one alone that began 0.44 of the risk further on. Two readers lost at one 0.2R behind. **Another zone only**: the place the turn stands off, never touched, is not one (the row "came near a place") |
-| How big must a turn be? | From the low to the line two average 15m candles (the last 14 closed ones, the ATR), and the way back to the higher low at least 0.6 of one. On the 4H the same with 4H candles | His four: 2.1 the smallest size, 0.62 the smallest way back |
+| How big must a turn be? | From the low to the line two average 15m candles (the last number `candles` prints beside the candle that closed the turn, never a mean worked out by hand), and the way back to the higher low at least 0.6 of one. On the 4H the same with 4H candles | His four: 2.1 the smallest size, 0.62 the smallest way back |
 | Which day is yesterday? | The day before the day of the turn's low. An older day's high or low is no level any more | Round 4: the script sold on one two days old |
 | The low went through a place | It carries nothing. Take the next one the low stands in, or stands just off without touching | Round 4 |
 | 4H internal arrow and swing differ | The internal arrow leads, until the next break. A close back inside does not end it | Ours |
@@ -59,6 +59,12 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | A low or high made before the zone was complete | The zone does not carry that turn. It has to stand there first, and price comes to it after | Round 7: a sell from a high two hours older than its supply was stopped |
 | The night's turns: which price since then ends one? | Its order is the one it had at its own close: the line when that paid 1R. Price back there, or at its target, in the night: over. Never the half instead | Round 7: the script asked for the half |
 | The newest turn of the night stands in no place | Go back to the one before it, buy or sell, until one has a place | Round 7: both readers missed a sell of 06:15 behind a buy of 08:00 |
+| A close to a new low (or high) that price had not seen in the 12 hours before | A break further on, no turn: price was never beyond the line before. It needs the way back into a place first, then a turn there (`legs.md`, continuation) | Round 8: one reader sold it and won 1.8R, the other and the script left it. The shape in rule 1 starts with a move from beyond the line |
+| Which places are looked for? | Zones and gaps, both on the 4H and the 1H. Every gap price stands in or near is written down with its edges, as every zone | Both his trades stood in a gap. Round 8: both readers named zones only, the script stood on a gap twice |
+| Several places hold the turn's low | A 4H one before a 1H one, then the one whose far edge is nearest. Another over it counts only when it ends a quarter of the height further or less | As the script |
+| A 4H turn | Looked for at every 4H close (`candles 4h` shows the times: 10:00, 14:00, 18:00 and 22:00 in summer, an hour earlier in winter), by the same shape in 4H candles | His Thursday trade. Rounds 7 and 8: no reader looked |
+| The entry stands inside an opposite 1H zone | Allowed. Name it. Only a 4H one forbids | Ours, as the script. The other row on 1H zones says the same of the target |
+| A night turn whose entry stood inside an opposite 4H zone at its own close | No order, also when that zone is over later | Round 8, as the script |
 | The half: up to which high? | The wick high of the candles up to the one that closed over the line, fixed at that close | The script does so |
 | A (the place holds) is drawn, but the 4H is against it | Drawn, yes. A trade only by the row "Against the 4H?" | Round 7. A drawing says where price can go, the card says what is traded |
 | Closed back by 0.01 or 0.02 | Closed back | A close is a close |
@@ -84,7 +90,7 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | How far must price leave a pause to make a zone? | Half an average candle of that timeframe | Ours: 34 of the readers' 44 zones, 19 with a full one and a gap |
 | A zone taller than 2.5 average candles of its timeframe | Is no place, also when only the candle that came in makes it tall. Never cut it by hand. The average is the one when price left the pause | Ours, as the script. His own target zone had 1.6 |
 | Does a zone too tall still stop a target beyond it? | No. It is no place at all | Ours |
-| Does the average candle count the one that just closed? | Yes, the last 14 with it | As the script |
+| Does the average candle count the one that just closed? | Yes, as `candles` prints it. For a zone, the number beside the candle before the one that left | As the script. Round 8: a plain mean gave 1.7 where the script had over 2 |
 | Stands just off a place without touching: how far? | At most a quarter of an average 4H candle | Ours, as the script |
 | The last 4H swing as a target: which? | The newest one known at the moment that price has not passed | As the script |
 | A newer turn the same way while the order waits | The order stays until it is filled, off or its target came first | Round 6 |

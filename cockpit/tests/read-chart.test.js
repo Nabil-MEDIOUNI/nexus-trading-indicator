@@ -29,6 +29,19 @@ test("every timeframe in words, by days from the start, with no date and in few 
   }
 });
 
+test("a break its open candle makes is never called closed", () => {
+  const said = (now) => read({ moment: now, start: START, bars: bars(now), show: ["15m", "1h"] });
+  let open = 0;
+  for (let k = 0; k < 288; k++) {
+    const now = NOW + k * 5 * MIN;
+    for (const [head, ms] of [["15M", MS["15m"]], ["1H", MS["1h"]]]) {
+      const l = said(now).split("\n"), i = l.findIndex((x) => x.startsWith(`${head}:`)), b = i < 0 ? "" : l.slice(i + 1).find((x, j, a) => x.startsWith("  breaks") && !a.slice(0, j).some((y) => /^\S/.test(y))) || "";
+      if (now % ms) { assert.doesNotMatch(b, new RegExp(`closed d\\+\\d+ \\w+ ${new Date(now).toLocaleTimeString("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })}`)); if (/still open/.test(b)) open++; } else assert.doesNotMatch(b, /still open/);
+    }
+  }
+  assert.ok(open > 0, "no break by an open candle was met");
+});
+
 test("the wall: a time and a price are said of the last two days only, of older ones the side and the distance", () => {
   const b = bars(), said = read({ moment: NOW, start: START, bars: b });
   for (const m of said.matchAll(/d([+-]\d+) \w{3} (\d\d):(\d\d)/g)) assert.ok(Number(m[1]) * 1440 + Number(m[2]) * 60 + Number(m[3]) >= 540 - 2880, m[0]);

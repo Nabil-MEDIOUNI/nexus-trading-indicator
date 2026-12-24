@@ -617,6 +617,29 @@ class ClaudesCommands(base.ServerCase):
                 self.said("go", *bad)
         self.assertEqual(day_playground.where()["moment"], self.NOW)
 
+    def test_each_candle_is_printed_with_the_average_candle_of_its_close(self):
+        """Round 8: two readers took the plain mean and the script Wilder's, so one turn was big enough for one of them only."""
+        self.school()
+        lines = self.said("candles", "1d", "3").splitlines()
+        self.assertTrue(lines[-1].endswith("open"), "today is not closed at 09:00")
+        rows, average = self.t.bars_at(self.t.here(), "1d", 253), None
+        for i, c in enumerate(rows[:-1]):
+            true = c[2] - c[3]
+            if i:
+                last = rows[i - 1][4]
+                true = max(true, abs(c[2] - last), abs(c[3] - last))
+            average = true if average is None else (average * 13 + true) / 14
+        self.assertAlmostEqual(float(lines[-2].split()[-1]), average, places=2)
+
+    def test_a_picture_drawn_for_a_timeframe_opens_it(self):
+        self.school()
+        self.said("go", "--tf", "4h")
+        place = {"places": [["supply", "1h", "08:00", 150, 140]]}
+        self.said("show", json.dumps(place))
+        self.assertEqual(self.t.here()["tf"], "4h")
+        self.said("show", json.dumps(place), "--tf", "1h")
+        self.assertEqual(self.t.here()["tf"], "1h")
+
     def test_nothing_after_the_moment_is_read_or_drawn_on(self):
         self.open_day()
         self.minutes = [

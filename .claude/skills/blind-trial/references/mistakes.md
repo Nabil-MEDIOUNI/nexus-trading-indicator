@@ -51,6 +51,9 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 19 | A place price had gone through carried the turn | 1 (the script, round 4) | Does the low stand inside it? | The script, 23 Dec |
 | 20 | Several steps in one command, the decisions written afterwards | 1 (round 5, 24 of 65 decisions) | Did I decide before the next candle? | `step` refuses until `decide` is written, 23 Dec |
 | 21 | A turn whose high or low is older than the zone that should carry it | 1 (round 7, stopped) | Was the zone complete when price made this high? | The script |
+| 22 | A gap that holds the turn not written down, only the zones | 2 (round 8, chart 2, both readers) | Which three candles near the low leave a gap, on the 1H and the 4H? | |
+| 23 | A 4H turn never looked for | 2 (round 8, chart 3, both readers) | Did the 4H candle that just closed go over a 4H bounce? | |
+| 24 | A close to a new low or high taken as a turn | 1 (round 8, won 1.8R) | Was price beyond the line in the 12 hours before? | The script |
 | 15 | A no on the card written down as a doubt, and the order set anyway | 2 (round 3, one each) | Is any answer of lines 1 to 5 a no or unclear? Then there is no order | |
 | 16 | A small, slow turn against the 4H taken as control changed | 2 (round 3, both stopped) | Is it two average candles high? Did it leave fast? | The size: the script, 23 Dec |
 | 17 | A turn that was over used up its high, so the fresh one from there was not seen | 2 (the script, rounds 1 and 3) | | The script, 23 Dec |
