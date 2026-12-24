@@ -38,7 +38,8 @@ closed over (its close is over that candle's high), closed under, both wicks (it
 
 **extremes.** The highest high and the lowest low of the last 48 closed candles, counted as printed: a quiet market has candles missing, so never by the hour.
 
-**break.** A swing high is a candle whose high is not under the one before it and is over the one after it (of two equal highs side by side, the later one). It is known once the one after it closed. A swing low the
+**break.** A swing high is a candle whose high is not under the one before it and is over the one after it.
+An equal high before it is fine, an equal high after it is not: of two equal highs side by side the later one is the swing. It is known once the one after it closed. A swing low the
 other way round. Only the newest swing high and the newest swing low stand. A break: a candle closes over the newest swing high while the close before it was not over it. Each swing breaks once.
 The same downwards. Each close does two things, in this order: first it makes the
 candle before it a swing, if that is one, and from then on the older swing of that side no longer counts. Only then is it measured against the newest swing high and the newest swing low. So a close over an old swing
@@ -68,10 +69,14 @@ Many a miss was a nearer one not seen: go back from the newest candle, and ask a
 Then look at the picture before you say drawn: each box starts at its candle, its edges lie on the wicks they were read from, both names can be read, nothing of an older question is left, the candles stay
 readable. What the picture shows wrong is mended first. `say drawn` checks side, timeframe, first candle and both edges. A question comes only where the two do not lie on each other.
 
+**Nexus shown.** For the next three the indicators are on ("Show all indicators" in the right click menu, the four that are off by default stay off). What stands for what: `PDH` and `PDL` yesterday's high and low, `P4HH` and `P4HL` the last
+finished 4H candle's, the coloured boxes with their name the sessions (on 30m and lower), the green line the slow EMA 14, the red line the fast EMA 8 with the grey channel between them. The eye reads Nexus. `candles` checks it, but for the EMAs, which it does not print: there the picture
+zoomed in decides, and a moment where a line is too close to call is never asked.
+
 **levels.** `pdh` and `pdl`: the high and low of the chart's daily candle before today's. That candle turns at 01:00 Berlin in winter and 02:00 in summer. `state`, from the 1H candles closed since the turn:
 not reached, closed back (a wick was past it, the last closed hour is not), closed past (the last closed hour closed past it).
 
-**session.** `now`: the Nexus session running at this moment, or none. In winter and summer alike by Berlin: Asia 02:00 to 06:00, London 08:00 to 11:00, New York AM 15:30 to 17:00, New York Lunch 18:00 to 19:00, New York PM 19:30 to 22:00, one
+**session.** `now`: the Nexus session running at this moment, or none. At the minute a session ends it is over. In winter and summer alike by Berlin: Asia 02:00 to 06:00, London 08:00 to 11:00, New York AM 15:30 to 17:00, New York Lunch 18:00 to 19:00, New York PM 19:30 to 22:00, one
 hour earlier in the weeks when only one side changed its clock. `last`: the newest one that ended, with its high and low.
 
 **ema.** The fast one is 8, the slow one 14, at the last closed candle. `fast`: over or under the slow one. `price`: the close over both, between, under both.
@@ -89,6 +94,9 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 00:58 | extremes | 3 | 20 of 20 | 20 of 20 | **Passed**, the eye helped by numbers of the same day |
 | 24 Dec, 00:58 | break | 3 | 16 of 20 | 17 of 20 | Not passed: 2 small swings not seen, 1 on words that allowed two answers |
 | 24 Dec, 01:05 | zone | 4 | 13 of 20 | 19 of 20 | **Passed**. One close past the far edge not seen (1H) |
+| 24 Dec, 01:09 | break | 5 | 18 of 20 | 19 of 20 | **Passed**. Two equal highs side by side not seen as a swing (1H) |
+
+**Step 1, reading, is passed: all five concepts.**
 
 ## Slips
 

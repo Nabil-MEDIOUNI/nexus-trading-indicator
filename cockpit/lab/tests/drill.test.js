@@ -57,6 +57,26 @@ test("a limit held harder drops the gap that sits on it", () => {
   assert.equal(ask(1).dir, "up"); assert.equal(ask(1.25), null);
 });
 
+test("the EMAs against a second way to work them out, and a line too close to call is no question", () => {
+  const seen = new Set();
+  for (const q of asks) {
+    const l = closed(q), run = (n) => l.reduce((a, c) => (a === null ? c.close : a + (2 / (n + 1)) * (c.close - a)), null), f = run(8), s = run(14), c = l.at(-1).close, { key: k, unit } = key(q, "ema");
+    assert.equal(k.fast, f > s ? "over" : "under"); assert.equal(k.price, c > Math.max(f, s) ? "over both" : c < Math.min(f, s) ? "under both" : "between"); seen.add(k.price);
+    const near = Math.min(Math.abs(f - s), Math.abs(c - f), Math.abs(c - s)) < unit / 10, hard = D.key({ concept: "ema", tf: q.tf, moment: q.moment, bend: 1.25, bars: rowsOf(q.b) }).key;
+    assert.equal(hard.fast === "too close", near);
+  }
+  assert.ok(seen.size > 1);
+});
+
+test("the session running and the last one that ended, by the New York clock", () => {
+  const at = { b: bars(market(5, 50)), tf: "15m" }, day = START + 48 * MS["1d"]; // winter: New York is 5 hours behind UTC
+  for (const [h, now, last, from, to] of [[8, "London", "Asia", 1, 5], [11, "none", "London", 7, 10], [15, "New York AM", "London", 7, 10], [19, "New York PM", "New York Lunch", 17, 18]]) {
+    const k = D.key({ concept: "session", tf: "15m", moment: day + h * MS["1h"], bars: rowsOf(at.b) }).key;
+    const l = at.b["15m"].filter((c) => c.time >= day + from * MS["1h"] && c.time < day + to * MS["1h"]);
+    assert.deepEqual(k, { now, last, high: Math.max(...l.map((c) => c.high)), low: Math.min(...l.map((c) => c.low)) });
+  }
+});
+
 test("a zone holds its whole pause, nothing went through it, and none stands nearer", () => {
   let seen = 0;
   for (const q of asks) {

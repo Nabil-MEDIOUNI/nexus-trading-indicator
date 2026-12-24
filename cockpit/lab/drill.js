@@ -46,8 +46,10 @@ const session = ({ all, moment }) => {
   const last = boxes.filter((x) => !(now && x.key === now.key && x.t2 + TF["15m"] >= moment)).reduce((a, x) => (a && a.t1 >= x.t1 ? a : x), null);
   return { now: now ? now.name : "none", last: last.name, high: last.top, low: last.bottom };
 };
-const ema = ({ b }) => {
+// bend other than 1: a close or a line within a tenth of an average candle of a line is no plain answer, so the question is left out
+const ema = ({ b, unit, bend }) => {
   const e = M.emaChannelSeries(b, O.SETTINGS.emaSlow, O.SETTINGS.emaFast).at(-1), c = b.at(-1).close, over = [e.fast, e.slow].filter((x) => c > x).length;
+  if (bend !== 1 && Math.min(Math.abs(e.fast - e.slow), Math.abs(c - e.fast), Math.abs(c - e.slow)) < unit / 10) return { fast: "too close", price: "too close" };
   return { fast: e.fast > e.slow ? "over" : "under", price: ["under both", "between", "over both"][over] };
 };
 const CONCEPTS = { candle, extremes, break: lastBreak, gap, zone, draw: (q) => zone(q, true), levels, session, ema };
