@@ -263,3 +263,13 @@ far edge. Who loses: those who took the turn. The entry is that close, the stop 
 
 A clue and no more: it leans the way the idea says, and so few trades cannot tell it from luck. 34 of the 256 were still open where their part of the history
 ends and are not in the result. Sells earned it (+0.348R), buys lost (-0.123R). No other version is made from these numbers.
+
+## The turn only when the markets agree (`cockpit/lab/agree.js`)
+
+Written on 24 December 2026 before any count. The prompter's fifth idea: take a turn only when the 4H arrow of five or more of the seven markets points its way.
+Who loses: whoever fades one coin against the whole market. Close to it and dead: Bitcoin leading the others.
+
+- Asked of every turn, no place and no reason needed. Held against turns whose **own** 4H points their way while fewer than five markets do, so the own arrow
+  is not counted twice. Only moments when five markets or more had an arrow.
+- **The bar**, first half: 100 trades or more, above 0R a trade, better than those others by t 2.5 by whole weeks. Then once on the second half: above 0R, t 1.65.
+- **Killed by** missing any of these. Five is not changed afterwards.
