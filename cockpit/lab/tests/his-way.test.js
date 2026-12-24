@@ -39,8 +39,8 @@ test("every order kept his rules", () => {
     assert.ok(e.taken.includes("day") || p(e.bias["4h"]) === 1, "yesterday's level taken, or with the 4H");
     assert.ok(p(entry) <= p(low[at].close), "a limit on the way back");
     const far = Math.min(p(e.low), e.place.entered ? p(d === 1 ? e.place.lo : e.place.hi) : Infinity), beyond = (x) => (x - p(stop)) / Math.abs(entry - stop);
-    // behind the place, or behind an untouched 4H zone that begins a little further on
-    const baits = W.pauses(b["4h"], 4 * 60 * MIN).filter((z) => z.dir === d && z.knownAt <= e.t && p(d === 1 ? z.hi : z.lo) < far && far - p(d === 1 ? z.hi : z.lo) < 0.25 * (p(entry) - far)).map((z) => p(d === 1 ? z.lo : z.hi));
+    // behind the place, or behind another untouched 4H zone that begins a little further on, never the place itself
+    const baits = W.pauses(b["4h"], 4 * 60 * MIN).filter((z) => z.dir === d && z.knownAt <= e.t && (e.place.entered || z.lo >= e.place.hi || z.hi <= e.place.lo) && p(d === 1 ? z.hi : z.lo) < far && far - p(d === 1 ? z.hi : z.lo) < 0.25 * (p(entry) - far)).map((z) => p(d === 1 ? z.lo : z.hi));
     assert.ok([far, ...baits].some((x) => beyond(x) > 0.01 && beyond(x) < 0.03), `the stop stands ${beyond(far)} of the risk behind the place`);
     assert.ok(p(entry) <= p(e.line) + 1e-9 && p(entry) > p(e.higherLow), "at the line, or deeper on the way back");
     assert.ok(r >= 1 && Math.abs(r - (target - entry) / (entry - stop)) < 1e-9 && p(target) > p(low[at].close));
@@ -92,6 +92,16 @@ test("of the night's turns one is read again at 08:00, and only while price has 
   assert.ok(taken.length > 3, `${taken.length} orders of the night`);
   assert.equal(new Set(night.map(({ low, e }) => low[0].close + "," + e.t + "," + e.turnAt)).size, new Set(night.map(({ low, e }) => low[0].close + "," + e.t)).size, "one turn a night");
   for (const { low, e } of taken) for (const c of low.filter((x) => x.time >= e.turnAt && x.time + Q <= e.t)) assert.ok(e.dir === 1 ? c.low > e.order.entry : c.high < e.order.entry);
+});
+
+// chart 2 of round 7 (24 Dec 2026): price had been back at the line in the night, and the code asked for the half at 08:00 instead
+test("a turn of the night is ordered as it stood at its close: at its line when that paid 1R, and not once price saw the target", () => {
+  const taken = runs.flatMap(({ low, turns }) => turns.filter((e) => e.night && e.order).map((e) => ({ low, e })));
+  for (const { low, e } of taken) {
+    const { entry, stop, target } = e.order, since = low.filter((x) => x.time >= e.turnAt && x.time + Q <= e.t), d = e.dir;
+    if (d * entry < d * e.line - 1e-9) assert.ok((target - e.line) / (e.line - stop) < 1.06, `the line ${e.line} paid ${(target - e.line) / (e.line - stop)}`);
+    assert.ok(since.every((c) => (d === 1 ? c.high < target : c.low > target)), "the target was reached in the night");
+  }
 });
 
 test("a turn of the night that price came back to does not use up its low: a new turn from it is read", () => {

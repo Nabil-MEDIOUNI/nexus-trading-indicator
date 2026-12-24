@@ -37,7 +37,7 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 2 | Rushing: an entry before any turn closed | before | Which 15m candle closed over which line? | |
 | 3 | Steps of up to 8 candles, so turns inside them were seen late | 2 (round 3, one each) | | `step` stops at each close past a bounce, 23 Dec |
 | 4 | Looking for the buy only, a sell turn closed meanwhile | before | Did a turn close the other way in the last hour? | |
-| 5 | Forgetting the turn that closed in the night | before | Which turn closed last before 08:00, was price back since? | The script, 23 Dec |
+| 5 | Forgetting the turn that closed in the night | 3 (round 7: one reader on chart 2, both on chart 3) | Every close past a bounce since 22:00, written down one by one: which is the newest that stands in a place, was price back since? | The script, 23 Dec |
 | 6 | "Taken" said of a level price only came near | before | Did a wick go past it? By how much? | The script |
 | 7 | A 1H zone on the way counted as the target, so a good trade was skipped as under 1R | before | Is this a 4H zone? | The script |
 | 8 | A stop behind the small place while a bigger or untouched one stood just behind it | 6 (round 5 once, round 2 once, round 3 four times: both readers, the script) | What is the next 4H zone behind my stop, and how far? | The script, 23 Dec |
@@ -50,6 +50,7 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 18 | An older day's high or low counted as yesterday's | 1 (the script, round 4) | Is it the day before the turn's own? | The script, 23 Dec |
 | 19 | A place price had gone through carried the turn | 1 (the script, round 4) | Does the low stand inside it? | The script, 23 Dec |
 | 20 | Several steps in one command, the decisions written afterwards | 1 (round 5, 24 of 65 decisions) | Did I decide before the next candle? | `step` refuses until `decide` is written, 23 Dec |
+| 21 | A turn whose high or low is older than the zone that should carry it | 1 (round 7, stopped) | Was the zone complete when price made this high? | The script |
 | 15 | A no on the card written down as a doubt, and the order set anyway | 2 (round 3, one each) | Is any answer of lines 1 to 5 a no or unclear? Then there is no order | |
 | 16 | A small, slow turn against the 4H taken as control changed | 2 (round 3, both stopped) | Is it two average candles high? Did it leave fast? | The size: the script, 23 Dec |
 | 17 | A turn that was over used up its high, so the fresh one from there was not seen | 2 (the script, rounds 1 and 3) | | The script, 23 Dec |

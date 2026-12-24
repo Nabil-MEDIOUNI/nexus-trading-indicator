@@ -43,7 +43,7 @@ from the candles by his rule. `show --tf 15m '{"places":[["supply","4h","d-1 13:
 0. Write the rules down from memory (`recall`, in `mistakes.md`), then compare.
 0b. Your address: take the one `deal again` prints and put your own port in place of 1111.
 1. 08:00, top down by the table in `mistakes.md` and the steps of `topdown` and `ways` in `backbone.md`, with `candles 1d 30`, `candles 4h 200`, `candles 1h 200` (edges come from numbers, never from the picture): the daily, the 4H, the 1H, the 15m (a screenshot each, scale 0.6). Log the bias, at most 2 supplies and 2 demands near price with
-   exact edges, and the named highs and lows. Name what the night did: which turn closed last, and whether price was back since. Draw it.
+   exact edges, and the named highs and lows. Name what the night did: `candles 15m 60`, write down every turn that closed since 22:00, buys and sells, with its line, its place and whether price was back since. Draw it.
 2. Forward with `step` only. At every stop look, think and write the decision BEFORE the next step. Never jump, never go back to change one. Never
    put two steps, or a decision and the step after it, in one command: a reader of round 5 did, and 24 of the 65 decisions were written with later candles seen, so the
    reading did not count. Look at the

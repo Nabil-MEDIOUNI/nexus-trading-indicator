@@ -162,7 +162,10 @@ function buys(bars, from, use) {
     const no = (why) => ({ why }), first = place && place.entered ? Math.min(turn.low, place.lo) : turn.low;
     if (entry > price) return no("no way back");
     const big = zones.filter((z) => z.tf === "4h" && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
-    const bait = big.filter((z) => z.dir === 1 && z.hi < first && first - z.hi < BAIT * (entry - first) && !past(z).some((c) => c.low <= z.hi)).sort((a, b) => b.hi - a.hi)[0];
+    // the place that carries the turn, stood near and never touched, is no other zone behind the stop: his short stood 0.05 behind its high,
+    // its gap 0.13 further on. Counted on 44 turns where it matters: no difference (24 Dec 2026)
+    const own = (z) => place && !place.entered && z.lo < place.hi && z.hi > place.lo;
+    const bait = big.filter((z) => z.dir === 1 && z.hi < first && first - z.hi < BAIT * (entry - first) && !past(z).some((c) => c.low <= z.hi) && !own(z)).sort((a, b) => b.hi - a.hi)[0];
     const behind = bait ? bait.lo : first, stop = behind - STOP_ROOM * (entry - behind), risk = entry - stop;
     const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1], before = low.slice(C.count(low, Q, turn.lowAt - TF["1d"]), C.count(low, Q, turn.lowAt)); // the turn's own touches use nothing up
     const against = big.filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach).sort((a, b) => a.lo - b.lo);
@@ -183,9 +186,10 @@ function buys(bars, from, use) {
     if (now === SHUT) night = null;
     if (night && c.low < night.low) night = null;
     if (now === OPEN && night) {
-      const e = read(night, t, c.close), late = e.order && low.slice(C.count(low, Q, night.t), i + 1).some((x) => x.low <= e.order.entry);
-      out.push({ ...e, night: true, ...(late ? { kind: "skip", why: "came back in the night", order: null } : {}) });
-      if (e.order && !late) had.add(night.low); // one never traded does not use its low up: a new turn from it counts
+      // its order is the one it had at its own close. Asked at the price of 08:00, a turn whose line price had been back to gave the half instead
+      const e = read(night, t, night.close), since = e.order ? low.slice(C.count(low, Q, night.t), i + 1) : [], late = since.some((x) => x.low <= e.order.entry), gone = since.some((x) => x.high >= e.order.target);
+      out.push({ ...e, night: true, ...(late || gone ? { kind: "skip", why: late ? "came back in the night" : "reached the target in the night", order: null } : {}) });
+      if (e.order && !late && !gone) had.add(night.low); // one never traded does not use its low up: a new turn from it counts
       night = null;
     }
     if (C.count(bars["4h"], TF["4h"], t) < 1) continue;
@@ -198,7 +202,7 @@ function buys(bars, from, use) {
       const e = read(turn, t, c.close);
       if (e.kind !== "wait") waits[tf] = null;
       if (e.order) had.add(turn.low);
-      if (e.why === "hours" && !(now >= OPEN && now < SHUT)) night = turn;
+      if (e.why === "hours" && !(now >= OPEN && now < SHUT)) night = { ...turn, close: c.close };
       if (fresh || e.kind !== "wait") out.push(e);
     }
   }
