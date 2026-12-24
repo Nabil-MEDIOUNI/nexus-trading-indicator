@@ -29,7 +29,8 @@ trade is a fine answer.
 
 **Setup.** Your desk N is http://localhost:119N. Its folder stands in front of EVERY command, else the command moves the trader's own chart:
 `export NEXUS_JOURNAL_DIR='<the folder in your prompt>'; python cockpit/tools/playground.py ...` (Git Bash, from the repo). Load the Chrome tools
-once, make your own tab, close it at the end. Never touch another tab or any page of localhost:1111.
+once, make your own tab, close it at the end. A helper that only shortens the commands is allowed, inside your desk's own folder, never in `/tmp`: two readers of rounds 17 and 18 shared one file there and read each other's desk.
+Never touch another tab or any page of localhost:1111.
 For each chart: `deal again ID` prints an address. Open it on your port, wait 4 seconds, only then `go 08:00 --tf 4h`.
 
 **Commands.** `go --tf 1h` the timeframe. `step 8` the next 15m candles one by one, it stops by itself where price comes into a place you

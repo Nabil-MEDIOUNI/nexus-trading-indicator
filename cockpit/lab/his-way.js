@@ -34,6 +34,7 @@ const E = require("../engine/market.js"), M = require("../engine/map-events.js")
 const Q = TF["15m"], H = TF["1h"], WAIT = 4 * H, OPEN = 8 * 60, SHUT = 22 * 60;
 const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, place: true, reason: true });
 const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk: 2 percent behind the place, 2 to 4 before the zone, in both his trades
+const FAR = 200;                           // candles of its timeframe: how far back a place is looked for, about what his picture holds
 const REACH = 2;                            // daily ATRs: as far as a target may stand, hours to two days away
 const JOIN = 0.25;                          // of the place's height: how much further another one may reach and still count with it
 const LEFT = 0.5;                           // of an ATR: how far price must leave a pause for a zone
@@ -79,6 +80,7 @@ function gaps(bars, ms) {
   return out;
 }
 const standing = (p, t) => p.knownAt <= t && (p.brokenAt === null || p.brokenAt > t);
+const recent = (p, t) => p.t >= t - (FAR + 1) * TF[p.tf];
 // how often price came into a zone over it, the candles oldest first. Out and back within an hour is one visit
 function visits(z, bars) {
   let n = 0, left = -Infinity;
@@ -141,10 +143,10 @@ function buys(bars, from, use) {
   function placeOf(turn, t) {
     const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
     const held = (p) => standing(p, t) || (p.sweptAt !== undefined && p.brokenAt > turn.lowAt && (p.sweptAt === null || p.sweptAt > t)); // a newer one inside it came after the low
-    const there = places.filter((p) => p.knownAt <= turn.lowAt && held(p)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
+    const there = places.filter((p) => p.knownAt <= turn.lowAt && recent(p, t) && held(p)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
     if (!first) return null;
-    const lo = Math.max(...there.filter((p) => p.hi > first.lo && p.hi <= first.hi && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
-    return { tf: first.tf, what: first.what, lo: lo === -Infinity ? first.lo : lo, hi: first.hi, entered: turn.low <= first.hi };
+    const lo = Math.min(first.lo, ...there.filter((p) => p.hi > first.lo && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
+    return { tf: first.tf, what: first.what, lo, hi: first.hi, own: first.lo, entered: turn.low <= first.hi };
   }
 
   // what is said of a turn at t, price closed at `price`
@@ -166,7 +168,7 @@ function buys(bars, from, use) {
   function orderAt(entry, turn, place, t, price) {
     const no = (why) => ({ why }), first = place && (place.entered || turn.whole) ? Math.min(turn.low, place.lo) : turn.low;
     if (entry > price) return no("no way back");
-    const big = zones.filter((z) => z.tf === "4h" && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
+    const big = zones.filter((z) => z.tf === "4h" && recent(z, t) && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
     const stop = first - STOP_ROOM * (entry - first), risk = entry - stop;
     const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1], before = low.slice(C.count(low, Q, turn.lowAt - TF["1d"]), C.count(low, Q, turn.lowAt)); // the turn's own touches use nothing up
     const against = big.filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach && !(turn.whole && z.lo <= entry && visits(z, before) >= 2)).sort((a, b) => a.lo - b.lo);
@@ -216,7 +218,7 @@ function turns({ bars, from, use }) {
   const sells = buys(down, from, u).map((e) => ({
     ...e, dir: -1, line: -e.line, low: -e.low, higherLow: -e.higherLow, half: -e.half, gapAt: e.gapAt === null ? null : -e.gapAt,
     bias: Object.fromEntries(Object.entries(e.bias).map(([k, v]) => [k, -v || 0])), facts: { ...e.facts, internal1h: -e.facts.internal1h || 0 },
-    place: e.place && { ...e.place, lo: -e.place.hi, hi: -e.place.lo },
+    place: e.place && { ...e.place, lo: -e.place.hi, hi: -e.place.lo, own: -e.place.own },
     order: e.order && { entry: -e.order.entry, stop: -e.order.stop, target: -e.order.target, r: e.order.r },
   }));
   // of the night's two sides the newest turn stands, the other one is over

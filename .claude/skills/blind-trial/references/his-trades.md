@@ -93,7 +93,11 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | A new trade after a target the same day | Yes, by his account rules (5 a day, 3 a side). After a stop: no | His rules |
 | Which candles make yesterday? | The chart's daily candle, not midnight Berlin | The chart's own line |
 | One strong candle, then the drop out of it | A zone: that whole candle, wicks included | His weekly supply: the candle before the drop counted down to its low |
-| How old may a zone be? | Any age, while no wick went through its far edge | Ours |
+| How old may a zone be? | Any age within the last 200 candles of its timeframe, while no wick went through its far edge | Ours. The script had no limit until round 18 |
+| When is a gap over? | When a candle of its own timeframe closes past its far edge. Filled to the edge, or a wick past it: it still stands | As the script |
+| How far past yesterday's high or low is "taken"? | Any wick past it, 0.02 too | As the script |
+| No 4H zone and no 4H swing left to aim at | No trade. Never another level instead | As the script, round 18 |
+| A 4H turn that closed at 21:00 or 22:00 the evening before | Its order ends that evening. Only turns closed after 22:00 are read again at 08:00 | As the script, round 18 |
 | Yesterday's level was taken and closed back, later price went past it again | The last closed 1H candle before the order must be back inside | Ours |
 | Two places lie over each other. Which edge carries the stop? | Look for it at every turn, 1H gaps too. The further one, when it ends only a little further (a quarter of the height) | SOL: 4H gap to 97.69, 1H gap to 98.00, his stop 98.07 |
 | Price came near a place and never touched it (this turn's own low or high did not, whatever earlier candles did). The stop? | Just behind the swing, not behind the place | The other short: gap from 101.70, high 101.52, stop 101.57. Round 7: two readers split here. Counted on the 44 past turns where it matters: no difference (t -0.3), so his trade decides |
@@ -103,7 +107,8 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 | Against the 4H? | Only when yesterday's high or low was taken and the 1H closed back | Ours. Chart 6 was such a one, both readers left the others out |
 | 4H and daily differ. Which leads? | The 4H | Ours |
 | The line | The high of a bounce, on a candle after the low's own: higher than the candle after it, and no lower than the one before it. Several: the newest one that passes the sizes and that no close went over until now. A wick over it ends nothing and moves nothing | As the script. Round 14: "a wick moves it up" stood here against round 10's row, two lines came of it (98.96 and 98.59) |
-| The higher low | Has a candle of its own, after the bounce and before the close | Ours, fits both selections |
+| The higher low | Has a candle of its own, after the bounce and before the close. It stays over the low the bounce itself began from, not only over the big low | Ours, fits both selections. Round 17: 97.26 went under 97.29, so price still made lower lows |
+| How big must the last bounce be by itself? | One average candle, from the low it began at to the line. The two average candles are measured from the big low | As the script, his selections pass. Rounds 17 and 18: the page did not say it |
 | No 4H zone within two daily ranges, or price inside one | The last 4H swing high or low. Inside an opposite 4H zone: no trade that way | Ours |
 | When does a trade close? | At its stop or its target, any day later. Only the entry belongs to 08:00 to 22:00 | His word, 23 Dec: "closing is only when hits TP/SL" |
 | A turn that closed in the night | Of the turns since 22:00 only the newest one from a place counts, buy or sell, read again at 08:00, and only while price has not been back to its entry. One that is over blocks nothing: a new turn from the same low or high counts | Ours |

@@ -120,7 +120,7 @@ test("a place the low went through carries no turn", () => {
 test("a zone between the entry and the target was visited twice before the turn, not by it", () => {
   let seen = 0;
   for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order)) for (const z of W.pauses(b["4h"], H4)) {
-    if (z.dir === e.dir || z.knownAt > e.t || (z.brokenAt !== null && z.brokenAt <= e.t)) continue;
+    if (z.dir === e.dir || z.knownAt > e.t || (z.brokenAt !== null && z.brokenAt <= e.t) || z.t < e.t - 201 * H4) continue;
     const d = e.dir, p = (x) => d * x, near = d === 1 ? z.lo : -z.hi;
     if (near <= p(e.order.entry) || near >= p(e.order.target)) continue;
     let n = 0, left = -Infinity;
@@ -172,9 +172,30 @@ test("a 4H place that stood at the low still carries the turn when a newer one i
   assert.ok(seen > 0, "none seen");
 });
 
+// chart 2 of round 17 (24 Dec 2026): a 4H supply reached a little past the 4H gap that carried the sell, and the stop stood inside it
+test("a 4H zone over the place that ends up to a quarter further is part of it, the wider one too", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1)) for (const z of W.pauses(b["4h"], H4)) {
+    if (z.dir !== 1 || z.knownAt > e.lowAt || (z.brokenAt !== null && z.brokenAt <= e.t) || z.lo >= e.place.own || z.hi <= e.place.own) continue;
+    if (e.place.own - z.lo > 0.25 * (e.place.hi - e.place.own)) continue;
+    seen++; assert.ok(e.place.lo <= z.lo, `${z.lo} to ${z.hi} ends just past ${e.place.lo} to ${e.place.hi}`);
+  }
+  assert.ok(seen > 0, "none seen");
+});
+
+// round 18 (24 Dec 2026): the page and his own picture hold about 200 candles, the code sold from a supply far older than that
+test("a place is looked for in the last 200 candles of its timeframe", () => {
+  let seen = 0;
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1)) {
+    const ms = e.place.tf === "4h" ? H4 : 60 * MIN, all = [...W.pauses(b[e.place.tf], ms).filter((z) => z.dir === 1), ...W.gaps(b[e.place.tf], ms)].filter((z) => z.lo === e.place.own && z.hi === e.place.hi);
+    seen++; assert.ok(all.some((z) => z.t >= e.t - 200 * ms - ms), `${e.place.tf} ${e.place.own} to ${e.place.hi} is older`);
+  }
+  assert.ok(seen > 20);
+});
+
 test("no order stands inside a 4H zone against it, however often price was there", () => {
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order && !x.whole)) for (const z of W.pauses(b["4h"], H4)) {
-    const stands = z.dir !== e.dir && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);
+    const stands = z.dir !== e.dir && z.t >= e.t - 201 * H4 && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);
     assert.ok(!stands || e.order.entry < z.lo || e.order.entry > z.hi, `the entry ${e.order.entry} stood in ${z.lo} to ${z.hi}`);
   }
 });
