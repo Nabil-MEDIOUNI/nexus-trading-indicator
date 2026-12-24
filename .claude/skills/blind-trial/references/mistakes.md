@@ -51,7 +51,7 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 19 | A place price had gone through carried the turn | 1 (the script, round 4) | Does the low stand inside it? | The script, 23 Dec |
 | 20 | Several steps in one command, the decisions written afterwards | 1 (round 5, 24 of 65 decisions) | Did I decide before the next candle? | `step` refuses until `decide` is written, 23 Dec |
 | 21 | A turn whose high or low is older than the zone that should carry it | 1 (round 7, stopped) | Was the zone complete when price made this high? | The script |
-| 22 | A gap that holds the turn not written down, only the zones | 2 (round 8, chart 2, both readers) | Which three candles near the low leave a gap, on the 1H and the 4H? | |
+| 22 | A gap that holds the turn not written down, only the zones | 3 (round 8, chart 2, both readers, round 23, chart 2: a sell with a place left out) | Which three candles near the low leave a gap, on the 1H and the 4H? | |
 | 23 | A 4H turn never looked for | 2 (round 8, chart 3, both readers) | Did the 4H candle that just closed go over a 4H bounce? | |
 | 28 | A 1H gap that reaches a little past the 4H place not seen, so the stop stood too near | 1 (round 16, won 1.1R) | Which 1H zone or gap overlaps the place and ends up to a quarter of its height further? | The script |
 | 27 | A 1H zone completed by the last hour seen late | 1 (round 16) | Which 1H zone did the hour that just closed complete? | The script |

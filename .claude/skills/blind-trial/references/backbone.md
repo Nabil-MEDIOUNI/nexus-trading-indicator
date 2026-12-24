@@ -47,7 +47,7 @@ high is no break when the same close made a higher one known. It may break the o
 To find it: start at the newest candle and go back until a close passes the swing that stood then. That gives the line. Then go on back to the break before it: its direction decides the kind.
 Check every candle against both its neighbours: a swing can be one small candle, and one not seen gives the wrong line or the wrong kind.
 
-**gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. It counts from a quarter of an average candle (`ask` says how big that is).
+**gap.** Three candles in a row. Up: the third's low is over the first's high, the gap lies between. Down: the third's high is under the first's low. In a drill it counts from a quarter of an average candle (`ask` says how big that is), on a whole day from the size in `his-trades.md`.
 Look at every three in a row from the newest back, both ways up and down: the first that counts is the answer. The newest one whose third candle is in the last 48, filled or not. `high` and `low` are its edges.
 
 **zone.** The nearest demand and the nearest supply the trader's way, on the chart's timeframe:
