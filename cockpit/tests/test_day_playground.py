@@ -794,6 +794,21 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("NOT BLIND", self.said("pos", "long", "100", "99", "102"))
         self.assertFalse(self.skill()[-1]["blind"])
 
+    def test_a_stretch_asked_is_kept_until_the_page_has_shown_it(self):
+        # 24 Dec 2026: a dark screen held the page up, the next step came first, and a blind daily opened over 200 candles instead of 40
+        P, fit = day_playground, lambda: day_playground.drawings(self.ID)["go"].get("fit")  # fmt: skip
+        P.seen_page(self.ID, shown=1)
+        P.send_to(self.ID, self.NOW, "1d", 40 * 24 * HOUR)
+        P.send_to(self.ID, self.NOW + 24 * HOUR, "1d")
+        P.send_to(self.ID, self.NOW + 48 * HOUR, "1d")
+        self.assertEqual(fit(), 40 * 24 * HOUR)
+        P.seen_page(self.ID, shown=P.drawings(self.ID)["go"]["at"])
+        P.send_to(self.ID, self.NOW + 72 * HOUR, "1d")
+        self.assertIsNone(fit(), "shown: from now on the zoom is the page's own")
+        P.send_to(self.ID, self.NOW, "1d", 40 * 24 * HOUR)
+        P.send_to(self.ID, self.NOW, "1h")
+        self.assertIsNone(fit(), "another timeframe: the stretch was not asked for it")
+
     def test_the_chart_moves_by_time_by_candles_and_by_timeframe(self):
         go = lambda *a: (self.said("go", *a), day_playground.where())[1]  # noqa: E731
         self.assertEqual(go("+3")["moment"], self.NOW + 15 * 60000)

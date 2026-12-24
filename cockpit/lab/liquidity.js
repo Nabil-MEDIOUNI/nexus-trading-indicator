@@ -36,17 +36,20 @@ const NAMES = Object.fromEntries(O.SETTINGS.sessions.map((s) => [s.key, s.name])
 
 // every level price could take on one side, with when it was known and when the first candle of this timeframe traded through it
 function levels(bars, tf, dir) {
-  const low = bars[tf], ms = TF[tf], up = dir === -1, side = up ? "high" : "low", list = [], add = (name, p, at, knownAt, until = Infinity) => list.push({ name, p, at, knownAt, until });
+  const low = bars[tf], ms = TF[tf], up = dir === -1, side = up ? "high" : "low", list = [], add = (name, p, at, knownAt, until = Infinity, since = null) => list.push({ name, p, at, knownAt, until, since });
   for (const [of, high, under] of PERIODS) (bars[of] || []).forEach((c) => add(up ? high : under, c[side], c.time, c.time + TF[of], c.time + 2 * TF[of]));
   const quarter = M.events(bars["15m"], "15m", ["session", "equal", "swing"]);
   for (const e of quarter) {
-    if (e.kind === "session") add(`the ${NAMES[e.key]} ${side}`, e[side], up ? e.highAt : e.lowAt, e.knownAt);
+    if (e.kind === "session") add(`the ${NAMES[e.key]} ${side}`, e[side], up ? e.highAt : e.lowAt, e.knownAt, Infinity, e.end);
     else if (e.kind === (up ? "eqh" : "eql")) add(up ? "equal highs" : "equal lows", up ? Math.max(e.level1, e.level2) : Math.min(e.level1, e.level2), e.drawnAt, e.knownAt);
     else if (e.kind === "swing" && e.side === side) add(`a 15m swing ${side}`, e.price, e.drawnAt, e.knownAt);
   }
   for (const l of list) {
-    const k = low.findIndex((c, i) => i >= C.count(low, ms, l.knownAt) && (up ? c.high > l.p : c.low < l.p));
-    l.takenAt = k < 0 || low[k].time >= l.until ? null : low[k].time;
+    // a session's line runs from its last candle on, and a touch at the price ends it, as the chart draws it. The first candle after the session
+    // was left out here, and it takes one line in six (24 Dec 2026, 14,407 of 84,100). Any other level is taken by a price past it
+    const first = l.since == null ? C.count(low, ms, l.knownAt) : low.findIndex((c) => c.time >= l.since), hit = l.since == null ? (p) => p > 0 : (p) => p >= 0;
+    let k = first < 0 ? low.length : first; while (k < low.length && !hit(up ? low[k].high - l.p : l.p - low[k].low)) k++;
+    l.takenAt = k === low.length || low[k].time >= l.until ? null : low[k].time;
     if (l.takenAt - l.knownAt > TF["1d"] && l.name.startsWith("the ") && !/last 4H/.test(l.name)) l.name = l.name.replace("the ", "an older "); // not today's or yesterday's session
   }
   return list.filter((l) => l.takenAt !== null);
@@ -66,7 +69,7 @@ function onOne(bars, from, tf, sides) {
     const worst = (c) => (d === 1 ? c.low : c.high), first = low.findIndex((c) => c.time === before.pivotAt), shut = C.count(low, ms, e.knownAt);
     let at = first; for (let k = first; k < shut; k++) if (s(worst(low[k])) <= s(worst(low[at]))) at = k;
     const point = { t: low[at].time, p: worst(low[at]) }, turned = breaks.find((x) => x.dir === -d && x.knownAt > e.knownAt);
-    const taken = rest[d].filter((l) => l.takenAt >= low[first].time && l.takenAt <= point.t);
+    const taken = rest[d].filter((l) => l.takenAt >= low[first].time && l.takenAt <= point.t && s(point.p) < s(l.p)); // a touch alone ends a line and sweeps nothing
     const mine = gaps.filter((g) => g.kind === "fvg" && g.dir === d && g.drawnAt >= point.t), over = new Set();
     // a V is one only where price swept a level the chart draws or came into a supply or demand zone (24 Dec 2026). A 15m swing alone is neither
     const side = { exits: sides[d], turn: { low: d * point.p, lowAt: point.t, whole: false } }; side.place = side.exits.placeOf(side.turn, e.knownAt);

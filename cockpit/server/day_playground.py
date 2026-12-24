@@ -570,6 +570,12 @@ def send_to(day_id, moment, tf, fit=None, zones=False):
     """Claude moves the chart (tools/playground.py go, fit): the open page of the playground follows within a second."""
     w = set_where({"id": day_id, "moment": moment, "tf": tf})
     r = blind_days.one(day_id)
+    # a stretch the page has not shown yet comes along: it goes to the newest state only, and a page held up by a dark screen opened a daily
+    # over 200 candles, the stretch asked before it lost (24 Dec 2026)
+    was = _read(os.path.join(_dir(), "go.json"), None) or {}
+    on = page()
+    if not fit and was.get("fit") and (was.get("id"), was.get("tf")) == (day_id, tf) and watched() and (on.get("id") != day_id or on.get("shown", 0) < was["at"]):  # fmt: skip
+        fit, zones = was["fit"], was.get("zones", False)
     go = {"at": w["at"], "id": day_id, "moment": moment, "tf": tf, "href": href(r)}
     if fit:
         go["fit"] = fit

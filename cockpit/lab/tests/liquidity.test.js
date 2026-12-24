@@ -14,7 +14,7 @@ test("a ready story has every step, each true of the candles closed by then", ()
     for (const l of e.taken) {
       assert.ok(s(e.point.p) < s(l.p) && s(seen.at(-1).close) > s(l.p), `${l.name} was traded through and closed back over`);
       const taker = low.find((c) => c.time === l.takenAt);
-      assert.ok(l.takenAt >= e.from && l.takenAt <= e.point.t && s(worst(taker)) < s(l.p));
+      assert.ok(l.takenAt >= e.from && l.takenAt <= e.point.t && (s(worst(taker)) < s(l.p) || (s(worst(taker)) === s(l.p) && /Asia|London|New York/.test(l.name))));
     }
     const g = e.gap && F.fvgs(seen, Q).find((x) => x.t1 === e.gap.t && x.dir === e.dir);
     if (e.gap) assert.ok(g && g.lo === e.gap.lo && g.hi === e.gap.hi && g.t1 >= e.point.t && !g.closedThroughAt, "a gap by Nexus' rule, after the point, still open");
@@ -23,6 +23,19 @@ test("a ready story has every step, each true of the candles closed by then", ()
     assert.ok(M.events(seen, "15m", ["internal"]).some((x) => x.kind === "choch" && x.dir === e.dir && x.knownAt === e.choch.t && x.level === e.choch.level), "Nexus wrote that CHoCH");
     assert.equal(e.t, Math.max(e.t, e.choch.t, e.gap ? e.gap.knownAt : 0));
   }
+});
+
+test("a session's line ends where the chart ends it: at a touch, and by the first candle after the session too", () => {
+  const O = require("../../engine/nexus-overlay.js"); let lines = 0, early = 0;
+  for (const { b } of runs) {
+    const drawn = O.overlay({ tfMin: 15, candles: b["15m"], h1: b["1h"], h4: b["4h"], d: b["1d"], w: [] }, { sesLineLimit: 60 }).sessions.lines, all = { high: L.levels(b, "15m", -1), low: L.levels(b, "15m", 1) };
+    for (const l of all.high.concat(all.low).filter((x) => x.since != null)) {
+      const kind = all.high.includes(l) ? "high" : "low", mine = drawn.find((x) => x.kind === kind && x.y === l.p && x.t1 === l.at);
+      if (!mine || mine.t2 < l.takenAt) continue; // a newer session of its kind stopped the line before price came
+      assert.equal(mine.t2, l.takenAt, `${l.name} ${kind}`); lines++; if (l.takenAt === l.since) early++;
+    }
+  }
+  assert.ok(lines > 100 && early > 5, `${lines} lines, ${early} ended by the first candle after`);
 });
 
 test("an order waits at the gap, the CHoCH line or half the leg, behind the point and its zone, for 1R or more, in his hours", () => {

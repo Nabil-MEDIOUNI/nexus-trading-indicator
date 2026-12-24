@@ -50,3 +50,5 @@ another 20 begin. What it proves: 19 of 20 only shows a reader right on more tha
 where one difference is a fail, and Claude reads the candles as numbers, not only by eye. The charts prove the picture, the play and the words.
 
 Try 1: charts 21 to 40, ended at its first chart: the reading was right, the words were not (situation 20). Fixed. Try 2: charts 22 to 41.
+Ended at chart 30, its ninth: all read right by both, but the daily opened over 200 candles and not 40 (a dark screen held the page up, and the
+stretch asked was lost with the step after it). Fixed, with its test. Try 3: charts 31 to 50.
