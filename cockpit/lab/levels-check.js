@@ -16,11 +16,16 @@ function byRule(t) {
   return Math.floor(((t - (summer ? 4 : 5) * HOUR) % DAY + DAY) % DAY / MIN);
 }
 
+// Europe's summer: from the last Sunday of March to the last of October, changed at 1:00 UTC
+const lastSunday = (y, month) => { const d = new Date(Date.UTC(y, month + 1, 0)); return d.getTime() - d.getUTCDay() * DAY + HOUR; };
+const summerHere = (t) => { const y = new Date(t).getUTCFullYear(); return t >= lastSunday(y, 2) && t < lastSunday(y, 9); };
 const RULE = {
   start: (t, span) => (span === TF["1w"] ? t - (((t / DAY | 0) + 3) % 7) * DAY - t % DAY : t - t % span), // the week from Monday: 1 January 1970 was a Thursday
   before: (blocks, now) => blocks.findLast((b) => b.t < now), // the newest one that traded before the running period
   ends: (far, p, s) => far * s >= p * s, // a touch ends a session's line
   after: 0, // the line is looked at from the first candle after the session
+  day: (t) => Math.floor((t + (summerHere(t) ? 2 : 1) * HOUR) / DAY), // his day, Berlin's
+  old: (ended, now) => ended < now, // a session of an earlier day counts no more, its line may still be drawn
   first: (v, best, s) => v * s > best * s, // of two equal extremes the first one holds
 };
 
@@ -51,7 +56,7 @@ function reader(minutes, clock = byDate, rule = RULE) {
       const on = e === candles.length - 1; if (on) open = name;
       for (const [side, k, s] of [["high", "h", 1], ["low", "l", -1]]) {
         let i = a; for (let j = a + 1; j <= e; j++) if (rule.first(candles[j][k], candles[i][k], s)) i = j;
-        const p = candles[i][k], one = { name: `${name} ${side}`, p, from: candles[i].t };
+        const p = candles[i][k], one = { name: `${name} ${side}`, p, from: candles[i].t, old: rule.old(rule.day(candles[e].t), rule.day(last.t)) };
         if (on) { out.push({ ...one, running: true }); continue; }
         const hit = candles.findIndex((b, j) => j > e + rule.after && rule.ends(b[k], p, s));
         if (hit < 0) out.push(one); else if (hit === candles.length - 1) taken.push(one);

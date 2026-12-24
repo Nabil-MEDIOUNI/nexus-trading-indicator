@@ -14,8 +14,8 @@ const row = (x) => [x.name, x.p], order = (l) => l.map(row).sort((a, b) => (a[0]
 function ask({ tf, moments, bars, minutes }) {
   const b = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 }))])), read = K.reader(minutes, K.byRule);
   return {
-    script: moments.map((moment) => { const r = L.read({ tf, moment, bars: b }), cut = (x) => x && { p: x.p, names: x.names }; return { over: cut(r.over), under: cut(r.under), session: r.session && L.NAMES[r.session], running: order(r.running), list: order(r.all.filter((x) => x.stands && !x.running)) }; }),
-    judge: moments.map((moment) => { const r = read(tf, moment), l = r.list.filter((x) => !x.running); return { over: near(l, r.last.c, 1), under: near(l, r.last.c, -1), session: r.session, running: order(r.list.filter((x) => x.running)), list: order(l) }; }),
+    script: moments.map((moment) => { const r = L.read({ tf, moment, bars: b }), cut = (x) => x && { p: x.p, names: x.names }; return { over: cut(r.over), under: cut(r.under), session: r.session && L.NAMES[r.session], running: order(r.running), list: order(r.all.filter((x) => x.stands && !x.running && !x.old)) }; }),
+    judge: moments.map((moment) => { const r = read(tf, moment), l = r.list.filter((x) => !x.running && !x.old); return { over: near(l, r.last.c, 1), under: near(l, r.last.c, -1), session: r.session, running: order(r.list.filter((x) => x.running)), list: order(l) }; }),
   };
 }
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => process.stdout.write(JSON.stringify(ask(JSON.parse(s))))); }

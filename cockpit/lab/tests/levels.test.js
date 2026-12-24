@@ -27,6 +27,23 @@ test("a session's line ends at a touch, runs on one tick short of it, and a day'
   }
 });
 
+test("a session's level counts until his midnight: after it the line is old, still drawn, never the nearest, and met it is no news", () => {
+  // Berlin's midnight is 23:00 UTC here. London 101 to 107 and Asia 100 to 108 are touched by nothing after them
+  const day = [quiet, [at(1), at(5), 108, 100], [at(5), at(7), 105, 103], [at(7), at(10), 107, 101], [at(10), at(23), 105, 103]], next = (h) => both(build([...day, [at(23), at(23, 15), h, 103]]), "15m", at(23, 15));
+  const drawn = (r) => names(r.all.filter((x) => /London|Asia/.test(x.name) && x.stands)).sort(), today = (r) => names(r.all.filter((x) => /London|Asia/.test(x.name) && !x.old));
+  const late = both(build(day), "15m", at(23)); assert.equal(today(late).length, 4); assert.equal(drawn(late).length, 4);
+  const r = next(105); assert.equal(today(r).length, 0); assert.equal(drawn(r).length, 4);
+  for (const x of [r.over, r.under]) assert.ok(!x || x.names.every((n) => /^P/.test(n)));
+  assert.deepEqual(next(107.5).taken, []); assert.equal(drawn(next(107.5)).includes("London high"), false);
+});
+
+test("no session crosses his midnight, whatever clocks have changed, and the day's end is found on the change days too", () => {
+  for (let d = Date.UTC(2023, 0, 1); d < Date.UTC(2025, 0, 1); d += DAY) {
+    const end = L.nextDay(d + 12 * HOUR), m = K.byDate(end), was = K.byDate(end - MIN); assert.equal(L.dayOf(end), L.dayOf(end - MIN) + 1, new Date(end).toISOString()); assert.equal(K.RULE.day(end), L.dayOf(end)); assert.equal(K.RULE.day(end - MIN), L.dayOf(end - MIN));
+    assert.ok(!K.SESSIONS.some(([, a, b]) => m >= a && m < b && was >= a && was < b), new Date(end).toISOString());
+  }
+});
+
 test("the first candle after a session can take its line, and one candle can take both sides", () => {
   const r = both(build([quiet, ...asia, [at(5), at(5, 5), 111, 99]]), "5m", at(5, 5));
   assert.deepEqual(names(r.taken).sort(), ["Asia high", "Asia low"]); assert.equal(r.session, null);

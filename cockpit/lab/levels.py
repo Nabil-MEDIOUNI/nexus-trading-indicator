@@ -31,7 +31,7 @@ MOST, LONG, PACE = (
     5,
     0.45,
 )  # candles between two stops, stops of one chart, seconds a candle stands
-WORDS = {"touched": "touched {n} to the tick", "wick": "went past {n} and closed back", "closed": "closed past {n}"}  # fmt: skip
+WORDS = {"touched": "touched {n} {p:.2f} to the tick", "wick": "went {s} {n} {p:.2f} and closed back", "closed": "closed {s} {n} {p:.2f}"}  # fmt: skip
 SPAN = {
     "5m": 9,
     "15m": 12,
@@ -60,32 +60,51 @@ def want(read, did):
     return {"over": near(read["over"]), "under": near(read["under"]), "session": read["session"], "did": did}  # fmt: skip
 
 
+def plain(names):
+    """Names in any order and any spelling of their capitals (24 Dec 2026, chart 2: "New York lunch high" was called wrong)."""
+    return sorted(n.casefold() for n in names)
+
+
 def judge(truth, said, room):
     """What is wrong in an answer. room: how far a price by eye may be off."""
     out = []
     for k in ("over", "under"):
         a, b = truth[k], said.get(k)
-        if (a is None) != (b is None) or (a and (abs(a[0] - b[0]) > room + 1e-9 or a[1] != sorted(b[1]))):  # fmt: skip
+        if (a is None) != (b is None) or (a and (abs(a[0] - b[0]) > room + 1e-9 or plain(a[1]) != plain(b[1]))):  # fmt: skip
             out.append(k)
-    if truth["session"] != said.get("session"):
+    if plain([truth["session"] or ""]) != plain([said.get("session") or ""]):
         out.append("session")
-    if truth["did"] != [list(x) for x in said.get("did") or []]:
+    if [[*plain([n]), how] for n, how in truth["did"]] != [[*plain([n]), how] for n, how in said.get("did") or []]:  # fmt: skip
         out.append("did")
     return out
 
 
-def met(before, cs):
-    """What each candle did to the two levels said at the stop before: [name, how], and the candle of each."""
-    out, at = [], []
-    for c in cs:
+def met(reads, cs, since=None):
+    """What each candle did to the two levels said at the stop before: [name, how], and the candle of each. reads: the levels at that stop
+    and after each candle. Only while the level lives (his rule, 24 Dec 2026): from the first candle of a new period the old one is dead,
+    a session's line from Berlin's midnight. since: the moment of that stop. Chart 9 would have called a low under Wednesday's low news on a Friday morning."""
+    out, at, dead = [], [], set()
+    since = cs[0][0] + 1 if since is None and cs else since
+    for n, c in enumerate(cs):
+        now = {x[0]: x[1] for x in reads[n + 1]["list"]}
+        turned = day_of(c[0]) != day_of(since - 1)
         for side, k, s in (("over", 2, 1), ("under", 3, -1)):
-            x = before[side]
-            if x and c[k] * s >= x["p"] * s:
+            x = reads[0][side]
+            if not x:
+                continue
+            for name in x["names"]:
+                if (now.get(name) != x["p"]) if name.startswith("P") else turned:
+                    dead.add(name)
+            names = sorted(m for m in x["names"] if m not in dead)
+            if names and c[k] * s >= x["p"] * s:
                 how = "touched" if c[k] == x["p"] else "closed" if c[4] * s > x["p"] * s else "wick"  # fmt: skip
-                for name in sorted(x["names"]):
-                    out.append([name, how])
-                at.append((c, side, x, how))
+                out += [[name, how] for name in names]
+                at.append((c, side, {"p": x["p"], "names": names}, how))
     return out, at
+
+
+def day_of(ms):
+    return T.G._there(ms).date()
 
 
 def stop_at(cs, over, under):
@@ -107,14 +126,33 @@ def ends(name):
     """What ends a level, for who listens."""
     if name.startswith("P"):
         return f"stays until the next {dict(P4='4H candle', PD='day', PW='week')[name[:2]]}"  # fmt: skip
-    return "ends at the first touch"
+    return "ends at a touch or at midnight"
 
 
 def say_near(read, side):
+    """Each name with what ends it: at one price a session's line ends at the touch and the last 4H low stays (24 Dec 2026, chart 1)."""
     x = read[side]
     if not x:
         return f"No level {side} price."
-    return f"{side.capitalize()} price: {' and '.join(sorted(x['names']))} {x['p']:.2f}, {ends(sorted(x['names'])[0])}."  # fmt: skip
+    names = sorted(x["names"])
+    if len(names) == 1:
+        return f"{side.capitalize()} price: {names[0]} {x['p']:.2f}, {ends(names[0])}."  # fmt: skip
+    return f"{side.capitalize()} price, {x['p']:.2f}: " + " and ".join(f"{n}, {ends(n)}" for n in names) + "."  # fmt: skip
+
+
+def after(x):
+    """What is left of the names at a price a candle met."""
+    names = sorted(x["names"])
+    gone = [n for n in names if not n.startswith("P")]
+    stay = [n for n in names if n.startswith("P")]
+    if len(names) == 1:
+        return "Its line ends here." if gone else "The level stays."
+    out = []
+    if gone:
+        out.append(f"{' and '.join(gone)} end{'s' if len(gone) == 1 else ''} here.")
+    if stay:
+        out.append(f"{' and '.join(stay)} stay{'s' if len(stay) == 1 else ''}.")
+    return " ".join(out)
 
 
 def words(read):
@@ -139,20 +177,18 @@ def show(w, read):
     return bad
 
 
-def tell(w, tf, was, now, cs, off):
+def tell(w, tf, reads, cs, off, since):
     """The stretch just played: the candle that met a level, then what stands now."""
     bad = []
-    _, at = met(was, cs) if was else ([], [])
+    now, (_, at) = reads[-1], met(reads, cs, since)
     for c, side, x, how in at[
         -2:
     ]:  # the stop is the first meeting, one candle can take both sides
-        name = sorted(x["names"])[0]
-        named = " and ".join(sorted(x["names"]))
-        stays = name.startswith("P")
+        names = sorted(x["names"])
         part = None if how == "closed" else "high" if side == "over" else "low"
-        line = f"This candle {WORDS[how].format(n=named)}. " + ("The level stays." if stays else "Its line ends here.")  # fmt: skip
+        line = f"This candle {WORDS[how].format(n=' and '.join(names), p=x['p'], s=side)}. {after(x)}"
         T.seen(w, [{"on": "candle", "t": c[0], **({"part": part} if part else {})}], line)  # fmt: skip
-        if not stays:
+        for name in [n for n in names if not n.startswith("P")]:
             told = T.seen(w, [light_of(name)], line)[0]
             if told.get("end") != c[0]:
                 bad.append(f"the line of {name} ends at {told.get('end')}, it was {c[0]}")  # fmt: skip
@@ -169,7 +205,7 @@ def lines_of(reads, cs, step):
             x = a[side]
             if x and len(x["names"]) > 1:
                 out.add("two names at one price")
-        for _, side, x, how in met(a, [c])[1]:
+        for _, side, x, how in met([a, b], [c], c[0])[1]:
             out.add(f"{'a period level' if x['names'][0].startswith('P') else 'a session line'} {how} {side}")  # fmt: skip
         if a["session"] != b["session"]:
             out.add(f"{b['session']} opens" if b["session"] else f"{a['session']} is over")  # fmt: skip
@@ -250,8 +286,8 @@ def say(file):
     cs = R.rows(day, tf, begun, now) if r["stops"] else []
     script, truth = readings(day, tf, [begun, *(c[0] + step for c in cs)])
     unit = T.average(day, tf, now)
-    right = want(truth[-1], met(truth[0], cs)[0])
-    got = want(script[-1], met(script[0], cs)[0])
+    right = want(truth[-1], met(truth, cs, begun)[0])
+    got = want(script[-1], met(script, cs, begun)[0])
     off, off2 = judge(right, said, T.EYE * unit), judge(right, got, 0)
     if script[-1]["list"] != truth[-1]["list"]:
         off2.append("a level further off")
@@ -265,7 +301,7 @@ def say(file):
     ahead = [] if over else R.rows(day, tf, now, now + 60 * step)
     ahead = ahead[: stop_at(ahead, *(said[k] and said[k][0] for k in ("over", "under")))]  # fmt: skip
     print("The chart is done." if over else f"Next {len(ahead)}:\n" + R.numbers(ahead), flush=True)  # fmt: skip
-    one["chart_wrong"] = tell(w, tf, script[0] if cs else None, script[-1], cs, misread(off, right))  # fmt: skip
+    one["chart_wrong"] = tell(w, tf, script, cs, misread(off, right), begun)  # fmt: skip
     one["chart_wrong"] += show(w, script[-1])
     print(f"Nexus on the chart: {one['chart_wrong'] or 'the same'}.", flush=True)
     if over:

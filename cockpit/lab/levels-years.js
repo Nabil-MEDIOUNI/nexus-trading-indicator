@@ -14,12 +14,14 @@ const WRONG = {
   "the first candle after a session is left out": { rule: { after: 1 } },
   "New York never changes its clock": { clock: (t) => Math.floor(((t - 5 * 60 * MIN) % DAY) / MIN) },
   "weeks from Sunday": { rule: { start: (t, span) => (span === K.TF["1w"] ? t - (((t / DAY | 0) + 4) % 7) * DAY - t % DAY : t - t % span) } },
+  "a session of yesterday still counts": { rule: { old: () => false } },
+  "the day of the exchange in place of his": { rule: { day: (t) => Math.floor(t / DAY) } },
   "of two equal extremes the last one holds": { rule: { first: (v, best, s) => v * s >= best * s } },
   "the running day used as yesterday": { rule: { before: (blocks, now) => blocks.findLast((b) => b.t <= now) } },
 };
 // one reading in words, the same for both, so they can be held against each other
 const said = (r) => {
-  const row = (x) => `${x.name} ${x.p}${/^P/.test(x.name) || !x.from ? "" : ` from ${x.from}`}${x.running ? " running" : ""}`;
+  const row = (x) => `${x.name} ${x.p}${/^P/.test(x.name) || !x.from ? "" : ` from ${x.from}`}${x.running ? " running" : ""}${x.old ? " old" : ""}`;
   return `${(r.all || r.list).filter((x) => x.stands !== false).map(row).sort().join(" | ")} # ${(r.gone || r.taken).map(row).sort().join(" | ")} # ${r.session || "none"}`;
 };
 const script = (bars, tf, moment) => { const r = L.read({ tf, moment, bars }); return { ...r, session: r.session && L.NAMES[r.session], gone: r.all.filter((x) => !x.stands) }; };
@@ -43,13 +45,14 @@ function run(windows, seed) {
       if (one !== two) bad.push(`${tf} window ${n} ${coin}: script ${one}, judge ${two}`);
       for (const [k, w] of wrong) if (said(w(tf, now)) !== two) noticed[k]++;
       if (was) {
-        const before = was.all.filter((x) => x.stands && !x.running), names = new Map();
+        const before = was.all.filter((x) => x.stands && !x.running && !x.old), names = new Map();
         for (const x of before) { names.set(x.p, (names.get(x.p) || []).concat(x.name)); const how = was.last * (x.side === "high" ? 1 : -1) <= x.p * (x.side === "high" ? 1 : -1) && L.met(x, c), kind = /^P/.test(x.name) ? "a period's level" : "a session's line", tick = Math.abs((x.side === "high" ? c.high : c.low) - x.p) / x.p; if (how) add(`${kind} ${how} ${x.side}`); else if (tick < 2e-5) add(`${kind} missed by next to nothing ${x.side}`); }
         if ([...names.values()].some((l) => l.length > 1)) add("two names at one price");
         const took = [...a.gone]; if (took.some((x) => x.side === "high") && took.some((x) => x.side === "low")) add("one candle ends a high and a low");
         for (const x of took) if (was.session && x.name.startsWith(L.NAMES[was.session] || was.session)) add(`the first candle after the session ends its line ${x.side}`);
         for (const x of took) if (before.some((y) => /^PD/.test(y.name) && y.p === x.p)) add("a session's line ends at the day's level, which stays");
         for (const x of a.running) { const y = was.running.find((z) => z.name === x.name); if (y && y.p !== x.p) add(`a running session's ${x.name.split(" ").at(-1)} moves`); }
+        if (a.all.some((x) => x.old && !was.all.some((y) => y.old && y.name === x.name))) add("a new day: yesterday's untouched session line counts no more");
         for (const p of ["P4", "PD", "PW"]) { const pair = (r) => JSON.stringify(r.all.filter((x) => x.name.startsWith(p)).map((x) => x.p)); if (pair(was) !== pair(a)) add(`${p === "P4" ? "the 4H" : p === "PD" ? "the day" : "the week"} pair changes`); }
         for (const x of before) if (!/^P/.test(x.name) && a.running.some((y) => y.name === x.name)) add("a new session stops the old untouched line");
         if (was.session !== a.session) add(`session ${a.session || "none"} begins`);

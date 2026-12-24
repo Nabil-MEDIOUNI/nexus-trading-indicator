@@ -9,7 +9,8 @@ held one break on a candle still open, and nobody noticed. Charts were counted, 
 
 ## 1. Before the first chart: one page, or it does not start
 
-`lab/train.py deal` refuses a concept without its page in `plans/<concept>.md`. The page answers, in this order:
+`lab/train.py deal` refuses a concept without its page in `plans/<concept>.md`. Before a line of it is written, read the concept in
+[his-tools.md](his-tools.md), his own definitions (225), and his words in the archive. The page answers, in this order:
 
 1. **What does he need from this concept, live?** One sentence. A test that does not ask that is left out.
 2. **What is the rule?** So plain that two people would give the same answer on the same chart.

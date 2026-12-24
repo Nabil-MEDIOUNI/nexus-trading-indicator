@@ -17,6 +17,8 @@ const WRONG = {
   "a turn known one candle early": { known: 2 },
   "a pair passed before it was known still holds": { dead: false },
   "a story ends when its level is replaced": { watch: false },
+  "a session of yesterday still counts": { aged: false },
+  "the day of the exchange in place of his": { day: (t) => Math.floor(t / 86400000) },
   "the next period and session known one candle late": { ahead: false },
   "the running period used as the last": { before: (blocks, now) => blocks.findLast((b) => b.t <= now) },
 };

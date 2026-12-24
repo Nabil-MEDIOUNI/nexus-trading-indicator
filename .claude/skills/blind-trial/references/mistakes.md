@@ -105,4 +105,8 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 70 | The swing's side assumed instead of worked out, once with its first turn outside the candles given | 3 (charts 7 and 40, 24 Dec) | Which two turns say it? If one lies further back, read the name on the chart | by eye the rule |
 | 71 | A candle that opened past the level and closed back called a wick | 1 (chart 21, 24 Dec) | Where did it open? | `tests/test_played_round.py`, 24 Dec |
 | 72 | A page file changed while a play ran: the page loaded anew and the play broke off | 1 (chart 32, 24 Dec) | Is a play running? Then no change in `cockpit/web` | none, a rule |
-| 73 | A clock time written ahead, from feeling | 2 (24 Dec) | Did I read the clock? | none, a rule |
+| 73 | A clock time written ahead, from feeling | 5 (24 Dec) | Did I read the clock? | none, a rule |
+| 74 | A kill zone's level of the day before named as a level of today | 2 charts, the script and the judge with it (24 Dec, he caught it) | Is it from today, Berlin's day? How old is each level? | `lab/tests/levels.test.js`, 24 Dec |
+| 75 | A rule written from Nexus's drawing alone, his own page not read again first | 1 (24 Dec) | What does `his-tools.md` say of this concept? | none, a rule |
+| 76 | The levels of the stop before sent again while a tool was being mended | 2 (chart 18 of structure, chart 8 of levels, 24 Dec) | Did I read each new candle, and is a new period in them? One thing at a time | none, a rule |
+| 77 | The round counted a level met after its period was replaced, against his rule on age | 1 (chart 9 of levels, 24 Dec) | Is this level still alive at this candle? | `met` in `levels.py`, two tests |

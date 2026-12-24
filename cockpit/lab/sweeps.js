@@ -1,7 +1,7 @@
 // Liquidity at one moment (concept 4 of the training, the plan with every word defined: blind-trial skill, references/plans/liquidity.md).
 // Which levels hold liquidity for the next candle, and what the last candle did to them. The levels and the equal highs and lows are those Nexus
-// draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week, session or pair
-// of its kind replaces it. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
+// draws. A level is met once: the first candle that reaches it uses it up, whatever the chart goes on drawing. A new day, 4H, week or pair
+// of its kind replaces it, a session's level ends at his midnight. One that price had just closed past is watched until it is replaced once more, so a close back after midnight counts.
 //   read({ tf, moment, bars, marks })   as lab/levels.js   -> { over, under, rest, met, back, all }
 //     over, under  the nearest level that stands on each side for the candle after the moment: { p, names }
 //     met          the levels the candle that closed at the moment was the first to reach, the furthest first: { name, side, p, how }
@@ -11,7 +11,7 @@
 // The words are those of its timeframe: one 15m candle can sweep what three 5m candles closed past. Equal highs lean on the average of 200
 // candles, which remembers its first ones: give WARM candles before the first moment, in a backtest and live alike.
 "use strict";
-const { TF, NAMES } = require("./levels.js"), O = require("../engine/nexus-overlay.js"), M = require("../engine/map-events.js");
+const { TF, NAMES, nextDay } = require("./levels.js"), O = require("../engine/nexus-overlay.js"), M = require("../engine/map-events.js");
 const PERIOD = [["P4H", "4h", TF["1h"]], ["PD", "1d", TF["4h"]], ["PW", "1w", TF["1d"]]], WARM = 2000, KEPT = 3;
 const startOf = (t, span) => { const off = span === TF["1w"] ? 4 * TF["1d"] : 0; return Math.floor((t - off) / span) * span + off; };
 
@@ -20,7 +20,7 @@ const startOf = (t, span) => { const off = span === TF["1w"] ? 4 * TF["1d"] : 0;
 // since: also every one that was there at that time or later (a turn asks for all its leg met)
 function levels(bars, tf, moment, marks, since = Infinity) {
   const c = bars[tf], out = [], more = (list) => list.length <= KEPT || list[0] > since;
-  const add = (list) => list.forEach((x, i) => { const at = (k) => (list[i + k] ? list[i + k].start : Infinity); if (i >= list.length - KEPT || at(1) > since) for (const y of x.pair) out.push({ ...y, born: x.born, gone: at(1), lost: at(2) }); });
+  const add = (list) => list.forEach((x, i) => { const at = (k) => (list[i + k] ? list[i + k].start : Infinity); if (i >= list.length - KEPT || at(1) > since) for (const y of x.pair) out.push({ ...y, born: x.born, gone: x.end || at(1), lost: x.end || at(2) }); });
   for (const [name, big, most] of PERIOD) {
     if (TF[tf] > most || (big === "1w" && tf !== "1d")) continue;
     const span = TF[big], starts = [startOf(moment, span)], high = bars[big] || [], list = [];
@@ -37,8 +37,8 @@ function levels(bars, tf, moment, marks, since = Infinity) {
     for (let i = c.length - 1; i >= 0 && more(runs.map((x) => x.start)); i--) {
       if (!O.inSession(c[i].time, s)) continue;
       const e = i; let hi = c[e].high, lo = c[e].low; while (i > 0 && O.inSession(c[i - 1].time, s)) { i--; hi = Math.max(hi, c[i].high); lo = Math.min(lo, c[i].low); }
-      const over = c[e].time + TF[tf], on = e === c.length - 1 && O.inSession(moment, s); // its last candle closed with the session: known now
-      runs.unshift({ start: c[i].time, born: over, pair: on ? [] : [{ name: `${NAMES[s.key]} high`, side: "high", p: hi, from: over }, { name: `${NAMES[s.key]} low`, side: "low", p: lo, from: over }] });
+      const over = c[e].time + TF[tf], day = nextDay(c[e].time), on = e === c.length - 1 && O.inSession(moment, s); // its last candle closed with the session: known now
+      runs.unshift({ start: c[i].time, born: over, end: day > moment ? Infinity : day, pair: on ? [] : [{ name: `${NAMES[s.key]} high`, side: "high", p: hi, from: over }, { name: `${NAMES[s.key]} low`, side: "low", p: lo, from: over }] });
     }
     add(runs);
   }
@@ -62,7 +62,7 @@ function story(c, l) {
   if ((s === 1 ? c[i].high : c[i].low) === l.p) return { state: "touched", i };
   if (c[i].close * s <= p) return { state: "swept", i };
   const stop = end(l.lost); let k = i + 1; while (k < stop && c[k].close * s > p) k++;
-  return k < stop ? { state: "late", i, k } : l.lost === Infinity ? { state: "past", i } : null;
+  return k < stop ? { state: "late", i, k } : stop === c.length ? { state: "past", i } : null; // still told at the close that ends its time
 }
 
 function read({ tf, moment, bars, marks, since }) {

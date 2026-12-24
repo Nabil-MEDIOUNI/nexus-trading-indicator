@@ -9,6 +9,8 @@
    - **Replaced:** a new day, 4H, week, session or pair of its kind takes the old one's place, as on the chart. What the next candle can meet is known
      at the close that ends the period or the session, one candle before Nexus draws it. A level price had just closed past is watched until it is
      replaced once more, so a close back after midnight still counts (the critic, 24 December: 81 of 327 such stories were cut off).
+     **A session's level is different (his words 224 and 225):** it ends at Berlin's midnight, watched no longer, taken or not. Only today's kill zones
+     are read. To decide before the round: whether a period level met after its period was replaced is news. The round of levels says no.
    - **Each word is its timeframe's:** one 15m candle can sweep what three 5m candles closed past. Always say on which chart.
    - **Equal highs, equal lows:** what Nexus marks: two turns within a tenth of the average candle. The liquidity lies past the further one. Nexus keeps the mark after price went through: whether it still stands is read from the candles.
    - **The V:** only where price swept a level or came into a supply or demand zone (his words, 180, 187). From the CHoCH line down to the point and back to the line, both arms alike, deep, sharp, no rest at the point. A checkmark is none.

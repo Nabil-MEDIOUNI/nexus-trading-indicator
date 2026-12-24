@@ -1,6 +1,9 @@
 // Levels and sessions at one moment, as Nexus draws them (concept 3 of the training, the plan: blind-trial skill, references/plans/levels.md).
 // The names, prices and ends come from the overlay the chart itself paints, never from a count of our own. Added here is only what he needs
 // live: which level is the nearest over and under price, every name it has, what ends it, and what the last candle did to it.
+// Every level has an age (the trader, 24 Dec 2026: "killzones of yesterday's or before are not relevant to today's reading"). The 4H, day and week pairs
+// are the last ones and change with their period. A session's line counts on his own day: "at midnight the day's session lines are dead"
+// (the tools tab of his page), Berlin's midnight. Nexus may draw one of an earlier day still: it is listed as old and never the nearest.
 //   read({ tf, moment, bars: { "5m": [candle], "1h", "4h", "1d", "1w" } })   candles { time, open, high, low, close }, the open ones too
 "use strict";
 const O = require("../engine/nexus-overlay.js"), MIN = 60000, DAY = 1440 * MIN;
@@ -8,6 +11,10 @@ const TF = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1
 const NAMES = Object.fromEntries(O.SETTINGS.sessions.map((s) => [s.key, s.name])), PERIOD = { P4: "4h", PD: "1d", PW: "1w" };
 
 // when the running period of a level ends: the pair changes with the first candle after it. Weeks start on Monday
+// Berlin's day: its number, and the moment the next one begins
+const HOUR = 60 * MIN, FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hourCycle: "h23", hour: "2-digit" }), ahead = new Map();
+const berlin = (t) => { const h = Math.floor(t / HOUR); if (!ahead.has(h)) ahead.set(h, (+FMT.format(h * HOUR) - (h % 24) + 24) % 24); return ahead.get(h) * HOUR; };
+const dayOf = (t) => Math.floor((t + berlin(t)) / DAY), nextDay = (t) => { const at = (dayOf(t) + 1) * DAY; return at - berlin(at - 2 * HOUR); };
 const turns = (kind, t) => { const span = TF[PERIOD[kind]], off = kind === "PW" ? 4 * DAY : 0; return Math.floor((t - off) / span) * span + off + span; };
 
 // every line that stands at the last candle, and every session line that candle ended
@@ -18,12 +25,12 @@ function lines(bars, tf) {
   for (const s of O.SETTINGS.sessions) {
     const box = ov.sessions.boxes.find((b) => b.key === s.key); // the newest of its kind, the only one whose lines run on
     if (!box) continue;
-    const on = O.inSession(last.time, s); if (on) open = s.key;
+    const on = O.inSession(last.time, s), old = dayOf(c.findLast((x) => O.inSession(x.time, s)).time) < dayOf(last.time); if (on) open = s.key;
     for (const side of ["high", "low"]) {
       const l = ov.sessions.lines.find((x) => x.key === s.key && x.kind === side); // newest first
       const met = !on && (side === "high" ? last.high >= l.y : last.low <= l.y) && l.t2 === last.time;
       if (l.t2 !== last.time) continue; // it ended at an earlier candle
-      out.push({ name: `${NAMES[s.key]} ${side}`, side, p: l.y, from: l.t1, until: null, stands: !met, running: on });
+      out.push({ name: `${NAMES[s.key]} ${side}`, side, p: l.y, from: l.t1, until: null, stands: !met, running: on, old });
     }
   }
   return { list: out, open };
@@ -37,13 +44,13 @@ function met(l, c) {
 
 function read({ tf, moment, bars }) {
   const shut = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, k === tf ? l.filter((c) => c.time + TF[k] <= moment) : l.filter((c) => c.time < moment)]));
-  const { list, open } = lines(shut, tf), last = shut[tf].at(-1), at = list.filter((l) => l.stands && !l.running);
+  const { list, open } = lines(shut, tf), last = shut[tf].at(-1), at = list.filter((l) => l.stands && !l.running && !l.old);
   const pick = (s) => {
     const l = at.filter((x) => (x.p - last.close) * s > 0).sort((a, b) => (a.p - b.p) * s)[0];
     if (!l) return null;
     const same = at.filter((x) => x.p === l.p);
     return { p: l.p, names: same.map((x) => x.name).sort(), until: same.some((x) => x.until == null) ? null : Math.min(...same.map((x) => x.until)) };
   };
-  return { over: pick(1), under: pick(-1), session: open, running: list.filter((l) => l.running).map(({ name, p }) => ({ name, p })), taken: list.filter((l) => !l.stands).map((l) => ({ name: l.name, p: l.p, how: met(l, last) })), all: list };
+  return { over: pick(1), under: pick(-1), session: open, running: list.filter((l) => l.running).map(({ name, p }) => ({ name, p })), taken: list.filter((l) => !l.stands && !l.old).map((l) => ({ name: l.name, p: l.p, how: met(l, last) })), all: list };
 }
-module.exports = { read, lines, met, TF, NAMES };
+module.exports = { read, lines, met, dayOf, nextDay, TF, NAMES };

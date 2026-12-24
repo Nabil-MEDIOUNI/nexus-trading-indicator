@@ -14,6 +14,7 @@ const RULE = {
   dead: true, // a pair price passed before it was known holds nothing
   watch: true, // one closed past just before its renewal is watched on
   ahead: true, // what the next candle meets is known at this close
+  aged: true, // a session's level ends with its day
   known: 3, // a turn is known once this many candles lie on its other side
 };
 
@@ -25,7 +26,8 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
   // live: what each name stands for now. before: the one it replaced, kept only while price has closed past it and not come back
   const live = new Map(), before = new Map();
   const renew = (name, l) => { const old = live.get(name); if (rule.watch && old && old.state === "past") before.set(name, old); else before.delete(name); if (l) live.set(name, l); else live.delete(name); };
-  const fresh = (p, s) => ({ p, s, state: "stands" });
+  const fresh = (p, s, day = null) => ({ p, s, day, state: "stands" });
+  const agedAt = (t) => { if (rule.aged) for (const m of [live, before]) for (const [name, l] of [...m]) if (l.day !== null && l.day < rule.day(t)) m.delete(name); };
   const periodsAt = (t) => { for (const p of periods) {
     const start = rule.start(t, K.TF[p.big]); if (start === p.start) continue;
     const b = rule.before(p.blocks, start), pair = b && [[`${p.name}H`, fresh(b.h, 1)], [`${p.name}L`, fresh(b.l, -1)]], first = p.start === null || !p.empty;
@@ -36,10 +38,11 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
   c.forEach((b, n) => {
     periodsAt(b.t); periods.forEach((p) => { p.empty = false; });
     if (step <= HALF_HOUR) for (const [name, from, to] of K.SESSIONS) {
-      const m = clock(b.t), r = run[name]; if (m < from || m >= to) { if (r) { if (!r.told) { live.set(`${name} high`, fresh(r.h, 1)); live.set(`${name} low`, fresh(r.l, -1)); } run[name] = null; } continue; }
-      if (r) { Object.assign(r, { h: Math.max(r.h, b.h), l: Math.min(r.l, b.l), told: false }); live.delete(`${name} high`); live.delete(`${name} low`); }
-      else { run[name] = { h: b.h, l: b.l, told: false }; renew(`${name} high`, null); renew(`${name} low`, null); }
+      const m = clock(b.t), r = run[name]; if (m < from || m >= to) { if (r) { if (!r.told) { live.set(`${name} high`, fresh(r.h, 1, r.day)); live.set(`${name} low`, fresh(r.l, -1, r.day)); } run[name] = null; } continue; }
+      if (r) { Object.assign(r, { h: Math.max(r.h, b.h), l: Math.min(r.l, b.l), day: rule.day(b.t), told: false }); live.delete(`${name} high`); live.delete(`${name} low`); }
+      else { run[name] = { h: b.h, l: b.l, day: rule.day(b.t), told: false }; renew(`${name} high`, null); renew(`${name} low`, null); }
     }
+    agedAt(b.t);
     const met = [], back = [], row = (name, l) => ({ name, side: l.s === 1 ? "high" : "low", p: l.p });
     for (const [name, l] of [...before, ...live]) {
       const far = l.s === 1 ? b.h : b.l;
@@ -68,7 +71,8 @@ function walk(minutes, tf, clock = K.byDate, rule = RULE) {
     const next = b.t + step;
     if (rule.ahead) {
       periodsAt(next);
-      if (step <= HALF_HOUR) for (const [name, from, to] of K.SESSIONS) { const r = run[name], m = clock(next); if (r && (m < from || m >= to)) { r.told = true; live.set(`${name} high`, fresh(r.h, 1)); live.set(`${name} low`, fresh(r.l, -1)); } }
+      if (step <= HALF_HOUR) for (const [name, from, to] of K.SESSIONS) { const r = run[name], m = clock(next); if (r && (m < from || m >= to)) { r.told = true; live.set(`${name} high`, fresh(r.h, 1, r.day)); live.set(`${name} low`, fresh(r.l, -1, r.day)); } }
+      agedAt(next);
     }
     const rest = [...live].filter(([, l]) => l.state === "stands"), near = (s) => {
       const l = rest.filter(([, x]) => x.s === s).sort((x, y) => (x[1].p - y[1].p) * s); // the level nearest to price is the lowest high, the highest low
