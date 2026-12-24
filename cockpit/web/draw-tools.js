@@ -758,7 +758,14 @@ const DrawTools = (function () {
           if (s.text) text(ctx, s.text, (P[0].x + P[1].x) / 2, Math.min(P[0].y, P[1].y) - 9, s.textColor || s.color, s.fontSize || 11, "center", "middle");
         } else if (s.text && s.along && P.length > 1) alongName(ctx, d, P, size);
         else if (s.text && d.way && P.length > 1) { // A or B: its name on the side its last leg came from, never on the target's edge the leg ends at (5 of 5 pictures, 24 Dec 2026)
-          const q = P[P.length - 1], y = q.y + (P[P.length - 2].y > q.y ? 12 : -12), size = s.fontSize || 12; text(ctx, s.text, q.x + 6, y, s.textColor || s.color, size, "left", "middle"); nameAt.set(d, { x: q.x + 6, y, w: ctx.measureText(s.text).width });
+          const size1 = s.fontSize || 12; let q = P[P.length - 1], y = q.y + (P[P.length - 2].y > q.y ? 12 : -12);
+          if (q.y < 0 || q.y > size.height) { // its end is out of the view: the name stands where the way leaves it, so a way is never without its name
+            const edge = q.y < 0 ? 0 : size.height, k = P.findIndex((p, i) => i > 0 && (q.y < 0 ? p.y < 0 : p.y > size.height)), a = P[k - 1], b = P[k];
+            q = { x: a.x + ((b.x - a.x) * (edge - a.y)) / (b.y - a.y || 1), y: edge }; y = edge ? edge - 14 : 14;
+          }
+          ctx.font = `${size1}px -apple-system, "Segoe UI", sans-serif`; const w = ctx.measureText(s.text).width, o = tableBox(); let x = q.x + 8;
+          if (S.meets({ x, y: y - 8, w, h: 16 }, o)) x = Math.min(x, o.left - w - 8);
+          text(ctx, s.text, x, y, s.textColor || s.color, size1, "left", "middle"); nameAt.set(d, { x, y, w });
         } else if (s.text && d !== draft) { const q = P[P.length - 1]; text(ctx, s.text, q.x + 6, q.y, s.textColor || s.color, s.fontSize || 12, "left", "middle"); } // a named leg says its name at its end
       } else if (d.tool === "rect") {
         const a = P[0], b = P[1] || hover || a, x1 = Math.min(a.x, b.x), x2 = s.extendRight ? size.width : Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);

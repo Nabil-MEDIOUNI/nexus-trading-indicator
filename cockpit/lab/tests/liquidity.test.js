@@ -1,7 +1,7 @@
 // lab/liquidity.js on made up markets: each word of a story is asked again from the candles alone, and later candles never change one.
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
-const L = require("../liquidity.js"), F = require("../../engine/fvg.js"), M = require("../../engine/map-events.js"), { market, bars, START } = require("./made-up.js");
+const C = require("../card.js"), L = require("../liquidity.js"), F = require("../../engine/fvg.js"), M = require("../../engine/map-events.js"), { market, bars, START } = require("./made-up.js");
 const Q = 15 * 60000, DAY = 96 * Q;
 const runs = [1, 2, 3, 4, 5, 6].map((seed) => { const low = market(seed * 911 + 5, 45), b = bars(low), from = START + 20 * DAY; return { low, b, from, all: L.stories({ bars: b, from }) }; });
 const ready = runs.flatMap((r) => r.all.filter((e) => !e.missing.length).map((e) => ({ ...r, e })));
@@ -42,6 +42,21 @@ test("later candles never change a story told as ready", () => {
     asked++; assert.deepEqual(then.find((x) => x.t === e.t && x.dir === e.dir && x.choch.t === e.choch.t), e);
   }
   assert.ok(asked > 10);
+});
+
+test("a story ready in the night stands at 08:00 when price did not come back to it, and only then", () => {
+  let stood = 0, gone = 0;
+  for (const { low, from, all } of runs) for (const e of all.filter((x) => !x.missing.length)) {
+    const s = (p) => e.dir * p, best = (c) => (e.dir === 1 ? c.low : c.high), near = e.dir === 1 ? e.gap.hi : e.gap.lo, min = C.minutes(e.t);
+    if (e.since) {
+      stood++; assert.equal(min, 480); assert.ok(C.minutes(e.since) < 480 && e.since < e.t && e.t - e.since <= 8 * 3600000);
+      const night = low.filter((c) => c.time >= e.since && c.time + Q <= e.t);
+      assert.ok(night.every((c) => s(best(c)) > s(near) && s(best(c)) >= s(e.point.p)), "not filled and not broken before 08:00");
+      const then = L.stories({ bars: bars(low.filter((c) => c.time + Q <= e.since)), from }).find((x) => x.choch.t === e.choch.t && x.dir === e.dir); // before 08:00 nobody knew it would stand
+      assert.ok(then && then.since === null && then.order === null && then.t === e.since);
+    } else if (min < 480) { gone++; assert.equal(e.order, null); }
+  }
+  assert.ok(stood > 0 && gone > 0, `${stood} stood, ${gone} gone`);
 });
 
 test("a sell is the buy of the market turned over", () => {

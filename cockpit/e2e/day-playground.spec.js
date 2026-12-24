@@ -265,6 +265,18 @@ test("the names of A and B stand beside their last leg, off the target's edge, n
   }
 });
 
+test("a way that leaves the view keeps its name, at the edge it leaves by", async ({ page, app }) => {
+  await page.goto(app.url + DAY); await page.waitForFunction(() => NexusPlay.loaded && ChartView.chart.bars.length > 5);
+  const at = await page.evaluate(() => { const c = ChartView.chart, b = c.bars; return { now: c.moment(), step: b.at(-1).time - b.at(-2).time, p: b.at(-1).close }; });
+  const way = (name, k) => ({ id: `skill-${name}`, tool: "path", at: at.now, seen: at.now, locked: true, template: null, way: name, style: { text: `${name}. far away` }, points: [[0, 1], [6, 1 + 0.6 * k], [9, 1 + 0.3 * k], [16, 1 + k]].map(([n, f]) => ({ t: at.now + n * at.step, p: at.p * f })) });
+  const dir = path.join(app.dir, "playground", "drawings"); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${BLIND_ID}.skill.json`), JSON.stringify({ at: 1, drawings: [way("A", 0.5), way("B", -0.5)] }));
+  await expect.poll(() => page.evaluate(() => ChartView.tools.list.filter((d) => d.way).length), { timeout: 5000 }).toBe(2); await page.waitForFunction(() => NexusPlay.still && !ChartView.tools.showing);
+  const spots = () => page.evaluate(() => { const c = ChartView.chart, h = document.getElementById("cvChart").clientHeight; return ChartView.tools.list.filter((d) => d.way).map((d) => ({ n: ChartView.tools.nameOf(d), end: c.series.priceToCoordinate(d.points.at(-1).p), h, last: c.xOf(c.bars.at(-1).time) })); });
+  await expect.poll(async () => (await spots()).every((q) => q.n)).toBe(true);
+  for (const { n, end, h, last } of await spots()) { expect(end < 0 || end > h - 60).toBe(true); expect(n.y).toBeGreaterThan(0); expect(n.y).toBeLessThan(h); expect(n.x).toBeGreaterThan(last); }
+});
+
 test("the page says where he is, and his drawings stay with the day", async ({ page, app }) => {
   await page.goto(app.url + DAY);
   await expect(page.locator("#rpTime")).toHaveText("Tue 01:00");

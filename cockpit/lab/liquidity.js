@@ -15,6 +15,7 @@
 //   stories({ bars, from, tfs }) -> [{ t, tf, dir, choch, point, taken, gap, missing, facts, order, why }], oldest first
 //     t        when it was ready, or when the CHoCH closed for one that never was. missing: what it never had
 //     order    { entry, stop, target, r, until } or null with why
+//     since    when it was ready in the night, for one that still stood at 08:00: t is 08:00 then
 //     good     what makes it a strong one, of three: a big level (a session's or more), a 4H zone, a kill zone. It ranks, it forbids nothing
 // Closed candles alone are read, and a later one never changes a story already told as ready (lab/tests/liquidity.test.js).
 "use strict";
@@ -70,6 +71,12 @@ function onOne(bars, from, tf) {
       gap = mine.findLast((g) => g.knownAt <= t && !over.has(g)) || null;
       if (gap && taken.some((l) => s(c.close) > s(l.p))) { got = { i, t }; break; }
     }
+    // ready in the night: the one that still stands at 08:00 is his at 08:00 (24 Dec 2026: a clean short of 07:15 was never told)
+    const early = got && C.minutes(got.t) < OPEN ? got.t + (OPEN - C.minutes(got.t)) * 60000 : null;
+    if (early && low.at(-1).time + ms >= early) {
+      const n = C.count(low, ms, early), night = low.slice(got.i + 1, n), near = d === 1 ? gap.hi : gap.lo;
+      if (!(turned && turned.knownAt <= early) && night.every((c) => s(worst(c)) >= s(point.p) && s(worst(c)) > s(near))) got = { i: n - 1, t: early, since: got.t };
+    }
     const t = got ? got.t : e.knownAt, close = low[C.count(low, ms, t) - 1].close, back = taken.filter((l) => s(close) > s(l.p));
     const missing = [...(taken.length ? (back.length ? [] : ["back"]) : ["taken"]), ...(got || (gap && gap.knownAt <= t) ? [] : ["gap"])];
     const held = zones.filter((z) => z.dir === d && stands(z, point.t) && stands(z, t) && point.p >= z.lo && point.p <= z.hi); // zones that lie over each other are one place
@@ -80,7 +87,7 @@ function onOne(bars, from, tf) {
       leg: Math.abs(e.level - point.p) / atr[at],
     };
     const good = [back.some((l) => BIG.test(l.name)) && "level", place && "place", facts.killzone && "killzone"].filter(Boolean);
-    const story = { t, tf, dir: d, choch: { t: e.knownAt, level: e.level, from: e.pivotAt }, point, from: low[first].time, taken: back.length ? back.map(({ name, p, at: a, takenAt }) => ({ name, p, at: a, takenAt })) : [], gap: got ? { lo: gap.lo, hi: gap.hi, t: gap.drawnAt, knownAt: gap.knownAt } : null, missing, facts, good, order: null, why: null };
+    const story = { t, tf, dir: d, choch: { t: e.knownAt, level: e.level, from: e.pivotAt }, point, from: low[first].time, taken: back.length ? back.map(({ name, p, at: a, takenAt }) => ({ name, p, at: a, takenAt })) : [], gap: got ? { lo: gap.lo, hi: gap.hi, t: gap.drawnAt, knownAt: gap.knownAt } : null, missing, facts, good, since: got && got.since ? got.since : null, order: null, why: null };
     out.push({ ...story, ...(got ? plan(story, close, zones.filter((z) => z.dir === -d && stands(z, t)), t, place) : { why: "not ready" }) });
   }
   return out;

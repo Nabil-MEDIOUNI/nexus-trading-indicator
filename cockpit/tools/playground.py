@@ -1884,6 +1884,14 @@ def liquidity_of(w, until, tfs):
     return json.loads(ask_node(ask, os.path.join("..", "lab", "liquidity.js"))), bars
 
 
+def no_order(e):
+    """Why there is no order, with the zone that stands in the way."""
+    side, z = "supply" if e["dir"] == 1 else "demand", e.get("goal")
+    if e["why"] == "under 1R" and z:
+        return f"the 4H {side} at {z['lo' if e['dir'] == 1 else 'hi']:.2f} is too close, under 1R"  # fmt: skip
+    return e["why"]
+
+
 def draw_story(w, e, bars):
     """One story on the chart, a step at a time, as it stands at the moment. True when its order is on the chart."""
     now, start, tf = w["moment"], w["start"], e["tf"]
@@ -1942,8 +1950,8 @@ def draw_story(w, e, bars):
     tell(w, words)
     o = e["order"]
     if not o:
-        print(f"No {side}: {e['why']}.")
-        tell(w, f"No {side}: {e['why']}.")
+        print(f"No {side}: {no_order(e)}.")
+        tell(w, f"No {side}: {no_order(e)}.")
     elif e["t"] != now:
         print(f"It was ready at {clock(e['t'], start)}: entry {o['entry']:.2f}, stop {o['stop']:.2f}, target {o['target']:.2f}, {o['r']:.2f}R.")  # fmt: skip
         tell(w, f"The {side} was ready at {clock(e['t'], start)}, {o['r']:.1f}R.")
@@ -1994,13 +2002,23 @@ def cmd_day(a):
             said = f"{NAMES.get(e['tf'], e['tf'])} CHoCH {'down' if e['dir'] == -1 else 'up'}: a warning, not yet an entry."  # fmt: skip
             print(f"{clock(t, start)}: {said}")
             tell(w, said)
+            script_map(
+                here(), 0
+            )  # A and B from here: the ones of before are a picture of a market that is gone
             continue
         side, o = "short" if e["dir"] == -1 else "long", e["order"]
         good = [GOOD[x] for x in e["good"]]
         if not o or len(good) < STRONG:
-            why = e["why"] if not o else f"{' and '.join(good) or 'nothing strong'} behind it, we wait for more"  # fmt: skip
+            why = no_order(e) if not o else f"{' and '.join(good) or 'nothing strong'} behind it, we wait for more"  # fmt: skip
             print(f"{clock(t, start)}: {e['tf']} {side}, no trade: {why}.")
-            tell(w, f"{NAMES.get(e['tf'], e['tf'])} {side}, no trade: {why}.")
+            if e.get(
+                "since"
+            ):  # it stood before he sat down: it is shown, with what speaks against it
+                _, bars = liquidity_of(w, t, [e["tf"]])
+                draw_story(w, {**e, "order": None, "why": why, "goal": None}, bars)
+                script_map(here(), 0)
+            else:
+                tell(w, f"{NAMES.get(e['tf'], e['tf'])} {side}, no trade: {why}.")
             continue
         print(f"{clock(t, start)}: {e['tf']} {side} with {', '.join(good)}.")
         _, bars = liquidity_of(w, t, [e["tf"]])
@@ -2010,7 +2028,8 @@ def cmd_day(a):
         print("Stopped at the end of this trade. On his word: day --on")
         return
     w = play_on(here(), end)
-    tell(w, "22:00. No entry after this.")
+    if end >= moment("d+0 22:00", start, None):
+        tell(w, "22:00. No entry after this.")
 
 
 def no_story(w):
