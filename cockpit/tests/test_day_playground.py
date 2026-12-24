@@ -978,6 +978,19 @@ class ClaudesCommands(base.ServerCase):
         self.assertIn("22:00, no entry after this", self.said("step", "16"))
         self.assertEqual(self.t.here()["moment"], self.NOW + 13 * HOUR)
 
+    def test_a_step_stops_at_every_4h_close(self):
+        """Rounds 7 to 11: readers ran past a 4H close, where a 4H place or a 4H turn is first known."""
+        self.open_day()
+        flat = [[self.NOW + i * 60000, 100, 100.5, 99.5, 100, 1] for i in range(1440)]
+        self.minutes = [m for m in self.minutes if m[0] < self.NOW] + flat
+        self.said(
+            "step", "1"
+        )  # past the first candle, which closes past what came before
+        for _ in range(2):
+            out = self.said("step", "16")
+            self.assertIn("a 4H candle closed", out)
+            self.assertEqual(self.t.here()["moment"] % (4 * HOUR), 0)
+
     def school(self):
         """A day Claude may look at that nobody opened."""
         may, self.t.may_look = self.t.may_look, lambda _id: True

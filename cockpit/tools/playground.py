@@ -14,7 +14,7 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   go [TIME | +N | -N] [--tf TF] [--show N]   his chart moves: to a time, N candles of the timeframe on or back. A new
                                 timeframe opens wide (190 candles), on the same one his own zoom stays
   step [N]                      candle by candle on the 15m, each in numbers, up to N of them (8 when not said). It stops by itself
-                                where a reader must decide: price comes into a drawn place or through it, a close past a bounce, 22:00.
+                                where a reader must decide: price comes into a drawn place or through it, a close past a bounce, a 4H close, 22:00.
                                 On a school day it goes on only once that stop has its decision
   decide CLOSE JSON             a school day: the decision at this candle, written before the next one is seen. CLOSE is the
                                 candle's close as step said it, JSON one line or a list of them, each with its "kind". The
@@ -1018,6 +1018,8 @@ def cmd_step(a):
         else:
             print(f"{clock(at - step, w['start'])}  no trade")
         stop += [words for t, words in events if at - step < t <= at]
+        if new and at % (4 * 60 * MIN) == 0:
+            stop.append("a 4H candle closed: new 4H places, a 4H turn")
         if at == shut:
             stop.append("22:00, no entry after this")
         if stop:
