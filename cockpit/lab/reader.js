@@ -49,7 +49,20 @@ function next({ bars, from, also, near }) {
   const mapAt = (t, price) => Z.layers(Object.fromEntries(["1w", "1d", "4h", "1h"].map((tf) => [tf, bars[tf].slice(0, closedBy(bars[tf], TF[tf], t))])), price);
   let i = closedBy(low, TF["15m"], from); if (!i) return out;
   // asked for with `near`: the refined picture beside each step (engine/supply-demand.js near), for the drawing only
-  const seen = (t, price) => { const cut = Object.fromEntries(["1w", "1d", "4h", "1h"].map((tf) => [tf, bars[tf].slice(0, closedBy(bars[tf], TF[tf], t))])), last = (a, tf) => a[Math.max(0, cut[tf].length - 1)]; return { ...Z.near(cut, price, { h4: last(a4, "4h"), d1: last(a1, "1d") }), h4: last(a4, "4h"), m15: a15[closedBy(low, TF["15m"], t) - 1] }; };
+  // beside the pause of a side the zone its break came from, when Nexus wrote one: a way ends at the first of the two edges price meets
+  const wider = (cut, price, n) => {
+    for (const [side, dir, way] of [["supply", -1, "A"], ["demand", 1, "B"]]) {
+      const z = n[side].box; if (!z || z.tf !== "1h" || z.whole || n.goals[way].open) continue;
+      const o = Z.origin(cut[z.tf], z, M.events(cut[z.tf], z.tf, ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").map((e) => ({ at: e.drawnAt, dir: e.dir, level: e.level, pivotAt: e.pivotAt })), price);
+      const h = n.held, clear = o && (!h || (dir === 1 ? o.hi < h.lo : o.lo > h.hi)); if (!clear) continue;
+      n[side].origin = { ...z, ...o }; n.goals[way] = { ...n.goals[way], p: dir === 1 ? o.hi : o.lo };
+    }
+    return n;
+  };
+  // the open 4H candle as the closed 1H candles built it: a 1H close out of a 4H pause leaves it, no need to wait for the 4H (24 Dec 2026, his
+  // range of 99.07 to 101.54 stood on the 4H an hour before the script saw it). Nothing after the moment is in it
+  const withOpen = (cut) => { const b = cut["4h"], at = b.length ? b.at(-1).time + TF["4h"] : 0, part = at ? cut["1h"].filter((c) => c.time >= at) : []; return part.length ? { ...cut, "4h": [...b, { time: at, open: part[0].open, high: Math.max(...part.map((c) => c.high)), low: Math.min(...part.map((c) => c.low)), close: part.at(-1).close }] } : cut; };
+  const seen = (t, price) => { const done = Object.fromEntries(["1w", "1d", "4h", "1h"].map((tf) => [tf, bars[tf].slice(0, closedBy(bars[tf], TF[tf], t))])), cut = withOpen(done), last = (a, tf) => a[Math.max(0, done[tf].length - 1)]; return { ...wider(cut, price, Z.near(cut, price, { h4: last(a4, "4h"), d1: last(a1, "1d"), held: near.held })), h4: last(a4, "4h"), m15: a15[closedBy(low, TF["15m"], t) - 1] }; };
   const hours = also === "return" ? M.events(bars["1h"], "1h", ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").sort((a, b) => a.knownAt - b.knownAt) : null, used = new Set();
   let map = mapAt(from, low[i - 1].close), at = null;
   const big = (z) => z.from !== "1h";

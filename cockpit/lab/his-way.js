@@ -3,6 +3,8 @@
 // TP and where to enter need to be mastered"). On trial, no setup: only the lab and the playground read it.
 //
 //   1 the turn     on the 15m or the 4H, after a fall: a low, a bounce, a higher low, then a close over the bounce's high. That high is the line
+//                  It counts only where Nexus writes a CHoCH or a BOS on that very close, and Nexus's level is the line. Only a CHoCH gives
+//                  an order: a BOS goes on the way price already goes, no turn (24 Dec 2026)
 //   2 the place    what carries the idea: a 1H or 4H zone or gap, known before the low, that price reached or all but reached
 //   3 the reason   the 4H points the same way. Against it only once the low took yesterday's low and the 1H closed back over it. Taken
 //                  but not closed back over yet is waited for: the turn is read again at each hour's close for four hours
@@ -17,29 +19,39 @@
 //   6 the target   a little before the next 4H zone. A 1H zone on the way does not count: both his trades went past one, at 0.4R and
 //                  at 0.8R. Nor does a 4H zone price was back in twice in the day before the turn's low: SOL had dipped twice into the nearer
 //                  one, he aimed at the next. With no 4H zone within two daily ATRs, the last 4H swing high
+//     a tall zone  over 1.25 average 4H candles is no edge to act on, the trade reads it as the picture draws it (engine/supply-demand.js
+//                  near). Price standing inside a tall opposite one forbids nothing by itself: the closest smaller 1H or 4H zone inside it does, and
+//                  that one is the target. The stop goes behind the part of a tall place price was in: the smaller zone that held the
+//                  low, else half an average candle from its near edge, never nearer than the low. The trader, 24 Dec 2026, on a long
+//                  the script left out inside a supply of 1.7 candles: "that was a clean position to take". A target zone met from outside
+//                  keeps its near edge, as in both his trades
 //   7 the order    1R or more, set from 08:00 to 22:00 Berlin, taken off at 22:00. Of the turns after 22:00 only the
 //                  newest from a place counts at 08:00, with the order it had at its own close, when price has not been back to its entry since
 //
 //   turns({ bars, from, use }) -> every turn, oldest first, a sell is a buy on the market turned over:
 //     { t, turnAt, tf, kind: "order" | "wait" | "skip", why, way, dir, line, low, higherLow, taken, place, facts, until, order }
+//     place.part: what the stop stands behind when the place is a tall 4H zone, what is drawn of it
+//     nexus: what Nexus wrote at the turn's close, its CHoCH or BOS with its level, or null
 //   orders(...) the ones with an order alone, the shape lab/card.js gives
 //   use: { on, back, near, gap, place, reason }
 //     on      the timeframes a turn is read on. back: how many of its candles back the fall may have begun
 //     near    how far price may stay off a place, in ATRs of the 4H
 //     gap     the smallest gap, as a part of the price
 //     place   false takes a turn anywhere, its stop behind the low. reason: false asks for no level and no bias
+//     all     true says every CHoCH Nexus writes, the ones without a clean turn too, for the chart that tells the day
 // Every turn is known at its t: later candles never change it (lab/tests/his-way.test.js).
 "use strict";
 const E = require("../engine/market.js"), M = require("../engine/map-events.js"), Z = require("../engine/supply-demand.js"), C = require("./card.js"), { TF } = require("./reader.js");
 
 const Q = TF["15m"], H = TF["1h"], WAIT = 4 * H, OPEN = 8 * 60, SHUT = 22 * 60;
-const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, gap: 0.001, place: true, reason: true });
+const HIS = Object.freeze({ on: ["15m", "4h"], back: 48, near: 0.25, gap: 0.001, place: true, reason: true, refine: true, nexus: true, all: false });
 const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk: 2 percent behind the place, 2 to 4 before the zone, in both his trades
 const FAR = 200;                           // candles of its timeframe: how far back a place is looked for, about what his picture holds
 const REACH = 2;                            // daily ATRs: as far as a target may stand, hours to two days away
 const JOIN = 0.25;                          // of the place's height: how much further another one may reach and still count with it
-const LEFT = 0.5;                           // of an ATR: how far price must leave a pause for a zone
-const TALL = 2.5;                           // ATRs of its timeframe: a taller one is an old wick, no place. His own target zone had 1.6
+const EDGE = 1.25, PART = 0.5;              // average 4H candles: a zone up to EDGE is acted on whole, of a taller one without a smaller one inside its near PART
+const LEFT = Z.LEFT;                        // of an ATR: how far price must leave a pause for a zone, the one the chart is drawn by
+const TALL = Z.BASE;                         // ATRs of its timeframe: a taller one is an old wick, no place. His own target zone had 1.6
 const SIZE = 2, BOUNCE = 1, RETURN = 0.6;    // ATRs of its timeframe: from the low to the line (his smallest 2.1), the last bounce, the way back to the
                                             // higher low (his smallest 0.62)
 
@@ -135,6 +147,11 @@ function buys(bars, from, use) {
   };
 
   const inner4 = E.internalStructureSeries(bars["4h"], 1);
+  // what Nexus writes on the chart at this close, up: { kind: "choch" | "bos", level, from }, or null. The turn is this file's own shape, so its
+  // name is never made up here (the trader, 24 Dec 2026: "was a bos in 15min not a choch")
+  const named = Object.fromEntries(use.on.map((tf) => [tf, new Map(M.events(bars[tf], tf, ["internal"]).filter((e) => e.dir === 1 && (e.kind === "choch" || e.kind === "bos")).map((e) => [e.knownAt, { kind: e.kind, level: e.level, from: e.pivotAt }]))]));
+  const against = Object.fromEntries(use.on.map((tf) => [tf, new Set(M.events(bars[tf], tf, ["internal"]).filter((e) => e.dir === -1 && e.kind === "choch").map((e) => e.knownAt))]));
+  const nexusAt = (tf, t) => named[tf].get(t) || null;
 
   // the turn the last closed candle of a timeframe made, in prices and times
   function turnOn(tf, t) {
@@ -145,7 +162,10 @@ function buys(bars, from, use) {
     let high = -Infinity, gap = null;
     for (let k = x.higher; k <= i; k++) { high = Math.max(high, b[k].high); if (k >= x.higher + 2 && isGap(b[k - 2].high, b[k].low, b[k - 1].close, use.gap)) gap = b[k].low; }
     const whole = tf === "4h" && inner4[i].event && inner4[i].isChoch && inner4[i].dir === 1, at = whole ? x.higher : x.at;
-    return { tf, t, whole, topAt: b[x.top].time, top: b[x.top].high, lowAt: b[at].time, low: b[at].low, higherLow: b[x.higher].low, line: x.line, high, gap };
+    // only what stands on the chart: a close Nexus calls a CHoCH or a BOS, at the line Nexus drew. All four turns he traded or selected are one
+    const nexus = nexusAt(tf, t); if (use.nexus && !(nexus && nexus.level > b[x.higher].low)) return null;
+    const line = use.nexus ? nexus.level : x.line;
+    return { tf, t, whole, nexus, topAt: b[x.top].time, top: b[x.top].high, lowAt: b[at].time, low: b[at].low, higherLow: b[x.higher].low, line, high, gap };
   }
 
   // the place that carries the turn, or null. His word: the higher timeframe gives the place, so a 4H one comes before a 1H one, then one
@@ -157,7 +177,7 @@ function buys(bars, from, use) {
     const there = places.filter((p) => p.knownAt <= turn.lowAt && recent(p, t) && held(p)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
     if (!first) return null;
     const lo = Math.min(first.lo, ...there.filter((p) => p.hi > first.lo && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
-    return { tf: first.tf, what: first.what, lo, hi: first.hi, own: first.lo, entered: turn.low <= first.hi };
+    return { tf: first.tf, what: first.what, t: first.t, lo, hi: first.hi, own: first.lo, part: null, entered: turn.low <= first.hi };
   }
 
   // what is said of a turn at t, price closed at `price`. byNight: as if his hours were open, for the turn that is asked again at 08:00
@@ -165,26 +185,33 @@ function buys(bars, from, use) {
     const now = C.minutes(t), place = placeOf(turn, t), hour = h1[C.count(h1, H, t) - 1], levels = taken(turn), back = levels.filter((x) => hour && hour.close > x.p);
     const bias = { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, big = (x) => x.name === "day";
     const offers = [turn.line, ...[(turn.higherLow + turn.high) / 2, turn.gap].filter((p) => p !== null && p < turn.line && p > turn.higherLow).sort((a, b) => b - a)];
-    const said = { t, readAt: t, turnAt: turn.t, tf: turn.tf, whole: turn.whole, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, half: (turn.higherLow + turn.high) / 2, gapAt: turn.gap, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
-    const no = (why, kind = "skip") => ({ ...said, kind, why, order: null });
+    const said = { t, readAt: t, turnAt: turn.t, tf: turn.tf, whole: turn.whole, nexus: turn.nexus, way: "his", dir: 1, line: turn.line, low: turn.low, lowAt: turn.lowAt, higherLow: turn.higherLow, half: (turn.higherLow + turn.high) / 2, gapAt: turn.gap, bias, taken: [...new Set(back.map((x) => x.name))], place, facts: { internal1h: side("1h", t), gap: turn.gap !== null } };
+    const no = (why, kind = "skip", against = null) => ({ ...said, kind, why, against, order: null });
 
+    if (use.nexus && turn.nexus.kind !== "choch") return no("a BOS, the change came before");
     if (use.place && !place) return no("no place");
     if (use.reason && bias["4h"] !== 1 && !back.some(big)) return levels.some(big) ? no("the hour has not closed back over the level", "wait") : no("against the 4H, yesterday's level not taken");
     if (!byNight && (now < OPEN || now >= SHUT)) return no("hours");
     if (turn.t !== t && price <= turn.line) return no("came back while it waited");
     const orders = offers.map((entry) => orderAt(entry, turn, place, t, price)), first = orders.find((o) => o.order) || orders[0];
-    return first.order ? { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: first.order } : no(first.why);
+    return first.order ? { ...said, kind: "order", why: null, until: t + (SHUT - now) * 60000, order: first.order } : no(first.why, "skip", first.against);
   }
 
   // the order with its entry at one price: { order } or { why } there is none
   function orderAt(entry, turn, place, t, price) {
-    const no = (why) => ({ why }), first = place && (place.entered || (turn.whole && place.tf === "4h")) ? Math.min(turn.low, place.lo) : turn.low;
+    const no = (why) => ({ why }), a4 = atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1], tall = (z) => use.refine && !turn.whole && z.tf === "4h" && z.what === "zone" && z.hi - z.lo > EDGE * a4;
+    const within = (z, dir) => zones.filter((x) => x.dir === dir && standing(x, t) && x.lo >= z.lo && x.hi <= z.hi && x.hi - x.lo <= EDGE * a4);
+    let far = place && place.lo;
+    if (place && tall(place)) { const held = within(place, 1).filter((x) => x.lo <= turn.low && x.hi >= turn.low).sort((a, b) => b.hi - b.lo - (a.hi - a.lo))[0]; far = held ? held.lo : place.hi - PART * a4; place.part = held ? { tf: held.tf, t: held.t, lo: held.lo, hi: held.hi } : { tf: place.tf, t: place.t, lo: far, hi: place.hi }; }
+    const first = place && (place.entered || (turn.whole && place.tf === "4h")) ? Math.min(turn.low, far) : turn.low;
     if (entry > price) return no("no way back");
     const big = zones.filter((z) => z.tf === "4h" && recent(z, t) && standing(z, t)), past = (z) => low.slice(C.count(low, Q, z.knownAt), C.count(low, Q, t));
     const stop = first - STOP_ROOM * (entry - first), risk = entry - stop;
     const reach = REACH * atr["1d"][C.count(bars["1d"], TF["1d"], t) - 1], before = low.slice(C.count(low, Q, turn.lowAt - TF["1d"]), C.count(low, Q, turn.lowAt)); // the turn's own touches use nothing up
-    const against = big.filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach && !(turn.whole && z.lo <= entry && visits(z, before) >= 2)).sort((a, b) => a.lo - b.lo);
-    if (against.some((z) => z.lo <= entry)) return no("inside an opposite 4H zone");
+    // a tall one price stands in: the closest smaller supply inside it over the entry, or none. Then its near part counts, as it is drawn
+    const seen = (z) => { if (!tall(z) || z.lo > price) return z; const x = within(z, -1).filter((y) => y.hi >= entry).sort((a, b) => a.lo - b.lo)[0]; return x ? { ...z, ...x } : { ...z, hi: z.lo + PART * a4 }; };
+    const against = big.filter((z) => z.dir === -1).map(seen).filter((z) => z.dir === -1 && z.hi >= entry && z.lo - entry <= reach && !(turn.whole && z.lo <= entry && visits(z, before) >= 2)).sort((a, b) => a.lo - b.lo);
+    const over = against.find((z) => z.lo <= entry); if (over) return { ...no("inside an opposite 4H zone"), against: { tf: over.tf, lo: over.lo, hi: over.hi, t: over.t } }; // which one, for the drawing
     const next = against.find((z) => visits(z, before) < 2);
     const last = next ? null : tops4.findLast((s) => s.knownAt <= t && s.p > price && recent(s, t) && low.slice(C.count(low, Q, s.t + TF["4h"]), C.count(low, Q, t)).every((c) => c.high <= s.p));
     if (!next && !(last && last.p - entry <= reach)) return no("nothing to aim at"); // a newest swing further than two daily ranges is none, never an older one instead
@@ -192,6 +219,9 @@ function buys(bars, from, use) {
     if (!(r >= 1) || !(target > price)) return no("under 1R");
     return { order: { entry, stop, target, r } };
   }
+
+  // a CHoCH Nexus writes without a clean low, bounce and higher low before it: it is said, never traded (24 Dec 2026)
+  const bare = (tf, t, n) => ({ t, readAt: t, turnAt: t, tf, whole: false, nexus: n, way: "his", dir: 1, line: n.level, low: n.level, lowAt: n.from, higherLow: n.level, half: n.level, gapAt: null, bias: { "1w": 0, "1d": side("1d", t), "4h": side("4h", t) }, taken: [], place: null, facts: { internal1h: side("1h", t) }, kind: "skip", why: "no clean turn", against: null, order: null });
 
   const nightly = (t) => C.minutes(t) > SHUT || C.minutes(t) < OPEN; // closed after 22:00: an order of an earlier one ended that evening
 
@@ -210,8 +240,10 @@ function buys(bars, from, use) {
     }
     if (C.count(bars["4h"], TF["4h"], t) < 1) continue;
     for (const tf of use.on) {
-      const fresh = turnOn(tf, t);
+      const fresh = turnOn(tf, t), n = nexusAt(tf, t);
+      if (use.all && !fresh && n && n.kind === "choch") out.push(bare(tf, t, n));
       let turn = fresh || waits[tf] || null;
+      if (turn && use.nexus && !fresh && against[tf].has(t)) turn = null; // the character changed back while it waited: the idea is wrong
       if (turn && (c.low < turn.low || t - turn.t > WAIT)) turn = null;
       waits[tf] = turn;
       if (!turn || !(fresh || t % H === 0)) continue;
@@ -230,7 +262,9 @@ function turns({ bars, from, use }) {
   const sells = buys(down, from, u).map((e) => ({
     ...e, dir: -1, line: -e.line, low: -e.low, higherLow: -e.higherLow, half: -e.half, gapAt: e.gapAt === null ? null : -e.gapAt,
     bias: Object.fromEntries(Object.entries(e.bias).map(([k, v]) => [k, -v || 0])), facts: { ...e.facts, internal1h: -e.facts.internal1h || 0 },
-    place: e.place && { ...e.place, lo: -e.place.hi, hi: -e.place.lo, own: -e.place.own },
+    against: e.against && { ...e.against, lo: -e.against.hi, hi: -e.against.lo },
+    nexus: e.nexus && { ...e.nexus, level: -e.nexus.level },
+    place: e.place && { ...e.place, lo: -e.place.hi, hi: -e.place.lo, own: -e.place.own, part: e.place.part && { ...e.place.part, lo: -e.place.part.hi, hi: -e.place.part.lo } },
     order: e.order && { entry: -e.order.entry, stop: -e.order.stop, target: -e.order.target, r: e.order.r },
   }));
   // of the night's two sides the newest turn stands, the other one is over

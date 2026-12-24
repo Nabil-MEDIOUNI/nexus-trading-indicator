@@ -15,7 +15,7 @@ function weeks(low) {
   return out.filter((w) => w.time + WEEK <= low.at(-1).time + Q);
 }
 const withVolume = (low) => ({ ...bars(low), "15m": loud(low), "1w": weeks(low) });
-const runs = Array.from({ length: 24 }, (_, i) => {
+const runs = Array.from({ length: 48 }, (_, i) => {
   const low = market(i * 6121 + 3, 50), b = withVolume(low), ask = { 1: F.reader(b, 1), [-1]: F.reader(b, -1) };
   return { low, b, orders: W.orders({ bars: b, from: FROM, use: ALL }).map((e) => ({ e, got: ask[e.dir](e) })) };
 });
@@ -26,6 +26,7 @@ test("every question is answered yes or no, and the markets hold both", () => {
   for (const [name] of F.LIST) {
     assert.ok(all.every((x) => typeof x.got[name] === "boolean"), name);
     if (name.endsWith("1w")) continue; // fifty made up days hold no weekly structure
+    if (name === "choch") continue; // an order needs its CHoCH since 24 Dec 2026, so it is always yes
     assert.equal(new Set(all.map((x) => x.got[name])).size, 2, `${name} is always the same`);
   }
   assert.deepEqual(Object.keys(all[0].got).sort(), F.LIST.map(([n]) => n).sort());

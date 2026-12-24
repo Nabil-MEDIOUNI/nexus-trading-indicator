@@ -137,3 +137,43 @@ it. Where they do not, it is marked "ours" and stands until he says otherwise.
 ## Not his
 
 The short and the long on day `01e05878a1` were drawn by Claude in his chart on 23 December 2026, not by him. Count the two trades above only.
+
+## His range, 24 Dec 2026 (school day d0fc554375, 1H demand 99.07 to 101.54)
+
+His words: "price was ranging and i picked highest and lowst points". Ten 1H candles, Monday 20:00 to Tuesday 05:00, left by the
+close of 06:00 at 102.46. The script drew only the last pause inside it, 99.91 to 100.58. Two reasons, both ours and not his:
+
+- It ends a pause at the first close under the lows so far. The 22:00 candle closed at 99.12, under 99.74, and the range went on.
+- It leaves out a pause taller than 2.5 average candles. This one is 3.0 on the 1H.
+
+On the 4H the same place is a pause of three candles, 99.06 to 101.54, and shows once the candle that leaves it closes at 09:00.
+So the whole range is the place, and a way down to it ends at its top. The small pause inside is only its refined part.
+
+He then moved the box to 99.07 to 101.19 and said both can be valid: "you need to learn all of them and how and why to pick each",
+"we can't just have solid limitations", "we only pick what we know". Three zones of the same move, all exact from the candles. The move
+starts at the 04:00 candle, and each top is a high it closed over:
+
+| Zone | Top | Bottom | What it is |
+|---|---|---|---|
+| 99.91 to 100.58 | the last small high | the low after it | the last pause, for a closer entry and stop |
+| 99.07 to 101.19 | the 1H high Nexus wrote its BOS on | the low that high rose from | where the break came from |
+| 99.07 to 101.54 | the range's high, also yesterday's | the range's low | the whole range |
+
+Measured on his 23 judged zones: the pause rule finds 20, and nothing of these three found one it had missed. So the pause rule
+stays as it is, and the other two are added beside it, never in its place. Which one he picks when is not known yet: two boxes on
+one chart. It is learned from his next ones, and no pattern of the three means no zone.
+
+## In a range: the whole range (24 Dec 2026, about 11:08)
+
+He set his 1H demand back to the whole range, 99.07 to 101.54: "it's more resilient it also match 4h, a ranging price is
+tricky". So of the three zones above, the range is the one he takes when price went sideways.
+
+- **It is the 4H pause.** Three 4H candles paused there, 99.06 to 101.54. A 4H pause counts as left once a 1H candle closes out of it.
+- **A 4H zone is drawn whole.** The last pause inside it is no zone of its own on the chart. It can only help the entry later.
+- **Measured** on 1,958 ranges of the Study weeks open to us (7 markets, each week read alone): of 860 that turned and had a last
+  pause inside, 368 turned above that pause, 353 in it and 139 under it first. A way that ends at the last pause misses four in ten.
+- **What it is not:** an edge alone. From the near edge, stop behind the range, 1 to 1, 658 of 1,324 won, 50 percent. The zone is
+  the place. The entry still needs its confirmation.
+
+His daily supply on the same day, 105.45 to 109.73: two daily candles, wick to wick. The script had found it and then cut it to
+105.45 to 106.16 with an old size limit. A drawn edge is always a real wick now.

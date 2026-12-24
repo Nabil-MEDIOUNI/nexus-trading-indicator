@@ -1225,22 +1225,33 @@ def key_of_zone(d):
     return z and (z["tf"], z["side"], bool(d.get("magnet")), sorted(p["p"] for p in d["points"]))  # fmt: skip
 
 
-def draw_zone(w, tf, side, t, lo, hi, place=None, until=None, magnet="", quiet=False):
+def draw_zone(
+    w, tf, side, t, lo, hi, place=None, until=None, magnet="", inside=None, what=None
+):
     """A zone on the chart. One that stands there already is the same drawing, only longer: nothing comes and goes for it.
-    magnet: a bigger one behind, where price is drawn to, or the one it stands in, by its words. An outline, never a second box to act on."""
+    magnet: a bigger one behind, where price is drawn to, or the one it stands in, by its words. An outline, never a second box to act on, and only
+    down to the timeframe its box comes in on: on the 15m its two lines cut through the candles (24 Dec 2026). inside: that box."""
     now, name = w["moment"], NAMES.get(tf, tf.upper())
-    called = f"{name} {side}"
+    called = f"{name} {what or side}"
     if place and place != tf:
         called += f" in the {PLACE.get(place, place.upper())}"
     if magnet:
-        called = "" if quiet else f"{name} {side}, {magnet}"
+        called = f"{name} {side}, {magnet}"
+        if magnet == "origin":
+            called = f"{name} {side}, the break came from here"
+        elif inside and inside["tf"] == tf:
+            called = ""  # both come on the same timeframe, the box has the name
+    seen_on = clean.higher(tf)
+    if magnet and magnet != "origin":
+        low = clean.TFS.index(inside["tf"] if inside and inside["tf"] != tf else "15m")
+        seen_on |= {x: False for x in clean.TFS[low:]}
     for d in on_day(w):
         if key_of_zone(d) == (tf, side, bool(magnet), [lo, hi]) and not d.get("was"):
             longer = {**d["points"][1], "t": max(d["points"][1]["t"], until or now)}
             # its number stays, what it is called follows the picture of now
             number = re.match(r"\d+\. ", d["style"].get("text") or "")
             text = called if magnet or not number else number[0] + called
-            new = {**d, "points": [d["points"][0], longer], "style": {**d["style"], "text": text}}  # fmt: skip
+            new = {**d, "points": [d["points"][0], longer], "style": {**d["style"], "text": text}, "vis": seen_on}  # fmt: skip
             keep(w, [new if x is d else x for x in on_day(w)])
             print(f"Stands: {text or f'{name} {side}'}")
             return d["id"]
@@ -1261,7 +1272,7 @@ def draw_zone(w, tf, side, t, lo, hi, place=None, until=None, magnet="", quiet=F
         d["style"].update(text=called, fill="rgba(0, 0, 0, 0)", border=ZONE_FILL[side].replace("0.2)", "0.7)"), width=1, dash=2)  # fmt: skip
     d["magnet" if magnet else "zone"] = {"tf": tf, "side": side}
     # a zone of 1H is a sliver on the daily
-    d["vis"] = clean.higher(tf)
+    d["vis"] = seen_on
     add(w, d)
     return d["id"]
 
@@ -1319,9 +1330,22 @@ def picture_of(near):
         "here"
     ]:  # one outline a side: the one price stands in counts more than the next one behind it
         big[near["here"]["side"]] = (near["here"], "price is in it")
-    boxes = [(s, near[s]["box"], "") for s in ("supply", "demand") if near[s]["box"]]
+    # the zone the break came from goes before a magnet: one outline a side, and the way ends at it
+    big.update({s: (near[s]["origin"], "origin") for s in big if near[s].get("origin")})
+    # where he drew the zone himself it is his, nothing of the script's comes on it (24 Dec 2026)
+    big = {s: got for s, got in big.items() if not (near[s]["box"] or {}).get("his")}
+    # a weekly zone with nothing smaller inside is an outline: filled it lies over weeks of candles like a wall (24 Dec 2026)
+    boxes = [(s, near[s]["box"], "magnet" if near[s]["box"]["tf"] == "1w" else "") for s in ("supply", "demand") if near[s]["box"] and not near[s]["box"].get("his")]  # fmt: skip
+    if near.get(
+        "held"
+    ):  # the zone price came to stays: the question is whether it holds
+        if not near["held"].get("his"):
+            boxes.insert(0, (near["held"]["side"], near["held"], ""))
     same = lambda x: any((x["lo"], x["hi"]) == (z["lo"], z["hi"]) for _, z, _ in boxes)  # noqa: E731
-    return [(s, z, m) for s, (z, m) in big.items() if z and not same(z)] + boxes
+    # an outline holds the box of its side. One that only cuts across it lies on top of it and goes
+    of = {s: [z for t, z, _ in boxes if t == s] + [z for z in (near[s]["box"], near.get("held")) if z and z.get("his") and z.get("side", s) == s] for s in big}  # fmt: skip
+    cuts = lambda s, z: any(z["lo"] <= b["hi"] and b["lo"] <= z["hi"] and not (z["lo"] <= b["lo"] and b["hi"] <= z["hi"]) for b in of[s])  # noqa: E731  # fmt: skip
+    return [(s, z, m) for s, (z, m) in big.items() if z and not same(z) and not cuts(s, z)] + boxes  # fmt: skip
 
 
 def draw_near(w, near, price, only=None, say=True):
@@ -1330,11 +1354,11 @@ def draw_near(w, near, price, only=None, say=True):
     for side, z, magnet in picture_of(near):
         if only and z["tf"] not in only:
             continue
-        box = near[side]["box"]
         # its box inside says "in the 4H" already: one name for the two
-        quiet = magnet and box and z["lo"] <= box["lo"] and box["hi"] <= z["hi"]
-        draw_zone(w, z["tf"], side, z["t"], z["lo"], z["hi"], z["from"], until, magnet, quiet)  # fmt: skip
-        if say and z["far"] > 0:
+        boxes = [near[side]["box"], near.get("held")] if magnet else []
+        inside = next((b for b in boxes if b and (b["lo"], b["hi"]) != (z["lo"], z["hi"]) and z["lo"] <= b["lo"] and b["hi"] <= z["hi"]), None)  # fmt: skip
+        draw_zone(w, z["tf"], side, z["t"], z["lo"], z["hi"], z["from"], until, magnet, inside)  # fmt: skip
+        if say and z.get("far", 0) > 0:
             far = z["far"] / price * 100
             words = f"{far:.1f}% away" if far < 10 or may_look(w["id"]) else "far away"
             times = "time" if z["tested"] == 1 else "times"
@@ -1373,7 +1397,16 @@ def tell_zones(w, near, price, pause=0, full=False):
             draw_near(w, near, price, of)
         name, sides = NAMES.get(tf, tf.upper()), list(dict.fromkeys(s for s, _ in got))
         what = f"the {' and the '.join(sides)} near price" if sides else "nothing new near price"  # fmt: skip
-        if near["here"] and near["here"]["tf"] in of and got:
+        # his own zones have no box of the script's on them: they are named, or the eye finds nothing new where one stands
+        own = [side for side, z in [("supply", near["supply"]["box"]), ("demand", near["demand"]["box"]), ((near.get("held") or {}).get("side"), near.get("held"))] if z and z.get("his") and z["tf"] in of]  # fmt: skip
+        if own:
+            yours = "your " + " and your ".join(dict.fromkeys(own))
+            what = f"{what}, and {yours}" if got else yours
+        if (
+            near["here"]
+            and near["here"]["tf"] in of
+            and any(z is near["here"] for _, z in got)
+        ):
             what += f", and price stands in the {near['here']['side']}"
         tell(w, f"{name}: {what}.")
         time.sleep(pause if P.watched() else 0)
@@ -1385,23 +1418,58 @@ def both_ways(w, near, price, tf, names=None):
     says so. names: { way: (the goal it goes to, its words) } at a zone price came into."""
     keep(w, [d for d in on_day(w) if not d.get("way") or d.get("was")])
     goals = near["goals"]
-    names = names or {"A": ("A", "up"), "B": ("B", "down")}
+    held = near.get("held")
+    if not names:
+        up, down = ("up", "down") if not held else ("up if it holds", "down if it breaks") if held["side"] == "demand" else ("up if it breaks", "down if it holds")  # fmt: skip
+        names = {"A": ("A", up), "B": ("B", down)}
     step = TF_MIN[tf] * MIN
     for name, (goal, words) in names.items():
         g = goals[goal]
-        to = "open air" if g["open"] else f"{NAMES.get(g['tf'], g['tf'].upper())} {'supply' if goal == 'A' else 'demand'}"  # fmt: skip
+        # called as the box it goes to: one zone, one name on the chart
+        side = "supply" if goal == "A" else "demand"
+        box = None if g["open"] else near[side]["box"]
+        to = f"{NAMES.get(box['tf'], box['tf'].upper())} {side}" if box else "open air"
         far = g["p"] - price
         if abs(far) < near["h4"]:
             to += ", little room"
-        n = min(40, max(10, round(abs(far) / (0.45 * near["m15"]) * 15 / TF_MIN[tf])))
+        # past the names Nexus writes at its lines (PDH, PDL), 25 candles after the last one: two names never on each other
+        n = min(40, max(26, round(abs(far) / (0.45 * near["m15"]) * 15 / TF_MIN[tf])))
         turn = price + 0.62 * far
         legs = ((0, price), (0.4, turn), (0.62, turn - 0.5 * 0.62 * far), (1, g["p"]))
         pts = [{"t": w["moment"] + round(k * n) * step, "p": p} for k, p in legs]
-        d = made("path", pts, w["moment"], f"{name}. {words}, {to}", seen=w["moment"], way=name)  # fmt: skip
+        d = made("path", pts, w["moment"], f"{name}. {words}, {to}", seen=w["moment"], way=name, h4=near["h4"], held=held, goal=box and {**box, "side": side})  # fmt: skip
         d["style"].update(color=WAY, width=2, dash=0)
         # its room ahead is counted in candles of this timeframe: on another one it is a needle or runs out of the view
         d["vis"] = {x: False for x in clean.TFS if x != tf}
         add(w, d)
+
+
+def his_zones(w, near, price):
+    """A zone he drew over the script's own is the one that counts: the script's goes, and the way ends at his edge."""
+    mine, held = P.drawings(w["id"])["mine"], near.get("held")
+    for d in mine if held else ():
+        if d.get("tool") == "rect" and len(d.get("points") or []) == 2:
+            lo, hi = sorted(p["p"] for p in d["points"])
+            meets = min(hi, held["hi"]) - max(lo, held["lo"])
+            if meets >= 0.5 * max(hi - lo, held["hi"] - held["lo"]):
+                near["held"] = {**held, "lo": lo, "hi": hi, "his": True}
+    for side, way in (("supply", "A"), ("demand", "B")):
+        box = near[side]["box"]
+        if not box:
+            continue
+        for d in mine:
+            if d.get("tool") != "rect" or len(d.get("points") or []) != 2:
+                continue
+            lo, hi = sorted(p["p"] for p in d["points"])
+            meets = min(hi, box["hi"]) - max(lo, box["lo"])
+            if meets < 0.5 * (box["hi"] - box["lo"]) or not (hi < price if side == "demand" else lo > price):  # fmt: skip
+                continue
+            near[side] = {
+                "box": {**box, "lo": lo, "hi": hi, "his": True},
+                "magnet": None,
+            }
+            near["goals"][way] = {**near["goals"][way], "p": hi if side == "demand" else lo, "open": False}  # fmt: skip
+    return near
 
 
 def cmd_map(a):
@@ -1411,8 +1479,9 @@ def cmd_map(a):
     chart opens a timeframe first, then its zones come. With --walk it starts clean and opens every one."""
     w = here()
     now = w["moment"]
-    first = read_steps(w, now, now)[0]
-    price, near = first["price"], first["near"]
+    first = read_steps(w, now, now, getattr(a, "held", None))[0]
+    price = first["price"]
+    near = his_zones(w, first["near"], price)
     if a.walk:
         with one_picture(w):
             wipe(w)
@@ -1420,7 +1489,9 @@ def cmd_map(a):
     on_tf(w, a.tf)
     with one_picture(w):
         both_ways(w, near, price, a.tf)
-    P.say(w["id"], "A or B? Price decides. The step back on each way is where an entry could wait.")  # fmt: skip
+    held = near.get("held")
+    at = held and f"Price is at the {NAMES.get(held['tf'], held['tf'].upper())} {held['side']}. Does it hold, or break?"  # fmt: skip
+    P.say(w["id"], at or "A or B? Price decides. The step back on each way is where an entry could wait.")  # fmt: skip
     reading({"day": w["id"], "from": now, "said": now, "at": now, "order": False})
     a.show = a.show or wide(w, a.tf)
     P.send_to(w["id"], now, a.tf, a.show * TF_MIN[a.tf] * MIN, zones=True)
@@ -1452,8 +1523,8 @@ def wipe(w):
     keep(w, [d for d in kept if not goes(d) or d.get("was")])
 
 
-def read_steps(w, start, end):
-    """What the reader (lab/reader.js) says of the day from start to end."""
+def read_steps(w, start, end, held=None):
+    """What the reader (lab/reader.js) says of the day from start to end. held: the zone price came to."""
     bars = {}
     for tf in ("1w", "1d", "4h", "1h", "15m"):
         ms = TF_MIN[tf] * MIN
@@ -1463,7 +1534,7 @@ def read_steps(w, start, end):
         raise SystemExit("No candles at this moment.")
     if end > start and bars["15m"][-1][0] + 15 * MIN <= w["moment"]:
         raise SystemExit("No candles after this moment.")
-    ask = {"bars": bars, "from": start, "near": True}
+    ask = {"bars": bars, "from": start, "near": {"held": held}}
     got = json.loads(ask_node(ask, os.path.join("..", "lab", "reader.js")))
     if not got:
         raise SystemExit("No candles at this moment.")
@@ -1479,7 +1550,7 @@ def his_turns(day, end, use=None):
         ms = TF_MIN[tf] * MIN
         rows = blind_days.candles(day, tf, start - 1000 * ms, end)["candles"]
         bars[tf] = [c[:5] for c in rows if c[0] + ms <= end]
-    ask = {"bars": bars, "from": start, "use": use or {}}
+    ask = {"bars": bars, "from": start, "use": {"all": True, **(use or {})}}
     got = json.loads(ask_node(ask, os.path.join("..", "lab", "his-way.js")))
     return [e for e in got if e["t"] >= moment("d+0 08:00", start, None)]
 
@@ -1513,87 +1584,178 @@ NO_TRADE = {
     "no place": "it did not start at a zone or a gap",
     "against the 4H, yesterday's level not taken": "it goes against the 4H, and yesterday's {level} was not taken first",
     "under 1R": "the target is less than 1R away",
-    "inside an opposite 4H zone": "the entry stands inside a 4H {other}",
+    "inside an opposite 4H zone": "the entry stands inside a {other}",
     "nothing to aim at": "no 4H zone or swing to aim at",
+    "no clean turn": "no clean turn before it, a {level}, a bounce and a {other_low}",
     "no way back": "price is past the line already",
     "came back while it waited": "price came back before it was confirmed",
     "hours": "it closed outside 08:00 to 22:00",
 }
 
 
+def turn_name(e):
+    """What Nexus wrote at the turn's close: "15m CHoCH", "15m BOS". Where it wrote nothing the script gives it neither name."""
+    tf = NAMES.get(e["tf"], e["tf"].upper())
+    n = e.get("nexus")
+    return f"{tf} {'CHoCH' if n['kind'] == 'choch' else 'BOS'}" if n else f"{tf} close over the bounce" if e["dir"] == 1 else f"{tf} close under the bounce"  # fmt: skip
+
+
 def turn_words(e):
     """A turn of his way as code, told."""
     up = e["dir"] == 1
-    words = f"The {NAMES.get(e['tf'], e['tf'].upper())} turned {'up' if up else 'down'}: a close {'over' if up else 'under'} the last bounce."
+    tf, n = NAMES.get(e["tf"], e["tf"].upper()), e.get("nexus")
+    way = "up" if up else "down"
+    words = f"The {tf} closed {'over' if up else 'under'} the last bounce."
+    if n:
+        words = f"{tf} CHoCH: it changed {way}." if n["kind"] == "choch" else f"{tf} BOS: it goes on {way}."  # fmt: skip
+    if e.get("night"):
+        words = f"At {clock(e['turnAt'], e['turnAt']).split()[-1]}, before the session. {words}"
+    elif e["turnAt"] != e["t"]:  # it waited for the hour: only what is new is said
+        words = (
+            f"Confirmed: the hour closed back {'over' if up else 'under'} yesterday's {'low' if up else 'high'}."
+            if "day" in e["taken"]
+            else f"The 4H points {way} now."
+        )
+    if n and n["kind"] == "bos":
+        return f"{words} No new trade: the change came before."
     if e["kind"] == "wait":
         return f"{words} We wait: the hour must close back {'over' if up else 'under'} yesterday's {'low' if up else 'high'}."
     if e["kind"] == "skip":
-        why = NO_TRADE.get(e["why"], e["why"]).format(level="low" if up else "high", other="supply" if up else "demand")  # fmt: skip
+        why = NO_TRADE.get(e["why"], e["why"]).format(level="low" if up else "high", other="supply" if up else "demand", other_low="higher low" if up else "lower high")  # fmt: skip
         return f"{words} No trade: {why}."
     return words
 
 
+def place_name(e):
+    """What the turn came from, by its own name: a gap is never called a demand."""
+    p = e["place"]
+    side = "demand" if e["dir"] == 1 else "supply"
+    return (
+        f"{NAMES.get(p['tf'], p['tf'].upper())} {'gap' if p['what'] == 'gap' else side}"
+    )
+
+
+def order_words(e):
+    """The order, told by where it really stands."""
+    entry = e["order"]["entry"]
+    where = "at the line that broke" if entry == e["line"] else "at the gap the move left" if entry == e.get("gapAt") else "halfway back into the move"  # fmt: skip
+    behind = place_name(e) if e["place"] and e["place"]["entered"] else "low" if e["dir"] == 1 else "high"  # fmt: skip
+    return f"{'Long' if e['dir'] == 1 else 'Short'}, a limit {where}. The stop behind the {behind}, the target just before the next level: {e['order']['r']:.1f}R."
+
+
 def draw_turn(w, e):
     """The line that broke, from the turn's low or high on. The one of the turn before goes."""
-    keep(w, [d for d in on_day(w) if not d.get("mark") or d.get("was")])
-    line = [{"t": e["lowAt"], "p": e["line"]}, {"t": e["t"], "p": e["line"]}]
-    name = f"{NAMES.get(e['tf'], e['tf'].upper())} CHoCH"
-    d = made("path", line, w["moment"], name, mark=True, seen=w["moment"])
-    d["style"].update(width=1, dash=2)
-    add(w, d)
+    n = e.get("nexus") or {"level": e["line"], "from": e["lowAt"]}
+    line = [{"t": n["from"], "p": n["level"]}, {"t": e["turnAt"], "p": n["level"]}]
+    same = lambda d: d["points"] == line  # noqa: E731
+    stands = any(d.get("mark") and same(d) for d in on_day(w))
+    keep(w, [d for d in on_day(w) if not d.get("mark") or d.get("was") or same(d)])
+    if not stands:  # Nexus writes its name on it, a second one would lie on the candles: it is only made strong
+        d = made("path", line, w["moment"], "", mark=True, seen=w["moment"])
+        d["style"].update(width=2, color=WAY)
+        add(w, d)
+    z = e.get("against")
+    drawn = [sorted(p["p"] for p in x["points"]) for x in on_day(w) if x.get("zone") or (x.get("magnet") and x["vis"].get("15m", True))]  # fmt: skip
+    if (
+        z and [z["lo"], z["hi"]] not in drawn
+    ):  # what "no trade" speaks of is on the chart while it is said
+        side = "supply" if e["dir"] == 1 else "demand"
+        pts = [{"t": z["t"], "p": z["hi"]}, {"t": w["moment"] + 40 * 15 * MIN, "p": z["lo"]}]  # fmt: skip
+        d = made("rect", pts, w["moment"], f"{NAMES.get(z['tf'], z['tf'].upper())} {side}, in the way", mark=True, seen=w["moment"])  # fmt: skip
+        d["style"].update(fill="rgba(0, 0, 0, 0)", border=ZONE_FILL[side].replace("0.2)", "0.9)"), width=1, dash=1)  # fmt: skip
+        add(w, d)
 
 
 def draw_place(w, e):
     """The place the turn came from, in the script's own prices. A zone of the map under it goes: none on another."""
     p, side = e["place"], "demand" if e["dir"] == 1 else "supply"
-    lies = lambda d: (d.get("zone") or d.get("magnet")) and not d.get("was") and min(p["hi"], max(q["p"] for q in d["points"])) > max(p["lo"], min(q["p"] for q in d["points"]))  # noqa: E731  # fmt: skip
+    q = (
+        p.get("part") or p
+    )  # of a tall 4H zone the part the stop stands behind, never the whole of it
+    lies = lambda d: (d.get("zone") or d.get("magnet")) and not d.get("was") and min(q["hi"], max(x["p"] for x in d["points"])) > max(q["lo"], min(x["p"] for x in d["points"]))  # noqa: E731  # fmt: skip
     keep(w, [d for d in on_day(w) if not lies(d)])
-    draw_zone(w, p["tf"], side, e["lowAt"], p["lo"], p["hi"], None, w["moment"] + 60 * 15 * MIN)  # fmt: skip
+    draw_zone(w, q["tf"], side, q["t"], q["lo"], q["hi"], p["tf"], w["moment"] + 60 * 15 * MIN, what="gap" if p["what"] == "gap" else None)  # fmt: skip
 
 
 def draw_order(w, e):
     """The way price took and the order, in the script's own prices."""
     o = e["order"]
     taken_way(w, e["dir"])
+    # the way taken stays strong, its name gives room to the position
+    keep(w, [{**d, "style": {**d["style"], "color": WAY, "text": ""}} if d.get("way") and not d.get("was") else d for d in on_day(w)])  # fmt: skip
     got = []
     put_pos(w, "long" if e["dir"] == 1 else "short", o["entry"], o["stop"], o["target"], got)  # fmt: skip
     add(w, {**got[0], "by": "script"})
 
 
-def script_map(w, walk):
-    cmd_map(argparse.Namespace(tf="15m", show=None, walk=walk))
+def script_map(w, walk, held=None):
+    cmd_map(argparse.Namespace(tf="15m", show=None, walk=walk, held=held))
 
 
-def to_the_end_of(w, until):
-    """The first 15m candle by then that reaches the end of A or B: (when it closed, that way), or None."""
+def next_event(w, until):
+    """The first 15m candle by then that says something of A and B: (when it closed, what, the way). "end": price came to the end of a
+    way. At a zone also "breaks" and "holds", by a close, as long as that is news. None: nothing by then."""
     ways = [d for d in on_day(w) if d.get("way") and not d.get("was") and d["at"] <= w["moment"]]  # fmt: skip
+    if not ways:
+        return None
+    held, leans = ways[0].get("held"), ways[0].get("leans")
     rows = blind_days.candles(w["id"], "15m", w["moment"], until - 1, until=until)["candles"]  # fmt: skip
     for c in rows:
+        t = c[0] + 15 * MIN
         for d in ways:
-            goal, up = d["points"][-1]["p"], d["points"][-1]["p"] > d["points"][0]["p"]
-            if (c[2] >= goal) if up else (c[3] <= goal):
-                return c[0] + 15 * MIN, d
+            goal = d["points"][-1]["p"]
+            if (c[2] >= goal) if goes_up(d) else (c[3] <= goal):
+                return t, "end", d
+        if not held:
+            continue
+        demand, room = held["side"] == "demand", ways[0]["h4"] / 2
+        out = held["lo"] - c[4] if demand else c[4] - held["hi"]
+        back = c[4] - held["hi"] if demand else held["lo"] - c[4]
+        said = "breaks" if out > 0 else "holds" if back > room else None
+        if said and said != leans:
+            way = next((d for d in ways if goes_up(d) == ((said == "holds") == demand)), None)  # fmt: skip
+            if way:
+                return t, said, way
     return None
 
 
+def goes_up(d):
+    return d["points"][-1]["p"] > d["points"][0]["p"]
+
+
+def lean(w, way, said):
+    """Price leans to one way: it stays strong and the other one goes faint. Both stand until one is at its end."""
+    faint = WAY.replace(", 1)", ", 0.35)")
+    new = lambda d: {**d, "leans": said, "style": {**d["style"], "color": WAY if d["id"] == way["id"] else faint}}  # noqa: E731  # fmt: skip
+    keep(w, [new(d) if d.get("way") and not d.get("was") else d for d in on_day(w)])
+
+
 def play_on(w, until):
-    """The page plays there. Where price comes to the end of A or B the replay stops, says it, and the picture is read anew: a way that
-    is done never stands on (24 Dec 2026)."""
+    """The page plays there. Where price comes to the end of A or B the replay stops, says it, and the picture is read anew from the
+    zone it came to: a way that is done never stands on (24 Dec 2026). A zone that holds or breaks is said on the way."""
     while w["moment"] < until:
-        got = to_the_end_of(w, until)
+        got = next_event(w, until)
         if not got or got[0] >= until:
             break
-        t, d = got
+        t, what, d = got
         play_to(w, t)
+        at, zone = clock(t, w["start"]), d.get("goal")
+        if what != "end":
+            held = d["held"]
+            name = f"{NAMES.get(held['tf'], held['tf'].upper())} {held['side']}"
+            beyond = "under" if held["side"] == "demand" else "over"
+            print(f"{at}: the {name} {what}.")
+            with one_picture(w):
+                lean(w, d, what)
+            tell(w, f"It broke: a 15m candle closed {beyond} the {name}. {d['way']} leads now." if what == "breaks" else f"The {name} holds so far. {d['way']} leads now.")  # fmt: skip
+            w = here()
+            continue
         with one_picture(w):
-            taken_way(w, 1 if d["points"][-1]["p"] > d["points"][0]["p"] else -1)
-        words = d["style"]["text"].split(", ")[1]
-        print(f"{clock(t, w['start'])}: price came to the end of {d['way']}.")
-        tell(
-            w,
-            f"{d['way']} it was: price came to the {words}. Where can it go from here?",
-        )
-        script_map(w, 0)
+            taken_way(w, 1 if goes_up(d) else -1)
+        print(f"{at}: price came to the end of {d['way']}.")
+        to = d["style"]["text"].split(", ")[1]
+        tell(w, f"{d['way']} it was: price came to the {to}." if zone else f"{d['way']} it was, as far as it was drawn. Where can it go from here?")  # fmt: skip
+        script_map(w, 0, zone)
         shown(w)
         w = here()
     play_to(w, until)
@@ -1622,26 +1784,30 @@ def script_show(a):
             continue  # a trade was open: one at a time
         w = play_on(w, e["t"])
         on_tf(w, e["tf"])
-        with one_picture(w):
-            draw_turn(w, e)
+        # a BOS is told, not drawn: Nexus has it on the chart already, and it is no turn
+        if not (e.get("nexus") and e["nexus"]["kind"] == "bos"):
+            with one_picture(w):
+                draw_turn(w, e)
         said = turn_words(e)
         print(f"{clock(e['t'], start)}: {said}")
         tell(w, said)
         if not e["order"]:
             on_tf(w, "15m")
+            # the 15m changed: the ways of before are a picture of a market that is gone (24 Dec 2026, B led all day after it turned up)
+            if e.get("nexus") and e["nexus"]["kind"] == "choch":
+                script_map(here(), 0)
             continue
         if e["place"]:
             on_tf(w, e["place"]["tf"])
             with one_picture(w):
                 draw_place(w, e)
-            tell(w, f"The {NAMES.get(e['place']['tf'], e['place']['tf'].upper())} {'demand' if e['dir'] == 1 else 'supply'} the turn came from.")  # fmt: skip
+            tell(w, f"The {place_name(e)} the turn came from.")
         on_tf(w, "15m")
         with one_picture(w):
             draw_order(w, e)
         # the stop and the target stand in the view before a word is said about them
         P.send_to(w["id"], w["moment"], "15m", WIDE * 15 * MIN, zones=True)
-        side = "Long" if e["dir"] == 1 else "Short"
-        tell(w, f"{side}, a limit at the line that broke. The stop behind the place, the target before the next 4H level: {e['order']['r']:.1f}R.")  # fmt: skip
+        tell(w, order_words(e))
         cmd_play(argparse.Namespace(days=None, script=True))
         shown(w)
         w = here()

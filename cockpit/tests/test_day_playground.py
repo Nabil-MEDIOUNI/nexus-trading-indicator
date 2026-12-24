@@ -911,7 +911,7 @@ class ClaudesCommands(base.ServerCase):
         self.assertEqual(
             sum(bool(d.get("magnet")) for d in self.skill()), 2, "one outline a side"
         )
-        self.assertIn("A. up, Daily supply", texts)
+        self.assertIn("A. up, 1H supply", texts)
 
     def test_a_way_price_took_to_its_end_is_said_and_the_picture_is_read_anew(self):
         """24 Dec 2026: "keep them until confirmation", then a new A and B from there, never the old ones on candles of later."""
@@ -929,7 +929,7 @@ class ClaudesCommands(base.ServerCase):
         T.keep(w, [way("A", goal), way("B", 1)])
         asked = []
 
-        def new_map(w, walk):
+        def new_map(w, walk, held=None):
             asked.append((T.here()["moment"], [d["way"] for d in T.on_day(w)]))
             T.keep(w, [])
 
@@ -938,6 +938,21 @@ class ClaudesCommands(base.ServerCase):
         self.assertEqual(asked, [(first, ["A"])], "it stops at that candle's close, the way taken still stands")  # fmt: skip
         self.assertIn("came to the end of A", out.getvalue())
         self.assertEqual(T.here()["moment"], until)
+
+    def test_a_break_is_called_only_what_nexus_calls_it(self):
+        """24 Dec 2026: "was a bos in 15min not a choch". And an order is told by where it stands."""
+        T = self.t
+        e = {"dir": -1, "tf": "15m", "kind": "skip", "why": "a BOS, the change came before", "line": 5, "gapAt": None,
+             "t": 9, "turnAt": 9, "nexus": {"kind": "bos", "level": 5, "from": 1}, "order": None, "place": None}  # fmt: skip
+        self.assertEqual(T.turn_name(e), "15m BOS")
+        self.assertEqual(T.turn_words(e), "15m BOS: it goes on down. No new trade: the change came before.")  # fmt: skip
+        up = {**e, "dir": 1, "kind": "order", "nexus": {"kind": "choch", "level": 5, "from": 1}, "order": {"entry": 5, "r": 1.5},
+              "place": {"tf": "4h", "what": "gap", "entered": True}}  # fmt: skip
+        self.assertEqual((T.turn_name(up), T.turn_words(up)), ("15m CHoCH", "15m CHoCH: it changed up."))  # fmt: skip
+        self.assertNotRegex(T.turn_name({**up, "nexus": None}), "CHoCH|BOS")
+        self.assertIn("at the line that broke. The stop behind the 4H gap", T.order_words(up))  # fmt: skip
+        half = {**up, "order": {"entry": 4.5, "r": 1.5}, "place": {**up["place"], "entered": False}}  # fmt: skip
+        self.assertIn("halfway back into the move. The stop behind the low", T.order_words(half))  # fmt: skip
 
     def test_the_reader_itself_answers_the_command(self):
         self.said("map")
@@ -1258,6 +1273,68 @@ class ClaudesCommands(base.ServerCase):
             "long at d+0 Tue 09:00: entry 100.00, stop 99.00, target 102.00 (2.00R), shown from d+0 Tue 09:05",
             self.said("where"),
         )
+
+
+class HisZones(unittest.TestCase):
+    """A zone he drew counts before the script's, and no outline lies across a box (24 Dec 2026)."""
+
+    def near(self):
+        z = lambda tf, lo, hi: {"tf": tf, "from": tf, "lo": lo, "hi": hi, "t": 0, "n": 3, "tested": 0, "far": 1}  # noqa: E731  # fmt: skip
+        return {
+            "supply": {"box": z("4h", 111.69, 113.21), "magnet": None},
+            "demand": {"box": z("4h", 99.06, 101.54), "magnet": z("4h", 97.17, 99.2)},
+            "held": {**z("1d", 105.45, 109.73), "side": "supply"},
+            "here": {**z("4h", 103.62, 106.69), "side": "supply"},
+            "goals": {"A": {"p": 111.69, "tf": "4h", "open": False}, "B": {"p": 101.54, "tf": "4h", "open": False}},
+        }  # fmt: skip
+
+    def test_an_outline_across_a_box_goes(self):
+        playground = tool()
+        got = playground.picture_of(self.near())
+        self.assertNotIn(103.62, [z["lo"] for _, z, _ in got])
+        self.assertNotIn(97.17, [z["lo"] for _, z, _ in got])
+        self.assertIn(105.45, [z["lo"] for _, z, _ in got])
+
+    def test_his_own_box_counts_and_nothing_is_drawn_on_it(self):
+        playground = tool()
+        mine = [{"tool": "rect", "points": [{"t": 1, "p": a}, {"t": 2, "p": b}]} for a, b in ((105.45, 109.73), (101.19, 99.07))]  # fmt: skip
+        with unittest.mock.patch.object(playground.P, "drawings", return_value={"mine": mine, "skill": []}):  # fmt: skip
+            near = playground.his_zones({"id": "x"}, self.near(), 105.14)
+        self.assertEqual(near["goals"]["B"]["p"], 101.19)
+        self.assertEqual([z["lo"] for _, z, _ in playground.picture_of(near)], [111.69])
+
+    def test_a_weekly_box_is_an_outline(self):
+        playground = tool()
+        near = self.near()
+        near["supply"]["box"] = {**near["supply"]["box"], "tf": "1w"}
+        near["held"] = near["here"] = None
+        self.assertIn(
+            "magnet", [m for _, z, m in playground.picture_of(near) if z["tf"] == "1w"]
+        )
+
+    def told(self, near):
+        playground = tool()
+        said = []
+        quiet = {k: unittest.mock.DEFAULT for k in ("still", "draw_near", "on_tf", "one_picture")}  # fmt: skip
+        with (
+            unittest.mock.patch.multiple(playground, **quiet) as m,
+            unittest.mock.patch.object(playground, "on_day", return_value=[]),
+            unittest.mock.patch.object(playground, "in_school", return_value=True),
+            unittest.mock.patch.object(playground, "tell", lambda w, words: said.append(words)),
+            unittest.mock.patch.object(playground.time, "sleep"),
+        ):  # fmt: skip
+            m["one_picture"].return_value = contextlib.nullcontext()
+            m["one_picture"].side_effect = lambda w: contextlib.nullcontext()
+            playground.tell_zones({"id": "x"}, near, 105.14, 0, full=True)
+        return said
+
+    def test_only_what_is_drawn_is_said_and_his_zones_are_his(self):
+        near = self.near()
+        near["held"]["his"] = near["demand"]["box"]["his"] = True
+        said = " ".join(self.told(near))
+        self.assertIn("Daily: your supply", said)
+        self.assertIn("your demand", said)
+        self.assertNotIn("price stands in", said)
 
 
 if __name__ == "__main__":

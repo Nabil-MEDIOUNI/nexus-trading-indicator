@@ -143,7 +143,7 @@ test("near: one box a side with room between them, a magnet behind, never a box 
     const by = { "1h": b, "4h": up(b, 4), "1d": up(b, 24), "1w": up(b, 168) }, h4 = mean(by["4h"]), d1 = mean(by["1d"]), n = Z.near(by, p, { h4, d1 });
     for (const [side, dir] of [["supply", -1], ["demand", 1]]) {
       const { box, magnet } = n[side]; if (!box) { assert.equal(magnet, null); continue; }
-      boxes++; assert.equal(box.dir, dir); assert.ok(box.lo < box.hi && box.hi - box.lo <= 1.25 * h4 + 1e-9, `run ${run}: a box too tall to act on`);
+      boxes++; assert.equal(box.dir, dir); assert.ok(box.lo < box.hi && by[box.tf].some((c) => c.low === box.lo) && by[box.tf].some((c) => c.high === box.hi), `run ${run}: an edge that is no wick`);
       assert.ok(dir === 1 ? box.hi < p : box.lo > p, "a box lies on its side of price"); if (box.from !== box.tf) small++;
       if (magnet) { magnets++; assert.notEqual(magnet.tf, "1h"); const inIt = magnet.lo <= box.lo && magnet.hi >= box.hi; assert.ok(inIt || magnet.lo > box.hi || magnet.hi < box.lo, "the box lies in its magnet or clear of it"); }
     }
@@ -165,4 +165,76 @@ test("a run is no pause: two falling candles under his supply make none of their
   assert.ok(!sup.some((z) => z.lo === 104.31), "the two falling candles");
   // a real pause on the way down still counts: 103.17 then a green candle, and price goes on
   const g = Z.around(b, -1, b[calm.length + 14].time); assert.ok(g, "drop, pause, drop"); assert.equal(g.t, b[calm.length + 13].time);
+});
+
+test("held: the zone price came to stays, the way through it goes to the next one behind it, the other way leaves room (the trader, 24 Dec 2026)", () => {
+  // "you keep stalling idk what you wait for": the picture was drawn anew every quarter of an hour, each time to another sliver of the same place
+  let seed = 41; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const up = (b, n) => { const o = []; for (let i = 0; i + n <= b.length; i += n) { const g = b.slice(i, i + n); o.push({ time: g[0].time, open: g[0].open, high: Math.max(...g.map((x) => x.high)), low: Math.min(...g.map((x) => x.low)), close: g.at(-1).close }); } return o; };
+  const mean = (b) => { const l = b.slice(-14); return l.reduce((a, x) => a + x.high - x.low, 0) / l.length; };
+  let found = 0, told = 0;
+  for (let run = 0; run < 300; run++) {
+    const b = []; let p = 100;
+    for (let i = 0; i < 1600; i++) { const o = p, c = o + (rnd() - 0.5) * (rnd() < 0.12 ? 4 : 0.9); b.push({ time: i * H, open: o, high: Math.max(o, c) + rnd() * 0.3, low: Math.min(o, c) - rnd() * 0.3, close: c }); p = c; }
+    const by = { "1h": b, "4h": up(b, 4), "1d": up(b, 24), "1w": up(b, 168) }, h4 = mean(by["4h"]), d1 = mean(by["1d"]);
+    const own = Z.near(by, p, { h4, d1 }), caller = own.demand.box && { ...own.demand.box, side: "demand" };
+    for (const [n, z] of [[own, own.held], ...(caller ? [[Z.near(by, caller.hi, { h4, d1, held: caller }), caller]] : [])]) {
+      if (!z) continue;
+      if (n === own) { found++; assert.ok(z.lo - 0.5 * h4 <= p && z.hi + 0.5 * h4 >= p && by[z.tf].some((c) => c.low === z.lo) && by[z.tf].some((c) => c.high === z.hi), "price is at it, and its edges are wicks"); } else { told++; assert.deepEqual(n.held, caller); }
+      const through = z.side === "demand" ? n.demand.box : n.supply.box, other = z.side === "demand" ? n.supply.box : n.demand.box;
+      for (const s of ["demand", "supply"]) if (n[s].box && n === own) assert.ok(n[s].box.far > 0.5 * h4, `run ${run}: a way with no room to a zone price is at`);
+      if (through) assert.ok(z.side === "demand" ? through.hi < z.lo : through.lo > z.hi, `run ${run}: the way through ends behind the zone`);
+      if (other && !other.whole) assert.ok((z.side === "demand" ? other.lo - z.hi : z.lo - other.hi) >= h4 - 1e-9, `run ${run}: the other way has room`);
+      assert.ok(z.side === "demand" ? n.goals.B.p < z.lo : n.goals.A.p > z.hi, `run ${run}: a goal inside the zone itself`);
+    }
+  }
+  assert.ok(found > 10 && told > 50, JSON.stringify({ found, told }));
+});
+
+test("an old range takes no zone's place, and of one leaving candle the clean pause is drawn, not the whole range (24 Dec 2026)", () => {
+  const calm = Array.from({ length: 20 }, () => [100, 100.5, 99.5, 100]);
+  // a strong rise, a long drop, a small strong rise, and a candle that closes under all of it
+  const b = [...calm, [100, 106.2, 99.9, 106], [106, 106.1, 100.4, 100.6], [100.6, 100.9, 100.3, 100.5], [100.5, 101.1, 100.4, 101], [101, 101.05, 98.8, 98.9], [98.9, 99, 97.5, 97.6]].map(([open, high, low, close], i) => ({ time: i * H, open, high, low, close }));
+  const sup = Z.open(b, 97.6).filter((z) => z.dir === -1).map((z) => [z.lo, z.hi]);
+  assert.ok(sup.some(([lo, hi]) => lo === 100.4 && hi === 101.1), JSON.stringify(sup)); assert.ok(!sup.some(([, hi]) => hi > 103), JSON.stringify(sup));
+});
+
+test("origin: the zone the break came from, his box of 24 Dec 2026, beside the last pause and never in its place", () => {
+  // the 1H of the school day he drew on: open, high, low, close. He drew 99.07 to 101.19, the pause rule gives 99.91 to 100.58
+  const rows = [[97.81, 98.28, 97.17, 98.05], [98.01, 99.6, 97.89, 99.41], [99.41, 100.26, 99.06, 100.2], [100.2, 100.51, 99.82, 100.5], [100.5, 101.25, 100.07, 101.14], [101.14, 101.54, 100.23, 100.61], [100.61, 100.62, 99.74, 100.1], [100.09, 100.09, 99.12, 99.12], [99.11, 100.03, 99.07, 100],
+    [99.98, 100.51, 99.77, 100.5], [100.45, 101.19, 100.27, 100.73], [100.73, 100.84, 100.15, 100.25], [100.25, 100.58, 100.09, 100.17], [100.17, 100.42, 99.91, 100.28], [100.29, 101.24, 100.29, 101.09], [101.09, 102.73, 101.09, 102.46], [102.46, 105.62, 102.44, 105.14]];
+  const calm = Array.from({ length: 20 }, () => [97.9, 98.3, 97.5, 97.9]), b = [...calm, ...rows].map(([open, high, low, close], i) => ({ time: i * H, open, high, low, close }));
+  const M = require("../engine/map-events.js"), brk = (l) => M.events(l, "1h", ["internal"]).filter((e) => e.kind === "choch" || e.kind === "bos").map((e) => ({ at: e.drawnAt, dir: e.dir, level: e.level, pivotAt: e.pivotAt }));
+  const pause = Z.open(b, 105.14).find((z) => z.lo === 99.91 && z.hi === 100.58); assert.ok(pause, "the last pause is still a zone");
+  const o = Z.origin(b, pause, brk(b), 105.14); assert.deepEqual([o.lo, o.hi], [99.07, 101.19]);
+  assert.equal(Z.origin(b, pause, [], 105.14), null, "no break of Nexus, no such zone");
+  const m = b.map((c) => ({ time: c.time, open: 200 - c.open, high: 200 - c.low, low: 200 - c.high, close: 200 - c.close })), sup = Z.open(m, 94.86).find((z) => z.dir === -1 && Math.abs(z.lo - 99.42) < 1e-9), u = Z.origin(m, sup, brk(m), 94.86);
+  assert.ok(Math.abs(u.lo - 98.81) < 1e-9 && Math.abs(u.hi - 100.93) < 1e-9, JSON.stringify(u));
+});
+
+test("near: a tall zone with no smaller one inside stays whole, his daily supply of 24 Dec 2026, never a slice no candle made", () => {
+  const rows = [[104.91, 108.39, 104.77, 106.43], [106.44, 109.73, 105.45, 108.41], [108.42, 108.93, 103.62, 104.67], [104.67, 104.79, 96.11, 97.15], [97.15, 97.42, 93.59, 94.05]];
+  const calm = Array.from({ length: 20 }, () => [104.9, 107, 103, 104.9]), after = Array.from({ length: 3 }, () => [94, 97, 92, 95]);
+  const d = [...calm, ...rows, ...after].map(([open, high, low, close], i) => ({ time: i * 24 * H, open, high, low, close }));
+  const n = Z.near({ "1w": [], "1d": d, "4h": [], "1h": [] }, 105.14, { h4: 1.41, d1: 3.9 }), z = n.held || n.supply.box;
+  assert.deepEqual([z.lo, z.hi], [105.45, 109.73]);
+});
+
+test("near: in a range the whole 4H pause is the box, never the last pause inside it (his demand of 24 Dec 2026)", () => {
+  const four = [[96.67, 97.69, 96.2, 97.29], [97.3, 99.19, 97.29, 99.06], [99.06, 99.2, 97.65, 98.04], [98.05, 99.6, 97.17, 99.41], [99.41, 101.54, 99.06, 100.61], [100.61, 100.62, 99.07, 100.5], [100.45, 101.19, 99.91, 100.28], [100.29, 105.62, 100.29, 105.14]];
+  const one = [[100.1, 100.2, 99.0, 100.1], [100.0, 101.19, 99.9, 101.0], [101.0, 101.0, 100.15, 100.25], [100.25, 100.58, 99.91, 100.28], [100.29, 101.24, 100.29, 101.09], [101.09, 102.73, 101.09, 102.46], [102.46, 105.62, 102.44, 105.14]];
+  const made = (rows, step) => [...Array.from({ length: 20 }, () => [96.3, 97, 95.8, 96.3]), ...rows].map(([open, high, low, close], i) => ({ time: i * step, open, high, low, close }));
+  const n = Z.near({ "1w": [], "1d": [], "4h": made(four, 4 * H), "1h": made(one, H) }, 105.14, { h4: 1.41, d1: 3.9 });
+  assert.deepEqual([n.demand.box.tf, n.demand.box.lo, n.demand.box.hi], ["4h", 99.06, 101.54]);
+});
+
+test("near: a 1H zone with a fresh 4H range right behind it gives way to the range, on both sides (24 Dec 2026)", () => {
+  const four = [[97.05, 97.24, 96.11, 96.72], [96.85, 96.94, 94.56, 95], [94.94, 95.58, 94.72, 95.04], [94.96, 95.21, 94.09, 94.42], [94.39, 95.79, 94.38, 95.45], [95.46, 95.74, 94.95, 95.53], [95.5, 95.67, 94.11, 94.4],
+    [94.32, 97.13, 94.3, 96.29], [96.23, 96.85, 95.25, 96.13], [96.19, 96.24, 95.32, 96.05], [96.05, 96.16, 95.42, 95.69], [95.68, 97.27, 95.51, 96.53], [96.6, 97.65, 95.24, 95.67], [95.65, 95.78, 93.88, 95.17], [95.13, 98.54, 94.85, 98.54], [98.53, 102.17, 98.52, 100.85], [100.98, 101.47, 99.86, 100.62]];
+  const one = [[97, 98.3, 96.9, 98.2], [98.6, 99.4, 98.55, 99.3], [99.3, 100.2, 98.8, 98.9], [98.9, 100.43, 98.52, 99.9], [99.9, 102.17, 99.8, 102], [102, 102.1, 100.5, 100.7], [100.7, 100.8, 99.7, 99.84]];
+  const made = (rows, step, turned) => [...Array.from({ length: 20 }, () => [97, 98, 96, 97]), ...rows].map(([open, high, low, close], i) => turned ? { time: i * step, open: 200 - open, high: 200 - low, low: 200 - high, close: 200 - close } : { time: i * step, open, high, low, close });
+  for (const turned of [false, true]) {
+    const n = Z.near({ "1w": [], "1d": [], "4h": made(four, 4 * H, turned), "1h": made(one, H, turned) }, turned ? 100.16 : 99.84, { h4: 1.86, d1: 5 }), b = (turned ? n.supply : n.demand).box;
+    assert.ok(b && b.tf === "4h" && Math.abs((turned ? 200 - b.hi : b.lo) - 93.88) < 1e-9 && Math.abs((turned ? 200 - b.lo : b.hi) - 97.65) < 1e-9, JSON.stringify(b));
+  }
 });
