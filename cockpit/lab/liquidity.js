@@ -5,25 +5,32 @@
 //   2 taken    the run up since the last CHoCH up traded through it. The highest wick is the point of the V
 //   3 back     a candle closed under the level again
 //   4 choch    Nexus writes a CHoCH down on this timeframe
-//   5 gap      the way down left a gap by Nexus' own rule: a strong candle whose neighbours do not touch. This file finds it, the
-//              chart's layer stays off
-//   6 return   an order waits at the near edge of the gap, the stop behind the point of the V and
-//              behind the whole 4H zone it stands in, as in his own trades, the target before the next 4H zone
-// 2 to 5 may come in any order after the point. The last one makes it ready. A higher point, a CHoCH the other way or a close through the
+//   5 return   an order waits where price comes back to. His three places (23 Dec 2026: "wait for the price to come back to the same level
+//              of the choch line, or ... FVG ... or Fibb ... 0.5 ... it'll be perfect if all sit in the same place"): the near edge of the
+//              gap, then the CHoCH line, then 0.5 of the leg: the first that is outside a 4H zone against it and pays 1R. The gap is by
+//              Nexus' own rule, a strong candle whose neighbours do not touch, found here, the chart's layer stays off. The order stands
+//              at the CHoCH's close: his SOL short was filled two minutes after it. A gap left later, before price came back, moves the
+//              order there (the same CHoCH told again, moved: true): 24 Dec 2026, "better entry could have been here where a FVG was
+//              shown". order.with names the other places that lie within half an average candle of it.
+//              The stop behind the point of the V and the place it stands in, the target before the next 4H zone, both by the one piece
+//              that learned them from his trades (exits in his-way.js)
+// 2 to 4 may come in any order after the point. The last one makes it ready. A higher point, a CHoCH the other way or a close through the
 // gap ends the story. What only weighs is a fact and forbids nothing: the 4H zone at the point, the EMAs, the swing, the bias, the hour.
 //
 //   stories({ bars, from, tfs }) -> [{ t, tf, dir, choch, point, taken, gap, missing, facts, order, why }], oldest first
 //     t        when it was ready, or when the CHoCH closed for one that never was. missing: what it never had
 //     order    { entry, stop, target, r, until } or null with why
+//     v        the shape of the turn: { word: "V" | "small" | "slow back" | "slow in" | "wide" | "U", depth, in, out, ... } (v-shape.js)
+//     moved    true: the order of this CHoCH, told before and not filled, now waits at a gap left since
 //     since    when it was ready in the night, for one that still stood at 08:00: t is 08:00 then
-//     good     what makes it a strong one, of three: a big level (a session's or more), a 4H zone, a kill zone. It ranks, it forbids nothing
+//     good     what makes it a strong one, of five: a big level (a session's or more), a 4H zone, a kill zone, force (a gap or a true V)
+//              and the 4H structure with it. It ranks, it forbids nothing: his own SOL short had no gap, no clean V and no kill zone
 // Closed candles alone are read, and a later one never changes a story already told as ready (lab/tests/liquidity.test.js).
 "use strict";
-const E = require("../engine/market.js"), M = require("../engine/map-events.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js");
+const E = require("../engine/market.js"), M = require("../engine/map-events.js"), O = require("../engine/nexus-overlay.js"), C = require("./card.js"), W = require("./his-way.js"), V = require("./v-shape.js");
 const TF = { "5m": 300000, ...require("./reader.js").TF };
-const OPEN = 8 * 60, SHUT = 22 * 60, H4 = TF["4h"];
+const OPEN = 8 * 60, SHUT = 22 * 60;
 const BIG = /week|yesterday|equal|Asia|London|New York/;
-const STOP_ROOM = 0.02, TARGET_ROOM = 0.03; // of the risk, as lab/his-way.js
 const PERIODS = [["1w", "last week's high", "last week's low"], ["1d", "yesterday's high", "yesterday's low"], ["4h", "the last 4H high", "the last 4H low"]];
 const NAMES = Object.fromEntries(O.SETTINGS.sessions.map((s) => [s.key, s.name]));
 
@@ -45,12 +52,12 @@ function levels(bars, tf, dir) {
   return list.filter((l) => l.takenAt !== null);
 }
 
-function onOne(bars, from, tf) {
+function onOne(bars, from, tf, sides) {
   const low = bars[tf], ms = TF[tf], out = [], inner = {}, ema = {}, atr = C.atrs(low);
   for (const k of new Set([tf, "15m", "1h", "4h", "1d"])) { inner[k] = M.events(bars[k], k, ["internal"]); ema[k] = E.emaChannelSeries(bars[k]); }
   const swing = Object.fromEntries([tf, "1h"].map((k) => [k, M.events(bars[k], k, ["swing"]).filter((e) => e.kind === "bias")])), gaps = M.events(low, tf, ["fvg"]);
   const last = (list, t) => (list.findLast((e) => e.knownAt <= t) || { dir: 0 }).dir, emaAt = (k, t) => { const i = C.count(bars[k], TF[k], t) - 1; return i < 0 ? 0 : ema[k][i].state; };
-  const zones = W.pauses(bars["4h"], H4), stands = (z, t) => z.knownAt <= t && (z.brokenAt === null || z.brokenAt > t), breaks = inner[tf].filter((e) => e.kind === "choch");
+  const breaks = inner[tf].filter((e) => e.kind === "choch");
   const rest = { 1: levels(bars, tf, 1), "-1": levels(bars, tf, -1) };
 
   for (const e of breaks) {
@@ -61,6 +68,7 @@ function onOne(bars, from, tf) {
     const point = { t: low[at].time, p: worst(low[at]) }, turned = breaks.find((x) => x.dir === -d && x.knownAt > e.knownAt);
     const taken = rest[d].filter((l) => l.takenAt >= low[first].time && l.takenAt <= point.t);
     const mine = gaps.filter((g) => g.kind === "fvg" && g.dir === d && g.drawnAt >= point.t), over = new Set();
+    const v = V.shape(low, at, shut - 1, e.level, d, atr[at]);
     let got = null, gap = null;
     // the moment the last of the four is there
     for (let i = at; i < low.length; i++) {
@@ -69,45 +77,66 @@ function onOne(bars, from, tf) {
       for (const g of mine) if (g.knownAt <= t && s(c.close) < s(d === 1 ? g.lo : g.hi)) over.add(g);
       if (i < shut - 1) continue; // a gap closed through before the CHoCH is over too
       gap = mine.findLast((g) => g.knownAt <= t && !over.has(g)) || null;
-      if (gap && taken.some((l) => s(c.close) > s(l.p))) { got = { i, t }; break; }
+      if (taken.some((l) => s(c.close) > s(l.p))) { got = { i, t }; break; }
     }
     // ready in the night: the one that still stands at 08:00 is his at 08:00 (24 Dec 2026: a clean short of 07:15 was never told)
+    const best = (n) => Math.max(...low.slice(at, n + 1).map((c) => s(d === 1 ? c.high : c.low))); // the furthest price of the leg by a candle
+    const places = (n, gap) => [...(gap ? [["gap", d === 1 ? gap.hi : gap.lo]] : []), ["line", e.level], ["half", d * ((s(point.p) + best(n)) / 2)]].filter(([, p]) => s(low[n].close) > s(p));
     const early = got && C.minutes(got.t) < OPEN ? got.t + (OPEN - C.minutes(got.t)) * 60000 : null;
     if (early && low.at(-1).time + ms >= early) {
-      const n = C.count(low, ms, early), night = low.slice(got.i + 1, n), near = d === 1 ? gap.hi : gap.lo;
+      const n = C.count(low, ms, early), night = low.slice(got.i + 1, n), near = (places(n - 1, gap)[0] || [0, low[n - 1].close])[1];
       if (!(turned && turned.knownAt <= early) && night.every((c) => s(worst(c)) >= s(point.p) && s(worst(c)) > s(near))) got = { i: n - 1, t: early, since: got.t };
     }
+    const tell = (got, gap, moved) => {
     const t = got ? got.t : e.knownAt, close = low[C.count(low, ms, t) - 1].close, back = taken.filter((l) => s(close) > s(l.p));
-    const missing = [...(taken.length ? (back.length ? [] : ["back"]) : ["taken"]), ...(got || (gap && gap.knownAt <= t) ? [] : ["gap"])];
-    const held = zones.filter((z) => z.dir === d && stands(z, point.t) && stands(z, t) && point.p >= z.lo && point.p <= z.hi); // zones that lie over each other are one place
-    const place = held.length ? { lo: Math.min(...held.map((z) => z.lo)), hi: Math.max(...held.map((z) => z.hi)), t: Math.min(...held.map((z) => z.t)) } : null;
+    const missing = taken.length ? (back.length ? [] : ["back"]) : ["taken"];
+    if (!got && !missing.length) missing.push("held"); // a later candle broke the point before price closed back
+    const side = { exits: sides[d], turn: { low: d * point.p, lowAt: point.t, whole: false } }; side.place = side.exits.placeOf(side.turn, t);
+    const p = side.place && side.place.entered ? side.place : null, place = p && { tf: p.tf, what: p.what, lo: d === 1 ? p.lo : -p.hi, hi: d === 1 ? p.hi : -p.lo, t: p.t };
     const facts = {
-      place: place ? { tf: "4h", lo: place.lo, hi: place.hi, t: place.t } : null, killzone: E.sessionOf(t), ema: d * emaAt(tf, t) || 0, swing: d * last(swing[tf], t) || 0,
+      place, killzone: E.sessionOf(t), ema: d * emaAt(tf, t) || 0, swing: d * last(swing[tf], t) || 0,
       "15m": d * last(inner["15m"], t) || 0, "1h": d * last(inner["1h"], t) || 0, "4h": d * last(inner["4h"], t) || 0, "1d": d * last(inner["1d"], t) || 0,
       leg: Math.abs(e.level - point.p) / atr[at],
     };
-    const good = [back.some((l) => BIG.test(l.name)) && "level", place && "place", facts.killzone && "killzone"].filter(Boolean);
-    const story = { t, tf, dir: d, choch: { t: e.knownAt, level: e.level, from: e.pivotAt }, point, from: low[first].time, taken: back.length ? back.map(({ name, p, at: a, takenAt }) => ({ name, p, at: a, takenAt })) : [], gap: got ? { lo: gap.lo, hi: gap.hi, t: gap.drawnAt, knownAt: gap.knownAt } : null, missing, facts, good, since: got && got.since ? got.since : null, order: null, why: null };
-    out.push({ ...story, ...(got ? plan(story, close, zones.filter((z) => z.dir === -d && stands(z, t)), t, place) : { why: "not ready" }) });
+    const good = [back.some((l) => BIG.test(l.name)) && "level", place && "place", facts.killzone && "killzone", ((got && gap) || v.word === "V") && "force", facts["4h"] === 1 && "bias"].filter(Boolean);
+    const story = { t, tf, dir: d, choch: { t: e.knownAt, level: e.level, from: e.pivotAt }, point, from: low[first].time, taken: back.length ? back.map(({ name, p, at: a, takenAt }) => ({ name, p, at: a, takenAt })) : [], v, gap: got && gap ? { lo: gap.lo, hi: gap.hi, t: gap.drawnAt, knownAt: gap.knownAt } : null, missing, facts, good, since: got && got.since ? got.since : null, moved, order: null, why: null };
+    const all = { ...story, ...(got ? plan(story, close, t, places(got.i, gap), atr[at], side) : { why: "not ready" }) };
+    const part = place && side.place.part; // of a tall zone the part the stop stands behind, known once the order is asked
+    if (part) place.part = d === 1 ? { lo: part.lo, hi: part.hi } : { lo: -part.hi, hi: -part.lo };
+    return all;
+    };
+    const told = tell(got, gap, false); out.push(told);
+    if (!told.order || told.order.at === "gap") continue;
+    // the order waits elsewhere: a gap left before price is back moves it there, once
+    for (let i = got.i + 1; i < low.length; i++) {
+      const c = low[i], t = c.time + ms;
+      if (t > told.order.until || s(worst(c)) <= s(told.order.entry) || s(d === 1 ? c.high : c.low) >= s(told.order.target) || s(worst(c)) < s(point.p) || (turned && turned.knownAt <= t)) break;
+      const late = mine.find((g) => g.knownAt === t), next = late && tell({ i, t }, late, true);
+      if (next && next.order && next.order.at === "gap") { out.push(next); break; }
+    }
   }
   return out;
 }
 
-// the order at the near edge of the gap, or why there is none
-function plan(e, close, against, t, place) {
-  const d = e.dir, s = (p) => d * p, now = C.minutes(t), entry = d === 1 ? e.gap.hi : e.gap.lo, far = place ? (d === 1 ? Math.min(place.lo, e.point.p) : Math.max(place.hi, e.point.p)) : e.point.p;
+// the order where price comes back to, or why there is none. The stop and the target are lab/his-way.js' own, learned from his trades
+function plan(e, close, t, places, atr, side) {
+  const d = e.dir, now = C.minutes(t);
   if (now < OPEN || now >= SHUT) return { why: "hours" };
-  if (s(close) <= s(entry)) return { why: "price is back in the gap already" };
-  const stop = far - d * STOP_ROOM * Math.abs(entry - far), risk = Math.abs(entry - stop);
-  const next = against.filter((z) => s(d === 1 ? z.hi : z.lo) > s(entry)).sort((a, b) => s(d === 1 ? a.lo : a.hi) - s(d === 1 ? b.lo : b.hi))[0];
-  if (!next) return { why: "no 4H zone to aim at" };
-  const target = (d === 1 ? next.lo : next.hi) - d * TARGET_ROOM * risk, r = (d * (target - entry)) / risk;
-  const goal = { lo: next.lo, hi: next.hi, t: next.t };
-  if (!(r >= 1)) return { why: r > 0 ? "under 1R" : "inside a 4H zone against it", goal };
-  return { goal, order: { entry, stop, target, r, until: t + (SHUT - now) * 60000 } };
+  if (!places.length || (e.gap && places[0][0] !== "gap")) return { why: "price is back already" };
+  const { exits, turn, place } = side, flip = (z) => (z ? { ...z, lo: d === 1 ? z.lo : -z.hi, hi: d === 1 ? z.hi : -z.lo } : null);
+  let first = null;
+  for (const [at, entry] of places) {
+    const got = exits.orderAt(d * entry, turn, place, t, d * close), o = got.order;
+    if (!o) { first ??= { why: got.why, goal: flip(got.against || got.goal) }; continue; }
+    return { used: flip(got.used), order: { entry, stop: d * o.stop, target: d * o.target, r: o.r, until: t + (SHUT - now) * 60000, at, with: places.filter(([k, p]) => k !== at && Math.abs(p - entry) <= atr / 2).map(([k]) => k) } };
+  }
+  return first;
 }
 
-const stories = ({ bars, from, tfs = ["15m", "5m"] }) => tfs.filter((tf) => bars[tf]).flatMap((tf) => onOne(bars, from, tf)).sort((a, b) => a.t - b.t || (a.tf < b.tf ? -1 : 1));
+const stories = ({ bars, from, tfs = ["15m", "5m"] }) => {
+  const down = Object.fromEntries(Object.entries(bars).map(([tf, b]) => [tf, b.map(W.over)])), sides = { 1: W.exits(bars), "-1": W.exits(down) }; // a sell is a buy on the market turned over
+  return tfs.filter((tf) => bars[tf]).flatMap((tf) => onOne(bars, from, tf, sides)).sort((a, b) => a.t - b.t || (a.tf < b.tf ? -1 : 1));
+};
 module.exports = { stories, levels };
 
 if (require.main === module) {

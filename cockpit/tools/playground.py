@@ -1895,20 +1895,37 @@ def best_levels(taken):
     return out[:2]
 
 
+def stand(p):
+    """The place a turn stands in, by name: "4H zone", "1H gap"."""
+    return f"{NAMES.get(p['tf'], p['tf'].upper())} {'FVG' if p.get('what') == 'gap' else 'zone'}"
+
+
+SHAPE = {
+    "V": "A clean V: as fast back as it came",
+    "slow back": "In fast, back slowly: no clean V",
+    "slow in": "In slowly, back fast: no clean V",
+    "wide": "A wide turn, no sharp V",
+    "U": "Price rested at the bottom: a U, no V",
+    "small": "A small turn, no clean V",
+}
+
+
 def weighs(e):
     """What Nexus says for and against the trade, in words. It only weighs: nothing here forbids an entry."""
     f = e["facts"]
     tf = NAMES.get(e["tf"], e["tf"])
     says = [(f"{tf} EMAs", f["ema"]), (f"{tf} swing", f["swing"])]
     says += [(n, f[k]) for n, k in (("1H", "1h"), ("4H", "4h"), ("daily", "1d"))]
-    yes = (["the 4H zone"] if f["place"] else []) + [n for n, v in says if v == 1]
+    yes = ([f"the {stand(f['place'])}"] if f["place"] else []) + [
+        n for n, v in says if v == 1
+    ]
     yes += [f"{kz} session"] if (kz := KILLZONES.get(f["killzone"])) else []
     no = [n for n, v in says if v == -1]
     return " ".join(f"{a}: {', '.join(b)}." for a, b in (("For it", yes), ("Against", no)) if b)  # fmt: skip
 
 
 KILLZONES = {"London": "London", "NYAM": "New York AM", "NYPM": "New York PM"}
-LACKS = {"taken": "no liquidity was taken before it", "back": "price has not closed back past the level", "gap": "no strong FVG after the turn"}  # fmt: skip
+LACKS = {"held": "the turn did not hold", "taken": "no liquidity was taken before it", "back": "price has not closed back past the level"}  # fmt: skip
 
 
 def cmd_liquidity(a):
@@ -1938,7 +1955,17 @@ def no_order(e):
     side, z = "supply" if e["dir"] == 1 else "demand", e.get("goal")
     if e["why"] == "under 1R" and z:
         return f"the 4H {side} at {z['lo' if e['dir'] == 1 else 'hi']:.2f} is too close, under 1R"  # fmt: skip
+    if e["why"] == "inside an opposite 4H zone" and z:
+        return f"the way back lies inside the 4H {side} {z['lo']:.2f} to {z['hi']:.2f}"  # fmt: skip
     return e["why"]
+
+
+BACK = {"gap": "the FVG", "line": "the CHoCH line", "half": "half of the leg"}
+
+
+def at_place(o):
+    """Where the order waits, with the other places that lie there too."""
+    return BACK[o["at"]] + (f", where {' and '.join(BACK[x] for x in o['with'])} lie{'' if len(o['with']) > 1 else 's'} too" if o["with"] else "")  # fmt: skip
 
 
 def draw_story(w, e, bars):
@@ -1976,24 +2003,27 @@ def draw_story(w, e, bars):
         add(w, d)
     if levels:
         tell(w, f"Liquidity: price ran {'over' if down else 'under'} {' and '.join(x['name'] for x in levels)}, then closed back.")  # fmt: skip
-    leg = [c for c in bars[tf] if e["from"] <= c[0] <= e["point"]["t"]]
-    low = min(leg, key=lambda c: c[3]) if down else max(leg, key=lambda c: c[2])
-    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[tf][-1][4]}], color=GLOW, width=10)  # fmt: skip
-    tell(w, f"The V: in fast, out fast. Its point is {e['point']['p']:.2f}." if e["facts"]["leg"] >= 2 else f"The turn: its point is {e['point']['p']:.2f}.")  # fmt: skip
+    # both arms between the same two prices, so a V looks like a V and never like a checkmark (the trader, 24 Dec 2026)
+    v = e["v"]
+    line([{"t": min(v["from"], e["point"]["t"] - TF_MIN[tf] * MIN), "p": v["level"]}, e["point"], {"t": v["to"], "p": v["level"]}], color=GLOW, width=10)  # fmt: skip
+    tell(w, f"{SHAPE[v['word']]}. Its {'top' if down else 'low'} is {e['point']['p']:.2f}.")  # fmt: skip
     line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=GLOW, width=10)  # fmt: skip
     tell(w, f"{tf} CHoCH {'down' if down else 'up'} at {said_at(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
     if e["missing"]:
         print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
         tell(w, f"No {side} yet: {', '.join(LACKS[x] for x in e['missing'])}.")
         return
-    lo, hi = e["gap"]["lo"], e["gap"]["hi"]
-    his = [sorted(p["p"] for p in d["points"]) for d in P.drawings(w["id"])["mine"] if d.get("tool") == "rect" and len(d.get("points") or []) == 2]  # fmt: skip
-    if not any(min(hi, b) - max(lo, x) >= 0.5 * max(hi - lo, b - x) for x, b in his):
-        pts = [{"t": e["gap"]["t"], "p": hi}, {"t": now + 24 * ms, "p": lo}]
-        d = made("rect", pts, now, f"{tf} FVG", mark=True, seen=now)
-        d["style"].update(fill="rgba(103, 58, 183, 0.12)", border=MARK, width=1)
-        add(w, d)
-    tell(w, f"The strong candle left an FVG, {lo:.2f} to {hi:.2f}. Now price has to come back to it.")  # fmt: skip
+    if e["gap"]:
+        lo, hi = e["gap"]["lo"], e["gap"]["hi"]
+        his = [sorted(p["p"] for p in d["points"]) for d in P.drawings(w["id"])["mine"] if d.get("tool") == "rect" and len(d.get("points") or []) == 2]  # fmt: skip
+        if not any(
+            min(hi, b) - max(lo, x) >= 0.5 * max(hi - lo, b - x) for x, b in his
+        ):
+            pts = [{"t": e["gap"]["t"], "p": hi}, {"t": now + 24 * ms, "p": lo}]
+            d = made("rect", pts, now, f"{tf} FVG", mark=True, seen=now)
+            d["style"].update(fill="rgba(103, 58, 183, 0.12)", border=MARK, width=1)
+            add(w, d)
+        tell(w, f"The strong candle left an FVG, {lo:.2f} to {hi:.2f}.")
     words = weighs(e)
     print(words)
     tell(w, words)
@@ -2009,14 +2039,25 @@ def draw_story(w, e, bars):
         put_pos(w, side, o["entry"], o["stop"], o["target"], got)
         add(w, {**got[0], "by": "liquidity"})
         P.send_to(w["id"], now, tf, WIDE * ms, zones=True)
-        tell(w, f"{side.capitalize()}: a limit at the FVG, the stop behind the point{' and its 4H zone' if e['facts']['place'] else ''}, {o['r']:.1f}R.")  # fmt: skip
+        if e.get("used"):  # the target lies past a zone on the chart: why must be told
+            edge = e["used"]["hi" if down else "lo"]
+            said = f"Price came into the 4H {'demand' if down else 'supply'} at {edge:.2f} twice in the day before, so the target is the next zone."
+            print(said)
+            tell(w, said)
+        tell(w, f"{side.capitalize()}: a limit at {at_place(o)}, the stop behind the {'top' if down else 'low'}{' and its ' + stand(e['facts']['place']) if e['facts']['place'] else ''}, {o['r']:.1f}R.")  # fmt: skip
         return True
     return False
 
 
 # ---- a day told by code: top down, A and B, and the entries of liquidity on the 5m and the 15m (24 Dec 2026)
-GOOD = {"level": "a big level", "place": "a 4H zone", "killzone": "a kill zone"}
-STRONG = 2  # of the three. Under it the trade is told and left, for a better one
+GOOD = {
+    "level": "a big level",
+    "place": "a zone",
+    "killzone": "a kill zone",
+    "force": "a strong way back",
+    "bias": "the 4H with it",
+}
+STRONG = 3  # of the five: every trade the trader showed has three or more (lab/shown.py, 24 Dec 2026). Under it the trade is told and left, for a better one
 
 
 def cmd_day(a):
@@ -2040,7 +2081,9 @@ def cmd_day(a):
     shown(w)
     got, _ = liquidity_of(w, end, ["15m", "5m"])
     # a 15m CHoCH is told as it closes, whatever comes of it: what became of it later is not known there
-    steps = [(e["choch"]["t"], 0, e) for e in got if e["tf"] == "15m"]
+    steps = [
+        (e["choch"]["t"], 0, e) for e in got if e["tf"] == "15m" and not e.get("moved")
+    ]
     steps += [(e["t"], 1, e) for e in got if not e["missing"]]
     for t, ready, e in sorted(steps, key=lambda x: x[:2]):
         w = here()
@@ -2072,6 +2115,14 @@ def cmd_day(a):
         print(f"{clock(t, start)}: {e['tf']} {side} with {', '.join(good)}.")
         _, bars = liquidity_of(w, t, [e["tf"]])
         draw_story(w, e, bars)
+        # not filled when a gap comes: the one order moves there (24 Dec 2026, "where a FVG was shown")
+        late = next((x for x in got if x.get("moved") and (x["tf"], x["dir"], x["choch"]) == (e["tf"], e["dir"], e["choch"]) and x["t"] > t), None)  # fmt: skip
+        if late:
+            w = play_on(here(), late["t"])
+            print(f"{clock(late['t'], start)}: an FVG was left, the order moves to it.")
+            tell(w, "Price is not back yet and left an FVG: the order moves to it.")
+            _, bars = liquidity_of(w, late["t"], [e["tf"]])
+            draw_story(w, late, bars)
         cmd_play(argparse.Namespace(days=None, script=True))
         shown(w)
         print("Stopped at the end of this trade. On his word: day --on")

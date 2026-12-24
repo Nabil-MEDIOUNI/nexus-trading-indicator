@@ -25,6 +25,12 @@ drawings, not from what others teach. **This page leads. Where another page says
 | Then | A close over the line, 100.39 | A close over the line, 98.98 |
 | The way back | 100.22, line and half filled | 98.90 the same evening: 0.12 short of the half. The half filled at 04:52, outside his hours |
 
+## His short at the FVG, 24 December 2026 (day 98e07181bf, Wednesday)
+
+15:30, a limit at the 15m FVG's lower edge 101.746, the stop 103.06 behind the top, the target 99.25 before the 4H demand: 1.90R, filled 15:42,
+reached 17:37. He named the place ("better entry could have been here where a FVG was shown and wait for price to mitigate it"), the stop
+and target came from the rules below. The code gives 101.746 / 103.058 / 99.253. His SOL order: 94.630 / 98.067 / 90.903.
+
 ## The rules this gives
 
 1. **The turn (15m):** a low, a bounce, a higher low, then a close over the bounce's high. The line is that bounce's high. Not the far

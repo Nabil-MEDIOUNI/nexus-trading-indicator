@@ -51,6 +51,8 @@ mistakes, `references/mistakes.md`. Which Nexus features help, counted on years:
 behind it as an outline (the magnet). Never two tall boxes with a sliver between. A and B always both. Say one line with each step (`--say`). `script --show` does all of it without AI. It stops where a trade ended, won or lost. Only on his word: `script --show --on`.
 How far a script can be trusted and where he steps in: `references/automation.md`.
 
+**Before any script is written or changed:** `references/concepts.md` (every concept, its rule, its check), and after it `python cockpit/lab/shown.py` (his own trades, asked of the reader).
+
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).
 
 **To train or test reading and drawing, concept by concept, read `references/backbone.md`. It comes before everything else (24 Dec 2026).**

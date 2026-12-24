@@ -593,7 +593,8 @@ class ClaudesCommands(base.ServerCase):
             "choch": {"t": now - q, "level": 105.0, "from": now - 7 * q}, "gap": {"lo": 103.0, "hi": 104.0, "t": now - 3 * q, "knownAt": now}, "missing": [], "why": None,
             "taken": [{"name": "a 15m swing high", "p": 108.0, "at": now - 20 * q, "takenAt": now - 6 * q}, {"name": "yesterday's high", "p": 109.0, "at": now - 60 * q, "takenAt": now - 6 * q}, {"name": "the London high", "p": 109.0, "at": now - 50 * q, "takenAt": now - 6 * q}],
             "facts": {"place": None, "killzone": "NYAM", "ema": 1, "swing": -1, "15m": 1, "1h": -1, "4h": 0, "1d": 1, "leg": 3.0},
-            "order": {"entry": 103.0, "stop": 110.2, "target": 90.0, "r": 1.8},
+            "order": {"entry": 103.0, "stop": 110.2, "target": 90.0, "r": 1.8, "at": "gap", "with": ["line"]},
+            "v": {"word": "slow back", "from": now - 9 * q, "to": now - 2 * q, "level": 105.0},
         }  # fmt: skip
 
         def node(ask, script="read-chart.js"):
@@ -613,12 +614,26 @@ class ClaudesCommands(base.ServerCase):
             self.assertIn("15m FVG", words)
             self.assertEqual([w for w in words if w and "taken" in w], ["Yesterday's high, taken"])  # fmt: skip
             self.assertEqual([d["points"][0]["p"] for d in drawn if d["tool"] == "short"], [103.0])  # fmt: skip
+            v = [d["points"] for d in drawn if len(d["points"]) == 3 and d["points"][1]["p"] == 110.0]  # fmt: skip
+            self.assertEqual([(p[0]["p"], p[2]["p"]) for p in v], [(105.0, 105.0)])  # a V with two arms of one height, never a checkmark  # fmt: skip
             # told again it takes its own drawings along, never two of one
             self.said("liquidity")
             self.assertEqual(len(T.on_day(T.here())), len(drawn))
             # not ready: what is missing is said, and no order is drawn
-            story.update(missing=["gap"], order=None)
-            self.assertIn("Not ready: no strong FVG", self.said("liquidity"))
+            story["used"] = {"tf": "4h", "lo": 95.0, "hi": 99.0, "t": now - 90 * q}
+            self.assertIn(
+                "the 4H demand at 99.00 twice in the day before, so the target is the next zone",
+                self.said("liquidity"),
+            )
+            story.update(gap=None, order={**story["order"], "at": "line", "with": []})
+            self.said(
+                "liquidity"
+            )  # no gap: the order waits at the line, and no FVG is drawn
+            self.assertNotIn("15m FVG", [d["style"].get("text") for d in T.on_day(T.here())])  # fmt: skip
+            story.update(missing=["back"], order=None)
+            self.assertIn(
+                "Not ready: price has not closed back", self.said("liquidity")
+            )
             self.assertFalse([d for d in T.on_day(T.here()) if d["tool"] == "short"])
 
     def test_the_day_by_code_takes_the_first_strong_story_and_stops_at_its_end(self):
@@ -632,17 +647,19 @@ class ClaudesCommands(base.ServerCase):
                 "t": t, "tf": "15m", "dir": -1, "from": t - 40 * q, "point": {"t": t - 5 * q, "p": entry * 1.01}, "good": good, "missing": [], "why": None,
                 "choch": {"t": t - q, "level": entry, "from": t - 7 * q}, "gap": {"lo": entry, "hi": entry * 1.001, "t": t - 3 * q, "knownAt": t}, "taken": [],
                 "facts": {"place": None, "killzone": None, "ema": 0, "swing": 0, "15m": 0, "1h": 0, "4h": 0, "1d": 0, "leg": 3.0},
-                "order": {"entry": entry, "stop": entry * 1.02, "target": entry * 0.9, "r": 5.0},
+                "order": {"entry": entry, "stop": entry * 1.02, "target": entry * 0.9, "r": 5.0, "at": "gap", "with": []},
+                "v": {"word": "V", "from": t - 8 * q, "to": t - 2 * q, "level": entry},
             }  # fmt: skip
 
-        weak, strong = story(eight + 4 * q, ["level"], price * 1.001), story(eight + 8 * q, ["level", "place"], price * 1.001)  # fmt: skip
-        never = {**story(eight + 6 * q, [], price), "missing": ["gap"], "order": None}
+        weak, strong = story(eight + 4 * q, ["level"], price * 1.001), story(eight + 8 * q, ["level", "place", "bias"], price * 1.001)  # fmt: skip
+        late = {**strong, "t": strong["t"] + 2 * q, "moved": True}
+        never = {**story(eight + 6 * q, [], price), "missing": ["back"], "order": None}
         real, played = T.ask_node, []
 
         def node(ask, script="read-chart.js"):
             if "liquidity" not in script:
                 return real(ask, script)
-            return json.dumps([weak, never, strong] if len(ask["tfs"]) == 2 else [strong])  # fmt: skip
+            return json.dumps([weak, never, strong, late] if len(ask["tfs"]) == 2 else [late if ask["bars"]["15m"][-1][0] + q >= late["t"] else strong])  # fmt: skip
 
         with (
             unittest.mock.patch.object(T, "ask_node", node),
@@ -654,9 +671,10 @@ class ClaudesCommands(base.ServerCase):
             said = self.said("day", "--walk", "0")
             self.assertIn("no trade: a big level behind it, we wait for more", said)
             self.assertEqual(said.count("a warning, not yet an entry"), 3)  # one that never came good is told as every other  # fmt: skip
-            self.assertIn("15m short with a big level, a 4H zone.", said)
+            self.assertIn("15m short with a big level, a zone, the 4H with it.", said)
+            self.assertIn("an FVG was left, the order moves to it", said)
             self.assertIn("On his word: day --on", said)
-            self.assertEqual(played, [strong["t"]])
+            self.assertEqual(played, [late["t"]])
             self.assertEqual(len([d for d in T.on_day(T.here()) if d["tool"] == "short"]), 1)  # fmt: skip
             # on his word it goes on: the trade before is gone from the chart, and none before the moment comes again
             self.assertIn("His chart: 15m", self.said("day", "--on", "--to", "d+0 10:15"))  # fmt: skip

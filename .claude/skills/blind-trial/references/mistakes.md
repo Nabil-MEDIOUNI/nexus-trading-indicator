@@ -64,3 +64,6 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 29 | "Price is at the zone" said while price was only near it (his picture, 24 Dec) | 1 (the script) | Is a candle in it, and did price stay by it since? | The script and `lab/ways.py`, 24 Dec |
 | 30 | A way that breaks a zone stepped back into the middle of it | every chart at a zone before 24 Dec (164 of 164 asked) | Does it come back to the edge it broke, the retest? And does the way that holds stay out of the zone? | The script and `lab/ways.py`, 24 Dec |
 | 31 | A drawing fixed for one chart only | before | Did `python cockpit/lab/ways.py` ask it on random charts, and does it fail on the old drawing? | `lab/ways.py`, 24 Dec |
+| 32 | A new reader written without what the older one had learned: two of his three places to enter, his stop and his target were lost | 1 (24 Dec) | Did you read `concepts.md` first, and does `python cockpit/lab/shown.py` still find his trades? | `lab/shown.py`, one piece for stop and target, 24 Dec |
+| 33 | What only weighs made a must: no order without an FVG. His own SOL short had none | 1 (24 Dec) | Would his four orders pass this rule? | `lab/shown.py`, 24 Dec |
+| 34 | A checkmark drawn and called a V | every turn before 24 Dec | Do both arms end at the CHoCH line, and is it as fast back as it came? | `lab/v-shape.js`, 24 Dec |
