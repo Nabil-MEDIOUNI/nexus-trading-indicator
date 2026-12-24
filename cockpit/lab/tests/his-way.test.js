@@ -35,13 +35,11 @@ test("a market upside down gives the same turns upside down", () => {
 test("every order kept his rules", () => {
   for (const { low, b, turns } of runs) for (const e of turns.filter((x) => x.order)) {
     const d = e.dir, p = (x) => d * x, { entry, stop, target, r } = e.order, at = low.findIndex((c) => c.time + Q === e.t);
-    assert.ok(p(low.find((c) => c.time + Q === e.turnAt).close) > p(e.line) && p(e.higherLow) > p(e.low), "a close over the line after a higher low");
+    assert.ok(p(low.find((c) => c.time + Q === e.turnAt).close) > p(e.line) && (e.whole ? e.higherLow === e.low : p(e.higherLow) > p(e.low)), "a close over the line after a higher low");
     assert.ok(e.taken.includes("day") || p(e.bias["4h"]) === 1, "yesterday's level taken, or with the 4H");
     assert.ok(p(entry) <= p(low[at].close), "a limit on the way back");
-    const far = Math.min(p(e.low), e.place.entered ? p(d === 1 ? e.place.lo : e.place.hi) : Infinity), beyond = (x) => (x - p(stop)) / Math.abs(entry - stop);
-    // behind the place, or behind another untouched 4H zone that begins a little further on, never the place itself
-    const baits = W.pauses(b["4h"], 4 * 60 * MIN).filter((z) => z.dir === d && z.knownAt <= e.t && (e.place.entered || z.lo >= e.place.hi || z.hi <= e.place.lo) && p(d === 1 ? z.hi : z.lo) < far && far - p(d === 1 ? z.hi : z.lo) < 0.25 * (p(entry) - far)).map((z) => p(d === 1 ? z.lo : z.hi));
-    assert.ok([far, ...baits].some((x) => beyond(x) > 0.01 && beyond(x) < 0.03), `the stop stands ${beyond(far)} of the risk behind the place`);
+    const far = Math.min(p(e.low), e.place.entered || e.whole ? p(d === 1 ? e.place.lo : e.place.hi) : Infinity), beyond = (x) => (x - p(stop)) / Math.abs(entry - stop);
+    assert.ok(beyond(far) > 0.01 && beyond(far) < 0.03, `the stop stands ${beyond(far)} of the risk behind the place`);
     assert.ok(p(entry) <= p(e.line) + 1e-9 && p(entry) > p(e.higherLow), "at the line, or deeper on the way back");
     assert.ok(r >= 1 && Math.abs(r - (target - entry) / (entry - stop)) < 1e-9 && p(target) > p(low[at].close));
     assert.ok(e.until > e.t && e.until - e.t <= 14 * 60 * MIN);
@@ -153,7 +151,7 @@ test("the higher timeframe gives the place: with a 4H zone or gap at the low, th
 });
 
 test("no order stands inside a 4H zone against it, however often price was there", () => {
-  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order)) for (const z of W.pauses(b["4h"], H4)) {
+  for (const { b, turns } of runs) for (const e of turns.filter((x) => x.order && !x.whole)) for (const z of W.pauses(b["4h"], H4)) {
     const stands = z.dir !== e.dir && z.knownAt <= e.t && (z.brokenAt === null || z.brokenAt > e.t);
     assert.ok(!stands || e.order.entry < z.lo || e.order.entry > z.hi, `the entry ${e.order.entry} stood in ${z.lo} to ${z.hi}`);
   }
@@ -168,9 +166,9 @@ test("his own order and selections come out of the code", { skip: !fs.existsSync
     const e = W.turns({ bars: b, from: k.t - 3600000 }).filter((x) => x.dir === k.dir && x.tf === (k.tf || "15m")).at(-1);
     assert.ok(e, k.name);
     if (k.turn) for (const f of ["line", "higherLow"]) assert.ok(Math.abs(e[f] - k.turn[f]) < 0.01, `${k.name}: ${f} ${e[f]}`);
-    if (k.order && !k.loose) {
+    if (k.order) {
       const [entry, stop, target] = k.order, risk = Math.abs(entry - stop);
-      for (const [f, want] of Object.entries({ entry, stop, target })) assert.ok(Math.abs(e.order[f] - want) < 0.03 * risk, `${k.name}: ${f} ${e.order[f]}, his ${want}`);
+      for (const [f, want] of Object.entries({ entry, stop, target })) assert.ok(Math.abs(e.order[f] - want) < (k.loose ? 0.15 : 0.03) * risk, `${k.name}: ${f} ${e.order[f]}, his ${want}`);
     }
   }
 });

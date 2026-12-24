@@ -71,7 +71,7 @@ test("chop: hours that go back and forth, never a day that led somewhere, the sa
 
 test("three prices that meet, and a second turn at one place, asked a second way", () => {
   for (const { e, got, b } of all) {
-    const c = b[e.tf], i = c.findIndex((x) => x.time + (e.tf === "15m" ? Q : 4 * H) === e.turnAt), k = c.findIndex((x, n) => n <= i && x.time > e.lowAt && (e.dir === 1 ? x.low : x.high) === e.higherLow);
+    const c = b[e.tf], i = c.findIndex((x) => x.time + (e.tf === "15m" ? Q : 4 * H) === e.turnAt), k = c.findIndex((x, n) => n <= i && (e.whole ? x.time >= e.lowAt : x.time > e.lowAt) && (e.dir === 1 ? x.low : x.high) === e.higherLow);
     const leg = c.slice(k, i + 1), end = e.dir === 1 ? Math.max(...leg.map((x) => x.high)) : Math.min(...leg.map((x) => x.low));
     assert.ok(k > 0 && Math.abs(e.half - (end + e.higherLow) / 2) < 1e-9, "the half of the candles that turned");
     if (got.meet) assert.ok(got.gap && Math.abs(e.line - e.half) <= Math.abs(end - e.higherLow));

@@ -241,3 +241,6 @@ Written on 24 December 2026 before their results. Seen before: only how often ea
 
 So three prices that meet are no reason to take a turn. They lean the other way, which is not sure either. His sentence stays as how he
 reads an entry, it is no filter in the script.
+
+**The script since 04:50** (his Thursday read as he did, no second zone behind the stop): -0.106R a trade on 1,297, random -0.039R, better by -0.066R (t -1.4).
+Before: -0.095R on 1,252. Changed because his own trade says so, not for the money, and no edge either way.

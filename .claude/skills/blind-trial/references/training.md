@@ -109,6 +109,7 @@ His desk is 1111 and his chart is his. Readers use desks of their own, with thei
 | 7 | 3 new, two readers, after the backbone | the same bias on all 3, the nearest 4H supply on all 3 at 08:00 or once it closed | 9 turns by both, 3 by reader 1 alone, 4 by reader 2 alone | **2 of 3**: 1 the same order (target one cent apart), 1 left out by both. On the third two lines of the page contradicted each other | 1 (the sell of 11:15, -1R) | The stop where price never touched the place, a zone must be complete before the turn's high, the night's turns written down one by one. Script: a night turn keeps its own order. Then it set the readers' order too, and saw a night sell both had missed (never filled) |
 | 8 | 3 new, two readers | the same bias and nearest 4H places on all 3 | 11 turns by both on the first two charts, on the third only 1 | **2 of 3**: 1 the same order to the cent, 1 left out by both. On the third one sold a close to a new low (+1.8R), no turn by the page | 1 (that sell) | One average candle for all, printed by `candles`: a plain mean had split readers and script. Gaps and 4H turns are written down. `read` no longer calls an open candle closed, `show --tf` opens the timeframe. The script had two orders more (+1.29R and +2.10R): one lost to the wrong average, one stood on a gap no reader wrote down |
 | 9 | 3 new, two readers and the script, no rule changed for them | the same bias on all 3 | 12 turns by both, 3 by reader 1 alone, 4 by reader 2 alone | **3 of 3, and the script the same on all 3**: two left out, one sell at 99.46 (stops 100.16 to 100.20, -1R, right way too early) | none | Words only: an earlier touch does not count, a 4H gap forbids nothing |
+| 10 | 3 new, one reader and the script | not compared | not compared | **2 of 3 between reader and script**: the same sell to the cent (99.65, 101.12, 98.10, never filled), one left out by both. On the third the reader bought (+1.1R), the script saw a 4H supply 99.48 to 101.17, complete since 06:00, that left under 1R. By the page the script is right | 1 (that buy) | Our own rule of a second zone behind the stop is gone, a 4H change of character is read as his Thursday. The script's orders on the 15 charts of rounds 7 to 10 stay the same |
 
 What the script did on the same charts: round 1 one of three the same to the price as both readers (Monday), round 2 two of three the same as reader 1, none as
 reader 2. Its rules were made from these charts.
@@ -167,7 +168,7 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 | His clean setup of 21 December was coded, stopped half way and never counted | Counted at 04:39: none of its four ways passes (`features.md`) |
 | Four of the seven equal days are days both left out, only three are the same order | True. Equal orders and equal skips are counted apart from round 10 on |
 | `where-we-are.md` still waited for his word, `docs/lab-facts.md` still gave a withdrawn reason | Corrected |
-| The script misses the stop of his Thursday 4H short, one of his only two trades | Open, next |
+| The script misses the stop of his Thursday 4H short, one of his only two trades | Done at 04:50: entry, stop and target within 0.13 of the risk of his, held by a test |
 | Reader rounds that polish wording cost much and prove no money | One reader against the script from now on, not two |
 | The turn when line, gap and half meet was never counted, though he said "it'll be perfect" | Counted at 04:43: -0.324R on 112, no reason to take a turn |
 | The second turn at a 4H place, after the first one's low was passed | Counted at 04:43: no difference (t -0.3) |
@@ -176,9 +177,6 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 ## Open
 
 - The chart, seen by readers on 24 December: BOS and ChoCH names cover candles, session edges and EMA ends on 15m and 1H. New York Lunch is nearly white. A window made narrow leaves the candles at its left edge (390 px).
-
-- His 4H short of Thursday: the script now finds the same turn and line. Its stop does not come out: he set it over Wednesday's high, the script goes to the
-  far high of the whole fall.
 
 - His word on chart 6 (`his-trades.md`, "Open").
 - The script on round 1, its rules made from it, so no proof: his SOL order within 3 percent of the risk, both his selections on the
