@@ -48,7 +48,7 @@ and internal, the steps for a buy, the entry, the stop, the target, when to skip
 mistakes, `references/mistakes.md`. Which Nexus features help, counted on years: `references/features.md`.
 
 **The chart tells a story** (24 December): his chart opens a timeframe first, then its zones come, top down. One box a side near price, the bigger zone
-behind it as an outline (the magnet). Never two tall boxes with a sliver between. A and B always both. Say one line with each step (`--say`). `script --show` does all of it without AI.
+behind it as an outline (the magnet). Never two tall boxes with a sliver between. A and B always both. Say one line with each step (`--say`). `script --show` does all of it without AI. It stops where a trade ended, won or lost. Only on his word: `script --show --on`.
 How far a script can be trusted and where he steps in: `references/automation.md`.
 
 **Before an order:** `references/his-trades.md` first (his entry, stop and target, measured), then `references/confirmation.md` (the card) and `references/legs.md` (reversal, continuation, retracement, how to draw A and B).

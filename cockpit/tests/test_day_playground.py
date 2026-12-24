@@ -547,6 +547,80 @@ class ClaudesCommands(base.ServerCase):
             ends = [c[0] + ms * 60000 for c in asked[0]["bars"][tf]]
             self.assertTrue(ends and max(ends) <= max(w["moment"], w.get("far", 0)))
 
+    def test_the_script_stops_where_a_trade_ended_until_he_says_go_on(self):
+        T, q = self.t, 15 * 60000
+        eight = T.moment("d+0 08:00", T.here()["start"], None)
+        turn = lambda k: {"t": eight + k * q, "tf": "15m", "dir": 1, "place": None, "order": {"entry": 1, "stop": 0, "target": 2}}  # noqa: E731  # fmt: skip
+        turns, played, maps = [turn(1), turn(6)], [], []
+
+        def play(_):
+            w = T.here()
+            played.append(w["moment"])
+            T.P.send_to(w["id"], w["moment"] + 2 * q, "15m")
+
+        def on(w, t):
+            T.P.send_to(w["id"], t, "15m")
+            return T.here()
+
+        fakes = {
+            "his_turns": lambda *_: turns,
+            "play_on": on,
+            "cmd_play": play,
+            "script_map": lambda w, *_: maps.append(w["moment"]),
+        }
+        for name in ("draw_turn", "draw_order", "tell", "shown", "wipe", "on_tf"):
+            fakes[name] = lambda *_: None
+        for name in ("turn_words", "order_words"):
+            fakes[name] = lambda *_: ""
+        with unittest.mock.patch.multiple(T, **fakes):
+            self.said("script", "--show")
+            self.assertEqual(played, [eight + q])
+            self.assertEqual(T.here()["moment"], eight + 3 * q)
+            self.assertEqual(maps, [eight])  # nothing is redrawn over the trade
+            self.said("script", "--show", "--on")
+            self.assertEqual(played, [eight + q, eight + 6 * q])
+            self.assertEqual(maps, [eight, eight + 3 * q])
+
+    def test_liquidity_is_drawn_step_by_step_and_reads_nothing_after_the_moment(self):
+        T, q, asked = self.t, 15 * 60000, []
+        self.said("go", "d+0 12:00", "--tf", "15m")
+        w = T.here()
+        now = w["moment"]
+        with self.assertRaises(SystemExit):
+            self.said("liquidity")  # an ordinary blind day stays shut
+        story = {
+            "t": now, "tf": "15m", "dir": -1, "from": now - 40 * q, "point": {"t": now - 5 * q, "p": 110.0},
+            "choch": {"t": now - q, "level": 105.0, "from": now - 7 * q}, "gap": {"lo": 103.0, "hi": 104.0, "t": now - 3 * q, "knownAt": now}, "missing": [], "why": None,
+            "taken": [{"name": "a 15m swing high", "p": 108.0, "at": now - 20 * q, "takenAt": now - 6 * q}, {"name": "yesterday's high", "p": 109.0, "at": now - 60 * q, "takenAt": now - 6 * q}, {"name": "the London high", "p": 109.0, "at": now - 50 * q, "takenAt": now - 6 * q}],
+            "facts": {"place": None, "killzone": "NYAM", "ema": 1, "swing": -1, "15m": 1, "1h": -1, "4h": 0, "1d": 1, "leg": 3.0},
+            "order": {"entry": 103.0, "stop": 110.2, "target": 90.0, "r": 1.8},
+        }  # fmt: skip
+
+        def node(ask, script="read-chart.js"):
+            asked.append(ask)
+            return json.dumps([story])
+
+        with (
+            unittest.mock.patch.object(T, "ask_node", node),
+            unittest.mock.patch.object(T, "may_look", lambda _: True),
+        ):
+            said = self.said("liquidity")
+            self.assertIn("For it: 15m EMAs, daily, New York AM session. Against: 15m swing, 1H.", said)  # fmt: skip
+            for tf, ms in (("5m", 5), ("15m", 15), ("1h", 60), ("4h", 240)):
+                self.assertTrue(max(c[0] + ms * 60000 for c in asked[0]["bars"][tf]) <= now)  # fmt: skip
+            drawn = T.on_day(T.here())
+            words = [d["style"].get("text") for d in drawn]
+            self.assertIn("15m FVG", words)
+            self.assertEqual([w for w in words if w and "taken" in w], ["Yesterday's high, taken"])  # fmt: skip
+            self.assertEqual([d["points"][0]["p"] for d in drawn if d["tool"] == "short"], [103.0])  # fmt: skip
+            # told again it takes its own drawings along, never two of one
+            self.said("liquidity")
+            self.assertEqual(len(T.on_day(T.here())), len(drawn))
+            # not ready: what is missing is said, and no order is drawn
+            story.update(missing=["gap"], order=None)
+            self.assertIn("Not ready: no strong FVG", self.said("liquidity"))
+            self.assertFalse([d for d in T.on_day(T.here()) if d["tool"] == "short"])
+
     def test_a_jump_opens_wide_and_a_step_keeps_his_zoom(self):
         asked = []
         send = self.t.P.send_to

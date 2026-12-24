@@ -4,6 +4,8 @@ Claude outside the platform. Every day is blind: nothing here prints a market or
   python cockpit/tools/playground.py ...
   deal [random|prev|next]       a new day, his open page goes to it. The market stays unnamed
   deal school                   a calm day in the school's disguise, for Claude to read in his Chrome: it may look at this one
+  liquidity [--tf 5m]           what price did at liquidity up to the moment (lab/liquidity.js), drawn step by step: the level taken,
+                                the V, the CHoCH, the FVG, what weighs for and against, the order
   script [ID] [--to TIME]       his way of entering as code (lab/his-way.js) on a school day: each turn, taken or not. --show
                                 trades the day on the chart like a tutorial: top down, A and B, each turn with its why, the trade
   deal again ID                 a day dealt before, at its 01:00
@@ -1764,19 +1766,23 @@ def play_on(w, until):
 
 def script_show(a):
     """The day as the script trades it, from 08:00 to its last turn: top down, A and B, each turn with its why, the order, the trade to
-    its end. One trade at a time. Every step is drawn only when the replay stands there."""
+    its end. One trade at a time. Every step is drawn only when the replay stands there. It stops where a trade ended, won or lost, and
+    leaves the chart so, until he says go on: --on (24 Dec 2026, "don't move past a trade until i say so")."""
     w = here()
     if a.id and a.id != w["id"]:
         raise SystemExit("Only the day on the chart: deal again ID.")
     start = w["start"]
     eight, end = moment("d+0 08:00", start, None), moment(a.to, start, None)
-    if w["moment"] != eight:
-        w = P.send_to(w["id"], eight, "15m", WIDE * 15 * MIN)
-    with one_picture(w):
-        wipe(w)
-        keep(w, [d for d in on_day(w) if d.get("by") != "script"])
-    tell(w, "08:00. First the big picture, from the top down.")
-    script_map(w, a.walk)
+    if a.on and w["moment"] > eight:
+        script_map(w, 0)
+    else:
+        if w["moment"] != eight:
+            w = P.send_to(w["id"], eight, "15m", WIDE * 15 * MIN)
+        with one_picture(w):
+            wipe(w)
+            keep(w, [d for d in on_day(w) if d.get("by") != "script"])
+        tell(w, "08:00. First the big picture, from the top down.")
+        script_map(w, a.walk)
     shown(w)
     for e in his_turns(w["id"], end, json.loads(a.use)):
         w = here()
@@ -1810,15 +1816,121 @@ def script_show(a):
         tell(w, order_words(e))
         cmd_play(argparse.Namespace(days=None, script=True))
         shown(w)
-        w = here()
-        if w["moment"] >= end:
-            return
-        script_map(w, 0)
+        print("Stopped at the end of this trade. On his word: script --show --on")
+        return
     w = play_on(here(), end)
     tell(w, "22:00. No entry after this.")
 
 
 WAY = "rgba(41, 98, 255, 1)"
+
+
+# ---- price at liquidity, step by step (24 Dec 2026: "you can also highlight other cockpit features in the chart showing us what you see")
+
+LEVELS = ("week", "yesterday", "Asia", "London", "New York", "4H", "equal", "swing")
+MARK = "rgba(255, 152, 0, 1)"  # what price did, beside the blue of what it may do
+
+
+def best_levels(taken):
+    """The two levels worth a line, the bigger ones first. Several names of one price are one line."""
+    rank = lambda x: next((i for i, k in enumerate(LEVELS) if k in x["name"]), 9)  # noqa: E731
+    out = []
+    for x in sorted(taken, key=lambda x: (rank(x), -x["at"])):
+        if all(x["p"] != y["p"] for y in out):
+            out.append(x)
+    return out[:2]
+
+
+def weighs(e):
+    """What Nexus says for and against the trade, in words. It only weighs: nothing here forbids an entry."""
+    f = e["facts"]
+    tf = NAMES.get(e["tf"], e["tf"])
+    says = [(f"{tf} EMAs", f["ema"]), (f"{tf} swing", f["swing"])]
+    says += [(n, f[k]) for n, k in (("1H", "1h"), ("4H", "4h"), ("daily", "1d"))]
+    yes = (["the 4H zone"] if f["place"] else []) + [n for n, v in says if v == 1]
+    yes += [f"{kz} session"] if (kz := KILLZONES.get(f["killzone"])) else []
+    no = [n for n, v in says if v == -1]
+    return " ".join(f"{a}: {', '.join(b)}." for a, b in (("For it", yes), ("Against", no)) if b)  # fmt: skip
+
+
+KILLZONES = {"London": "London", "NYAM": "New York AM", "NYPM": "New York PM"}
+LACKS = {"taken": "no liquidity was taken before it", "back": "price has not closed back past the level", "gap": "no strong FVG after the turn"}  # fmt: skip
+
+
+def cmd_liquidity(a):
+    """What price did at liquidity up to the moment, drawn one step at a time: the level taken, the V, the CHoCH, the FVG, the order."""
+    w = here()
+    if not may_look(w["id"]):
+        raise SystemExit("A school day, or one that is open.")
+    now, start = w["moment"], w["start"]
+    bars = {}
+    for tf in ("1w", "1d", "4h", "1h", "15m", "5m"):
+        ms = TF_MIN[tf] * MIN
+        rows = blind_days.candles(w["id"], tf, start - 1000 * ms, now, until=now)["candles"]  # fmt: skip
+        bars[tf] = [c[:5] for c in rows if c[0] + ms <= now]
+    ask = {"bars": bars, "from": start, "tfs": [a.tf]}
+    got = json.loads(ask_node(ask, os.path.join("..", "lab", "liquidity.js")))
+    if not got:
+        raise SystemExit(f"No CHoCH on the {a.tf} today yet.")
+    e = got[-1]
+    side, down = "short" if e["dir"] == -1 else "long", e["dir"] == -1
+    on_tf(w, a.tf)
+    with one_picture(w):
+        keep(w, [d for d in on_day(w) if not d.get("mark") and not d.get("way") and d.get("by") != "liquidity"])  # fmt: skip
+
+    def line(points, words="", color=MARK, width=2, dash=0):
+        d = made("path", points, now, words, mark=True, seen=now)
+        d["style"].update(width=width, color=color, dash=dash)
+        add(w, d)
+
+    ms = TF_MIN[a.tf] * MIN
+    levels = best_levels(e["taken"])
+    for x in levels:
+        line([{"t": x["at"], "p": x["p"]}, {"t": now, "p": x["p"]}], width=1, dash=1)
+        # its name stands on the empty side: until it was taken no candle since had been past it
+        left = max(x["at"], now - 125 * ms)
+        if x["takenAt"] - left >= 24 * ms:
+            room = max(c[2] for c in bars[a.tf][-190:]) - min(c[3] for c in bars[a.tf][-190:])  # fmt: skip
+            words = x["name"].removeprefix("the ").removeprefix("a ")
+            d = made("text", [{"t": left, "p": x["p"] + (0.05 if down else -0.02) * room}], now, f"{words[0].upper()}{words[1:]}, taken", mark=True, seen=now)  # fmt: skip
+            d["style"].update(color=MARK)
+            add(w, d)
+    if levels:
+        tell(w, f"Liquidity: price ran {'over' if down else 'under'} {' and '.join(x['name'] for x in levels)}, then closed back.")  # fmt: skip
+    leg = [c for c in bars[a.tf] if e["from"] <= c[0] <= e["point"]["t"]]
+    low = min(leg, key=lambda c: c[3]) if down else max(leg, key=lambda c: c[2])
+    line([{"t": low[0], "p": low[3 if down else 2]}, e["point"], {"t": now, "p": bars[a.tf][-1][4]}])  # fmt: skip
+    tell(w, f"The V: in fast, out fast. Its point is {e['point']['p']:.2f}." if e["facts"]["leg"] >= 2 else f"The turn: its point is {e['point']['p']:.2f}.")  # fmt: skip
+    line([{"t": e["choch"]["from"], "p": e["choch"]["level"]}, {"t": e["choch"]["t"], "p": e["choch"]["level"]}], color=WAY)  # fmt: skip
+    tell(w, f"{a.tf} CHoCH {'down' if down else 'up'} at {clock(e['choch']['t'], start)}: a warning, not yet an entry.")  # fmt: skip
+    if e["missing"]:
+        print(f"Not ready: {', '.join(LACKS[x] for x in e['missing'])}.")
+        tell(w, f"No {side} yet: {', '.join(LACKS[x] for x in e['missing'])}.")
+        return
+    lo, hi = e["gap"]["lo"], e["gap"]["hi"]
+    his = [sorted(p["p"] for p in d["points"]) for d in P.drawings(w["id"])["mine"] if d.get("tool") == "rect" and len(d.get("points") or []) == 2]  # fmt: skip
+    if not any(min(hi, b) - max(lo, x) >= 0.5 * max(hi - lo, b - x) for x, b in his):
+        pts = [{"t": e["gap"]["t"], "p": hi}, {"t": now + 24 * ms, "p": lo}]
+        d = made("rect", pts, now, f"{a.tf} FVG", mark=True, seen=now)
+        d["style"].update(fill="rgba(255, 152, 0, 0.15)", border=MARK, width=1)
+        add(w, d)
+    tell(w, f"The strong candle left an FVG, {lo:.2f} to {hi:.2f}. Now price has to come back to it.")  # fmt: skip
+    words = weighs(e)
+    print(words)
+    tell(w, words)
+    o = e["order"]
+    if not o:
+        print(f"No {side}: {e['why']}.")
+        tell(w, f"No {side}: {e['why']}.")
+    elif e["t"] != now:
+        print(f"It was ready at {clock(e['t'], start)}: entry {o['entry']:.2f}, stop {o['stop']:.2f}, target {o['target']:.2f}, {o['r']:.2f}R.")  # fmt: skip
+        tell(w, f"The {side} was ready at {clock(e['t'], start)}, {o['r']:.1f}R.")
+    else:
+        got = []
+        put_pos(w, side, o["entry"], o["stop"], o["target"], got)
+        add(w, {**got[0], "by": "liquidity"})
+        P.send_to(w["id"], now, a.tf, WIDE * ms, zones=True)
+        tell(w, f"{side.capitalize()}: a limit at the FVG, the stop behind the point{' and its 4H zone' if e['facts']['place'] else ''}, {o['r']:.1f}R.")  # fmt: skip
 
 
 # ---- his word on Claude's zones: the answer key the code is held against (23 Dec 2026: "draw and i shall confirm")
@@ -2451,7 +2563,10 @@ def main(argv=None):
     p.add_argument("--to", default="d+0 22:00")
     p.add_argument("--use", default="{}")
     p.add_argument("--show", action="store_true")
+    p.add_argument("--on", action="store_true")
     p.add_argument("--walk", type=float, default=1.5, metavar="SECONDS")
+    p = sub.add_parser("liquidity")
+    p.add_argument("--tf", choices=("5m", "15m"), default="15m")
     p = sub.add_parser("watch")
     p.add_argument("--order", action="store_true")
     p.add_argument("--days", type=int, default=5)

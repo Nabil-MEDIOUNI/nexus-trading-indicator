@@ -170,13 +170,14 @@ function buys(bars, from, use) {
 
   // the place that carries the turn, or null. His word: the higher timeframe gives the place, so a 4H one comes before a 1H one, then one
   // price was in before one it only stood near: the stop belongs behind what price is in (rounds 14 and 15, 24 Dec 2026). A place
-  // the low went through carries nothing (round 4). One that lies over it and ends a little further makes it longer
+  // the low went through carries nothing (round 4). One that lies over it and ends a little further makes it longer,
+  // of two 4H zones however much further: they are one place (24 Dec 2026, a short stopped at 102.33 under a supply drawn up to 103.03)
   function placeOf(turn, t) {
     const off = use.near * atr["4h"][C.count(bars["4h"], TF["4h"], t) - 1];
     const held = (p) => standing(p, t) || (p.sweptAt !== undefined && p.brokenAt > turn.lowAt && (p.sweptAt === null || p.sweptAt > t)); // a newer one inside it came after the low
     const there = places.filter((p) => p.knownAt <= turn.lowAt && recent(p, t) && held(p)), first = there.filter((p) => turn.low <= p.hi + off && turn.low >= p.lo).sort((a, b) => (b.tf === "4h") - (a.tf === "4h") || (turn.low <= b.hi) - (turn.low <= a.hi) || b.lo - a.lo)[0];
     if (!first) return null;
-    const lo = Math.min(first.lo, ...there.filter((p) => p.hi > first.lo && p.lo < first.lo && first.lo - p.lo <= JOIN * (first.hi - first.lo)).map((p) => p.lo));
+    const lo = Math.min(first.lo, ...there.filter((p) => p.hi > first.lo && p.lo < first.lo && (first.lo - p.lo <= JOIN * (first.hi - first.lo) || (p.tf === "4h" && first.tf === "4h" && p.what === "zone" && first.what === "zone"))).map((p) => p.lo));
     return { tf: first.tf, what: first.what, t: first.t, lo, hi: first.hi, own: first.lo, part: null, entered: turn.low <= first.hi };
   }
 

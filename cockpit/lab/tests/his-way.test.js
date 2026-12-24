@@ -193,14 +193,16 @@ test("a 4H place that stood at the low still carries the turn when a newer one i
 });
 
 // chart 2 of round 17 (24 Dec 2026): a 4H supply reached a little past the 4H gap that carried the sell, and the stop stood inside it
-test("a 4H zone over the place that ends up to a quarter further is part of it, the wider one too", () => {
-  let seen = 0;
+test("a 4H zone over the place that ends up to a quarter further is part of it, of two 4H zones however much further", () => {
+  let seen = 0, far = 0;
   for (const { b, turns } of runs) for (const e of turns.filter((x) => x.place && x.dir === 1)) for (const z of W.pauses(b["4h"], H4)) {
     if (z.dir !== 1 || z.knownAt > e.lowAt || (z.brokenAt !== null && z.brokenAt <= e.t) || z.lo >= e.place.own || z.hi <= e.place.own) continue;
-    if (e.place.own - z.lo > 0.25 * (e.place.hi - e.place.own)) continue;
-    seen++; assert.ok(e.place.lo <= z.lo, `${z.lo} to ${z.hi} ends just past ${e.place.lo} to ${e.place.hi}`);
+    const past = e.place.own - z.lo > 0.25 * (e.place.hi - e.place.own), two = e.place.tf === "4h" && e.place.what === "zone";
+    if (past && !(two && z.t >= e.t - 199 * H4)) continue;
+    if (past) far++;
+    seen++; assert.ok(e.place.lo <= z.lo, `${z.lo} to ${z.hi} ends past ${e.place.lo} to ${e.place.hi}`);
   }
-  assert.ok(seen > 0, "none seen");
+  assert.ok(seen > 0 && far > 0, `${seen} seen, ${far} of two 4H zones further apart`);
 });
 
 // round 18 (24 Dec 2026): the page and his own picture hold about 200 candles, the code sold from a supply far older than that
