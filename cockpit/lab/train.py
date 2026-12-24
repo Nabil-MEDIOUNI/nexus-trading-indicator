@@ -28,7 +28,7 @@ P, B, MIN = G.P, G.blind_days, G.MIN
 EYE = 0.25  # how far a price by eye may be off, in average candles
 TFS = ("5m", "15m", "1h", "4h", "1d")
 FORM = {
-    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last',
+    "candles": '{"side": "up|down|flat", "kind": "strength|shift up|shift down|indecision|flat", "past": "closed over|closed under|wick over|wick under|both wicks|inside", "word 1": "HH|LH|HL|LL|High|Low", "price 1": PRICE, ... "word 4", "price 4"}  the last four swing points of Nexus, the newest last. Only those on the screen',
 }
 
 
@@ -172,7 +172,9 @@ def wrong(truth, said, room=0.0):
                 out.append(k)
         elif x != v:
             out.append(k)
-    return out
+    # a point named that is not there is wrong too: a daily has as many as its 40 candles show
+    more = said if isinstance(said, dict) else {}
+    return out + [k for k in more if k.startswith(("word ", "price ")) and k not in truth]  # fmt: skip
 
 
 def average(day, tf, moment):
@@ -267,7 +269,7 @@ def answer(file, stand):
         print(f"{i}. {s['tf']}: eye {'right' if not row['eye_wrong'] else 'WRONG'}, script {'right' if not row['script_wrong'] else 'WRONG'}")  # fmt: skip
         for who, bad in (("eye", row["eye_wrong"]), ("script", row["script_wrong"])):
             for k in bad:
-                print(f"     {who}: {k} {row[who].get(k)}, it was {truth[k]}")
+                print(f"     {who}: {k} {row[who].get(k)}, it was {truth.get(k)}")
     with open(path("trained.jsonl"), "a", encoding="utf-8") as f:
         f.writelines(json.dumps(x) + "\n" for x in out)
     kept("round.json", {"items": out, "done": True})

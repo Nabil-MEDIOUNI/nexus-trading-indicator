@@ -75,3 +75,7 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 40 | Called strength by eye, the body was just under half (0.88 of 1.76 as shown, rounded) | 1 (24 Dec, first round) | Close to half? Then measure body and range before the word | the eye, 24 Dec |
 | 41 | Highs and lows by my own count of 48 candles, where Nexus names them LH and LL | 1 (24 Dec, he saw it) | Which word does Nexus write there, and which level sits on it? | `lab/concepts.js`, `lab/tests/concepts.test.js`, 24 Dec |
 | 42 | My label lay on a name of Nexus, its pointer beside its line | 1 (24 Dec) | Are all names free, does each pointer end on its line? | `tests/chart-light.test.js`, 24 Dec |
+| 43 | A swing without its name: an old one out of sight had the very same price | 1 (24 Dec, seen on chart 2) | Does every swing in view wear its name? | `e2e/chart-drawings.spec.js`, 24 Dec |
+| 44 | The newest candle in the middle after another day opened | 1 (24 Dec, seen on chart 2) | Does the newest candle stand at 70 percent? | `e2e/day-playground.spec.js`, 24 Dec |
+| 45 | The line of PDL ran through the word BOS, my label lay on the line of P4HL | 1 (24 Dec, seen on chart 3) | Does any line run through a word? | `e2e/chart-drawings.spec.js`, 24 Dec |
+| 46 | Four swing points asked of a daily that shows two | 1 (24 Dec, chart 4) | Is everything I am asked on the screen? | `lab/tests/concepts.test.js`, 24 Dec |

@@ -11,13 +11,22 @@ const ask = (tf, n, seed, keep = 1000) => { const m = minutes(n, seed); return {
 const said = (r) => [1, 2, 3, 4].map((k) => `${r[`word ${k}`]} ${r[`price ${k}`]}`);
 
 test("the four swing points are the second build's, on every timeframe and in the middle of a candle", () => {
-  let n = 0; for (const tf of ["5m", "15m", "1h", "4h"]) for (let seed = 0; seed < 6; seed++) { const q = ask(tf, 20011 + seed * 397, seed), a = read(q); assert.deepEqual(said(a), said(swings(q)), `${tf} ${seed}`); assert.ok(a["word 4"]); n++; } assert.equal(n, 24);
+  let n = 0; for (const tf of ["5m", "15m", "1h", "4h"]) for (let seed = 0; seed < 6; seed++) { const q = ask(tf, 20011 + seed * 397, seed), a = read(q); assert.deepEqual(said(a), said(swings(q)), `${tf} ${seed}`); assert.ok(a["word 1"] && a.points.every((t) => t >= q.bars[tf].at(-1)[0] - 190 * TF[tf] * MIN)); n++; } assert.equal(n, 24);
 });
 test("points older than the 5m candles given still count (24 Dec 2026: the check left them out)", () => {
-  for (let seed = 0; seed < 6; seed++) { const q = ask("5m", 20011, seed, 300); assert.deepEqual(said(read(q)), said(swings(q))); assert.ok(read(q)["word 4"]); }
+  for (let seed = 0; seed < 6; seed++) { const q = ask("5m", 20011, seed, 300); assert.deepEqual(said(read(q)), said(swings(q))); assert.ok(read(q)["word 1"]); }
 });
 test("a point is Nexus's word, never the highest of so many candles", () => {
-  const r = read(ask("1h", 20011, 1)); for (const k of [1, 2, 3, 4]) assert.ok(["HH", "LH", "HL", "LL", "High", "Low"].includes(r[`word ${k}`])); assert.equal(r.points.length, 4); assert.equal(r.high, undefined);
+  const r = read(ask("1h", 20011, 1)); for (const k of r.points.map((_, i) => i + 1)) assert.ok(["HH", "LH", "HL", "LL", "High", "Low"].includes(r[`word ${k}`])); assert.ok(r.points.length >= 1); assert.equal(r.high, undefined);
+});
+test("on a 5m too, a point left of the screen is not asked (24 Dec 2026: the fourth stood on no screen)", () => {
+  let few = 0; for (let seed = 0; seed < 6; seed++) { const q = ask("5m", 20011, seed), r = read(q); assert.deepEqual(said(r), said(swings(q))); if (r.points.length < 4) few++; } assert.ok(few > 0);
+});
+test("a daily asks only for the points in its 40 candles, in both readings (24 Dec 2026: two of four were on no screen)", () => {
+  const day = 1440 * MIN, p = (i) => 100 + 12 * Math.sin(i / 9), d = Array.from({ length: 300 }, (_, i) => [T0 + i * day, p(i), Math.max(p(i), p(i + 1)) + 0.5, Math.min(p(i), p(i + 1)) - 0.5, p(i + 1)]);
+  const q = { concept: "candles", tf: "1d", moment: T0 + 300 * day, bars: { "5m": [], "15m": [], "1h": [], "4h": [], "1d": d } }, a = read(q), b = swings(q);
+  assert.ok(a.points.length >= 1 && a.points.length < 4); assert.ok(a.points.every((t) => t >= d.at(-1)[0] - 40 * day)); assert.equal(Object.keys(b).length, a.points.length * 2);
+  for (const k of Object.keys(b)) assert.equal(a[k], b[k]);
 });
 test("a body just under half is no strength", () => {
   assert.equal(kind([0, 101.08, 101.34, 99.58, 100.21]), "indecision"); assert.equal(kind([0, 101.08, 101.34, 99.58, 100.19]), "strength"); assert.equal(kind([0, 99.24, 99.36, 98.78, 99.15]), "shift up"); assert.equal(kind([0, 1, 1, 1, 1]), "flat");

@@ -282,13 +282,15 @@ test("a way that leaves the view keeps its name, at the edge it leaves by", asyn
   expect(hits).toBe(0);
 });
 
-test("a page opened again keeps the wide view Claude showed, its ways in it", async ({ page, app }) => {
+for (const late of [0, 1500]) test(`a page opened again keeps the wide view Claude showed, its ways in it${late ? ", a slow start of the replay too" : ""}`, async ({ page, app }) => {
+  // the page's own start of the replay came after the wide view and put the newest candle in the middle (24 Dec 2026)
+  if (late) await page.addInitScript((ms) => { let real; Object.defineProperty(window, "NexusChart", { configurable: true, get: () => real, set(v) { const make = v.create; real = { ...v, create: (...a) => { const c = make(...a), was = c.replay.setLimit; c.replay.setLimit = (m) => { window.slowed = true; return Promise.resolve(was.call(c.replay, m)).then(() => new Promise((ok) => setTimeout(ok, ms))); }; return c; } }; } }); }, late);
   const at = Date.now() - 60000, end = NINE; // shown a minute ago, before this page opened
   fs.mkdirSync(path.join(app.dir, "playground", "drawings"), { recursive: true });
   fs.writeFileSync(path.join(app.dir, "playground", "go.json"), JSON.stringify({ at, id: BLIND_ID, href: DAY, moment: end, tf: "15m", fit: 190 * 900000, zones: true }));
   await page.goto(app.url + blindUrl(540).replace("/5m?", "/15m?")); // 09:00
   const off = () => page.evaluate(() => { const c = ChartView.chart; if (!NexusPlay.loaded || !c || c.bars.length < 60 || c.state.full !== c.state.ready) return 999; const r = c.chart.timeScale().getVisibleLogicalRange(), v = c.lastView(190 * 900000, 0.4); return Math.max(Math.abs(r.from - v.from), Math.abs(r.to - v.to)); });
-  await expect.poll(off, { timeout: 9000 }).toBeLessThan(2); await page.waitForTimeout(700); expect(await off()).toBeLessThan(2);
+  await expect.poll(off, { timeout: 9000 }).toBeLessThan(2); await page.waitForTimeout(late + 700); if (late) expect(await page.evaluate(() => window.slowed)).toBe(true); expect(await off()).toBeLessThan(2);
 });
 
 // 24 Dec 2026, "the way you draw has to be flawless": a corner of A stood on the name P4HH

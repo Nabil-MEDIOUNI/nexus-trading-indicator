@@ -203,6 +203,7 @@
       for (const x of lit) { const n = nameBox(x.f); if (n) never.push(n); }
       // the names Nexus writes (LH, P4HL, CHoCH): no tag on them while there is room beside (24 Dec 2026: one lay on P4HL)
       for (const q of (c.layer && c.layer.labelLayout) || []) names.push({ x1: q.left, x2: q.right, y1: q.top, y2: q.bottom });
+      for (const q of (c.layer && c.layer.levelLines) || []) names.push({ x1: q.x1, x2: q.x2, y1: q.y - 1, y2: q.y + 1 }); // nor on a level's line (24 Dec 2026)
       // the ways A and B, and every other drawn line: no tag on them where there is room beside (24 Dec 2026: PDH's lay on A)
       for (const d of view().drawings || []) {
         if (!["path", "trend", "arrow"].includes(d.tool) || d.hidden || (d.vis || {})[c.tf] === false) continue;

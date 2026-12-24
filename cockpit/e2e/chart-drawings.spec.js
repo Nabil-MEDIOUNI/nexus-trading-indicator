@@ -25,6 +25,33 @@ test.describe("drawings sit on their candles", () => {
     expect(r.label).toBeLessThan(0.01);
   });
 
+  test("a level's line never runs through a BOS or a swing's name", async ({ page }) => {
+    // 24 Dec 2026: the line of PDL struck through the word BOS
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, p = b.at(-1).close, y = c.series.priceToCoordinate(p), at = (d) => c.series.coordinateToPrice(y + d), t = b.at(-30).time, out = [];
+      for (const [above, off] of [[true, -9], [false, 9], [true, -40]]) {
+        c.layer.set([{ type: "line", t1: b.at(-60).time, t2: b.at(-1).time, p1: at(off), p2: at(off), color: "#000", width: 1, level: true }, { type: "label", t, p, text: "BOS", color: "#000", above, size: 9 }]);
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const l = c.layer.labelLayout[0], line = c.layer.levelLines[0].y; out.push({ through: line > l.top + 1 && line < l.bottom - 1, above: l.bottom < y });
+      }
+      return out;
+    });
+    expect(r).toEqual([{ through: false, above: false }, { through: false, above: true }, { through: false, above: true }]);
+  });
+  test("two swings at the very same price, far apart, both keep their names", async ({ page }) => {
+    // 24 Dec 2026: an HL had no name, for an old High out of sight had the same price to the last digit
+    await openChart(page);
+    await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const layout = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, p = b.at(-1).close, lab = (text, k) => ({ type: "label", t: b.at(-k).time, p, text, color: "#000", size: 9 });
+      c.layer.set([lab("High", 400), lab("HL", 60), lab("EQL", 57), lab("HL", 5)]);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return c.layer.labelLayout.map((x) => x.text);
+    });
+    expect(layout).toEqual(["High", "HL · EQL", "HL"]);
+  });
   test("labels at one price are one label, whatever layers they come from", async ({ page }) => {
     // 2026-10-08: "we cannot have overlapping labels or levels": a 4H liquidity level at the previous 4H low gave two
     // labels drawn over each other; now one label names both

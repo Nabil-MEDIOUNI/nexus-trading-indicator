@@ -167,7 +167,7 @@
   let fresh = true;
   async function sameView(go, list) {
     const c = typeof ChartView !== "undefined" && ChartView.chart; if (!c || !go || go.id !== ID || !go.fit || go.at > followed || go.tf !== ChartView.view.tf) return;
-    for (let i = 0; i < 160 && (c.state.full !== `${ChartView.view.coin}|${go.tf}` || !c.replay.on || c.moment() !== c.bars.at(-1).time + c.tfMs()); i++) await pause(50); // its replay stands and its history is in: before that the slots still move
+    for (let i = 0; i < 160 && (c.state.full !== `${ChartView.view.coin}|${go.tf}` || !c.replay.on || c.moment() !== c.bars.at(-1).time + c.tfMs() || !ChartView.settled); i++) await pause(50); // its replay stands and its history is in: before that the slots still move, and the page's own start puts its own view back (24 Dec 2026)
     if (hand === 0 && c.moment() === go.moment) await c.camera.to(viewOf(c, go, list), 0);
   }
   // the flashlight (chart-light.js) and its words come together. {1.price} in the words is what the chart says of the first thing lit, so

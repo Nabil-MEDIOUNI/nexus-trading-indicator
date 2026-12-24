@@ -136,14 +136,17 @@
         }
         // labels at one price are one label, whatever layers they come from ("Liq (4H) · P4HL", the trader: "we cannot
         // have overlapping labels or levels"): the first keeps its place and colour, the others' names join it
-        const byPrice = new Map(), merged = [];
+        // Levels only, whose names all stand at the right edge. A name at its candle takes in another only where the two would touch:
+        // the HL of 24 Dec 2026 went without a name, for a High of 43 days before had the very same price, far out of sight
+        const NEAR = 60, byPrice = new Map(), merged = [];
         for (const it of labels) {
-          const key = it.p == null ? null : `${it.side || ""}|${it.p}`, hit = key && byPrice.get(key);
+          const key = it.p == null ? null : `${it.side || ""}|${it.p}`, met = key && byPrice.get(key), hit = met && (it.side === "right" ? met[0] : met.find((o) => { const a = this.xFor(o, o.t), b = this.xFor(it, it.t); return a != null && b != null && Math.abs(a - b) < NEAR; }));
           if (hit) { if (!hit.text.split(" · ").includes(it.text)) hit.text += " · " + it.text; continue; }
-          const one = Object.assign({}, it); merged.push(one); if (key) byPrice.set(key, one);
+          const one = Object.assign({}, it); merged.push(one); if (met) met.push(one); else if (key) byPrice.set(key, [one]);
         }
         let table; // the Nexus table's box, read once a drawing and only when a name stands at the edge
         const taken = this.owner.taken ? this.owner.taken() : []; // what the positions and the selected candles cover (draw-tools.js)
+        const levels = this.levelLines = this.items.filter((l) => l.level).map((l) => ({ x1: this.xFor(l, l.t1), x2: this.xFor(l, l.t2), y: this.y(l.p1) })).filter((l) => l.x1 != null && l.x2 != null && l.y != null);
         this.labelLayout = []; // where each label went, in CSS pixels (tests read it)
         // labels: measured and placed in CSS pixels (each moved right of one it would cover), drawn in device pixels
         for (const it of merged) {
@@ -164,6 +167,10 @@
             if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
           }
           let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
+          // a name at its candle that a level's line would run through goes to the other side of its own line, when that is free
+          // (24 Dec 2026: the line of PDL ran through the word BOS)
+          const cut = (t) => levels.some((l) => l.y > t + 1 && l.y < t + h - 1 && l.x1 < left + w && l.x2 > left);
+          if (!right && cut(top)) { const other = it.above ? y + 3 : y - 3 - h; if (!cut(other)) top = other; }
           // a level's name goes past a position that covers it, its line with it. A swing's name goes over or under a letter
           // (the trader, 24 Dec 2026: "nothing overlap the other in any capacity")
           for (const b of taken) {
@@ -1112,7 +1119,7 @@
         }
         // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
         if (on.levels) for (const x of ov.levels) {
-          items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: C.levels, width: 1 });
+          items.push({ type: "line", t1: x.t1, p1: x.y, t2: x.t2, p2: x.y, color: C.levels, width: 1, level: true });
           items.push({ type: "label", t: x.t2, p: x.y, text: x.text, color: C.levels, side: "right", size: FONT.small, pinFrom: x.t1, bg: "rgba(255,255,255,0.85)" });
         }
         // EMA channel and its fill

@@ -3,7 +3,7 @@
 //   stdin { concept, tf, moment, bars: { "5m": [[t, o, h, l, c]], ... } }   -> the reading
 "use strict";
 const MIN = 60000, TF = { "5m": 5 * MIN, "15m": 15 * MIN, "1h": 60 * MIN, "4h": 240 * MIN, "1d": 1440 * MIN };
-const O = require("../engine/nexus-overlay.js"), SWINGS = 4;
+const O = require("../engine/nexus-overlay.js"), SWINGS = 4, WIDE = 190, DAILY = 40; // the candles a view shows, a blind daily 40: a point before them is on no screen, so it is not asked
 
 // one candle by its shape. body: half of its range or more and it went one way (strength). Else a wick of half or more: one side was thrown
 // back (shift). Else nobody won (indecision). The halves are ours, teachers name no number
@@ -21,7 +21,7 @@ const swings = (bars, tf) => {
   const B = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.map(([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 }))]));
   const s = O.overlay({ tfMin: TF[tf] / MIN, candles: B[tf], h1: B["1h"] || [], h4: B["4h"] || [], d: B["1d"] || [], w: [] }).swings;
   const l = s.labels.map((x) => ({ word: x.text, p: x.y, t: x.t })); if (s.live && s.live.y1 != null) l.push({ word: s.live.text, p: s.live.y2, t: s.live.t2 });
-  const last = l.slice(-SWINGS), out = { points: last.map((x) => x.t) }; last.forEach((x, k) => { out[`word ${k + 1}`] = x.word; out[`price ${k + 1}`] = x.p; }); return out;
+  const from = bars[tf].at(-1)[0] - (tf === "1d" ? DAILY : WIDE) * TF[tf], last = l.filter((x) => x.t >= from).slice(-SWINGS), out = { points: last.map((x) => x.t) }; last.forEach((x, k) => { out[`word ${k + 1}`] = x.word; out[`price ${k + 1}`] = x.p; }); return out;
 };
 const candles = ({ open, b, tf }) => {
   const c = b.at(-1), p = b.at(-2), [, o, h, l, x] = c;
