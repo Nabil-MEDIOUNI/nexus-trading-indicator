@@ -72,14 +72,15 @@ Then look at the picture before you say drawn: each box starts at its candle, it
 readable. What the picture shows wrong is mended first. `say drawn` checks side, timeframe, first candle and both edges. A question comes only where the two do not lie on each other.
 
 **Nexus shown.** For the next three the indicators are on ("Show all indicators" in the right click menu, the four that are off by default stay off). What stands for what: `PDH` and `PDL` yesterday's high and low, `P4HH` and `P4HL` the last
-finished 4H candle's, the coloured boxes with their name the sessions (on 30m and lower), the green line the slow EMA 14, the red line the fast EMA 8 with the grey channel between them. The eye reads Nexus. `candles` checks it, but for the EMAs, which it does not print: there the picture
+finished 4H candle's, the coloured boxes the sessions (on 30m and lower, no name on them: Asia pink, London blue, New York AM and PM orange, Lunch pale grey, told apart by the hour). P4HH and P4HL are drawn on 1H and lower only. The names of breaks (BOS, ChoCH) can lie on a box edge: zoom in before reading it, the green line the slow EMA 14, the red line the fast EMA 8 with the grey channel between them. The eye reads Nexus. `candles` checks it, but for the EMAs, which it does not print: there the picture
 zoomed in decides, and a moment where a line is too close to call is never asked.
 
 **levels.** `pdh` and `pdl`: the high and low of the chart's daily candle before today's. That candle turns at 01:00 Berlin in winter and 02:00 in summer. `state`, from the 1H candles closed since the turn:
 not reached, closed back (a wick was past it, the last closed hour is not), closed past (the last closed hour closed past it).
 
 **session.** `now`: the Nexus session running at this moment, or none. At the minute a session ends it is over. In winter and summer alike by Berlin: Asia 02:00 to 06:00, London 08:00 to 11:00, New York AM 15:30 to 17:00, New York Lunch 18:00 to 19:00, New York PM 19:30 to 22:00, one
-hour earlier in the weeks when only one side changed its clock. `last`: the newest one that ended, with its high and low.
+hour earlier in the weeks when only one side changed its clock, every one of them: Asia 01:00 to 05:00, London 07:00 to 10:00, New York AM 14:30 to 16:00, Lunch 17:00 to 18:00, New York PM 18:30 to 21:00. At the minute a session
+starts it is running, though its box comes with its first closed candle. `last`: the newest one that ended, with its high and low.
 
 **ema.** The fast one is 8, the slow one 14, at the last closed candle. `fast`: over or under the slow one. `price`: the close over both, between, under both.
 
@@ -104,6 +105,11 @@ hour earlier in the weeks when only one side changed its clock. `last`: the newe
 | 24 Dec, 01:05 | zone | 4 | 13 of 20 | 19 of 20 | **Passed**. One close past the far edge not seen (1H) |
 | 24 Dec, 01:09 | break | 5 | 18 of 20 | 19 of 20 | **Passed**. Two equal highs side by side not seen as a swing (1H) |
 | 24 Dec, 01:16 | draw | 6 | | 18 of 20 | Not passed: both misses on words that allowed two answers (which way a candle ran, no pause after one that ran the same way). In 11 of 17 pictures the C mark hid candles: moved beside the name |
+| 24 Dec, 01:25 | levels | 7 | 20 of 20 | 20 of 20 | **Passed**, on 1H only |
+| 24 Dec, 01:25 | session | 7 | 19 of 20 | 20 of 20 | **Passed**. By eye a BOS line taken for a box's edge |
+| 24 Dec, 01:25 | ema | 7 | 20 of 20 | 20 of 20 | **Passed**, but price between the two never came up |
+
+**Step 3, Nexus, is passed**, with what stands in the table. Nexus and the candles agreed on every level and session.
 
 **Step 1, reading, is passed: all five concepts.**
 

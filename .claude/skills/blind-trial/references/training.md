@@ -20,7 +20,7 @@ scripts that run with no ai to have same capabilities", "have the power of waiti
 ## Where it stands (change this line at each step)
 
 24 December 2026, 00:35: **the backbone comes first** (his word, message 149, and the critic's): [backbone.md](backbone.md), each concept drilled alone against a
-checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Running since 01:22: step 2, `draw`, a second time on desk 2 (18 of 20 the first time). Since 01:10: step 3 on desk 1 (levels, session, ema, the indicators shown). Then step 4, `topdown`: its key and its words stand ready. Resume: `drill.py score` on each desk, the table "Results" there.
+checked key, step by step. No whole day round before steps 1 to 5 there have passed. Step 1 passed: candle, extremes, gap, zone, break. Running since 01:22: step 2, `draw`, a second time on desk 2 (18 of 20 the first time). Step 3 passed (levels, session, ema). Running since 01:28: step 4, `topdown`, on desk 1, 10 questions a reader. The full browser run goes too, so no code of the desk is changed meanwhile. Resume: `drill.py score` on each desk, the table "Results" there.
 
 ## When (Berlin time, written 23 December 2026, 23:09. Every update to him ends with this, corrected)
 
@@ -158,6 +158,8 @@ Proposed to him: the stop behind the turn's own high or low. Until his word the 
 | Two more positions of his stand on another playground day | Checked in the session record: Claude drew both, on 23 December at 15:41 and 15:47, on a day that was not blind. The short lost 1R, the long was the lesson after it. Neither is his, so they are no examples of his way |
 
 ## Open
+
+- The chart, seen by readers on 24 December: BOS and ChoCH names cover candles, session edges and EMA ends on 15m and 1H. New York Lunch is nearly white. A window made narrow leaves the candles at its left edge (390 px).
 
 - His 4H short of Thursday: the script now finds the same turn and line. Its stop does not come out: he set it over Wednesday's high, the script goes to the
   far high of the whole fall.
