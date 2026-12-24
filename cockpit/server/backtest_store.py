@@ -73,7 +73,7 @@ def backtest_trades(reviews_dir):
         return []  # no file yet is no trade yet, at once (a missing file was retried as a failed read)
     # half a second at most, the time another thread needs to swap the file in
     for _ in range(10):
-        items = reviews_files._read_json(_backtest_trades_path(reviews_dir), None)
+        items = reviews_files.read_json(_backtest_trades_path(reviews_dir), None)
         if isinstance(items, list):
             break
         time.sleep(0.05)

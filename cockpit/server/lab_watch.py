@@ -6,13 +6,13 @@ Only on the trader's own desk (port 1111, its own data, the same rule as the tra
 checkout: a probe or test server never starts one. NEXUS_LAB_WATCH=0 turns it off. The watch ends by itself once the
 desk has not answered for ten minutes, so a desk stopped for good leaves nothing running."""
 
-import json
 import logging
 import os
 import subprocess
 import threading
 
 import node_path
+import reviews_files
 import shared
 from data_home import data_home
 
@@ -62,10 +62,8 @@ def pid_alive(pid):
 
 def running(now_ms, path=None, alive=pid_alive):
     """A watch is running: its lock names a live process that beat less than three minutes ago."""
-    try:
-        with open(path or lock_file(), encoding="utf-8") as f:
-            lock = json.load(f)
-    except (OSError, ValueError):
+    lock = reviews_files.read_json(path or lock_file(), None)
+    if not isinstance(lock, dict):
         return False
     return alive(lock.get("pid")) and now_ms - (lock.get("beat") or 0) < STALE_MS
 

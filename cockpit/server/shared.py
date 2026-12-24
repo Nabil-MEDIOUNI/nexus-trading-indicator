@@ -3,7 +3,6 @@ server holds (the detector, the notifier, the market map, its port). The areas i
 its names at the moment they need them, so a test that points a name somewhere else reaches all of them. It imports no
 area."""
 
-import json
 import math
 import os
 
@@ -11,6 +10,7 @@ import clock
 import no_window
 
 import market_map
+import reviews_files
 
 no_window.install()  # no blank window for a program the background desk starts (no_window.py)
 
@@ -47,11 +47,7 @@ def prod_enabled():
 
 
 def read_json_file(path, default):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+    return reviews_files.read_json(path, default)
 
 
 def _is_number(v):

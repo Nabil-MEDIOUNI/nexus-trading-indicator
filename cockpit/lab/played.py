@@ -27,7 +27,7 @@ G, B, P, MIN, TFS = T.G, T.B, T.P, T.MIN, T.TFS
 MOST, LONG = 6, 8  # candles between two stops, stops of one chart
 BLUE = "rgba(41, 98, 255, 1)"  # what price may do, as A and B
 PACE = 0.7  # seconds a candle stands before the next one
-LINES = ("BOS", "CHoCH", "wick only", "level moved", "equal turn", "nearly equal turn", "past older turns too",
+LINES = ("BOS", "CHoCH", "wick only", "opened past, closed back", "level moved", "equal turn", "nearly equal turn", "past older turns too",
          "CHoCH straight back", "no turn yet", "internal against swing", "swing turns without a break", "missing candles")  # fmt: skip
 
 
@@ -47,8 +47,11 @@ def stop_at(cs, up, down):
 
 def readings(day, tf, moments):
     """The script and the second reading at each close, each from the candles up to it."""
-    asks = [{"concept": "structure", "tf": tf, "moment": t, "bars": T.bars(day, t)} for t in moments]  # fmt: skip
-    return [json.loads(G.ask_node(asks, os.path.join("..", "lab", f))) for f in ("concepts.js", "concepts-check.js")]  # fmt: skip
+    asks = [{"concept": "structure", "tf": tf, "moment": t, "bars": T.bars(day, t), "whole": True} for t in moments]  # fmt: skip
+    raw, step = T.judged(day, tf, moments[-1])[tf], G.TF_MIN[tf] * MIN
+    # the second reading gets its candles from the raw minutes, cut at each moment
+    apart = [{**a, "bars": {**a["bars"], tf: [c for c in raw if c[0] + step <= a["moment"]]}} for a in asks]  # fmt: skip
+    return [json.loads(G.ask_node(q, os.path.join("..", "lab", f))) for q, f in ((asks, "concepts.js"), (apart, "concepts-check.js"))]  # fmt: skip
 
 
 def unread(said, last):
@@ -74,8 +77,8 @@ def fresh(reads, cs):
     """The breaks each close made, as it was read live: [word, level, candle]."""
     out = []
     for r, c in zip(reads, cs, strict=True):
-        at = stamp(c[0])
-        out += [[r[f"break {k}"], r[f"level {k}"], at] for k in (1, 2, 3) if r.get(f"shut {k}") == at]  # fmt: skip
+        # by the whole time: the same day and hour come back a month later on the daily and 4H (the critic, 24 Dec 2026)
+        out += [[r[f"break {k}"], r[f"level {k}"], stamp(c[0])] for k in (1, 2, 3) if r.get(f"time {k}") == c[0]]  # fmt: skip
     return out
 
 
@@ -111,7 +114,9 @@ def seen_lines(before, reads, cs, old, unit, step):
             p, q = last[f"next {side}"], r[f"next {side}"]
             broke = [b for b in new if b[0].endswith(side)]
             if p is not None and c[k] * s > p * s and not broke:
-                out.add(f"wick only {side}")
+                out.add(
+                    f"{'opened past, closed back' if c[1] * s > p * s else 'wick only'} {side}"
+                )
             if p is not None and q is not None and p != q:
                 out.add(f"level moved {side}")
             if q is None:
@@ -196,27 +201,50 @@ def close_words(code):
     return " ".join(out)
 
 
+def no_break(c, p, side, part):
+    """What is lit and said of a candle that went past a level and closed back. One that opened past it, after a gap, did it with its body and may
+    have no wick at all (24 Dec 2026, chart 21)."""
+    s, word = (1, "over") if side == "up" else (-1, "under")
+    if c[1] * s > p * s:
+        return {}, f"It opened {word} {p:.2f} and closed back. No break."
+    return {"part": part}, f"Only a wick {word} {p:.2f}, the close came back. No break."
+
+
+def faded(did):
+    """The breaks of a stretch Nexus may no longer draw at its end: it keeps the last two. The replay steps back to the close of each
+    to show it (24 Dec 2026: three breaks in six candles, and the first had left the chart)."""
+    return did[:-2]
+
+
 def tell(w, r, before, code, cs, did, off):
     """The stretch just played, in the light: each wick that broke nothing, each break Nexus drew, then where the levels stand now."""
     bad = []
-    names = {b[2]: b for b in did}
+    names, old = {b[2]: b for b in did}, faded(did)
     if did:  # the close-up of a break needs the room: the lines step away and come back (24 Dec 2026: it lay on a word)
         P.save_skill(w["id"], [])
     for c in cs:
         b = names.get(stamp(c[0]))
         if b:
             side = b[0].split()[1]
-            told = T.seen(w, [{"on": "break", "t": c[0], "how": True}], f"This candle closed {'over' if side == 'up' else 'under'} {{1.price}}. Nexus draws it: {b[0]}.")  # fmt: skip
+            back = {**w, "moment": c[0] + G.TF_MIN[r["tf"]] * MIN} if b in old else w
+            if b in old:
+                P.send_to(w["id"], back["moment"], r["tf"])
+                G.shown(back)
+            told = T.seen(back, [{"on": "break", "t": c[0], "how": True}], f"This candle closed {'over' if side == 'up' else 'under'} {{1.price}}. Nexus draws it: {b[0]}.")  # fmt: skip
             got = told[0]
             if got.get("word") != b[0].split()[0] or got.get("dir") != side or abs(got.get("price", 1e9) - b[1]) > 1e-6:  # fmt: skip
                 bad.append(f"Nexus shows {got.get('word')} {got.get('dir')} {got.get('price')}, it was {b}")  # fmt: skip
+            if b in old:
+                P.send_to(w["id"], w["moment"], r["tf"])
+                G.shown(w)
         elif c is cs[-1]:
             for side, k, s, part in (("up", 2, 1, "upper wick"), ("down", 3, -1, "lower wick")):  # fmt: skip
                 p = before[f"next {side}"]
                 if p is not None and c[k] * s > p * s and c[4] * s <= p * s:
                     # the line stays, its word makes room for the words of the wick
                     P.save_skill(w["id"], [d for d in P.drawings(w["id"])["skill"] if not d["style"].get("text")])  # fmt: skip
-                    T.seen(w, [{"on": "candle", "t": c[0], "part": part}], f"Only a wick {'over' if s > 0 else 'under'} {p:.2f}, the close came back. No break.")  # fmt: skip
+                    on, words = no_break(c, p, side, part)
+                    T.seen(w, [{"on": "candle", "t": c[0], **on}], words)
     if off:
         G.tell(w, f"I missed {off}. " + close_words(code))
     return bad
@@ -268,6 +296,10 @@ def say(file):
         raise SystemExit("No chart is open: open.")
     with open(file, encoding="utf-8") as f:
         said = json.load(f)
+    if r["stops"] and r["stops"][-1]["moment"] == r["moment"]:
+        # a play that broke off goes on with the answer given then: nobody answers twice (the critic, 24 Dec 2026)
+        said = r["stops"].pop()["said"]
+        print("Answered before: the first answer stands.")
     day, tf, now = r["id"], r["tf"], r["moment"]
     last = stamp(rows(day, tf, now - 5000 * MIN * (G.TF_MIN[tf] // 5), now)[-1][0])
     if why := unread(said, last):
@@ -292,6 +324,7 @@ def say(file):
     w = {"id": day, "moment": now, "start": start}
     one = {"moment": now, "said": said, "script": got, "truth": want, "eye_wrong": off, "script_wrong": off2, "lines": lines, "chart_wrong": []}  # fmt: skip
     r["stops"].append(one)
+    T.kept("structure-chart.json", r)  # the verdict is kept before anybody reads it
     print(f"Said: {'right' if not off else 'WRONG ' + ', '.join(f'{k} {said[k]}, it was {want[k]}' for k in off)}. Script: {'right' if not off2 else 'WRONG ' + str(off2)}.")  # fmt: skip
     print("Seen: " + (", ".join(lines) or "nothing yet"))
     over = (want["did"] and len(r["stops"]) > 2) or len(r["stops"]) > LONG

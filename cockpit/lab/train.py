@@ -66,6 +66,19 @@ def built(day, tf, moment, n):
         back += n  # quiet stretches have no candle at all, so more time holds as many of them
 
 
+RAW_MIN = 15000  # minutes put together for the second reading: every candle on 5m to 1h that can still matter, the last ten on the daily
+
+
+def judged(day, tf, moment):
+    """The candles the second reading gets: the newest ones put together from the raw minutes, older ones as they are kept. Both readings on
+    the same kept candles would miss the same wrong close (the critic, 24 Dec 2026)."""
+    out = bars(day, moment)
+    raw = built(day, tf, moment, max(10, RAW_MIN // G.TF_MIN[tf] // 2))
+    step = G.TF_MIN[tf] * MIN
+    out[tf] = [c for c in out[tf] if c[0] < raw[0][0]] + raw + [c for c in out[tf] if c[0] + step > moment]  # fmt: skip
+    return out
+
+
 def shape(o, h, l, c):  # noqa: E741
     if h == l:
         return "flat"
@@ -78,7 +91,7 @@ def shape(o, h, l, c):  # noqa: E741
 
 def second(day, tf, moment, concept="candles"):
     """The second build's reading (lab/concepts-check.js): the swing points, or the structure."""
-    ask = [{"concept": concept, "tf": tf, "moment": moment, "bars": bars(day, moment)}]  # fmt: skip
+    ask = [{"concept": concept, "tf": tf, "moment": moment, "bars": judged(day, tf, moment)}]  # fmt: skip
     return json.loads(G.ask_node(ask, os.path.join("..", "lab", "concepts-check.js")))[
         0
     ]

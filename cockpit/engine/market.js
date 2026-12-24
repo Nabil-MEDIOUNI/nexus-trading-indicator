@@ -127,8 +127,9 @@ function swingStructureSeries(bars, pivLen) {
         lastLoLabel = label; loPivot = runLow; loPivotIdx = runLowIdx; labels.push({ idx: runLowIdx, text: label, price: runLow, confirmedAt: i });
       }
     }
-    if (trend === -1 && runLow !== null) liveLabel = getLoLabel(runLow, loPivot, loRef);
-    else if (trend === 1 && runHigh !== null) liveLabel = getHiLabel(runHigh, hiPivot, hiRef);
+    // a leg is named only once it runs from a swing that stands, as nexus.pine has it (not na(hiTime)): the first candles of a history name nothing (24 Dec 2026)
+    if (trend === -1 && runLow !== null && hiPivotIdx >= 0) liveLabel = getLoLabel(runLow, loPivot, loRef);
+    else if (trend === 1 && runHigh !== null && loPivotIdx >= 0) liveLabel = getHiLabel(runHigh, hiPivot, hiRef);
 
     const shownHi = trend === 1 && liveLabel ? liveLabel : lastHiLabel;
     const shownLo = trend === -1 && liveLabel ? liveLabel : lastLoLabel;

@@ -8,8 +8,8 @@ Read this first, then `reading-days.md`. Change it in the same turn whenever som
 20 right by eye, 20 by the script, no drawing fault. Checks at its end: 300 random moments of the script against the raw minutes with 0 different,
 504 wrong answers put in on purpose with 504 caught, his own trades read as before (4 of 6).
 **Concept 2, structure: he gave the go at 20:35 on 24 December.** 20 charts standing still: the scripts 20, Claude 14. He stopped it at 21:29 (219, 220):
-nothing was played, no plan was written. Now: [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md). Next: build the show that
-plays, one played chart in front of him, then the 19 situations. It goes on when he says so.
+nothing was played, no plan was written. Now every chart is played (`lab/played.py open`, `say FILE`, `score`), by [how-we-test.md](how-we-test.md) and [plans/structure.md](plans/structure.md).
+21:36 he said go on (221, 222). Each answer goes candle by candle, the swing worked out too. The scripts alone: `lab/structure-years.js`, 0 different in 203,520 closes.
 
 What concept 1 taught:
 - Nexus gives the names. Under 1H the solid line is the 1H's swing, the dashed one the chart's own, both by Nexus's names (198, 205 to 207).

@@ -120,12 +120,20 @@ def move_old_data(data_dir, say=lambda text, level="info": None):
     return use
 
 
-def _read_json(path, default):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+def read_json(path, default, tries=20, wait=0.025):
+    """A file of the desk's own, or the default when it is missing or broken. On Windows a file is refused for a moment while a save
+    puts the new one in its place: that is waited out, never taken for a missing file (24 Dec 2026: 322 of 154,738 reads beside a
+    writer came back empty, so a page on the screen counted as closed and a save could have begun from no drawings)."""
+    for k in range(tries):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:
+            if k < tries - 1:
+                time.sleep(wait)
+        except (OSError, ValueError):
+            break
+    return default
 
 
 def read_strict(path, default):

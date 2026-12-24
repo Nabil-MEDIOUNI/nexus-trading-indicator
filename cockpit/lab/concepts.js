@@ -40,21 +40,21 @@ const candles = ({ open, b, tf }) => {
 // it does can go again: `newest` says whether the last break's candle has closed. next up, next down: from closed candles, the turn a close must pass for the
 // next break, null when it is broken already and a new one has to form. Times are UTC, "day hour:minute" of the day shown
 const SAY = (x) => (x > 0 ? "up" : x < 0 ? "down" : "mixed"), stamp = (t) => new Date(t).toISOString().slice(8, 16).replace("T", " "), LAST = 3;
-const structure = ({ all, open, tf, moment }) => {
+const structure = ({ all, open, tf, moment, whole }) => {
   const c = open[tf].map(bar), step = TF[tf], from = c.at(-1).time - (tf === "1d" ? DAILY : WIDE) * step, S = O.SETTINGS;
   const s = E.internalStructureSeries(c, S.cbLength), l = s.flatMap((e, i) => (e && e.event && c[e.pivotIdx].time >= from ? [{ word: `${e.isChoch ? "CHoCH" : "BOS"} ${SAY(e.dir)}`, p: e.level, turn: c[e.pivotIdx].time, shut: c[i].time }] : [])).slice(-LAST);
   const w = E.swingStructureSeries(c, S.swingLen), t = w.labels.at(-1), p = E.internalStructureSeries(all[tf].map(bar), S.cbLength).pending;
   const out = { newest: !l.length ? "none" : l.at(-1).shut + step <= moment ? "closed" : "open", internal: SAY(s.at(-1).state), swing: SAY(w.at(-1).bias), "next up": p.up, "next down": p.down };
-  l.forEach((x, k) => Object.assign(out, { [`break ${k + 1}`]: x.word, [`level ${k + 1}`]: x.p, [`turn ${k + 1}`]: stamp(x.turn), [`shut ${k + 1}`]: stamp(x.shut) }));
+  l.forEach((x, k) => Object.assign(out, { [`break ${k + 1}`]: x.word, [`level ${k + 1}`]: x.p, [`turn ${k + 1}`]: stamp(x.turn), [`shut ${k + 1}`]: stamp(x.shut), ...(whole ? { [`time ${k + 1}`]: x.shut } : {}) }));
   if (t && c[t.idx].time >= from) Object.assign(out, { "swing turn": t.text, "swing price": t.price, "swing at": stamp(c[t.idx].time), "swing made": stamp(c[t.confirmedAt].time) });
   const drawn = O.overlay({ tfMin: step / MIN, candles: c, h1: (open["1h"] || []).map(bar), h4: [], d: [], w: [] }).breaks.map((x) => x.t2);
   return { ...out, at: { breaks: l.map((x) => (drawn.includes(x.shut) ? x.shut : null)), up: p.upAt, down: p.downAt, turn: out["swing turn"] ? c[t.idx].time : null, live: w.live && w.live.text, inner: step < TF["1h"], last: c.at(-1).time } };
 };
 const bar = ([time, open, high, low, close]) => ({ time, open, high, low, close, volume: 0 });
 const CONCEPTS = { candles, structure };
-const read = ({ concept, tf, moment, bars }) => {
+const read = ({ concept, tf, moment, bars, whole }) => { // whole: each break with its full time too, for a reader that plays on (a day and hour come back a month later)
   const all = Object.fromEntries(Object.entries(bars).map(([k, l]) => [k, l.filter((c) => c[0] + TF[k] <= moment)]));
-  return CONCEPTS[concept]({ all, open: bars, b: all[tf], tf, moment });
+  return CONCEPTS[concept]({ all, open: bars, b: all[tf], tf, moment, whole });
 };
 if (require.main === module) { let s = ""; process.stdin.on("data", (x) => { s += x; }).on("end", () => { const q = JSON.parse(s); process.stdout.write(JSON.stringify(Array.isArray(q) ? q.map(read) : read(q))); }); }
 module.exports = { read, kind, CONCEPTS };

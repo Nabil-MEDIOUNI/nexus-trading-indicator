@@ -20,3 +20,7 @@ test("one tick over is a break, exactly on it is none, a wick is none", () => {
 test("a turn is never broken by the candle that makes it known", () => { // the plan asked for it, 24 Dec 2026: that candle's high is under the turn, so its close is too
   for (let seed = 1; seed < 9; seed++) { const b = walk(seed), all = Y.plain(b); all.forEach((x, i) => { if (x.word) assert.notEqual(+x.word.split(" ")[2], x.word.includes("up") ? all[i - 1].up == null && b[i - 1].high : all[i - 1].down == null && b[i - 1].low); }); }
 });
+test("the swing names nothing before a swing stands: from the first candle of a history on, as the second build has it", () => { // the critic, 24 Dec 2026: no check looked at the first candles
+  const M = require("../../engine/market.js"), S = require("../../tools/chart-check/engine.js");
+  for (let seed = 1; seed < 9; seed++) { const b = walk(seed, 120), own = M.swingStructureSeries(b, 10); for (let i = 0; i < b.length; i++) assert.equal(own[i].bias, S.structure(b.slice(0, i + 1).map((x) => [x.time, x.open, x.high, x.low, x.close]), 10).bias, `seed ${seed}, candle ${i}`); }
+});

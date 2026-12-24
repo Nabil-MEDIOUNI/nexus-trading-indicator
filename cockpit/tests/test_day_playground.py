@@ -14,6 +14,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import unittest.mock
 
 import day_playground
@@ -755,10 +756,20 @@ class ClaudesCommands(base.ServerCase):
         T = self.t
         w = T.here()
         for answer in ([{"on": "level", "missing": "The chart shows no level PWH."}], [], None):  # fmt: skip
-            with self.subTest(answer), unittest.mock.patch.multiple(T.P, watched=lambda: True, lit=lambda _id, a=answer: a), unittest.mock.patch.object(T, "shown"), self.assertRaises(SystemExit):  # fmt: skip
+            with self.subTest(answer), unittest.mock.patch.multiple(T.P, watched=lambda: True, lit=lambda _id, _light, a=answer: a), unittest.mock.patch.object(T, "shown"), self.assertRaises(SystemExit):  # fmt: skip
                 T.light(
                     w, [{"on": "level", "name": "PWH"}], "Last week's high.", read=False
                 )
+
+    def test_an_older_answer_never_counts_for_a_newer_light(self):
+        # 24 Dec 2026: "lights out" was asked, the answer to the light before it was read, and the play broke off
+        P = day_playground
+        P.seen_page(self.ID, 5, [{"on": "level", "price": 1.5}], 5)
+        self.assertIsNone(P.lit(self.ID, 9, limit=0.1))
+        later = threading.Timer(0.2, P.seen_page, (self.ID, 9, [], 9))
+        later.start()
+        self.assertEqual(P.lit(self.ID, 9), [])
+        later.join()
 
     def test_the_desk_keeps_a_short_list_of_what_was_lit_and_only_of_this_day(self):
         P = day_playground

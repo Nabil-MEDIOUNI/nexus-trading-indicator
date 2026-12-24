@@ -24,6 +24,7 @@ import day_playground
 import market_candles
 import node_path
 import readable_days
+import reviews_files
 from http_utils import HttpError
 
 STEPS = ("card", "bar", "examples", "count", "study", "check", "accounts", "exam")
@@ -57,11 +58,7 @@ def _dir(tid):
 
 
 def _read(d, name):
-    try:
-        with open(os.path.join(d, name), encoding="utf8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+    return reviews_files.read_json(os.path.join(d, name), None)
 
 
 def _read_back(d):

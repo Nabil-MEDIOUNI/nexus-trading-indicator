@@ -35,12 +35,8 @@ def path():
 
 
 def _read():
-    try:
-        with open(path(), encoding="utf-8") as f:
-            got = json.load(f)
-        return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    got = reviews_files.read_json(path(), {})
+    return got if isinstance(got, dict) else {}
 
 
 def _write():

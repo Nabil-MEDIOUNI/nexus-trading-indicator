@@ -36,10 +36,10 @@ class TheStoreNeverSavesOverWhatItCouldNotRead(unittest.TestCase):
     def test_an_unreadable_backtest_trades_file_answers_empty_and_refuses_the_write_until_it_reads_again(
         self,
     ):
-        real = reviews_files._read_json
+        real = reviews_files.read_json
         with mock.patch.object(
             reviews_files,
-            "_read_json",
+            "read_json",
             lambda p, d: None if p == self.path else real(p, d),
         ):
             self.assertEqual(

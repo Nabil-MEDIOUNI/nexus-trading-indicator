@@ -1,8 +1,13 @@
 """The played round of the training (lab/played.py): when it stops, what it refuses, how it judges."""
 
+import contextlib
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import test_server  # noqa: F401  the test data, never the trader's
 
@@ -49,6 +54,55 @@ class Played(unittest.TestCase):
         self.assertEqual(played.free_side(100, "down", [99.8], 0.02), "above")
         self.assertIsNone(played.free_side(100, "down", [99.8, 100.2], 0.02))
         self.assertEqual(played.free_side(100, "up", [100.0], 0.02), "above")
+
+    def test_a_break_nexus_no_longer_draws_is_shown_at_its_own_close(self):
+        # 24 Dec 2026: three breaks in six candles. Nexus keeps two, so the play broke off at the first
+        hour = 3600000
+        cs = [[n * hour, 100, 101, 99, 100] for n in range(3)]
+        did = [[w, 100.0, played.stamp(c[0])] for w, c in zip(["CHoCH down", "BOS down", "CHoCH up"], cs, strict=True)]  # fmt: skip
+        seen, sent = [], []
+        light = lambda w, spots, line: seen.append(w["moment"]) or [{"word": "x"}]  # noqa: E731
+        with mock.patch.multiple(played.P, save_skill=mock.DEFAULT, send_to=lambda i, t, tf: sent.append(t)), mock.patch.object(played.T, "seen", light), mock.patch.object(played.G, "shown"):  # fmt: skip
+            played.tell({"id": "x", "moment": 3 * hour}, {"tf": "1h"}, {}, {}, cs, did, "")  # fmt: skip
+        self.assertEqual(seen, [hour, 3 * hour, 3 * hour])
+        self.assertEqual(sent, [hour, 3 * hour])
+
+    def test_a_break_of_a_month_ago_at_the_same_day_and_hour_is_not_a_new_one(self):
+        # the critic, 24 Dec 2026: the daily shows 40 days, so "05 00:00" stood there twice
+        feb, mar = 1012867200000, 1015286400000  # 5 February and 5 March 2002
+        self.assertEqual(played.stamp(feb), played.stamp(mar))
+        read = {"break 1": "BOS up", "level 1": 100.0, "shut 1": "05 00:00", "time 1": feb}  # fmt: skip
+        self.assertEqual(played.fresh([read], [[mar, 1, 1, 1, 1]]), [])
+        self.assertEqual(played.fresh([read], [[feb, 1, 1, 1, 1]]), [["BOS up", 100.0, "05 00:00"]])  # fmt: skip
+
+    def test_a_candle_that_opened_past_the_level_is_never_called_a_wick(self):
+        # 24 Dec 2026, chart 21: after a gap it opened at its high, over the level, and closed back. It had no wick to light
+        on, words = played.no_break([0, 99.38, 99.38, 99.28, 99.31], 99.36, "up", "upper wick")  # fmt: skip
+        self.assertEqual((on, words), ({}, "It opened over 99.36 and closed back. No break."))  # fmt: skip
+        on, words = played.no_break([0, 99.30, 99.38, 99.28, 99.31], 99.36, "up", "upper wick")  # fmt: skip
+        self.assertEqual(on, {"part": "upper wick"})
+        on, words = played.no_break([0, 98.90, 99.10, 98.90, 99.05], 99.00, "down", "lower wick")  # fmt: skip
+        self.assertEqual((on, words), ({}, "It opened under 99.00 and closed back. No break."))  # fmt: skip
+
+    def test_nobody_answers_the_same_stop_twice(self):
+        # the critic, 24 Dec 2026: the verdict was printed, the page broke off, and a second answer was kept as right
+        hour, kept = 3600000, {}
+        kept["r"] = {"id": "x", "tf": "1h", "moment": 5 * hour, "stops": []}
+        cs = [[n * hour, 100, 101, 99, 100] for n in range(5)]
+        read = {"next up": 101.0, "next down": 99.0, "internal": "up", "swing": "up"}
+        wrong = {**SAID, "up": 105.0, "last": played.stamp(cs[-1][0])}
+        store = lambda name, new=None: kept.update(r=json.loads(json.dumps(new))) if new is not None else json.loads(json.dumps(kept["r"]))  # fmt: skip  # noqa: E731
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(played.T, "kept", store), mock.patch.object(played, "rows", lambda *a: cs if len(a) == 4 and a[3] == 5 * hour else [[5 * hour, 100, 100.5, 99.5, 100]]), \
+                mock.patch.object(played, "readings", lambda d, tf, m: [[read] * len(m)] * 2), mock.patch.object(played.T, "average", lambda *a: 1.0), mock.patch.object(played.B, "one"), mock.patch.object(played.B, "start", return_value=0), \
+                mock.patch.object(played, "seen_lines", return_value=[]), mock.patch.object(played, "tell", side_effect=SystemExit("the page did not answer")):  # fmt: skip
+            f = os.path.join(d, "a.json")
+            for said in (wrong, {**wrong, "up": 101.0}):
+                with open(f, "w", encoding="utf-8") as out:
+                    json.dump(said, out)
+                with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):  # fmt: skip
+                    played.say(f)
+        self.assertEqual([x["said"]["up"] for x in kept["r"]["stops"]], [105.0])
+        self.assertEqual(kept["r"]["stops"][0]["eye_wrong"], ["up"])
 
 
 if __name__ == "__main__":

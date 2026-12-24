@@ -737,11 +737,9 @@ class Notifier:
         self._why = {}  # the reason last written for a step that waits, so it is written once
 
     def _read(self):
-        try:
-            with open(self.path, encoding="utf-8") as fh:
-                return set(json.load(fh))
-        except (OSError, ValueError):
-            return None
+        # a file held for a moment is waited out: read as missing, every new step would count as old news and never ring
+        got = reviews_files.read_json(self.path, None)
+        return set(got) if isinstance(got, list) else None
 
     def _write(self, ids):
         tmp = self.path + ".tmp"

@@ -32,6 +32,7 @@
 | 17 | Flat candles, no range | No turn invented | | |
 | 18 | Monday's first hours, a week the clocks change | The same as any other | | |
 | 19 | A wild day, five times the usual range | The same as any other (scripts only) | | |
+| 20 | A gap: the candle opens past the level and closes back, no wick at all (found on chart 21) | Nothing, and it is not called a wick | | |
 
 5. **Said before play:** the price over, the price under, the word for each. Wrong when Nexus draws another word, another price, at another candle, or draws nothing.
 6. **Who judges:** what Nexus draws at that close, and the second reading from the raw minutes.
@@ -41,3 +42,11 @@
 **Before the first played chart:** the show that plays (built from the replay as it is, nothing new on the platform), and the 19 situations looked up in the Study weeks by the script, so charts are picked for the open lines, never by how they end. Unused calm days are few (4 of 175 tried were calm enough): one day played through gives many breaks, so fewer days are needed.
 
 **Kept from before:** 20 charts standing still. The scripts 20, Claude 14 (one miss on nearly equal highs, five answers without up or down). They count as warm up.
+
+## The exam, its size set before it began (24 December 2026, 22:18)
+
+Charts 21 to 40, no rolling window. Passed: 19 of 20 read right by Claude, 20 of 20 by the script, no drawing fault. A fail is written down and
+another 20 begin. What it proves: 19 of 20 only shows a reader right on more than about 78 of 100 (the critic). So the script is judged by the years,
+where one difference is a fail, and Claude reads the candles as numbers, not only by eye. The charts prove the picture, the play and the words.
+
+Try 1: charts 21 to 40, ended at its first chart: the reading was right, the words were not (situation 20). Fixed. Try 2: charts 22 to 41.

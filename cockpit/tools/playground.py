@@ -1112,11 +1112,13 @@ def light(w, on, text=None, read=True):
         far = max([g.get("t") or 0, g.get("to") or 0] + [p["t"] for p in g.get("points", [])])  # fmt: skip
         if g["on"] not in ("box", "path") and far >= w["moment"]:
             raise SystemExit("That is after the replay's moment.")
-    P.light(w["id"], on, text)
+    asked = P.light(w["id"], on, text)["at"]
     if not P.watched():
         return None
     shown(w)
-    got = P.lit(w["id"]) or []
+    got = P.lit(w["id"], asked)
+    if got is None:
+        raise SystemExit("Not in the light: the page did not answer.")
     if read and text:
         time.sleep(min(7, max(3, 0.8 + len(str(text).split()) * 0.3)))
     gone = [g["missing"] for g in got if g.get("missing")]

@@ -51,6 +51,17 @@ class Answers(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "asked"):
                 train.deal("structure", 1)
 
+    def test_the_second_reading_gets_its_candles_from_the_raw_minutes(self):
+        # the critic, 24 Dec 2026: one wrong close kept in the store, and both readings missed the same break
+        hour = train.G.TF_MIN["1h"] * train.MIN
+        kept = [[n * hour, 100, 101, 99, 100] for n in range(400)]
+        kept[-2][4] = 90
+        raw = lambda day, tf, m, n: [[k * hour, 100, 101, 99, 100] for k in range(400 - n, 400)]  # noqa: E731  # fmt: skip
+        with mock.patch.object(train, "bars", lambda *a: {"1h": [list(c) for c in kept]}), mock.patch.object(train, "built", raw):  # fmt: skip
+            got = train.judged("x", "1h", 400 * hour)["1h"]
+        self.assertEqual([c[0] for c in got], [c[0] for c in kept])
+        self.assertEqual(got[-2][4], 100)
+
 
 if __name__ == "__main__":
     unittest.main()

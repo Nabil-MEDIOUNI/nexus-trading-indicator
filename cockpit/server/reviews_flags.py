@@ -11,7 +11,7 @@ from reviews_files import StoreError, _lock, _text
 
 def system_notes(reviews_dir, status=("open", "still there")):
     """The system notes as kept: the open ones by default (with those a fix did not close), newest last."""
-    items = reviews_files._read_json(os.path.join(reviews_dir, "system-notes.json"), [])
+    items = reviews_files.read_json(os.path.join(reviews_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     want = (status,) if isinstance(status, str) else status
     return [n for n in items if not status or n.get("status") in want]
@@ -25,7 +25,7 @@ def withdraw_system_notes(reviews_dir, trade_id, msg_ids, texts=(), reopen=False
     if not msg_ids and not texts:
         return 0
     with _lock:
-        items = reviews_files._read_json(path, [])
+        items = reviews_files.read_strict(path, [])
         items = items if isinstance(items, list) else []
         n = 0
         for x in items:
@@ -88,7 +88,7 @@ def _note_id(x):
 
 def flags(reviews_dir):
     """Every flag with its id and group, newest last."""
-    items = reviews_files._read_json(os.path.join(reviews_dir, "system-notes.json"), [])
+    items = reviews_files.read_json(os.path.join(reviews_dir, "system-notes.json"), [])
     items = items if isinstance(items, list) else []
     return [dict(x, id=_note_id(x), group=flag_group(x.get("text"))) for x in items]
 
@@ -103,7 +103,7 @@ def set_flags(reviews_dir, ids, status, **fields):
         raise StoreError("say which flags")
     path = os.path.join(reviews_dir, "system-notes.json")
     with _lock:
-        items = reviews_files._read_json(path, [])
+        items = reviews_files.read_strict(path, [])
         items = items if isinstance(items, list) else []
         changed = []
         for x in items:
@@ -132,7 +132,7 @@ def add_system_notes(reviews_dir, trade_id, notes, msg_id=None):
         return []
     path = os.path.join(reviews_dir, "system-notes.json")
     with _lock:
-        items = reviews_files._read_json(path, [])
+        items = reviews_files.read_strict(path, [])
         items = items if isinstance(items, list) else []
         for x in notes:
             items.append(

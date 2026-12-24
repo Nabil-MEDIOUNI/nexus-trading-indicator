@@ -199,7 +199,7 @@
           const tools = ChartView.tools; for (let i = 0; i < 80 && tools && tools.showing && !document.hidden; i++) await pause(50);
           if (lights && lights.at !== lighted) { lighted = lights.at; lit = await shine(lights); }
         } catch (e) { /* the next look goes on from what the chart shows */ }
-        post("seen", { id: ID, at: j.stamp || 0, ...(lit ? { lit } : {}) }).catch(() => { /* the next one says it */ });
+        post("seen", { id: ID, at: j.stamp || 0, ...(lit ? { lit, light: lighted } : {}) }).catch(() => { /* the next one says it */ });
       }
     } finally {
       moving = false;

@@ -50,6 +50,7 @@ function run(windows, seed) {
     const all = M.internalStructureSeries(b, SETTINGS.cbLength), swings = M.swingStructureSeries(b, SETTINGS.swingLen), other = plain(b), mirror = plain(flip(b)), build = new Map(S.breaks(b.map((c) => [c.time, c.open, c.high, c.low, c.close]), 1, 1e9).list.map((x) => [x.t2, `${x.choch ? "CHoCH" : "BOS"} ${x.dir > 0 ? "up" : "down"} ${x.y}`]));
     const wrong = Object.fromEntries(Object.entries(WRONG).map(([k, r]) => [k, plain(b, { ...RULE, ...r })]));
     let was = null;
+    for (let i = 3; i < WALK; i += 4) if (S.structure(b.slice(0, i + 1).map((x) => [x.time, x.open, x.high, x.low, x.close]), SETTINGS.swingLen).bias !== swings[i].bias) bad.push(`${tf} window ${n} candle ${i} of a new history: swing ${swings[i].bias}, second build differs`);
     for (let i = LONG - WALK; i < LONG; i++) {
       const live = engine(b.slice(0, i + 1)), c = b[i], p = b[i - 1], late = all[i]; closes++;
       const hind = late.event ? `${late.isChoch ? "CHoCH" : "BOS"} ${late.dir > 0 ? "up" : "down"} ${late.level}` : null, at = `${tf} window ${n} close ${i}`;

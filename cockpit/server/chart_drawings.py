@@ -32,6 +32,11 @@ def load_drawings(coin):
     return drawing_changes.own_ids(shared.read_json_file(_drawings_file(coin), []))
 
 
+def _kept(coin):
+    """What a save begins from: a file that cannot be read now refuses the save, it never counts as no drawings."""
+    return drawing_changes.own_ids(reviews_files.read_strict(_drawings_file(coin), []))
+
+
 def merge_drawings(coin, put, drop, ages=None, back=None):
     """What one page changed, merged into what is kept (drawing_changes.py), so two pages on one coin never write over each
     other's drawings and a deleted one never comes back. Answers {"saved": how many are kept, "stale": what was not taken}."""
@@ -42,9 +47,9 @@ def merge_drawings(coin, put, drop, ages=None, back=None):
     except drawing_changes.BadChange as e:
         raise HttpError(400, "bad_request", str(e)) from None
     with _drawings_lock:
-        before = shared.read_json_file(_dropped_file(coin), {})
+        before = reviews_files.read_strict(_dropped_file(coin), {})
         items, dropped, stale = drawing_changes.merge(
-            load_drawings(coin), before, put, drop, ages, clock.now_ms(), back
+            _kept(coin), before, put, drop, ages, clock.now_ms(), back
         )
         _check(items)
         if dropped != before:  # first the delete, then the list without it
@@ -58,9 +63,9 @@ def save_drawings(coin, drawings):
     _drawings_file(coin)  # a coin it does not know is refused first
     _check(drawings)
     with _drawings_lock:
-        before = shared.read_json_file(_dropped_file(coin), {})
+        before = reviews_files.read_strict(_dropped_file(coin), {})
         dropped = drawing_changes.replaced(
-            load_drawings(coin), before, drawings, clock.now_ms()
+            _kept(coin), before, drawings, clock.now_ms()
         )
         if dropped != before:
             _write(_dropped_file(coin), dropped)

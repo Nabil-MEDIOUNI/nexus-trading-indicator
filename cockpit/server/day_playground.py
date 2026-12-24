@@ -41,7 +41,7 @@ import drawing_changes
 import clock
 import history_split
 import readable_days
-from reviews_files import replace_file
+from reviews_files import read_json, read_strict, replace_file
 import shared
 import simulator_rounds
 from http_utils import HttpError
@@ -319,12 +319,7 @@ def check_drawings(items):
     return items
 
 
-def _read(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+_read = read_json  # a save begins from read_strict: a file held for a moment never counts as no drawings
 
 
 def _write(path, data):
@@ -366,7 +361,7 @@ def save_mine(body):
             raise HttpError(400, "bad_request", str(e)) from None
         check_drawings(put)
     with _LOCK:
-        now, had = clock.now_ms(), _read(path, {})
+        now, had = clock.now_ms(), read_strict(path, {})
         kept = drawing_changes.own_ids(had.get("drawings", []))
         if whole:
             dropped = drawing_changes.replaced(kept, had.get("dropped"), items, now)
@@ -413,7 +408,9 @@ def change_skill(body):
         raise HttpError(400, "bad_request", "Only Claude's own drawings come back.")
     path = _file(day_id, "skill")
     with _LOCK:
-        kept = [d for d in _read(path, {}).get("drawings", []) if d["id"] not in drop]
+        kept = [
+            d for d in read_strict(path, {}).get("drawings", []) if d["id"] not in drop
+        ]
         ids = {d["id"] for d in kept}
         kept += [d for d in put if d["id"] not in ids]
         now = {d["id"]: d for d in edit}
@@ -441,7 +438,7 @@ def set_where(body, page=False):
         raise HttpError(400, "bad_request", "The moment: a minute on the chart.")
     with _LOCK:
         path = _file(day_id, "far")
-        far = max(_read(path, {}).get("far", moment), moment)
+        far = max(read_strict(path, {}).get("far", moment), moment)
         _write(path, {"far": far})
         w = {
             "at": clock.now_ms(),
@@ -482,10 +479,18 @@ def light(day_id, on, text=None):
     return step
 
 
-def lit(day_id):
-    """What the page said stood in the light last, read from its chart: names and prices, or why a thing is not there."""
-    p = page()
-    return p.get("lit") if p.get("id") == day_id else None
+def lit(day_id, light=None, limit=20.0):
+    """What the page said stood in the light last, read from its chart: names and prices, or why a thing is not there. light: the time of
+    the light asked about. The answer to an older one never counts for it, it is waited for (24 Dec 2026: an old answer read as this one's).
+    Longer than the 6 seconds a page gives itself when nothing paints it, as with the screen off (web/chart-light.js)."""
+    end = time.monotonic() + limit
+    while True:
+        p = page()
+        if p.get("id") == day_id and (light is None or (p.get("light") or 0) >= light):
+            return p.get("lit")
+        if light is None or time.monotonic() > end:
+            return None
+        time.sleep(0.05)
 
 
 def stamp(day_id):
@@ -499,7 +504,7 @@ def page():
     return _read(os.path.join(_dir(), "page.json"), {})
 
 
-def seen_page(day_id, shown=None, lit=None):
+def seen_page(day_id, shown=None, lit=None, light=None):
     """A page is on the screen, and what it has shown. Written every 2 seconds at the most while nothing new was shown."""
     now = clock.now_ms()
     with _LOCK:
@@ -510,10 +515,16 @@ def seen_page(day_id, shown=None, lit=None):
         mine = was.get("id") == day_id
         kept = was.get("shown", 0) if mine else 0
         if lit is None and mine:
-            lit = was.get("lit")
+            lit, light = was.get("lit"), was.get("light")
         _write(
             os.path.join(_dir(), "page.json"),
-            {"at": now, "id": day_id, "shown": max(kept, shown or 0), "lit": lit},
+            {
+                "at": now,
+                "id": day_id,
+                "shown": max(kept, shown or 0),
+                "lit": lit,
+                "light": light,
+            },
         )
 
 
@@ -526,7 +537,10 @@ def set_seen(body):
     lit = body.get("lit")
     if lit is not None and (not isinstance(lit, list) or len(lit) > 6 or len(json.dumps(lit)) > 4000):  # fmt: skip
         raise HttpError(400, "bad_request", "What was lit: a short list.")
-    seen_page(_known(body.get("id")), at, lit)
+    light = body.get("light")
+    if light is not None and (not isinstance(light, int) or isinstance(light, bool)):
+        raise HttpError(400, "bad_request", "Which light was answered: its time.")
+    seen_page(_known(body.get("id")), at, lit, light)
     return {"ok": True}
 
 

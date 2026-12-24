@@ -183,12 +183,9 @@ class Detector(threading.Thread):
         return now - (now % 60) + 20 + (60 if now % 60 >= 20 else 0)
 
     def _read_mark(self):
-        try:
-            with open(self._mark, encoding="utf-8") as f:
-                v = json.load(f).get("lastRunAt")
-            return int(v) if isinstance(v, (int, float)) else None
-        except (OSError, ValueError):
-            return None
+        got = reviews_files.read_json(self._mark, {})
+        v = got.get("lastRunAt") if isinstance(got, dict) else None
+        return int(v) if isinstance(v, (int, float)) else None
 
     def _write_mark(self):
         try:
