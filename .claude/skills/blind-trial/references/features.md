@@ -253,3 +253,13 @@ far edge. Who loses: those who took the turn. The entry is that close, the stop 
 - **The bar**, first half: 100 trades or more, above 0R a trade, better than random entries by t 2.5 counted by days, and better than the breaks no turn came
   before. What passes is read once on the second half: above 0R and t 1.65.
 - **Killed by** missing any of these. Nearest known: every break at once, +0.180R on 529, the best of over twenty looks.
+
+**Counted, 24 December, 04:57. It misses the bar (t 1.2, 2.5 asked), the second half stays closed.**
+
+| Break of a 4H zone | R a trade | Random | Better by |
+|---|---|---|---|
+| After a failed turn | +0.097R on 222 | -0.042R | +0.139R (t 1.2) |
+| No turn before it | -0.099R on 264 | -0.100R | +0.001R (t 0.0) |
+
+A clue and no more: it leans the way the idea says, and so few trades cannot tell it from luck. 34 of the 256 were still open where their part of the history
+ends and are not in the result. Sells earned it (+0.348R), buys lost (-0.123R). No other version is made from these numbers.
