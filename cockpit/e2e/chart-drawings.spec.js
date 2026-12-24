@@ -57,6 +57,25 @@ test.describe("drawings sit on their candles", () => {
     expect(r).toEqual([0, 0, 0, 1]);
   });
 
+  test("the name of equal highs or lows clears the wick that runs past them", async ({ page }) => {
+    // 24 Dec 2026: EQH lay on the wick of a candle between the two highs that went over them
+    await openChart(page); await page.waitForFunction(() => ChartView.chart.state.ready === "ALGO|15m");
+    const r = await page.evaluate(async () => {
+      const c = ChartView.chart, b = c.state.bars, w = c.chart.timeScale().width(), out = [];
+      const two = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), inView = b.filter((k) => { const x = c.xOf(k.time); return x > 60 && x < w - 60; });
+      const eq = c.layer.items.filter((x) => x.type === "label" && /^EQ[HL]$/.test(x.text)); if (!eq.length) return "no equal highs or lows on this chart";
+      for (const above of [true, false]) {
+        const one = eq[0], body = (q) => c.yOfPrice(above ? Math.max(q.open, q.close) : Math.min(q.open, q.close)), past = (q, of) => (above ? body(of) - c.yOfPrice(q.high) : c.yOfPrice(q.low) - body(of));
+        const k = inView.find((q) => { const i = b.indexOf(q); return past(q, q) > 9 && b.slice(i - 6, i + 7).every((n) => past(n, q) < 35); });
+        if (!k) { out.push("no such candle"); continue; }
+        c.layer.set([{ ...one, t: k.time, p: above ? Math.max(k.open, k.close) : Math.min(k.open, k.close), text: above ? "EQH" : "EQL", above }]); await two();
+        const l = c.layer.labelLayout[0]; out.push(b.filter((q) => { const x = c.xOf(q.time); return x > l.left && x < l.right && c.yOfPrice(q.high) < l.bottom && c.yOfPrice(q.low) > l.top; }).length);
+      }
+      return out;
+    });
+    expect(r).toEqual([0, 0]);
+  });
+
   test("the volume lies behind the candles and Nexus's names", async ({ page }) => {
     // 24 Dec 2026: painted over them it paled the name of a low that stood on a tall bar
     await openChart(page); expect(await page.evaluate(() => ChartView.chart.chart.panes()[0].getSeries()[0].seriesType())).toBe("Histogram");

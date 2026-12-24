@@ -91,3 +91,4 @@ A 15m turn without an answer on the 4H is no trade, however good it looks.
 | 56 | The volume was painted over the candles and the names, so an LL on a tall bar went pale | 1 (24 Dec) | Is every name as dark as the others? | `e2e/chart-drawings.spec.js`, 24 Dec |
 | 57 | The violet frame cut a joined name, "HH · EQH" | 1 (24 Dec) | Is the whole name inside its frame? | `tools/light-stress.js`, 24 Dec |
 | 58 | A tag's pointer ran through a name of Nexus, PDH | 1 (24 Dec) | Does any pointer cross a name? | `tests/chart-light.test.js`, 24 Dec |
+| 59 | EQH lay on the wick of a candle between its two highs | 1 (24 Dec) | Does a wick run through EQH or EQL? | `e2e/chart-drawings.spec.js`, 24 Dec |

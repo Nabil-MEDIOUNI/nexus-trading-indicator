@@ -167,7 +167,7 @@
             if (table && y - h - 1 < table.bottom && y > table.top && left + w > table.left && left < table.right) left = table.left - w - 6;
           }
           let top = pinned ? y - h - 1 : right ? y - h / 2 : it.above ? y - 3 - h : y + 3;
-          // a swing's name clears the wicks beside its candle too: the next candle's ran through the word High (24 Dec 2026)
+          // a swing's name clears the wicks beside its candle too, so does EQH or EQL: the next candle's ran through the word High (24 Dec 2026)
           if (it.swing) {
             const bars = this.owner.bars || [], own = this.owner.barAt ? bars.indexOf(this.owner.barAt(it.t)) : -1, start = top;
             for (const way of [-1, 1]) for (let k = own + (way > 0 ? 1 : 0); own >= 0 && k >= 0 && k < bars.length; k += way) {
@@ -1127,7 +1127,7 @@
         if (on.equal) for (const x of ov.equal) {
           const hi = x.text === "EQH";
           items.push({ type: "line", t1: x.t1, p1: x.y1, t2: x.t2, p2: x.y2, color: C.equal, width: 1, dash: "dotted" });
-          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny });
+          items.push({ type: "label", t: x.tLabel, p: hi ? Math.max(x.y1, x.y2) : Math.min(x.y1, x.y2), text: x.text, color: C.equal, above: hi, size: FONT.tiny, swing: true });
         }
         // previous-period levels: from the candle that made the high or low, 20 candles past the last one, the label at the end
         if (on.levels) for (const x of ov.levels) {
